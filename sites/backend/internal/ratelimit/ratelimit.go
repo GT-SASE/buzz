@@ -1,0 +1,73 @@
+// Package ratelimit is the fixed-window counter in buzz_rate_limit. It ports
+// packages/api/src/rate-limit.ts and shares its rows: the key, the window
+// start and the count mean the same here as there, so the TypeScript and Go
+// backends, and every instance of each, count into one limit while a router
+// moves from one to the other.
+package ratelimit
+
+import (
+	"context"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+)
+
+// Options is a limit: Limit hits per window of Interval.
+type Options struct {
+	Limit    int
+	Interval time.Duration
+}
+
+// A row is dead once its window ends. Keeping it an hour is the slack that lets
+// the sweep skip the question of which window length wrote a row, so no limit
+// may use a window longer than this.
+const pruneAfter = time.Hour
+
+// Each limiter sweeps at most this often, starting with its first hit.
+const pruneEvery = 5 * time.Minute
+
+// Limiter counts hits in Postgres.
+type Limiter struct {
+	q *buzz.Queries
+	// now is the clock the windows come from. Instances agree to within NTP
+	// skew, which only blurs a boundary, and a test can move it.
+	now      func() time.Time
+	prunedAt atomic.Int64 // Unix milliseconds of the last sweep.
+}
+
+// New returns a limiter on the pool. Pass the pool, never a transaction: a
+// refused hit has to stay counted when the caller's own work rolls back.
+func New(pool *pgxpool.Pool) *Limiter {
+	return &Limiter{q: buzz.New(pool), now: time.Now}
+}
+
+// Take counts one hit for key and reports whether it is within the limit. The
+// window is Interval long and starts on a multiple of it; the hit that takes
+// the count over Limit is refused, and the next window starts from zero. A
+// caller can land Limit hits at the end of one window and Limit more at the
+// start of the next, which a code-guessing cap tolerates.
+func (l *Limiter) Take(ctx context.Context, key string, o Options) (bool, error) {
+	now := l.now()
+	step := o.Interval.Milliseconds()
+	windowStart := time.UnixMilli(now.UnixMilli() / step * step)
+
+	count, err := l.q.TakeToken(ctx, buzz.TakeTokenParams{Key: key, WindowStart: windowStart})
+	if err != nil {
+		return false, err
+	}
+
+	last := l.prunedAt.Load()
+	if now.UnixMilli()-last >= pruneEvery.Milliseconds() && l.prunedAt.CompareAndSwap(last, now.UnixMilli()) {
+		// Housekeeping: a failed sweep leaves its rows for the next one.
+		_ = l.prune(ctx, now)
+	}
+	return int(count) <= o.Limit, nil
+}
+
+// prune deletes the rows whose window ended more than an hour before now.
+func (l *Limiter) prune(ctx context.Context, now time.Time) error {
+	return l.q.PruneRateLimits(ctx, now.Add(-pruneAfter))
+}
