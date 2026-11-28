@@ -51,12 +51,22 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: gomod
-    directories:
-      - /sites/backend
-      - /sites/backend/tools
-    # The tools module lists golangci-lint and govulncheck as indirect requires.
+    directory: /sites/backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+
+  # Only the two tools: their own go.mod pins everything below them, so bumping
+  # one of those on its own can break the tool's build.
+  - package-ecosystem: gomod
+    directory: /sites/backend/tools
     allow:
-      - dependency-type: all
+      - dependency-name: github.com/golangci/golangci-lint/v2
+        dependency-type: all
+      - dependency-name: golang.org/x/vuln
+        dependency-type: all
     schedule:
       interval: weekly
       day: monday
