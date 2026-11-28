@@ -16,7 +16,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
 // version is the repo version. The build sets it:
@@ -95,6 +97,11 @@ func main() {
 	defer stop()
 
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
+	secret := os.Getenv("BACKEND_INTERNAL_SECRET")
+	rpcConfig := rpc.Config{Log: os.Stdout, Internal: auth.Internal(secret)}
+	if !auth.SecretUsable(secret) {
+		slog.Warn("BACKEND_INTERNAL_SECRET is unset or too short: every /rpc call will be refused", "minLength", auth.MinSecretLen)
+	}
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pool, err := db.Connect(ctx, url)
 		if err != nil {
@@ -103,6 +110,7 @@ func main() {
 		}
 		defer pool.Close()
 		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
+		rpcConfig.Authenticate = auth.NewSessions(pool).Authenticate
 	}
 
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "3001")
@@ -112,7 +120,7 @@ func main() {
 		os.Exit(1)
 	}
 	mux := newMux(currentBuild(), checkDB)
-	if err := mountRPC(mux); err != nil {
+	if err := mountRPC(mux, rpcConfig); err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}

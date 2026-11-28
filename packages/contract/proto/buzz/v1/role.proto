@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+// Role is a member's portal role, the `role` column of buzz_user. ADMIN is an
+// officer; SUPER_ADMIN is the only role that can change another member's role.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_MEMBER = 1;
+  ROLE_ADMIN = 2;
+  ROLE_SUPER_ADMIN = 3;
+}

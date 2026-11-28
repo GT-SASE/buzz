@@ -32,6 +32,12 @@ export const env = createEnv({
     AUTH_REDIRECT_PROXY_URL: z.url().optional(),
     DATABASE_URL: requirePortalSecrets ? z.url() : z.url().optional(),
     /**
+     * Proves to the Go backend that a call came from this app. The backend
+     * refuses any secret shorter than 32 characters. Optional until something
+     * calls the backend, so the build never needs it yet.
+     */
+    BACKEND_INTERNAL_SECRET: z.string().min(32).optional(),
+    /**
      * RSVP calendar invites. Loose on purpose: a missing or wrong value only
      * means no email, never a failed build.
      */
@@ -65,6 +71,7 @@ export const env = createEnv({
     AUTH_URL: process.env.AUTH_URL,
     AUTH_REDIRECT_PROXY_URL: process.env.AUTH_REDIRECT_PROXY_URL,
     DATABASE_URL: process.env.DATABASE_URL,
+    BACKEND_INTERNAL_SECRET: process.env.BACKEND_INTERNAL_SECRET,
     GMAIL_USER: process.env.GMAIL_USER,
     GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
     MAIL_REPLY_TO: process.env.MAIL_REPLY_TO,

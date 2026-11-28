@@ -59,6 +59,10 @@ func (*WhoamiRequest) Descriptor() ([]byte, []int) {
 
 type WhoamiResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=buzz.v1.Role" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -93,13 +97,46 @@ func (*WhoamiResponse) Descriptor() ([]byte, []int) {
 	return file_buzz_v1_auth_proto_rawDescGZIP(), []int{1}
 }
 
+func (x *WhoamiResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WhoamiResponse) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *WhoamiResponse) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *WhoamiResponse) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
 var File_buzz_v1_auth_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x12buzz/v1/auth.proto\x12\abuzz.v1\x1a\x15buzz/v1/options.proto\"\x0f\n" +
-	"\rWhoamiRequest\"\x10\n" +
-	"\x0eWhoamiResponse2N\n" +
+	"\x12buzz/v1/auth.proto\x12\abuzz.v1\x1a\x15buzz/v1/options.proto\x1a\x12buzz/v1/role.proto\"\x0f\n" +
+	"\rWhoamiRequest\"{\n" +
+	"\x0eWhoamiResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x17\n" +
+	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12!\n" +
+	"\x04role\x18\x04 \x01(\x0e2\r.buzz.v1.RoleR\x04roleB\a\n" +
+	"\x05_name2N\n" +
 	"\vAuthService\x12?\n" +
 	"\x06Whoami\x12\x16.buzz.v1.WhoamiRequest\x1a\x17.buzz.v1.WhoamiResponse\"\x04\x88\xb5\x18\x01B\x98\x01\n" +
 	"\vcom.buzz.v1B\tAuthProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
@@ -120,15 +157,17 @@ var file_buzz_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_buzz_v1_auth_proto_goTypes = []any{
 	(*WhoamiRequest)(nil),  // 0: buzz.v1.WhoamiRequest
 	(*WhoamiResponse)(nil), // 1: buzz.v1.WhoamiResponse
+	(Role)(0),              // 2: buzz.v1.Role
 }
 var file_buzz_v1_auth_proto_depIdxs = []int32{
-	0, // 0: buzz.v1.AuthService.Whoami:input_type -> buzz.v1.WhoamiRequest
-	1, // 1: buzz.v1.AuthService.Whoami:output_type -> buzz.v1.WhoamiResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: buzz.v1.WhoamiResponse.role:type_name -> buzz.v1.Role
+	0, // 1: buzz.v1.AuthService.Whoami:input_type -> buzz.v1.WhoamiRequest
+	1, // 2: buzz.v1.AuthService.Whoami:output_type -> buzz.v1.WhoamiResponse
+	2, // [2:3] is the sub-list for method output_type
+	1, // [1:2] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_auth_proto_init() }
@@ -137,6 +176,8 @@ func file_buzz_v1_auth_proto_init() {
 		return
 	}
 	file_buzz_v1_options_proto_init()
+	file_buzz_v1_role_proto_init()
+	file_buzz_v1_auth_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

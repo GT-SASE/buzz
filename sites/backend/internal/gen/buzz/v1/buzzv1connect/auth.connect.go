@@ -39,6 +39,7 @@ const (
 
 // AuthServiceClient is a client for the buzz.v1.AuthService service.
 type AuthServiceClient interface {
+	// Whoami is the signed-in user, as the database session says right now.
 	Whoami(context.Context, *connect.Request[v1.WhoamiRequest]) (*connect.Response[v1.WhoamiResponse], error)
 }
 
@@ -74,6 +75,7 @@ func (c *authServiceClient) Whoami(ctx context.Context, req *connect.Request[v1.
 
 // AuthServiceHandler is an implementation of the buzz.v1.AuthService service.
 type AuthServiceHandler interface {
+	// Whoami is the signed-in user, as the database session says right now.
 	Whoami(context.Context, *connect.Request[v1.WhoamiRequest]) (*connect.Response[v1.WhoamiResponse], error)
 }
 

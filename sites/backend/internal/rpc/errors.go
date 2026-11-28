@@ -42,6 +42,13 @@ type errorLine struct {
 	Stack   string  `json:"stack,omitempty"`
 }
 
+// logLine writes line as JSON on its own line. A nil log discards it.
+func logLine(log io.Writer, line errorLine) {
+	if log != nil {
+		_ = json.NewEncoder(log).Encode(line)
+	}
+}
+
 type panicError struct {
 	value any
 	stack []byte
@@ -81,9 +88,7 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 			if errors.As(err, &p) {
 				line.Stack = string(p.stack)
 			}
-			if log != nil {
-				_ = json.NewEncoder(log).Encode(line)
-			}
+			logLine(log, line)
 			return nil, shown
 		}
 	}
