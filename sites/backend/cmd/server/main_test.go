@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
 func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
@@ -23,7 +27,7 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 }
 
 func TestVersion(t *testing.T) {
-	rec := get(t, newMux(build{Version: "3.0.12", Commit: "abc1234"}), "/api/backend/version")
+	rec := get(t, newMux(build{Version: "3.0.12", Commit: "abc1234"}, nil), "/api/backend/version")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -40,9 +44,48 @@ func TestVersion(t *testing.T) {
 }
 
 func TestHealthz(t *testing.T) {
-	rec := get(t, newMux(build{}), "/healthz")
+	rec := get(t, newMux(build{}, nil), "/healthz")
 	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 		t.Fatalf("got %d %q, want 200 \"ok\"", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHealthzDB(t *testing.T) {
+	t.Parallel()
+	t.Run("answers ok when the probe passes", func(t *testing.T) {
+		t.Parallel()
+		rec := get(t, newMux(build{}, func(context.Context) error { return nil }), "/healthz/db")
+		if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
+			t.Fatalf("got %d %q, want 200 \"ok\"", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("answers 503 and leaks no detail when it fails", func(t *testing.T) {
+		t.Parallel()
+		secret := "failed to connect to host=ep-secret.neon.tech user=app"
+		rec := get(t, newMux(build{}, func(context.Context) error { return errors.New(secret) }), "/healthz/db")
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d, want 503", rec.Code)
+		}
+		if body := rec.Body.String(); strings.Contains(body, "ep-secret") || strings.Contains(body, "user=") {
+			t.Fatalf("body %q leaks the error", body)
+		}
+	})
+}
+
+// With a real database behind it the probe answers 200, and after the pool is
+// gone it answers 503.
+func TestHealthzDBWithAPool(t *testing.T) {
+	pool, _ := testdb.New(t)
+	probe := func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }
+	mux := newMux(build{}, probe)
+
+	if rec := get(t, mux, "/healthz/db"); rec.Code != http.StatusOK {
+		t.Fatalf("with a database: status = %d, want 200", rec.Code)
+	}
+	pool.Close()
+	if rec := get(t, mux, "/healthz/db"); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("after the pool closed: status = %d, want 503", rec.Code)
 	}
 }
 
@@ -105,7 +148,7 @@ func TestRunShutsDownGracefully(t *testing.T) {
 // A service mounted without the Mux's options, mounted outside the Mux, or left
 // unmounted fails here.
 func TestRPCRefusesAnonymousCallers(t *testing.T) {
-	mux := newMux(build{})
+	mux := newMux(build{}, nil)
 	if err := mountRPC(mux); err != nil {
 		t.Fatal(err)
 	}
