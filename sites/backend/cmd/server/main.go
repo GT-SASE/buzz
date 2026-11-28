@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -14,6 +15,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 )
 
 // version is the repo version. The build sets it:
@@ -35,9 +38,28 @@ func currentBuild() build {
 	return build{Version: version, Commit: commit}
 }
 
-func newMux(b build) *http.ServeMux {
+// dbTimeout bounds the readiness probe, so a database that is down or asleep
+// answers 503 well before any platform timeout. dbCacheTTL is how long its
+// answer is reused: see cachedProbe.
+const (
+	dbTimeout  = 2 * time.Second
+	dbCacheTTL = 15 * time.Second
+)
+
+// newMux serves the routes. checkDB is the probe behind /healthz/db.
+func newMux(b build, checkDB func(context.Context) error) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	})
+	mux.HandleFunc("GET /healthz/db", func(w http.ResponseWriter, r *http.Request) {
+		if err := checkDB(r.Context()); err != nil {
+			// The cause stays in the log: a connection error names the host and
+			// the user, and this route sits behind no secret.
+			slog.Warn("database check failed", "err", err)
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		_, _ = io.WriteString(w, "ok")
 	})
 	mux.HandleFunc("GET /api/backend/version", func(w http.ResponseWriter, _ *http.Request) {
@@ -72,13 +94,24 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		pool, err := db.Connect(ctx, url)
+		if err != nil {
+			slog.Error("database pool failed", "err", err)
+			os.Exit(1)
+		}
+		defer pool.Close()
+		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
+	}
+
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "3001")
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		slog.Error("listen failed", "addr", addr, "err", err)
 		os.Exit(1)
 	}
-	mux := newMux(currentBuild())
+	mux := newMux(currentBuild(), checkDB)
 	if err := mountRPC(mux); err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)

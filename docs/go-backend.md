@@ -1,18 +1,17 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has two routes and the RPC mount, which refuses everyone. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which refuses everyone, and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
-The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are connect-go, protobuf-go and `connectrpc.com/validate` (which pulls in protovalidate), all for the RPC layer.
+The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are connect-go, protobuf-go and `connectrpc.com/validate` (which pulls in protovalidate), all for the RPC layer, and pgx for the database.
 
 | Route | Answer |
 | --- | --- |
 | `GET /api/backend/version` | JSON `{"version", "commit"}` |
 | `GET /healthz` | `200 ok` |
 | `POST /rpc/<package>.<Service>/<Method>` | a Connect call, see below |
-
-`/healthz/db` is not here. It needs the database layer, which a later PR adds.
+| `GET /healthz/db` | `SELECT 1` on the pool, 2 s at most, and the answer is reused for 15 s whatever the callers do, so a flood cannot keep Neon awake or use up the pool. `200 ok`, or `503 unavailable` with the cause only in the log. `503` as well when `DATABASE_URL` is unset |
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
 
@@ -20,7 +19,7 @@ The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stop
 
 Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLCHAIN=auto` (the default), any Go 1.21 or later downloads the pinned release. `sites/backend/package.json` holds the repo version and no dependencies, so Bun links the workspace and creates no `node_modules` there.
 
-`sites/backend/tools/go.mod` pins golangci-lint and govulncheck with `tool` directives. It is a separate module so the service has no tool dependencies. Run a tool from `sites/backend` with `go tool -modfile=tools/go.mod <name>`. The first build of golangci-lint takes a few minutes.
+`sites/backend/tools/go.mod` pins golangci-lint, govulncheck and sqlc with `tool` directives. It is a separate module so the service has no tool dependencies. sqlc needs `CGO_ENABLED=0` where there is no 64-bit C compiler (it then parses SQL as WebAssembly). Run a tool from `sites/backend` with `go tool -modfile=tools/go.mod <name>`. The first build of golangci-lint takes a few minutes.
 
 ## The contract and the RPC layer
 
@@ -51,9 +50,39 @@ From `sites/backend`, or through `bun run --cwd sites/backend <script>`:
 | `dev` | `go run ./cmd/server` |
 | `typecheck` | `go vet ./... && go build ./...` |
 | `lint` | `go tool -modfile=tools/go.mod golangci-lint run` |
-| `test` | `go test -short ./...` |
+| `test` | `go test -short ./...`, which skips the database tests |
+| `test:db` | `go test -count=1 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
 
-`bun run check` from the repo root runs `lint`, `typecheck` and `test` here through turbo, with `**/*.go`, `go.mod` and `go.sum` as inputs (`sites/backend/turbo.json`). The `go` job in `.github/workflows/ci.yml` runs the same checks with `-race` on tests, then `go tool -modfile=tools/go.mod govulncheck ./...`.
+`bun run check` from the repo root runs `lint`, `typecheck`, `test` and `test:db` here through turbo (inputs and env in `sites/backend/turbo.json`). The `go` job in `.github/workflows/ci.yml` runs the same checks with `-race` on tests against a Postgres 17 service, then `go tool -modfile=tools/go.mod govulncheck ./...`, then the two freshness checks below. `go test -race` needs cgo, so on Windows point `CC` at a 64-bit gcc.
+
+## The database layer
+
+Drizzle owns the DDL until the goose cut-over, so the Go side reads a derived copy.
+
+| Path | What it is |
+| --- | --- |
+| `db/schema/buzz.sql`, `db/schema/bot.sql` | `pg_dump` of a database both Drizzle migrators have run on. Derived: never edit |
+| `cmd/buzzctl` | `buzzctl schema dump` writes those two files from `DATABASE_URL`, with the `pg_dump` in `PG_DUMP` (default `pg_dump`). It strips the dump's version lines and the random `\restrict` key, so the output is stable. It passes the password to `pg_dump` in `PGPASSWORD`, never in its arguments (under `docker exec`, with `-e PGPASSWORD`). Dump with Postgres 17 |
+| `sqlc.yaml`, `db/queries/buzz` | sqlc (pgx/v5) turns the queries into `internal/db/buzz`. Generate with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate` |
+| `internal/db` | `Connect`: a pgxpool of at most 5 connections, idle 10 s, dial 5 s, on the Neon `-pooler` host (`PoolerURL` ports `packages/db/src/pooled-url.ts`). `Check` is `SELECT 1` with a timeout. A remote host is reached only over TLS that verifies the certificate: `sslmode=require` is upgraded (pgx reads it as encrypt without checking, node-postgres as verify-full) and a plaintext mode is refused |
+| `internal/testdb` | `New(t)` returns a pool and URL on a database cloned from a template that holds `buzz.sql`, and drops it after the test. `Guard` refuses any `TEST_DATABASE_URL` whose primary or fallback host, as pgx parses it, is not localhost, 127.0.0.1, ::1 or a unix socket, that names neon.tech, or that sets `host`, `hostaddr`, `dbname`, `database` or `service` in its query |
+| `internal/ratelimit` | `buzz_rate_limit`, same keys, windows and sweep as `packages/api/src/rate-limit.ts`. The test runs the TypeScript limiter in a second process against the same database |
+| `internal/terms` | `terms.ts` and `periods.ts`, in Atlanta time with `time/tzdata` embedded |
+| `internal/aggregates` | `asInt` and `asDate` for what pgx returns from `sum`, `count`, `min` and `max`. The expressions stay in SQL |
+
+After a Drizzle migration, regenerate the dumps. With a disposable Postgres 17 in `DATABASE_URL`, from the repo root:
+
+```
+bun run db:migrate
+bun run --cwd sites/discord-bot db:migrate   # the discord_bot schema must exist first
+cd sites/backend && go run ./cmd/buzzctl schema dump
+```
+
+CI runs the same steps on a fresh database and fails on a diff. It also fails when `sqlc generate` leaves one.
+
+**Why `QueryExecModeCacheDescribe`.** pgx's default mode makes named prepared statements, and Neon's pooler is PgBouncer in transaction mode, which can hand the next transaction a different server connection. This mode caches only each statement's types and sends the query itself unnamed, in one round trip once cached. It does not depend on A9 below, which stays unproven.
+
+**Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle. Drizzle keeps its `$defaultFn` and prefers it, so TypeScript inserts are unchanged. That also keeps them off PGX's engine, which cannot yet run a multi-row `INSERT ... VALUES (DEFAULT), (DEFAULT)` on `gen_random_uuid()`. `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself.
 
 ## Assumptions to prove
 

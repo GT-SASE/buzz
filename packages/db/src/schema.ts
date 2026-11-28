@@ -29,6 +29,16 @@ export const createTable = pgTableCreator((name) => `buzz_${name}`);
 const idx = (name: string) => `buzz_${name}`;
 
 /**
+ * Generated ids and creation times are also database defaults, for writers
+ * other than this package: the Go backend's inserts get the same kind of value
+ * as Drizzle's (migration 0020). Drizzle keeps filling them in itself, from
+ * `$defaultFn`, because it takes that over a `.default()`; so its inserts,
+ * and the clock they read, are what they were before 0020. `$onUpdate` has
+ * no SQL form without a trigger: Go sets `updatedAt = now()` in each UPDATE.
+ */
+const randomId = sql`gen_random_uuid()::text`;
+
+/**
  * Portal roles. Membership is free, so `MEMBER` is simply "has signed in".
  * `ADMIN` is an officer. `SUPER_ADMIN` ranks above every officer and is the
  * only role that can change someone else's role.
@@ -49,7 +59,8 @@ export const users = createTable(
       .varchar({ length: 255 })
       .notNull()
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     name: d.varchar({ length: 255 }),
     /** Stored lowercase. Lookups and the unique index assume that. */
     email: d.varchar({ length: 255 }).notNull(),
@@ -165,7 +176,8 @@ export const events = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     title: d.varchar({ length: 200 }).notNull(),
     description: d.text(),
     location: d.varchar({ length: 200 }),
@@ -195,6 +207,7 @@ export const events = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
@@ -222,7 +235,8 @@ export const eventCheckIns = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     eventId: d
       .varchar({ length: 255 })
       .notNull()
@@ -252,6 +266,7 @@ export const eventCheckIns = createTable(
     checkedInAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -300,6 +315,7 @@ export const eventRsvps = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -330,6 +346,7 @@ export const eventWaitlist = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -388,7 +405,8 @@ export const kinGroups = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     year: d.varchar({ length: 9 }).notNull(),
     semester: d.varchar({ length: 16 }).notNull(),
     name: d.varchar({ length: 80 }).notNull(),
@@ -398,6 +416,7 @@ export const kinGroups = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
@@ -443,6 +462,7 @@ export const mentorshipEnrollments = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
@@ -491,6 +511,7 @@ export const kinMemberships = createTable(
     joinedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -528,7 +549,8 @@ export const committeeApplications = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     userId: d
       .varchar({ length: 255 })
       .notNull()
@@ -559,10 +581,12 @@ export const committeeApplications = createTable(
     submittedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
@@ -614,6 +638,7 @@ export const resumes = createTable(
     uploadedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -650,6 +675,7 @@ export const boardPhotos = createTable(
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -682,6 +708,7 @@ export const committeeCycles = createTable("committee_cycle", (d) => ({
   createdAt: d
     .timestamp({ withTimezone: true })
     .$defaultFn(() => /* @__PURE__ */ new Date())
+    .defaultNow()
     .notNull(),
   updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 }));
@@ -697,7 +724,8 @@ export const pages = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     slug: d.varchar({ length: 60 }).notNull(),
     title: d.varchar({ length: 200 }).notNull(),
     description: d.varchar({ length: 300 }).notNull().default(""),
@@ -709,10 +737,12 @@ export const pages = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
   }),
@@ -735,7 +765,8 @@ export const pageVersions = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     pageId: d
       .varchar({ length: 255 })
       .notNull()
@@ -753,10 +784,12 @@ export const pageVersions = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     publishedAt: d.timestamp({ withTimezone: true }),
     /** Set when a restore replaced this unpublished draft; it stays in the history. */
@@ -787,6 +820,7 @@ export const pageRedirects = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [index(idx("page_redirect_page_idx")).on(t.pageId)],
@@ -803,7 +837,8 @@ export const pageImages = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     contentType: d.varchar({ length: 16 }).notNull(),
     byteSize: d.integer().notNull(),
     width: d.integer().notNull(),
@@ -816,6 +851,7 @@ export const pageImages = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -845,7 +881,8 @@ export const elections = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     year: d.varchar({ length: 9 }).notNull(),
     title: d.varchar({ length: 120 }).notNull(),
     phase: d
@@ -867,6 +904,7 @@ export const elections = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
@@ -886,7 +924,8 @@ export const electionPositions = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     electionId: d
       .varchar({ length: 255 })
       .notNull()
@@ -903,7 +942,8 @@ export const electionCandidates = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     positionId: d
       .varchar({ length: 255 })
       .notNull()
@@ -921,6 +961,7 @@ export const electionCandidates = createTable(
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [
@@ -991,7 +1032,8 @@ export const electionBallots = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     positionId: d
       .varchar({ length: 255 })
       .notNull()
@@ -1101,7 +1143,8 @@ export const auditLog = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     actorId: d.varchar({ length: 255 }).notNull(),
     action: d.varchar({ length: 48 }).$type<AuditAction>().notNull(),
     targetType: d.varchar({ length: 24 }).$type<AuditTargetType>().notNull(),
@@ -1157,7 +1200,8 @@ export const pointsLedger = createTable(
     id: d
       .varchar({ length: 255 })
       .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
     userId: d
       .varchar({ length: 255 })
       .notNull()
@@ -1213,6 +1257,7 @@ export const notificationPreferences = createTable(
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
 );
@@ -1238,6 +1283,7 @@ export const leaderboardPreferences = createTable(
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
 );
@@ -1264,6 +1310,7 @@ export const memberProfiles = createTable(
     updatedAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
+      .defaultNow()
       .notNull(),
   }),
   (t) => [

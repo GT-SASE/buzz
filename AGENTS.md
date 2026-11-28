@@ -37,7 +37,7 @@ packages/db/scripts/            seeds
 packages/auth/src/              NextAuth config and auth()
 packages/mcp/src/               this MCP server
 packages/contract/              the Connect contract: `proto/buzz/v1/*.proto`, `src/gen` (generated TypeScript, committed), `src/client.ts`; the generated Go is `sites/backend/internal/gen`; regenerate with `bun run --cwd packages/contract generate`
-sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `internal/rpc` (Connect mux, access interceptor, `access.golden`), `tools/go.mod` pins golangci-lint and govulncheck; not deployed yet, see `docs/go-backend.md`
+sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `cmd/buzzctl` (`schema dump`), `internal/rpc` (Connect mux, access interceptor, `access.golden`), `internal/{db,testdb,ratelimit,terms,aggregates}`, `db/schema/*.sql` (derived dumps, never hand-edited), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; not deployed yet, see `docs/go-backend.md`
 sites/discord-bot/              the events Discord bot: src/ (its endpoints are `src/http/`, served by the web routes `api/discord/interactions` and `api/cron/discord-reminders`), db/drizzle (drizzle-kit; `src/db/schema.ts` is the schema, writes are TypeScript in `src/db`), its own README and docs/
 sites/web/src/app/(marketing)/  public pages, prerendered; [slug] serves CMS pages
 sites/web/src/app/portal/(member)/        member portal pages (needs a session)
@@ -58,7 +58,7 @@ config/gitleaks/                gitleaks.toml (secret-scan rules) and version (t
 Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from the `toolchain` line in `sites/backend/go.mod`. Spell out `bun run test`: bare `bun test` skips the DOM setup.
 
 - `bun run dev`, `bun run build`, `bun run vercel-build` (migrates when `DATABASE_URL` is set, then builds)
-- `bun run check` = turbo `//#lint lint typecheck //#typecheck:self //#format:check //#test test test:db` (the last two are the Discord bot's unit and PGlite tests; `lint`, `typecheck` and `test` also run `golangci-lint`, `go vet` plus `go build`, and `go test` in `sites/backend`)
+- `bun run check` = turbo `//#lint lint typecheck //#typecheck:self //#format:check //#test test test:db` (the last two are the Discord bot's unit and PGlite tests; `lint`, `typecheck`, `test` and `test:db` also run `golangci-lint`, `go vet` plus `go build`, and `go test` in `sites/backend`, whose database tests run when `TEST_DATABASE_URL` is set)
 - `bun run test` = `test:node` (`--isolate`, ignores `*.tsx`) then `test:dom` (`.test.tsx`, happy-dom preload in `tests/setup/dom.ts`)
 - `bun run typecheck` (tsrs, fast) and `bun run typecheck:tsc` (tsc, the deciding check)
 - `bun run format:write`, `bun run lint:fix`
@@ -128,6 +128,7 @@ Add a table + migration
 1. Define it in `packages/db/src/schema.ts` with `createTable("name", ...)` and index/constraint names through `idx("...")` (prefix `buzz_`).
 2. `bun run db:generate`, commit the new SQL and `drizzle/meta`, then `bun run db:migrate` on a disposable DB.
 3. Never edit an applied migration; add a new one.
+4. Refresh the Go side's copy of the schema: run both migrators on a disposable Postgres 17, then `go run ./cmd/buzzctl schema dump` in `sites/backend` (steps in `docs/go-backend.md`). CI fails on a stale `db/schema/*.sql`.
 
 Add a portal admin page
 1. Create `sites/web/src/app/portal/(member)/admin/<name>/page.tsx`; prefetch with `api.<router>.<proc>.prefetch()` and wrap in `HydrateClient` like `admin/pages/page.tsx`.

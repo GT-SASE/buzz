@@ -1,0 +1,13 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/schema/buzz.sql
+    queries: db/queries/buzz
+    gen:
+      go:
+        package: buzz
+        out: internal/db/buzz
+        sql_package: pgx/v5
+        overrides:
+          - db_type: pg_catalog.timestamptz
+            go_type: time.Time
