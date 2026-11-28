@@ -37,18 +37,19 @@ packages/db/scripts/            seeds
 packages/auth/src/              NextAuth config and auth()
 packages/mcp/src/               this MCP server
 packages/contract/              the Connect contract: `proto/buzz/v1/*.proto`, `src/gen` (generated TypeScript, committed), `src/client.ts`; the generated Go is `sites/backend/internal/gen`; regenerate with `bun run --cwd packages/contract generate`
-sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `internal/rpc` (Connect mux, access interceptor, `access.golden`), `tools/go.mod` pins golangci-lint and govulncheck; not deployed yet, see `docs/go-backend.md`
+sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `internal/rpc` (Connect mux, access interceptor, `access.golden`), `tools/go.mod` pins golangci-lint and govulncheck; a Vercel service beside the web app (`vercel.toml`), public only at `/api/backend/*`, see `docs/go-backend.md`
 sites/discord-bot/              the events Discord bot: src/ (its endpoints are `src/http/`, served by the web routes `api/discord/interactions` and `api/cron/discord-reminders`), db/drizzle (drizzle-kit; `src/db/schema.ts` is the schema, writes are TypeScript in `src/db`), its own README and docs/
 sites/web/src/app/(marketing)/  public pages, prerendered; [slug] serves CMS pages
 sites/web/src/app/portal/(member)/        member portal pages (needs a session)
 sites/web/src/app/portal/(member)/admin/  officer pages; adminNav lives in sites/web/src/data/portal.ts
-sites/web/src/app/api/          route handlers (trpc, auth, health, resume, cron/elections: the scheduled election flips, `Authorization: Bearer $CRON_SECRET`, schedule in sites/web/vercel.json; discord/interactions and cron/discord-reminders: the Discord bot's endpoints, thin re-exports of `@buzz/discord-bot`, which reads its own `DISCORD_*` variables and `CRON_SECRET` per request, never through `src/env.ts`)
+sites/web/src/app/api/          route handlers (trpc, auth, health, resume, cron/elections: the scheduled election flips, `Authorization: Bearer $CRON_SECRET`, schedule in vercel.toml; discord/interactions and cron/discord-reminders: the Discord bot's endpoints, thin re-exports of `@buzz/discord-bot`, which reads its own `DISCORD_*` variables and `CRON_SECRET` per request, never through `src/env.ts`)
 sites/web/src/components/ui/    vendored Watermelon UI (do not hand-fix; `bun run ui:add`)
 sites/web/src/components/site/  editorial components built on ui
 sites/web/src/data/             content constants and cached loaders (chapter-events.ts, pages.ts)
 sites/web/src/trpc/             tRPC client/server glue for the app
 tests/                          all root tests (bun test), by area: api/ (routers, api helpers, auth), integration/ (needs Postgres: *.integration.test.ts, the load test), db/ (migration SQL, connection URLs), web/ (site code and every .tsx suite), mcp/, repo/ (repo-wide rules); shared setup/, helpers/, mocks/
 scripts/                        vercel-build.mjs, bundle-budget.mjs (per-route gzip budget, raise a line on purpose), axe-marketing.mjs (axe on built marketing routes), smoke.mjs, uptime.mjs, site-url.mjs, install-gitleaks.sh, start-database.sh (local Postgres in Docker), bench-procedures.ts, fonts/
+vercel.toml                     the one Vercel config: services (`frontend` = sites/web, `backend` = sites/backend), crons, rewrites; `tests/repo/deploy.test.ts` pins it, and no rewrite may send `/rpc` or `/internal` to the backend; Root Directory is the repo root, see `docs/go-backend.md#p2-cutover`
 config/gitleaks/                gitleaks.toml (secret-scan rules) and version (the pinned gitleaks release)
 .github/                        CI workflows, Dependabot, CODEOWNERS, SECURITY.md (reporting policy)
 ```

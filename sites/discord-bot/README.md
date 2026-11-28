@@ -283,7 +283,7 @@ The bot has no Vercel project of its own. `sites/web` serves `src/http/interacti
 These settings are easy to break:
 
 - The interactions handler reads the raw body itself, because the signature covers the exact bytes. Nothing in front of it, such as middleware, may read the body.
-- The crons are in `sites/web/vercel.json`. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` checks. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same test.
+- The crons are in `vercel.toml`. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` checks. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same test.
 - `CRON_SECRET` is shared with buzz's elections cron, because Vercel sends the project's one secret.
 
 ## Documentation

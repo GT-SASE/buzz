@@ -109,7 +109,7 @@ unset OWNER_URL BOT_URL
 
 ## 5. Add the bot to the buzz Vercel project
 
-The bot has no project of its own. The buzz web app serves its two endpoints from `main`: `POST /api/discord/interactions` and `GET /api/cron/discord-reminders`. Their two crons are in `sites/web/vercel.json`. The examples below use `https://buzzsase.vercel.app`.
+The bot has no project of its own. The buzz web app serves its two endpoints from `main`: `POST /api/discord/interactions` and `GET /api/cron/discord-reminders`. Their two crons are in `vercel.toml`. The examples below use `https://buzzsase.vercel.app`.
 
 ### Generate the cron secret
 

@@ -6,7 +6,7 @@ Behaviour stated here was read from the code or run in tests with Discord mocked
 
 ## When it runs
 
-- The daily job runs from two Vercel Cron schedules in `sites/web/vercel.json`: the morning run at 15:00 UTC, which is 10 AM Eastern in winter and 11 AM in summer, and the recovery run at 17:00 UTC. Each can fire any time in its hour. The recovery run does nothing after a good morning run, and carries on after a failed one.
+- The daily job runs from two Vercel Cron schedules in `vercel.toml`: the morning run at 15:00 UTC, which is 10 AM Eastern in winter and 11 AM in summer, and the recovery run at 17:00 UTC. Each can fire any time in its hour. The recovery run does nothing after a good morning run, and carries on after a failed one.
 - A Discord failure that is not about one event's post, such as an outage, a rate limit or a refused token, stops the run, and the recovery run carries on. If both runs of a day stop, that day's remaining reminders are skipped, and the next day's go out as usual.
 - A locked or inaccessible post makes the reminder run fail until someone fixes the post or closes the event. Logs say `Thread refused the bot for event <id>`, and the other events' reminders still go out.
 
