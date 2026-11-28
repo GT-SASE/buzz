@@ -29,6 +29,10 @@ const maxReadBytes = 5 << 20
 
 // Config wires a Mux to the rest of the server.
 type Config struct {
+	// Internal says whether a request comes from the Next app. The Mux answers
+	// one that does not before it reads the path or the body. Nil refuses every
+	// request, so a Mux built without it serves no one.
+	Internal func(http.Header) bool
 	// Authenticate resolves the caller. Nil means every request is anonymous,
 	// which the access interceptor refuses.
 	Authenticate Authenticate
@@ -38,17 +42,21 @@ type Config struct {
 
 // Mux routes Connect requests to the registered services.
 type Mux struct {
-	mux   *http.ServeMux
-	opts  []connect.HandlerOption
-	files *protoregistry.Files
+	mux      *http.ServeMux
+	opts     []connect.HandlerOption
+	files    *protoregistry.Files
+	internal func(http.Header) bool
+	log      io.Writer
 }
 
 // NewMux returns an empty Mux. The interceptors run in this order: failures
 // (outermost, so it sees every error), access, then protovalidate.
 func NewMux(cfg Config) *Mux {
 	return &Mux{
-		mux:   http.NewServeMux(),
-		files: protoregistry.GlobalFiles,
+		mux:      http.NewServeMux(),
+		files:    protoregistry.GlobalFiles,
+		internal: cfg.Internal,
+		log:      cfg.Log,
 		opts: []connect.HandlerOption{
 			connect.WithReadMaxBytes(maxReadBytes),
 			// No request compression. The cap above applies to the inflated
@@ -88,7 +96,32 @@ func (m *Mux) Register(newHandler func(...connect.HandlerOption) (string, http.H
 	return nil
 }
 
-func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) { m.mux.ServeHTTP(w, r) }
+// ServeHTTP answers a request that is not from the Next app with Unauthenticated
+// before anything is routed or decoded, then hands the rest to the services.
+func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if m.internal == nil || !m.internal(r.Header) {
+		m.refuseOutsider(w, r)
+		return
+	}
+	m.mux.ServeHTTP(w, r)
+}
+
+// outsiders writes the Connect error for any protocol a client may speak.
+var outsiders = connect.NewErrorWriter()
+
+// refuseOutsider answers 401 and logs one warn line, so a wrong or missing
+// BACKEND_INTERNAL_SECRET shows up in the logs and not only in the caller's.
+func (m *Mux) refuseOutsider(w http.ResponseWriter, r *http.Request) {
+	err := Refuse(connect.CodeUnauthenticated, "Internal secret required.")
+	logLine(m.log, errorLine{
+		Level:   "warn",
+		Event:   "rpc.error",
+		Path:    strings.TrimPrefix(r.URL.Path, Prefix+"/"),
+		Code:    connect.CodeUnauthenticated.String(),
+		Message: "internal secret missing or wrong",
+	})
+	_ = outsiders.Write(w, r, err)
+}
 
 // accessOf reads the access option of a method.
 func accessOf(md protoreflect.MethodDescriptor) buzzv1.Access {

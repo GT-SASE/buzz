@@ -15,7 +15,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
@@ -143,40 +145,85 @@ func TestRunShutsDownGracefully(t *testing.T) {
 	}
 }
 
-// Every method of every service in the contract, not only the ones written so
-// far, must refuse an anonymous caller under /rpc and be absent anywhere else.
-// A service mounted without the Mux's options, mounted outside the Mux, or left
-// unmounted fails here.
-func TestRPCRefusesAnonymousCallers(t *testing.T) {
+// testSecret is a BACKEND_INTERNAL_SECRET long enough to be accepted.
+var testSecret = strings.Repeat("s", auth.MinSecretLen)
+
+// rpcServer is the real routes with the services mounted behind a secret.
+func rpcServer(t *testing.T, secret string) http.Handler {
+	t.Helper()
 	mux := newMux(build{}, nil)
-	if err := mountRPC(mux); err != nil {
+	if err := mountRPC(mux, rpc.Config{Internal: auth.Internal(secret)}); err != nil {
 		t.Fatal(err)
 	}
-	post := func(path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
-		return rec
-	}
+	return mux
+}
+
+// eachMethod calls fn with "/<service>/<method>" for every method of every
+// service in the contract, not only the ones written so far.
+func eachMethod(t *testing.T, fn func(method string)) {
+	t.Helper()
 	calls := 0
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
 		for i := range fd.Services().Len() {
 			sd := fd.Services().Get(i)
 			for j := range sd.Methods().Len() {
-				method := "/" + string(sd.FullName()) + "/" + string(sd.Methods().Get(j).Name())
 				calls++
-				if rec := post("/rpc" + method); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"unauthenticated"`) {
-					t.Errorf("/rpc%s: got %d %s, want 401 unauthenticated", method, rec.Code, rec.Body.String())
-				}
-				if rec := post(method); rec.Code != http.StatusNotFound {
-					t.Errorf("%s: got %d, want 404: a service is mounted outside /rpc", method, rec.Code)
-				}
+				fn("/" + string(sd.FullName()) + "/" + string(sd.Methods().Get(j).Name()))
 			}
 		}
 		return true
 	})
 	if calls == 0 {
 		t.Fatal("no service in the registry")
+	}
+}
+
+func post(t *testing.T, h http.Handler, path, internal string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	if internal != "" {
+		req.Header.Set(auth.InternalHeader, internal)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+// Every method, from the Next app but with no session, refuses an anonymous
+// caller under /rpc and is absent anywhere else. A service mounted without the
+// Mux's options, mounted outside the Mux, or left unmounted fails here.
+func TestRPCRefusesAnonymousCallers(t *testing.T) {
+	mux := rpcServer(t, testSecret)
+	eachMethod(t, func(method string) {
+		if rec := post(t, mux, "/rpc"+method, testSecret); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"unauthenticated"`) || strings.Contains(rec.Body.String(), "Internal secret") {
+			t.Errorf("/rpc%s: got %d %s, want 401 unauthenticated from the access check", method, rec.Code, rec.Body.String())
+		}
+		if rec := post(t, mux, method, testSecret); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404: a service is mounted outside /rpc", method, rec.Code)
+		}
+	})
+}
+
+// With the secret missing, wrong, too short or unset, no method answers: the
+// Mux refuses before it reads the request. An unset secret must not match an
+// absent header.
+func TestRPCRefusesWithoutTheInternalSecret(t *testing.T) {
+	short := testSecret[:auth.MinSecretLen-1]
+	for name, tc := range map[string]struct{ server, header string }{
+		"no header":         {server: testSecret},
+		"wrong header":      {server: testSecret, header: short + "x"},
+		"prefix of it":      {server: testSecret, header: short},
+		"secret too short":  {server: short, header: short},
+		"secret unset":      {server: ""},
+		"secret only space": {server: strings.Repeat(" ", 40), header: ""},
+	} {
+		mux := rpcServer(t, tc.server)
+		eachMethod(t, func(method string) {
+			rec := post(t, mux, "/rpc"+method, tc.header)
+			if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "Internal secret required.") {
+				t.Errorf("%s: /rpc%s: got %d %s, want 401 Internal secret required.", name, method, rec.Code, rec.Body.String())
+			}
+		})
 	}
 }

@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which refuses everyone, and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (one method, `Whoami`), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -27,19 +27,36 @@ Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLC
 
 Every method sets `option (buzz.v1.access) = ACCESS_MEMBER | ACCESS_OFFICER | ACCESS_SUPER_ADMIN` (`options.proto`). It replaces `protectedProcedure`, `adminProcedure` and `superAdminProcedure`.
 
-`internal/rpc` is the only way to serve a service. `Mux.Register` takes a closure that calls the generated `NewXServiceHandler` with the options it is given, and returns an error when a method has no access option or is streaming. `cmd/server` exits on that error. A closure that drops the options would mount an unguarded service, which `Register` cannot see: `TestRPCRefusesAnonymousCallers` in `cmd/server` posts anonymously to every method of every service in the registry, and fails when one answers anything but 401 under `/rpc` or exists anywhere else. The interceptors, outermost first:
+`internal/rpc` is the only way to serve a service. `Mux.Register` takes a closure that calls the generated `NewXServiceHandler` with the options it is given, and returns an error when a method has no access option or is streaming. `cmd/server` exits on that error. A closure that drops the options would mount an unguarded service, which `Register` cannot see: `TestRPCRefusesAnonymousCallers` in `cmd/server` posts with the internal secret but no session to every method of every service in the registry, and fails when one answers anything but 401 under `/rpc` or exists anywhere else. Before the interceptors, `Mux.ServeHTTP` runs the internal-secret check (see "Who is calling"). The interceptors, outermost first:
 
 1. `failures` turns a panic into an error, writes one `"event":"rpc.error"` line (README, "When something breaks") and decides what the client reads. A message reaches it only when `Refuse(code, message)` built it or it is protovalidate's violations. Any other Connect error keeps its code and shows "Request failed.", because a handler may wrap a driver error in NotFound. Anything that is not a Connect error, and Internal, Unknown or DataLoss errors, show "Internal server error.". The log line keeps the raw message.
-2. `requireAccess` denies by default. It reads the method's access option and the caller from `Config.Authenticate`. With no `Authenticate` everyone is anonymous, so nothing answers until the session work adds one. The messages are the ones `trpc.ts` sends.
+2. `requireAccess` denies by default. It reads the method's access option and the caller from `Config.Authenticate`. With no `Authenticate` everyone is anonymous, so nothing answers. The messages are the ones `trpc.ts` sends. It puts the caller in the context for the handler (`rpc.CallerFrom`).
 3. `connectrpc.com/validate` enforces protovalidate rules and answers `invalid_argument` with the violations.
 
-Bodies over 5 MB are refused, and request compression is off: connect-go inflates the rest of an oversized gzip body just to report its size, so a 4.5 MB body would cost gigabytes of CPU before any interceptor runs. The services sit under `/rpc`, outside `/api/backend`, the cron paths and the Discord path, the only prefixes the public rewrites send here, so only a caller on the private binding reaches them. P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/rpc` or `/rpc/...`, and the P5 internal-secret check belongs in `Mux.ServeHTTP`, before the mux, so unauthenticated bytes are never decoded.
+Bodies over 5 MB are refused, and request compression is off: connect-go inflates the rest of an oversized gzip body just to report its size, so a 4.5 MB body would cost gigabytes of CPU before any interceptor runs. The services sit under `/rpc`, outside `/api/backend`, the cron paths and the Discord path, the only prefixes the public rewrites send here, so only a caller on the private binding reaches them. P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/rpc` or `/rpc/...`. If one ever did, the internal secret below would still turn an outside caller away.
 
 `internal/rpc/access.golden` lists every method of `buzz.v1` with its level. A test fails when it is stale: run `go test ./internal/rpc -update` and review the diff, because a lowered level is a security change.
 
 The first message with a protovalidate rule needs three things beyond the annotation, found by trying it: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and `include_imports: true` on the `protoc-gen-es` plugin so `buf/validate/validate_pb.ts` is generated.
 
-`createBackendClient(service, { baseUrl, headers })` in `packages/contract/src/client.ts` is the TypeScript side: JSON over fetch to `<baseUrl>/rpc`.
+`createBackendClient(service, { baseUrl, internalSecret, cookie })` in `packages/contract/src/client.ts` is the TypeScript side: JSON over fetch to `<baseUrl>/rpc`, with the two headers below.
+
+## Who is calling
+
+Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` rows. The Go service only reads them. Next sends two headers on every call, and `internal/auth` checks both.
+
+| Header | Holds | Checked by |
+| --- | --- | --- |
+| `x-buzz-internal` | `BACKEND_INTERNAL_SECRET`, at least 32 characters | `Mux.ServeHTTP`, before the request is routed or its body read |
+| `x-buzz-session` | the Auth.js session cookie's value: `__Secure-authjs.session-token` in production, `authjs.session-token` otherwise | `Sessions.Authenticate`, from the access interceptor |
+
+**The secret.** `auth.Internal` compares SHA-256 digests in constant time. A secret that is unset or under 32 characters passes nothing, so a deployment that forgot it refuses every call, and the server logs that at startup. A refused call is 401 `unauthenticated` "Internal secret required." and one `rpc.error` warn line. Whitespace around the secret is dropped on both sides, because a variable saved with a trailing CRLF would not match what fetch sends. Set it for Production and Preview (a preview calls its own backend, so the two may differ), and rotate it by changing the value and redeploying.
+
+**The session.** `Sessions.Authenticate` runs one query per call (`db/queries/buzz/session.sql`): the session joined to its user, where `expires > now()`. No row, an expired row or no header is anonymous, which the access interceptor answers with 401 `unauthenticated` "UNAUTHORIZED". The role is read from the user row each time, not copied into the session, so a demotion, or `member.revokeSessions` deleting the rows, takes effect on the very next call. A database error is an error, never anonymous. The token is a credential: it goes to that query and is not logged or wrapped in an error. Go never extends a session; Auth.js does, when the member next loads a page.
+
+**The caller.** `requireAccess` stores the caller in the context, and a handler reads it with `rpc.CallerFrom`. A member method takes the user from there and from nowhere else, and `TestMemberRequestsCarryNoUserID` fails when the request of a `MEMBER` method has a `user_id` field. `AuthService.Whoami` returns the caller's id, email, name and role.
+
+**On the Next side**, build the client once per request, from that request's `Cookie` header and `env.BACKEND_INTERNAL_SECRET`, in server code only. Nothing calls it yet.
 
 ## Run it
 
