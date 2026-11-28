@@ -27,6 +27,12 @@ updates:
           - drizzle-orm
           - drizzle-kit
           - eslint-plugin-drizzle
+      # protoc-gen-es, its runtime and buf move together; the generated code
+      # in packages/contract/src/gen has to be regenerated with them.
+      contract:
+        patterns:
+          - "@bufbuild/*"
+          - "@connectrpc/*"
       radix:
         patterns:
           - radix-ui
