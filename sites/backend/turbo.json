@@ -3,7 +3,9 @@
   "extends": ["//"],
   "tasks": {
     "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum"] },
-    "test": { "inputs": ["**/*.go", "go.mod", "go.sum"] },
+    "test": {
+      "inputs": ["**/*.go", "go.mod", "go.sum", "internal/rpc/access.golden"]
+    },
     "lint": {
       "inputs": [
         "**/*.go",
