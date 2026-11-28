@@ -8,17 +8,13 @@ narrative and `docs/site-structure.md` has diagrams. This file is the short, ver
 
 `.mcp.json` registers a stdio MCP server (`packages/mcp`, run with `bun packages/mcp/src/index.ts`
 from the repo root). It derives everything from the source at call time, so prefer it over
-trusting any list in prose, including this file:
+trusting any list in prose, including this file. This file is the resource `buzz://AGENTS.md`.
 
-- `buzz_guide` this file (also the resource `buzz://AGENTS.md`)
-- `buzz_trpc_procedures [filter]` every tRPC procedure: access, query/mutation, file:line
-- `buzz_db_schema [table] [database=all|buzz|bot]` buzz Drizzle tables (columns, keys, indexes) and the bot's tables, enums, domains and functions with signatures, read from the catalogs of an in-memory PGlite after applying `sites/discord-bot/db/drizzle`, grouped by schema; a failing migration is returned as the error
-- `buzz_migrations` buzz Drizzle SQL and the bot's Drizzle files, latest of each, and each process (bot production migrations are a manual owner step)
-- `buzz_routes` Next routes tagged marketing / portal member / portal admin / api, plus the bot's Vercel functions and crons
-- `buzz_bot_commands [filter]` the bot's slash commands, subcommands and options, from the definitions `register-commands.ts` sends
-- `buzz_version` footer version rule, computed build, every workspace (including `@buzz/discord-bot`) with mismatches flagged, README table
-- `buzz_run_checks tasks=[lint|typecheck|format|test|typecheck:tsc|bot:test|bot:test:db|bot:test:db:concurrency] [force]` runs turbo; `test`, `bot:test` and `bot:test:db` are refused unless the server env has `TEST_DATABASE_URL` on a local scratch DB; `bot:test:db:concurrency` also needs `CONCURRENCY_DATABASE_URL` passing the same guard
-- `buzz_deploy_status` latest main commit, its Vercel status, the latest GitHub CI conclusion for main (Vercel success alone is not enough), live footer version
+- `buzz_find [q] [in=rpc|table|route|cmd|migration] [page]` no args: counts. Else a line per hit whose name contains `q`, 50 a page; an exact name or a single hit returns detail (rpc: access, file:line; table: columns, keys, indexes; route: file; cmd: subcommands, options; migration: path). Tables are buzz's Drizzle ones plus the bot's, read from an in-memory PGlite with `sites/discord-bot/db/drizzle` applied (a failing bot migration comes back as the error; PGlite boots on the first table lookup)
+- `buzz_check tasks=[lint|typecheck|format|test|typecheck:tsc|bot:test|bot:test:db|bot:test:db:concurrency] [force]` runs turbo; `PASS` or the failing lines. `test`, `bot:test` and `bot:test:db` are refused unless the server env has `TEST_DATABASE_URL` on a local scratch DB; `bot:test:db:concurrency` also needs `CONCURRENCY_DATABASE_URL` passing the same guard
+- `buzz_status` site version, workspaces off that version, main's Vercel status and latest CI conclusion (Vercel success alone is not enough), live footer version
+
+`packages/mcp/budget.txt` caps tools/list and each typical response in bytes, and `tests/mcp/mcp-budget.test.ts` fails over a cap. Keep descriptions to one line and output terse; raising a cap is a deliberate edit.
 
 ## Layout
 
@@ -95,7 +91,7 @@ Remote cache (Vercel, team `sasegt`) is optional and off by default. Locally: `b
 
 - The repo-root `.env` is the PRODUCTION database. Never run tests, migrations or scripts against it. `bunfig.toml` sets `env = false` so Bun does not auto-load it.
 - Test against a disposable Postgres and export both `DATABASE_URL` and `TEST_DATABASE_URL` to it before `db:migrate` and `check`.
-- Never probe `/api/health` or any DB-backed route for uptime or liveness; it wakes and loads the production database. Check the footer version on `/` instead (`buzz_deploy_status`).
+- Never probe `/api/health` or any DB-backed route for uptime or liveness; it wakes and loads the production database. Check the footer version on `/` instead (`buzz_status`).
 - Do not paste secrets into commits, PRs or logs.
 
 ## Workflow
@@ -104,7 +100,7 @@ Remote cache (Vercel, team `sasegt`) is optional and off by default. Locally: `b
 2. Commit, push, open a PR to `main`. Commits and PRs carry no AI co-author or attribution lines.
 3. Run CI locally on a disposable Postgres in a clean tree: `bun run check` (use `--force`).
 4. Merge with `gh pr merge N --merge`. CI runs on pull requests and on pushes to `main` only, so a branch pushed without a PR runs nothing.
-5. Check the Vercel commit status on the merge commit (`buzz_deploy_status`), then `bun scripts/smoke.mjs`, then GitHub CI on `main` (`gh run list --workflow CI --branch main --limit 1`). GitHub CI checks out a shallow clone, so tests that read git history can pass locally and fail there.
+5. Check the Vercel commit status on the merge commit (`buzz_status`), then `bun scripts/smoke.mjs`, then GitHub CI on `main` (`gh run list --workflow CI --branch main --limit 1`). GitHub CI checks out a shallow clone, so tests that read git history can pass locally and fail there.
 
 ## Content Security Policy
 
@@ -114,7 +110,7 @@ Production migrates during the Vercel production build (`scripts/vercel-build.mj
 
 ## Versioning
 
-One version for the whole repo, shown as `vX.Y.Z` in the footer, the MCP server version and every workspace `package.json`. The site's MAJOR.MINOR is `version` in `sites/web/package.json`; PATCH is first-parent commits since that line last changed and rolls into MINOR at 100. For a feature release worth naming, edit the `version` of every workspace package.json (root, `packages/*`, `sites/*`) to the same new `X.Y.0` (`tests/repo/versions.test.ts` enforces it) and add a row to the README version table. Never change `sites/web/package.json`'s version line otherwise: that resets the footer patch. Use `buzz_version`, which lists each workspace and flags mismatches.
+One version for the whole repo, shown as `vX.Y.Z` in the footer, the MCP server version and every workspace `package.json`. The site's MAJOR.MINOR is `version` in `sites/web/package.json`; PATCH is first-parent commits since that line last changed and rolls into MINOR at 100. For a feature release worth naming, edit the `version` of every workspace package.json (root, `packages/*`, `sites/*`) to the same new `X.Y.0` (`tests/repo/versions.test.ts` enforces it) and add a row to the README version table. Never change `sites/web/package.json`'s version line otherwise: that resets the footer patch. `buzz_status` flags a workspace that differs from the site.
 
 ## How-to
 
@@ -127,6 +123,7 @@ Add a table + migration
 1. Define it in `packages/db/src/schema.ts` with `createTable("name", ...)` and index/constraint names through `idx("...")` (prefix `buzz_`).
 2. `bun run db:generate`, commit the new SQL and `drizzle/meta`, then `bun run db:migrate` on a disposable DB.
 3. Never edit an applied migration; add a new one.
+4. The bot's database is separate: `sites/discord-bot/src/db/schema.ts`, then `bun run --cwd sites/discord-bot db:generate` into `sites/discord-bot/db/drizzle` (`--custom` for a trigger or grant; repeat the `bot_app` REVOKEs and grants for a new object). Production is a manual owner step, migrations before code: `sites/discord-bot/docs/RUNBOOK.md`.
 
 Add a portal admin page
 1. Create `sites/web/src/app/portal/(member)/admin/<name>/page.tsx`; prefetch with `api.<router>.<proc>.prefetch()` and wrap in `HydrateClient` like `admin/pages/page.tsx`.

@@ -1,16 +1,18 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  failureLines,
   guardTestDatabase,
   planChecks,
   runChecks,
 } from "../../packages/mcp/src/checks";
+import { find } from "../../packages/mcp/src/find";
 import {
   ciStatus,
   formatCiRun,
+  formatMain,
   latestVercelStatuses,
-  migrations,
-  version,
+  versionMismatches,
 } from "../../packages/mcp/src/project";
 
 const prod = "postgresql://u:p@localhost:5432/prod";
@@ -122,7 +124,7 @@ describe("ciStatus", () => {
   };
 
   it("reports a red run as not green", () => {
-    expect(formatCiRun([run])).toContain("failure aaaaaaa");
+    expect(formatCiRun([run])).toContain("CI: failure");
     expect(formatCiRun([run])).toContain("NOT GREEN");
     expect(formatCiRun([{ ...run, conclusion: "success" }])).not.toContain(
       "NOT GREEN",
@@ -144,9 +146,7 @@ describe("ciStatus", () => {
     const out = await ciStatus(() =>
       Promise.reject(new Error("spawn gh ENOENT\nmore")),
     );
-    expect(out).toBe(
-      "github CI (main) unavailable (gh missing or not authed): spawn gh ENOENT",
-    );
+    expect(out).toBe("CI: unavailable (spawn gh ENOENT)");
   });
 
   it("parses gh's JSON", async () => {
@@ -155,14 +155,73 @@ describe("ciStatus", () => {
   });
 });
 
+describe("status line", () => {
+  it("shows Vercel as ok, or the state and a cut description", () => {
+    const sha = "a".repeat(40);
+    const ok = [{ context: "Vercel", state: "success", description: "x" }];
+    expect(formatMain(sha, "subject", ok, "CI: success")).toBe(
+      "main aaaaaaa subject; vercel ok; CI: success",
+    );
+    const bad = [
+      { context: "Vercel", state: "failure", description: "d".repeat(200) },
+    ];
+    expect(formatMain(sha, "s", bad, "CI: success")).toContain(
+      `failure (${"d".repeat(80)})`,
+    );
+    expect(formatMain(sha, "s", [], "CI: success")).toContain("vercel none");
+  });
+});
+
+describe("failureLines", () => {
+  it("keeps failing test names and error lines, not the passing output", () => {
+    const out = [
+      "bun test v1.4",
+      ...Array.from({ length: 50 }, (_, i) => `(pass) suite > case ${i}`),
+      "(fail) page router > rejects a bad slug [1.2ms]",
+      "error: expect(received).toBe(expected)",
+      "\u001b[31mapps/x.ts(3,1): error TS2322: bad type\u001b[0m",
+    ].join("\n");
+    expect(failureLines(out)).toBe(
+      [
+        "(fail) page router > rejects a bad slug [1.2ms]",
+        "error: expect(received).toBe(expected)",
+        "apps/x.ts(3,1): error TS2322: bad type",
+      ].join("\n"),
+    );
+  });
+
+  it("hides the user and password of a URL, even one the cut would split", () => {
+    // Passwords of 3 characters stay under the gitleaks rule's 4-character floor.
+    const out = [
+      "error: connect failed postgres://postgres:pw1@127.0.0.1:5544/x",
+      // The 160-character cut would land inside `u:pw2`.
+      `error: ${"x".repeat(137)} postgres://u:pw2@h/db`,
+    ].join("\n");
+    const r = failureLines(out);
+    expect(r.split("\n")[0]).toBe(
+      "error: connect failed postgres://***@127.0.0.1:5544/x",
+    );
+    expect(r).not.toContain("pw");
+  });
+
+  it("falls back to the last lines and caps the line count and width", () => {
+    const quiet = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
+    expect(failureLines(quiet).split("\n")).toHaveLength(10);
+    const noisy = Array.from({ length: 80 }, () => `error: ${"x".repeat(300)}`);
+    const lines = failureLines(noisy.join("\n")).split("\n");
+    expect(lines).toHaveLength(15);
+    expect(lines[0]).toHaveLength(160);
+  });
+});
+
 describe("workspace versions and migrations", () => {
-  it("lists the bot workspace in buzz_version and both migration sets", async () => {
-    const v = await version();
-    expect(v).toContain("@buzz/discord-bot");
-    const m = migrations();
-    expect(m).toContain("== bot database (Drizzle");
-    expect(m).toContain("0000_baseline.sql");
-    expect(m).toContain("manual owner step");
-    expect(m).toContain("packages/db/drizzle/0011_page.sql");
+  it("finds no workspace off the site version and lists both migration sets", async () => {
+    expect(versionMismatches()).toEqual([]);
+    expect(await find("0011", "migration")).toBe(
+      "packages/db/drizzle/0011_page.sql",
+    );
+    expect(await find("0000_baseline", "migration")).toBe(
+      "sites/discord-bot/db/drizzle/0000_baseline.sql",
+    );
   });
 });

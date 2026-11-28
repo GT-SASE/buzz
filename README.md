@@ -130,7 +130,7 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 
 ## Agent tooling
 
-Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, `packages/mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `bun packages/mcp/src/index.ts`. It reads the source at call time and exposes the tRPC procedures, DB schema, migrations, routes, version, a guarded check runner and deploy status.
+Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, `packages/mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `bun packages/mcp/src/index.ts`. It reads the source at call time and exposes a search over the tRPC procedures, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`packages/mcp/budget.txt`).
 
 ## Setup
 

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { stripVTControlCharacters } from "node:util";
 
 import { readEnvFileValue, repoPath, repoRoot } from "./repo";
 
@@ -98,6 +99,28 @@ export function guardTestDatabase(
 
 export type CheckResult = { ok: boolean; output: string };
 
+const SIGNAL = /\(fail\)|\berror\b|\bFAIL\b|\[warn\]/i;
+
+/**
+ * The lines that say what broke: failing test names and error lines, at most
+ * 15, each cut at 160 characters. With no such line, the last 10 lines. The
+ * user and password in a URL (`://user:pass@host`) are replaced with `***`
+ * before the cut, so a test that prints a connection string leaks nothing.
+ */
+export function failureLines(output: string): string {
+  const lines = stripVTControlCharacters(output).split(/\r?\n/).filter(Boolean);
+  const hits = lines.filter((l) => SIGNAL.test(l));
+  return (hits.length > 0 ? hits.slice(0, 15) : lines.slice(-10))
+    .map((l) => l.replace(/(:\/\/)[^\s/@]+@/g, "$1***@").slice(0, 160))
+    .join("\n");
+}
+
+export const passText = (tasks: CheckTask[], secs: number) =>
+  `PASS ${tasks.join(",")} ${secs}s`;
+
+export const failText = (tasks: CheckTask[], output: string) =>
+  `FAIL ${tasks.join(",")}\n${failureLines(output)}`;
+
 export async function runChecks(
   tasks: CheckTask[],
   force = false,
@@ -121,13 +144,13 @@ export async function runChecks(
   env.SKIP_ENV_VALIDATION = "1";
   env.MSYS_NO_PATHCONV = "1";
 
-  let output = "";
+  const started = Date.now();
   for (const args of planChecks(tasks, force)) {
     const r = await runBun(args, env);
-    output += `${output ? "\n\n" : ""}bun ${args.join(" ")}\n${r.output}`;
-    if (!r.ok) return { ok: false, output };
+    if (!r.ok) return { ok: false, output: failText(tasks, r.output) };
   }
-  return { ok: true, output };
+  const secs = Math.round((Date.now() - started) / 100) / 10;
+  return { ok: true, output: passText(tasks, secs) };
 }
 
 function runBun(args: string[], env: NodeJS.ProcessEnv): Promise<CheckResult> {
@@ -143,7 +166,7 @@ function runBun(args: string[], env: NodeJS.ProcessEnv): Promise<CheckResult> {
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      const tail = out.trimEnd().split(/\r?\n/).slice(-80).join("\n");
+      const tail = out.trimEnd().split(/\r?\n/).slice(-300).join("\n");
       resolve({ ok: code === 0, output: tail });
     });
   });
