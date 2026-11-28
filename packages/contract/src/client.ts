@@ -6,28 +6,65 @@ import {
 } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
+// This package loads no Node types (it only needs fetch). NODE_ENV is all it
+// reads of the environment.
+declare const process: { env: { NODE_ENV?: string } };
+
 /** Where the Go service mounts its RPCs: `Prefix` in sites/backend/internal/rpc. */
 const RPC_PREFIX = "/rpc";
 
 export type BackendOptions = {
   /** The service's origin, such as the `PRIVATE_API_URL` binding. */
   baseUrl: string;
-  /** Sent on every call, such as the session and internal-secret headers. */
-  headers?: Record<string, string>;
+  /**
+   * BACKEND_INTERNAL_SECRET: what proves to the service that a request came
+   * from this app. Server code only; it must never reach the browser.
+   */
+  internalSecret: string;
+  /**
+   * The incoming request's `Cookie` header. The Auth.js session cookie in it
+   * goes to the service as `x-buzz-session`; with none, the call is anonymous.
+   */
+  cookie?: string | null;
 };
+
+/**
+ * The name of Auth.js's session cookie. `packages/auth/src/config.ts` picks it
+ * by the same NODE_ENV test, and a test pins the two together.
+ */
+export function sessionCookieName(): string {
+  return process.env.NODE_ENV === "production"
+    ? "__Secure-authjs.session-token"
+    : "authjs.session-token";
+}
+
+/** The session token in a `Cookie` header, if there is one. */
+function sessionToken(cookie: string | null | undefined): string | undefined {
+  const name = sessionCookieName();
+  for (const pair of cookie?.split(";") ?? []) {
+    const [key, ...value] = pair.trim().split("=");
+    if (key === name) return value.join("=") || undefined;
+  }
+  return undefined;
+}
 
 /**
  * A Connect client for one generated service, over fetch so it runs wherever
  * the Next app does (Bun included). Requests are plain JSON over POST.
+ *
+ * Build one per request, from that request's cookie. It sends the caller's
+ * session, so a client kept at module scope would act for whoever came first.
  */
 export function createBackendClient<S extends DescService>(
   service: S,
-  { baseUrl, headers = {} }: BackendOptions,
+  { baseUrl, internalSecret, cookie }: BackendOptions,
 ): Client<S> {
+  const token = sessionToken(cookie);
   const addHeaders: Interceptor = (next) => (req) => {
-    for (const [name, value] of Object.entries(headers)) {
-      req.header.set(name, value);
-    }
+    // fetch drops the whitespace around a header value, and the service drops it
+    // from the variable too, so a secret saved with a trailing newline still matches.
+    req.header.set("x-buzz-internal", internalSecret.trim());
+    if (token) req.header.set("x-buzz-session", token);
     return next(req);
   };
   return createClient(
