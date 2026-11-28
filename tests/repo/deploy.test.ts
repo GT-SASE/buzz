@@ -1,15 +1,46 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
 import { site } from "~/data/site";
 
+type Service = {
+  root: string;
+  framework: string;
+  installCommand?: string;
+  buildCommand?: string;
+  bindings?: { type: string; service: string; format: string; env: string }[];
+};
+
+type Vercel = {
+  bunVersion: string;
+  regions: string[];
+  env: { AUTH_REDIRECT_PROXY_URL?: string };
+  crons: { path: string; schedule: string }[];
+  services: { frontend: Service; backend: Service };
+  rewrites: { source: string; destination: { service: string } }[];
+};
+
+const vercel = Bun.TOML.parse(readFileSync("vercel.toml", "utf8")) as Vercel;
+const { frontend, backend } = vercel.services;
+
+/**
+ * The service the first matching rewrite sends `pathname` to, as Vercel picks
+ * it. A source here is a literal path with `(.*)` groups, which RegExp reads as
+ * written. Another syntax (`:name`, `*`, `?`) needs a real path-to-regexp, so
+ * it fails the test instead of matching wrongly.
+ */
+function serviceFor(pathname: string): string | undefined {
+  for (const { source, destination } of vercel.rewrites) {
+    expect(source).toMatch(/^(?:[\w/.-]|\(\.\*\))*$/);
+    if (new RegExp(`^${source}$`).test(pathname)) return destination.service;
+  }
+  return undefined;
+}
+
 describe("vercel deploy", () => {
   it("pins Google's callback to the public origin", () => {
     const proxy = `${site.url}/api/auth`;
-    const vercel = JSON.parse(
-      readFileSync("sites/web/vercel.json", "utf8"),
-    ) as { env?: { AUTH_REDIRECT_PROXY_URL?: string } };
-    expect(vercel.env?.AUTH_REDIRECT_PROXY_URL).toBe(proxy);
+    expect(vercel.env.AUTH_REDIRECT_PROXY_URL).toBe(proxy);
 
     const auth = readFileSync("packages/auth/src/index.ts", "utf8");
     expect(auth).toContain(`"${proxy}"`);
@@ -19,16 +50,9 @@ describe("vercel deploy", () => {
   });
 
   it("applies committed migrations before the Next build", () => {
-    const vercel = JSON.parse(
-      readFileSync("sites/web/vercel.json", "utf8"),
-    ) as {
-      buildCommand: string;
-      installCommand: string;
-      bunVersion: string;
-    };
-    expect(vercel.buildCommand).toContain("bun run vercel-build");
-    expect(vercel.installCommand).toContain("bun install");
-    expect(vercel.installCommand).toContain("frozen-lockfile");
+    expect(frontend.buildCommand).toContain("bun run vercel-build");
+    expect(frontend.installCommand).toContain("bun install");
+    expect(frontend.installCommand).toContain("frozen-lockfile");
     expect(vercel.bunVersion).toBe("1.4.x");
 
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
@@ -47,5 +71,94 @@ describe("vercel deploy", () => {
       "utf8",
     );
     expect(journal).toContain("0002_wandering_queen_noir");
+  });
+
+  it("builds the web app and the Go backend as two services in cle1", () => {
+    expect(Object.keys(vercel.services).sort()).toEqual([
+      "backend",
+      "frontend",
+    ]);
+    expect(frontend.root).toBe("sites/web/");
+    expect(frontend.framework).toBe("nextjs");
+    expect(backend.root).toBe("sites/backend/");
+    expect(backend.framework).toBe("go");
+    expect(vercel.regions).toEqual(["cle1"]);
+
+    // The Go preset looks for go.mod in the service root and for this entrypoint.
+    expect(existsSync("sites/backend/go.mod")).toBe(true);
+    expect(existsSync("sites/backend/cmd/server/main.go")).toBe(true);
+
+    expect(frontend.bindings).toEqual([
+      {
+        type: "service",
+        service: "backend",
+        format: "url",
+        env: "PRIVATE_API_URL",
+      },
+    ]);
+    expect(backend.bindings).toBeUndefined();
+  });
+
+  it("keeps to one config file, and no build keys outside a service", () => {
+    expect(existsSync("vercel.json")).toBe(false);
+    expect(existsSync("sites/web/vercel.json")).toBe(false);
+    // Vercel rejects these at the top level once `services` is present.
+    for (const key of [
+      "functions",
+      "installCommand",
+      "buildCommand",
+      "devCommand",
+      "ignoreCommand",
+      "outputDirectory",
+      "framework",
+    ]) {
+      expect(vercel).not.toHaveProperty(key);
+    }
+  });
+
+  it("sends only /api/backend to the backend", () => {
+    expect(serviceFor("/api/backend/version")).toBe("backend");
+    for (const path of [
+      "/",
+      "/portal/signin",
+      "/api/trpc/event.upcoming",
+      "/api/discord/interactions",
+      "/api/cron/elections",
+      "/healthz",
+    ]) {
+      expect(serviceFor(path)).toBe("frontend");
+    }
+    expect(vercel.rewrites.at(-1)).toEqual({
+      source: "/(.*)",
+      destination: { service: "frontend" },
+    });
+  });
+
+  it("keeps /rpc and /internal off the public rewrites", () => {
+    // The Connect services and the internal endpoints answer a caller on the
+    // private binding only. A public path to them would skip the web app's
+    // session check, so no backend source may match them.
+    for (const path of [
+      "/rpc",
+      "/rpc/",
+      "/rpc/buzz.v1.AuthService/Whoami",
+      "/internal",
+      "/internal/discord/interactions",
+      "/internal/discord/deferred",
+    ]) {
+      expect(serviceFor(path)).toBe("frontend");
+    }
+  });
+
+  it("schedules each cron on a route the web app serves", () => {
+    expect(vercel.crons).toEqual([
+      { path: "/api/cron/elections", schedule: "0 9 * * *" },
+      { path: "/api/cron/discord-reminders", schedule: "0 15 * * *" },
+      { path: "/api/cron/discord-reminders", schedule: "0 17 * * *" },
+    ]);
+    for (const { path } of vercel.crons) {
+      expect(serviceFor(path)).toBe("frontend");
+      expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(true);
+    }
   });
 });

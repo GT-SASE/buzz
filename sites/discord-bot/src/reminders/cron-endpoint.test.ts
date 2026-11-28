@@ -90,11 +90,8 @@ describe("deployment settings", () => {
   const HOUR_MS = 3_600_000;
 
   it("schedules a morning run and a recovery run of this endpoint", () => {
-    const { crons } = JSON.parse(
-      readFileSync(
-        new URL("../../../web/vercel.json", import.meta.url),
-        "utf8",
-      ),
+    const { crons } = Bun.TOML.parse(
+      readFileSync(new URL("../../../../vercel.toml", import.meta.url), "utf8"),
     ) as { crons: { path: string; schedule: string }[] };
 
     expect(crons.filter(({ path }) => path === CRON_PATH)).toEqual([
