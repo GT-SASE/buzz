@@ -1,0 +1,30 @@
+{
+  "name": "@buzz/contract",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/client.ts",
+  "types": "./src/client.ts",
+  "exports": {
+    ".": "./src/client.ts",
+    "./gen/*": "./src/gen/*.ts"
+  },
+  "scripts": {
+    "generate": "buf generate",
+    "lint": "buf lint",
+    "breaking": "buf breaking --against ../../.git#branch=origin/main,subdir=packages/contract",
+    "typecheck": "tsrs --noEmit --fast",
+    "typecheck:tsc": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.3.0",
+    "@connectrpc/connect-web": "^2.3.0"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.75.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "tsrs": "0.20.1-ts7.1.0-beta",
+    "typescript-7": "npm:typescript@^7.0.0"
+  }
+}

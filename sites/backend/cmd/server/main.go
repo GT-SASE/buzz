@@ -78,8 +78,13 @@ func main() {
 		slog.Error("listen failed", "addr", addr, "err", err)
 		os.Exit(1)
 	}
+	mux := newMux(currentBuild())
+	if err := mountRPC(mux); err != nil {
+		slog.Error("rpc setup failed", "err", err)
+		os.Exit(1)
+	}
 	slog.Info("listening", "addr", ln.Addr().String())
-	if err := run(ctx, ln, newMux(currentBuild())); err != nil {
+	if err := run(ctx, ln, mux); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}

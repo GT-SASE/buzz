@@ -7,8 +7,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
@@ -93,5 +97,43 @@ func TestRunShutsDownGracefully(t *testing.T) {
 	}
 	if err := <-stopped; err != nil {
 		t.Fatalf("run = %v, want nil", err)
+	}
+}
+
+// Every method of every service in the contract, not only the ones written so
+// far, must refuse an anonymous caller under /rpc and be absent anywhere else.
+// A service mounted without the Mux's options, mounted outside the Mux, or left
+// unmounted fails here.
+func TestRPCRefusesAnonymousCallers(t *testing.T) {
+	mux := newMux(build{})
+	if err := mountRPC(mux); err != nil {
+		t.Fatal(err)
+	}
+	post := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	calls := 0
+	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
+		for i := range fd.Services().Len() {
+			sd := fd.Services().Get(i)
+			for j := range sd.Methods().Len() {
+				method := "/" + string(sd.FullName()) + "/" + string(sd.Methods().Get(j).Name())
+				calls++
+				if rec := post("/rpc" + method); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"unauthenticated"`) {
+					t.Errorf("/rpc%s: got %d %s, want 401 unauthenticated", method, rec.Code, rec.Body.String())
+				}
+				if rec := post(method); rec.Code != http.StatusNotFound {
+					t.Errorf("%s: got %d, want 404: a service is mounted outside /rpc", method, rec.Code)
+				}
+			}
+		}
+		return true
+	})
+	if calls == 0 {
+		t.Fatal("no service in the registry")
 	}
 }

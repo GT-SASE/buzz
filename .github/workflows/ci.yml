@@ -133,6 +133,40 @@ jobs:
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
 
+  # packages/contract: buf lint, no breaking change against main, and generated
+  # code that matches the .proto files. buf and protoc-gen-es come from bun.lock;
+  # protoc-gen-go and protoc-gen-connect-go from sites/backend/go.mod, so they
+  # match the runtime the service links.
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # buf breaking reads origin/main from the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/go.sum
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd packages/contract lint
+      # Until main has the contract there is nothing to compare with.
+      - name: Breaking changes against main
+        run: |
+          if git cat-file -e origin/main:packages/contract/buf.yaml 2>/dev/null; then
+            bun run --cwd packages/contract breaking
+          fi
+      - name: Generated code is fresh
+        run: |
+          bun run --cwd packages/contract generate
+          git status --short
+          test -z "$(git status --porcelain)"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10

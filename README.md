@@ -13,6 +13,7 @@ packages/db     @buzz/db     drizzle schema, the client, drizzle-kit config
 packages/auth   @buzz/auth   NextAuth config and the auth() helper
 packages/api    @buzz/api    tRPC context, procedures, routers
 packages/mcp    @buzz/mcp    the MCP server for coding agents (see Agent tooling)
+packages/contract  @buzz/contract  the Connect API contract: .proto files, generated Go and TypeScript, the client (see docs/go-backend.md)
 sites/web       @buzz/web    the Next.js app
 sites/backend   @buzz/backend   the Go service that will replace the TypeScript backend (not deployed yet, see docs/go-backend.md)
 sites/discord-bot  @buzz/discord-bot  the events team Discord bot (served by `sites/web` routes, its own `discord_bot` schema in the same Postgres)
@@ -21,7 +22,7 @@ sites/discord-bot  @buzz/discord-bot  the events team Discord bot (served by `si
 Outside the workspaces:
 
 ```
-tests/            root test suites by area: api/ integration/ db/ web/ mcp/ repo/, plus shared setup/ helpers/ mocks/
+tests/            root test suites by area: api/ contract/ integration/ db/ web/ mcp/ repo/, plus shared setup/ helpers/ mocks/
 scripts/          build, smoke, uptime, gitleaks install, start-database.sh, fonts/
 config/gitleaks/  secret-scan rules and the pinned gitleaks version
 docs/             site-structure.md, plus archive/ for retired plans
@@ -245,6 +246,15 @@ hitting an officer procedure, an expired check-in code, a rate limit. A
 `"level":"error"` line carries a stack and is a real fault. Each line names the
 procedure `path` and the `userId` that called it, so an officer reporting "the
 scanner did nothing" is findable without reproducing it.
+
+The Go service (`sites/backend`, not deployed yet) logs its Connect calls the same
+way: filter on `"event":"rpc.error"`. The fields match. `level` is `warn` for a
+refusal (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
+`failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`) and
+`error` for anything else. `path` is the method, such as
+`buzz.v1.EventService/GetById`, and `code` is the Connect code. An `error` line
+holds the underlying error in `message`, which the caller never sees (they get
+"Internal server error."). A panic adds a `stack`.
 
 ## Promoting officers
 

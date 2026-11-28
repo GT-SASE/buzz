@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Access is the lowest role that may call a method. The server refuses to
+// start when a method leaves it unset (ACCESS_UNSPECIFIED).
+enum Access {
+  ACCESS_UNSPECIFIED = 0;
+  // Any signed-in member.
+  ACCESS_MEMBER = 1;
+  // ADMIN or SUPER_ADMIN.
+  ACCESS_OFFICER = 2;
+  ACCESS_SUPER_ADMIN = 3;
+}
+
+extend google.protobuf.MethodOptions {
+  Access access = 50001;
+}
