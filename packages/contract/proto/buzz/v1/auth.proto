@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buzz/v1/options.proto";
+
+// AuthService is a placeholder until the session work fills in Whoami.
+service AuthService {
+  rpc Whoami(WhoamiRequest) returns (WhoamiResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+message WhoamiRequest {}
+
+message WhoamiResponse {}
