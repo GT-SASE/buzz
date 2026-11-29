@@ -13,6 +13,17 @@ buzz.v1.CommitteeService/Submit MEMBER
 buzz.v1.CommitteeService/Withdraw MEMBER
 buzz.v1.NotificationService/Mine MEMBER
 buzz.v1.NotificationService/Save MEMBER
+buzz.v1.PageService/ById OFFICER
+buzz.v1.PageService/Create OFFICER
+buzz.v1.PageService/Delete OFFICER
+buzz.v1.PageService/List OFFICER
+buzz.v1.PageService/Publish OFFICER
+buzz.v1.PageService/ReserveImageUpload OFFICER
+buzz.v1.PageService/Restore OFFICER
+buzz.v1.PageService/SaveDraft OFFICER
+buzz.v1.PageService/Unpublish OFFICER
+buzz.v1.PageService/UploadImage OFFICER
+buzz.v1.PageService/Versions OFFICER
 buzz.v1.ResumeService/Download MEMBER
 buzz.v1.ResumeService/DownloadMember OFFICER
 buzz.v1.ResumeService/Mine MEMBER

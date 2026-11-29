@@ -13,6 +13,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 )
 
@@ -45,6 +46,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewResumeServiceHandler(resume.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewPageServiceHandler(page.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
