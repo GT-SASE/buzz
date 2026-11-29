@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "buzz/v1/options.proto";
+
+// MentorshipService is SASE KIN: a member's yearly signup as a mentor or
+// mentee, and the kin group they sit in each semester. These are the methods
+// every signed-in member calls; the officer's side (signups, groups, points)
+// joins this service.
+service MentorshipService {
+  // Mine is the caller's signup for this school year with their group seat for
+  // this semester. It is unset when they have not signed up this year: last
+  // year's signup does not carry over.
+  rpc Mine(MentorshipServiceMineRequest) returns (MentorshipServiceMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // ExpressInterest signs the caller up for this school year, or changes the
+  // role and note of the signup they have. Sending it twice answers with the
+  // same row, and an enrolled member stays enrolled. A member in a group this
+  // semester cannot change their signup.
+  rpc ExpressInterest(MentorshipServiceExpressInterestRequest) returns (MentorshipServiceExpressInterestResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Withdraw marks the caller's signup withdrawn.
+  rpc Withdraw(MentorshipServiceWithdrawRequest) returns (MentorshipServiceWithdrawResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Groups is one semester's groups, this one when none is named, with
+  // headcount and semester points. Mentors are named so a mentee can choose;
+  // mentees' names and emails stay inside the group.
+  rpc Groups(MentorshipServiceGroupsRequest) returns (MentorshipServiceGroupsResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // MyGroup is the caller's group this semester and everyone in it. It is unset
+  // when they are not in one.
+  rpc MyGroup(MentorshipServiceMyGroupRequest) returns (MentorshipServiceMyGroupResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // JoinGroup seats the caller in an open group of this semester. The group row
+  // is locked first, so two members racing for the last seat cannot both take
+  // it.
+  rpc JoinGroup(MentorshipServiceJoinGroupRequest) returns (MentorshipServiceJoinGroupResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // LeaveGroup takes the caller out of their group, back to signed up. The
+  // year's KIN points stay with them.
+  rpc LeaveGroup(MentorshipServiceLeaveGroupRequest) returns (MentorshipServiceLeaveGroupResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+enum MentorshipRole {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  MENTORSHIP_ROLE_UNSPECIFIED = 0;
+  MENTORSHIP_ROLE_MENTOR = 1;
+  MENTORSHIP_ROLE_MENTEE = 2;
+}
+
+enum MentorshipStatus {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  MENTORSHIP_STATUS_UNSPECIFIED = 0;
+  MENTORSHIP_STATUS_INTERESTED = 1;
+  MENTORSHIP_STATUS_ENROLLED = 2;
+  MENTORSHIP_STATUS_WITHDRAWN = 3;
+}
+
+// MentorshipSignup is one member's signup for one school year: a row of
+// buzz_mentorship_enrollment. Points are the year's KIN total.
+message MentorshipSignup {
+  string user_id = 1;
+  // The school year, "2026-2027".
+  string year = 2;
+  MentorshipRole role = 3;
+  MentorshipStatus status = 4;
+  optional string note = 5;
+  int32 points = 6;
+  // Unset until the member is seated in a group.
+  google.protobuf.Timestamp enrolled_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// MentorshipSeat is MentorshipSignup with the group the member sits in this
+// semester. It repeats the fields, not nests them, because the procedure it
+// replaces answered one flat object.
+message MentorshipSeat {
+  string user_id = 1;
+  string year = 2;
+  MentorshipRole role = 3;
+  MentorshipStatus status = 4;
+  optional string note = 5;
+  int32 points = 6;
+  google.protobuf.Timestamp enrolled_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // Unset when they are in no group this semester.
+  optional string group_id = 10;
+}
+
+// KinGroupSummary is a group in the list a member picks from.
+message KinGroupSummary {
+  string id = 1;
+  string semester = 2;
+  string name = 3;
+  optional string description = 4;
+  // Unset when the group has no limit.
+  optional int32 capacity = 5;
+  bool is_open = 6;
+  int32 member_count = 7;
+  // The members' points for this semester.
+  int32 points = 8;
+  // The mentors' names, "Mentor" for one with no name.
+  repeated string mentors = 9;
+}
+
+// KinGroupMember is someone in the caller's own group.
+message KinGroupMember {
+  string user_id = 1;
+  MentorshipRole role = 2;
+  int32 points = 3;
+  optional string name = 4;
+  string email = 5;
+}
+
+// KinGroup is the caller's group with its roster, mentors first.
+message KinGroup {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  repeated KinGroupMember members = 4;
+}
+
+message MentorshipServiceMineRequest {}
+
+message MentorshipServiceMineResponse {
+  option (buzz.v1.legacy_result) = "signup";
+
+  MentorshipSeat signup = 1;
+}
+
+message MentorshipServiceExpressInterestRequest {
+  MentorshipRole role = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Up to 400 characters once trimmed. That is zod's count, UTF-16 units, and
+  // protovalidate counts code points and cannot trim, so the handler checks it.
+  optional string note = 2;
+}
+
+message MentorshipServiceExpressInterestResponse {
+  option (buzz.v1.legacy_result) = "signup";
+
+  MentorshipSignup signup = 1;
+}
+
+message MentorshipServiceWithdrawRequest {}
+
+message MentorshipServiceWithdrawResponse {
+  option (buzz.v1.legacy_result) = "signup";
+
+  MentorshipSignup signup = 1;
+}
+
+message MentorshipServiceGroupsRequest {
+  // A semester id such as "fall-2026", this semester when unset. Past
+  // semesters are read only history.
+  optional string semester = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+}
+
+message MentorshipServiceGroupsResponse {
+  option (buzz.v1.legacy_result) = "groups";
+
+  repeated KinGroupSummary groups = 1;
+}
+
+message MentorshipServiceMyGroupRequest {}
+
+message MentorshipServiceMyGroupResponse {
+  option (buzz.v1.legacy_result) = "group";
+
+  KinGroup group = 1;
+}
+
+message MentorshipServiceJoinGroupRequest {
+  string group_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message MentorshipServiceJoinGroupResponse {
+  option (buzz.v1.legacy_result) = "signup";
+
+  MentorshipSignup signup = 1;
+}
+
+message MentorshipServiceLeaveGroupRequest {}
+
+message MentorshipServiceLeaveGroupResponse {
+  option (buzz.v1.legacy_result) = "signup";
+
+  MentorshipSignup signup = 1;
+}
