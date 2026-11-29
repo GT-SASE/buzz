@@ -7,6 +7,7 @@ linters:
     - bodyclose
     - depguard
     - errorlint
+    - forbidigo
     - gosec
     - noctx
     - sqlclosecheck
@@ -42,6 +43,59 @@ linters:
           deny:
             - pkg: github.com/GT-SASE/buzz/sites/backend/internal/db/buzz
               desc: the bot has no access to buzz's tables
+        # Part of the guard that keeps the bot's one way out to Discord in
+        # internal/bot/discord/client. These are the ways to send an HTTP request
+        # that forbidigo cannot see by name, or that tests alone should use.
+        bot:
+          list-mode: lax
+          files:
+            - "**/internal/bot/**"
+            - "!**/internal/bot/discord/client/**"
+            - "!$test"
+          deny:
+            - pkg: net/http/httputil
+              desc: a reverse proxy sends requests; send to Discord through internal/bot/discord/client
+            - pkg: net/http/httptest
+              desc: for tests only
+            - pkg: crypto/tls
+              desc: a raw TLS connection sends requests; send to Discord through internal/bot/discord/client
+            - pkg: github.com/GT-SASE/buzz/sites/backend/internal/bot/testsupport
+              desc: test fixtures, imported by test files only
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # Each pattern is the source text of the expression, and pkg ties it to the
+        # package the identifier comes from, so a header's Get is not a request. The
+        # method patterns read the receiver's type, so any *http.Client is caught
+        # whichever package made it.
+        - pattern: ^http\.(Get|Head|Post|PostForm|NewRequest|NewRequestWithContext|Client|DefaultClient|DefaultTransport|Transport)$
+          pkg: ^net/http$
+          msg: send to Discord through internal/bot/discord/client
+        - pattern: ^http\.Client\.(Do|Get|Head|Post|PostForm)$
+          pkg: ^net/http$
+          msg: send to Discord through internal/bot/discord/client
+        - pattern: \.RoundTrip$
+          pkg: ^net/http$
+          msg: send to Discord through internal/bot/discord/client
+        - pattern: ^net\.(Dial|DialTimeout|Dialer)$
+          pkg: ^net$
+          msg: send to Discord through internal/bot/discord/client
+        # Text written in the source is an untyped constant given to safetext.Lit.
+        # Naming the type is how a string variable would get through.
+        - pattern: ^safetext\.Literal$
+          pkg: ^github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/safetext$
+          msg: pass an untyped string constant to safetext.Lit, never a variable
+  exclusions:
+    rules:
+      - path-except: ^internal/bot/
+        linters:
+          - forbidigo
+      - path: ^internal/bot/discord/(client|safetext)/
+        linters:
+          - forbidigo
+      - path: _test\.go$
+        linters:
+          - forbidigo
 
 formatters:
   enable:
