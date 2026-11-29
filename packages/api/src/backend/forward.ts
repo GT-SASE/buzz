@@ -8,18 +8,24 @@ import { sql } from "drizzle-orm";
 
 import { createBackendClient } from "@buzz/contract";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
+import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
+import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
-import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
+import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
 
 /**
  * The Go service behind each tRPC router. A router's PR adds its line.
  * `auth` is not a tRPC router: `auth.whoami` is the one method that has no
  * procedure, kept for the parity harness.
  */
-export const SERVICES: Record<string, DescService> = { auth: AuthService };
+export const SERVICES: Record<string, DescService> = {
+  auth: AuthService,
+  notification: NotificationService,
+  resume: ResumeService,
+};
 
 /** Where the service is and the secret that proves a call is ours. */
 export type Target = { baseUrl: string; internalSecret: string };
@@ -87,7 +93,7 @@ export async function callGo(
       fromLegacy(method.input, input),
       { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
     );
-    return toLegacy(method.output, response);
+    return toLegacyResponse(method.output, response);
   } catch (cause) {
     throw toTRPCError(cause);
   }

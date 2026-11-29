@@ -11,9 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
 // Options is a limit: Limit hits per window of Interval.
@@ -78,4 +80,24 @@ func (l *Limiter) Take(ctx context.Context, key string, o Options) (bool, error)
 // prune deletes the rows whose window ended more than an hour before now.
 func (l *Limiter) prune(ctx context.Context, now time.Time) error {
 	return l.q.PruneRateLimits(ctx, now.Add(-pruneAfter))
+}
+
+// The limits of packages/api/src/rate-limit.ts, which the keys below them
+// share with it. Each is per member and per minute.
+var (
+	ResumeUpload      = Options{Limit: 8, Interval: time.Minute}
+	NotificationPrefs = Options{Limit: 20, Interval: time.Minute}
+)
+
+// Assert is Take as the refusal a handler returns: ResourceExhausted with the
+// message of assertRateLimit in the TypeScript.
+func (l *Limiter) Assert(ctx context.Context, key string, o Options) error {
+	ok, err := l.Take(ctx, key, o)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return rpc.Refuse(connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	}
+	return nil
 }
