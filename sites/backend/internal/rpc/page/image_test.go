@@ -1,7 +1,8 @@
 // ports: tests/integration/page.integration.test.ts (describe "image upload": "is for officers
-// only", "limits how fast one officer can upload", and the rows and the audit row of "scales a wide
-// image to 1600 px, never enlarges, stores a WebP and audits it"). The processing with sharp, the
-// 5 MB form limit and GET /page-image/{id} stay in the Next routes and their tests.
+// only", "limits how fast one officer can upload" as ReserveImageUpload, and the rows and the audit
+// row of "scales a wide image to 1600 px, never enlarges, stores a WebP and audits it"). The
+// processing with sharp, the 5 MB form limit and GET /page-image/{id} stay in the Next routes and
+// their tests.
 package page
 
 import (
@@ -28,6 +29,16 @@ func webp(n int) []byte {
 
 func upload(name string, data []byte, width, height int32) *buzzv1.PageServiceUploadImageRequest {
 	return &buzzv1.PageServiceUploadImageRequest{FileName: name, Data: data, Width: width, Height: height}
+}
+
+// hits is how many uploads the limiter has counted under key.
+func (r rig) hits(t *testing.T, key string) int64 {
+	t.Helper()
+	var n int64
+	if err := r.pool.QueryRow(t.Context(), `SELECT coalesce(sum(count), 0) FROM buzz_rate_limit WHERE key = $1`, key).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func TestPageUploadImage(t *testing.T) {
@@ -104,29 +115,40 @@ func TestPageUploadImage(t *testing.T) {
 		}
 	})
 
-	t.Run("limits how fast one officer can upload", func(t *testing.T) {
+	t.Run("limits how fast one officer can reserve an upload", func(t *testing.T) {
 		r := newRig(t)
 		var codes []connect.Code
 		for range 14 {
-			_, err := r.officer.UploadImage(t.Context(), connect.NewRequest(upload("a.webp", webp(100), 1, 1)))
+			_, err := r.officer.ReserveImageUpload(t.Context(), connect.NewRequest(&buzzv1.PageServiceReserveImageUploadRequest{}))
 			codes = append(codes, connect.CodeOf(err))
 		}
-		stored := 0
+		allowed := 0
 		for _, c := range codes {
 			if c == 0 {
-				stored++
+				allowed++
 			}
 		}
-		if last := codes[len(codes)-1]; last != connect.CodeResourceExhausted || stored > 12 {
-			t.Errorf("codes %v: stored %d, last %v; want at most 12 and then resource_exhausted", codes, stored, last)
+		if last := codes[len(codes)-1]; last != connect.CodeResourceExhausted || allowed > 12 {
+			t.Errorf("codes %v: allowed %d, last %v; want at most 12 and then resource_exhausted", codes, allowed, last)
 		}
 		// Every call counts, the refused ones too, under the key the route used.
-		var hits int64
-		if err := r.pool.QueryRow(t.Context(), `SELECT coalesce(sum(count), 0) FROM buzz_rate_limit WHERE key = 'page-image:officer'`).Scan(&hits); err != nil || hits != 14 {
-			t.Errorf("%d hits under the route's key (%v), want 14", hits, err)
+		if hits := r.hits(t, "page-image:officer"); hits != 14 {
+			t.Errorf("%d hits under the route's key, want 14", hits)
 		}
+		err := fail(t, r.officer.ReserveImageUpload, &buzzv1.PageServiceReserveImageUploadRequest{})
+		rpctest.Refused(t, "reserve", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 	})
 
+	t.Run("takes no token, so a reserved upload costs one", func(t *testing.T) {
+		r := newRig(t)
+		do(t, r.officer.ReserveImageUpload, &buzzv1.PageServiceReserveImageUploadRequest{})
+		for range 3 {
+			do(t, r.officer.UploadImage, upload("a.webp", webp(100), 1, 1))
+		}
+		if hits := r.hits(t, "page-image:officer"); hits != 1 {
+			t.Errorf("%d hits after a reserve and three uploads, want 1", hits)
+		}
+	})
 	t.Run("says so when the table is not there yet", func(t *testing.T) {
 		r := newRig(t)
 		r.exec(t, `DROP TABLE buzz_page_image`)

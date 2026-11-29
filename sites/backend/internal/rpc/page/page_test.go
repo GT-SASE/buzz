@@ -238,6 +238,10 @@ func TestPageRouterAuthz(t *testing.T) {
 			_, err := c.Delete(t.Context(), connect.NewRequest(&buzzv1.PageServiceDeleteRequest{Id: "p1"}))
 			return err
 		},
+		"reserveImageUpload": func(c buzzv1connect.PageServiceClient) error {
+			_, err := c.ReserveImageUpload(t.Context(), connect.NewRequest(&buzzv1.PageServiceReserveImageUploadRequest{}))
+			return err
+		},
 		"uploadImage": func(c buzzv1connect.PageServiceClient) error {
 			_, err := c.UploadImage(t.Context(), connect.NewRequest(&buzzv1.PageServiceUploadImageRequest{Data: webp(100), Width: 1, Height: 1}))
 			return err

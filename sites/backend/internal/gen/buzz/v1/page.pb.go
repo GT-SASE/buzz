@@ -1413,6 +1413,78 @@ func (x *PageServiceDeleteResponse) GetRevalidate() []string {
 	return nil
 }
 
+type PageServiceReserveImageUploadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageServiceReserveImageUploadRequest) Reset() {
+	*x = PageServiceReserveImageUploadRequest{}
+	mi := &file_buzz_v1_page_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageServiceReserveImageUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageServiceReserveImageUploadRequest) ProtoMessage() {}
+
+func (x *PageServiceReserveImageUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_page_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageServiceReserveImageUploadRequest.ProtoReflect.Descriptor instead.
+func (*PageServiceReserveImageUploadRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_page_proto_rawDescGZIP(), []int{21}
+}
+
+type PageServiceReserveImageUploadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageServiceReserveImageUploadResponse) Reset() {
+	*x = PageServiceReserveImageUploadResponse{}
+	mi := &file_buzz_v1_page_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageServiceReserveImageUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageServiceReserveImageUploadResponse) ProtoMessage() {}
+
+func (x *PageServiceReserveImageUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_page_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageServiceReserveImageUploadResponse.ProtoReflect.Descriptor instead.
+func (*PageServiceReserveImageUploadResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_page_proto_rawDescGZIP(), []int{22}
+}
+
 type PageServiceUploadImageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the browser called the file. It is kept, cut to 120 characters, in
@@ -1428,7 +1500,7 @@ type PageServiceUploadImageRequest struct {
 
 func (x *PageServiceUploadImageRequest) Reset() {
 	*x = PageServiceUploadImageRequest{}
-	mi := &file_buzz_v1_page_proto_msgTypes[21]
+	mi := &file_buzz_v1_page_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1512,7 @@ func (x *PageServiceUploadImageRequest) String() string {
 func (*PageServiceUploadImageRequest) ProtoMessage() {}
 
 func (x *PageServiceUploadImageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_page_proto_msgTypes[21]
+	mi := &file_buzz_v1_page_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1525,7 @@ func (x *PageServiceUploadImageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageServiceUploadImageRequest.ProtoReflect.Descriptor instead.
 func (*PageServiceUploadImageRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_page_proto_rawDescGZIP(), []int{21}
+	return file_buzz_v1_page_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PageServiceUploadImageRequest) GetFileName() string {
@@ -1494,7 +1566,7 @@ type PageServiceUploadImageResponse struct {
 
 func (x *PageServiceUploadImageResponse) Reset() {
 	*x = PageServiceUploadImageResponse{}
-	mi := &file_buzz_v1_page_proto_msgTypes[22]
+	mi := &file_buzz_v1_page_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1578,7 @@ func (x *PageServiceUploadImageResponse) String() string {
 func (*PageServiceUploadImageResponse) ProtoMessage() {}
 
 func (x *PageServiceUploadImageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_page_proto_msgTypes[22]
+	mi := &file_buzz_v1_page_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1591,7 @@ func (x *PageServiceUploadImageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageServiceUploadImageResponse.ProtoReflect.Descriptor instead.
 func (*PageServiceUploadImageResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_page_proto_rawDescGZIP(), []int{22}
+	return file_buzz_v1_page_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PageServiceUploadImageResponse) GetId() string {
@@ -1645,7 +1717,9 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\x03old\x18\x03 \x03(\tR\x03old\x12\x1e\n" +
 	"\n" +
 	"revalidate\x18\x04 \x03(\tR\n" +
-	"revalidate\"~\n" +
+	"revalidate\"&\n" +
+	"$PageServiceReserveImageUploadRequest\"'\n" +
+	"%PageServiceReserveImageUploadResponse\"~\n" +
 	"\x1dPageServiceUploadImageRequest\x12\x1b\n" +
 	"\tfile_name\x18\x01 \x01(\tR\bfileName\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x14\n" +
@@ -1658,7 +1732,7 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\x17PAGE_VERSION_STATE_LIVE\x10\x01\x12 \n" +
 	"\x1cPAGE_VERSION_STATE_PUBLISHED\x10\x02\x12\x1f\n" +
 	"\x1bPAGE_VERSION_STATE_REPLACED\x10\x03\x12\x1c\n" +
-	"\x18PAGE_VERSION_STATE_DRAFT\x10\x04\x1a\x04\x98\xb5\x18\x012\x94\a\n" +
+	"\x18PAGE_VERSION_STATE_DRAFT\x10\x04\x1a\x04\x98\xb5\x18\x012\x8f\b\n" +
 	"\vPageService\x12O\n" +
 	"\x04List\x12\x1f.buzz.v1.PageServiceListRequest\x1a .buzz.v1.PageServiceListResponse\"\x04\x88\xb5\x18\x02\x12O\n" +
 	"\x04ById\x12\x1f.buzz.v1.PageServiceByIdRequest\x1a .buzz.v1.PageServiceByIdResponse\"\x04\x88\xb5\x18\x02\x12[\n" +
@@ -1668,7 +1742,8 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\aPublish\x12\".buzz.v1.PageServicePublishRequest\x1a#.buzz.v1.PageServicePublishResponse\"\x04\x88\xb5\x18\x02\x12^\n" +
 	"\tUnpublish\x12$.buzz.v1.PageServiceUnpublishRequest\x1a%.buzz.v1.PageServiceUnpublishResponse\"\x04\x88\xb5\x18\x02\x12X\n" +
 	"\aRestore\x12\".buzz.v1.PageServiceRestoreRequest\x1a#.buzz.v1.PageServiceRestoreResponse\"\x04\x88\xb5\x18\x02\x12U\n" +
-	"\x06Delete\x12!.buzz.v1.PageServiceDeleteRequest\x1a\".buzz.v1.PageServiceDeleteResponse\"\x04\x88\xb5\x18\x02\x12d\n" +
+	"\x06Delete\x12!.buzz.v1.PageServiceDeleteRequest\x1a\".buzz.v1.PageServiceDeleteResponse\"\x04\x88\xb5\x18\x02\x12y\n" +
+	"\x12ReserveImageUpload\x12-.buzz.v1.PageServiceReserveImageUploadRequest\x1a..buzz.v1.PageServiceReserveImageUploadResponse\"\x04\x88\xb5\x18\x02\x12d\n" +
 	"\vUploadImage\x12&.buzz.v1.PageServiceUploadImageRequest\x1a'.buzz.v1.PageServiceUploadImageResponse\"\x04\x88\xb5\x18\x02B\x98\x01\n" +
 	"\vcom.buzz.v1B\tPageProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
@@ -1685,49 +1760,51 @@ func file_buzz_v1_page_proto_rawDescGZIP() []byte {
 }
 
 var file_buzz_v1_page_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_buzz_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_buzz_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_buzz_v1_page_proto_goTypes = []any{
-	(PageVersionState)(0),                  // 0: buzz.v1.PageVersionState
-	(*PageSummary)(nil),                    // 1: buzz.v1.PageSummary
-	(*PageDraft)(nil),                      // 2: buzz.v1.PageDraft
-	(*PageVersion)(nil),                    // 3: buzz.v1.PageVersion
-	(*PageServiceListRequest)(nil),         // 4: buzz.v1.PageServiceListRequest
-	(*PageServiceListResponse)(nil),        // 5: buzz.v1.PageServiceListResponse
-	(*PageServiceByIdRequest)(nil),         // 6: buzz.v1.PageServiceByIdRequest
-	(*PageServiceByIdResponse)(nil),        // 7: buzz.v1.PageServiceByIdResponse
-	(*PageServiceVersionsRequest)(nil),     // 8: buzz.v1.PageServiceVersionsRequest
-	(*PageServiceVersionsResponse)(nil),    // 9: buzz.v1.PageServiceVersionsResponse
-	(*PageServiceCreateRequest)(nil),       // 10: buzz.v1.PageServiceCreateRequest
-	(*PageServiceCreateResponse)(nil),      // 11: buzz.v1.PageServiceCreateResponse
-	(*PageServiceSaveDraftRequest)(nil),    // 12: buzz.v1.PageServiceSaveDraftRequest
-	(*PageServiceSaveDraftResponse)(nil),   // 13: buzz.v1.PageServiceSaveDraftResponse
-	(*PageServicePublishRequest)(nil),      // 14: buzz.v1.PageServicePublishRequest
-	(*PageServicePublishResponse)(nil),     // 15: buzz.v1.PageServicePublishResponse
-	(*PageServiceUnpublishRequest)(nil),    // 16: buzz.v1.PageServiceUnpublishRequest
-	(*PageServiceUnpublishResponse)(nil),   // 17: buzz.v1.PageServiceUnpublishResponse
-	(*PageServiceRestoreRequest)(nil),      // 18: buzz.v1.PageServiceRestoreRequest
-	(*PageServiceRestoreResponse)(nil),     // 19: buzz.v1.PageServiceRestoreResponse
-	(*PageServiceDeleteRequest)(nil),       // 20: buzz.v1.PageServiceDeleteRequest
-	(*PageServiceDeleteResponse)(nil),      // 21: buzz.v1.PageServiceDeleteResponse
-	(*PageServiceUploadImageRequest)(nil),  // 22: buzz.v1.PageServiceUploadImageRequest
-	(*PageServiceUploadImageResponse)(nil), // 23: buzz.v1.PageServiceUploadImageResponse
-	(*timestamppb.Timestamp)(nil),          // 24: google.protobuf.Timestamp
+	(PageVersionState)(0),                         // 0: buzz.v1.PageVersionState
+	(*PageSummary)(nil),                           // 1: buzz.v1.PageSummary
+	(*PageDraft)(nil),                             // 2: buzz.v1.PageDraft
+	(*PageVersion)(nil),                           // 3: buzz.v1.PageVersion
+	(*PageServiceListRequest)(nil),                // 4: buzz.v1.PageServiceListRequest
+	(*PageServiceListResponse)(nil),               // 5: buzz.v1.PageServiceListResponse
+	(*PageServiceByIdRequest)(nil),                // 6: buzz.v1.PageServiceByIdRequest
+	(*PageServiceByIdResponse)(nil),               // 7: buzz.v1.PageServiceByIdResponse
+	(*PageServiceVersionsRequest)(nil),            // 8: buzz.v1.PageServiceVersionsRequest
+	(*PageServiceVersionsResponse)(nil),           // 9: buzz.v1.PageServiceVersionsResponse
+	(*PageServiceCreateRequest)(nil),              // 10: buzz.v1.PageServiceCreateRequest
+	(*PageServiceCreateResponse)(nil),             // 11: buzz.v1.PageServiceCreateResponse
+	(*PageServiceSaveDraftRequest)(nil),           // 12: buzz.v1.PageServiceSaveDraftRequest
+	(*PageServiceSaveDraftResponse)(nil),          // 13: buzz.v1.PageServiceSaveDraftResponse
+	(*PageServicePublishRequest)(nil),             // 14: buzz.v1.PageServicePublishRequest
+	(*PageServicePublishResponse)(nil),            // 15: buzz.v1.PageServicePublishResponse
+	(*PageServiceUnpublishRequest)(nil),           // 16: buzz.v1.PageServiceUnpublishRequest
+	(*PageServiceUnpublishResponse)(nil),          // 17: buzz.v1.PageServiceUnpublishResponse
+	(*PageServiceRestoreRequest)(nil),             // 18: buzz.v1.PageServiceRestoreRequest
+	(*PageServiceRestoreResponse)(nil),            // 19: buzz.v1.PageServiceRestoreResponse
+	(*PageServiceDeleteRequest)(nil),              // 20: buzz.v1.PageServiceDeleteRequest
+	(*PageServiceDeleteResponse)(nil),             // 21: buzz.v1.PageServiceDeleteResponse
+	(*PageServiceReserveImageUploadRequest)(nil),  // 22: buzz.v1.PageServiceReserveImageUploadRequest
+	(*PageServiceReserveImageUploadResponse)(nil), // 23: buzz.v1.PageServiceReserveImageUploadResponse
+	(*PageServiceUploadImageRequest)(nil),         // 24: buzz.v1.PageServiceUploadImageRequest
+	(*PageServiceUploadImageResponse)(nil),        // 25: buzz.v1.PageServiceUploadImageResponse
+	(*timestamppb.Timestamp)(nil),                 // 26: google.protobuf.Timestamp
 }
 var file_buzz_v1_page_proto_depIdxs = []int32{
-	24, // 0: buzz.v1.PageSummary.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 1: buzz.v1.PageDraft.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 2: buzz.v1.PageVersion.created_at:type_name -> google.protobuf.Timestamp
-	24, // 3: buzz.v1.PageVersion.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 4: buzz.v1.PageVersion.published_at:type_name -> google.protobuf.Timestamp
-	24, // 5: buzz.v1.PageVersion.superseded_at:type_name -> google.protobuf.Timestamp
+	26, // 0: buzz.v1.PageSummary.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 1: buzz.v1.PageDraft.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 2: buzz.v1.PageVersion.created_at:type_name -> google.protobuf.Timestamp
+	26, // 3: buzz.v1.PageVersion.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 4: buzz.v1.PageVersion.published_at:type_name -> google.protobuf.Timestamp
+	26, // 5: buzz.v1.PageVersion.superseded_at:type_name -> google.protobuf.Timestamp
 	0,  // 6: buzz.v1.PageVersion.state:type_name -> buzz.v1.PageVersionState
 	1,  // 7: buzz.v1.PageServiceListResponse.pages:type_name -> buzz.v1.PageSummary
-	24, // 8: buzz.v1.PageServiceByIdResponse.created_at:type_name -> google.protobuf.Timestamp
-	24, // 9: buzz.v1.PageServiceByIdResponse.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 8: buzz.v1.PageServiceByIdResponse.created_at:type_name -> google.protobuf.Timestamp
+	26, // 9: buzz.v1.PageServiceByIdResponse.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 10: buzz.v1.PageServiceByIdResponse.draft:type_name -> buzz.v1.PageDraft
 	3,  // 11: buzz.v1.PageServiceVersionsResponse.versions:type_name -> buzz.v1.PageVersion
-	24, // 12: buzz.v1.PageServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
-	24, // 13: buzz.v1.PageServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 12: buzz.v1.PageServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	26, // 13: buzz.v1.PageServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
 	4,  // 14: buzz.v1.PageService.List:input_type -> buzz.v1.PageServiceListRequest
 	6,  // 15: buzz.v1.PageService.ById:input_type -> buzz.v1.PageServiceByIdRequest
 	8,  // 16: buzz.v1.PageService.Versions:input_type -> buzz.v1.PageServiceVersionsRequest
@@ -1737,19 +1814,21 @@ var file_buzz_v1_page_proto_depIdxs = []int32{
 	16, // 20: buzz.v1.PageService.Unpublish:input_type -> buzz.v1.PageServiceUnpublishRequest
 	18, // 21: buzz.v1.PageService.Restore:input_type -> buzz.v1.PageServiceRestoreRequest
 	20, // 22: buzz.v1.PageService.Delete:input_type -> buzz.v1.PageServiceDeleteRequest
-	22, // 23: buzz.v1.PageService.UploadImage:input_type -> buzz.v1.PageServiceUploadImageRequest
-	5,  // 24: buzz.v1.PageService.List:output_type -> buzz.v1.PageServiceListResponse
-	7,  // 25: buzz.v1.PageService.ById:output_type -> buzz.v1.PageServiceByIdResponse
-	9,  // 26: buzz.v1.PageService.Versions:output_type -> buzz.v1.PageServiceVersionsResponse
-	11, // 27: buzz.v1.PageService.Create:output_type -> buzz.v1.PageServiceCreateResponse
-	13, // 28: buzz.v1.PageService.SaveDraft:output_type -> buzz.v1.PageServiceSaveDraftResponse
-	15, // 29: buzz.v1.PageService.Publish:output_type -> buzz.v1.PageServicePublishResponse
-	17, // 30: buzz.v1.PageService.Unpublish:output_type -> buzz.v1.PageServiceUnpublishResponse
-	19, // 31: buzz.v1.PageService.Restore:output_type -> buzz.v1.PageServiceRestoreResponse
-	21, // 32: buzz.v1.PageService.Delete:output_type -> buzz.v1.PageServiceDeleteResponse
-	23, // 33: buzz.v1.PageService.UploadImage:output_type -> buzz.v1.PageServiceUploadImageResponse
-	24, // [24:34] is the sub-list for method output_type
-	14, // [14:24] is the sub-list for method input_type
+	22, // 23: buzz.v1.PageService.ReserveImageUpload:input_type -> buzz.v1.PageServiceReserveImageUploadRequest
+	24, // 24: buzz.v1.PageService.UploadImage:input_type -> buzz.v1.PageServiceUploadImageRequest
+	5,  // 25: buzz.v1.PageService.List:output_type -> buzz.v1.PageServiceListResponse
+	7,  // 26: buzz.v1.PageService.ById:output_type -> buzz.v1.PageServiceByIdResponse
+	9,  // 27: buzz.v1.PageService.Versions:output_type -> buzz.v1.PageServiceVersionsResponse
+	11, // 28: buzz.v1.PageService.Create:output_type -> buzz.v1.PageServiceCreateResponse
+	13, // 29: buzz.v1.PageService.SaveDraft:output_type -> buzz.v1.PageServiceSaveDraftResponse
+	15, // 30: buzz.v1.PageService.Publish:output_type -> buzz.v1.PageServicePublishResponse
+	17, // 31: buzz.v1.PageService.Unpublish:output_type -> buzz.v1.PageServiceUnpublishResponse
+	19, // 32: buzz.v1.PageService.Restore:output_type -> buzz.v1.PageServiceRestoreResponse
+	21, // 33: buzz.v1.PageService.Delete:output_type -> buzz.v1.PageServiceDeleteResponse
+	23, // 34: buzz.v1.PageService.ReserveImageUpload:output_type -> buzz.v1.PageServiceReserveImageUploadResponse
+	25, // 35: buzz.v1.PageService.UploadImage:output_type -> buzz.v1.PageServiceUploadImageResponse
+	25, // [25:36] is the sub-list for method output_type
+	14, // [14:25] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -1769,7 +1848,7 @@ func file_buzz_v1_page_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_page_proto_rawDesc), len(file_buzz_v1_page_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -51,6 +51,9 @@ const (
 	PageServiceRestoreProcedure = "/buzz.v1.PageService/Restore"
 	// PageServiceDeleteProcedure is the fully-qualified name of the PageService's Delete RPC.
 	PageServiceDeleteProcedure = "/buzz.v1.PageService/Delete"
+	// PageServiceReserveImageUploadProcedure is the fully-qualified name of the PageService's
+	// ReserveImageUpload RPC.
+	PageServiceReserveImageUploadProcedure = "/buzz.v1.PageService/ReserveImageUpload"
 	// PageServiceUploadImageProcedure is the fully-qualified name of the PageService's UploadImage RPC.
 	PageServiceUploadImageProcedure = "/buzz.v1.PageService/UploadImage"
 )
@@ -84,6 +87,11 @@ type PageServiceClient interface {
 	Restore(context.Context, *connect.Request[v1.PageServiceRestoreRequest]) (*connect.Response[v1.PageServiceRestoreResponse], error)
 	// Delete removes the page with its versions and redirects.
 	Delete(context.Context, *connect.Request[v1.PageServiceDeleteRequest]) (*connect.Response[v1.PageServiceDeleteResponse], error)
+	// ReserveImageUpload counts one upload against the officer's limit and does
+	// nothing else. The web app calls it before it spends any work on the image,
+	// as the route took its token before sharp; UploadImage then takes none, so an
+	// upload costs one.
+	ReserveImageUpload(context.Context, *connect.Request[v1.PageServiceReserveImageUploadRequest]) (*connect.Response[v1.PageServiceReserveImageUploadResponse], error)
 	// UploadImage stores an image the web app has already re-encoded as WebP.
 	// The web app does the image work; the limits on what is stored are here.
 	UploadImage(context.Context, *connect.Request[v1.PageServiceUploadImageRequest]) (*connect.Response[v1.PageServiceUploadImageResponse], error)
@@ -154,6 +162,12 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("Delete")),
 			connect.WithClientOptions(opts...),
 		),
+		reserveImageUpload: connect.NewClient[v1.PageServiceReserveImageUploadRequest, v1.PageServiceReserveImageUploadResponse](
+			httpClient,
+			baseURL+PageServiceReserveImageUploadProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("ReserveImageUpload")),
+			connect.WithClientOptions(opts...),
+		),
 		uploadImage: connect.NewClient[v1.PageServiceUploadImageRequest, v1.PageServiceUploadImageResponse](
 			httpClient,
 			baseURL+PageServiceUploadImageProcedure,
@@ -165,16 +179,17 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // pageServiceClient implements PageServiceClient.
 type pageServiceClient struct {
-	list        *connect.Client[v1.PageServiceListRequest, v1.PageServiceListResponse]
-	byId        *connect.Client[v1.PageServiceByIdRequest, v1.PageServiceByIdResponse]
-	versions    *connect.Client[v1.PageServiceVersionsRequest, v1.PageServiceVersionsResponse]
-	create      *connect.Client[v1.PageServiceCreateRequest, v1.PageServiceCreateResponse]
-	saveDraft   *connect.Client[v1.PageServiceSaveDraftRequest, v1.PageServiceSaveDraftResponse]
-	publish     *connect.Client[v1.PageServicePublishRequest, v1.PageServicePublishResponse]
-	unpublish   *connect.Client[v1.PageServiceUnpublishRequest, v1.PageServiceUnpublishResponse]
-	restore     *connect.Client[v1.PageServiceRestoreRequest, v1.PageServiceRestoreResponse]
-	delete      *connect.Client[v1.PageServiceDeleteRequest, v1.PageServiceDeleteResponse]
-	uploadImage *connect.Client[v1.PageServiceUploadImageRequest, v1.PageServiceUploadImageResponse]
+	list               *connect.Client[v1.PageServiceListRequest, v1.PageServiceListResponse]
+	byId               *connect.Client[v1.PageServiceByIdRequest, v1.PageServiceByIdResponse]
+	versions           *connect.Client[v1.PageServiceVersionsRequest, v1.PageServiceVersionsResponse]
+	create             *connect.Client[v1.PageServiceCreateRequest, v1.PageServiceCreateResponse]
+	saveDraft          *connect.Client[v1.PageServiceSaveDraftRequest, v1.PageServiceSaveDraftResponse]
+	publish            *connect.Client[v1.PageServicePublishRequest, v1.PageServicePublishResponse]
+	unpublish          *connect.Client[v1.PageServiceUnpublishRequest, v1.PageServiceUnpublishResponse]
+	restore            *connect.Client[v1.PageServiceRestoreRequest, v1.PageServiceRestoreResponse]
+	delete             *connect.Client[v1.PageServiceDeleteRequest, v1.PageServiceDeleteResponse]
+	reserveImageUpload *connect.Client[v1.PageServiceReserveImageUploadRequest, v1.PageServiceReserveImageUploadResponse]
+	uploadImage        *connect.Client[v1.PageServiceUploadImageRequest, v1.PageServiceUploadImageResponse]
 }
 
 // List calls buzz.v1.PageService.List.
@@ -222,6 +237,11 @@ func (c *pageServiceClient) Delete(ctx context.Context, req *connect.Request[v1.
 	return c.delete.CallUnary(ctx, req)
 }
 
+// ReserveImageUpload calls buzz.v1.PageService.ReserveImageUpload.
+func (c *pageServiceClient) ReserveImageUpload(ctx context.Context, req *connect.Request[v1.PageServiceReserveImageUploadRequest]) (*connect.Response[v1.PageServiceReserveImageUploadResponse], error) {
+	return c.reserveImageUpload.CallUnary(ctx, req)
+}
+
 // UploadImage calls buzz.v1.PageService.UploadImage.
 func (c *pageServiceClient) UploadImage(ctx context.Context, req *connect.Request[v1.PageServiceUploadImageRequest]) (*connect.Response[v1.PageServiceUploadImageResponse], error) {
 	return c.uploadImage.CallUnary(ctx, req)
@@ -256,6 +276,11 @@ type PageServiceHandler interface {
 	Restore(context.Context, *connect.Request[v1.PageServiceRestoreRequest]) (*connect.Response[v1.PageServiceRestoreResponse], error)
 	// Delete removes the page with its versions and redirects.
 	Delete(context.Context, *connect.Request[v1.PageServiceDeleteRequest]) (*connect.Response[v1.PageServiceDeleteResponse], error)
+	// ReserveImageUpload counts one upload against the officer's limit and does
+	// nothing else. The web app calls it before it spends any work on the image,
+	// as the route took its token before sharp; UploadImage then takes none, so an
+	// upload costs one.
+	ReserveImageUpload(context.Context, *connect.Request[v1.PageServiceReserveImageUploadRequest]) (*connect.Response[v1.PageServiceReserveImageUploadResponse], error)
 	// UploadImage stores an image the web app has already re-encoded as WebP.
 	// The web app does the image work; the limits on what is stored are here.
 	UploadImage(context.Context, *connect.Request[v1.PageServiceUploadImageRequest]) (*connect.Response[v1.PageServiceUploadImageResponse], error)
@@ -322,6 +347,12 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("Delete")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pageServiceReserveImageUploadHandler := connect.NewUnaryHandler(
+		PageServiceReserveImageUploadProcedure,
+		svc.ReserveImageUpload,
+		connect.WithSchema(pageServiceMethods.ByName("ReserveImageUpload")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pageServiceUploadImageHandler := connect.NewUnaryHandler(
 		PageServiceUploadImageProcedure,
 		svc.UploadImage,
@@ -348,6 +379,8 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceRestoreHandler.ServeHTTP(w, r)
 		case PageServiceDeleteProcedure:
 			pageServiceDeleteHandler.ServeHTTP(w, r)
+		case PageServiceReserveImageUploadProcedure:
+			pageServiceReserveImageUploadHandler.ServeHTTP(w, r)
 		case PageServiceUploadImageProcedure:
 			pageServiceUploadImageHandler.ServeHTTP(w, r)
 		default:
@@ -393,6 +426,10 @@ func (UnimplementedPageServiceHandler) Restore(context.Context, *connect.Request
 
 func (UnimplementedPageServiceHandler) Delete(context.Context, *connect.Request[v1.PageServiceDeleteRequest]) (*connect.Response[v1.PageServiceDeleteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PageService.Delete is not implemented"))
+}
+
+func (UnimplementedPageServiceHandler) ReserveImageUpload(context.Context, *connect.Request[v1.PageServiceReserveImageUploadRequest]) (*connect.Response[v1.PageServiceReserveImageUploadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PageService.ReserveImageUpload is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) UploadImage(context.Context, *connect.Request[v1.PageServiceUploadImageRequest]) (*connect.Response[v1.PageServiceUploadImageResponse], error) {

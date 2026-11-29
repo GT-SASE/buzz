@@ -6,6 +6,7 @@ buzz.v1.PageService/Create OFFICER
 buzz.v1.PageService/Delete OFFICER
 buzz.v1.PageService/List OFFICER
 buzz.v1.PageService/Publish OFFICER
+buzz.v1.PageService/ReserveImageUpload OFFICER
 buzz.v1.PageService/Restore OFFICER
 buzz.v1.PageService/SaveDraft OFFICER
 buzz.v1.PageService/Unpublish OFFICER

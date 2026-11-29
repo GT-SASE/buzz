@@ -66,6 +66,14 @@ service PageService {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
 
+  // ReserveImageUpload counts one upload against the officer's limit and does
+  // nothing else. The web app calls it before it spends any work on the image,
+  // as the route took its token before sharp; UploadImage then takes none, so an
+  // upload costs one.
+  rpc ReserveImageUpload(PageServiceReserveImageUploadRequest) returns (PageServiceReserveImageUploadResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
   // UploadImage stores an image the web app has already re-encoded as WebP.
   // The web app does the image work; the limits on what is stored are here.
   rpc UploadImage(PageServiceUploadImageRequest) returns (PageServiceUploadImageResponse) {
@@ -237,6 +245,10 @@ message PageServiceDeleteResponse {
   // The slug, then the old addresses.
   repeated string revalidate = 4;
 }
+
+message PageServiceReserveImageUploadRequest {}
+
+message PageServiceReserveImageUploadResponse {}
 
 message PageServiceUploadImageRequest {
   // What the browser called the file. It is kept, cut to 120 characters, in

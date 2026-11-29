@@ -27,18 +27,33 @@ const (
 	imageNameMax   = 120
 )
 
-// UploadImage stores an image the web app has already re-encoded as WebP, the
-// write half of POST /api/admin/page-image. It counts against the upload limit
-// first, under the key the route used, so that an officer cannot fill the table
-// by calling it directly. It trusts the caller for nothing the table does not
-// also enforce: the size, the dimensions and the WebP header are checked, and
-// the etag is computed here from the bytes.
-func (s *Service) UploadImage(ctx context.Context, req *connect.Request[buzzv1.PageServiceUploadImageRequest]) (*connect.Response[buzzv1.PageServiceUploadImageResponse], error) {
+// imageKey is the limiter key of an upload, the one the route used.
+func imageKey(userID string) string { return "page-image:" + userID }
+
+// ReserveImageUpload counts one upload against the officer's limit and does
+// nothing else. The web app calls it before it decodes anything, as the route
+// took its token before sharp, so a refused officer costs no image work. It
+// must come after the route's same-origin check: the call is the officer's own,
+// and a cross-site request could otherwise spend their tokens.
+func (s *Service) ReserveImageUpload(ctx context.Context, _ *connect.Request[buzzv1.PageServiceReserveImageUploadRequest]) (*connect.Response[buzzv1.PageServiceReserveImageUploadResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.limit.Assert(ctx, "page-image:"+c.ID, ratelimit.PageImageUpload); err != nil {
+	if err := s.limit.Assert(ctx, imageKey(c.ID), ratelimit.PageImageUpload); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&buzzv1.PageServiceReserveImageUploadResponse{}), nil
+}
+
+// UploadImage stores an image the web app has already re-encoded as WebP, the
+// write half of POST /api/admin/page-image. It takes no token: ReserveImageUpload
+// did, so an upload costs one. It trusts the caller for nothing the table does
+// not also enforce: the size, the dimensions and the WebP header are checked,
+// and the etag is computed here from the bytes.
+func (s *Service) UploadImage(ctx context.Context, req *connect.Request[buzzv1.PageServiceUploadImageRequest]) (*connect.Response[buzzv1.PageServiceUploadImageResponse], error) {
+	c, err := rpc.CallerFrom(ctx)
+	if err != nil {
 		return nil, err
 	}
 	m := req.Msg
