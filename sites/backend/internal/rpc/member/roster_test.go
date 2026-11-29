@@ -150,6 +150,7 @@ func TestMemberList(t *testing.T) {
 		}
 	})
 
+	// zod 4 counts a string's code points, so an emoji is one character.
 	t.Run("refuses a search past 100 characters, counted as zod counts them", func(t *testing.T) {
 		r := newRig(t)
 		for name, c := range map[string]struct {
@@ -159,8 +160,8 @@ func TestMemberList(t *testing.T) {
 			"100 letters":                            {strings.Repeat("a", 100), true},
 			"101 letters":                            {strings.Repeat("a", 101), false},
 			"100 letters in padding":                 {"  " + strings.Repeat("a", 100) + "  ", true},
-			"50 emoji, 100 UTF-16 units":             {strings.Repeat("😀", 50), true},
-			"51 emoji, 102 units but 51 code points": {strings.Repeat("😀", 51), false},
+			"100 emoji, 100 code points, 200 UTF-16": {strings.Repeat("😀", 100), true},
+			"101 emoji, 101 code points":             {strings.Repeat("😀", 101), false},
 		} {
 			_, err := r.officer().List(t.Context(), connect.NewRequest(&buzzv1.MemberServiceListRequest{Search: ptr(c.search)}))
 			if c.ok && err != nil {

@@ -12,7 +12,7 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,7 +61,7 @@ func int32Of(n int64) (int32, error) {
 	return int32(n), nil
 }
 
-// searchMax is the longest search, in the UTF-16 units zod counts.
+// searchMax is the longest search, in the code points zod 4 counts.
 const (
 	searchMax = 100
 	tooLong   = "The search is 100 characters at most."
@@ -77,11 +77,7 @@ func pattern(search *string) (like pgtype.Text, trimmed *string, err error) {
 		return pgtype.Text{}, nil, nil
 	}
 	text := jstext.Trim(*search)
-	units := 0
-	for _, r := range text {
-		units += utf16.RuneLen(r)
-	}
-	if units > searchMax {
+	if utf8.RuneCountInString(text) > searchMax {
 		// protovalidate cannot trim first, so this is the rule it would write.
 		return pgtype.Text{}, nil, rpc.Invalid(rpc.Violation{Field: "search", Message: tooLong})
 	}

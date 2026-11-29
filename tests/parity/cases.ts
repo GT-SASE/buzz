@@ -876,6 +876,17 @@ export const CASES: Case[] = [
     readOnly: true,
     input: { search: "a".repeat(101) },
   }),
+  // zod 4 counts code points, so 100 emoji are 100 characters (200 UTF-16 units).
+  call("member.list", "100 emoji in the search are at the limit", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "😀".repeat(100) },
+  }),
+  call("member.list", "101 emoji in the search are past it", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "😀".repeat(101) },
+  }),
   call("member.metrics", "bands the roster on the floors it is sent", {
     as: "officer",
     readOnly: true,
@@ -972,6 +983,10 @@ export const CASES: Case[] = [
   call("member.exportRoster", "a search past 100 characters is refused", {
     as: "officer",
     input: { search: "a".repeat(101) },
+  }),
+  call("member.exportRoster", "100 emoji in the search are at the limit", {
+    as: "officer",
+    input: { search: "😀".repeat(100) },
   }),
   call("member.exportRoster", "a member is refused", { input: {} }),
   call("member.revokeSessions", "drops every session of a member", {
