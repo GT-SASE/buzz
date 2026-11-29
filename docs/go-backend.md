@@ -148,6 +148,7 @@ Drizzle owns the DDL until the goose cut-over, so the Go side reads a derived co
 | `internal/ratelimit` | `buzz_rate_limit`, same keys, windows and sweep as `packages/api/src/rate-limit.ts`. The test runs the TypeScript limiter in a second process against the same database |
 | `internal/terms` | `terms.ts` and `periods.ts`, in Atlanta time with `time/tzdata` embedded |
 | `internal/aggregates` | `asInt` and `asDate` for what pgx returns from `sum`, `count`, `min` and `max`. The expressions stay in SQL |
+| `internal/db/bot`, `db/queries/bot` | the Discord bot's database layer, see below |
 
 After a Drizzle migration, regenerate the dumps. With a disposable Postgres 17 in `DATABASE_URL`, from the repo root:
 
@@ -162,6 +163,17 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 **Why `QueryExecModeCacheDescribe`.** pgx's default mode makes named prepared statements, and Neon's pooler is PgBouncer in transaction mode, which can hand the next transaction a different server connection. This mode caches only each statement's types and sends the query itself unnamed, in one round trip once cached. It does not depend on A9 below, which stays unproven.
 
 **Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle. Drizzle keeps its `$defaultFn` and prefers it, so TypeScript inserts are unchanged. That also keeps them off PGX's engine, which cannot yet run a multi-row `INSERT ... VALUES (DEFAULT), (DEFAULT)` on `gen_random_uuid()`. `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself.
+
+## The bot's database layer
+
+`internal/db/bot` ports `sites/discord-bot/src/db`: every statement the bot sends to the `discord_bot` schema, as the `bot_app` role. Nothing else may name that schema. depguard keeps other packages from importing it (only `internal/bot` and `cmd` may, and it may not import `internal/db/buzz`), and `TestOnlyThisPackageNamesTheBotSchema` fails on any other Go file that writes `discord_bot`.
+
+- `bot.Open(ctx, url)` builds the pool from `DISCORD_BOT_DATABASE_URL`, through `db.Connect`, so it has the same limits and exec mode as buzz's. `Store` wraps it with a deadline: 8 s, or `InteractionDeadline` (2.2 s) for a handler Discord is waiting on.
+- Every write goes through `transact` (`write` for a single statement, such as an interaction claim) and every read through the pool. `transact` runs the write in one transaction at the default isolation, read committed, which the task quotas need. It sets `SET LOCAL statement_timeout`, `idle_in_transaction_session_timeout` and `transaction_timeout` (Postgres 17) to the deadline, so the server cancels a slow statement, ends a transaction the caller left idle and bounds the whole of it, and its locks go. A COMMIT already sent gets up to two seconds more; a caller told `Unavailable` may still have had that one reply lost. `transaction_timeout` needs Postgres 17, which `docs/SETUP.md` already requires of the bot's database. The lock order is in the package comment.
+- Failures are `*bot.Error`: a category and a SQLSTATE, never the driver's message. `errors.As` reads them.
+- The database has no triggers, so `updateRecorded` does what they did around an update of the seven tracked tables: it locks the rows in key order, keeps each old row in `row_versions`, moves `updated_at` only when something else changed, and refuses what the triggers refused (a deleted row brought back, a closed event reopened, a change under a closed or deleted event, an unknown time zone). Its table, column and where text come from the caller's code; only values are bound.
+- `testdb.NewBot(t)` clones a database built from `db/schema/bot.sql` by `migration_owner` and returns the superuser's pool and one logged in as `bot_app`. It makes the roles as the bot's migration does (the three `ALTER ROLE ... SET` defaults included) and gives `bot_app` `BOT_APP_PASSWORD`, or a fixed one for a throwaway server. Roles are cluster-wide.
+- The tests port `test/db` (access-layer, db-rules, history-and-rules, error-codes, schema-isolation, config-writes) and `test/db-concurrency`. Each case names its TypeScript source in a `// ports:` comment. What waits for the code it exercises (tasks, events, steps, reminders: P27 to P29) is listed in the PR. `.github/workflows/discord-bot-db.yml` runs the package on Postgres 17 as `bot_app`, after the TypeScript concurrency suite.
 
 ## Assumptions to prove
 
