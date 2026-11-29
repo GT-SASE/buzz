@@ -26,7 +26,7 @@ trusting any list in prose, including this file:
 packages/api/src/root.ts        appRouter; every router must be added here by hand
 packages/api/src/routers/*.ts   tRPC routers (chapter committee election event member mentorship page resume)
 packages/api/src/trpc.ts        context and procedure builders (protected, admin, superAdmin); `backendMiddleware` runs first on every procedure
-packages/api/src/backend/       the facade to the Go backend: `routing.ts` (the `GO` and `SHADOW` lists, both empty, and `BUZZ_FORCE_TS`), `forward.ts`, `legacy.ts`, `diff.ts`; shadow mode writes `buzz_parity_diff`; see `docs/go-backend.md`
+packages/api/src/backend/       the facade to the Go backend: `routing.ts` (the `GO` and `SHADOW` lists and `BUZZ_FORCE_TS`), `forward.ts`, `legacy.ts`, `diff.ts`; shadow mode writes `buzz_parity_diff`; see `docs/go-backend.md`
 packages/api/src/*.ts           helpers (page-slug, terms, ...) with unit tests; rate-limit.ts is the Postgres rate limiter (`buzz_rate_limit`)
 packages/api/src/check-in-code.ts  rotating check-in codes: stored key + HMAC of a 30 s window, current and previous accepted, secret derived from AUTH_SECRET (no extra env var); tests pass a code from `tests/helpers/check-in-code.ts`, never the stored key
 packages/api/src/waitlist.ts    RSVP capacity (seats = `maxCheckIns`), waitlist promotion; every RSVP/cancel/seat change locks the event row first
@@ -38,7 +38,7 @@ packages/db/scripts/            seeds
 packages/auth/src/              NextAuth config and auth()
 packages/mcp/src/               this MCP server
 packages/contract/              the Connect contract: `proto/buzz/v1/*.proto`, `src/gen` (generated TypeScript, committed), `src/client.ts`; the generated Go is `sites/backend/internal/gen`; regenerate with `bun run --cwd packages/contract generate`
-sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `cmd/buzzctl` (`schema dump`), `internal/rpc` (Connect mux, access interceptor, `access.golden`, `SplitShadow`: a call with `x-buzz-shadow` is served by a second stack on a read-only pool), `internal/auth` (internal secret, session lookup, `AuthService`), `internal/{db,testdb,ratelimit,terms,aggregates}`, `db/schema/*.sql` (derived dumps, never hand-edited), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; not deployed yet, see `docs/go-backend.md`
+sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `cmd/buzzctl` (`schema dump`), `internal/rpc` (Connect mux, access interceptor, `access.golden`, `SplitShadow`: a call with `x-buzz-shadow` is served by a second stack on a read-only pool; `rpc/audit` and `rpc/chapter` are the officer services), `internal/auth` (internal secret, session lookup, `AuthService`), `internal/{db,testdb,ratelimit,terms,aggregates,jstime}`, `db/schema/*.sql` (derived dumps, never hand-edited), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; not deployed yet, see `docs/go-backend.md`
 sites/discord-bot/              the events Discord bot: src/ (its endpoints are `src/http/`, served by the web routes `api/discord/interactions` and `api/cron/discord-reminders`), db/drizzle (drizzle-kit; `src/db/schema.ts` is the schema, writes are TypeScript in `src/db`), its own README and docs/
 sites/web/src/app/(marketing)/  public pages, prerendered; [slug] serves CMS pages
 sites/web/src/app/portal/(member)/        member portal pages (needs a session)

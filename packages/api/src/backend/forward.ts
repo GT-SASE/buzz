@@ -7,7 +7,9 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 
 import { createBackendClient } from "@buzz/contract";
+import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
@@ -19,7 +21,11 @@ import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
  * `auth` is not a tRPC router: `auth.whoami` is the one method that has no
  * procedure, kept for the parity harness.
  */
-export const SERVICES: Record<string, DescService> = { auth: AuthService };
+export const SERVICES: Record<string, DescService> = {
+  auth: AuthService,
+  audit: AuditService,
+  chapter: ChapterService,
+};
 
 /** Where the service is and the secret that proves a call is ours. */
 export type Target = { baseUrl: string; internalSecret: string };

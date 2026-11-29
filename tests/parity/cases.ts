@@ -1,3 +1,5 @@
+import { AUDIT_CASES } from "./cases/audit";
+import { CHAPTER_CASES } from "./cases/chapter";
 import type { Case, TsCall, Who } from "./harness";
 
 /**
@@ -46,4 +48,6 @@ export const CASES: Case[] = [
   whoamiAs("anonymous", "no session cookie is refused"),
   whoamiAs("unknown", "an unknown session token is refused"),
   whoamiAs("expired", "an expired session is refused"),
+  ...AUDIT_CASES,
+  ...CHAPTER_CASES,
 ];

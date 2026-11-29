@@ -9,12 +9,14 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/audit"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/chapter"
 )
 
 // stack is everything one copy of the services runs on: who may call it, and the
 // pool it reads. cfg decides who gets in: without Internal nobody does, and
 // without Authenticate every caller is anonymous and refused. The pool is nil
-// while no service reads the database.
+// only when no database is configured, and then no caller gets past access.
 type stack struct {
 	cfg  rpc.Config
 	pool *pgxpool.Pool
@@ -25,10 +27,23 @@ type stack struct {
 // runs once per stack (see mountRPC), and a service that reads the database must
 // be built here from that stack's pool and from no other, or a shadow call could
 // reach the live pool.
-func registerServices(m *rpc.Mux, _ *pgxpool.Pool) error {
-	return m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
-	})
+func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
+	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewAuditServiceHandler(audit.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewChapterServiceHandler(chapter.New(pool, clock), opts...)
+		},
+	} {
+		if err := m.Register(newHandler); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mountRPC serves the Connect services under rpc.Prefix, twice: live, and
