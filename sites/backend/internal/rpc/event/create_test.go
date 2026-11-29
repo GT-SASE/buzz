@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -247,9 +248,19 @@ func TestCreateReadsTheFormAsEventInputDoes(t *testing.T) {
 			t.Errorf("title has %d characters", len(got))
 		}
 	})
-	t.Run("counts characters as JavaScript does, in UTF-16 units", func(t *testing.T) {
-		refused("101 emoji", with(func(r *buzzv1.EventServiceCreateRequest) { r.Title = strings.Repeat("\U0001F389", 101) }), "<=200")
-		create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) { r.Title = strings.Repeat("\U0001F389", 100) }))
+	t.Run("counts characters as zod does, in code points: an emoji is one", func(t *testing.T) {
+		// "\U0001F389".length is 2 in JavaScript, and zod 4 still counts one.
+		party := "\U0001F389"
+		refused("201 emoji", with(func(r *buzzv1.EventServiceCreateRequest) { r.Title = strings.Repeat(party, 201) }), "<=200")
+		create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) { r.Title = strings.Repeat(party, 200) }))
+		refused("1001 emoji", with(func(r *buzzv1.EventServiceCreateRequest) { r.Description = ptr(strings.Repeat(party, 1001)) }), "<=1000")
+		refused("201 emoji of a place", with(func(r *buzzv1.EventServiceCreateRequest) { r.Location = ptr(strings.Repeat(party, 201)) }), "<=200")
+		got := create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) {
+			r.Description, r.Location = ptr(strings.Repeat(party, 1000)), ptr(strings.Repeat(party, 200))
+		}))
+		if utf8.RuneCountInString(got.GetDescription()) != 1000 || utf8.RuneCountInString(got.GetLocation()) != 200 {
+			t.Errorf("stored %d and %d characters", utf8.RuneCountInString(got.GetDescription()), utf8.RuneCountInString(got.GetLocation()))
+		}
 	})
 	t.Run("stores the title trimmed", func(t *testing.T) {
 		if got := create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) { r.Title = "  Fall Kickoff \u00a0" })).Title; got != "Fall Kickoff" {
