@@ -50,7 +50,7 @@ func (s *Service) UploadImage(ctx context.Context, req *connect.Request[buzzv1.P
 	var id string
 	err = s.inTx(ctx, func(q *buzz.Queries) (err error) {
 		id, err = q.PageImageInsert(ctx, buzz.PageImageInsertParams{
-			ByteSize:    int32(len(m.Data)),
+			ByteSize:    int32(len(m.Data)), //nolint:gosec // at most imageMaxBytes
 			Width:       m.Width,
 			Height:      m.Height,
 			Bytes:       base64.StdEncoding.EncodeToString(m.Data),

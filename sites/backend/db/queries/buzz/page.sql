@@ -98,14 +98,11 @@ WHERE id = $1;
 -- name: PageVersionPublish :exec
 UPDATE buzz_page_version SET "publishedAt" = $2, "updatedAt" = $2 WHERE id = $1;
 
--- name: PageNewestNumber :one
-SELECT number FROM buzz_page_version WHERE "pageId" = $1 ORDER BY number DESC LIMIT 1;
-
 -- name: PageUnpublish :exec
 UPDATE buzz_page SET published = false, "updatedAt" = $2 WHERE id = $1;
 
 -- name: PageVersionByNumber :one
-SELECT slug, title, description, body, number
+SELECT slug, title, description, body
 FROM buzz_page_version
 WHERE "pageId" = $1 AND number = $2;
 

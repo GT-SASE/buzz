@@ -107,6 +107,7 @@ type PageFollowDraftParams struct {
 }
 
 // A page that was never live is only its draft: its row follows the text.
+// Every UPDATE of buzz_page sets "updatedAt" itself, as Drizzle's $onUpdate did.
 func (q *Queries) PageFollowDraft(ctx context.Context, arg PageFollowDraftParams) error {
 	_, err := q.db.Exec(ctx, pageFollowDraft,
 		arg.ID,
@@ -199,7 +200,6 @@ func (q *Queries) PageIsPublished(ctx context.Context, id string) (bool, error) 
 }
 
 const pageList = `-- name: PageList :many
-
 SELECT id, slug, title, published, "updatedAt"
 FROM buzz_page
 WHERE slug <> $1
@@ -214,11 +214,8 @@ type PageListRow struct {
 	UpdatedAt time.Time
 }
 
-// Port of packages/api/src/routers/page.ts and the writes of
-// sites/web/src/app/api/admin/page-image/route.ts. Every UPDATE of buzz_page
-// sets "updatedAt" itself: Drizzle's $onUpdate did that in TypeScript. The
-// banner slug is a parameter, so it lives in Go once.
-// Live pages, newest edit first. The site banner has its own editor.
+// Live pages, newest edit first. The site banner has its own editor, and its
+// slug is a parameter so that it lives in Go once.
 func (q *Queries) PageList(ctx context.Context, bannerSlug string) ([]PageListRow, error) {
 	rows, err := q.db.Query(ctx, pageList, bannerSlug)
 	if err != nil {
@@ -274,17 +271,6 @@ func (q *Queries) PageLockByID(ctx context.Context, arg PageLockByIDParams) (Buz
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const pageNewestNumber = `-- name: PageNewestNumber :one
-SELECT number FROM buzz_page_version WHERE "pageId" = $1 ORDER BY number DESC LIMIT 1
-`
-
-func (q *Queries) PageNewestNumber(ctx context.Context, pageid string) (int32, error) {
-	row := q.db.QueryRow(ctx, pageNewestNumber, pageid)
-	var number int32
-	err := row.Scan(&number)
-	return number, err
 }
 
 const pageOpenDraft = `-- name: PageOpenDraft :one
@@ -471,7 +457,7 @@ func (q *Queries) PageUnpublish(ctx context.Context, arg PageUnpublishParams) er
 }
 
 const pageVersionByNumber = `-- name: PageVersionByNumber :one
-SELECT slug, title, description, body, number
+SELECT slug, title, description, body
 FROM buzz_page_version
 WHERE "pageId" = $1 AND number = $2
 `
@@ -486,7 +472,6 @@ type PageVersionByNumberRow struct {
 	Title       string
 	Description string
 	Body        string
-	Number      int32
 }
 
 func (q *Queries) PageVersionByNumber(ctx context.Context, arg PageVersionByNumberParams) (PageVersionByNumberRow, error) {
@@ -497,7 +482,6 @@ func (q *Queries) PageVersionByNumber(ctx context.Context, arg PageVersionByNumb
 		&i.Title,
 		&i.Description,
 		&i.Body,
-		&i.Number,
 	)
 	return i, err
 }

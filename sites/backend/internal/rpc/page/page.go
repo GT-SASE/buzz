@@ -183,31 +183,20 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[buzzv1.PageServic
 	}
 
 	pages := make([]*buzzv1.PageSummary, len(rows))
-	updated := make([]time.Time, len(rows))
 	for i, row := range rows {
-		p := &buzzv1.PageSummary{Id: row.ID, Slug: row.Slug, Title: row.Title, Published: row.Published}
-		updated[i] = row.UpdatedAt
+		p := &buzzv1.PageSummary{Id: row.ID, Slug: row.Slug, Title: row.Title, Published: row.Published, UpdatedAt: ts(row.UpdatedAt)}
 		if d, ok := draftOf[row.ID]; ok {
 			p.Title, p.HasDraft = d.Title, true
 			if d.UpdatedAt.UnixMilli() > row.UpdatedAt.UnixMilli() {
-				updated[i] = d.UpdatedAt
+				p.UpdatedAt = ts(d.UpdatedAt)
 			}
 		}
-		p.UpdatedAt = ts(updated[i])
 		pages[i] = p
 	}
-	// Newest first at the millisecond a JavaScript Date holds, and a tie keeps
-	// the order the database gave.
-	order := make([]int, len(rows))
-	for i := range order {
-		order[i] = i
-	}
-	sort.SliceStable(order, func(a, b int) bool { return updated[order[a]].UnixMilli() > updated[order[b]].UnixMilli() })
-	out := make([]*buzzv1.PageSummary, len(rows))
-	for i, at := range order {
-		out[i] = pages[at]
-	}
-	return connect.NewResponse(&buzzv1.PageServiceListResponse{Pages: out}), nil
+	// Newest first, and a tie keeps the order the database gave. The timestamps
+	// are whole milliseconds already, as a JavaScript Date holds them.
+	sort.SliceStable(pages, func(a, b int) bool { return pages[a].UpdatedAt.AsTime().After(pages[b].UpdatedAt.AsTime()) })
+	return connect.NewResponse(&buzzv1.PageServiceListResponse{Pages: pages}), nil
 }
 
 // ById is the page as it is live, plus the draft the editor works on (the live
@@ -504,8 +493,7 @@ func (s *Service) Publish(ctx context.Context, req *connect.Request[buzzv1.PageS
 			}
 		} else {
 			// Republishing a page taken down: its newest version goes live again.
-			version, err = q.PageNewestNumber(ctx, page.ID)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			if version, err = q.PageTopNumber(ctx, page.ID); err != nil {
 				return err
 			}
 		}
@@ -620,7 +608,7 @@ func (s *Service) Restore(ctx context.Context, req *connect.Request[buzzv1.PageS
 		err = q.PageVersionInsert(ctx, buzz.PageVersionInsertParams{
 			PageId: page.ID, Number: number,
 			Slug: source.Slug, Title: source.Title, Description: source.Description, Body: source.Body,
-			RestoredFrom: pgtype.Int4{Int32: source.Number, Valid: true},
+			RestoredFrom: pgtype.Int4{Int32: req.Msg.Number, Valid: true},
 			CreatedById:  pgText(c.ID),
 		})
 		if err != nil {
@@ -644,7 +632,7 @@ func (s *Service) Restore(ctx context.Context, req *connect.Request[buzzv1.PageS
 			TargetType:  "page",
 			TargetID:    page.ID,
 			TargetLabel: source.Title,
-			After:       map[string]any{"restoredFrom": source.Number, "version": number},
+			After:       map[string]any{"restoredFrom": req.Msg.Number, "version": number},
 		})
 	})
 	if err != nil {
