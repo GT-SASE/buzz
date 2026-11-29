@@ -11,6 +11,7 @@ import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb"
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
@@ -37,6 +38,7 @@ export const SERVICES: Record<string, DescService> = {
   announcement: AnnouncementService,
   headshot: HeadshotService,
   mentorship: MentorshipService,
+  event: EventService,
 };
 
 /** Where the service is and the secret that proves a call is ours. */
