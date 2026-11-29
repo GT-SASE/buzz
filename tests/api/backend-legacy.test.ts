@@ -11,8 +11,9 @@ import {
 } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { TRPCError } from "@trpc/server";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
 
+import { committeeIdsSchema } from "../../packages/api/src/committee-cycle";
 import {
   fromLegacy,
   toLegacy,
@@ -463,5 +464,33 @@ describe("the committee messages", () => {
     // Left out is every committee; sent and empty is a refusal.
     expect(init([]).committees).toEqual({ ids: [] });
     expect(init(undefined).committees).toBeUndefined();
+  });
+});
+
+describe("a refused committee list", () => {
+  it("is reported at the path committeeIdsSchema reports it at", () => {
+    // What zod says of `committees: []`, and what Go sends for it: a violation
+    // at the field `committees` (TestOpenCycleCommittees in the Go service checks
+    // that it is not at `committees.ids`).
+    const zodIssue = z
+      .object({ committees: committeeIdsSchema.optional() })
+      .safeParse({ committees: [] }).error!.issues[0]!;
+    const invalid = new ConnectError("validation error", Code.InvalidArgument);
+    (invalid.details as unknown[]).push({
+      type: "buf.validate.Violations",
+      value: new Uint8Array(),
+      debug: {
+        violations: [
+          {
+            field: { elements: [{ fieldName: "committees" }] },
+            message: "Open at least one committee.",
+          },
+        ],
+      },
+    });
+
+    const issue = (toTRPCError(invalid).cause as ZodError).issues[0]!;
+    expect(issue.path).toEqual(zodIssue.path);
+    expect(issue.message).toBe(zodIssue.message);
   });
 });

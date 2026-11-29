@@ -3601,10 +3601,10 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"\acurrent\x18\x01 \x01(\tR\acurrent\x12#\n" +
 	"\rcurrent_label\x18\x02 \x01(\tR\fcurrentLabel\x12>\n" +
 	"\bopenable\x18\x03 \x03(\v2\".buzz.v1.CommitteeOpenableSemesterR\bopenable\x126\n" +
-	"\x06cycles\x18\x04 \x03(\v2\x1e.buzz.v1.CommitteeCycleSummaryR\x06cycles\"\x94\x01\n" +
-	"\x0fCommitteeIdList\x12\x80\x01\n" +
-	"\x03ids\x18\x01 \x03(\x0e2\x14.buzz.v1.CommitteeIdBX\xbaHU\xba\x01F\n" +
-	"\x14committees.min_items\x12\x1cOpen at least one committee.\x1a\x10this.size() >= 1\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\x03ids\"\xfd\x01\n" +
+	"\x06cycles\x18\x04 \x03(\v2\x1e.buzz.v1.CommitteeCycleSummaryR\x06cycles\"\x9b\x01\n" +
+	"\x0fCommitteeIdList\x127\n" +
+	"\x03ids\x18\x01 \x03(\x0e2\x14.buzz.v1.CommitteeIdB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\x03ids:O\xbaHL\x1aJ\n" +
+	"\x14committees.min_items\x12\x1cOpen at least one committee.\x1a\x14this.ids.size() >= 1\"\xfd\x01\n" +
 	" CommitteeServiceOpenCycleRequest\x12=\n" +
 	"\bsemester\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^(fall|spring)-\\d{4}$H\x00R\bsemester\x88\x01\x01\x12?\n" +
 	"\tcloses_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bclosesAt\x12=\n" +

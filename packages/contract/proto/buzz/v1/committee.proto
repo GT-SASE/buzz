@@ -421,17 +421,19 @@ message CommitteeServiceCyclesResponse {
 // CommitteeIdList is a set of committees to open. It is a message so that a
 // list that is sent and empty differs from one that is left out.
 message CommitteeIdList {
-  repeated CommitteeId ids = 1 [
-    (buf.validate.field).repeated.items.enum = {
-      defined_only: true
-      not_in: [0]
-    },
-    (buf.validate.field).cel = {
-      id: "committees.min_items"
-      message: "Open at least one committee."
-      expression: "this.size() >= 1"
-    }
-  ];
+  // The rule is on the message, not on ids: a violation of it is reported at
+  // the field that holds the list (committees), as committeeIdsSchema does,
+  // where one on ids would be at committees.ids.
+  option (buf.validate.message).cel = {
+    id: "committees.min_items"
+    message: "Open at least one committee."
+    expression: "this.ids.size() >= 1"
+  };
+
+  repeated CommitteeId ids = 1 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true
+    not_in: [0]
+  }];
 }
 
 message CommitteeServiceOpenCycleRequest {

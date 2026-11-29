@@ -950,9 +950,9 @@ func TestOpenCycleCommittees(t *testing.T) {
 		_, err := r.officer().OpenCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceOpenCycleRequest{
 			Semester: ptr("fall-2091"), ClosesAt: timestamppb.New(at("2091-09-15T05:00:00Z")), Committees: list(),
 		}))
-		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Open at least one committee.") {
-			t.Errorf("err = %v", err)
-		}
+		// The refusal is at committees, where committeeIdsSchema reports it, and
+		// not at committees.ids, where the list's own field would put it.
+		wantViolation(t, err, "committees: Open at least one committee.")
 	})
 
 	t.Run("setCycleCommittees replaces them, and is NOT_FOUND for a cycle that is not there", func(t *testing.T) {
@@ -967,6 +967,14 @@ func TestOpenCycleCommittees(t *testing.T) {
 			Id: "fall-2092", Committees: list(events),
 		}))
 		rpctest.Refused(t, "call", err, connect.CodeNotFound, "Committee cycle not found.")
+	})
+
+	t.Run("setCycleCommittees refuses an empty list at committees too", func(t *testing.T) {
+		tt = t
+		_, err := r.officer().SetCycleCommittees(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleCommitteesRequest{
+			Id: "spring-2091", Committees: list(),
+		}))
+		wantViolation(t, err, "committees: Open at least one committee.")
 	})
 
 	t.Run("rejects a malformed semester id", func(t *testing.T) {
@@ -1020,5 +1028,30 @@ func TestNoNotifierSendsNothing(t *testing.T) {
 	n := New(nil, nil).notify
 	if n == nil || n.Mail != nil || n.Webhook != "" {
 		t.Errorf("notifier = %+v, want one with no mailer and no webhook", n)
+	}
+}
+
+// wantViolation expects err to be InvalidArgument with exactly one violation,
+// read from the buf.validate.Violations detail a client gets, as "path: message".
+func wantViolation(t *testing.T, err error, want string) {
+	t.Helper()
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v, want InvalidArgument", err)
+	}
+	var got []string
+	for _, d := range ce.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			t.Fatal(derr)
+		}
+		if vs, ok := v.(*validate.Violations); ok {
+			for _, x := range vs.Violations {
+				got = append(got, protovalidate.FieldPathString(x.GetField())+": "+x.GetMessage())
+			}
+		}
+	}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("violations = %q, want [%q]", got, want)
 	}
 }
