@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+
+// NotificationService is a member's optional-email switches. Application
+// decisions are not among them: they answer something the member did and are
+// always sent.
+service NotificationService {
+  // Mine is the caller's switches. A member who never saved a choice has
+  // everything on, with no row.
+  rpc Mine(NotificationServiceMineRequest) returns (NotificationServiceMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Save replaces the caller's switches.
+  rpc Save(NotificationServiceSaveRequest) returns (NotificationServiceSaveResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+message NotificationServiceMineRequest {}
+
+message NotificationServiceMineResponse {
+  bool event_emails = 1;
+  bool election_emails = 2;
+}
+
+message NotificationServiceSaveRequest {
+  // Both are required, so that an omitted switch is refused instead of read
+  // as off.
+  optional bool event_emails = 1 [(buf.validate.field).required = true];
+  optional bool election_emails = 2 [(buf.validate.field).required = true];
+}
+
+message NotificationServiceSaveResponse {
+  bool event_emails = 1;
+  bool election_emails = 2;
+}

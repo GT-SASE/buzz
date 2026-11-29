@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (one method, `Whoami`), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification and resume services, the first two routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -37,9 +37,29 @@ Bodies over 5 MB are refused, and request compression is off: connect-go inflate
 
 `internal/rpc/access.golden` lists every method of `buzz.v1` with its level. A test fails when it is stale: run `go test ./internal/rpc -update` and review the diff, because a lowered level is a security change.
 
-The first message with a protovalidate rule needs three things beyond the annotation, found by trying it: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and `include_imports: true` on the `protoc-gen-es` plugin so `buf/validate/validate_pb.ts` is generated.
+A message with a protovalidate rule needs three things beyond the annotation, which `NotificationService.Save` did first: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`, which writes `buf.lock`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and `include_imports: true` on the `protoc-gen-es` plugin so `buf/validate/validate_pb.ts` is generated. A switch that must be sent is `optional bool` with `(buf.validate.field).required = true`: a plain `bool` cannot tell false from absent.
 
-`createBackendClient(service, { baseUrl, internalSecret, cookie })` in `packages/contract/src/client.ts` is the TypeScript side: JSON over fetch to `<baseUrl>/rpc`, with the two headers below.
+Every message of every service is in package `buzz.v1`, so a request or response is named `<Service><Method>Request` (`ResumeServiceMineRequest`), or two services with a `Mine` would collide. A request that must not name a member has no `user_id`; one an officer sends names the member `member_id`.
+
+## Services
+
+A router becomes a package `internal/rpc/<service>` that implements the generated handler and is mounted in `cmd/server/rpc.go`. Each ports one TypeScript router, row for row.
+
+| Service | Package | Ports |
+| --- | --- | --- |
+| `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
+| `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
+
+What a port keeps and what it reuses:
+
+- **Messages for callers.** `rpc.Refuse(code, message)` for any text a member reads, with the TypeScript's own words ("Resume not found."). A bare error shows as "Request failed." or "Internal server error.".
+- **Rate limits.** `ratelimit.Limiter.Assert(ctx, key, ratelimit.X)` takes the limit of `rate-limit.ts` under its key (`resume-upload:<id>`, `notification-prefs:<id>`), so the TypeScript and Go routers count into one row while a router is moving.
+- **Audit rows.** `audit.Record(ctx, queries, entry)` is `recordAudit`. `ResumeService.DownloadMember` writes `resume.download` before it returns the bytes, and a download that cannot be logged is not served.
+- **Missing tables.** `db.IsUndefinedTable` is `isUndefinedTable`: where the TypeScript answers a default while a migration has not run, so does the Go.
+- **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are `slice(0, n)` and `trim()`, for values that are stored.
+- **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
+
+Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
 
 ## Who is calling
 

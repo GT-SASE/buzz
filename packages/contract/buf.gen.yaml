@@ -6,6 +6,10 @@ managed:
   override:
     - file_option: go_package_prefix
       value: github.com/GT-SASE/buzz/sites/backend/internal/gen
+  # protovalidate's Go package is the module's own (buf.build/gen/go/...), so
+  # its go_package stays as published.
+  disable:
+    - module: buf.build/bufbuild/protovalidate
 plugins:
   # The Go generators are `tool` directives in sites/backend/go.mod, so they
   # share the runtime's pinned versions.
@@ -18,5 +22,8 @@ plugins:
   - local: protoc-gen-es
     out: src/gen
     opt: target=ts
+    # The generated messages import buf/validate/validate_pb, so it is
+    # generated beside them.
+    include_imports: true
 inputs:
   - directory: proto
