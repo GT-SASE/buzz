@@ -12,7 +12,7 @@ import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
-import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
+import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
 
 /**
  * The Go service behind each tRPC router. A router's PR adds its line.
@@ -87,7 +87,7 @@ export async function callGo(
       fromLegacy(method.input, input),
       { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
     );
-    return toLegacy(method.output, response);
+    return toLegacyResponse(method.output, response);
   } catch (cause) {
     throw toTRPCError(cause);
   }

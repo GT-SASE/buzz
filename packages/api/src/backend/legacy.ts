@@ -31,6 +31,14 @@ const JSON_VALUES = new Set([
 
 type Fields = Record<string, unknown>;
 
+/**
+ * The enums whose procedure values are lowercase (`"submitted"`, `"nominating"`)
+ * where the rest are as the proto names them (`"ADMIN"`). A router's PR adds
+ * the type name here, `"buzz.v1.CommitteeStatus"`; the bare value name is then
+ * lowercased on the way out and uppercased on the way in.
+ */
+export const LOWERCASE_ENUMS = new Set<string>();
+
 /** `ElectionPhase` is `ELECTION_PHASE_`, the prefix its values carry. */
 function prefix(e: DescEnum): string {
   return `${e.name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "_").toUpperCase()}_`;
@@ -47,13 +55,17 @@ function enumToLegacy(e: DescEnum, number: number): string | null {
   const value = e.values.find((v) => v.number === number);
   if (!value) throw new Error(`${e.typeName} has no value ${number}`);
   if (number === 0 && value.name.endsWith("_UNSPECIFIED")) return null;
-  return value.name.startsWith(prefix(e))
+  const bare = value.name.startsWith(prefix(e))
     ? value.name.slice(prefix(e).length)
     : value.name;
+  return LOWERCASE_ENUMS.has(e.typeName) ? bare.toLowerCase() : bare;
 }
 
 function enumFromLegacy(e: DescEnum, name: unknown): number {
-  const value = e.values.find((v) => v.name === `${prefix(e)}${String(name)}`);
+  const bare = LOWERCASE_ENUMS.has(e.typeName)
+    ? String(name).toUpperCase()
+    : String(name);
+  const value = e.values.find((v) => v.name === `${prefix(e)}${bare}`);
   if (!value) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid input." });
   }
@@ -91,6 +103,21 @@ export function toLegacy(desc: DescMessage, msg: Fields): unknown {
     } else out[f.localName] = valueToLegacy(f, v);
   }
   return out;
+}
+
+/**
+ * A procedure's response. A message cannot be a list, so a procedure that
+ * returned an array has a response whose one field is a repeated `rows`, and
+ * that array is the answer. Only the response itself is read this way.
+ */
+export function toLegacyResponse(desc: DescMessage, msg: Fields): unknown {
+  const answer = toLegacy(desc, msg);
+  const [only] = desc.fields;
+  return desc.fields.length === 1 &&
+    only?.name === "rows" &&
+    only.fieldKind === "list"
+    ? (answer as Fields).rows
+    : answer;
 }
 
 function valueFromLegacy(f: DescField, v: unknown): unknown {

@@ -15,7 +15,9 @@ import { ZodError } from "zod";
 
 import {
   fromLegacy,
+  LOWERCASE_ENUMS,
   toLegacy,
+  toLegacyResponse,
   toTRPCError,
 } from "../../packages/api/src/backend/legacy";
 import { WhoamiResponseSchema } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
@@ -28,7 +30,7 @@ import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
  *   message Event {
  *     string title = 1;  optional string note = 2;  Timestamp starts_at = 3;
  *     Phase phase = 4;  repeated Item items = 5;  map<string, int32> counts = 6;
- *     repeated Timestamp reminders = 7;  Struct meta = 8;
+ *     repeated Timestamp reminders = 7;  Struct meta = 8;  NoticeChannel channel = 9;
  *   }
  */
 const registry = createFileRegistry(
@@ -52,8 +54,46 @@ const registry = createFileRegistry(
               { name: "ELECTION_PHASE_NOMINATING", number: 1 },
             ],
           },
+          {
+            name: "NoticeChannel",
+            value: [
+              { name: "NOTICE_CHANNEL_UNSPECIFIED", number: 0 },
+              { name: "NOTICE_CHANNEL_POSTED", number: 1 },
+              { name: "NOTICE_CHANNEL_FAILED", number: 2 },
+            ],
+          },
         ],
         messageType: [
+          {
+            name: "List",
+            field: [
+              {
+                name: "rows",
+                number: 1,
+                type: Type.MESSAGE,
+                typeName: ".t.Item",
+                label: Label.REPEATED,
+              },
+            ],
+          },
+          {
+            name: "ListWithTotal",
+            field: [
+              {
+                name: "rows",
+                number: 1,
+                type: Type.MESSAGE,
+                typeName: ".t.Item",
+                label: Label.REPEATED,
+              },
+              {
+                name: "total",
+                number: 2,
+                type: Type.INT32,
+                label: Label.OPTIONAL,
+              },
+            ],
+          },
           {
             name: "Item",
             field: [
@@ -124,6 +164,13 @@ const registry = createFileRegistry(
                 typeName: ".google.protobuf.Struct",
                 label: Label.OPTIONAL,
               },
+              {
+                name: "channel",
+                number: 9,
+                type: Type.ENUM,
+                typeName: ".t.NoticeChannel",
+                label: Label.OPTIONAL,
+              },
             ],
             oneofDecl: [{ name: "_note" }],
             nestedType: [
@@ -153,6 +200,12 @@ const registry = createFileRegistry(
   }),
 );
 const Event = registry.getMessage("t.Event")!;
+const List = registry.getMessage("t.List")!;
+const ListWithTotal = registry.getMessage("t.ListWithTotal")!;
+
+// NoticeChannel's procedure values are lowercase, as a router's PR registers
+// its own such enum; ElectionPhase keeps the bare name.
+LOWERCASE_ENUMS.add("t.NoticeChannel");
 
 const startsAt = new Date("2026-12-01T18:30:00.000Z");
 const reminder = new Date("2026-11-30T18:30:00.000Z");
@@ -168,6 +221,7 @@ describe("toLegacy", () => {
       counts: { yes: 3, no: 1 },
       reminders: [timestampFromDate(reminder)],
       meta: { source: "web", tags: ["a", "b"] },
+      channel: 1,
     });
 
     expect(toLegacy(Event, message)).toEqual({
@@ -180,6 +234,8 @@ describe("toLegacy", () => {
       reminders: [reminder],
       // A Struct is the JSON object it holds, not a message of `fields`.
       meta: { source: "web", tags: ["a", "b"] },
+      // Registered as lowercase; `phase` above is not.
+      channel: "posted",
     });
   });
 
@@ -193,6 +249,26 @@ describe("toLegacy", () => {
       counts: {},
       reminders: [],
       meta: null,
+      channel: null,
+    });
+  });
+
+  it("answers a list as the array a procedure returned, only when `rows` is the whole response", () => {
+    const rows = [create(registry.getMessage("t.Item")!, { id: "a" })];
+    expect(toLegacyResponse(List, create(List, { rows }))).toEqual([
+      { id: "a" },
+    ]);
+    expect(toLegacyResponse(List, create(List, {}))).toEqual([]);
+    // With another field beside it, the response is an object.
+    expect(
+      toLegacyResponse(
+        ListWithTotal,
+        create(ListWithTotal, { rows, total: 1 }),
+      ),
+    ).toEqual({ rows: [{ id: "a" }], total: 1 });
+    // A nested message is never read this way.
+    expect(toLegacy(List, create(List, { rows }))).toEqual({
+      rows: [{ id: "a" }],
     });
   });
 
@@ -232,6 +308,7 @@ describe("fromLegacy", () => {
       counts: { yes: 3 },
       reminders: [reminder],
       meta: { before: { nested: [1, "two", null] } },
+      channel: "failed",
       notAField: "ignored",
     });
     // What goes over the wire is the same event the response maps back to.
@@ -244,7 +321,10 @@ describe("fromLegacy", () => {
       counts: { yes: 3 },
       reminders: [reminder],
       meta: { before: { nested: [1, "two", null] } },
+      channel: "failed",
     });
+    // The literal is uppercased on the way in: it is NOTICE_CHANNEL_FAILED.
+    expect((init as { channel: number }).channel).toBe(2);
   });
 
   it("takes no input as an empty message", () => {
