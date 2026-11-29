@@ -140,6 +140,14 @@ func nominate(c buzzv1connect.ElectionServiceClient, position, statement string)
 // to start waiting before the flip commits.
 func whileFlipping(t *testing.T, pool *pgxpool.Pool, electionID, phase string, during func() error) error {
 	t.Helper()
+	return whileHolding(t, pool, electionID, during, `UPDATE buzz_election SET phase = $2 WHERE id = $1`, phase)
+}
+
+// whileHolding is whileFlipping with any change an officer's transaction makes
+// while it holds the election row: change is run with the election's id as $1
+// and args after it, and commits when during has had its time.
+func whileHolding(t *testing.T, pool *pgxpool.Pool, electionID string, during func() error, change string, args ...any) error {
+	t.Helper()
 	locked, release := make(chan struct{}), make(chan struct{})
 	flipped := make(chan error, 1)
 	go func() {
@@ -147,7 +155,7 @@ func whileFlipping(t *testing.T, pool *pgxpool.Pool, electionID, phase string, d
 			if _, err := tx.Exec(context.Background(), `SELECT id FROM buzz_election WHERE id = $1 FOR UPDATE`, electionID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(context.Background(), `UPDATE buzz_election SET phase = $2 WHERE id = $1`, electionID, phase); err != nil {
+			if _, err := tx.Exec(context.Background(), change, append([]any{electionID}, args...)...); err != nil {
 				return err
 			}
 			close(locked)

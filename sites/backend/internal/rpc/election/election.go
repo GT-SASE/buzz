@@ -319,13 +319,6 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if flow.Phase(position.Phase) != flow.Voting {
 		return nil, notOpen()
 	}
-	candidate, err := s.q.ElectionCandidate(ctx, candidateID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	if err != nil || candidate.PositionId != positionID || candidate.Status != "approved" {
-		return nil, flow.BadRequest("That candidate is not on this ballot.")
-	}
 
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -335,6 +328,16 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 		}
 		if err != nil || flow.Phase(locked.Phase) != flow.Voting || locked.Over {
 			return notOpen()
+		}
+		// The candidate is read under the lock, so one an officer rejected while this
+		// request was on its way cannot get a ballot: nothing about the ballot can
+		// change until this transaction ends.
+		candidate, err := q.ElectionCandidate(ctx, candidateID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err != nil || candidate.PositionId != positionID || candidate.Status != "approved" {
+			return flow.BadRequest("That candidate is not on this ballot.")
 		}
 		listed, err := q.ElectionOnRoll(ctx, buzz.ElectionOnRollParams{ElectionId: position.ElectionId, UserId: c.ID})
 		if err != nil {

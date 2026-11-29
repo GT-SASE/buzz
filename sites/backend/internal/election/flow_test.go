@@ -546,3 +546,44 @@ func TestAFailedNoticeNeverFailsTheCall(t *testing.T) {
 		}
 	})
 }
+
+func TestOnlyOpeningAndClosingAreScheduled(t *testing.T) {
+	// ports: election-flow.ts advanceElection: the due time is the opening time while
+	// nominating and the closing time while voting, and no other phase has one.
+	past := time.Now().Add(-time.Minute)
+	for _, tc := range []struct {
+		name  string
+		phase string
+		to    election.Phase
+		opens bool // opensAt is in the past
+		close bool // closesAt is in the past
+	}{
+		{"closed has no due time, whatever the columns hold", "closed", election.Published, true, true},
+		{"voting is due at its closing time, not its opening time", "voting", election.Closed, true, false},
+		{"nominating is due at its opening time, not its closing time", "nominating", election.Voting, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			runner := r.member(t, "runner", 1)
+			spec := electiontest.Spec{Candidates: []string{runner}, Phase: tc.phase}
+			if tc.opens {
+				spec.OpensAt = &past
+			}
+			e := electiontest.Elect(t, r.pool, spec)
+			if tc.close {
+				if _, err := r.pool.Exec(t.Context(), `UPDATE buzz_election SET "closesAt" = $2 WHERE id = $1`, e.ID, past); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			res, err := r.flow.Advance(t.Context(), election.Options{ElectionID: e.ID, To: tc.to, Scheduled: true})
+
+			if err != nil || res.Changed || res.Reason != "not due" {
+				t.Errorf("Advance = %+v, %v; want nothing changed, not due", res, err)
+			}
+			if got := r.phase(t, e.ID); got != tc.phase {
+				t.Errorf("phase = %q, want it left at %q", got, tc.phase)
+			}
+		})
+	}
+}

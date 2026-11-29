@@ -167,8 +167,13 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 			return BadRequest(fmt.Sprintf("An election cannot go from %s to %s.", from, o.To))
 		}
 		if o.Scheduled {
-			dueAt := e.OpensAt
-			if from == Voting {
+			// Only nominations open and voting closes on a schedule: no other
+			// phase has a due time, whatever the two columns hold.
+			var dueAt pgtype.Timestamptz
+			switch from {
+			case Nominating:
+				dueAt = e.OpensAt
+			case Voting:
 				dueAt = e.ClosesAt
 			}
 			if !dueAt.Valid || dueAt.Time.After(now) {
