@@ -193,15 +193,15 @@ func TestNominationStatement(t *testing.T) {
 			{"m1", "  Vote for me.\n", true},
 			{"m2", strings.Repeat("a", 1000), true},
 			{"m3", strings.Repeat("a", 1001), false},
-			// An emoji is two UTF-16 units, as zod counts them.
-			{"m4", strings.Repeat("\U0001F600", 500), true},
-			{"m5", strings.Repeat("\U0001F600", 501), false},
+			// An emoji is one code point, as zod counts them, though two UTF-16 units.
+			{"m4", strings.Repeat("\U0001F600", 1000), true},
+			{"m5", strings.Repeat("\U0001F600", 1001), false},
 			{"m6", "  " + strings.Repeat("a", 1000) + "  ", true},
 		}
 		for _, tc := range cases {
 			err := nominate(r.member(t, tc.who, 0), e.Positions[0], tc.statement)
 			if tc.ok != (err == nil) || (!tc.ok && code(err) != connect.CodeInvalidArgument) {
-				t.Errorf("%s: %d units answered %v, want ok = %v", tc.who, len(tc.statement), err, tc.ok)
+				t.Errorf("%s: %d bytes answered %v, want ok = %v", tc.who, len(tc.statement), err, tc.ok)
 			}
 		}
 		var stored string

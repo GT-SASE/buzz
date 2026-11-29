@@ -204,14 +204,14 @@ type groupFields struct {
 	open        bool
 }
 
-// parseGroup trims the name and description and counts them in UTF-16 units, as
-// zod does, which protovalidate cannot (it counts code points and cannot trim).
+// parseGroup trims the name and description and counts them in code points, as
+// zod does, which protovalidate cannot do because it cannot trim.
 // A blank description is stored as none. Every problem is reported, as zod
 // reports them, in the form protovalidate would write them (rpc.Invalid).
 func parseGroup(name string, description *string, capacity *int32, open bool) (groupFields, error) {
 	var found []rpc.Violation
 	f := groupFields{name: jstext.Trim(name), open: open}
-	switch n := utf16Len(f.name); {
+	switch n := jstext.ZodLen(f.name); {
 	case n == 0:
 		found = append(found, rpc.Violation{Field: "name", Message: "Enter a name."})
 	case n > nameMax:
@@ -219,7 +219,7 @@ func parseGroup(name string, description *string, capacity *int32, open bool) (g
 	}
 	if description != nil {
 		d := jstext.Trim(*description)
-		if utf16Len(d) > descriptionMax {
+		if jstext.ZodLen(d) > descriptionMax {
 			found = append(found, rpc.Violation{Field: "description", Message: "Keep the description to 600 characters or fewer."})
 		}
 		f.description = pgtype.Text{String: d, Valid: d != ""}
@@ -231,19 +231,6 @@ func parseGroup(name string, description *string, capacity *int32, open bool) (g
 		return groupFields{}, rpc.Invalid(found...)
 	}
 	return f, nil
-}
-
-// utf16Len is JavaScript's string length, which the limits of the zod schemas
-// are written in.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
 }
 
 // duplicateName is what a second group of one semester with the same name, in

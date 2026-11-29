@@ -283,5 +283,17 @@ export const CASES: Case[] = [
   peek("a key nobody holds", "member", () => "ZZZZ2345ZZZZ2345"),
   peek("three characters", "member", () => "abc"),
   peek("33 characters", "member", () => "a".repeat(33)),
+  // zod 4 counts a code's length in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  peek("three emoji are too short, though 6 UTF-16 units", "member", () =>
+    "😀".repeat(3),
+  ),
+  peek("four emoji are long enough, and no code", "member", () =>
+    "😀".repeat(4),
+  ),
+  peek("32 emoji are not too long, though 64 UTF-16 units", "member", () =>
+    "😀".repeat(32),
+  ),
+  peek("33 emoji are too long", "member", () => "😀".repeat(33)),
   peek("anonymous", "anonymous", OPEN),
 ];

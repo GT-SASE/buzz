@@ -326,8 +326,8 @@ export type MentorshipServiceExpressInterestRequest = Message<"buzz.v1.Mentorshi
   role: MentorshipRole;
 
   /**
-   * Up to 400 characters once trimmed. That is zod's count, UTF-16 units, and
-   * protovalidate counts code points and cannot trim, so the handler checks it.
+   * Up to 400 characters once trimmed, counted in code points as zod does.
+   * protovalidate counts the same but cannot trim, so the handler checks it.
    *
    * @generated from field: optional string note = 2;
    */
@@ -795,8 +795,9 @@ export const MentorshipServiceAwardPointsResponseSchema: GenMessage<MentorshipSe
  */
 export type MentorshipServiceCreateGroupRequest = Message<"buzz.v1.MentorshipServiceCreateGroupRequest"> & {
   /**
-   * One to 80 characters once trimmed. That is zod's count, UTF-16 units, so
-   * the handler checks it, as it does the description.
+   * One to 80 characters once trimmed, counted in code points as zod does.
+   * protovalidate cannot trim, so the handler checks it, as it does the
+   * description.
    *
    * @generated from field: string name = 1;
    */
