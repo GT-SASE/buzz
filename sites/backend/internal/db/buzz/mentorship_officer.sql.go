@@ -186,7 +186,7 @@ func (q *Queries) DeleteKinGroup(ctx context.Context, id string) error {
 }
 
 const kinGroupNameYear = `-- name: KinGroupNameYear :one
-SELECT year, name FROM buzz_kin_group WHERE id = $1
+SELECT year, name FROM buzz_kin_group WHERE id = $1 FOR UPDATE
 `
 
 type KinGroupNameYearRow struct {
@@ -194,6 +194,7 @@ type KinGroupNameYearRow struct {
 	Name string
 }
 
+// Locks the group, so nobody joins or is placed in it while it is paid.
 func (q *Queries) KinGroupNameYear(ctx context.Context, id string) (KinGroupNameYearRow, error) {
 	row := q.db.QueryRow(ctx, kinGroupNameYear, id)
 	var i KinGroupNameYearRow
@@ -219,9 +220,10 @@ func (q *Queries) KinGroupOfSemester(ctx context.Context, arg KinGroupOfSemester
 }
 
 const kinGroupYear = `-- name: KinGroupYear :one
-SELECT year FROM buzz_kin_group WHERE id = $1
+SELECT year FROM buzz_kin_group WHERE id = $1 FOR UPDATE
 `
 
+// Locks the group, so nobody joins or is placed in it while it is deleted.
 func (q *Queries) KinGroupYear(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, kinGroupYear, id)
 	var year string
@@ -233,6 +235,7 @@ const lockGroupSeats = `-- name: LockGroupSeats :many
 SELECT "userId", semester, points
 FROM buzz_kin_membership
 WHERE "groupId" = $1
+ORDER BY "userId"
 FOR UPDATE
 `
 
@@ -262,6 +265,61 @@ func (q *Queries) LockGroupSeats(ctx context.Context, groupid string) ([]LockGro
 	return items, nil
 }
 
+const lockGroupYearTotals = `-- name: LockGroupYearTotals :many
+SELECT e."userId", e.points
+FROM buzz_mentorship_enrollment e
+WHERE e.year = $1::text
+  AND e."userId" IN (SELECT k."userId" FROM buzz_kin_membership k WHERE k."groupId" = $2::text)
+ORDER BY e."userId"
+FOR UPDATE OF e
+`
+
+type LockGroupYearTotalsParams struct {
+	Year    string
+	GroupID string
+}
+
+type LockGroupYearTotalsRow struct {
+	UserId string
+	Points int32
+}
+
+// The signups of a school year of the members who sit in a group now, locked by
+// member id before their seats are.
+func (q *Queries) LockGroupYearTotals(ctx context.Context, arg LockGroupYearTotalsParams) ([]LockGroupYearTotalsRow, error) {
+	rows, err := q.db.Query(ctx, lockGroupYearTotals, arg.Year, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockGroupYearTotalsRow
+	for rows.Next() {
+		var i LockGroupYearTotalsRow
+		if err := rows.Scan(&i.UserId, &i.Points); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockKinGroupShared = `-- name: LockKinGroupShared :one
+SELECT id FROM buzz_kin_group WHERE id = $1 FOR KEY SHARE
+`
+
+// What a placement holds on the group it seats someone in, before the signup:
+// the lock the foreign key would take at the insert, taken early, so the order
+// is the one JoinGroup keeps.
+func (q *Queries) LockKinGroupShared(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockKinGroupShared, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockSignupPoints = `-- name: LockSignupPoints :one
 SELECT points
 FROM buzz_mentorship_enrollment
@@ -279,43 +337,6 @@ func (q *Queries) LockSignupPoints(ctx context.Context, arg LockSignupPointsPara
 	var points int32
 	err := row.Scan(&points)
 	return points, err
-}
-
-const lockYearTotals = `-- name: LockYearTotals :many
-SELECT "userId", points
-FROM buzz_mentorship_enrollment
-WHERE year = $1::text AND "userId" = ANY($2::text[])
-FOR UPDATE
-`
-
-type LockYearTotalsParams struct {
-	Year    string
-	UserIds []string
-}
-
-type LockYearTotalsRow struct {
-	UserId string
-	Points int32
-}
-
-func (q *Queries) LockYearTotals(ctx context.Context, arg LockYearTotalsParams) ([]LockYearTotalsRow, error) {
-	rows, err := q.db.Query(ctx, lockYearTotals, arg.Year, arg.UserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockYearTotalsRow
-	for rows.Next() {
-		var i LockYearTotalsRow
-		if err := rows.Scan(&i.UserId, &i.Points); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const mentorshipRoster = `-- name: MentorshipRoster :many
@@ -353,6 +374,11 @@ type MentorshipRosterRow struct {
 // the rule that every UPDATE and every INSERT of a signup or a group sets
 // "updatedAt" itself are those of mentorship.sql. The member side's HasSignup,
 // HasSeat and UnseatMember are used here too.
+//
+// Lock order, in every call of both backends that takes more than one of these
+// rows: the group, then the member's signup, then the member's seat. A call that
+// holds a later row and waits for an earlier one can deadlock with one that does
+// the reverse. A call that locks several signups takes them by member id.
 // Every signup of a school year with the member and, in the same read, the seat
 // of one semester (the primary key leaves at most one). Newest change first;
 // the member id settles a tie, which the TypeScript left to the plan.

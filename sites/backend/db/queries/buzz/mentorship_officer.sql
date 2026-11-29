@@ -2,6 +2,11 @@
 -- the rule that every UPDATE and every INSERT of a signup or a group sets
 -- "updatedAt" itself are those of mentorship.sql. The member side's HasSignup,
 -- HasSeat and UnseatMember are used here too.
+--
+-- Lock order, in every call of both backends that takes more than one of these
+-- rows: the group, then the member's signup, then the member's seat. A call that
+-- holds a later row and waits for an earlier one can deadlock with one that does
+-- the reverse. A call that locks several signups takes them by member id.
 
 -- name: MentorshipRoster :many
 -- Every signup of a school year with the member and, in the same read, the seat
@@ -92,7 +97,14 @@ WHERE id = sqlc.arg(id)::text
 RETURNING *;
 
 -- name: KinGroupYear :one
-SELECT year FROM buzz_kin_group WHERE id = $1;
+-- Locks the group, so nobody joins or is placed in it while it is deleted.
+SELECT year FROM buzz_kin_group WHERE id = $1 FOR UPDATE;
+
+-- name: LockKinGroupShared :one
+-- What a placement holds on the group it seats someone in, before the signup:
+-- the lock the foreign key would take at the insert, taken early, so the order
+-- is the one JoinGroup keeps.
+SELECT id FROM buzz_kin_group WHERE id = $1 FOR KEY SHARE;
 
 -- name: UnseatGroup :many
 -- Empties a group and says who was in it.
@@ -130,18 +142,24 @@ INSERT INTO buzz_kin_membership ("userId", semester, "groupId", points)
 VALUES (sqlc.arg(user_id)::text, sqlc.arg(semester)::text, sqlc.arg(group_id)::text, sqlc.arg(points)::int);
 
 -- name: KinGroupNameYear :one
-SELECT year, name FROM buzz_kin_group WHERE id = $1;
+-- Locks the group, so nobody joins or is placed in it while it is paid.
+SELECT year, name FROM buzz_kin_group WHERE id = $1 FOR UPDATE;
+
+-- name: LockGroupYearTotals :many
+-- The signups of a school year of the members who sit in a group now, locked by
+-- member id before their seats are.
+SELECT e."userId", e.points
+FROM buzz_mentorship_enrollment e
+WHERE e.year = sqlc.arg(year)::text
+  AND e."userId" IN (SELECT k."userId" FROM buzz_kin_membership k WHERE k."groupId" = sqlc.arg(group_id)::text)
+ORDER BY e."userId"
+FOR UPDATE OF e;
 
 -- name: LockGroupSeats :many
 SELECT "userId", semester, points
 FROM buzz_kin_membership
 WHERE "groupId" = $1
-FOR UPDATE;
-
--- name: LockYearTotals :many
-SELECT "userId", points
-FROM buzz_mentorship_enrollment
-WHERE year = sqlc.arg(year)::text AND "userId" = ANY(sqlc.arg(user_ids)::text[])
+ORDER BY "userId"
 FOR UPDATE;
 
 -- name: AddGroupSeatPoints :exec

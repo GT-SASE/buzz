@@ -108,23 +108,34 @@ func (s *Service) ExpressInterest(ctx context.Context, req *connect.Request[buzz
 		return nil, err
 	}
 	year, term := when(time.Now())
-	seated, err := s.q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
-	if err != nil {
-		return nil, err
-	}
-	if seated {
-		return nil, inGroupThisSemester()
-	}
-	row, err := s.q.SaveSignup(ctx, buzz.SaveSignupParams{
-		UserID: c.ID,
-		Year:   year,
-		Role:   strings.ToLower(strings.TrimPrefix(req.Msg.Role.String(), rolePrefix)),
-		Note:   note,
+	var out *buzzv1.MentorshipSignup
+	// The signup is locked before the seat is read, so a join cannot seat the
+	// member between the check and the write.
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		seated, err := q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
+		if err != nil {
+			return err
+		}
+		if seated {
+			return inGroupThisSemester()
+		}
+		row, err := q.SaveSignup(ctx, buzz.SaveSignupParams{
+			UserID: c.ID,
+			Year:   year,
+			Role:   strings.ToLower(strings.TrimPrefix(req.Msg.Role.String(), rolePrefix)),
+			Note:   note,
+		})
+		out = signup(row)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&buzzv1.MentorshipServiceExpressInterestResponse{Signup: signup(row)}), nil
+	return connect.NewResponse(&buzzv1.MentorshipServiceExpressInterestResponse{Signup: out}), nil
 }
 
 // Withdraw marks the caller's signup withdrawn. A member in a group leaves it
@@ -138,21 +149,26 @@ func (s *Service) Withdraw(ctx context.Context, _ *connect.Request[buzzv1.Mentor
 		return nil, err
 	}
 	year, term := when(time.Now())
-	signedUp, err := s.q.HasSignup(ctx, buzz.HasSignupParams{UserID: c.ID, Year: year})
-	if err != nil {
-		return nil, err
-	}
-	if !signedUp {
-		return nil, notFound("Signup")
-	}
-	seated, err := s.q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
-	if err != nil {
-		return nil, err
-	}
-	if seated {
-		return nil, inGroupThisSemester()
-	}
-	out, err := updated(s.q.WithdrawSignup(ctx, buzz.WithdrawSignupParams{UserID: c.ID, Year: year}))
+	var out *buzzv1.MentorshipSignup
+	// The signup is locked before the seat is read, so a join cannot seat the
+	// member between the check and the write.
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); errors.Is(err, pgx.ErrNoRows) {
+			return notFound("Signup")
+		} else if err != nil {
+			return err
+		}
+		seated, err := q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
+		if err != nil {
+			return err
+		}
+		if seated {
+			return inGroupThisSemester()
+		}
+		out, err = updated(q.WithdrawSignup(ctx, buzz.WithdrawSignupParams{UserID: c.ID, Year: year}))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -332,6 +348,12 @@ func (s *Service) LeaveGroup(ctx context.Context, _ *connect.Request[buzzv1.Ment
 	var out *buzzv1.MentorshipSignup
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		// The signup first, then the seat, the order of every call that takes both
+		// (see db/queries/buzz/mentorship_officer.sql). A seat with no signup is
+		// left all the same.
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		removed, err := q.UnseatMember(ctx, buzz.UnseatMemberParams{UserID: c.ID, Semester: term})
 		if err != nil {
 			return err

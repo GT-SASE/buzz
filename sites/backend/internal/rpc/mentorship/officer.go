@@ -3,9 +3,10 @@ package mentorship
 // The officer side of packages/api/src/routers/mentorship.ts: the signups of a
 // school year, the kin groups of a semester, and the points an officer awards.
 // Every method here is ACCESS_OFFICER, so the access interceptor has refused a
-// member before a handler runs. The order of every read, lock and write is the
-// TypeScript's, so a TypeScript and a Go instance mid-flip lock rows in one
-// order.
+// member before a handler runs. Rows are locked in one order, here, in the
+// member's calls and in the TypeScript router, so instances of both can run at
+// once without deadlocking: the group, then the member's signup, then their seat
+// (see db/queries/buzz/mentorship_officer.sql).
 
 import (
 	"cmp"
@@ -113,13 +114,15 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Men
 	var out *buzzv1.MentorshipSignup
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if status != "enrolled" {
-			if _, err := q.UnseatMember(ctx, buzz.UnseatMemberParams{UserID: req.Msg.UserId, Semester: term}); err != nil {
-				return err
-			}
-		}
+		// The signup first, which the update locks, then the seat.
 		var err error
 		out, err = updated(q.SetSignupStatus(ctx, buzz.SetSignupStatusParams{Status: status, UserID: req.Msg.UserId, Year: year}))
+		if err != nil {
+			return err
+		}
+		if status != "enrolled" {
+			_, err = q.UnseatMember(ctx, buzz.UnseatMemberParams{UserID: req.Msg.UserId, Semester: term})
+		}
 		return err
 	})
 	if err != nil {
@@ -365,6 +368,11 @@ func (s *Service) DeleteGroup(ctx context.Context, req *connect.Request[buzzv1.M
 		if err != nil {
 			return err
 		}
+		// With the group locked nobody can be seated in it, so these are its
+		// members. Their signups are locked before their seats.
+		if _, err := q.LockGroupYearTotals(ctx, buzz.LockGroupYearTotalsParams{Year: year, GroupID: id}); err != nil {
+			return err
+		}
 		seated, err := q.UnseatGroup(ctx, id)
 		if err != nil {
 			return err
@@ -407,6 +415,18 @@ func (s *Service) AssignGroup(ctx context.Context, req *connect.Request[buzzv1.M
 	var out *buzzv1.MentorshipSignup
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		// The group, then the signup, then the seat. A group deleted since the
+		// check above is not found, rather than a foreign key's failure.
+		if req.Msg.GroupId != nil {
+			if _, err := q.LockKinGroupShared(ctx, *req.Msg.GroupId); errors.Is(err, pgx.ErrNoRows) {
+				return notFound("Kin group")
+			} else if err != nil {
+				return err
+			}
+		}
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: member, Year: year}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		points, err := q.TakeSeat(ctx, buzz.TakeSeatParams{UserID: member, Semester: term})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -428,8 +448,8 @@ func (s *Service) AssignGroup(ctx context.Context, req *connect.Request[buzzv1.M
 }
 
 // AwardGroupPoints is one tap after a group meeting: every member of the group
-// gets the points once. The seats are locked, then the signups of the group's
-// school year, as in the TypeScript. A seat with no signup for that year has no
+// gets the points once. The group is locked, then the signups of the group's
+// school year, then the seats. A seat with no signup for that year has no
 // total to move, so it gets the seat's points and no ledger row, and is not in
 // the audit row's count.
 func (s *Service) AwardGroupPoints(ctx context.Context, req *connect.Request[buzzv1.MentorshipServiceAwardGroupPointsRequest]) (*connect.Response[buzzv1.MentorshipServiceAwardGroupPointsResponse], error) {
@@ -451,6 +471,13 @@ func (s *Service) AwardGroupPoints(ctx context.Context, req *connect.Request[buz
 		if err != nil {
 			return err
 		}
+		// The signups of the members seated now, then their seats. The group is
+		// locked, so nobody joins in between; a member who leaves in between is
+		// not paid, and has no seat to be counted.
+		totals, err := q.LockGroupYearTotals(ctx, buzz.LockGroupYearTotalsParams{Year: group.Year, GroupID: groupID})
+		if err != nil {
+			return err
+		}
 		seats, err := q.LockGroupSeats(ctx, groupID)
 		if err != nil {
 			return err
@@ -462,15 +489,12 @@ func (s *Service) AwardGroupPoints(ctx context.Context, req *connect.Request[buz
 		for i, seat := range seats {
 			seated[i] = seat.UserId
 		}
-		totals, err := q.LockYearTotals(ctx, buzz.LockYearTotalsParams{Year: group.Year, UserIds: seated})
-		if err != nil {
-			return err
+		moved := make([]string, 0, len(totals))
+		for _, total := range totals {
+			if slices.Contains(seated, total.UserId) {
+				moved = append(moved, total.UserId)
+			}
 		}
-		moved := make([]string, len(totals))
-		for i, total := range totals {
-			moved[i] = total.UserId
-		}
-		// Only the members that were locked: a member who joined since is not paid.
 		if err := q.AddGroupSeatPoints(ctx, buzz.AddGroupSeatPointsParams{Points: points, GroupID: groupID, UserIds: seated}); err != nil {
 			return err
 		}
@@ -494,7 +518,7 @@ func (s *Service) AwardGroupPoints(ctx context.Context, req *connect.Request[buz
 			TargetType:  "kin_group",
 			TargetID:    groupID,
 			TargetLabel: group.Name,
-			After:       map[string]any{"points": points, "members": len(totals)},
+			After:       map[string]any{"points": points, "members": len(moved)},
 		})
 	})
 	if err != nil {
