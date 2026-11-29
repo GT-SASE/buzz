@@ -16,8 +16,11 @@ const SenderName = "GT SASE"
 
 // sendTimeout bounds one send, connection included. A message is sent after
 // the change it announces has committed, so a hung server must not hold the
-// request open.
-const sendTimeout = 30 * time.Second
+// request open, and it stays under the 15 s the facade waits for Go
+// (GO_TIMEOUT_MS in packages/api/src/backend/forward.ts): a call that has
+// committed must not time out on its email. TestSendTimeoutIsUnderTheFacades
+// keeps the two apart.
+const sendTimeout = 10 * time.Second
 
 // Message is one plain-text email.
 type Message struct {

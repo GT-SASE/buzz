@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 )
@@ -20,9 +21,14 @@ import (
 type fakeMail struct {
 	sent     []mail.Message
 	rejected map[string]bool
+	// What the last send's context was like at the moment of the send.
+	ctxErr   error
+	deadline time.Time
 }
 
-func (f *fakeMail) Send(_ context.Context, m mail.Message) error {
+func (f *fakeMail) Send(ctx context.Context, m mail.Message) error {
+	f.ctxErr = ctx.Err()
+	f.deadline, _ = ctx.Deadline()
 	if f.rejected[m.To] {
 		return errors.New("550 mailbox unavailable")
 	}
@@ -179,8 +185,17 @@ func TestApplicationDecision(t *testing.T) {
 		r := newRig()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
+		start := time.Now()
 		if got := r.n.ApplicationDecision(ctx, ada, "accepted", "fall-2026"); got.Sent != 1 {
 			t.Errorf("notice = %+v, want the message sent", got)
+		}
+		if r.m.ctxErr != nil {
+			t.Errorf("the send ran under a context that was already %v", r.m.ctxErr)
+		}
+		// And it does not wait for ever, or past the facade's 15 s: the mailer's
+		// own bound holds even though the request's is gone.
+		if r.m.deadline.IsZero() || r.m.deadline.Sub(start) > 11*time.Second {
+			t.Errorf("the send's deadline is %v after the call began, want at most 10 s", r.m.deadline.Sub(start))
 		}
 	})
 }

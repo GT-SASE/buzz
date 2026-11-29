@@ -9,6 +9,9 @@ import (
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,9 +55,16 @@ func TestFromEnv(t *testing.T) {
 	})
 }
 
-type spy struct{ sent []Message }
+type spy struct {
+	sent     []Message
+	deadline time.Time // of the last send's context
+}
 
-func (s *spy) Send(_ context.Context, m Message) error { s.sent = append(s.sent, m); return nil }
+func (s *spy) Send(ctx context.Context, m Message) error {
+	s.sent = append(s.sent, m)
+	s.deadline, _ = ctx.Deadline()
+	return nil
+}
 
 func TestSendAddressesTheMessageFromTheChapter(t *testing.T) {
 	s := &spy{}
@@ -266,5 +276,54 @@ func TestSMTPTransportFailsWithoutHangingWhenTheServerIsGone(t *testing.T) {
 	var op *net.OpError
 	if !errors.As(err, &op) {
 		t.Errorf("err = %v, want the dial error", err)
+	}
+}
+
+// A call that has committed must not time out on its email: the facade waits
+// GO_TIMEOUT_MS for Go (forward.ts), and a send is cut off before that.
+func TestSendTimeoutIsUnderTheFacades(t *testing.T) {
+	b, err := os.ReadFile("../../../../packages/api/src/backend/forward.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`GO_TIMEOUT_MS\s*=\s*([\d_]+)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("forward.ts has no GO_TIMEOUT_MS")
+	}
+	ms, err := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := time.Duration(ms) * time.Millisecond; sendTimeout >= limit {
+		t.Errorf("sendTimeout %v is not under the facade's %v", sendTimeout, limit)
+	}
+}
+
+func TestSendIsBoundedByTheTimeout(t *testing.T) {
+	deadline := func(parent context.Context) time.Duration {
+		t.Helper()
+		s := &spy{}
+		start := time.Now()
+		if err := (&Mailer{User: testUser, Transport: s}).Send(parent, "ada@example.com", "Hello", "Body"); err != nil {
+			t.Fatal(err)
+		}
+		if s.deadline.IsZero() {
+			t.Fatal("the send had no deadline")
+		}
+		return s.deadline.Sub(start)
+	}
+	slack := time.Second
+	if got := deadline(context.Background()); got < sendTimeout-slack || got > sendTimeout+slack {
+		t.Errorf("a send with no deadline of its own is cut off after %v, want %v", got, sendTimeout)
+	}
+	long, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if got := deadline(long); got > sendTimeout+slack {
+		t.Errorf("a send under a minute-long request is cut off after %v, want %v", got, sendTimeout)
+	}
+	short, cancelShort := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancelShort()
+	if got := deadline(short); got > 2*time.Second+slack {
+		t.Errorf("a send under a 2 s request is cut off after %v, want the request's own deadline", got)
 	}
 }
