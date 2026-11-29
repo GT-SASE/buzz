@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification and resume services, the first two routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume and committee services, the first three routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -49,6 +49,7 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | --- | --- | --- |
 | `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
+| `CommitteeService` | `internal/rpc/committee` | `routers/committee.ts` and `committee-cycle.ts` |
 
 What a port keeps and what it reuses:
 
@@ -60,6 +61,21 @@ What a port keeps and what it reuses:
 - **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
 
 Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
+
+### Committee, email and the channel post
+
+`CommitteeService` answers flat, as the procedures return the row (`TestFlatResponsesHaveEveryField` keeps the repeated fields in step), and keeps the keys of `committee-apply:<id>` and `export-committee:<id>` and the audit rows `committee.set_status` and `export.committee`.
+
+| Path | What it is |
+| --- | --- |
+| `internal/mail` | Gmail over SMTP (implicit TLS on 465, AUTH PLAIN), from `GMAIL_USER` and `GMAIL_APP_PASSWORD`, with `MAIL_REPLY_TO`. Unset account means not sent, never an error. `Transport` is the seam: tests use a fake, and `TestSMTPTransportSpeaksSMTP` talks to a server on localhost |
+| `internal/notify` | what the chapter sends on its own: the committee decision email and the Discord channel post (`NOTIFY_DISCORD_WEBHOOK_URL`). It returns the `Notice` counts, logs a failure without the webhook URL, and does not fail the call. The event, waitlist and election messages port with their routers |
+
+The variables are read once at start-up, as Vercel only changes them with a deploy. A handler calls `notify` after its transaction commits, never inside it, and the send outlives a cancelled request. No test reaches a mail server or Discord: the mailer's transport and the webhook's HTTP client are fakes, and the one SMTP test dials 127.0.0.1. The shadow stack builds the service too and cannot send: a send follows a commit, and its pool is read only.
+
+zod trims text before it counts it, in UTF-16 units, and checks fields against each other, which protovalidate cannot say. `committee/apply.go` does those checks and answers with the same `buf.validate.Violations` detail, field by field in the order zod reports them. The rules protovalidate can say stay in the `.proto`.
+
+An INSERT fills `"updatedAt"` as well as an UPDATE: Drizzle's `$onUpdate` runs on insert for a column with no default, which the parity harness showed. `db/queries/queries_test.go` reads every query file and fails on an UPDATE, or an INSERT into a table whose `"updatedAt"` can be NULL, that leaves it out.
 
 ## Who is calling
 
@@ -97,7 +113,7 @@ Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` ro
 
 Next reaches Go with `PRIVATE_API_URL` (the service binding, which must be http or https) and `BACKEND_INTERNAL_SECRET`. Neither is set anywhere yet. With them missing, a `GO` call fails with `SERVICE_UNAVAILABLE`. A shadow call that cannot reach Go (not configured, refused, timed out) writes no row, because a Go that is down would add a write to every request; it is counted in memory and logged as `parity.unreached` at most once a minute.
 
-**Legacy shape.** Go's answer is converted to what the procedure returned: a `Timestamp` is a `Date`, an enum is its name without the enum's prefix (`ROLE_ADMIN` is `"ADMIN"`), a `Struct`, `Value` or `ListValue` is the JSON it holds, and a field that is not set, or an enum at its `*_UNSPECIFIED` zero, is `null`. A procedure's input is converted the other way. Conversion reads the message descriptors, so a new service needs no code here. A message with a `oneof` is refused until one is needed. Two options in `options.proto` keep a procedure's old shape where a message cannot. `legacy_result = "<field>"` on a response message says that one field is the whole answer, because a message is neither null nor a list: a repeated field is the array, a message or optional field that is not set is `null`, and one that is set is its converted value (`ResumeServiceMineResponse` names `resume`). Only the response itself is read this way, never a message nested in it, and a name that is not a field of the message throws; `tests/api/backend-legacy-options.test.ts` checks every message of the contract. `legacy_lowercase = true` on an enum marks one whose procedure values are lowercase (`"submitted"`): its bare value names are lowercased on the way out and uppercased on the way in. Both are for the facade only and go when it does.
+**Legacy shape.** Go's answer is converted to what the procedure returned: a `Timestamp` is a `Date`, an enum is its name without the enum's prefix (`ROLE_ADMIN` is `"ADMIN"`), a `Struct`, `Value` or `ListValue` is the JSON it holds, and a field that is not set, or an enum at its `*_UNSPECIFIED` zero, is `null`. A procedure's input is converted the other way, and a message whose only field is a list is what an array is in a request (`CommitteeIdList`), so a list that is sent and empty differs from one left out. Conversion reads the message descriptors, so a new service needs no code here. A message with a `oneof` is refused until one is needed. Two options in `options.proto` keep a procedure's old shape where a message cannot. `legacy_result = "<field>"` on a response message says that one field is the whole answer, because a message is neither null nor a list: a repeated field is the array, a message or optional field that is not set is `null`, and one that is set is its converted value (`ResumeServiceMineResponse` names `resume`). Only the response itself is read this way, never a message nested in it, and a name that is not a field of the message throws; `tests/api/backend-legacy-options.test.ts` checks every message of the contract. `legacy_lowercase = true` on an enum marks one whose procedure values are lowercase (`"submitted"`): its bare value names are lowercased on the way out and uppercased on the way in. Both are for the facade only and go when it does.
 
 **Errors.** A Connect code becomes the `TRPCError` code `rpc/errors.go` came from (`InvalidArgument` is `BAD_REQUEST`, `PermissionDenied` is `FORBIDDEN`, and so on). The message passes through only for the codes the service writes for a caller to read. For the rest it is the code, because a refused connection names the private host and connect-es writes Internal errors of its own. A refused `BACKEND_INTERNAL_SECRET` is `SERVICE_UNAVAILABLE`, not a signed-out member's `UNAUTHORIZED`. Anything that throws while converting is `INTERNAL_SERVER_ERROR` with a message of its own. protovalidate's violations arrive as a `buf.validate.Violations` detail, which connect-go also writes as JSON under `debug`, and become a `ZodError`, so `error.data.zodError` keeps working.
 
@@ -114,6 +130,8 @@ select path, kind, fields, count, "lastSeenAt" from buzz_parity_diff order by "l
 For each case the harness clones `parity_work` from a template that holds `db/schema/buzz.sql` and a few signed-in members, runs the case's `seed`, runs the TypeScript side on the real `appRouter` (with `BUZZ_FORCE_TS=*`, so a path in `GO` is not sent to Go), snapshots the tables, drops the database (`DROP DATABASE ... WITH (FORCE)`), clones it again, seeds it again, starts the Go server on it, calls Go through `callGo` (so the legacy conversion is under test too) and snapshots again. Ids and instants are replaced by placeholders before comparing, because two runs draw different ones; ids are numbered by where they appear, so a reference from one row to another stays a reference. The comparison covers the answer, the error code and message, and every table. That is more than the plan's declared tables, so a write nobody declared shows too.
 
 A case is in `tests/parity/cases.ts`: who calls (`as`), the path, the input, an optional `seed` and an optional `ts` (the procedure on the real router when absent). A procedure in `GO` or `SHADOW` needs one, and `tests/api/backend-routing.test.ts` fails without it. A query in `SHADOW` needs its cases `readOnly`: the harness then checks, for each side, that no table differs from the seeded copy (`writes`), which `rows` cannot show when both sides write the same thing, and calls Go as a shadow call. Go's `-tags parity` fixed clock is not built yet: the harness builds with the tag, and the first procedure that reads the clock adds the files that fix it and freezes the TypeScript side to the same instant.
+
+The committee cases cut their cycles from the real clock, a week either side of now, because both sides run seconds apart; the `-tags parity` fixed clock is still not built. A case that could email (`setStatus`) unsets the mail variables on the TypeScript side, as the Go server has none.
 
 `auth.whoami` has no tRPC procedure, so its TypeScript side is a tiny router in the case: the real `protectedProcedure` over the session as Auth.js hands it to `auth()`.
 

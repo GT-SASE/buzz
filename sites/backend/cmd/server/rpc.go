@@ -2,13 +2,16 @@ package main
 
 import (
 	"net/http"
+	"os"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 )
@@ -31,6 +34,11 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			// The shadow stack builds one too, and it cannot send: a send follows a
+			// commit, and its pool is read only.
+			return buzzv1connect.NewCommitteeServiceHandler(committee.New(pool, notify.FromEnv(os.Getenv)), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewNotificationServiceHandler(notification.New(pool), opts...)

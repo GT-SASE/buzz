@@ -1,4 +1,16 @@
 buzz.v1.AuthService/Whoami MEMBER
+buzz.v1.CommitteeService/ById OFFICER
+buzz.v1.CommitteeService/Cycles OFFICER
+buzz.v1.CommitteeService/ExportCycle OFFICER
+buzz.v1.CommitteeService/List OFFICER
+buzz.v1.CommitteeService/Mine MEMBER
+buzz.v1.CommitteeService/OpenCycle OFFICER
+buzz.v1.CommitteeService/SetCycleCloses OFFICER
+buzz.v1.CommitteeService/SetCycleCommittees OFFICER
+buzz.v1.CommitteeService/SetNotes OFFICER
+buzz.v1.CommitteeService/SetStatus OFFICER
+buzz.v1.CommitteeService/Submit MEMBER
+buzz.v1.CommitteeService/Withdraw MEMBER
 buzz.v1.NotificationService/Mine MEMBER
 buzz.v1.NotificationService/Save MEMBER
 buzz.v1.ResumeService/Download MEMBER

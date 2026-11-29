@@ -1,0 +1,493 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/notice.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// CommitteeService is committee recruiting: members apply to a cycle, officers
+// open cycles and decide applications. Text limits that the web counts after
+// trimming (the answers, the handle, the notes) are checked in the handler, so
+// ten trailing spaces cannot turn a valid answer away.
+service CommitteeService {
+  // Mine is the caller's application to the cycle members see now, with
+  // officer notes left out.
+  rpc Mine(CommitteeServiceMineRequest) returns (CommitteeServiceMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Submit creates the caller's application, or rewrites it while it is still
+  // in the inbox.
+  rpc Submit(CommitteeServiceSubmitRequest) returns (CommitteeServiceSubmitResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Withdraw marks the caller's application withdrawn while it is still in the
+  // inbox.
+  rpc Withdraw(CommitteeServiceWithdrawRequest) returns (CommitteeServiceWithdrawResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // List is one cycle's applications, newest first. With no cycle it is the
+  // one Cycles calls current, or the latest to close.
+  rpc List(CommitteeServiceListRequest) returns (CommitteeServiceListResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  rpc ById(CommitteeServiceByIdRequest) returns (CommitteeServiceByIdResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetStatus moves an application. An acceptance or a decline emails the
+  // applicant after the change commits; the Notice says how that went.
+  rpc SetStatus(CommitteeServiceSetStatusRequest) returns (CommitteeServiceSetStatusResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetNotes replaces the officer notes. An empty text clears them.
+  rpc SetNotes(CommitteeServiceSetNotesRequest) returns (CommitteeServiceSetNotesResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ExportCycle is up to 5000 rows for a spreadsheet. It writes an audit row.
+  rpc ExportCycle(CommitteeServiceExportCycleRequest) returns (CommitteeServiceExportCycleResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Cycles is every recruiting window, newest first, with how many applied.
+  rpc Cycles(CommitteeServiceCyclesRequest) returns (CommitteeServiceCyclesResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // OpenCycle opens applications for this semester or the next. Omitted, the
+  // semester is the one the close date falls in. One cycle per semester.
+  rpc OpenCycle(CommitteeServiceOpenCycleRequest) returns (CommitteeServiceOpenCycleResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetCycleCloses moves the close date. A date in the past closes
+  // applications now.
+  rpc SetCycleCloses(CommitteeServiceSetCycleClosesRequest) returns (CommitteeServiceSetCycleClosesResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetCycleCommittees is which committees the cycle takes applications for.
+  rpc SetCycleCommittees(CommitteeServiceSetCycleCommitteesRequest) returns (CommitteeServiceSetCycleCommitteesResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+enum CommitteeId {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  COMMITTEE_ID_UNSPECIFIED = 0;
+  COMMITTEE_ID_EVENTS = 1;
+  COMMITTEE_ID_MARKETING = 2;
+  COMMITTEE_ID_TREASURY = 3;
+  COMMITTEE_ID_WEBSITE = 4;
+}
+
+// CommitteeStatus is where an application stands. Interviewing, accepted and
+// declined lock the answers.
+enum CommitteeStatus {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  COMMITTEE_STATUS_UNSPECIFIED = 0;
+  COMMITTEE_STATUS_SUBMITTED = 1;
+  COMMITTEE_STATUS_INTERVIEWING = 2;
+  COMMITTEE_STATUS_ACCEPTED = 3;
+  COMMITTEE_STATUS_DECLINED = 4;
+  COMMITTEE_STATUS_WITHDRAWN = 5;
+}
+
+// CommitteeApplication is a row of buzz_committee_application without the
+// officer notes, which a member never reads.
+message CommitteeApplication {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+// CommitteeApplicationRow is an application as an officer reads it: the fields of
+// CommitteeApplication, then the notes and who applied.
+message CommitteeApplicationRow {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+  optional string officer_notes = 22;
+  // Unset when the member has no name.
+  optional string name = 23;
+  string email = 24;
+}
+
+message CommitteeServiceMineRequest {}
+
+message CommitteeServiceMineResponse {
+  // Unset when the caller has not applied.
+  CommitteeApplication application = 1;
+  // The cycle's id, unset when officers have not opened one.
+  optional string cycle = 2;
+  // The label of the cycle, or of this semester when there is none.
+  string label = 3;
+  // Unset when there is no cycle.
+  google.protobuf.Timestamp closes_at = 4;
+  repeated CommitteeId committees = 5;
+  bool open = 6;
+}
+
+message CommitteeServiceSubmitRequest {
+  string discord_handle = 1;
+  bool wants_events = 2;
+  bool wants_marketing = 3;
+  bool wants_treasury = 4;
+  bool wants_website = 5;
+  optional string events_why = 6;
+  optional string events_collabs = 7;
+  optional string marketing_why = 8;
+  optional string marketing_connections = 9;
+  optional string treasury_why = 10;
+  optional string website_why = 11;
+  optional string website_links = 12;
+  optional string other_orgs = 13;
+  optional string comments = 14;
+}
+
+// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+message CommitteeServiceSubmitResponse {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message CommitteeServiceWithdrawRequest {}
+
+// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+message CommitteeServiceWithdrawResponse {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message CommitteeServiceListRequest {
+  optional string cycle = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+}
+
+message CommitteeServiceListResponse {
+  option (buzz.v1.legacy_result) = "rows";
+
+  repeated CommitteeApplicationRow rows = 1;
+}
+
+message CommitteeServiceByIdRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// The fields of CommitteeApplicationRow, flat.
+message CommitteeServiceByIdResponse {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+  optional string officer_notes = 22;
+  // Unset when the member has no name.
+  optional string name = 23;
+  string email = 24;
+}
+
+message CommitteeServiceSetStatusRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  CommitteeStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+message CommitteeServiceSetStatusResponse {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+  Notice notice = 22;
+}
+
+message CommitteeServiceSetNotesRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  optional string officer_notes = 2;
+}
+
+// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+message CommitteeServiceSetNotesResponse {
+  string id = 1;
+  string user_id = 2;
+  string cycle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  string discord_handle = 8;
+  optional string events_why = 9;
+  optional string events_collabs = 10;
+  optional string marketing_why = 11;
+  optional string marketing_connections = 12;
+  optional string treasury_why = 13;
+  optional string website_why = 14;
+  optional string website_links = 15;
+  optional string other_orgs = 16;
+  optional string comments = 17;
+  CommitteeStatus status = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 21;
+  // Unset when the notes were cleared.
+  optional string officer_notes = 22;
+}
+
+message CommitteeServiceExportCycleRequest {
+  optional string cycle = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+}
+
+// CommitteeExportRow is one application with the member's name and email.
+message CommitteeExportRow {
+  optional string name = 1;
+  string email = 2;
+  string discord_handle = 3;
+  bool wants_events = 4;
+  bool wants_marketing = 5;
+  bool wants_treasury = 6;
+  bool wants_website = 7;
+  optional string events_why = 8;
+  optional string events_collabs = 9;
+  optional string marketing_why = 10;
+  optional string marketing_connections = 11;
+  optional string treasury_why = 12;
+  optional string website_why = 13;
+  optional string website_links = 14;
+  optional string other_orgs = 15;
+  optional string comments = 16;
+  CommitteeStatus status = 17;
+  optional string officer_notes = 18;
+  google.protobuf.Timestamp submitted_at = 19;
+}
+
+message CommitteeServiceExportCycleResponse {
+  string cycle = 1;
+  repeated CommitteeExportRow rows = 2;
+  // True when the 5000-row cap may have cut the list.
+  bool truncated = 3;
+}
+
+message CommitteeServiceCyclesRequest {}
+
+// CommitteeCycleSummary is a cycle with how many applied.
+message CommitteeCycleSummary {
+  string id = 1;
+  string label = 2;
+  google.protobuf.Timestamp closes_at = 3;
+  repeated CommitteeId committees = 4;
+  bool open = 5;
+  int32 applications = 6;
+}
+
+// CommitteeOpenableSemester is a semester an officer can still open.
+message CommitteeOpenableSemester {
+  string id = 1;
+  string label = 2;
+}
+
+message CommitteeServiceCyclesResponse {
+  // The id of the cycle members see now.
+  string current = 1;
+  string current_label = 2;
+  repeated CommitteeOpenableSemester openable = 3;
+  repeated CommitteeCycleSummary cycles = 4;
+}
+
+// CommitteeIdList is a set of committees to open. It is a message so that a
+// list that is sent and empty differs from one that is left out.
+message CommitteeIdList {
+  repeated CommitteeId ids = 1 [
+    (buf.validate.field).repeated.items.enum = {
+      defined_only: true
+      not_in: [0]
+    },
+    (buf.validate.field).cel = {
+      id: "committees.min_items"
+      message: "Open at least one committee."
+      expression: "this.size() >= 1"
+    }
+  ];
+}
+
+message CommitteeServiceOpenCycleRequest {
+  // The semester to open, this one or the next. Omitted, it is the semester
+  // closes_at falls in.
+  optional string semester = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+  google.protobuf.Timestamp closes_at = 2 [(buf.validate.field).required = true];
+  // Omitted, the cycle takes every committee.
+  optional CommitteeIdList committees = 3;
+}
+
+// A row of buzz_committee_cycle, flat: a recruiting window. Its id names the
+// semester it recruits for, such as fall-2026.
+message CommitteeServiceOpenCycleResponse {
+  string id = 1;
+  google.protobuf.Timestamp closes_at = 2;
+  repeated CommitteeId committees = 3;
+  // Unset when the officer who opened it is gone.
+  optional string created_by_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message CommitteeServiceSetCycleClosesRequest {
+  string id = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+  google.protobuf.Timestamp closes_at = 2 [(buf.validate.field).required = true];
+}
+
+// A row of buzz_committee_cycle, flat: a recruiting window. Its id names the
+// semester it recruits for, such as fall-2026.
+message CommitteeServiceSetCycleClosesResponse {
+  string id = 1;
+  google.protobuf.Timestamp closes_at = 2;
+  repeated CommitteeId committees = 3;
+  // Unset when the officer who opened it is gone.
+  optional string created_by_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message CommitteeServiceSetCycleCommitteesRequest {
+  string id = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
+  CommitteeIdList committees = 2 [(buf.validate.field).required = true];
+}
+
+// A row of buzz_committee_cycle, flat: a recruiting window. Its id names the
+// semester it recruits for, such as fall-2026.
+message CommitteeServiceSetCycleCommitteesResponse {
+  string id = 1;
+  google.protobuf.Timestamp closes_at = 2;
+  repeated CommitteeId committees = 3;
+  // Unset when the officer who opened it is gone.
+  optional string created_by_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Unset until the row is first updated.
+  google.protobuf.Timestamp updated_at = 6;
+}
