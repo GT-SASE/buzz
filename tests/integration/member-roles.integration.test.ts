@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 
+import type { AuditAction } from "../../packages/db/src/schema";
+
 mock.module("../../packages/auth/src/index.ts", () => ({
   auth: async () => null,
   handlers: {},
@@ -42,7 +44,7 @@ describe.skipIf(!process.env.DATABASE_URL)("member roles and sessions", () => {
     return { id, email };
   }
 
-  const auditFor = (action: string, targetId: string) =>
+  const auditFor = (action: AuditAction, targetId: string) =>
     db
       .select()
       .from(auditLog)

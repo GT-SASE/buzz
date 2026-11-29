@@ -698,6 +698,7 @@ describe("member.revokeSessions", () => {
   it("lets a super admin revoke another super admin", async () => {
     const { db } = revokeSessionsDb([{ sessionToken: "a" }], {
       role: "SUPER_ADMIN",
+      email: "super-2@gatech.edu",
     });
     const result = await createCaller(superAdminCtx(db)).member.revokeSessions({
       userId: "super-2",
