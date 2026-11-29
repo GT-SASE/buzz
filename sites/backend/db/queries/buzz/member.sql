@@ -86,17 +86,25 @@ ORDER BY ci."checkedInAt" DESC
 LIMIT 200;
 
 -- name: UserRole :one
-SELECT role FROM buzz_user WHERE id = $1;
+SELECT role, email FROM buzz_user WHERE id = $1;
 
 -- name: DeleteSessionsOf :execrows
 -- Every session of one account. The next call that carries one of the tokens
 -- finds no row and is anonymous.
 DELETE FROM buzz_session WHERE "userId" = $1;
 
--- name: LockUserRole :one
--- Locked so the logged "before" is the role this change replaces, not one a
--- concurrent change has already moved.
-SELECT role, email FROM buzz_user WHERE id = $1 FOR UPDATE;
+-- name: LockUsersForRoleChange :many
+-- The caller's row and the target's, locked in id order. The target is locked
+-- so the logged "before" is the role this change replaces, not one a concurrent
+-- change has already moved. The caller is locked so that their role cannot
+-- change between the access check and the write: two super admins demoting each
+-- other queue up in the same order, and the second finds itself demoted when its
+-- turn comes. The lock is taken in the order of the sort, which every writer of
+-- a role shares; a row that no longer exists is absent from the answer.
+SELECT id, role, email FROM buzz_user
+WHERE id = ANY(sqlc.arg(ids)::text[])
+ORDER BY id
+FOR UPDATE;
 
 -- name: SetUserRole :one
 UPDATE buzz_user SET role = $2 WHERE id = $1 RETURNING id, role;

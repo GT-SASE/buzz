@@ -123,15 +123,66 @@ func TestMemberRevokeSessions(t *testing.T) {
 		}
 	})
 
-	t.Run("writes no audit row, as the procedure it replaces writes none", func(t *testing.T) {
+	t.Run("logs the revoke with how many sessions it dropped", func(t *testing.T) {
 		r := newRig(t)
 		r.people(t)
 		r.session(t, "member", "a")
+		r.session(t, "member", "b")
 		if _, err := revoke(r.officer(), t, "member"); err != nil {
 			t.Fatal(err)
 		}
-		if n := r.count(t, `SELECT count(*) FROM buzz_audit_log`); n != 0 {
-			t.Errorf("%d audit rows, want none", n)
+		got := r.audits(t)
+		if len(got) != 1 {
+			t.Fatalf("%d audit rows, want 1", len(got))
+		}
+		x := got[0]
+		if x.actor != "officer" || x.action != "member.revoke_sessions" || x.targetType != "member" || x.targetID != "member" || x.targetLabel != "member@gatech.edu" {
+			t.Errorf("row = %+v, want officer's member.revoke_sessions of member, labelled with their email", x)
+		}
+		if x.before != nil || fmt.Sprint(x.after) != "map[sessions:2]" {
+			t.Errorf("before %v after %v, want no before and 2 sessions", x.before, x.after)
+		}
+	})
+
+	t.Run("logs a revoke that dropped nothing from a member, and nothing for an id that matches no one", func(t *testing.T) {
+		r := newRig(t)
+		r.people(t)
+		if _, err := revoke(r.officer(), t, "member"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := revoke(r.officer(), t, "nobody-at-all"); err != nil {
+			t.Fatal(err)
+		}
+		got := r.audits(t)
+		if len(got) != 1 || got[0].targetID != "member" || fmt.Sprint(got[0].after) != "map[sessions:0]" {
+			t.Errorf("audit rows = %+v, want the one for member with 0 sessions", got)
+		}
+	})
+
+	t.Run("logs nothing for a refused revoke", func(t *testing.T) {
+		r := newRig(t)
+		r.people(t)
+		r.session(t, "super", "s")
+		_, _ = revoke(r.officer(), t, "super")
+		_, _ = revoke(r.member(), t, "member")
+		_, _ = revoke(r.anonymous(), t, "member")
+		if got := r.audits(t); len(got) != 0 {
+			t.Errorf("audit rows = %+v, want none", got)
+		}
+	})
+
+	// The row and the revoke commit or roll back together: a revoke that cannot be
+	// logged drops nothing.
+	t.Run("drops no session when the audit row cannot be written", func(t *testing.T) {
+		r := newRig(t)
+		r.people(t)
+		r.session(t, "member", "a")
+		r.exec(t, `ALTER TABLE buzz_audit_log RENAME TO buzz_audit_log_away`)
+		if _, err := revoke(r.officer(), t, "member"); err == nil {
+			t.Fatal("the revoke succeeded with nowhere to log it")
+		}
+		if n := r.count(t, `SELECT count(*) FROM buzz_session WHERE "userId" = 'member'`); n != 1 {
+			t.Errorf("%d sessions left, want the 1 there was: the revoke was not rolled back", n)
 		}
 	})
 
@@ -326,6 +377,66 @@ func TestMemberSetRole(t *testing.T) {
 		rpctest.Refused(t, "setRole, signed out", err, connect.CodeUnauthenticated, "UNAUTHORIZED")
 		if r.role(t, "other") != "MEMBER" || r.role(t, "member") != "MEMBER" {
 			t.Error("a refused call moved a role")
+		}
+	})
+
+	// The access interceptor read the caller's role before the transaction
+	// started. rpctest's callers say what the header says, whatever the row says,
+	// which is that caller one request after a demotion.
+	t.Run("refuses a caller whose row says they are no longer a super admin", func(t *testing.T) {
+		r := newRig(t)
+		r.people(t)
+		r.exec(t, `UPDATE buzz_user SET role = 'ADMIN' WHERE id = 'super'`)
+		_, err := setRole(t, r.super(), "member", buzzv1.Role_ROLE_ADMIN)
+		rpctest.Refused(t, "setRole", err, connect.CodePermissionDenied, "Super admin access required.")
+		// Nor does a caller whose row is gone.
+		r.exec(t, `DELETE FROM buzz_user WHERE id = 'super'`)
+		_, err = setRole(t, r.super(), "member", buzzv1.Role_ROLE_ADMIN)
+		rpctest.Refused(t, "setRole by a deleted caller", err, connect.CodePermissionDenied, "Super admin access required.")
+		if r.role(t, "member") != "MEMBER" {
+			t.Errorf("a refused call moved the role to %s", r.role(t, "member"))
+		}
+		if got := r.audits(t); len(got) != 0 {
+			t.Errorf("audit rows = %+v, want none", got)
+		}
+	})
+
+	// Without the caller's lock both transactions pass the check and each demotes
+	// the other, which leaves nobody who can change a role. Locked in id order,
+	// the second waits for the first and finds itself demoted.
+	t.Run("leaves a super admin when two demote each other at once", func(t *testing.T) {
+		r := newRig(t)
+		r.user(t, "s-a", nil, "SUPER_ADMIN")
+		r.user(t, "s-b", nil, "SUPER_ADMIN")
+		for round := range 20 {
+			r.exec(t, `UPDATE buzz_user SET role = 'SUPER_ADMIN' WHERE id IN ('s-a', 's-b')`)
+			r.exec(t, `DELETE FROM buzz_audit_log`)
+			start := make(chan struct{})
+			errs := make([]error, 2)
+			var wg sync.WaitGroup
+			for i, c := range []struct{ caller, target string }{{"s-a", "s-b"}, {"s-b", "s-a"}} {
+				wg.Go(func() {
+					<-start
+					_, errs[i] = setRole(t, r.as(c.caller, "SUPER_ADMIN"), c.target, buzzv1.Role_ROLE_MEMBER)
+				})
+			}
+			close(start)
+			wg.Wait()
+
+			if n := r.count(t, `SELECT count(*) FROM buzz_user WHERE role = 'SUPER_ADMIN'`); n != 1 {
+				t.Fatalf("round %d: %d super admins are left (%v, %v), want 1", round, n, errs[0], errs[1])
+			}
+			if (errs[0] == nil) == (errs[1] == nil) {
+				t.Fatalf("round %d: errors %v and %v, want exactly one demotion to succeed", round, errs[0], errs[1])
+			}
+			for _, err := range errs {
+				if err != nil {
+					rpctest.Refused(t, "the second demotion", err, connect.CodePermissionDenied, "Super admin access required.")
+				}
+			}
+			if got := r.audits(t); len(got) != 1 {
+				t.Fatalf("round %d: %d audit rows, want 1", round, len(got))
+			}
 		}
 	})
 

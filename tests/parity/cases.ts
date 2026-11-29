@@ -978,6 +978,11 @@ export const CASES: Case[] = [
     seed: withSessions,
     input: { userId: TARGET },
   }),
+  call("member.revokeSessions", "a member with no sessions is still logged", {
+    as: "officer",
+    seed: people,
+    input: { userId: TARGET },
+  }),
   call("member.revokeSessions", "an id that matches no one drops none", {
     as: "officer",
     input: { userId: "nobody" },

@@ -405,31 +405,48 @@ export const memberRouter = createTRPCRouter({
    * An officer can do this for members and other officers. A super admin's
    * sessions are off limits to them — that is an edit of a super admin, and
    * only a super admin may do it.
+   *
+   * The audit row, with how many sessions went, is written in the transaction
+   * that drops them, so a revoke that cannot be logged drops nothing. An id that
+   * matches no one has nothing to log.
    */
   revokeSessions: adminProcedure
     .input(z.object({ userId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const target = await ctx.db.query.users.findFirst({
-        where: eq(users.id, input.userId),
-        columns: { role: true },
-      });
-
-      if (
-        target?.role === "SUPER_ADMIN" &&
-        ctx.session.user.role !== "SUPER_ADMIN"
-      ) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only a super admin can edit a super admin.",
+      return ctx.db.transaction(async (tx) => {
+        const target = await tx.query.users.findFirst({
+          where: eq(users.id, input.userId),
+          columns: { role: true, email: true },
         });
-      }
 
-      const revoked = await ctx.db
-        .delete(sessions)
-        .where(eq(sessions.userId, input.userId))
-        .returning({ sessionToken: sessions.sessionToken });
+        if (
+          target?.role === "SUPER_ADMIN" &&
+          ctx.session.user.role !== "SUPER_ADMIN"
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only a super admin can edit a super admin.",
+          });
+        }
 
-      return { success: true, revoked: revoked.length };
+        const revoked = await tx
+          .delete(sessions)
+          .where(eq(sessions.userId, input.userId))
+          .returning({ sessionToken: sessions.sessionToken });
+
+        if (target) {
+          await recordAudit(tx, {
+            actorId: ctx.session.user.id,
+            action: "member.revoke_sessions",
+            targetType: "member",
+            targetId: input.userId,
+            targetLabel: target.email,
+            after: { sessions: revoked.length },
+          });
+        }
+
+        return { success: true, revoked: revoked.length };
+      });
     }),
 
   /**
@@ -438,6 +455,10 @@ export const memberRouter = createTRPCRouter({
    * `superAdminProcedure` refuses an officer before this runs, so an ADMIN
    * cannot change anyone's role and cannot demote a SUPER_ADMIN. The value
    * written is the one the caller asked for — never a hardcoded promotion.
+   *
+   * That check read the caller's role before this transaction, so the
+   * transaction locks the caller's row too and reads it again. Two super admins
+   * who demote each other at once would otherwise both commit and leave none.
    */
   setRole: superAdminProcedure
     .input(
@@ -460,14 +481,27 @@ export const memberRouter = createTRPCRouter({
       }
 
       return ctx.db.transaction(async (tx) => {
-        // Locked so the logged "before" is the role this change replaces, not
-        // one a concurrent change has already moved.
-        const [before] = await tx
-          .select({ role: users.role, email: users.email })
+        // The caller's row and the target's, locked in id order (the lock is
+        // taken in the order of the sort): two super admins demoting each other
+        // queue up, and the second finds itself demoted when its turn comes.
+        // The target is locked so the logged "before" is the role this change
+        // replaces, not one a concurrent change has already moved.
+        const locked = await tx
+          .select({ id: users.id, role: users.role, email: users.email })
           .from(users)
-          .where(eq(users.id, input.userId))
+          .where(inArray(users.id, [ctx.session.user.id, input.userId]))
+          .orderBy(asc(users.id))
           .for("update");
 
+        const caller = locked.find((row) => row.id === ctx.session.user.id);
+        if (caller?.role !== "SUPER_ADMIN") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Super admin access required.",
+          });
+        }
+
+        const before = locked.find((row) => row.id === input.userId);
         if (!before) {
           notFound("Member");
         }

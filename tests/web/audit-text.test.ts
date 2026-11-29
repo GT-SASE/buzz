@@ -29,6 +29,7 @@ describe("describeChange", () => {
         { role: "ADMIN" },
         "Member to Officer",
       ],
+      ["member.revoke_sessions", {}, { sessions: 2 }, "2 sessions ended"],
       [
         "member.set_graduation_year",
         { graduationYear: null },

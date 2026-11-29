@@ -15,34 +15,55 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-const superAdmin = "SUPER_ADMIN"
+const (
+	superAdmin = "SUPER_ADMIN"
+	// needSuperAdmin is the refusal the access interceptor gives a caller below
+	// SUPER_ADMIN, for a caller who stopped being one after it ran.
+	needSuperAdmin = "Super admin access required."
+)
 
 // RevokeSessions drops every session of an account. An officer may do it to
 // members and to other officers; a super admin's sessions are an edit of a
-// super admin, which only a super admin may make. It writes no audit row, as
-// the procedure it replaces writes none.
+// super admin, which only a super admin may make. The audit row, with how many
+// sessions went, is written in the transaction that drops them; an id that
+// matches no one has nothing to log.
 func (s *Service) RevokeSessions(ctx context.Context, req *connect.Request[buzzv1.MemberServiceRevokeSessionsRequest]) (*connect.Response[buzzv1.MemberServiceRevokeSessionsResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	// An id that matches no one has no sessions either, so it is not an error.
-	target, err := s.q.UserRole(ctx, req.Msg.UserId)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	if err == nil && target == superAdmin && c.Role != superAdmin {
-		return nil, rpc.Refuse(connect.CodePermissionDenied, "Only a super admin can edit a super admin.")
-	}
-	n, err := s.q.DeleteSessionsOf(ctx, req.Msg.UserId)
+	var revoked int64
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		// An id that matches no one has no sessions either, so it is not an error.
+		target, err := q.UserRole(ctx, req.Msg.UserId)
+		found := err == nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if found && target.Role == superAdmin && c.Role != superAdmin {
+			return rpc.Refuse(connect.CodePermissionDenied, "Only a super admin can edit a super admin.")
+		}
+		if revoked, err = q.DeleteSessionsOf(ctx, req.Msg.UserId); err != nil || !found {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			ActorID:     c.ID,
+			Action:      "member.revoke_sessions",
+			TargetType:  "member",
+			TargetID:    req.Msg.UserId,
+			TargetLabel: target.Email,
+			After:       map[string]any{"sessions": revoked},
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
-	revoked, err := int32Of(n)
+	n, err := int32Of(revoked)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&buzzv1.MemberServiceRevokeSessionsResponse{Success: true, Revoked: revoked}), nil
+	return connect.NewResponse(&buzzv1.MemberServiceRevokeSessionsResponse{Success: true, Revoked: n}), nil
 }
 
 // SetRole promotes or demotes. It is the only writer of buzz_user.role, and the
@@ -51,6 +72,10 @@ func (s *Service) RevokeSessions(ctx context.Context, req *connect.Request[buzzv
 // for. The only super admin could otherwise lock everyone out of role changes
 // with one confirm, so nobody changes their own role to anything but the one
 // they hold: another super admin has to step them down.
+//
+// The interceptor read the caller's role before this transaction, so the
+// transaction locks the caller's row too and reads it again. Two super admins
+// who demote each other at once would otherwise both commit and leave none.
 func (s *Service) SetRole(ctx context.Context, req *connect.Request[buzzv1.MemberServiceSetRoleRequest]) (*connect.Response[buzzv1.MemberServiceSetRoleResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -63,13 +88,20 @@ func (s *Service) SetRole(ctx context.Context, req *connect.Request[buzzv1.Membe
 	var updated buzz.SetUserRoleRow
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		// Locked so the logged "before" is the role this change replaces.
-		before, err := q.LockUserRole(ctx, m.UserId)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound()
-		}
+		locked, err := q.LockUsersForRoleChange(ctx, []string{c.ID, m.UserId})
 		if err != nil {
 			return err
+		}
+		rows := make(map[string]buzz.LockUsersForRoleChangeRow, len(locked))
+		for _, row := range locked {
+			rows[row.ID] = row
+		}
+		if rows[c.ID].Role != superAdmin {
+			return rpc.Refuse(connect.CodePermissionDenied, needSuperAdmin)
+		}
+		before, ok := rows[m.UserId]
+		if !ok {
+			return notFound()
 		}
 		updated, err = q.SetUserRole(ctx, buzz.SetUserRoleParams{ID: m.UserId, Role: roleName(m.Role)})
 		if errors.Is(err, pgx.ErrNoRows) {

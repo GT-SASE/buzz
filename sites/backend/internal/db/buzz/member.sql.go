@@ -237,22 +237,44 @@ func (q *Queries) LockProfileYear(ctx context.Context, userid string) (pgtype.In
 	return graduationYear, err
 }
 
-const lockUserRole = `-- name: LockUserRole :one
-SELECT role, email FROM buzz_user WHERE id = $1 FOR UPDATE
+const lockUsersForRoleChange = `-- name: LockUsersForRoleChange :many
+SELECT id, role, email FROM buzz_user
+WHERE id = ANY($1::text[])
+ORDER BY id
+FOR UPDATE
 `
 
-type LockUserRoleRow struct {
+type LockUsersForRoleChangeRow struct {
+	ID    string
 	Role  string
 	Email string
 }
 
-// Locked so the logged "before" is the role this change replaces, not one a
-// concurrent change has already moved.
-func (q *Queries) LockUserRole(ctx context.Context, id string) (LockUserRoleRow, error) {
-	row := q.db.QueryRow(ctx, lockUserRole, id)
-	var i LockUserRoleRow
-	err := row.Scan(&i.Role, &i.Email)
-	return i, err
+// The caller's row and the target's, locked in id order. The target is locked
+// so the logged "before" is the role this change replaces, not one a concurrent
+// change has already moved. The caller is locked so that their role cannot
+// change between the access check and the write: two super admins demoting each
+// other queue up in the same order, and the second finds itself demoted when its
+// turn comes. The lock is taken in the order of the sort, which every writer of
+// a role shares; a row that no longer exists is absent from the answer.
+func (q *Queries) LockUsersForRoleChange(ctx context.Context, ids []string) ([]LockUsersForRoleChangeRow, error) {
+	rows, err := q.db.Query(ctx, lockUsersForRoleChange, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockUsersForRoleChangeRow
+	for rows.Next() {
+		var i LockUsersForRoleChangeRow
+		if err := rows.Scan(&i.ID, &i.Role, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const memberCard = `-- name: MemberCard :one
@@ -550,12 +572,17 @@ func (q *Queries) UserEmail(ctx context.Context, id string) (string, error) {
 }
 
 const userRole = `-- name: UserRole :one
-SELECT role FROM buzz_user WHERE id = $1
+SELECT role, email FROM buzz_user WHERE id = $1
 `
 
-func (q *Queries) UserRole(ctx context.Context, id string) (string, error) {
+type UserRoleRow struct {
+	Role  string
+	Email string
+}
+
+func (q *Queries) UserRole(ctx context.Context, id string) (UserRoleRow, error) {
 	row := q.db.QueryRow(ctx, userRole, id)
-	var role string
-	err := row.Scan(&role)
-	return role, err
+	var i UserRoleRow
+	err := row.Scan(&i.Role, &i.Email)
+	return i, err
 }
