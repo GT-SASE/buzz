@@ -605,7 +605,9 @@ export const mentorshipRouter = createTRPCRouter({
         })
         .from(kinGroups)
         .where(eq(kinGroups.semester, from))
-        .orderBy(asc(kinGroups.name));
+        // The unique index's key, so two calls at once insert in one order and
+        // wait on each other without deadlocking.
+        .orderBy(asc(sql`lower(${kinGroups.name})`));
 
       const created =
         source.length === 0

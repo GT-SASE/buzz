@@ -1081,6 +1081,43 @@ func TestCarryForwardGroups(t *testing.T) {
 		}
 	})
 
+	// The rows go in by lower(name), the unique index's key, so calls at once take
+	// the keys in one order. Names that sort one way by their letters and another
+	// by their case are the ones an order by name could have put apart.
+	t.Run("copies names of mixed letter case once each, whichever of several calls at once gets them", func(t *testing.T) {
+		r := newRigAt(t, now)
+		boss := r.officer(t, "officer")
+		for i, name := range []string{"Zeta", "alpha", "Mid", "beta", "Omega"} {
+			r.group(t, fmt.Sprintf("src-%d", i), name, from, nil, true)
+		}
+		const calls = 6
+		var wg sync.WaitGroup
+		results := make([]*buzzv1.MentorshipServiceCarryForwardGroupsResponse, calls)
+		errs := make([]error, calls)
+		for i := range calls {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				results[i], errs[i] = call(t, boss.CarryForwardGroups, &buzzv1.MentorshipServiceCarryForwardGroupsRequest{})
+			}()
+		}
+		wg.Wait()
+		created := int32(0)
+		for i := range calls {
+			check(t, errs[i])
+			created += results[i].Created
+			if results[i].Created+results[i].Skipped != 5 {
+				t.Errorf("call %d considered %d groups, want 5", i, results[i].Created+results[i].Skipped)
+			}
+		}
+		if created != 5 || len(r.groupRows(t, to)) != 5 || len(carryRows(t, r)) != 1 {
+			t.Errorf("%d created, %d groups, %d audit rows; want 5, 5, 1", created, len(r.groupRows(t, to)), len(carryRows(t, r)))
+		}
+		if log := r.srv.Log.String(); strings.Contains(log, "deadlock") {
+			t.Errorf("a call deadlocked:\n%s", log)
+		}
+	})
+
 	t.Run("has nothing to copy when last semester had no groups", func(t *testing.T) {
 		r := newRigAt(t, now)
 		boss := r.officer(t, "officer")
