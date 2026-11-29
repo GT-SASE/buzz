@@ -52,7 +52,6 @@ const (
 
 // Service is the events of the chapter.
 type Service struct {
-	pool  *pgxpool.Pool
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
 	// authSecret is AUTH_SECRET, which the check-in codes derive their MAC key
@@ -67,7 +66,6 @@ type Service struct {
 // before a handler runs.
 func New(pool *pgxpool.Pool) *Service {
 	return &Service{
-		pool:       pool,
 		q:          buzz.New(pool),
 		limit:      ratelimit.New(pool),
 		authSecret: func() string { return os.Getenv("AUTH_SECRET") },

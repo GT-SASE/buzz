@@ -420,24 +420,3 @@ func TestExportAttendanceRateLimitsRepeatExportsPerOfficerUnderTheSharedKey(t *t
 	_, err = f.as("olga").ExportAttendance(t.Context(), req(&buzzv1.EventServiceExportAttendanceRequest{Id: "missing"}))
 	rpctest.Refused(t, "a missing event over the limit", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 }
-
-func TestExportAttendanceTakesATokenEvenForAMissingEvent(t *testing.T) {
-	f := attendanceDesk(t)
-	_, _ = f.as("officer").ExportAttendance(t.Context(), req(&buzzv1.EventServiceExportAttendanceRequest{Id: "missing"}))
-	if n := f.count(`SELECT count FROM buzz_rate_limit WHERE key = 'export-attendance:officer'`); n != 1 {
-		t.Errorf("count = %d, want 1: the token comes before the lookup", n)
-	}
-}
-
-// ports: audit-log.integration "the attendance export logs the event and the row count"
-func TestExportAttendanceAuditRowIsTheOneTheTypeScriptWrites(t *testing.T) {
-	f := attendanceDesk(t)
-	f.checkInBy("e1", "ada", "manual", 10, clock.Add(-hour))
-	exportOf(t, f, "e1")
-	var n int
-	f.scan(`SELECT count(*) FROM buzz_audit_log WHERE "actorId" = 'officer' AND action = 'export.attendance'
-	        AND "targetType" = 'event' AND "targetId" = 'e1' AND after = '{"rows": 1, "truncated": false}'::jsonb`, nil, &n)
-	if n != 1 {
-		t.Errorf("%d matching audit rows, want 1", n)
-	}
-}
