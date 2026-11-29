@@ -155,9 +155,11 @@ func failureOf(err error) error {
 	}
 	var connect *pgconn.ConnectError
 	var network net.Error
-	// The pool's own "closed pool" (puddle.ErrClosedPool), by its text: its module is
-	// not one this one imports.
-	if errors.As(err, &connect) || errors.As(err, &network) || strings.Contains(err.Error(), "closed pool") {
+	// The pool's own "closed pool" (puddle.ErrClosedPool) and pgx's "conn closed", for a
+	// connection the server ended that the pool had not noticed, by their text: neither
+	// is an error value this module can name.
+	text := err.Error()
+	if errors.As(err, &connect) || errors.As(err, &network) || strings.Contains(text, "closed pool") || strings.Contains(text, "conn closed") {
 		return fail(Unavailable, "")
 	}
 	return fail(Unexpected, "")

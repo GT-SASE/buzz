@@ -744,8 +744,13 @@ func TestConcurrencyClient(t *testing.T) {
 			terminate()
 			_, err = store.ClaimInteraction(ctx, fakeID())
 			wantUnavailable(t, err)
-			if n := log.sent("interaction_claims"); n != 1 {
-				t.Errorf("a write sent %d statements, want 1", n)
+			// A write is a transaction: on a dead connection its BEGIN fails and the claim
+			// itself never goes out. Either way nothing is sent twice.
+			if n := log.sent("interaction_claims"); n > 1 {
+				t.Errorf("a write sent the claim %d times, want at most once", n)
+			}
+			if n := log.sent("begin"); n != 1 {
+				t.Errorf("a write sent BEGIN %d times, want once", n)
 			}
 		})
 	})

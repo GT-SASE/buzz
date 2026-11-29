@@ -13,6 +13,7 @@ on:
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
+      - "sites/backend/.golangci.yml"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
   push:
@@ -25,6 +26,7 @@ on:
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
+      - "sites/backend/.golangci.yml"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
 
@@ -103,7 +105,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
-          cache-dependency-path: sites/backend/tools/go.sum
+          # The module the suite builds, and the tools module ci.yml keys its cache on.
+          cache-dependency-path: |
+            sites/backend/go.sum
+            sites/backend/tools/go.sum
       - name: The Go suite as bot_app
         working-directory: sites/backend
         env:

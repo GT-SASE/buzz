@@ -130,6 +130,9 @@ func TestErrorsFromTheDriver(t *testing.T) {
 			{"a pool that lost its connection", fmt.Errorf("read: %w", io.ErrUnexpectedEOF), Unavailable},
 			{"a connection the server closed", io.EOF, Unavailable},
 			{"a call on a closed pool", closedPoolError(t), Unavailable},
+			// What pgx says of a connection the server ended before the pool noticed: the
+			// text is all there is to match (the TestConcurrencyClient case makes a real one).
+			{"a connection pgx found closed", errors.New("conn closed"), Unavailable},
 			{"a deadline", fmt.Errorf("begin: %w", context.DeadlineExceeded), Unavailable},
 			{"a cancelled call", context.Canceled, Unavailable},
 			{"a refused connection under a wrapper", fmt.Errorf("failed query: select 1: %w",

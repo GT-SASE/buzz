@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,7 +78,8 @@ func (s *Store) WithDeadline(deadline time.Duration) *Store {
 // Close closes the pool.
 func (s *Store) Close() { s.pool.Close() }
 
-// read runs one statement, or a few reads that need no lock, on the pool.
+// read runs one statement, or a few reads that need no lock, on the pool. A write
+// is not a read: it goes through write or transact.
 func read[T any](ctx context.Context, s *Store, work func(ctx context.Context, q *Queries) (T, error)) (T, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.deadline)
 	defer cancel()
@@ -96,8 +98,8 @@ func read[T any](ctx context.Context, s *Store, work func(ctx context.Context, q
 // The call is abandoned at the store's deadline, as a lost request is, and the
 // server is told the same limit: SET LOCAL statement_timeout cancels a statement
 // that outlives it, idle_in_transaction_session_timeout ends a transaction the
-// caller left idle, and transaction_timeout (Postgres 17) bounds the whole of it,
-// so its locks go and nothing can commit after the caller was told it failed. A
+// caller left idle, and transaction_timeout (Postgres 17 and later) bounds the whole
+// of it, so its locks go and nothing can commit after the caller was told it failed. A
 // COMMIT already sent is not abandoned: it gets up to two seconds more, so the
 // caller is told what the server did. Nothing is ever sent twice. A caller told
 // Unavailable may still have had a single statement land, as with any lost reply.
@@ -114,7 +116,10 @@ func transact[T any](ctx context.Context, s *Store, work func(ctx context.Contex
 	// and cannot carry anything but digits.
 	ms := max(s.deadline.Milliseconds(), 1)
 	value, err := func() (T, error) {
-		limits := fmt.Sprintf("SET LOCAL statement_timeout = %[1]d; SET LOCAL idle_in_transaction_session_timeout = %[1]d; SET LOCAL transaction_timeout = %[1]d", ms)
+		limits := fmt.Sprintf("SET LOCAL statement_timeout = %[1]d; SET LOCAL idle_in_transaction_session_timeout = %[1]d", ms)
+		if serverMajor(tx.Conn()) >= 17 {
+			limits += fmt.Sprintf("; SET LOCAL transaction_timeout = %d", ms)
+		}
 		if _, err := tx.Exec(ctx, limits); err != nil {
 			return zero, err
 		}
@@ -136,6 +141,29 @@ func transact[T any](ctx context.Context, s *Store, work func(ctx context.Contex
 		return zero, failureOf(err)
 	}
 	return value, nil
+}
+
+// write runs one write statement, or a few, with no lock or check of its own. Like
+// every write it runs in a transaction with the deadline's limits, so the server can
+// cancel it and nothing it started outlives the call; a bare statement on the pool
+// would have only the role's 10 s limit.
+func write[T any](ctx context.Context, s *Store, work func(ctx context.Context, q *Queries) (T, error)) (T, error) {
+	return transact(ctx, s, func(ctx context.Context, q *Queries, _ pgx.Tx) (T, error) { return work(ctx, q) })
+}
+
+// serverMajor is the major version of the server on this connection, from the
+// server_version it reported when the connection opened (so it costs no round trip),
+// or 0 when it did not say. transaction_timeout exists from Postgres 17.
+func serverMajor(conn *pgx.Conn) int { return majorOf(conn.PgConn().ParameterStatus("server_version")) }
+
+// majorOf is the leading number of a server_version such as "17.5" or "16.9 (Ubuntu)".
+func majorOf(version string) int {
+	end := 0
+	for end < len(version) && version[end] >= '0' && version[end] <= '9' {
+		end++
+	}
+	n, _ := strconv.Atoi(version[:end]) // no digits is 0
+	return n
 }
 
 // takeJobLock takes the job's lock until the transaction ends, so a finish and a
