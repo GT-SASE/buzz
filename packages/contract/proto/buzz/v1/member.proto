@@ -1,0 +1,347 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+import "buzz/v1/role.proto";
+import "google/protobuf/timestamp.proto";
+
+// MemberService is the roster, the leaderboard and what a member keeps about
+// themself. A MEMBER method takes the member from the session and from nowhere
+// else, so no request of one names a user. An officer method that acts on a
+// member names them as the procedure it replaces did (`user_id`, `user_ids`,
+// `id`), because the facade maps a procedure's input to the message by field
+// name.
+service MemberService {
+  // List is the roster: everyone who has signed in, attendance or not.
+  rpc List(MemberServiceListRequest) returns (MemberServiceListResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Metrics is roster-wide figures for the members screen. The tier floors are
+  // an input because tiers are a render-time policy of the web app.
+  rpc Metrics(MemberServiceMetricsRequest) returns (MemberServiceMetricsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ExportRoster is the whole roster for one search, at most 5000 rows, with no
+  // id. It takes a rate-limit token and writes an audit row before the data is
+  // returned.
+  rpc ExportRoster(MemberServiceExportRosterRequest) returns (MemberServiceExportRosterResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ById is one member's card: identity, totals and everything they turned up
+  // to.
+  rpc ById(MemberServiceByIdRequest) returns (MemberServiceByIdResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // RevokeSessions drops every session of an account. An officer may do it to
+  // members and other officers, and only a super admin to a super admin.
+  rpc RevokeSessions(MemberServiceRevokeSessionsRequest) returns (MemberServiceRevokeSessionsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetRole promotes or demotes. It is the only writer of buzz_user.role, and
+  // nobody changes their own role to anything but the one they have.
+  rpc SetRole(MemberServiceSetRoleRequest) returns (MemberServiceSetRoleResponse) {
+    option (buzz.v1.access) = ACCESS_SUPER_ADMIN;
+  }
+
+  // Leaderboard is the attendance standings of one period, ranked from the
+  // points ledger. Only `limit` rows, and the caller's own when they rank
+  // lower, leave the database.
+  rpc Leaderboard(MemberServiceLeaderboardRequest) returns (MemberServiceLeaderboardResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Profile is the caller's own profile. Nothing saved means unset.
+  rpc Profile(MemberServiceProfileRequest) returns (MemberServiceProfileResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // SetProfile saves the caller's own profile.
+  rpc SetProfile(MemberServiceSetProfileRequest) returns (MemberServiceSetProfileResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // GraduationYears is the years of the members on one page of the roster.
+  rpc GraduationYears(MemberServiceGraduationYearsRequest) returns (MemberServiceGraduationYearsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetGraduationYear is an officer's correction, logged like every other
+  // officer edit.
+  rpc SetGraduationYear(MemberServiceSetGraduationYearRequest) returns (MemberServiceSetGraduationYearResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // LeaderboardPreference is whether the caller's name is hidden on the board.
+  // Unsaved means shown.
+  rpc LeaderboardPreference(MemberServiceLeaderboardPreferenceRequest) returns (MemberServiceLeaderboardPreferenceResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // SetLeaderboardPreference hides or shows the caller's name on the board.
+  rpc SetLeaderboardPreference(MemberServiceSetLeaderboardPreferenceRequest) returns (MemberServiceSetLeaderboardPreferenceResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+// RosterSort orders the roster. Unset is POINTS.
+enum RosterSort {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  ROSTER_SORT_UNSPECIFIED = 0;
+  // Most points first, members who never came last, then email.
+  ROSTER_SORT_POINTS = 1;
+  // Name A to Z, members with no name last, then email.
+  ROSTER_SORT_NAME = 2;
+  // Latest check-in first, members who never came last, then email.
+  ROSTER_SORT_RECENT = 3;
+}
+
+// LeaderboardPeriod is the stretch of events a leaderboard counts, by the day
+// each event started in Atlanta. Unset is ALL.
+enum LeaderboardPeriod {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  LEADERBOARD_PERIOD_UNSPECIFIED = 0;
+  LEADERBOARD_PERIOD_SEMESTER = 1;
+  LEADERBOARD_PERIOD_YEAR = 2;
+  LEADERBOARD_PERIOD_ALL = 3;
+}
+
+// RosterMember is one row of the roster.
+message RosterMember {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  Role role = 4;
+  // Points and events from check-ins on events that are not archived.
+  int32 total_points = 5;
+  int32 total_events = 6;
+  google.protobuf.Timestamp last_check_in_at = 7;
+}
+
+// ExportedMember is one row of the roster export. It has no id: nothing
+// downstream needs one, and a spreadsheet of internal ids is a liability.
+message ExportedMember {
+  optional string name = 1;
+  string email = 2;
+  Role role = 3;
+  int32 total_points = 4;
+  int32 total_events = 5;
+  google.protobuf.Timestamp last_check_in_at = 6;
+}
+
+message MemberServiceListRequest {
+  // Matched anywhere in the name or the email, ignoring case. It is trimmed
+  // first, and 100 characters at most after that.
+  optional string search = 1;
+  RosterSort sort = 2 [(buf.validate.field).enum.defined_only = true];
+  // 25 when unset.
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1, lte: 100}];
+  // 0 when unset.
+  optional int32 offset = 4 [(buf.validate.field).int32.gte = 0];
+}
+
+message MemberServiceListResponse {
+  repeated RosterMember members = 1;
+  // Every member the search matches, not the length of this page.
+  int32 total = 2;
+}
+
+message MemberServiceMetricsRequest {
+  // Tier floors in points, [0] when none are sent. The response bands the
+  // members on them in ascending order.
+  repeated int32 tiers = 1 [(buf.validate.field).repeated = {
+    max_items: 8
+    items: {int32: {gte: 0}}
+  }];
+}
+
+message MetricsTier {
+  int32 min = 1;
+  int32 members = 2;
+}
+
+message MetricsSince {
+  // Thirty days before the request.
+  google.protobuf.Timestamp last30 = 1;
+  // August 1st of the school year the request falls in, Atlanta time.
+  google.protobuf.Timestamp school_year = 2;
+}
+
+message MemberServiceMetricsResponse {
+  int32 total = 1;
+  int32 officers = 2;
+  int32 with_check_ins = 3;
+  int32 never_checked_in = 4;
+  int32 active_last30 = 5;
+  int32 active_this_year = 6;
+  int32 new_last30 = 7;
+  int32 total_points = 8;
+  // Over the whole roster, to one decimal.
+  double average_points = 9;
+  repeated MetricsTier tiers = 10;
+  MetricsSince since = 11;
+}
+
+message MemberServiceExportRosterRequest {
+  // As in List.
+  optional string search = 1;
+}
+
+message MemberServiceExportRosterResponse {
+  repeated ExportedMember members = 1;
+  // True when the roster had 5000 rows or more, which is all that is returned.
+  bool truncated = 2;
+}
+
+message MemberServiceByIdRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message MemberCard {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  Role role = 4;
+  optional string image = 5;
+}
+
+// MemberResume is a resume without its bytes, as the member card shows it.
+message MemberResume {
+  string file_name = 1;
+  int32 byte_size = 2;
+  google.protobuf.Timestamp uploaded_at = 3;
+}
+
+message MemberCheckIn {
+  string event_id = 1;
+  string title = 2;
+  google.protobuf.Timestamp starts_at = 3;
+  optional string location = 4;
+  int32 points_earned = 5;
+  // "code" or "manual".
+  string method = 6;
+  google.protobuf.Timestamp checked_in_at = 7;
+}
+
+message MemberServiceByIdResponse {
+  MemberCard member = 1;
+  int32 total_points = 2;
+  int32 total_events = 3;
+  // The earliest live check-in. Unset for a member who has none.
+  google.protobuf.Timestamp member_since = 4;
+  MemberResume resume = 5;
+  // Newest first, 200 at most.
+  repeated MemberCheckIn history = 6;
+}
+
+message MemberServiceRevokeSessionsRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message MemberServiceRevokeSessionsResponse {
+  bool success = 1;
+  // How many sessions it dropped.
+  int32 revoked = 2;
+}
+
+message MemberServiceSetRoleRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+  Role role = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+
+message MemberServiceSetRoleResponse {
+  bool success = 1;
+  Role role = 2;
+}
+
+message MemberServiceLeaderboardRequest {
+  // 10 when unset.
+  optional int32 limit = 1 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
+  // ALL when unset.
+  LeaderboardPeriod period = 2 [(buf.validate.field).enum.defined_only = true];
+}
+
+message LeaderboardEntry {
+  // Competition rank: members tied on points share it (1, 1, 1, 4).
+  int32 rank = 1;
+  // Unset for a member who hides their name; "Member" for one with no name.
+  optional string name = 2;
+  bool anonymous = 3;
+  int32 total_points = 4;
+  int32 total_events = 5;
+  bool is_you = 6;
+}
+
+message LeaderboardStanding {
+  int32 rank = 1;
+  int32 total_points = 2;
+  int32 total_events = 3;
+}
+
+message MemberServiceLeaderboardResponse {
+  repeated LeaderboardEntry top = 1;
+  // The caller's own standing, unset when they are not on the board.
+  LeaderboardStanding you = 2;
+}
+
+message MemberServiceProfileRequest {}
+
+message MemberServiceProfileResponse {
+  optional int32 graduation_year = 1;
+}
+
+message MemberServiceSetProfileRequest {
+  // Unset clears it.
+  optional int32 graduation_year = 1 [(buf.validate.field).int32 = {gte: 2000, lte: 2100}];
+}
+
+message MemberServiceSetProfileResponse {
+  optional int32 graduation_year = 1;
+}
+
+message MemberServiceGraduationYearsRequest {
+  repeated string user_ids = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {string: {min_len: 1}}
+  }];
+}
+
+message MemberServiceGraduationYearsResponse {
+  option (buzz.v1.legacy_result) = "years";
+
+  // The year of each listed member who has one.
+  map<string, int32> years = 1;
+}
+
+message MemberServiceSetGraduationYearRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Unset clears it.
+  optional int32 graduation_year = 2 [(buf.validate.field).int32 = {gte: 2000, lte: 2100}];
+}
+
+message MemberServiceSetGraduationYearResponse {
+  optional int32 graduation_year = 1;
+}
+
+message MemberServiceLeaderboardPreferenceRequest {}
+
+message MemberServiceLeaderboardPreferenceResponse {
+  bool hide_name = 1;
+}
+
+message MemberServiceSetLeaderboardPreferenceRequest {
+  // Required, so that an omitted switch is refused instead of read as off.
+  optional bool hide_name = 1 [(buf.validate.field).required = true];
+}
+
+message MemberServiceSetLeaderboardPreferenceResponse {
+  bool hide_name = 1;
+}
