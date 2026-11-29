@@ -511,7 +511,7 @@ func (s *Service) AwardGroupPoints(ctx context.Context, req *connect.Request[buz
 		}, moved...); err != nil {
 			return err
 		}
-		awarded = int32(len(seats))
+		awarded = int32(len(seats)) //nolint:gosec // G115: the seats of one group, which no chapter has 2^31 of.
 		return audit.Record(ctx, q, audit.Entry{
 			ActorID:     officer.ID,
 			Action:      "mentorship.award_group_points",

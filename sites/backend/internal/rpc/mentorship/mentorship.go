@@ -8,7 +8,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -380,11 +379,7 @@ func parseNote(note *string) (pgtype.Text, error) {
 		return pgtype.Text{}, nil
 	}
 	trimmed := jstext.Trim(*note)
-	n := 0
-	for _, r := range trimmed {
-		n += utf16.RuneLen(r)
-	}
-	if n > noteMax {
+	if utf16Len(trimmed) > noteMax {
 		return pgtype.Text{}, rpc.Invalid(rpc.Violation{Field: "note", Message: "Keep the note to 400 characters or fewer."})
 	}
 	return pgtype.Text{String: trimmed, Valid: true}, nil

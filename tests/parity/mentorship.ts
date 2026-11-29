@@ -22,22 +22,22 @@ import type { Case, Who } from "./harness";
  * carries the field.
  */
 
-const YEAR = schoolYear(new Date());
-const TERM = semester(new Date());
-const OLD_TERM = "fall-2019";
+export const YEAR = schoolYear(new Date());
+export const TERM = semester(new Date());
+export const OLD_TERM = "fall-2019";
 
-const MEMBER = "parity-member";
-const OFFICER = "parity-officer";
-const NAMELESS = "parity-nameless";
+export const MEMBER = "parity-member";
+export const OFFICER = "parity-officer";
+export const NAMELESS = "parity-nameless";
 
-type Seed = (sql: SQL) => Promise<void>;
-const all =
+export type Seed = (sql: SQL) => Promise<void>;
+export const all =
   (...steps: Seed[]): Seed =>
   async (sql) => {
     for (const step of steps) await step(sql);
   };
 
-const signup =
+export const signup =
   (
     user: string,
     role: "mentor" | "mentee",
@@ -50,7 +50,7 @@ const signup =
       values (${user}, ${more.year ?? YEAR}, ${role}, ${status}, ${more.note ?? null}, ${more.points ?? 0}, ${enrolledAt}, now())`;
   };
 
-const group =
+export const group =
   (
     id: string,
     name: string,
@@ -68,7 +68,7 @@ const group =
       values (${id}, ${year}, ${term}, ${name}, ${more.description ?? null}, ${more.capacity ?? null}, ${more.open ?? true}, now())`;
   };
 
-const seat =
+export const seat =
   (user: string, groupId: string, points = 0, term = TERM): Seed =>
   async (sql) => {
     await sql`insert into public.buzz_kin_membership ("userId", semester, "groupId", points)
@@ -98,15 +98,19 @@ const standings = all(
   seat(NAMELESS, "parity-g2", 1),
 );
 
-const call = (
+export const call = (
   path: string,
   as: Who,
   name: string,
   more: Partial<Case> = {},
 ): Case => ({ name: `${path}: ${name}`, path, as, ...more });
 
-const query = (path: string, as: Who, name: string, more: Partial<Case> = {}) =>
-  call(path, as, name, { readOnly: true, ...more });
+export const query = (
+  path: string,
+  as: Who,
+  name: string,
+  more: Partial<Case> = {},
+) => call(path, as, name, { readOnly: true, ...more });
 
 const interest = (name: string, input: unknown, seed?: Seed) =>
   call("mentorship.expressInterest", "member", name, {
