@@ -157,10 +157,19 @@ function valueFromLegacy(f: DescField, v: unknown): unknown {
   }
 }
 
-/** A procedure's input as the request message's init object. */
+/**
+ * A procedure's input as the request message's init object. A message whose
+ * only field is a list is what an array is in a request (`CommitteeIdList`):
+ * a list that is sent and empty then differs from one left out, which only a
+ * message can say.
+ */
 export function fromLegacy(desc: DescMessage, value: unknown): unknown {
   if (desc.typeName === TIMESTAMP) return timestampFromDate(value as Date);
   if (JSON_VALUES.has(desc.typeName)) return value;
+  const [only, ...rest] = desc.fields;
+  if (Array.isArray(value) && only?.fieldKind === "list" && rest.length === 0) {
+    return { [only.localName]: value.map((x) => valueFromLegacy(only, x)) };
+  }
   const src = (value ?? {}) as Fields;
   const init: Fields = {};
   for (const f of desc.fields) {

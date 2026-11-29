@@ -19,6 +19,15 @@ import {
   toTRPCError,
 } from "../../packages/api/src/backend/legacy";
 import { WhoamiResponseSchema } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
+import {
+  CommitteeId,
+  CommitteeServiceListResponseSchema,
+  CommitteeServiceOpenCycleRequestSchema,
+  CommitteeServiceSetStatusRequestSchema,
+  CommitteeServiceSetStatusResponseSchema,
+  CommitteeStatus,
+} from "../../packages/contract/src/gen/buzz/v1/committee_pb";
+import { NoticeChannel } from "../../packages/contract/src/gen/buzz/v1/notice_pb";
 import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
 
 /**
@@ -376,5 +385,84 @@ describe("toTRPCError", () => {
     );
     expect(error.code).toBe("BAD_REQUEST");
     expect(error.cause).not.toBeInstanceOf(ZodError);
+  });
+});
+
+describe("the committee messages", () => {
+  const at = new Date("2026-09-10T04:00:00.000Z");
+
+  it("answers a list with the array the procedure returned", () => {
+    const row = {
+      id: "app-1",
+      status: CommitteeStatus.SUBMITTED,
+      submittedAt: timestampFromDate(at),
+      email: "ada@example.com",
+    };
+    const legacy = toLegacy(
+      CommitteeServiceListResponseSchema,
+      create(CommitteeServiceListResponseSchema, { rows: [row] }),
+    ) as Record<string, unknown>[];
+    expect(Array.isArray(legacy)).toBe(true);
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]).toMatchObject({
+      id: "app-1",
+      status: "submitted",
+      submittedAt: at,
+      updatedAt: null,
+      officerNotes: null,
+      name: null,
+      email: "ada@example.com",
+    });
+    expect(
+      toLegacy(
+        CommitteeServiceListResponseSchema,
+        create(CommitteeServiceListResponseSchema),
+      ),
+    ).toEqual([]);
+  });
+
+  it("writes the lowercase literals the procedures return", () => {
+    const legacy = toLegacy(
+      CommitteeServiceSetStatusResponseSchema,
+      create(CommitteeServiceSetStatusResponseSchema, {
+        status: CommitteeStatus.ACCEPTED,
+        notice: { failed: 1, channel: NoticeChannel.OFF },
+      }),
+    );
+    expect(legacy).toMatchObject({
+      status: "accepted",
+      notice: { sent: 0, failed: 1, skipped: 0, channel: "off" },
+    });
+  });
+
+  it("reads a lowercase literal into its enum, and refuses any other spelling", () => {
+    expect(
+      fromLegacy(CommitteeServiceSetStatusRequestSchema, {
+        id: "app-1",
+        status: "accepted",
+      }),
+    ).toEqual({ id: "app-1", status: CommitteeStatus.ACCEPTED });
+    for (const status of ["ACCEPTED", "Accepted", "nonesuch"]) {
+      expect(() =>
+        fromLegacy(CommitteeServiceSetStatusRequestSchema, {
+          id: "app-1",
+          status,
+        }),
+      ).toThrow();
+    }
+  });
+
+  it("reads an array of committees into a list that is sent, even when it is empty", () => {
+    const init = (committees?: string[]) =>
+      fromLegacy(CommitteeServiceOpenCycleRequestSchema, {
+        closesAt: at,
+        committees,
+      }) as { committees?: { ids: CommitteeId[] } };
+    expect(init(["website", "events"]).committees).toEqual({
+      ids: [CommitteeId.WEBSITE, CommitteeId.EVENTS],
+    });
+    // Left out is every committee; sent and empty is a refusal.
+    expect(init([]).committees).toEqual({ ids: [] });
+    expect(init(undefined).committees).toBeUndefined();
   });
 });
