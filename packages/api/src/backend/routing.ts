@@ -15,6 +15,10 @@
  */
 export const GO: readonly string[] = [];
 export const SHADOW: readonly string[] = [
+  "committee.byId",
+  "committee.cycles",
+  "committee.list",
+  "committee.mine",
   "notification.mine",
   "page.byId",
   "page.list",

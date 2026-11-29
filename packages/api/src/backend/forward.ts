@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import { createBackendClient } from "@buzz/contract";
 import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
@@ -27,6 +28,7 @@ import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
  */
 export const SERVICES: Record<string, DescService> = {
   auth: AuthService,
+  committee: CommitteeService,
   notification: NotificationService,
   page: PageService,
   resume: ResumeService,
