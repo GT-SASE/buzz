@@ -95,10 +95,12 @@ func read[T any](ctx context.Context, s *Store, work func(ctx context.Context, q
 //
 // The call is abandoned at the store's deadline, as a lost request is, and the
 // server is told the same limit: SET LOCAL statement_timeout cancels a statement
-// that outlives it, and idle_in_transaction_session_timeout ends a transaction
-// the caller left idle, so its locks go and nothing can commit after the caller
-// was told it failed. Nothing is ever sent twice. A caller told Unavailable may
-// still have had a single statement land, as with any lost reply.
+// that outlives it, idle_in_transaction_session_timeout ends a transaction the
+// caller left idle, and transaction_timeout (Postgres 17) bounds the whole of it,
+// so its locks go and nothing can commit after the caller was told it failed. A
+// COMMIT already sent is not abandoned: it gets up to two seconds more, so the
+// caller is told what the server did. Nothing is ever sent twice. A caller told
+// Unavailable may still have had a single statement land, as with any lost reply.
 func transact[T any](ctx context.Context, s *Store, work func(ctx context.Context, q *Queries, tx pgx.Tx) (T, error)) (T, error) {
 	var zero T
 	ctx, cancel := context.WithTimeout(ctx, s.deadline)
@@ -112,7 +114,8 @@ func transact[T any](ctx context.Context, s *Store, work func(ctx context.Contex
 	// and cannot carry anything but digits.
 	ms := max(s.deadline.Milliseconds(), 1)
 	value, err := func() (T, error) {
-		if _, err := tx.Exec(ctx, fmt.Sprintf("SET LOCAL statement_timeout = %d; SET LOCAL idle_in_transaction_session_timeout = %d", ms, ms)); err != nil {
+		limits := fmt.Sprintf("SET LOCAL statement_timeout = %[1]d; SET LOCAL idle_in_transaction_session_timeout = %[1]d; SET LOCAL transaction_timeout = %[1]d", ms)
+		if _, err := tx.Exec(ctx, limits); err != nil {
 			return zero, err
 		}
 		return work(ctx, New(tx), tx)
@@ -127,7 +130,9 @@ func transact[T any](ctx context.Context, s *Store, work func(ctx context.Contex
 		_ = tx.Rollback(rollback)
 		return zero, failureOf(err)
 	}
-	if err := tx.Commit(ctx); err != nil {
+	commit, stop := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer stop()
+	if err := tx.Commit(commit); err != nil {
 		return zero, failureOf(err)
 	}
 	return value, nil

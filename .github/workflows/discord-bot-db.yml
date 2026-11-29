@@ -7,22 +7,24 @@ on:
     branches: [main]
     paths:
       - "sites/discord-bot/**"
-      - "sites/backend/internal/db/bot/**"
+      - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
+      - "sites/backend/sqlc.yaml"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
   push:
     branches: [main]
     paths:
       - "sites/discord-bot/**"
-      - "sites/backend/internal/db/bot/**"
+      - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
+      - "sites/backend/sqlc.yaml"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
 

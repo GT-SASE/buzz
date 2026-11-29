@@ -70,6 +70,8 @@ func TestSQLSTATECategories(t *testing.T) {
 		{"40P01", Unavailable},
 		{"55P03", Unavailable},
 		{"57014", Unavailable},
+		{"25P03", Unavailable}, // idle in transaction past its limit
+		{"25P04", Unavailable}, // transaction past its limit
 		// By class: a refused login or role, and a server that could not do the work now.
 		{"28000", Forbidden},
 		{"28P01", Forbidden},

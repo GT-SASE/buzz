@@ -91,6 +91,13 @@ func NewBot(t testing.TB) *Bot {
 	}
 	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
 
+	// Guard knows the host only. This makes and changes roles of the whole server, so it
+	// also wants a superuser, which a tunnel to a hosted database would not give.
+	var super bool
+	if err := admin.QueryRow(ctx, "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user").Scan(&super); err != nil || !super {
+		t.Fatalf("%s must log in as a superuser of a disposable server: %v", envKey, err)
+	}
+
 	password := os.Getenv("BOT_APP_PASSWORD")
 	if password == "" {
 		password = "bot-app-test" //nolint:gosec // G101: the login of a role on a disposable local server.
@@ -147,8 +154,12 @@ func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password stri
 	if _, err := admin.Exec(ctx, botRoles); err != nil {
 		return "", fmt.Errorf("make the roles: %w", err)
 	}
-	literal := "'" + strings.ReplaceAll(password, "'", "''") + "'"
-	if _, err := admin.Exec(ctx, "ALTER ROLE "+BotApp+" PASSWORD "+literal); err != nil {
+	// ALTER ROLE takes no parameter, so the server quotes the literal.
+	var alter string
+	if err := admin.QueryRow(ctx, "SELECT format('ALTER ROLE "+BotApp+" PASSWORD %L', $1::text)", password).Scan(&alter); err != nil {
+		return "", err
+	}
+	if _, err := admin.Exec(ctx, alter); err != nil {
 		return "", err
 	}
 

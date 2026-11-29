@@ -36,17 +36,22 @@ var (
 	tableSetupDrafts     = tracked{"setup_drafts", []string{"guild_id"}, false}
 )
 
+// sqlText is SQL written in the code, never taken from a request. A constant
+// converts to it as it is; a string built at run time needs a conversion that
+// shows in review.
+type sqlText string
+
 // assign is one column of an UPDATE's SET list: a value, bound as a parameter, or
 // SQL such as "version + 1".
 type assign struct {
-	column string
+	column sqlText
 	value  any
-	expr   string
+	expr   sqlText
 }
 
-func set(column string, value any) assign { return assign{column: column, value: value} }
+func set(column sqlText, value any) assign { return assign{column: column, value: value} }
 
-func setExpr(column, expr string) assign { return assign{column: column, expr: expr} }
+func setExpr(column, expr sqlText) assign { return assign{column: column, expr: expr} }
 
 // row is a row as to_jsonb makes it, which is what a history row holds.
 type row map[string]any
@@ -91,13 +96,13 @@ func sameRow(before, after row) bool {
 // lock, and the history is written after the update, in the same transaction.
 // The table, columns and where come from the code that calls this, never from
 // a request: only values are bound.
-func updateRecorded[T any](ctx context.Context, tx pgx.Tx, t tracked, sets []assign, where string, whereArgs ...any) ([]T, error) {
-	changes := func(column string) bool {
+func updateRecorded[T any](ctx context.Context, tx pgx.Tx, t tracked, sets []assign, where sqlText, whereArgs ...any) ([]T, error) {
+	changes := func(column sqlText) bool {
 		return slices.ContainsFunc(sets, func(a assign) bool { return a.column == column })
 	}
 
 	// As an update locks, and in a fixed order, so writers over the same rows queue.
-	lock := fmt.Sprintf("SELECT to_jsonb(t) FROM discord_bot.%s t WHERE %s ORDER BY %s FOR NO KEY UPDATE", //nolint:gosec // G201: names are the caller's constants.
+	lock := fmt.Sprintf("SELECT to_jsonb(t) FROM discord_bot.%s t WHERE (%s) ORDER BY %s FOR NO KEY UPDATE", //nolint:gosec // G201: names are the caller's constants.
 		t.name, where, strings.Join(t.keys, ", "))
 	rows, err := tx.Query(ctx, lock, whereArgs...)
 	if err != nil {
@@ -118,7 +123,7 @@ func updateRecorded[T any](ctx context.Context, tx pgx.Tx, t tracked, sets []ass
 	}
 
 	if t.name == tableTasks.name && slices.ContainsFunc(sets, func(a assign) bool {
-		return slices.Contains([]string{"assignee_id", "description", "due_date", "status"}, a.column)
+		return slices.Contains([]sqlText{"assignee_id", "description", "due_date", "status"}, a.column)
 	}) {
 		seen := map[string]bool{}
 		for _, r := range before {
@@ -146,7 +151,7 @@ func updateRecorded[T any](ctx context.Context, tx pgx.Tx, t tracked, sets []ass
 	stamp := t.updatedAt && !changes("updated_at")
 	var assignments, differs []string
 	for _, a := range sets {
-		rhs, compared := a.expr, a.expr
+		rhs, compared := string(a.expr), string(a.expr)
 		if rhs == "" {
 			args = append(args, a.value)
 			rhs = fmt.Sprintf("$%d", len(args))
@@ -157,8 +162,8 @@ func updateRecorded[T any](ctx context.Context, tx pgx.Tx, t tracked, sets []ass
 				compared = fmt.Sprintf("$%d", len(args))
 			}
 		}
-		assignments = append(assignments, a.column+" = "+rhs)
-		differs = append(differs, a.column+" IS DISTINCT FROM "+compared)
+		assignments = append(assignments, string(a.column)+" = "+rhs)
+		differs = append(differs, string(a.column)+" IS DISTINCT FROM "+compared)
 	}
 	if stamp {
 		assignments = append(assignments, "updated_at = CASE WHEN "+strings.Join(differs, " OR ")+" THEN now() ELSE updated_at END")

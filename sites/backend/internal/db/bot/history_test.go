@@ -35,7 +35,7 @@ type idRow struct {
 }
 
 // recorded is one updateRecorded in a transaction of its own, as the bot's writes run it.
-func recorded[T any](s *Store, table tracked, sets []assign, where string, args ...any) ([]T, error) {
+func recorded[T any](s *Store, table tracked, sets []assign, where sqlText, args ...any) ([]T, error) {
 	return transact(context.Background(), s, func(ctx context.Context, _ *Queries, tx pgx.Tx) ([]T, error) {
 		return updateRecorded[T](ctx, tx, table, sets, where, args...)
 	})

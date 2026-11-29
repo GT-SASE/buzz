@@ -92,6 +92,9 @@ var categoryByCode = map[string]Category{
 	"40P01": Unavailable,
 	"55P03": Unavailable,
 	"57014": Unavailable,
+	// The server ended a transaction that sat idle or ran past its limit (see transact).
+	"25P03": Unavailable,
+	"25P04": Unavailable,
 }
 
 // SQLSTATE classes that say the server could not do the work now, not that it
