@@ -7,6 +7,7 @@ linters:
     - bodyclose
     - depguard
     - errorlint
+    - forbidigo
     - gosec
     - noctx
     - sqlclosecheck
@@ -42,6 +43,31 @@ linters:
           deny:
             - pkg: github.com/GT-SASE/buzz/sites/backend/internal/db/buzz
               desc: the bot has no access to buzz's tables
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # The bot reaches Discord through internal/bot/discord/client only, so every
+        # check on where a message may go sits in one place. Anything that builds or
+        # sends an outbound HTTP request is refused elsewhere under internal/bot, and
+        # the exclusions below say where. The pattern is the source text of the
+        # expression, and pkg keeps it to net/http (a Header's Get is not a request).
+        - pattern: ^http\.(Get|Head|Post|PostForm|NewRequest|NewRequestWithContext|Client|DefaultClient|DefaultTransport|Transport)$
+          pkg: ^net/http$
+          msg: send to Discord through internal/bot/discord/client
+        - pattern: \.(Do|Post|Head)$
+          pkg: ^net/http$
+          msg: send to Discord through internal/bot/discord/client
+  exclusions:
+    rules:
+      - path-except: ^internal/bot/
+        linters:
+          - forbidigo
+      - path: ^internal/bot/discord/client/
+        linters:
+          - forbidigo
+      - path: _test\.go$
+        linters:
+          - forbidigo
 
 formatters:
   enable:
