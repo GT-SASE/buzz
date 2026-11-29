@@ -30,7 +30,6 @@ type Spec struct {
 	Candidates  []string
 	MinCheckIns int
 	OpensAt     *time.Time
-	ClosesAt    *time.Time
 	// Phase is where it starts. Empty is nominating. A phase past nominating is
 	// set directly: no voter list is frozen, as when a test sets one itself.
 	Phase string
@@ -66,9 +65,9 @@ func Elect(t *testing.T, pool *pgxpool.Pool, s Spec) Election {
 			t.Fatal(err)
 		}
 	}
-	one(&e.ID, `INSERT INTO buzz_election (year, title, phase, "opensAt", "closesAt", "minCheckIns")
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		terms.SchoolYear(time.Now()), s.Title, s.Phase, s.OpensAt, s.ClosesAt, s.MinCheckIns)
+	one(&e.ID, `INSERT INTO buzz_election (year, title, phase, "opensAt", "minCheckIns")
+		VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		terms.SchoolYear(time.Now()), s.Title, s.Phase, s.OpensAt, s.MinCheckIns)
 	for i, title := range s.Positions {
 		var id string
 		one(&id, `INSERT INTO buzz_election_position ("electionId", title, "sortOrder") VALUES ($1, $2, $3) RETURNING id`, e.ID, title, i)
