@@ -69,7 +69,7 @@ Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` moun
 | Path | What it is |
 | --- | --- |
 | `internal/mail` | Gmail over SMTP (implicit TLS on 465, AUTH PLAIN), from `GMAIL_USER` and `GMAIL_APP_PASSWORD`, with `MAIL_REPLY_TO`. Unset account means not sent, never an error. `Transport` is the seam: tests use a fake, and `TestSMTPTransportSpeaksSMTP` talks to a server on localhost |
-| `internal/notify` | what the chapter sends on its own: the committee decision email and the Discord channel post (`NOTIFY_DISCORD_WEBHOOK_URL`). It returns the `Notice` counts, logs a failure without the webhook URL, and does not fail the call. The event, waitlist and election messages port with their routers |
+| `internal/notify` | what the chapter sends on its own: the committee decision email and the Discord channel post (`NOTIFY_DISCORD_WEBHOOK_URL`), and `OptedOutOf`, who switched an optional email off. It returns the `Notice` counts, logs a failure without the webhook URL, and does not fail the call. The event, waitlist and election messages port with their routers |
 
 The variables are read once at start-up, as Vercel only changes them with a deploy. A handler calls `notify` after its transaction commits, never inside it, and the send outlives a cancelled request. No test reaches a mail server or Discord: the mailer's transport and the webhook's HTTP client are fakes, and the one SMTP test dials 127.0.0.1. The shadow stack builds the service too and cannot send: a send follows a commit, and its pool is read only.
 

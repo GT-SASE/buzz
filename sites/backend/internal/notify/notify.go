@@ -23,6 +23,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
@@ -75,6 +77,36 @@ func (n *Notifier) log() *slog.Logger {
 		return n.Log
 	}
 	return slog.Default()
+}
+
+// Category is an optional kind of email a member can switch off. A committee
+// decision is not one: it answers something the member did.
+type Category string
+
+const (
+	CategoryEvent    Category = "event"
+	CategoryElection Category = "election"
+)
+
+// OptedOutOf is the ids of the members who turned category off. A deployment
+// whose migration has not run yet has no opt-outs to honour.
+func OptedOutOf(ctx context.Context, q *buzz.Queries, category Category) (map[string]bool, error) {
+	query := q.EventEmailOptOuts
+	if category == CategoryElection {
+		query = q.ElectionEmailOptOuts
+	}
+	ids, err := query(ctx)
+	if db.IsUndefinedTable(err) {
+		return map[string]bool{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
 }
 
 // Applicant is who a committee decision is for. Name is empty when the member
