@@ -1,0 +1,149 @@
+-- name: EventListPage :many
+-- The officer's list: every event with its check-in count in one query. A
+-- LEFT JOIN with count(c.id), never count(*), so an event nobody attended is 0.
+SELECT
+  e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
+  e."checkInEnabled", e."maxCheckIns", e."archivedAt",
+  count(c.id)::int AS attendees
+FROM buzz_event e
+LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
+GROUP BY e.id
+ORDER BY e."startsAt" DESC
+LIMIT $1 OFFSET $2;
+
+-- name: EventCount :one
+SELECT count(*)::int FROM buzz_event;
+
+-- name: EventSeriesOf :many
+-- Which series each event belongs to. Missing before the series migration.
+SELECT "eventId", "seriesId", cadence, "position"
+FROM buzz_event_series_member
+WHERE "eventId" = ANY(@event_ids::text[]);
+
+-- name: EventDetailByID :one
+-- Every column of the event but checkInCode, the bearer credential.
+SELECT
+  id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
+  "maxCheckIns", "currentCheckIns", "archivedAt", "createdById", "createdAt", "updatedAt"
+FROM buzz_event
+WHERE id = $1;
+
+-- name: EventRoster :many
+SELECT c."userId", u.name, u.email, c.method, c."pointsEarned", c."checkedInAt"
+FROM buzz_event_check_in c
+JOIN buzz_user u ON u.id = c."userId"
+WHERE c."eventId" = $1
+ORDER BY c."checkedInAt" DESC
+LIMIT $2 OFFSET $3;
+
+-- name: EventRosterCount :one
+SELECT count(*)::int FROM buzz_event_check_in WHERE "eventId" = $1;
+
+-- name: EventRsvpList :many
+SELECT r."userId", u.name, u.email, r."createdAt"
+FROM buzz_event_rsvp r
+JOIN buzz_user u ON u.id = r."userId"
+WHERE r."eventId" = $1
+ORDER BY r."createdAt" ASC;
+
+-- name: EventWaitlistList :many
+-- In line order. Missing before the waitlist migration.
+SELECT w."userId", u.name, u.email, w."createdAt"
+FROM buzz_event_waitlist w
+JOIN buzz_user u ON u.id = w."userId"
+WHERE w."eventId" = $1
+ORDER BY w."createdAt" ASC, w."userId" ASC;
+
+-- name: EventTitleByID :one
+SELECT id, title FROM buzz_event WHERE id = $1;
+
+-- name: EventExportRows :many
+-- The door list of one event for the CSV, capped by the caller.
+SELECT c."userId", u.name, u.email, c.method, c."pointsEarned", c."checkedInAt"
+FROM buzz_event_check_in c
+JOIN buzz_user u ON u.id = c."userId"
+WHERE c."eventId" = $1
+ORDER BY c."checkedInAt" DESC
+LIMIT $2;
+
+-- name: EventAttendedBy :many
+-- What a member has attended that still counts, newest first. The member is
+-- the caller, never a request field.
+SELECT e.id, e.title, e.location, e."startsAt", c."pointsEarned", c.method, c."checkedInAt"
+FROM buzz_event_check_in c
+JOIN buzz_event e ON e.id = c."eventId"
+WHERE c."userId" = $1 AND e."archivedAt" IS NULL
+ORDER BY c."checkedInAt" DESC
+LIMIT 100;
+
+-- name: EventTotalsFor :one
+-- One aggregate row over the events that still count. min() has no static
+-- type, so memberSince goes through aggregates.AsDate.
+SELECT
+  count(*)::int AS total_events,
+  coalesce(sum(c."pointsEarned"), 0)::int AS total_points,
+  min(c."checkedInAt") AS member_since
+FROM buzz_event_check_in c
+JOIN buzz_event e ON e.id = c."eventId"
+WHERE c."userId" = $1 AND e."archivedAt" IS NULL;
+
+-- name: EventRsvpedAmong :many
+-- Which of the given events the member has RSVPed to.
+SELECT "eventId" FROM buzz_event_rsvp
+WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
+
+-- name: EventUpcomingFor :many
+-- Events still open to the member, marked with whether they went or RSVPed.
+SELECT
+  e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
+  e."checkInEnabled", e."maxCheckIns",
+  c."checkedInAt" AS attended_at,
+  r."createdAt" AS rsvped_at
+FROM buzz_event e
+LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id AND c."userId" = $1
+LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
+WHERE e."archivedAt" IS NULL AND e."startsAt" >= @cutoff::timestamptz
+ORDER BY e."startsAt" ASC
+LIMIT 20;
+
+-- name: EventSemesterPoints :one
+-- This semester's attendance from the points ledger: the attendance rows net of
+-- removals, on events that are not archived, in the window the event started
+-- in. The leaderboard builds its totals from the same definition.
+SELECT
+  coalesce(sum(l.delta), 0)::int AS points,
+  coalesce(sum(CASE WHEN l.source = 'check_in_removed' THEN -1 ELSE 1 END), 0)::int AS events
+FROM buzz_points_ledger l
+JOIN buzz_event e ON e.id = l."eventId"
+WHERE l."userId" = $1
+  AND l.source IN ('check_in', 'manual_check_in', 'check_in_removed')
+  AND e."archivedAt" IS NULL
+  AND e."startsAt" >= @window_from::timestamptz
+  AND e."startsAt" < @window_to::timestamptz;
+
+-- name: EventSeatRows :many
+-- The seats of each of the given events that exist.
+SELECT id, "maxCheckIns" FROM buzz_event WHERE id = ANY(@event_ids::text[]);
+
+-- name: EventSeatsTaken :many
+SELECT "eventId", count(*)::int AS taken
+FROM buzz_event_rsvp
+WHERE "eventId" = ANY(@event_ids::text[])
+GROUP BY "eventId";
+
+-- name: EventMyWaitlist :many
+-- Where the member waits, for the given events. Missing before the waitlist
+-- migration.
+SELECT "eventId", "createdAt" FROM buzz_event_waitlist
+WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
+
+-- name: EventWaitlistAhead :one
+-- How many joined at or before a moment: 1 is next in line.
+SELECT count(*)::int FROM buzz_event_waitlist
+WHERE "eventId" = $1 AND "createdAt" <= @joined_at::timestamptz;
+
+-- name: EventByCheckInKey :one
+-- The event a code's key belongs to. Every column the door needs, never sent on.
+SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt"
+FROM buzz_event
+WHERE "checkInCode" = $1;

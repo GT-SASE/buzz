@@ -13,6 +13,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/member"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/mentorship"
@@ -70,6 +71,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewMentorshipServiceHandler(mentorship.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewEventServiceHandler(event.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

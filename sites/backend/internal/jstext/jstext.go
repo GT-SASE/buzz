@@ -45,3 +45,16 @@ func isSpace(r rune) bool {
 	}
 	return 0x2000 <= r && r <= 0x200A
 }
+
+// Len is s.length: the number of UTF-16 code units, which is what the zod
+// limits on a string count. An emoji is 2.
+func Len(s string) int {
+	n := 0
+	for _, r := range s {
+		n++
+		if r >= 0x10000 {
+			n++
+		}
+	}
+	return n
+}
