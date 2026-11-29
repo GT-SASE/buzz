@@ -13,6 +13,10 @@ buzz.v1.CommitteeService/SetNotes OFFICER
 buzz.v1.CommitteeService/SetStatus OFFICER
 buzz.v1.CommitteeService/Submit MEMBER
 buzz.v1.CommitteeService/Withdraw MEMBER
+buzz.v1.ElectionService/Current MEMBER
+buzz.v1.ElectionService/Nominate MEMBER
+buzz.v1.ElectionService/Vote MEMBER
+buzz.v1.ElectionService/WithdrawNomination MEMBER
 buzz.v1.EventService/ExportAttendance OFFICER
 buzz.v1.EventService/GetById OFFICER
 buzz.v1.EventService/Home MEMBER
