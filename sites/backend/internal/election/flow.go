@@ -248,26 +248,32 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 	}
 
 	// After the commit: a failed send never undoes the phase change, and never
-	// fails the call. The send outlives the request that started it, within
-	// announceDeadline.
+	// fails the call.
 	res := Result{Changed: true, ID: moved.election.ID, Phase: o.To, Notice: Notice{Channel: "off"}}
-	if !moved.announce || f.announce == nil {
+	if !moved.announce {
 		return res, nil
 	}
-	e := moved.election
-	send := func(ctx context.Context) Notice {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), announceDeadline)
-		defer cancel()
-		return f.announce.Phase(ctx, e.Title, o.To, func(ctx context.Context) ([]Recipient, error) {
-			return f.recipients(ctx, e, now)
-		})
-	}
 	if o.Defer != nil {
-		o.Defer(func() { send(ctx) })
+		o.Defer(func() { f.Announce(ctx, moved.election, o.To, now) })
 	} else {
-		res.Notice = send(ctx)
+		res.Notice = f.Announce(ctx, moved.election, o.To, now)
 	}
 	return res, nil
+}
+
+// Announce tells the members who may take part that the election is in phase,
+// after the change that put it there has committed. It never fails and never
+// runs in a transaction. The send outlives the request that started it, within
+// announceDeadline. With no Announcer it tells nobody.
+func (f *Flow) Announce(ctx context.Context, e buzz.ElectionLockRow, phase Phase, now time.Time) Notice {
+	if f.announce == nil {
+		return Notice{Channel: "off"}
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), announceDeadline)
+	defer cancel()
+	return f.announce.Phase(ctx, e.Title, phase, func(ctx context.Context) ([]Recipient, error) {
+		return f.recipients(ctx, e, now)
+	})
 }
 
 // recipients is who an announcement goes to: the frozen voter list once there

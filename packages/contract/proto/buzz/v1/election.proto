@@ -3,11 +3,15 @@ syntax = "proto3";
 package buzz.v1;
 
 import "buf/validate/validate.proto";
+import "buzz/v1/notice.proto";
 import "buzz/v1/options.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
-// ElectionService is the chapter's officer elections as a member sees them:
-// who is running, nominating yourself, and voting. Voting is a secret ballot.
+// ElectionService is the chapter's officer elections. A member sees who is
+// running, nominates themselves and votes; an officer creates and schedules an
+// election, edits its positions and reviews its candidates, moves it through
+// its phases, and exports the tally. Voting is a secret ballot.
 // Who voted is kept in buzz_election_voter and what was chosen in
 // buzz_election_ballot, which carries no voter, no time and nothing the two
 // rows share, and no call here returns the choice of a ballot to anyone but
@@ -38,6 +42,76 @@ service ElectionService {
   // returns no tally.
   rpc Vote(ElectionServiceVoteRequest) returns (ElectionServiceVoteResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Years is every school year that has an election, and this one, newest
+  // first.
+  rpc Years(ElectionServiceYearsRequest) returns (ElectionServiceYearsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // List is one school year's elections as an officer sees them. Counts per
+  // candidate show only once voting is closed, so nobody running the election
+  // watches the race; turnout shows throughout. Like Current it starts the
+  // phase changes that are due.
+  rpc List(ElectionServiceListRequest) returns (ElectionServiceListResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Create opens a new election for this school year, taking nominations. The
+  // members who may take part are told after it commits.
+  rpc Create(ElectionServiceCreateRequest) returns (ElectionServiceCreateResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Configure changes the schedule and the eligibility rule. While nominating
+  // all three can change; once voting is open only the closing time can, since
+  // the voter list is frozen. Nothing after that.
+  rpc Configure(ElectionServiceConfigureRequest) returns (ElectionServiceConfigureResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // AddPosition adds a position while the election is taking nominations.
+  rpc AddPosition(ElectionServiceAddPositionRequest) returns (ElectionServiceAddPositionResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // RenamePosition renames a position while the election is taking
+  // nominations.
+  rpc RenamePosition(ElectionServiceRenamePositionRequest) returns (ElectionServiceRenamePositionResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // RemovePosition removes a position, and its candidates, while the election
+  // is taking nominations. An election keeps at least one.
+  rpc RemovePosition(ElectionServiceRemovePositionRequest) returns (ElectionServiceRemovePositionResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetCandidateStatus approves, rejects or returns a candidate to pending.
+  // The ballot is fixed once voting opens, so review happens while nominating.
+  rpc SetCandidateStatus(ElectionServiceSetCandidateStatusRequest) returns (ElectionServiceSetCandidateStatusResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetPhase moves the election one step forward, or voting back to
+  // nominating while nobody has voted. Opening voting freezes the voter list
+  // and closing it shuffles the ballots. The members who may take part are told
+  // after it commits.
+  rpc SetPhase(ElectionServiceSetPhaseRequest) returns (ElectionServiceSetPhaseResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ExportTally is the tally as spreadsheet rows, once voting is closed.
+  // Counts only: there is no voter anywhere in it. It writes an audit row
+  // before it hands the rows over.
+  rpc ExportTally(ElectionServiceExportTallyRequest) returns (ElectionServiceExportTallyResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Delete removes an election that is still taking nominations.
+  rpc Delete(ElectionServiceDeleteRequest) returns (ElectionServiceDeleteResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
   }
 }
 
@@ -145,4 +219,187 @@ message ElectionServiceVoteRequest {
 message ElectionServiceVoteResponse {
   string position_id = 1;
   string candidate_id = 2;
+}
+
+message ElectionServiceYearsRequest {}
+
+message ElectionServiceYearsResponse {
+  option (buzz.v1.legacy_result) = "years";
+
+  // Such as 2026-2027, newest first.
+  repeated string years = 1;
+}
+
+message ElectionServiceListRequest {
+  // The school year. Omitted, it is this one.
+  optional string year = 1 [(buf.validate.field).string.pattern = "^\\d{4}-\\d{4}$"];
+}
+
+message ElectionServiceListResponse {
+  option (buzz.v1.legacy_result) = "elections";
+
+  // Newest first.
+  repeated Election elections = 1;
+
+  message Election {
+    string id = 1;
+    string year = 2;
+    string title = 3;
+    ElectionPhase phase = 4;
+    google.protobuf.Timestamp opens_at = 5;
+    google.protobuf.Timestamp closes_at = 6;
+    int32 min_check_ins = 7;
+    // Set when voting opened and the voter list was frozen.
+    google.protobuf.Timestamp roll_frozen_at = 8;
+    // Why a due election cannot open. Unset when nothing stops it.
+    optional string stuck = 9;
+    // How many members the frozen voter list holds. Unset before it is frozen.
+    optional int32 roll_size = 10;
+    // In the order officers set.
+    repeated Position positions = 11;
+  }
+
+  message Position {
+    string id = 1;
+    string title = 2;
+    // Ballots cast on the position.
+    int32 voters = 3;
+    // Every candidate in any status, by name.
+    repeated Candidate candidates = 4;
+  }
+
+  message Candidate {
+    string id = 1;
+    optional string name = 2;
+    string email = 3;
+    string statement = 4;
+    CandidateStatus status = 5;
+    // Unset until voting is closed.
+    optional int32 votes = 6;
+  }
+}
+
+message ElectionServiceCreateRequest {
+  // One to 120 characters once trimmed, checked in the handler as the zod
+  // schema did.
+  string title = 1;
+  // One to 20 positions of one to 80 characters each once trimmed, in order.
+  repeated string positions = 2;
+  google.protobuf.Timestamp opens_at = 3;
+  google.protobuf.Timestamp closes_at = 4;
+  // Omitted, one.
+  optional int32 min_check_ins = 5 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
+}
+
+// The fields of buzz_election, flat, as the tRPC procedure returns the row.
+message ElectionServiceCreateResponse {
+  string id = 1;
+  string year = 2;
+  string title = 3;
+  ElectionPhase phase = 4;
+  google.protobuf.Timestamp opens_at = 5;
+  google.protobuf.Timestamp closes_at = 6;
+  int32 min_check_ins = 7;
+  google.protobuf.Timestamp roll_frozen_at = 8;
+  optional string created_by_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  Notice notice = 12;
+}
+
+message ElectionServiceConfigureRequest {
+  string election_id = 1 [(buf.validate.field).string.min_len = 1];
+  // A field left out keeps what the election has. A time is cleared with its
+  // clear_ switch (the facade sends it for a null), and a switch with a time
+  // is refused.
+  google.protobuf.Timestamp opens_at = 2;
+  bool clear_opens_at = 3;
+  google.protobuf.Timestamp closes_at = 4;
+  bool clear_closes_at = 5;
+  optional int32 min_check_ins = 6 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
+}
+
+message ElectionServiceConfigureResponse {
+  string id = 1;
+  google.protobuf.Timestamp opens_at = 2;
+  google.protobuf.Timestamp closes_at = 3;
+  int32 min_check_ins = 4;
+}
+
+message ElectionServiceAddPositionRequest {
+  string election_id = 1 [(buf.validate.field).string.min_len = 1];
+  // One to 80 characters once trimmed, checked in the handler.
+  string title = 2;
+}
+
+message ElectionServiceAddPositionResponse {
+  string id = 1;
+  string title = 2;
+}
+
+message ElectionServiceRenamePositionRequest {
+  string position_id = 1 [(buf.validate.field).string.min_len = 1];
+  // One to 80 characters once trimmed, checked in the handler.
+  string title = 2;
+}
+
+message ElectionServiceRenamePositionResponse {
+  string id = 1;
+  // The title as stored: trimmed.
+  string title = 2;
+}
+
+message ElectionServiceRemovePositionRequest {
+  string position_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ElectionServiceRemovePositionResponse {
+  string id = 1;
+}
+
+message ElectionServiceSetCandidateStatusRequest {
+  string candidate_id = 1 [(buf.validate.field).string.min_len = 1];
+  CandidateStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message ElectionServiceSetCandidateStatusResponse {
+  string id = 1;
+  CandidateStatus status = 2;
+}
+
+message ElectionServiceSetPhaseRequest {
+  string election_id = 1 [(buf.validate.field).string.min_len = 1];
+  ElectionPhase phase = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message ElectionServiceSetPhaseResponse {
+  string id = 1;
+  ElectionPhase phase = 2;
+  Notice notice = 3;
+}
+
+message ElectionServiceExportTallyRequest {
+  string election_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ElectionServiceExportTallyResponse {
+  string title = 1;
+  string year = 2;
+  // A header row, then a row for each approved candidate and a turnout row for
+  // each position. Cells are text, and the vote counts are numbers.
+  repeated google.protobuf.ListValue rows = 3;
+}
+
+message ElectionServiceDeleteRequest {
+  string election_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ElectionServiceDeleteResponse {
+  string id = 1;
 }

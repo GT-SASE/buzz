@@ -4,6 +4,7 @@ import { nextSemester, semester } from "../../packages/api/src/terms";
 
 import { CASES as announcementHeadshot } from "./announcement-headshot";
 import { CASES as election } from "./election";
+import { CASES as electionOfficer } from "./election-officer";
 import type { Case, TsCall, Who } from "./harness";
 import { CASES as mentorship } from "./mentorship";
 
@@ -797,5 +798,6 @@ export const CASES: Case[] = [
   ...pageCases(),
   ...announcementHeadshot,
   ...election,
+  ...electionOfficer,
   ...mentorship,
 ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { create, createFileRegistry } from "@bufbuild/protobuf";
+import { create, createFileRegistry, fromJson } from "@bufbuild/protobuf";
 import {
   FieldDescriptorProto_Label as Label,
   FieldDescriptorProto_Type as Type,
@@ -29,6 +29,15 @@ import {
   CommitteeServiceSetStatusResponseSchema,
   CommitteeStatus,
 } from "../../packages/contract/src/gen/buzz/v1/committee_pb";
+import {
+  CandidateStatus,
+  ElectionPhase,
+  ElectionServiceConfigureRequestSchema,
+  ElectionServiceCreateRequestSchema,
+  ElectionServiceExportTallyResponseSchema,
+  ElectionServiceListResponseSchema,
+  ElectionServiceYearsResponseSchema,
+} from "../../packages/contract/src/gen/buzz/v1/election_pb";
 import { NoticeChannel } from "../../packages/contract/src/gen/buzz/v1/notice_pb";
 import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
 
@@ -464,6 +473,114 @@ describe("the committee messages", () => {
     // Left out is every committee; sent and empty is a refusal.
     expect(init([]).committees).toEqual({ ids: [] });
     expect(init(undefined).committees).toBeUndefined();
+  });
+});
+
+describe("the election messages", () => {
+  const at = new Date("2026-12-01T14:00:00.000Z");
+
+  it("reads a null time as the switch that clears it, and a time left out as no change", () => {
+    expect(
+      fromLegacy(ElectionServiceConfigureRequestSchema, {
+        electionId: "e1",
+        opensAt: null,
+        closesAt: at,
+      }),
+    ).toEqual({
+      electionId: "e1",
+      clearOpensAt: true,
+      closesAt: timestampFromDate(at),
+    });
+    expect(
+      fromLegacy(ElectionServiceConfigureRequestSchema, {
+        electionId: "e1",
+        minCheckIns: 2,
+      }),
+    ).toEqual({ electionId: "e1", minCheckIns: 2 });
+    // With no switch beside it, a null is still skipped.
+    expect(
+      fromLegacy(ElectionServiceConfigureRequestSchema, {
+        electionId: "e1",
+        minCheckIns: null,
+      }),
+    ).toEqual({ electionId: "e1" });
+    expect(
+      fromLegacy(ElectionServiceCreateRequestSchema, {
+        title: "Board",
+        positions: ["President"],
+        opensAt: null,
+      }),
+    ).toEqual({ title: "Board", positions: ["President"] });
+  });
+
+  it("answers the years and the list as the arrays the procedures returned, and the tally rows whole", () => {
+    expect(
+      toLegacyResponse(
+        ElectionServiceYearsResponseSchema,
+        create(ElectionServiceYearsResponseSchema, {
+          years: ["2026-2027", "2025-2026"],
+        }),
+      ),
+    ).toEqual(["2026-2027", "2025-2026"]);
+    expect(
+      toLegacyResponse(
+        ElectionServiceListResponseSchema,
+        create(ElectionServiceListResponseSchema),
+      ),
+    ).toEqual([]);
+
+    const listed = toLegacyResponse(
+      ElectionServiceListResponseSchema,
+      create(ElectionServiceListResponseSchema, {
+        elections: [
+          {
+            id: "e1",
+            phase: ElectionPhase.NOMINATING,
+            opensAt: timestampFromDate(at),
+            positions: [
+              {
+                id: "p1",
+                candidates: [{ id: "c1", status: CandidateStatus.PENDING }],
+              },
+            ],
+          },
+        ],
+      }),
+    ) as Record<string, unknown>[];
+    expect(listed[0]).toMatchObject({
+      id: "e1",
+      phase: "nominating",
+      opensAt: at,
+      closesAt: null,
+      rollFrozenAt: null,
+      stuck: null,
+      rollSize: null,
+    });
+    expect(listed[0]!.positions).toMatchObject([
+      {
+        id: "p1",
+        candidates: [{ id: "c1", name: null, status: "pending", votes: null }],
+      },
+    ]);
+
+    // Off the wire a `ListValue` is a message of `Value`s, not an array.
+    const tally = fromJson(ElectionServiceExportTallyResponseSchema, {
+      title: "Board",
+      year: "2026-2027",
+      rows: [
+        ["Election", "Votes"],
+        ["Board", 2, null, true],
+      ],
+    });
+    expect(tally.rows[0]).toHaveProperty("values");
+    expect(toLegacy(ElectionServiceExportTallyResponseSchema, tally)).toEqual({
+      title: "Board",
+      year: "2026-2027",
+      rows: [
+        ["Election", "Votes"],
+        ["Board", 2, null, true],
+      ],
+    });
   });
 });
 

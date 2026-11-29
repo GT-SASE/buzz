@@ -1,7 +1,8 @@
-// Package election is buzz.v1.ElectionService, a port of the member side of
-// packages/api/src/routers/election.ts. Phases change in internal/election,
-// which every call that reads or votes in an election runs first, so a time that
-// has passed takes effect on the request and not at the next cron run.
+// Package election is buzz.v1.ElectionService, a port of
+// packages/api/src/routers/election.ts: the member's calls here, and the
+// officer's in officer.go. Phases change in internal/election, which every call
+// that reads or votes in an election runs first, so a time that has passed takes
+// effect on the request and not at the next cron run.
 //
 // The ballot is secret. buzz_election_voter says who voted and
 // buzz_election_ballot says what was chosen. The ballot has no voter, no time
@@ -74,10 +75,11 @@ func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
 
 // whileNominating runs write while the election is still nominating, under a
 // shared lock on its row. The flow takes the same row FOR UPDATE, so a phase
-// flip waits for the write or the write sees the new phase: no nomination or
-// withdrawal lands in an election after voting opened. Vote does the same for
-// ballots.
-func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries) error) error {
+// flip waits for the write or the write sees the new phase: no nomination,
+// withdrawal, approval or position edit lands in an election after voting
+// opened. Vote does the same for ballots. write is given the election's title,
+// which an officer's audit row names.
+func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries, title string) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := q.ElectionLockShared(ctx, electionID)
@@ -87,7 +89,7 @@ func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage
 		if err != nil || flow.Phase(locked.Phase) != flow.Nominating {
 			return flow.BadRequest(closedMessage)
 		}
-		return write(q)
+		return write(q, locked.Title)
 	})
 }
 
@@ -239,7 +241,7 @@ func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.Elec
 		return nil, err
 	}
 	var created buzz.ElectionInsertCandidateRow
-	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed for this election.", func(q *buzz.Queries) (err error) {
+	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed for this election.", func(q *buzz.Queries, _ string) (err error) {
 		created, err = q.ElectionInsertCandidate(ctx, buzz.ElectionInsertCandidateParams{
 			PositionId: req.Msg.PositionId, UserId: c.ID, Statement: statement,
 		})
@@ -278,7 +280,7 @@ func (s *Service) WithdrawNomination(ctx context.Context, req *connect.Request[b
 	if err != nil {
 		return nil, err
 	}
-	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed. Ask an officer.", func(q *buzz.Queries) error {
+	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed. Ask an officer.", func(q *buzz.Queries, _ string) error {
 		return q.ElectionDeleteCandidate(ctx, candidate.ID)
 	})
 	if err != nil {

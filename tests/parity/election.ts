@@ -4,11 +4,12 @@ import { schoolYear } from "../../packages/api/src/terms";
 import type { Case, Who } from "./harness";
 
 /**
- * The parity cases of the member side of `election`. None is `readOnly` and
- * none is in `SHADOW`: `election.current` starts the lazy phase flips, which
- * write (see `NEVER_SHADOW`), and the other three are mutations. So each case
- * also compares the rows it leaves: the election's phase and its audit row, the
- * voter list, the voter and ballot rows, and the rate-limit row.
+ * The parity cases of the member side of `election` (the officer's are in
+ * `election-officer.ts`, on these seeds). None is `readOnly` and none is in
+ * `SHADOW`: `election.current` starts the lazy phase flips, which write (see
+ * `NEVER_SHADOW`), and the other three are mutations. So each case also compares
+ * the rows it leaves: the election's phase and its audit row, the voter list,
+ * the voter and ballot rows, and the rate-limit row.
  *
  * Elections are seeded for the school year it is now, and the times that must
  * have passed or be ahead are taken from the clock; both sides run within
@@ -20,23 +21,23 @@ import type { Case, Who } from "./harness";
  * its own and the two sides would write different ones.
  */
 
-const YEAR = schoolYear(new Date());
+export const YEAR = schoolYear(new Date());
 
-const MEMBER = "parity-member";
-const OFFICER = "parity-officer";
-const NAMELESS = "parity-nameless";
+export const MEMBER = "parity-member";
+export const OFFICER = "parity-officer";
+export const NAMELESS = "parity-nameless";
 
-type Seed = (sql: SQL) => Promise<void>;
-const all =
+export type Seed = (sql: SQL) => Promise<void>;
+export const all =
   (...steps: Seed[]): Seed =>
   async (sql) => {
     for (const step of steps) await step(sql);
   };
 
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+export const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
 
 /** `n` counted check-ins this school year, each at an event of its own. */
-const checkIns =
+export const checkIns =
   (user: string, n: number): Seed =>
   async (sql) => {
     for (let i = 0; i < n; i++) {
@@ -48,15 +49,15 @@ const checkIns =
     }
   };
 
-type Position = {
+export type Position = {
   id: string;
   title: string;
   /** `[id, user, status]` */
   candidates?: [string, string, string][];
 };
 
-const PRESIDENT = "parity-pos-1";
-const TREASURER = "parity-pos-2";
+export const PRESIDENT = "parity-pos-1";
+export const TREASURER = "parity-pos-2";
 
 type Options = {
   title?: string;
@@ -68,14 +69,16 @@ type Options = {
   /** The voter list, which is frozen once voting opens. */
   roll?: string[];
   positions?: Position[];
+  /** Elections come newest first. */
+  createdAt?: string;
 };
 
-const election =
+export const election =
   (id: string, o: Options = {}): Seed =>
   async (sql) => {
     const frozen = o.roll ? new Date() : null;
     await sql`insert into public.buzz_election (id, year, title, phase, "opensAt", "closesAt", "minCheckIns", "rollFrozenAt", "createdAt")
-      values (${id}, ${o.year ?? YEAR}, ${o.title ?? "Board"}, ${o.phase ?? "nominating"}, ${o.opensAt ?? null}, ${o.closesAt ?? null}, ${o.minCheckIns ?? 1}, ${frozen}, '2026-09-01T00:00:00Z')`;
+      values (${id}, ${o.year ?? YEAR}, ${o.title ?? "Board"}, ${o.phase ?? "nominating"}, ${o.opensAt ?? null}, ${o.closesAt ?? null}, ${o.minCheckIns ?? 1}, ${frozen}, ${o.createdAt ?? "2026-09-01T00:00:00Z"})`;
     const positions = o.positions ?? [{ id: PRESIDENT, title: "President" }];
     for (const [sortOrder, p] of positions.entries()) {
       await sql`insert into public.buzz_election_position (id, "electionId", title, "sortOrder")
@@ -91,7 +94,7 @@ const election =
   };
 
 /** A ballot on the position: the voter row and the choice, written apart. */
-const cast =
+export const cast =
   (
     electionId: string,
     position: string,
@@ -105,13 +108,13 @@ const cast =
       values (${position}, ${candidate})`;
   };
 
-const ID = "parity-el";
+export const ID = "parity-el";
 
 /**
  * Taking nominations: the officer and the nameless member are approved for a
  * position each, the member's own candidacy is pending, and a third is rejected.
  */
-const nominating = election(ID, {
+export const nominating = election(ID, {
   positions: [
     {
       id: PRESIDENT,
@@ -133,9 +136,9 @@ const nominating = election(ID, {
 });
 
 /** Open for nominations, with a position and nobody running. */
-const empty = election(ID);
+export const empty = election(ID);
 
-const approved: Position[] = [
+export const approved: Position[] = [
   {
     id: PRESIDENT,
     title: "President",
@@ -152,21 +155,21 @@ const approved: Position[] = [
 ];
 
 /** Voting is open: the member is on the frozen list, and nobody has voted. */
-const voting = election(ID, {
+export const voting = election(ID, {
   phase: "voting",
   roll: [MEMBER, OFFICER],
   positions: approved,
 });
 
 /** Voting with a ballot already cast, so counts exist and must not show. */
-const votingWithBallots = all(
+export const votingWithBallots = all(
   voting,
   cast(ID, PRESIDENT, OFFICER, "parity-c-officer"),
   cast(ID, PRESIDENT, MEMBER, "parity-c-officer"),
 );
 
 /** The results are out: two for the officer, one for the nameless, none for the treasurer. */
-const published = all(
+export const published = all(
   election(ID, {
     phase: "published",
     roll: [MEMBER, OFFICER, NAMELESS],
@@ -177,7 +180,7 @@ const published = all(
   cast(ID, TREASURER, OFFICER, "parity-c-nameless"),
 );
 
-const call = (
+export const call = (
   path: string,
   as: Who,
   name: string,

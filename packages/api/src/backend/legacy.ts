@@ -16,6 +16,7 @@
 import {
   getOption,
   hasOption,
+  toJson,
   type DescEnum,
   type DescField,
   type DescMessage,
@@ -32,8 +33,9 @@ import {
 
 const TIMESTAMP = "google.protobuf.Timestamp";
 
-// protobuf-es holds these as plain JSON already, which is what a jsonb column
-// or a free-form procedure field was.
+// What a jsonb column or a free-form procedure field was: plain JSON. A field of
+// one of these types is a message when it comes off the wire (a `ListValue` of
+// `Value`s, each with its `kind`), and its JSON mapping is the plain value.
 const JSON_VALUES = new Set([
   "google.protobuf.Struct",
   "google.protobuf.Value",
@@ -99,7 +101,9 @@ export function toLegacy(desc: DescMessage, msg: Fields): unknown {
   if (desc.typeName === TIMESTAMP) {
     return timestampDate(msg as Parameters<typeof timestampDate>[0]);
   }
-  if (JSON_VALUES.has(desc.typeName)) return msg;
+  if (JSON_VALUES.has(desc.typeName)) {
+    return "$typeName" in msg ? toJson(desc, msg as never) : msg;
+  }
   const out: Fields = {};
   for (const f of desc.fields) {
     if (f.oneof) throw new Error(`${f.parent.typeName}: oneof is not mapped`);
@@ -174,7 +178,14 @@ export function fromLegacy(desc: DescMessage, value: unknown): unknown {
   const init: Fields = {};
   for (const f of desc.fields) {
     const v = src[f.localName];
-    if (v === undefined || v === null) continue;
+    if (v === undefined) continue;
+    if (v === null) {
+      // A message cannot tell null from left out. Where a null means "clear",
+      // the request has a `clear_<field>` switch for it (`election.configure`).
+      const clear = desc.fields.find((c) => c.name === `clear_${f.name}`);
+      if (clear) init[clear.localName] = true;
+      continue;
+    }
     if (f.fieldKind === "list") {
       init[f.localName] = (v as unknown[]).map((x) => valueFromLegacy(f, x));
     } else if (f.fieldKind === "map") {

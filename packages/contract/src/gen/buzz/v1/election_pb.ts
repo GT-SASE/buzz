@@ -5,16 +5,18 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../buf/validate/validate_pb";
+import type { Notice } from "./notice_pb";
+import { file_buzz_v1_notice } from "./notice_pb";
 import { file_buzz_v1_options } from "./options_pb";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ListValue, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file buzz/v1/election.proto.
  */
 export const file_buzz_v1_election: GenFile = /*@__PURE__*/
-  fileDesc("ChZidXp6L3YxL2VsZWN0aW9uLnByb3RvEgdidXp6LnYxIh8KHUVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXF1ZXN0IpgGCh5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2USDAoEeWVhchgBIAEoCRIRCgljaGVja19pbnMYAiABKAUSQwoJZWxlY3Rpb25zGAMgAygLMjAuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2UuRWxlY3Rpb24arAIKCEVsZWN0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEiUKBXBoYXNlGAMgASgOMhYuYnV6ei52MS5FbGVjdGlvblBoYXNlEiwKCG9wZW5zX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgljbG9zZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDW1pbl9jaGVja19pbnMYBiABKAUSEwoLcm9sbF9mcm96ZW4YByABKAgSEAoIZWxpZ2libGUYCCABKAgSQwoJcG9zaXRpb25zGAkgAygLMjAuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2UuUG9zaXRpb24atwEKCFBvc2l0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEkUKCmNhbmRpZGF0ZXMYAyADKAsyMS5idXp6LnYxLkVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXNwb25zZS5DYW5kaWRhdGUSOgoEbWluZRgEIAEoCzIsLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQ3VycmVudFJlc3BvbnNlLk1pbmUSDQoFdm90ZWQYBSABKAgaVgoJQ2FuZGlkYXRlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJc3RhdGVtZW50GAMgASgJEhIKBXZvdGVzGAQgASgFSACIAQFCCAoGX3ZvdGVzGk8KBE1pbmUSCgoCaWQYASABKAkSKAoGc3RhdHVzGAIgASgOMhguYnV6ei52MS5DYW5kaWRhdGVTdGF0dXMSEQoJc3RhdGVtZW50GAMgASgJIlEKHkVsZWN0aW9uU2VydmljZU5vbWluYXRlUmVxdWVzdBIcCgtwb3NpdGlvbl9pZBgBIAEoCUIHukgEcgIQARIRCglzdGF0ZW1lbnQYAiABKAkiVwofRWxlY3Rpb25TZXJ2aWNlTm9taW5hdGVSZXNwb25zZRIKCgJpZBgBIAEoCRIoCgZzdGF0dXMYAiABKA4yGC5idXp6LnYxLkNhbmRpZGF0ZVN0YXR1cyJJCihFbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXF1ZXN0Eh0KDGNhbmRpZGF0ZV9pZBgBIAEoCUIHukgEcgIQASI3CilFbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXNwb25zZRIKCgJpZBgBIAEoCSJZChpFbGVjdGlvblNlcnZpY2VWb3RlUmVxdWVzdBIcCgtwb3NpdGlvbl9pZBgBIAEoCUIHukgEcgIQARIdCgxjYW5kaWRhdGVfaWQYAiABKAlCB7pIBHICEAEiSAobRWxlY3Rpb25TZXJ2aWNlVm90ZVJlc3BvbnNlEhMKC3Bvc2l0aW9uX2lkGAEgASgJEhQKDGNhbmRpZGF0ZV9pZBgCIAEoCSqoAQoNRWxlY3Rpb25QaGFzZRIeChpFTEVDVElPTl9QSEFTRV9VTlNQRUNJRklFRBAAEh0KGUVMRUNUSU9OX1BIQVNFX05PTUlOQVRJTkcQARIZChVFTEVDVElPTl9QSEFTRV9WT1RJTkcQAhIZChVFTEVDVElPTl9QSEFTRV9DTE9TRUQQAxIcChhFTEVDVElPTl9QSEFTRV9QVUJMSVNIRUQQBBoEmLUYASqVAQoPQ2FuZGlkYXRlU3RhdHVzEiAKHENBTkRJREFURV9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhDQU5ESURBVEVfU1RBVFVTX1BFTkRJTkcQARIdChlDQU5ESURBVEVfU1RBVFVTX0FQUFJPVkVEEAISHQoZQ0FORElEQVRFX1NUQVRVU19SRUpFQ1RFRBADGgSYtRgBMrUDCg9FbGVjdGlvblNlcnZpY2USYAoHQ3VycmVudBImLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQ3VycmVudFJlcXVlc3QaJy5idXp6LnYxLkVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXNwb25zZSIEiLUYARJjCghOb21pbmF0ZRInLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlTm9taW5hdGVSZXF1ZXN0GiguYnV6ei52MS5FbGVjdGlvblNlcnZpY2VOb21pbmF0ZVJlc3BvbnNlIgSItRgBEoEBChJXaXRoZHJhd05vbWluYXRpb24SMS5idXp6LnYxLkVsZWN0aW9uU2VydmljZVdpdGhkcmF3Tm9taW5hdGlvblJlcXVlc3QaMi5idXp6LnYxLkVsZWN0aW9uU2VydmljZVdpdGhkcmF3Tm9taW5hdGlvblJlc3BvbnNlIgSItRgBElcKBFZvdGUSIy5idXp6LnYxLkVsZWN0aW9uU2VydmljZVZvdGVSZXF1ZXN0GiQuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VWb3RlUmVzcG9uc2UiBIi1GAFCnAEKC2NvbS5idXp6LnYxQg1FbGVjdGlvblByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_buzz_v1_options, file_google_protobuf_timestamp]);
+  fileDesc("ChZidXp6L3YxL2VsZWN0aW9uLnByb3RvEgdidXp6LnYxIh8KHUVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXF1ZXN0IpgGCh5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2USDAoEeWVhchgBIAEoCRIRCgljaGVja19pbnMYAiABKAUSQwoJZWxlY3Rpb25zGAMgAygLMjAuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2UuRWxlY3Rpb24arAIKCEVsZWN0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEiUKBXBoYXNlGAMgASgOMhYuYnV6ei52MS5FbGVjdGlvblBoYXNlEiwKCG9wZW5zX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgljbG9zZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDW1pbl9jaGVja19pbnMYBiABKAUSEwoLcm9sbF9mcm96ZW4YByABKAgSEAoIZWxpZ2libGUYCCABKAgSQwoJcG9zaXRpb25zGAkgAygLMjAuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2UuUG9zaXRpb24atwEKCFBvc2l0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEkUKCmNhbmRpZGF0ZXMYAyADKAsyMS5idXp6LnYxLkVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXNwb25zZS5DYW5kaWRhdGUSOgoEbWluZRgEIAEoCzIsLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQ3VycmVudFJlc3BvbnNlLk1pbmUSDQoFdm90ZWQYBSABKAgaVgoJQ2FuZGlkYXRlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJc3RhdGVtZW50GAMgASgJEhIKBXZvdGVzGAQgASgFSACIAQFCCAoGX3ZvdGVzGk8KBE1pbmUSCgoCaWQYASABKAkSKAoGc3RhdHVzGAIgASgOMhguYnV6ei52MS5DYW5kaWRhdGVTdGF0dXMSEQoJc3RhdGVtZW50GAMgASgJIlEKHkVsZWN0aW9uU2VydmljZU5vbWluYXRlUmVxdWVzdBIcCgtwb3NpdGlvbl9pZBgBIAEoCUIHukgEcgIQARIRCglzdGF0ZW1lbnQYAiABKAkiVwofRWxlY3Rpb25TZXJ2aWNlTm9taW5hdGVSZXNwb25zZRIKCgJpZBgBIAEoCRIoCgZzdGF0dXMYAiABKA4yGC5idXp6LnYxLkNhbmRpZGF0ZVN0YXR1cyJJCihFbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXF1ZXN0Eh0KDGNhbmRpZGF0ZV9pZBgBIAEoCUIHukgEcgIQASI3CilFbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXNwb25zZRIKCgJpZBgBIAEoCSJZChpFbGVjdGlvblNlcnZpY2VWb3RlUmVxdWVzdBIcCgtwb3NpdGlvbl9pZBgBIAEoCUIHukgEcgIQARIdCgxjYW5kaWRhdGVfaWQYAiABKAlCB7pIBHICEAEiSAobRWxlY3Rpb25TZXJ2aWNlVm90ZVJlc3BvbnNlEhMKC3Bvc2l0aW9uX2lkGAEgASgJEhQKDGNhbmRpZGF0ZV9pZBgCIAEoCSIdChtFbGVjdGlvblNlcnZpY2VZZWFyc1JlcXVlc3QiOAocRWxlY3Rpb25TZXJ2aWNlWWVhcnNSZXNwb25zZRINCgV5ZWFycxgBIAMoCToJkrUYBXllYXJzIk4KGkVsZWN0aW9uU2VydmljZUxpc3RSZXF1ZXN0EicKBHllYXIYASABKAlCFLpIEXIPMg1eXGR7NH0tXGR7NH0kSACIAQFCBwoFX3llYXIilAYKG0VsZWN0aW9uU2VydmljZUxpc3RSZXNwb25zZRJACgllbGVjdGlvbnMYASADKAsyLS5idXp6LnYxLkVsZWN0aW9uU2VydmljZUxpc3RSZXNwb25zZS5FbGVjdGlvbhqIAwoIRWxlY3Rpb24SCgoCaWQYASABKAkSDAoEeWVhchgCIAEoCRINCgV0aXRsZRgDIAEoCRIlCgVwaGFzZRgEIAEoDjIWLmJ1enoudjEuRWxlY3Rpb25QaGFzZRIsCghvcGVuc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJY2xvc2VzX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1taW5fY2hlY2tfaW5zGAcgASgFEjIKDnJvbGxfZnJvemVuX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgVzdHVjaxgJIAEoCUgAiAEBEhYKCXJvbGxfc2l6ZRgKIAEoBUgBiAEBEkAKCXBvc2l0aW9ucxgLIAMoCzItLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlTGlzdFJlc3BvbnNlLlBvc2l0aW9uQggKBl9zdHVja0IMCgpfcm9sbF9zaXplGnkKCFBvc2l0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnZvdGVycxgDIAEoBRJCCgpjYW5kaWRhdGVzGAQgAygLMi4uYnV6ei52MS5FbGVjdGlvblNlcnZpY2VMaXN0UmVzcG9uc2UuQ2FuZGlkYXRlGp0BCglDYW5kaWRhdGUSCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEg0KBWVtYWlsGAMgASgJEhEKCXN0YXRlbWVudBgEIAEoCRIoCgZzdGF0dXMYBSABKA4yGC5idXp6LnYxLkNhbmRpZGF0ZVN0YXR1cxISCgV2b3RlcxgGIAEoBUgBiAEBQgcKBV9uYW1lQggKBl92b3RlczoNkrUYCWVsZWN0aW9ucyLWAQocRWxlY3Rpb25TZXJ2aWNlQ3JlYXRlUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIRCglwb3NpdGlvbnMYAiADKAkSLAoIb3BlbnNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWNsb3Nlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJQoNbWluX2NoZWNrX2lucxgFIAEoBUIJukgGGgQYMigBSACIAQFCEAoOX21pbl9jaGVja19pbnMixgMKHUVsZWN0aW9uU2VydmljZUNyZWF0ZVJlc3BvbnNlEgoKAmlkGAEgASgJEgwKBHllYXIYAiABKAkSDQoFdGl0bGUYAyABKAkSJQoFcGhhc2UYBCABKA4yFi5idXp6LnYxLkVsZWN0aW9uUGhhc2USLAoIb3BlbnNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWNsb3Nlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNbWluX2NoZWNrX2lucxgHIAEoBRIyCg5yb2xsX2Zyb3plbl9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoNY3JlYXRlZF9ieV9pZBgJIAEoCUgAiAEBEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh8KBm5vdGljZRgMIAEoCzIPLmJ1enoudjEuTm90aWNlQhAKDl9jcmVhdGVkX2J5X2lkIoYCCh9FbGVjdGlvblNlcnZpY2VDb25maWd1cmVSZXF1ZXN0EhwKC2VsZWN0aW9uX2lkGAEgASgJQge6SARyAhABEiwKCG9wZW5zX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jbGVhcl9vcGVuc19hdBgDIAEoCBItCgljbG9zZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD2NsZWFyX2Nsb3Nlc19hdBgFIAEoCBIlCg1taW5fY2hlY2tfaW5zGAYgASgFQgm6SAYaBBgyKAFIAIgBAUIQCg5fbWluX2NoZWNrX2lucyKiAQogRWxlY3Rpb25TZXJ2aWNlQ29uZmlndXJlUmVzcG9uc2USCgoCaWQYASABKAkSLAoIb3BlbnNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWNsb3Nlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNbWluX2NoZWNrX2lucxgEIAEoBSJQCiFFbGVjdGlvblNlcnZpY2VBZGRQb3NpdGlvblJlcXVlc3QSHAoLZWxlY3Rpb25faWQYASABKAlCB7pIBHICEAESDQoFdGl0bGUYAiABKAkiPwoiRWxlY3Rpb25TZXJ2aWNlQWRkUG9zaXRpb25SZXNwb25zZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCSJTCiRFbGVjdGlvblNlcnZpY2VSZW5hbWVQb3NpdGlvblJlcXVlc3QSHAoLcG9zaXRpb25faWQYASABKAlCB7pIBHICEAESDQoFdGl0bGUYAiABKAkiQgolRWxlY3Rpb25TZXJ2aWNlUmVuYW1lUG9zaXRpb25SZXNwb25zZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCSJECiRFbGVjdGlvblNlcnZpY2VSZW1vdmVQb3NpdGlvblJlcXVlc3QSHAoLcG9zaXRpb25faWQYASABKAlCB7pIBHICEAEiMwolRWxlY3Rpb25TZXJ2aWNlUmVtb3ZlUG9zaXRpb25SZXNwb25zZRIKCgJpZBgBIAEoCSJ/CihFbGVjdGlvblNlcnZpY2VTZXRDYW5kaWRhdGVTdGF0dXNSZXF1ZXN0Eh0KDGNhbmRpZGF0ZV9pZBgBIAEoCUIHukgEcgIQARI0CgZzdGF0dXMYAiABKA4yGC5idXp6LnYxLkNhbmRpZGF0ZVN0YXR1c0IKukgHggEEEAEgACJhCilFbGVjdGlvblNlcnZpY2VTZXRDYW5kaWRhdGVTdGF0dXNSZXNwb25zZRIKCgJpZBgBIAEoCRIoCgZzdGF0dXMYAiABKA4yGC5idXp6LnYxLkNhbmRpZGF0ZVN0YXR1cyJxCh5FbGVjdGlvblNlcnZpY2VTZXRQaGFzZVJlcXVlc3QSHAoLZWxlY3Rpb25faWQYASABKAlCB7pIBHICEAESMQoFcGhhc2UYAiABKA4yFi5idXp6LnYxLkVsZWN0aW9uUGhhc2VCCrpIB4IBBBABIAAidQofRWxlY3Rpb25TZXJ2aWNlU2V0UGhhc2VSZXNwb25zZRIKCgJpZBgBIAEoCRIlCgVwaGFzZRgCIAEoDjIWLmJ1enoudjEuRWxlY3Rpb25QaGFzZRIfCgZub3RpY2UYAyABKAsyDy5idXp6LnYxLk5vdGljZSJBCiFFbGVjdGlvblNlcnZpY2VFeHBvcnRUYWxseVJlcXVlc3QSHAoLZWxlY3Rpb25faWQYASABKAlCB7pIBHICEAEiawoiRWxlY3Rpb25TZXJ2aWNlRXhwb3J0VGFsbHlSZXNwb25zZRINCgV0aXRsZRgBIAEoCRIMCgR5ZWFyGAIgASgJEigKBHJvd3MYAyADKAsyGi5nb29nbGUucHJvdG9idWYuTGlzdFZhbHVlIjwKHEVsZWN0aW9uU2VydmljZURlbGV0ZVJlcXVlc3QSHAoLZWxlY3Rpb25faWQYASABKAlCB7pIBHICEAEiKwodRWxlY3Rpb25TZXJ2aWNlRGVsZXRlUmVzcG9uc2USCgoCaWQYASABKAkqqAEKDUVsZWN0aW9uUGhhc2USHgoaRUxFQ1RJT05fUEhBU0VfVU5TUEVDSUZJRUQQABIdChlFTEVDVElPTl9QSEFTRV9OT01JTkFUSU5HEAESGQoVRUxFQ1RJT05fUEhBU0VfVk9USU5HEAISGQoVRUxFQ1RJT05fUEhBU0VfQ0xPU0VEEAMSHAoYRUxFQ1RJT05fUEhBU0VfUFVCTElTSEVEEAQaBJi1GAEqlQEKD0NhbmRpZGF0ZVN0YXR1cxIgChxDQU5ESURBVEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHAoYQ0FORElEQVRFX1NUQVRVU19QRU5ESU5HEAESHQoZQ0FORElEQVRFX1NUQVRVU19BUFBST1ZFRBACEh0KGUNBTkRJREFURV9TVEFUVVNfUkVKRUNURUQQAxoEmLUYATLDDAoPRWxlY3Rpb25TZXJ2aWNlEmAKB0N1cnJlbnQSJi5idXp6LnYxLkVsZWN0aW9uU2VydmljZUN1cnJlbnRSZXF1ZXN0GicuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VDdXJyZW50UmVzcG9uc2UiBIi1GAESYwoITm9taW5hdGUSJy5idXp6LnYxLkVsZWN0aW9uU2VydmljZU5vbWluYXRlUmVxdWVzdBooLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlTm9taW5hdGVSZXNwb25zZSIEiLUYARKBAQoSV2l0aGRyYXdOb21pbmF0aW9uEjEuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXF1ZXN0GjIuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VXaXRoZHJhd05vbWluYXRpb25SZXNwb25zZSIEiLUYARJXCgRWb3RlEiMuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VWb3RlUmVxdWVzdBokLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlVm90ZVJlc3BvbnNlIgSItRgBEloKBVllYXJzEiQuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VZZWFyc1JlcXVlc3QaJS5idXp6LnYxLkVsZWN0aW9uU2VydmljZVllYXJzUmVzcG9uc2UiBIi1GAISVwoETGlzdBIjLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlTGlzdFJlcXVlc3QaJC5idXp6LnYxLkVsZWN0aW9uU2VydmljZUxpc3RSZXNwb25zZSIEiLUYAhJdCgZDcmVhdGUSJS5idXp6LnYxLkVsZWN0aW9uU2VydmljZUNyZWF0ZVJlcXVlc3QaJi5idXp6LnYxLkVsZWN0aW9uU2VydmljZUNyZWF0ZVJlc3BvbnNlIgSItRgCEmYKCUNvbmZpZ3VyZRIoLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQ29uZmlndXJlUmVxdWVzdBopLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQ29uZmlndXJlUmVzcG9uc2UiBIi1GAISbAoLQWRkUG9zaXRpb24SKi5idXp6LnYxLkVsZWN0aW9uU2VydmljZUFkZFBvc2l0aW9uUmVxdWVzdBorLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlQWRkUG9zaXRpb25SZXNwb25zZSIEiLUYAhJ1Cg5SZW5hbWVQb3NpdGlvbhItLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlUmVuYW1lUG9zaXRpb25SZXF1ZXN0Gi4uYnV6ei52MS5FbGVjdGlvblNlcnZpY2VSZW5hbWVQb3NpdGlvblJlc3BvbnNlIgSItRgCEnUKDlJlbW92ZVBvc2l0aW9uEi0uYnV6ei52MS5FbGVjdGlvblNlcnZpY2VSZW1vdmVQb3NpdGlvblJlcXVlc3QaLi5idXp6LnYxLkVsZWN0aW9uU2VydmljZVJlbW92ZVBvc2l0aW9uUmVzcG9uc2UiBIi1GAISgQEKElNldENhbmRpZGF0ZVN0YXR1cxIxLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlU2V0Q2FuZGlkYXRlU3RhdHVzUmVxdWVzdBoyLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlU2V0Q2FuZGlkYXRlU3RhdHVzUmVzcG9uc2UiBIi1GAISYwoIU2V0UGhhc2USJy5idXp6LnYxLkVsZWN0aW9uU2VydmljZVNldFBoYXNlUmVxdWVzdBooLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlU2V0UGhhc2VSZXNwb25zZSIEiLUYAhJsCgtFeHBvcnRUYWxseRIqLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlRXhwb3J0VGFsbHlSZXF1ZXN0GisuYnV6ei52MS5FbGVjdGlvblNlcnZpY2VFeHBvcnRUYWxseVJlc3BvbnNlIgSItRgCEl0KBkRlbGV0ZRIlLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlRGVsZXRlUmVxdWVzdBomLmJ1enoudjEuRWxlY3Rpb25TZXJ2aWNlRGVsZXRlUmVzcG9uc2UiBIi1GAJCnAEKC2NvbS5idXp6LnYxQg1FbGVjdGlvblByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_buzz_v1_notice, file_buzz_v1_options, file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message buzz.v1.ElectionServiceCurrentRequest
@@ -357,6 +359,729 @@ export const ElectionServiceVoteResponseSchema: GenMessage<ElectionServiceVoteRe
   messageDesc(file_buzz_v1_election, 7);
 
 /**
+ * @generated from message buzz.v1.ElectionServiceYearsRequest
+ */
+export type ElectionServiceYearsRequest = Message<"buzz.v1.ElectionServiceYearsRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceYearsRequest.
+ * Use `create(ElectionServiceYearsRequestSchema)` to create a new message.
+ */
+export const ElectionServiceYearsRequestSchema: GenMessage<ElectionServiceYearsRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 8);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceYearsResponse
+ */
+export type ElectionServiceYearsResponse = Message<"buzz.v1.ElectionServiceYearsResponse"> & {
+  /**
+   * Such as 2026-2027, newest first.
+   *
+   * @generated from field: repeated string years = 1;
+   */
+  years: string[];
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceYearsResponse.
+ * Use `create(ElectionServiceYearsResponseSchema)` to create a new message.
+ */
+export const ElectionServiceYearsResponseSchema: GenMessage<ElectionServiceYearsResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 9);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceListRequest
+ */
+export type ElectionServiceListRequest = Message<"buzz.v1.ElectionServiceListRequest"> & {
+  /**
+   * The school year. Omitted, it is this one.
+   *
+   * @generated from field: optional string year = 1;
+   */
+  year?: string | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceListRequest.
+ * Use `create(ElectionServiceListRequestSchema)` to create a new message.
+ */
+export const ElectionServiceListRequestSchema: GenMessage<ElectionServiceListRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 10);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceListResponse
+ */
+export type ElectionServiceListResponse = Message<"buzz.v1.ElectionServiceListResponse"> & {
+  /**
+   * Newest first.
+   *
+   * @generated from field: repeated buzz.v1.ElectionServiceListResponse.Election elections = 1;
+   */
+  elections: ElectionServiceListResponse_Election[];
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceListResponse.
+ * Use `create(ElectionServiceListResponseSchema)` to create a new message.
+ */
+export const ElectionServiceListResponseSchema: GenMessage<ElectionServiceListResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 11);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceListResponse.Election
+ */
+export type ElectionServiceListResponse_Election = Message<"buzz.v1.ElectionServiceListResponse.Election"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string year = 2;
+   */
+  year: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: buzz.v1.ElectionPhase phase = 4;
+   */
+  phase: ElectionPhase;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp opens_at = 5;
+   */
+  opensAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 6;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 min_check_ins = 7;
+   */
+  minCheckIns: number;
+
+  /**
+   * Set when voting opened and the voter list was frozen.
+   *
+   * @generated from field: google.protobuf.Timestamp roll_frozen_at = 8;
+   */
+  rollFrozenAt?: Timestamp | undefined;
+
+  /**
+   * Why a due election cannot open. Unset when nothing stops it.
+   *
+   * @generated from field: optional string stuck = 9;
+   */
+  stuck?: string | undefined;
+
+  /**
+   * How many members the frozen voter list holds. Unset before it is frozen.
+   *
+   * @generated from field: optional int32 roll_size = 10;
+   */
+  rollSize?: number | undefined;
+
+  /**
+   * In the order officers set.
+   *
+   * @generated from field: repeated buzz.v1.ElectionServiceListResponse.Position positions = 11;
+   */
+  positions: ElectionServiceListResponse_Position[];
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceListResponse.Election.
+ * Use `create(ElectionServiceListResponse_ElectionSchema)` to create a new message.
+ */
+export const ElectionServiceListResponse_ElectionSchema: GenMessage<ElectionServiceListResponse_Election> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 11, 0);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceListResponse.Position
+ */
+export type ElectionServiceListResponse_Position = Message<"buzz.v1.ElectionServiceListResponse.Position"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Ballots cast on the position.
+   *
+   * @generated from field: int32 voters = 3;
+   */
+  voters: number;
+
+  /**
+   * Every candidate in any status, by name.
+   *
+   * @generated from field: repeated buzz.v1.ElectionServiceListResponse.Candidate candidates = 4;
+   */
+  candidates: ElectionServiceListResponse_Candidate[];
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceListResponse.Position.
+ * Use `create(ElectionServiceListResponse_PositionSchema)` to create a new message.
+ */
+export const ElectionServiceListResponse_PositionSchema: GenMessage<ElectionServiceListResponse_Position> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 11, 1);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceListResponse.Candidate
+ */
+export type ElectionServiceListResponse_Candidate = Message<"buzz.v1.ElectionServiceListResponse.Candidate"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: string email = 3;
+   */
+  email: string;
+
+  /**
+   * @generated from field: string statement = 4;
+   */
+  statement: string;
+
+  /**
+   * @generated from field: buzz.v1.CandidateStatus status = 5;
+   */
+  status: CandidateStatus;
+
+  /**
+   * Unset until voting is closed.
+   *
+   * @generated from field: optional int32 votes = 6;
+   */
+  votes?: number | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceListResponse.Candidate.
+ * Use `create(ElectionServiceListResponse_CandidateSchema)` to create a new message.
+ */
+export const ElectionServiceListResponse_CandidateSchema: GenMessage<ElectionServiceListResponse_Candidate> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 11, 2);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceCreateRequest
+ */
+export type ElectionServiceCreateRequest = Message<"buzz.v1.ElectionServiceCreateRequest"> & {
+  /**
+   * One to 120 characters once trimmed, checked in the handler as the zod
+   * schema did.
+   *
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * One to 20 positions of one to 80 characters each once trimmed, in order.
+   *
+   * @generated from field: repeated string positions = 2;
+   */
+  positions: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp opens_at = 3;
+   */
+  opensAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 4;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * Omitted, one.
+   *
+   * @generated from field: optional int32 min_check_ins = 5;
+   */
+  minCheckIns?: number | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceCreateRequest.
+ * Use `create(ElectionServiceCreateRequestSchema)` to create a new message.
+ */
+export const ElectionServiceCreateRequestSchema: GenMessage<ElectionServiceCreateRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 12);
+
+/**
+ * The fields of buzz_election, flat, as the tRPC procedure returns the row.
+ *
+ * @generated from message buzz.v1.ElectionServiceCreateResponse
+ */
+export type ElectionServiceCreateResponse = Message<"buzz.v1.ElectionServiceCreateResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string year = 2;
+   */
+  year: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: buzz.v1.ElectionPhase phase = 4;
+   */
+  phase: ElectionPhase;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp opens_at = 5;
+   */
+  opensAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 6;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 min_check_ins = 7;
+   */
+  minCheckIns: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp roll_frozen_at = 8;
+   */
+  rollFrozenAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional string created_by_id = 9;
+   */
+  createdById?: string | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 10;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 11;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: buzz.v1.Notice notice = 12;
+   */
+  notice?: Notice | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceCreateResponse.
+ * Use `create(ElectionServiceCreateResponseSchema)` to create a new message.
+ */
+export const ElectionServiceCreateResponseSchema: GenMessage<ElectionServiceCreateResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 13);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceConfigureRequest
+ */
+export type ElectionServiceConfigureRequest = Message<"buzz.v1.ElectionServiceConfigureRequest"> & {
+  /**
+   * @generated from field: string election_id = 1;
+   */
+  electionId: string;
+
+  /**
+   * A field left out keeps what the election has. A time is cleared with its
+   * clear_ switch (the facade sends it for a null), and a switch with a time
+   * is refused.
+   *
+   * @generated from field: google.protobuf.Timestamp opens_at = 2;
+   */
+  opensAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool clear_opens_at = 3;
+   */
+  clearOpensAt: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 4;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool clear_closes_at = 5;
+   */
+  clearClosesAt: boolean;
+
+  /**
+   * @generated from field: optional int32 min_check_ins = 6;
+   */
+  minCheckIns?: number | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceConfigureRequest.
+ * Use `create(ElectionServiceConfigureRequestSchema)` to create a new message.
+ */
+export const ElectionServiceConfigureRequestSchema: GenMessage<ElectionServiceConfigureRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 14);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceConfigureResponse
+ */
+export type ElectionServiceConfigureResponse = Message<"buzz.v1.ElectionServiceConfigureResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp opens_at = 2;
+   */
+  opensAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 3;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 min_check_ins = 4;
+   */
+  minCheckIns: number;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceConfigureResponse.
+ * Use `create(ElectionServiceConfigureResponseSchema)` to create a new message.
+ */
+export const ElectionServiceConfigureResponseSchema: GenMessage<ElectionServiceConfigureResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 15);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceAddPositionRequest
+ */
+export type ElectionServiceAddPositionRequest = Message<"buzz.v1.ElectionServiceAddPositionRequest"> & {
+  /**
+   * @generated from field: string election_id = 1;
+   */
+  electionId: string;
+
+  /**
+   * One to 80 characters once trimmed, checked in the handler.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceAddPositionRequest.
+ * Use `create(ElectionServiceAddPositionRequestSchema)` to create a new message.
+ */
+export const ElectionServiceAddPositionRequestSchema: GenMessage<ElectionServiceAddPositionRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 16);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceAddPositionResponse
+ */
+export type ElectionServiceAddPositionResponse = Message<"buzz.v1.ElectionServiceAddPositionResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceAddPositionResponse.
+ * Use `create(ElectionServiceAddPositionResponseSchema)` to create a new message.
+ */
+export const ElectionServiceAddPositionResponseSchema: GenMessage<ElectionServiceAddPositionResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 17);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceRenamePositionRequest
+ */
+export type ElectionServiceRenamePositionRequest = Message<"buzz.v1.ElectionServiceRenamePositionRequest"> & {
+  /**
+   * @generated from field: string position_id = 1;
+   */
+  positionId: string;
+
+  /**
+   * One to 80 characters once trimmed, checked in the handler.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceRenamePositionRequest.
+ * Use `create(ElectionServiceRenamePositionRequestSchema)` to create a new message.
+ */
+export const ElectionServiceRenamePositionRequestSchema: GenMessage<ElectionServiceRenamePositionRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 18);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceRenamePositionResponse
+ */
+export type ElectionServiceRenamePositionResponse = Message<"buzz.v1.ElectionServiceRenamePositionResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The title as stored: trimmed.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceRenamePositionResponse.
+ * Use `create(ElectionServiceRenamePositionResponseSchema)` to create a new message.
+ */
+export const ElectionServiceRenamePositionResponseSchema: GenMessage<ElectionServiceRenamePositionResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 19);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceRemovePositionRequest
+ */
+export type ElectionServiceRemovePositionRequest = Message<"buzz.v1.ElectionServiceRemovePositionRequest"> & {
+  /**
+   * @generated from field: string position_id = 1;
+   */
+  positionId: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceRemovePositionRequest.
+ * Use `create(ElectionServiceRemovePositionRequestSchema)` to create a new message.
+ */
+export const ElectionServiceRemovePositionRequestSchema: GenMessage<ElectionServiceRemovePositionRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 20);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceRemovePositionResponse
+ */
+export type ElectionServiceRemovePositionResponse = Message<"buzz.v1.ElectionServiceRemovePositionResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceRemovePositionResponse.
+ * Use `create(ElectionServiceRemovePositionResponseSchema)` to create a new message.
+ */
+export const ElectionServiceRemovePositionResponseSchema: GenMessage<ElectionServiceRemovePositionResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 21);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceSetCandidateStatusRequest
+ */
+export type ElectionServiceSetCandidateStatusRequest = Message<"buzz.v1.ElectionServiceSetCandidateStatusRequest"> & {
+  /**
+   * @generated from field: string candidate_id = 1;
+   */
+  candidateId: string;
+
+  /**
+   * @generated from field: buzz.v1.CandidateStatus status = 2;
+   */
+  status: CandidateStatus;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceSetCandidateStatusRequest.
+ * Use `create(ElectionServiceSetCandidateStatusRequestSchema)` to create a new message.
+ */
+export const ElectionServiceSetCandidateStatusRequestSchema: GenMessage<ElectionServiceSetCandidateStatusRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 22);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceSetCandidateStatusResponse
+ */
+export type ElectionServiceSetCandidateStatusResponse = Message<"buzz.v1.ElectionServiceSetCandidateStatusResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: buzz.v1.CandidateStatus status = 2;
+   */
+  status: CandidateStatus;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceSetCandidateStatusResponse.
+ * Use `create(ElectionServiceSetCandidateStatusResponseSchema)` to create a new message.
+ */
+export const ElectionServiceSetCandidateStatusResponseSchema: GenMessage<ElectionServiceSetCandidateStatusResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 23);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceSetPhaseRequest
+ */
+export type ElectionServiceSetPhaseRequest = Message<"buzz.v1.ElectionServiceSetPhaseRequest"> & {
+  /**
+   * @generated from field: string election_id = 1;
+   */
+  electionId: string;
+
+  /**
+   * @generated from field: buzz.v1.ElectionPhase phase = 2;
+   */
+  phase: ElectionPhase;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceSetPhaseRequest.
+ * Use `create(ElectionServiceSetPhaseRequestSchema)` to create a new message.
+ */
+export const ElectionServiceSetPhaseRequestSchema: GenMessage<ElectionServiceSetPhaseRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 24);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceSetPhaseResponse
+ */
+export type ElectionServiceSetPhaseResponse = Message<"buzz.v1.ElectionServiceSetPhaseResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: buzz.v1.ElectionPhase phase = 2;
+   */
+  phase: ElectionPhase;
+
+  /**
+   * @generated from field: buzz.v1.Notice notice = 3;
+   */
+  notice?: Notice | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceSetPhaseResponse.
+ * Use `create(ElectionServiceSetPhaseResponseSchema)` to create a new message.
+ */
+export const ElectionServiceSetPhaseResponseSchema: GenMessage<ElectionServiceSetPhaseResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 25);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceExportTallyRequest
+ */
+export type ElectionServiceExportTallyRequest = Message<"buzz.v1.ElectionServiceExportTallyRequest"> & {
+  /**
+   * @generated from field: string election_id = 1;
+   */
+  electionId: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceExportTallyRequest.
+ * Use `create(ElectionServiceExportTallyRequestSchema)` to create a new message.
+ */
+export const ElectionServiceExportTallyRequestSchema: GenMessage<ElectionServiceExportTallyRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 26);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceExportTallyResponse
+ */
+export type ElectionServiceExportTallyResponse = Message<"buzz.v1.ElectionServiceExportTallyResponse"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string year = 2;
+   */
+  year: string;
+
+  /**
+   * A header row, then a row for each approved candidate and a turnout row for
+   * each position. Cells are text, and the vote counts are numbers.
+   *
+   * @generated from field: repeated google.protobuf.ListValue rows = 3;
+   */
+  rows: ListValue[];
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceExportTallyResponse.
+ * Use `create(ElectionServiceExportTallyResponseSchema)` to create a new message.
+ */
+export const ElectionServiceExportTallyResponseSchema: GenMessage<ElectionServiceExportTallyResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 27);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceDeleteRequest
+ */
+export type ElectionServiceDeleteRequest = Message<"buzz.v1.ElectionServiceDeleteRequest"> & {
+  /**
+   * @generated from field: string election_id = 1;
+   */
+  electionId: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceDeleteRequest.
+ * Use `create(ElectionServiceDeleteRequestSchema)` to create a new message.
+ */
+export const ElectionServiceDeleteRequestSchema: GenMessage<ElectionServiceDeleteRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 28);
+
+/**
+ * @generated from message buzz.v1.ElectionServiceDeleteResponse
+ */
+export type ElectionServiceDeleteResponse = Message<"buzz.v1.ElectionServiceDeleteResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.ElectionServiceDeleteResponse.
+ * Use `create(ElectionServiceDeleteResponseSchema)` to create a new message.
+ */
+export const ElectionServiceDeleteResponseSchema: GenMessage<ElectionServiceDeleteResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_election, 29);
+
+/**
  * ElectionPhase is lowercase on the tRPC procedures it replaces
  * ("nominating").
  *
@@ -430,8 +1155,10 @@ export const CandidateStatusSchema: GenEnum<CandidateStatus> = /*@__PURE__*/
   enumDesc(file_buzz_v1_election, 1);
 
 /**
- * ElectionService is the chapter's officer elections as a member sees them:
- * who is running, nominating yourself, and voting. Voting is a secret ballot.
+ * ElectionService is the chapter's officer elections. A member sees who is
+ * running, nominates themselves and votes; an officer creates and schedules an
+ * election, edits its positions and reviews its candidates, moves it through
+ * its phases, and exports the tally. Voting is a secret ballot.
  * Who voted is kept in buzz_election_voter and what was chosen in
  * buzz_election_ballot, which carries no voter, no time and nothing the two
  * rows share, and no call here returns the choice of a ballot to anyone but
@@ -486,6 +1213,131 @@ export const ElectionService: GenService<{
     methodKind: "unary";
     input: typeof ElectionServiceVoteRequestSchema;
     output: typeof ElectionServiceVoteResponseSchema;
+  },
+  /**
+   * Years is every school year that has an election, and this one, newest
+   * first.
+   *
+   * @generated from rpc buzz.v1.ElectionService.Years
+   */
+  years: {
+    methodKind: "unary";
+    input: typeof ElectionServiceYearsRequestSchema;
+    output: typeof ElectionServiceYearsResponseSchema;
+  },
+  /**
+   * List is one school year's elections as an officer sees them. Counts per
+   * candidate show only once voting is closed, so nobody running the election
+   * watches the race; turnout shows throughout. Like Current it starts the
+   * phase changes that are due.
+   *
+   * @generated from rpc buzz.v1.ElectionService.List
+   */
+  list: {
+    methodKind: "unary";
+    input: typeof ElectionServiceListRequestSchema;
+    output: typeof ElectionServiceListResponseSchema;
+  },
+  /**
+   * Create opens a new election for this school year, taking nominations. The
+   * members who may take part are told after it commits.
+   *
+   * @generated from rpc buzz.v1.ElectionService.Create
+   */
+  create: {
+    methodKind: "unary";
+    input: typeof ElectionServiceCreateRequestSchema;
+    output: typeof ElectionServiceCreateResponseSchema;
+  },
+  /**
+   * Configure changes the schedule and the eligibility rule. While nominating
+   * all three can change; once voting is open only the closing time can, since
+   * the voter list is frozen. Nothing after that.
+   *
+   * @generated from rpc buzz.v1.ElectionService.Configure
+   */
+  configure: {
+    methodKind: "unary";
+    input: typeof ElectionServiceConfigureRequestSchema;
+    output: typeof ElectionServiceConfigureResponseSchema;
+  },
+  /**
+   * AddPosition adds a position while the election is taking nominations.
+   *
+   * @generated from rpc buzz.v1.ElectionService.AddPosition
+   */
+  addPosition: {
+    methodKind: "unary";
+    input: typeof ElectionServiceAddPositionRequestSchema;
+    output: typeof ElectionServiceAddPositionResponseSchema;
+  },
+  /**
+   * RenamePosition renames a position while the election is taking
+   * nominations.
+   *
+   * @generated from rpc buzz.v1.ElectionService.RenamePosition
+   */
+  renamePosition: {
+    methodKind: "unary";
+    input: typeof ElectionServiceRenamePositionRequestSchema;
+    output: typeof ElectionServiceRenamePositionResponseSchema;
+  },
+  /**
+   * RemovePosition removes a position, and its candidates, while the election
+   * is taking nominations. An election keeps at least one.
+   *
+   * @generated from rpc buzz.v1.ElectionService.RemovePosition
+   */
+  removePosition: {
+    methodKind: "unary";
+    input: typeof ElectionServiceRemovePositionRequestSchema;
+    output: typeof ElectionServiceRemovePositionResponseSchema;
+  },
+  /**
+   * SetCandidateStatus approves, rejects or returns a candidate to pending.
+   * The ballot is fixed once voting opens, so review happens while nominating.
+   *
+   * @generated from rpc buzz.v1.ElectionService.SetCandidateStatus
+   */
+  setCandidateStatus: {
+    methodKind: "unary";
+    input: typeof ElectionServiceSetCandidateStatusRequestSchema;
+    output: typeof ElectionServiceSetCandidateStatusResponseSchema;
+  },
+  /**
+   * SetPhase moves the election one step forward, or voting back to
+   * nominating while nobody has voted. Opening voting freezes the voter list
+   * and closing it shuffles the ballots. The members who may take part are told
+   * after it commits.
+   *
+   * @generated from rpc buzz.v1.ElectionService.SetPhase
+   */
+  setPhase: {
+    methodKind: "unary";
+    input: typeof ElectionServiceSetPhaseRequestSchema;
+    output: typeof ElectionServiceSetPhaseResponseSchema;
+  },
+  /**
+   * ExportTally is the tally as spreadsheet rows, once voting is closed.
+   * Counts only: there is no voter anywhere in it. It writes an audit row
+   * before it hands the rows over.
+   *
+   * @generated from rpc buzz.v1.ElectionService.ExportTally
+   */
+  exportTally: {
+    methodKind: "unary";
+    input: typeof ElectionServiceExportTallyRequestSchema;
+    output: typeof ElectionServiceExportTallyResponseSchema;
+  },
+  /**
+   * Delete removes an election that is still taking nominations.
+   *
+   * @generated from rpc buzz.v1.ElectionService.Delete
+   */
+  delete: {
+    methodKind: "unary";
+    input: typeof ElectionServiceDeleteRequestSchema;
+    output: typeof ElectionServiceDeleteResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buzz_v1_election, 0);
