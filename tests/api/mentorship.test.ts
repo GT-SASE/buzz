@@ -73,7 +73,8 @@ beforeEach(() => {
 /**
  * A transaction whose reads answer in the order the router asks them, and
  * whose writes are only counted. `where()` serves both a bare `await` and a
- * following `.for()` or `.returning()`.
+ * following `.for()` or `.returning()`. The order is the lock order: the group,
+ * then the signups, then the seats.
  */
 function awardingDb(reads: unknown[][]) {
   const answers = [...reads];
@@ -83,6 +84,7 @@ function awardingDb(reads: unknown[][]) {
     const chain = {
       from: () => chain,
       where: () => chain,
+      orderBy: () => chain,
       for: () => next(),
       then: (
         onFulfilled?: (value: unknown[]) => unknown,
@@ -109,6 +111,16 @@ function awardingDb(reads: unknown[][]) {
     transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
   };
   return { db, sets };
+}
+
+/** `select().from().where().for("update")` answering rows. */
+function lockingSelect(rows: unknown[]) {
+  const chain = {
+    from: () => chain,
+    where: () => chain,
+    for: () => Promise.resolve(rows),
+  };
+  return chain;
 }
 
 describe("mentorship.list", () => {
@@ -189,12 +201,12 @@ describe("mentorship.awardGroupPoints writes", () => {
     const { db } = awardingDb([
       [{ year: "2026-2027", name: "Hive" }],
       [
-        { userId: "member-1", semester: "fall-2026", points: 0 },
-        { userId: "member-2", semester: "fall-2026", points: 4 },
-      ],
-      [
         { userId: "member-1", points: 0 },
         { userId: "member-2", points: 4 },
+      ],
+      [
+        { userId: "member-1", semester: "fall-2026", points: 0 },
+        { userId: "member-2", semester: "fall-2026", points: 4 },
       ],
     ]);
 
@@ -229,11 +241,11 @@ describe("mentorship.awardGroupPoints writes", () => {
   it("counts only the members whose yearly total moved when a seat has no signup for the year", async () => {
     const { db } = awardingDb([
       [{ year: "2026-2027", name: "Hive" }],
+      [{ userId: "member-1", points: 0 }],
       [
         { userId: "member-1", semester: "fall-2026", points: 0 },
         { userId: "member-2", semester: "fall-2026", points: 4 },
       ],
-      [{ userId: "member-1", points: 0 }],
     ]);
 
     await createCaller(adminCtx(db)).mentorship.awardGroupPoints({
@@ -266,10 +278,8 @@ describe("mentorship.expressInterest", () => {
   it("writes an interested mentee for a first-time signup", async () => {
     const inserted: unknown[] = [];
     const db = {
+      select: () => lockingSelect([]),
       query: {
-        mentorshipEnrollments: {
-          findFirst: () => Promise.resolve(undefined),
-        },
         kinMemberships: {
           findFirst: () => Promise.resolve(undefined),
         },
@@ -285,6 +295,10 @@ describe("mentorship.expressInterest", () => {
         }),
       }),
     };
+
+    Object.assign(db, {
+      transaction: (run: (tx: typeof db) => Promise<unknown>) => run(db),
+    });
 
     const result = await createCaller(memberCtx(db)).mentorship.expressInterest(
       {
@@ -305,14 +319,8 @@ describe("mentorship.expressInterest", () => {
 
   it("refuses to change role while in a group this semester", async () => {
     const db = {
+      select: () => lockingSelect([{ userId: "member-1" }]),
       query: {
-        mentorshipEnrollments: {
-          findFirst: () =>
-            Promise.resolve({
-              userId: "member-1",
-              status: "enrolled",
-            }),
-        },
         kinMemberships: {
           findFirst: () =>
             Promise.resolve({ userId: "member-1", groupId: "g1" }),
@@ -325,6 +333,9 @@ describe("mentorship.expressInterest", () => {
         throw new Error("must not update");
       },
     };
+    Object.assign(db, {
+      transaction: (run: (tx: typeof db) => Promise<unknown>) => run(db),
+    });
 
     const error = await rejection(
       createCaller(memberCtx(db)).mentorship.expressInterest({
