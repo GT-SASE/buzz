@@ -1,6 +1,7 @@
 import type { SQL } from "bun";
 
 import type { Case, TsCall, Who } from "./harness";
+import { CASES as mentorship } from "./mentorship";
 
 /**
  * The parity cases: one or more per procedure in `GO` or `SHADOW`
@@ -107,4 +108,5 @@ export const CASES: Case[] = [
   call("resume.remove", "deletes the member's resume", { seed: savedResume }),
   call("resume.remove", "a member with no resume is not found"),
   call("resume.remove", "no session cookie is refused", { as: "anonymous" }),
+  ...mentorship,
 ];
