@@ -14,7 +14,7 @@ import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
-import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
+import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
 
 /**
  * The Go service behind each tRPC router. A router's PR adds its line.
@@ -25,17 +25,6 @@ export const SERVICES: Record<string, DescService> = {
   auth: AuthService,
   notification: NotificationService,
   resume: ResumeService,
-};
-
-/**
- * A procedure whose result is one field of Go's response, because a message
- * cannot be null: `resume.mine` returned the row or null, and Go answers
- * `{resume}` with the field unset when there is none. A router's PR adds its
- * lines here.
- */
-const RESULT_FIELD: Record<string, string> = {
-  "resume.mine": "resume",
-  "resume.remove": "resume",
 };
 
 /** Where the service is and the secret that proves a call is ours. */
@@ -104,9 +93,7 @@ export async function callGo(
       fromLegacy(method.input, input),
       { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
     );
-    const legacy = toLegacy(method.output, response) as Record<string, unknown>;
-    const field = RESULT_FIELD[path];
-    return field ? legacy[field] : legacy;
+    return toLegacyResponse(method.output, response);
   } catch (cause) {
     throw toTRPCError(cause);
   }
