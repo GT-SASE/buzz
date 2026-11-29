@@ -61,6 +61,15 @@ function rethrowDuplicateName(error: unknown): never {
   throw error;
 }
 
+/**
+ * Lock order, in every procedure here that takes more than one of them: the
+ * group, then the member's signup, then their seat. A call that holds a later
+ * row and waits for an earlier one can deadlock with one that does the reverse
+ * (an award held the signup and wanted the seat while leaveGroup held the seat
+ * and wanted the signup). The Go service keeps the same order, so both can run
+ * at once. A call that locks several signups takes them by member id.
+ */
+
 /** This school year's signup for one member. Points and role live here. */
 const signupOf = (userId: string) =>
   and(
@@ -115,36 +124,45 @@ export const mentorshipRouter = createTRPCRouter({
         MENTORSHIP_ENROLL_LIMIT,
       );
 
-      const seat = await ctx.db.query.kinMemberships.findFirst({
-        where: seatOf(ctx.session.user.id),
-      });
-      if (seat) inGroupThisSemester();
-
       const note = input.note ?? null;
 
-      // One statement, so a double click (two requests, neither seeing the
-      // other's row) converges on the same row instead of one hitting the
-      // (user, year) primary key. An enrolled member stays enrolled.
-      const [signup] = await ctx.db
-        .insert(mentorshipEnrollments)
-        .values({
-          userId: ctx.session.user.id,
-          year: schoolYear(new Date()),
-          role: input.role,
-          status: "interested",
-          note,
-        })
-        .onConflictDoUpdate({
-          target: [mentorshipEnrollments.userId, mentorshipEnrollments.year],
-          set: {
+      return ctx.db.transaction(async (tx) => {
+        // The signup is locked before the seat is read, so a join cannot seat
+        // the member between the check and the write.
+        await tx
+          .select({ userId: mentorshipEnrollments.userId })
+          .from(mentorshipEnrollments)
+          .where(signupOf(ctx.session.user.id))
+          .for("update");
+        const seat = await tx.query.kinMemberships.findFirst({
+          where: seatOf(ctx.session.user.id),
+        });
+        if (seat) inGroupThisSemester();
+
+        // One statement, so a double click (two requests, neither seeing the
+        // other's row) converges on the same row instead of one hitting the
+        // (user, year) primary key. An enrolled member stays enrolled.
+        const [signup] = await tx
+          .insert(mentorshipEnrollments)
+          .values({
+            userId: ctx.session.user.id,
+            year: schoolYear(new Date()),
             role: input.role,
-            status: sql`case when ${mentorshipEnrollments.status} = 'enrolled' then 'enrolled' else 'interested' end`,
+            status: "interested",
             note,
-            updatedAt: new Date(),
-          },
-        })
-        .returning();
-      return signup;
+          })
+          .onConflictDoUpdate({
+            target: [mentorshipEnrollments.userId, mentorshipEnrollments.year],
+            set: {
+              role: input.role,
+              status: sql`case when ${mentorshipEnrollments.status} = 'enrolled' then 'enrolled' else 'interested' end`,
+              note,
+              updatedAt: new Date(),
+            },
+          })
+          .returning();
+        return signup;
+      });
     }),
 
   withdraw: protectedProcedure.mutation(async ({ ctx }) => {
@@ -154,23 +172,27 @@ export const mentorshipRouter = createTRPCRouter({
       MENTORSHIP_ENROLL_LIMIT,
     );
 
-    const [existing, seat] = await Promise.all([
-      ctx.db.query.mentorshipEnrollments.findFirst({
-        where: signupOf(ctx.session.user.id),
-      }),
-      ctx.db.query.kinMemberships.findFirst({
+    return ctx.db.transaction(async (tx) => {
+      // The signup is locked before the seat is read, so a join cannot seat the
+      // member between the check and the write.
+      const [existing] = await tx
+        .select({ userId: mentorshipEnrollments.userId })
+        .from(mentorshipEnrollments)
+        .where(signupOf(ctx.session.user.id))
+        .for("update");
+      if (!existing) notFound("Signup");
+      const seat = await tx.query.kinMemberships.findFirst({
         where: seatOf(ctx.session.user.id),
-      }),
-    ]);
-    if (!existing) notFound("Signup");
-    if (seat) inGroupThisSemester();
+      });
+      if (seat) inGroupThisSemester();
 
-    const [updated] = await ctx.db
-      .update(mentorshipEnrollments)
-      .set({ status: "withdrawn", enrolledAt: null })
-      .where(signupOf(ctx.session.user.id))
-      .returning();
-    return updated;
+      const [updated] = await tx
+        .update(mentorshipEnrollments)
+        .set({ status: "withdrawn", enrolledAt: null })
+        .where(signupOf(ctx.session.user.id))
+        .returning();
+      return updated;
+    });
   }),
 
   /** Signups for the school year a semester falls in, with that semester's group. */
@@ -243,9 +265,7 @@ export const mentorshipRouter = createTRPCRouter({
       if (!existing) notFound("Signup");
 
       return ctx.db.transaction(async (tx) => {
-        if (input.status !== "enrolled") {
-          await tx.delete(kinMemberships).where(seatOf(input.userId));
-        }
+        // The signup, which the update locks, then the seat.
         const [updated] = await tx
           .update(mentorshipEnrollments)
           .set({
@@ -254,6 +274,9 @@ export const mentorshipRouter = createTRPCRouter({
           })
           .where(signupOf(input.userId))
           .returning();
+        if (input.status !== "enrolled") {
+          await tx.delete(kinMemberships).where(seatOf(input.userId));
+        }
         return updated;
       });
     }),
@@ -517,6 +540,13 @@ export const mentorshipRouter = createTRPCRouter({
     );
 
     return ctx.db.transaction(async (tx) => {
+      // The signup first, then the seat. A seat with no signup is left all the
+      // same.
+      await tx
+        .select({ userId: mentorshipEnrollments.userId })
+        .from(mentorshipEnrollments)
+        .where(signupOf(ctx.session.user.id))
+        .for("update");
       const removed = await tx
         .delete(kinMemberships)
         .where(seatOf(ctx.session.user.id))
@@ -635,11 +665,31 @@ export const mentorshipRouter = createTRPCRouter({
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.transaction(async (tx) => {
+        // The group is locked, so nobody joins or is placed in it meanwhile;
+        // the signups of its members are locked before their seats go.
         const [group] = await tx
           .select({ year: kinGroups.year })
           .from(kinGroups)
-          .where(eq(kinGroups.id, input.id));
+          .where(eq(kinGroups.id, input.id))
+          .for("update");
         if (!group) notFound("Kin group");
+        await tx
+          .select({ userId: mentorshipEnrollments.userId })
+          .from(mentorshipEnrollments)
+          .where(
+            and(
+              eq(mentorshipEnrollments.year, group.year),
+              inArray(
+                mentorshipEnrollments.userId,
+                tx
+                  .select({ userId: kinMemberships.userId })
+                  .from(kinMemberships)
+                  .where(eq(kinMemberships.groupId, input.id)),
+              ),
+            ),
+          )
+          .orderBy(asc(mentorshipEnrollments.userId))
+          .for("update");
 
         const seats = await tx
           .delete(kinMemberships)
@@ -711,6 +761,21 @@ export const mentorshipRouter = createTRPCRouter({
       }
 
       return ctx.db.transaction(async (tx) => {
+        // The group, then the signup, then the seat. The group lock is the one
+        // the seat's foreign key takes at the insert, taken first.
+        if (input.groupId) {
+          const [locked] = await tx
+            .select({ id: kinGroups.id })
+            .from(kinGroups)
+            .where(eq(kinGroups.id, input.groupId))
+            .for("key share");
+          if (!locked) notFound("Kin group");
+        }
+        await tx
+          .select({ userId: mentorshipEnrollments.userId })
+          .from(mentorshipEnrollments)
+          .where(signupOf(input.userId))
+          .for("update");
         const [seat] = await tx
           .delete(kinMemberships)
           .where(seatOf(input.userId))
@@ -752,27 +817,15 @@ export const mentorshipRouter = createTRPCRouter({
       );
 
       return ctx.db.transaction(async (tx) => {
+        // The group is locked, so nobody joins or is placed in it meanwhile;
+        // then the signups of the members seated now, by member id, then their
+        // seats.
         const [group] = await tx
           .select({ year: kinGroups.year, name: kinGroups.name })
           .from(kinGroups)
-          .where(eq(kinGroups.id, input.groupId));
-        if (!group) notFound("Kin group");
-
-        const seats = await tx
-          .select({
-            userId: kinMemberships.userId,
-            semester: kinMemberships.semester,
-            points: kinMemberships.points,
-          })
-          .from(kinMemberships)
-          .where(eq(kinMemberships.groupId, input.groupId))
+          .where(eq(kinGroups.id, input.groupId))
           .for("update");
-        if (seats.length === 0) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Nobody is in that group yet.",
-          });
-        }
+        if (!group) notFound("Kin group");
 
         const totals = await tx
           .select({
@@ -785,11 +838,35 @@ export const mentorshipRouter = createTRPCRouter({
               eq(mentorshipEnrollments.year, group.year),
               inArray(
                 mentorshipEnrollments.userId,
-                seats.map((seat) => seat.userId),
+                tx
+                  .select({ userId: kinMemberships.userId })
+                  .from(kinMemberships)
+                  .where(eq(kinMemberships.groupId, input.groupId)),
               ),
             ),
           )
+          .orderBy(asc(mentorshipEnrollments.userId))
           .for("update");
+
+        const seats = await tx
+          .select({
+            userId: kinMemberships.userId,
+            semester: kinMemberships.semester,
+            points: kinMemberships.points,
+          })
+          .from(kinMemberships)
+          .where(eq(kinMemberships.groupId, input.groupId))
+          .orderBy(asc(kinMemberships.userId))
+          .for("update");
+        if (seats.length === 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Nobody is in that group yet.",
+          });
+        }
+        // A member who left between the two reads is not paid.
+        const seated = new Set(seats.map((seat) => seat.userId));
+        const moved = totals.filter((total) => seated.has(total.userId));
 
         for (const seat of seats) {
           await tx
@@ -802,7 +879,7 @@ export const mentorshipRouter = createTRPCRouter({
               ),
             );
         }
-        for (const total of totals) {
+        for (const total of moved) {
           await tx
             .update(mentorshipEnrollments)
             .set({ points: total.points + input.points })
@@ -818,7 +895,7 @@ export const mentorshipRouter = createTRPCRouter({
         // to move, so it gets no row either.
         await recordPoints(
           tx,
-          totals.map((total) => ({
+          moved.map((total) => ({
             userId: total.userId,
             delta: input.points,
             reason: `KIN group points: ${group.name}`,
@@ -834,7 +911,7 @@ export const mentorshipRouter = createTRPCRouter({
           targetLabel: group.name,
           // The members whose yearly total moved, the same set the ledger got
           // rows for. A seat with no signup for the year is not one of them.
-          after: { points: input.points, members: totals.length },
+          after: { points: input.points, members: moved.length },
         });
         return { awarded: seats.length };
       });
