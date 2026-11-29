@@ -6,12 +6,14 @@ package event
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
@@ -460,8 +462,30 @@ func TestRemoveCheckInByTwoOfficersAtOnceTakesThePointsBackOnce(t *testing.T) {
 	}
 }
 
-// ports: event-router.test.ts "isUniqueViolation (through event.manualCheckIn)": a
-// failure that is not the duplicate (here a CHECK, SQLSTATE 23514) stays an internal
+// ports: event-router.test.ts "isUniqueViolation (through event.manualCheckIn)": the
+// driver's error is found however it is wrapped, and only 23505 is a duplicate.
+func TestUniqueViolationIsFoundHoweverTheDriverErrorIsWrapped(t *testing.T) {
+	duplicate := &pgconn.PgError{Code: "23505"}
+	for name, c := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"the driver's error":        {duplicate, true},
+		"wrapped once":              {fmt.Errorf("insert: %w", duplicate), true},
+		"wrapped twice":             {fmt.Errorf("tx: %w", fmt.Errorf("insert: %w", duplicate)), true},
+		"joined with another error": {errors.Join(errors.New("rollback failed"), duplicate), true},
+		"a foreign key violation":   {&pgconn.PgError{Code: "23503"}, false},
+		"a plain error":             {errors.New("connection terminated"), false},
+		"the code only as text":     {fmt.Errorf("code 23505: %w", errors.New("23505")), false},
+		"no error":                  {nil, false},
+	} {
+		if got := uniqueViolation(c.err); got != c.want {
+			t.Errorf("%s: uniqueViolation = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// A failure that is not the duplicate (here a CHECK, SQLSTATE 23514) stays an internal
 // error, where reporting it as "already checked in" would hide it from whoever
 // has to fix it.
 func TestAnErrorThatIsNotADuplicateIsNotReportedAsOne(t *testing.T) {
