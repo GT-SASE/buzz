@@ -24,6 +24,25 @@ import (
 // the platform never routes an outside request to an RPC.
 const Prefix = "/rpc"
 
+// ShadowHeader is "1" on a call the Next app sends only to compare Go's answer
+// with TypeScript's (shadow mode, packages/api/src/backend). SplitShadow gives
+// it to a second stack whose database pool is read only, so such a call cannot
+// write. Sending the header can only make a call more restricted, and both
+// stacks check the internal secret first.
+const ShadowHeader = "x-buzz-shadow"
+
+// SplitShadow serves a call that carries ShadowHeader from shadow and every
+// other from live.
+func SplitShadow(live, shadow http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(ShadowHeader) == "1" {
+			shadow.ServeHTTP(w, r)
+			return
+		}
+		live.ServeHTTP(w, r)
+	})
+}
+
 // maxReadBytes caps a request body. Vercel stops bodies at 4.5 MB first.
 const maxReadBytes = 5 << 20
 

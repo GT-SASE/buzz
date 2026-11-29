@@ -4,6 +4,7 @@ package db
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -69,7 +70,24 @@ func verifiedTLS(host string, c *tls.Config) (*tls.Config, error) {
 // or wrong database costs nothing until something uses it. The limits are
 // those of packages/db/src/client.ts.
 func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
-	cfg, err := pgxpool.ParseConfig(PoolerURL(rawURL))
+	return open(ctx, PoolerURL(rawURL), 5, nil)
+}
+
+// ConnectReadOnly opens the pool a shadow call uses (packages/api/src/backend).
+// Every connection starts with default_transaction_read_only on, so Postgres
+// itself refuses a write, whatever the handler does: it can only lift that by
+// naming READ WRITE. A pooler cannot carry the setting (PgBouncer in
+// transaction mode refuses the startup parameter, or shares the session), so
+// this takes the direct endpoint as written and refuses a -pooler host.
+func ConnectReadOnly(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
+	if u, err := url.Parse(rawURL); err == nil && strings.Contains(u.Hostname(), "-pooler") {
+		return nil, errors.New("db: the read-only pool needs the direct endpoint, not -pooler")
+	}
+	return open(ctx, rawURL, 2, map[string]string{"default_transaction_read_only": "on"})
+}
+
+func open(ctx context.Context, rawURL string, maxConns int32, runtime map[string]string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(rawURL)
 	if err != nil {
 		// pgx masks the password in this error.
 		return nil, fmt.Errorf("db: parse connection string: %w", err)
@@ -83,7 +101,10 @@ func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
 			return nil, err
 		}
 	}
-	cfg.MaxConns = 5
+	for name, value := range runtime {
+		conn.RuntimeParams[name] = value
+	}
+	cfg.MaxConns = maxConns
 	cfg.MaxConnIdleTime = 10 * time.Second
 	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
 	// Neon's -pooler endpoint is PgBouncer in transaction mode, which hands each

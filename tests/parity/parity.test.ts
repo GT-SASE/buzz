@@ -1,0 +1,169 @@
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import type { SQL } from "bun";
+
+// The harness reads Auth.js's session callback, and next-auth reaches for
+// `next/server`, which only resolves inside Next (as in tests/api/auth-session.test.ts).
+mock.module("../../packages/auth/src/index.ts", () => ({
+  auth: () => Promise.resolve(null),
+  handlers: {},
+  signIn: () => Promise.resolve(undefined),
+  signOut: () => Promise.resolve(undefined),
+}));
+mock.module("../../packages/auth/node_modules/next-auth/index.js", () => ({}));
+mock.module(
+  "../../packages/auth/node_modules/next-auth/providers/google.js",
+  () => ({ default: () => ({}) }),
+);
+
+const { normalize, startHarness } = await import("./harness");
+const { CASES } = await import("./cases");
+
+describe("normalize", () => {
+  const id = (n: number) =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+  it("numbers ids by where they appear, so the ids drawn do not matter", () => {
+    const run = (a: string, b: string) =>
+      normalize(
+        { event: a },
+        {
+          buzz_x: [
+            { id: a, ref: b },
+            { id: b, ref: null },
+          ],
+        },
+      );
+    expect(run(id(1), id(2))).toEqual(run(id(9), id(5)));
+    expect(run(id(1), id(2)).output).toEqual({ event: "<id1>" });
+  });
+
+  it("keeps a reference from one row to another a reference", () => {
+    const { tables } = normalize(null, {
+      buzz_x: [
+        { id: id(7), ref: id(3) },
+        { id: id(3), ref: null },
+      ],
+    });
+    const rows = (
+      tables as Record<string, { id: string; ref: string | null }[]>
+    ).buzz_x!;
+    const pointing = rows.find((row) => row.ref !== null)!;
+    expect(rows.some((row) => row.id === pointing.ref)).toBe(true);
+  });
+
+  it("blanks instants and keeps everything else", () => {
+    const { output } = normalize(
+      { at: new Date(0), iso: "2026-11-28T10:00:00.123+00:00", n: 3, s: "x" },
+      {},
+    );
+    expect(output).toEqual({ at: "<ts>", iso: "<ts>", n: 3, s: "x" });
+  });
+
+  it("tells a different row from the same row", () => {
+    const rows = (value: string) => normalize(null, { buzz_x: [{ value }] });
+    expect(rows("a")).not.toEqual(rows("b"));
+  });
+});
+
+const SLOW = 120_000;
+
+// Needs the Go toolchain and a disposable Postgres, so only the parity job (and
+// anyone who sets PARITY=1) runs it. Without TEST_DATABASE_URL it fails, not skips.
+describe.skipIf(!process.env.PARITY)("parity", () => {
+  let harness: Awaited<ReturnType<typeof startHarness>>;
+  beforeAll(async () => {
+    harness = await startHarness();
+  }, SLOW);
+  afterAll(() => harness.close());
+
+  it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s",
+    async (_name, c) => {
+      expect(await harness.run(c)).toEqual({
+        output: null,
+        rows: [],
+        writes: [],
+      });
+    },
+    SLOW,
+  );
+
+  it(
+    "reports a difference between the two answers",
+    async () => {
+      const wrong = {
+        ...CASES.find((c) => c.as === "officer")!,
+        ts: () =>
+          Promise.resolve({
+            id: "parity-officer",
+            email: "officer@parity.test",
+            name: "Parity Officer",
+            role: "MEMBER",
+          }),
+      };
+      expect(await harness.run(wrong)).toEqual({
+        output: { kind: "output", fields: ["role"] },
+        rows: [],
+        writes: [],
+      });
+    },
+    SLOW,
+  );
+
+  // A query that writes, as the plan's shadow rule forbids. Go has no writer to
+  // show it with, so TypeScript's side writes; a side writing is caught alike.
+  const writer = {
+    ...CASES[0]!,
+    ts: async ({ sql }: { sql: SQL }) => {
+      await sql`insert into public.buzz_parity_diff (path, kind, fields) values ('x.y', 'output', '{}')`;
+      return {
+        id: "parity-member",
+        email: "member@parity.test",
+        name: "Parity Member",
+        role: "MEMBER",
+      };
+    },
+  };
+
+  it(
+    "reports a read-only case whose query writes",
+    async () => {
+      expect(await harness.run({ ...writer, readOnly: true })).toEqual({
+        output: null,
+        rows: ["buzz_parity_diff[]"],
+        writes: ["ts:buzz_parity_diff[]"],
+      });
+    },
+    SLOW,
+  );
+
+  it(
+    "reports a row only one side wrote, and calls it a write only for a read-only case",
+    async () => {
+      expect(await harness.run({ ...writer, readOnly: false })).toEqual({
+        output: null,
+        rows: ["buzz_parity_diff[]"],
+        writes: [],
+      });
+    },
+    SLOW,
+  );
+
+  it(
+    "seeds both sides alike, and a seeded row is not a write",
+    async () => {
+      const seeded = {
+        ...CASES[0]!,
+        seed: async (sql: SQL) => {
+          await sql`insert into public.buzz_parity_diff (path, kind, fields) values ('seeded', 'error', '{code}')`;
+        },
+      };
+      expect(await harness.run(seeded)).toEqual({
+        output: null,
+        rows: [],
+        writes: [],
+      });
+    },
+    SLOW,
+  );
+});
