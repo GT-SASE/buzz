@@ -8,6 +8,8 @@ import { sql } from "drizzle-orm";
 
 import { createBackendClient } from "@buzz/contract";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
+import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
+import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
@@ -19,7 +21,22 @@ import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
  * `auth` is not a tRPC router: `auth.whoami` is the one method that has no
  * procedure, kept for the parity harness.
  */
-export const SERVICES: Record<string, DescService> = { auth: AuthService };
+export const SERVICES: Record<string, DescService> = {
+  auth: AuthService,
+  notification: NotificationService,
+  resume: ResumeService,
+};
+
+/**
+ * A procedure whose result is one field of Go's response, because a message
+ * cannot be null: `resume.mine` returned the row or null, and Go answers
+ * `{resume}` with the field unset when there is none. A router's PR adds its
+ * lines here.
+ */
+const RESULT_FIELD: Record<string, string> = {
+  "resume.mine": "resume",
+  "resume.remove": "resume",
+};
 
 /** Where the service is and the secret that proves a call is ours. */
 export type Target = { baseUrl: string; internalSecret: string };
@@ -87,7 +104,9 @@ export async function callGo(
       fromLegacy(method.input, input),
       { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
     );
-    return toLegacy(method.output, response);
+    const legacy = toLegacy(method.output, response) as Record<string, unknown>;
+    const field = RESULT_FIELD[path];
+    return field ? legacy[field] : legacy;
   } catch (cause) {
     throw toTRPCError(cause);
   }
