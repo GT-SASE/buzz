@@ -13,9 +13,8 @@ package series
 
 import (
 	"time"
-	// The binary must not depend on the host's zoneinfo: Windows and distroless
-	// images have none.
-	_ "time/tzdata"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
 
 // MaxOccurrences is the most occurrences one series may create.
@@ -39,22 +38,12 @@ func (c Cadence) days() int {
 
 const dayMS = int64(24 * time.Hour / time.Millisecond)
 
-// zone is the chapter's, "America/New_York". With tzdata embedded the load
-// cannot fail, so a failure is a build problem and stops the process at init.
-var zone = func() *time.Location {
-	loc, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		panic(err)
-	}
-	return loc
-}()
-
 // Local is a reading of the Atlanta clock, to the second.
 type Local struct{ Year, Month, Day, Hour, Minute, Second int }
 
 // ToLocal is what the Atlanta clock reads at t.
 func ToLocal(t time.Time) Local {
-	l := t.In(zone)
+	l := t.In(terms.Atlanta())
 	return Local{l.Year(), int(l.Month()), l.Day(), l.Hour(), l.Minute(), l.Second()}
 }
 

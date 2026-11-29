@@ -1,0 +1,167 @@
+package notify
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
+)
+
+// sendBatch is how many messages go out at once: Gmail throttles a burst of
+// parallel connections (SEND_BATCH).
+const sendBatch = 5
+
+// Recipient is a member a message goes to.
+type Recipient struct{ ID, Email string }
+
+func (n *Notifier) now() time.Time {
+	if n.Now != nil {
+		return n.Now()
+	}
+	return time.Now()
+}
+
+// sendInvite is sendCalendarInvite for a change the organizer made: the same
+// entry as the one sent before, with a later SEQUENCE, so the calendar replaces
+// it. It reports whether the message went out, and logs why when it did not.
+func (n *Notifier) sendInvite(ctx context.Context, method Method, e InviteEvent, to string, change Change) bool {
+	if n.Mail == nil {
+		return false
+	}
+	subject, text := changeCopy(change, e.Title)
+	err := n.Mail.SendInvite(ctx, to, subject, text, mail.Invite{
+		Method:  string(method),
+		Content: InviteICS(method, e, n.Mail.User, to, n.now()),
+	})
+	if err != nil {
+		n.log().ErrorContext(ctx, "Calendar invite failed", "err", err)
+		return false
+	}
+	return true
+}
+
+// inBatches runs send for each item, sendBatch at a time, and counts the ones
+// that did not go out.
+func inBatches[T any](items []T, send func(T) bool) (sent, failed int32) {
+	for i := 0; i < len(items); i += sendBatch {
+		var wg sync.WaitGroup
+		var lost atomic.Int32
+		for _, item := range items[i:min(i+sendBatch, len(items))] {
+			wg.Go(func() {
+				if !send(item) {
+					lost.Add(1)
+				}
+			})
+		}
+		wg.Wait()
+		failed += lost.Load()
+	}
+	return int32(len(items)) - failed, failed
+}
+
+// toMembers sends one message to each member who has not opted out of category,
+// in batches, and tells the officer how it went. A lookup that fails counts as
+// one failure so the officer is still told.
+func (n *Notifier) toMembers(ctx context.Context, q *buzz.Queries, category Category, load func(context.Context) ([]Recipient, error), send func(to string) bool) Notice {
+	recipients, err := load(ctx)
+	var optedOut map[string]bool
+	if err == nil {
+		optedOut, err = OptedOutOf(ctx, q, category)
+	}
+	if err != nil {
+		n.log().ErrorContext(ctx, "Could not notify members", "category", string(category), "err", err)
+		return Notice{Failed: 1, Channel: ChannelOff}
+	}
+	var wanted []Recipient
+	for _, r := range recipients {
+		if !optedOut[r.ID] {
+			wanted = append(wanted, r)
+		}
+	}
+	sent, failed := inBatches(wanted, func(r Recipient) bool { return send(r.Email) })
+	return Notice{Sent: sent, Failed: failed, Skipped: int32(len(recipients) - len(wanted)), Channel: ChannelOff}
+}
+
+// whenLayout is how the channel post writes a start: Intl's en-US with a short
+// weekday, month and time zone, in Atlanta, as Bun's ICU writes it (Node's, with
+// CLDR 42, puts U+202F before PM; event-golden.json holds what Bun wrote).
+const whenLayout = "Mon, Jan 2, 3:04 PM MST"
+
+// eventChannelPost is the Discord post about a change.
+func eventChannelPost(e InviteEvent, change Change) string {
+	when := e.StartsAt.In(terms.Atlanta()).Format(whenLayout)
+	where := ""
+	if e.Location != "" {
+		where = " at " + e.Location
+	}
+	link := siteURL + "/events/" + e.ID
+	switch change {
+	case Cancelled:
+		return "Cancelled: " + e.Title + " (" + when + ")."
+	case Restored:
+		return "Back on: " + e.Title + ", " + when + where + ".\n" + link
+	}
+	return "Changed: " + e.Title + " is now " + when + where + ".\n" + link
+}
+
+// EventChange tells everyone who RSVPed about a time or place change, a
+// cancellation or a restore. The email is the calendar invite itself (same
+// entry, later sequence), so the calendar updates and nobody gets two messages.
+// A member who switched event emails off keeps the old entry. The channel post
+// goes out whoever RSVPed, and only when post is set: an edit that moved many
+// occurrences posts once. Call it after the change has committed, never inside
+// its transaction.
+func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, e InviteEvent, change Change, recipients func(context.Context) ([]Recipient, error), post bool) Notice {
+	// The change has committed. A request that is cancelled now must not drop the
+	// message, so the send outlives the request.
+	ctx = context.WithoutCancel(ctx)
+	method := Request
+	if change == Cancelled {
+		method = Cancel
+	}
+	notice := n.toMembers(ctx, q, CategoryEvent, recipients, func(to string) bool {
+		return n.sendInvite(ctx, method, e, to, change)
+	})
+	if post {
+		notice.Channel = n.PostToChannel(ctx, eventChannelPost(e, change))
+	}
+	return notice
+}
+
+// WaitlistPromotion tells the members who just moved off a waitlist onto a seat.
+// It is transactional like a committee decision, so it ignores the event-email
+// opt-out: it answers something the member did (joining the waitlist), and they
+// hold a seat that goes to the next person if they never learn they have it. The
+// email is the calendar invite, the same entry an RSVP creates. No channel post:
+// it concerns one member, not the chapter.
+func (n *Notifier) WaitlistPromotion(ctx context.Context, e InviteEvent, promoted []Recipient) Notice {
+	if len(promoted) == 0 {
+		return NoNotice
+	}
+	ctx = context.WithoutCancel(ctx)
+	sent, failed := inBatches(promoted, func(r Recipient) bool {
+		return n.sendInvite(ctx, Request, e, r.Email, Promoted)
+	})
+	return Notice{Sent: sent, Failed: failed, Channel: ChannelOff}
+}
+
+// SumNotices is several notices as one, for an edit that touched a whole series.
+func SumNotices(notices []Notice) Notice {
+	sum := Notice{Channel: ChannelOff}
+	for _, n := range notices {
+		sum.Sent += n.Sent
+		sum.Failed += n.Failed
+		sum.Skipped += n.Skipped
+		switch {
+		case n.Channel == ChannelFailed:
+			sum.Channel = ChannelFailed
+		case n.Channel == ChannelPosted && sum.Channel != ChannelFailed:
+			sum.Channel = ChannelPosted
+		}
+	}
+	return sum
+}

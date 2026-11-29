@@ -6,6 +6,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -150,6 +152,61 @@ func TestMessageBytes(t *testing.T) {
 			}
 		}
 	})
+}
+
+// ports: packages/api/src/calendar-invite.ts sendCalendarInvite, which gives
+// nodemailer an icalEvent.
+func TestAnInviteIsAnAlternativeOfTheText(t *testing.T) {
+	now := time.Date(2026, 11, 28, 15, 4, 5, 0, time.UTC)
+	ics := "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nSUMMARY:GBM 4, =3D\r\nEND:VCALENDAR"
+	m := Message{
+		From:    mail.Address{Name: SenderName, Address: testUser},
+		To:      "ada@example.com",
+		Subject: "You're going: GBM 4",
+		Text:    "See you at GBM 4.",
+		Invite:  &Invite{Method: "REQUEST", Content: ics},
+	}
+	raw, _, err := m.bytes(now, "abc123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, err := mail.ReadMessage(strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mediaType, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil || mediaType != "multipart/alternative" || params["boundary"] != "abc123" {
+		t.Fatalf("Content-Type = %q (%v)", msg.Header.Get("Content-Type"), err)
+	}
+	r := multipart.NewReader(msg.Body, params["boundary"])
+	var got [][2]string
+	for {
+		p, err := r.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The reader decodes quoted-printable parts itself.
+		body, err := io.ReadAll(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, [2]string{p.Header.Get("Content-Type"), string(body)})
+	}
+	want := [][2]string{
+		{"text/plain; charset=utf-8", "See you at GBM 4."},
+		{"text/calendar; charset=utf-8; method=REQUEST", ics},
+	}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("parts = %q, want %q", got, want)
+	}
+
+	m.Invite = &Invite{Method: "REQUEST\r\nBcc: all@example.com", Content: ics}
+	if _, _, err := m.bytes(now, "abc123"); err == nil {
+		t.Error("an invite whose method would add a header was accepted")
+	}
 }
 
 // received is what the fake server was sent.
