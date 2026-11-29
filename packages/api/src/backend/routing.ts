@@ -23,6 +23,14 @@ export const SHADOW: readonly string[] = [
   "announcement.get",
   "headshot.mine",
   "headshot.seats",
+  "event.getById",
+  "event.home",
+  "event.listAll",
+  "event.myEvents",
+  "event.myRsvps",
+  "event.myStats",
+  "event.rsvpState",
+  "event.upcoming",
 ];
 
 /**
