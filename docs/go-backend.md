@@ -49,6 +49,8 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | --- | --- | --- |
 | `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
+| `AnnouncementService` | `internal/rpc/announcement` | `routers/announcement.ts` |
+| `HeadshotService` | `internal/rpc/headshot` | `routers/headshot.ts`, `board.ts`, and what `/api/portal/headshot` stores |
 
 What a port keeps and what it reuses:
 
@@ -58,6 +60,9 @@ What a port keeps and what it reuses:
 - **Missing tables.** `db.IsUndefinedTable` is `isUndefinedTable`: where the TypeScript answers a default while a migration has not run, so does the Go.
 - **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are `slice(0, n)` and `trim()`, for values that are stored.
 - **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
+
+- **Board photos.** `HeadshotService.Upload` and `RemoveMine` are the write halves of `POST` and `DELETE /api/portal/headshot`: Next still decodes, scales and re-encodes with sharp, drops the board's cache, and sends the WebP bytes. The route took its upload token before sharp, so Next calls `ReserveUpload` first, which checks the seat and then counts the member's hit under the route's key (`headshot-upload:<id>`, 6 a minute), answering `resource_exhausted` when it is over. `Upload` checks the seat again and the WebP header and size, but takes no token, so an upload costs one. The route must keep `sameOriginRejection` before any Go call, because these calls are the member's own and a cross-site request could otherwise spend their tokens or replace their photo. The route does not call them yet: it moves with the flip, and drops its own `takeToken` then so the key is not counted twice. The board's seats (`board.ts`) are the latest published election's winners, and `/board/photo/[id]` stays in Next, reading SQL.
+- **Banner links.** `AnnouncementService.Set` checks the link as `announcementHrefProblem` does: a site path or an `https` URL, and not `//host` or `/\host`, which a browser reads as a link to another site. Both backends refuse both, and `Set` writes its refusals with `rpc.Invalid`, so the facade makes the same `ZodError` of them as of zod's.
 
 Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
 

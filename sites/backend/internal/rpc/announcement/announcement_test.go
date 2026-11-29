@@ -100,6 +100,7 @@ func TestSetRefusesBeforeWriting(t *testing.T) {
 		"a javascript: address":       {"Hi", "Go", "javascript:alert(1)", []string{startTheLink}},
 		"a protocol-relative address": {"Hi", "Go", "//evil.example/x", []string{startTheLink}},
 		"a plain http address":        {"Hi", "Go", "http://example.com", []string{startTheLink}},
+		"a backslash after the slash": {"Hi", "Go", `/\evil.example`, []string{startTheLink}},
 		"an address with a space":     {"Hi", "Go", "/events now", []string{"The link cannot contain spaces."}},
 		"a malformed https address":   {"Hi", "Go", "https://", []string{"That link is not a valid URL."}},
 		// Beyond the cases of announcement-router.test.ts.
@@ -160,6 +161,7 @@ func TestHrefProblem(t *testing.T) {
 		"/a b":                 "The link cannot contain spaces.",
 		"/a\tb":                "The link cannot contain spaces.",
 		"//evil.example/x":     startTheLink,
+		`/\evil.example`:       startTheLink, // a browser reads it as //evil.example
 		"javascript:alert(1)":  startTheLink,
 		"http://example.com":   startTheLink,
 		"HTTPS://example.com":  startTheLink,

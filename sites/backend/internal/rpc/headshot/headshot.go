@@ -143,10 +143,10 @@ func (s *Service) seatHolder(ctx context.Context, userID string) error {
 	return nil
 }
 
-// Upload stores or replaces the caller's photo. The bytes are the WebP the Next
-// app made; the etag is a hash of them, the first 32 hex digits of SHA-256, and
-// versions the public URL.
-func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.HeadshotServiceUploadRequest]) (*connect.Response[buzzv1.HeadshotServiceUploadResponse], error) {
+// ReserveUpload counts one upload against the caller's limit and refuses a
+// member with no seat first, the order of the route. Next calls it before sharp
+// runs, so a file sharp refuses still counts, as it did.
+func (s *Service) ReserveUpload(ctx context.Context, _ *connect.Request[buzzv1.HeadshotServiceReserveUploadRequest]) (*connect.Response[buzzv1.HeadshotServiceReserveUploadResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
 		return nil, err
@@ -155,6 +155,21 @@ func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.Headsh
 		return nil, err
 	}
 	if err := s.limit.Assert(ctx, "headshot-upload:"+c.ID, ratelimit.HeadshotUpload); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&buzzv1.HeadshotServiceReserveUploadResponse{}), nil
+}
+
+// Upload stores or replaces the caller's photo. The bytes are the WebP the Next
+// app made; the etag is a hash of them, the first 32 hex digits of SHA-256, and
+// versions the public URL. It takes no token: ReserveUpload did, so an upload
+// costs one.
+func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.HeadshotServiceUploadRequest]) (*connect.Response[buzzv1.HeadshotServiceUploadResponse], error) {
+	c, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.seatHolder(ctx, c.ID); err != nil {
 		return nil, err
 	}
 	photo := req.Msg.Photo

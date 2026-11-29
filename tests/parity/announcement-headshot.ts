@@ -112,6 +112,10 @@ export const CASES: Case[] = [
     linkHref: "//evil.example/x",
   }),
   set("a plain http address", { ...BANNER, linkHref: "http://example.com" }),
+  set("a backslash after the slash", {
+    ...BANNER,
+    linkHref: "/\\evil.example",
+  }),
   set("an address with a space", { ...BANNER, linkHref: "/events now" }),
   set("a malformed https address", { ...BANNER, linkHref: "https://" }),
   set("every problem at once", {

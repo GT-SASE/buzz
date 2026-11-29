@@ -110,6 +110,14 @@ describe("HeadshotService", () => {
     expect(removed.userId).toBe("u1");
   });
 
+  it("reserves an upload with an empty request, before the bytes go", async () => {
+    const client = createBackendClient(HeadshotService, options);
+
+    await client.reserveUpload({});
+
+    expect(bodies["/rpc/buzz.v1.HeadshotService/ReserveUpload"]).toEqual({});
+  });
+
   it("sends the photo's bytes as base64 and reads the version", async () => {
     reply = { version: "c56630f0dbdc4969465d44ac9e13e577" };
     const client = createBackendClient(HeadshotService, options);

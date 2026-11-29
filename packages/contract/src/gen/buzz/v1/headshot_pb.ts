@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/headshot.proto.
  */
 export const file_buzz_v1_headshot: GenFile = /*@__PURE__*/
-  fileDesc("ChZidXp6L3YxL2hlYWRzaG90LnByb3RvEgdidXp6LnYxIhwKGkhlYWRzaG90U2VydmljZU1pbmVSZXF1ZXN0IkoKG0hlYWRzaG90U2VydmljZU1pbmVSZXNwb25zZRINCgVyb2xlcxgBIAMoCRISCgVwaG90bxgCIAEoCUgAiAEBQggKBl9waG90byIdChtIZWFkc2hvdFNlcnZpY2VTZWF0c1JlcXVlc3QirAEKHEhlYWRzaG90U2VydmljZVNlYXRzUmVzcG9uc2USOQoFc2VhdHMYASADKAsyKi5idXp6LnYxLkhlYWRzaG90U2VydmljZVNlYXRzUmVzcG9uc2UuU2VhdBpGCgRTZWF0Eg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhEKCWhhc19waG90bxgEIAEoCDoJkrUYBXNlYXRzIjgKHEhlYWRzaG90U2VydmljZVJlbW92ZVJlcXVlc3QSGAoHdXNlcl9pZBgBIAEoCUIHukgEcgIQASIwCh1IZWFkc2hvdFNlcnZpY2VSZW1vdmVSZXNwb25zZRIPCgd1c2VyX2lkGAEgASgJIjoKHEhlYWRzaG90U2VydmljZVVwbG9hZFJlcXVlc3QSGgoFcGhvdG8YASABKAxCC7pICHoGEAEYgMAMIjAKHUhlYWRzaG90U2VydmljZVVwbG9hZFJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkiIgogSGVhZHNob3RTZXJ2aWNlUmVtb3ZlTWluZVJlcXVlc3QiIwohSGVhZHNob3RTZXJ2aWNlUmVtb3ZlTWluZVJlc3BvbnNlMu8DCg9IZWFkc2hvdFNlcnZpY2USVwoETWluZRIjLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlTWluZVJlcXVlc3QaJC5idXp6LnYxLkhlYWRzaG90U2VydmljZU1pbmVSZXNwb25zZSIEiLUYARJaCgVTZWF0cxIkLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlU2VhdHNSZXF1ZXN0GiUuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VTZWF0c1Jlc3BvbnNlIgSItRgCEl0KBlJlbW92ZRIlLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlUmVtb3ZlUmVxdWVzdBomLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlUmVtb3ZlUmVzcG9uc2UiBIi1GAISXQoGVXBsb2FkEiUuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXF1ZXN0GiYuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXNwb25zZSIEiLUYARJpCgpSZW1vdmVNaW5lEikuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VSZW1vdmVNaW5lUmVxdWVzdBoqLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlUmVtb3ZlTWluZVJlc3BvbnNlIgSItRgBQpwBCgtjb20uYnV6ei52MUINSGVhZHNob3RQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_buzz_v1_options]);
+  fileDesc("ChZidXp6L3YxL2hlYWRzaG90LnByb3RvEgdidXp6LnYxIhwKGkhlYWRzaG90U2VydmljZU1pbmVSZXF1ZXN0IkoKG0hlYWRzaG90U2VydmljZU1pbmVSZXNwb25zZRINCgVyb2xlcxgBIAMoCRISCgVwaG90bxgCIAEoCUgAiAEBQggKBl9waG90byIdChtIZWFkc2hvdFNlcnZpY2VTZWF0c1JlcXVlc3QirAEKHEhlYWRzaG90U2VydmljZVNlYXRzUmVzcG9uc2USOQoFc2VhdHMYASADKAsyKi5idXp6LnYxLkhlYWRzaG90U2VydmljZVNlYXRzUmVzcG9uc2UuU2VhdBpGCgRTZWF0Eg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhEKCWhhc19waG90bxgEIAEoCDoJkrUYBXNlYXRzIjgKHEhlYWRzaG90U2VydmljZVJlbW92ZVJlcXVlc3QSGAoHdXNlcl9pZBgBIAEoCUIHukgEcgIQASIwCh1IZWFkc2hvdFNlcnZpY2VSZW1vdmVSZXNwb25zZRIPCgd1c2VyX2lkGAEgASgJIiUKI0hlYWRzaG90U2VydmljZVJlc2VydmVVcGxvYWRSZXF1ZXN0IiYKJEhlYWRzaG90U2VydmljZVJlc2VydmVVcGxvYWRSZXNwb25zZSI6ChxIZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXF1ZXN0EhoKBXBob3RvGAEgASgMQgu6SAh6BhABGIDADCIwCh1IZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJIiIKIEhlYWRzaG90U2VydmljZVJlbW92ZU1pbmVSZXF1ZXN0IiMKIUhlYWRzaG90U2VydmljZVJlbW92ZU1pbmVSZXNwb25zZTLjBAoPSGVhZHNob3RTZXJ2aWNlElcKBE1pbmUSIy5idXp6LnYxLkhlYWRzaG90U2VydmljZU1pbmVSZXF1ZXN0GiQuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VNaW5lUmVzcG9uc2UiBIi1GAESWgoFU2VhdHMSJC5idXp6LnYxLkhlYWRzaG90U2VydmljZVNlYXRzUmVxdWVzdBolLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlU2VhdHNSZXNwb25zZSIEiLUYAhJdCgZSZW1vdmUSJS5idXp6LnYxLkhlYWRzaG90U2VydmljZVJlbW92ZVJlcXVlc3QaJi5idXp6LnYxLkhlYWRzaG90U2VydmljZVJlbW92ZVJlc3BvbnNlIgSItRgCEnIKDVJlc2VydmVVcGxvYWQSLC5idXp6LnYxLkhlYWRzaG90U2VydmljZVJlc2VydmVVcGxvYWRSZXF1ZXN0Gi0uYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VSZXNlcnZlVXBsb2FkUmVzcG9uc2UiBIi1GAESXQoGVXBsb2FkEiUuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXF1ZXN0GiYuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VVcGxvYWRSZXNwb25zZSIEiLUYARJpCgpSZW1vdmVNaW5lEikuYnV6ei52MS5IZWFkc2hvdFNlcnZpY2VSZW1vdmVNaW5lUmVxdWVzdBoqLmJ1enoudjEuSGVhZHNob3RTZXJ2aWNlUmVtb3ZlTWluZVJlc3BvbnNlIgSItRgBQpwBCgtjb20uYnV6ei52MUINSGVhZHNob3RQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_buzz_v1_options]);
 
 /**
  * @generated from message buzz.v1.HeadshotServiceMineRequest
@@ -151,6 +151,32 @@ export const HeadshotServiceRemoveResponseSchema: GenMessage<HeadshotServiceRemo
   messageDesc(file_buzz_v1_headshot, 5);
 
 /**
+ * @generated from message buzz.v1.HeadshotServiceReserveUploadRequest
+ */
+export type HeadshotServiceReserveUploadRequest = Message<"buzz.v1.HeadshotServiceReserveUploadRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.HeadshotServiceReserveUploadRequest.
+ * Use `create(HeadshotServiceReserveUploadRequestSchema)` to create a new message.
+ */
+export const HeadshotServiceReserveUploadRequestSchema: GenMessage<HeadshotServiceReserveUploadRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_headshot, 6);
+
+/**
+ * @generated from message buzz.v1.HeadshotServiceReserveUploadResponse
+ */
+export type HeadshotServiceReserveUploadResponse = Message<"buzz.v1.HeadshotServiceReserveUploadResponse"> & {
+};
+
+/**
+ * Describes the message buzz.v1.HeadshotServiceReserveUploadResponse.
+ * Use `create(HeadshotServiceReserveUploadResponseSchema)` to create a new message.
+ */
+export const HeadshotServiceReserveUploadResponseSchema: GenMessage<HeadshotServiceReserveUploadResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_headshot, 7);
+
+/**
  * @generated from message buzz.v1.HeadshotServiceUploadRequest
  */
 export type HeadshotServiceUploadRequest = Message<"buzz.v1.HeadshotServiceUploadRequest"> & {
@@ -168,7 +194,7 @@ export type HeadshotServiceUploadRequest = Message<"buzz.v1.HeadshotServiceUploa
  * Use `create(HeadshotServiceUploadRequestSchema)` to create a new message.
  */
 export const HeadshotServiceUploadRequestSchema: GenMessage<HeadshotServiceUploadRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_headshot, 6);
+  messageDesc(file_buzz_v1_headshot, 8);
 
 /**
  * @generated from message buzz.v1.HeadshotServiceUploadResponse
@@ -187,7 +213,7 @@ export type HeadshotServiceUploadResponse = Message<"buzz.v1.HeadshotServiceUplo
  * Use `create(HeadshotServiceUploadResponseSchema)` to create a new message.
  */
 export const HeadshotServiceUploadResponseSchema: GenMessage<HeadshotServiceUploadResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_headshot, 7);
+  messageDesc(file_buzz_v1_headshot, 9);
 
 /**
  * @generated from message buzz.v1.HeadshotServiceRemoveMineRequest
@@ -200,7 +226,7 @@ export type HeadshotServiceRemoveMineRequest = Message<"buzz.v1.HeadshotServiceR
  * Use `create(HeadshotServiceRemoveMineRequestSchema)` to create a new message.
  */
 export const HeadshotServiceRemoveMineRequestSchema: GenMessage<HeadshotServiceRemoveMineRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_headshot, 8);
+  messageDesc(file_buzz_v1_headshot, 10);
 
 /**
  * @generated from message buzz.v1.HeadshotServiceRemoveMineResponse
@@ -213,7 +239,7 @@ export type HeadshotServiceRemoveMineResponse = Message<"buzz.v1.HeadshotService
  * Use `create(HeadshotServiceRemoveMineResponseSchema)` to create a new message.
  */
 export const HeadshotServiceRemoveMineResponseSchema: GenMessage<HeadshotServiceRemoveMineResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_headshot, 9);
+  messageDesc(file_buzz_v1_headshot, 11);
 
 /**
  * HeadshotService is the board photo of the public board page. A member
@@ -255,7 +281,21 @@ export const HeadshotService: GenService<{
     output: typeof HeadshotServiceRemoveResponseSchema;
   },
   /**
-   * Upload stores or replaces the caller's own photo.
+   * ReserveUpload counts one upload against the caller's limit (6 a minute) and
+   * does nothing else. The route took its token before sharp ran, so Next calls
+   * this first: a file sharp refuses still counts, as it did. It refuses a
+   * member with no seat before it counts anything.
+   *
+   * @generated from rpc buzz.v1.HeadshotService.ReserveUpload
+   */
+  reserveUpload: {
+    methodKind: "unary";
+    input: typeof HeadshotServiceReserveUploadRequestSchema;
+    output: typeof HeadshotServiceReserveUploadResponseSchema;
+  },
+  /**
+   * Upload stores or replaces the caller's own photo. It takes no token, so an
+   * upload that was reserved costs one.
    *
    * @generated from rpc buzz.v1.HeadshotService.Upload
    */

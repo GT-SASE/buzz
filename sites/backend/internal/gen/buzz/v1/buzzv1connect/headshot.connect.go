@@ -39,6 +39,9 @@ const (
 	HeadshotServiceSeatsProcedure = "/buzz.v1.HeadshotService/Seats"
 	// HeadshotServiceRemoveProcedure is the fully-qualified name of the HeadshotService's Remove RPC.
 	HeadshotServiceRemoveProcedure = "/buzz.v1.HeadshotService/Remove"
+	// HeadshotServiceReserveUploadProcedure is the fully-qualified name of the HeadshotService's
+	// ReserveUpload RPC.
+	HeadshotServiceReserveUploadProcedure = "/buzz.v1.HeadshotService/ReserveUpload"
 	// HeadshotServiceUploadProcedure is the fully-qualified name of the HeadshotService's Upload RPC.
 	HeadshotServiceUploadProcedure = "/buzz.v1.HeadshotService/Upload"
 	// HeadshotServiceRemoveMineProcedure is the fully-qualified name of the HeadshotService's
@@ -54,7 +57,13 @@ type HeadshotServiceClient interface {
 	Seats(context.Context, *connect.Request[v1.HeadshotServiceSeatsRequest]) (*connect.Response[v1.HeadshotServiceSeatsResponse], error)
 	// Remove takes a member's photo down. It is logged.
 	Remove(context.Context, *connect.Request[v1.HeadshotServiceRemoveRequest]) (*connect.Response[v1.HeadshotServiceRemoveResponse], error)
-	// Upload stores or replaces the caller's own photo.
+	// ReserveUpload counts one upload against the caller's limit (6 a minute) and
+	// does nothing else. The route took its token before sharp ran, so Next calls
+	// this first: a file sharp refuses still counts, as it did. It refuses a
+	// member with no seat before it counts anything.
+	ReserveUpload(context.Context, *connect.Request[v1.HeadshotServiceReserveUploadRequest]) (*connect.Response[v1.HeadshotServiceReserveUploadResponse], error)
+	// Upload stores or replaces the caller's own photo. It takes no token, so an
+	// upload that was reserved costs one.
 	Upload(context.Context, *connect.Request[v1.HeadshotServiceUploadRequest]) (*connect.Response[v1.HeadshotServiceUploadResponse], error)
 	// RemoveMine deletes the caller's own photo, if they hold a seat.
 	RemoveMine(context.Context, *connect.Request[v1.HeadshotServiceRemoveMineRequest]) (*connect.Response[v1.HeadshotServiceRemoveMineResponse], error)
@@ -89,6 +98,12 @@ func NewHeadshotServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(headshotServiceMethods.ByName("Remove")),
 			connect.WithClientOptions(opts...),
 		),
+		reserveUpload: connect.NewClient[v1.HeadshotServiceReserveUploadRequest, v1.HeadshotServiceReserveUploadResponse](
+			httpClient,
+			baseURL+HeadshotServiceReserveUploadProcedure,
+			connect.WithSchema(headshotServiceMethods.ByName("ReserveUpload")),
+			connect.WithClientOptions(opts...),
+		),
 		upload: connect.NewClient[v1.HeadshotServiceUploadRequest, v1.HeadshotServiceUploadResponse](
 			httpClient,
 			baseURL+HeadshotServiceUploadProcedure,
@@ -106,11 +121,12 @@ func NewHeadshotServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // headshotServiceClient implements HeadshotServiceClient.
 type headshotServiceClient struct {
-	mine       *connect.Client[v1.HeadshotServiceMineRequest, v1.HeadshotServiceMineResponse]
-	seats      *connect.Client[v1.HeadshotServiceSeatsRequest, v1.HeadshotServiceSeatsResponse]
-	remove     *connect.Client[v1.HeadshotServiceRemoveRequest, v1.HeadshotServiceRemoveResponse]
-	upload     *connect.Client[v1.HeadshotServiceUploadRequest, v1.HeadshotServiceUploadResponse]
-	removeMine *connect.Client[v1.HeadshotServiceRemoveMineRequest, v1.HeadshotServiceRemoveMineResponse]
+	mine          *connect.Client[v1.HeadshotServiceMineRequest, v1.HeadshotServiceMineResponse]
+	seats         *connect.Client[v1.HeadshotServiceSeatsRequest, v1.HeadshotServiceSeatsResponse]
+	remove        *connect.Client[v1.HeadshotServiceRemoveRequest, v1.HeadshotServiceRemoveResponse]
+	reserveUpload *connect.Client[v1.HeadshotServiceReserveUploadRequest, v1.HeadshotServiceReserveUploadResponse]
+	upload        *connect.Client[v1.HeadshotServiceUploadRequest, v1.HeadshotServiceUploadResponse]
+	removeMine    *connect.Client[v1.HeadshotServiceRemoveMineRequest, v1.HeadshotServiceRemoveMineResponse]
 }
 
 // Mine calls buzz.v1.HeadshotService.Mine.
@@ -126,6 +142,11 @@ func (c *headshotServiceClient) Seats(ctx context.Context, req *connect.Request[
 // Remove calls buzz.v1.HeadshotService.Remove.
 func (c *headshotServiceClient) Remove(ctx context.Context, req *connect.Request[v1.HeadshotServiceRemoveRequest]) (*connect.Response[v1.HeadshotServiceRemoveResponse], error) {
 	return c.remove.CallUnary(ctx, req)
+}
+
+// ReserveUpload calls buzz.v1.HeadshotService.ReserveUpload.
+func (c *headshotServiceClient) ReserveUpload(ctx context.Context, req *connect.Request[v1.HeadshotServiceReserveUploadRequest]) (*connect.Response[v1.HeadshotServiceReserveUploadResponse], error) {
+	return c.reserveUpload.CallUnary(ctx, req)
 }
 
 // Upload calls buzz.v1.HeadshotService.Upload.
@@ -146,7 +167,13 @@ type HeadshotServiceHandler interface {
 	Seats(context.Context, *connect.Request[v1.HeadshotServiceSeatsRequest]) (*connect.Response[v1.HeadshotServiceSeatsResponse], error)
 	// Remove takes a member's photo down. It is logged.
 	Remove(context.Context, *connect.Request[v1.HeadshotServiceRemoveRequest]) (*connect.Response[v1.HeadshotServiceRemoveResponse], error)
-	// Upload stores or replaces the caller's own photo.
+	// ReserveUpload counts one upload against the caller's limit (6 a minute) and
+	// does nothing else. The route took its token before sharp ran, so Next calls
+	// this first: a file sharp refuses still counts, as it did. It refuses a
+	// member with no seat before it counts anything.
+	ReserveUpload(context.Context, *connect.Request[v1.HeadshotServiceReserveUploadRequest]) (*connect.Response[v1.HeadshotServiceReserveUploadResponse], error)
+	// Upload stores or replaces the caller's own photo. It takes no token, so an
+	// upload that was reserved costs one.
 	Upload(context.Context, *connect.Request[v1.HeadshotServiceUploadRequest]) (*connect.Response[v1.HeadshotServiceUploadResponse], error)
 	// RemoveMine deletes the caller's own photo, if they hold a seat.
 	RemoveMine(context.Context, *connect.Request[v1.HeadshotServiceRemoveMineRequest]) (*connect.Response[v1.HeadshotServiceRemoveMineResponse], error)
@@ -177,6 +204,12 @@ func NewHeadshotServiceHandler(svc HeadshotServiceHandler, opts ...connect.Handl
 		connect.WithSchema(headshotServiceMethods.ByName("Remove")),
 		connect.WithHandlerOptions(opts...),
 	)
+	headshotServiceReserveUploadHandler := connect.NewUnaryHandler(
+		HeadshotServiceReserveUploadProcedure,
+		svc.ReserveUpload,
+		connect.WithSchema(headshotServiceMethods.ByName("ReserveUpload")),
+		connect.WithHandlerOptions(opts...),
+	)
 	headshotServiceUploadHandler := connect.NewUnaryHandler(
 		HeadshotServiceUploadProcedure,
 		svc.Upload,
@@ -197,6 +230,8 @@ func NewHeadshotServiceHandler(svc HeadshotServiceHandler, opts ...connect.Handl
 			headshotServiceSeatsHandler.ServeHTTP(w, r)
 		case HeadshotServiceRemoveProcedure:
 			headshotServiceRemoveHandler.ServeHTTP(w, r)
+		case HeadshotServiceReserveUploadProcedure:
+			headshotServiceReserveUploadHandler.ServeHTTP(w, r)
 		case HeadshotServiceUploadProcedure:
 			headshotServiceUploadHandler.ServeHTTP(w, r)
 		case HeadshotServiceRemoveMineProcedure:
@@ -220,6 +255,10 @@ func (UnimplementedHeadshotServiceHandler) Seats(context.Context, *connect.Reque
 
 func (UnimplementedHeadshotServiceHandler) Remove(context.Context, *connect.Request[v1.HeadshotServiceRemoveRequest]) (*connect.Response[v1.HeadshotServiceRemoveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.HeadshotService.Remove is not implemented"))
+}
+
+func (UnimplementedHeadshotServiceHandler) ReserveUpload(context.Context, *connect.Request[v1.HeadshotServiceReserveUploadRequest]) (*connect.Response[v1.HeadshotServiceReserveUploadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.HeadshotService.ReserveUpload is not implemented"))
 }
 
 func (UnimplementedHeadshotServiceHandler) Upload(context.Context, *connect.Request[v1.HeadshotServiceUploadRequest]) (*connect.Response[v1.HeadshotServiceUploadResponse], error) {

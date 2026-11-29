@@ -25,7 +25,16 @@ service HeadshotService {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
 
-  // Upload stores or replaces the caller's own photo.
+  // ReserveUpload counts one upload against the caller's limit (6 a minute) and
+  // does nothing else. The route took its token before sharp ran, so Next calls
+  // this first: a file sharp refuses still counts, as it did. It refuses a
+  // member with no seat before it counts anything.
+  rpc ReserveUpload(HeadshotServiceReserveUploadRequest) returns (HeadshotServiceReserveUploadResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Upload stores or replaces the caller's own photo. It takes no token, so an
+  // upload that was reserved costs one.
   rpc Upload(HeadshotServiceUploadRequest) returns (HeadshotServiceUploadResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
@@ -68,6 +77,10 @@ message HeadshotServiceRemoveRequest {
 message HeadshotServiceRemoveResponse {
   string user_id = 1;
 }
+
+message HeadshotServiceReserveUploadRequest {}
+
+message HeadshotServiceReserveUploadResponse {}
 
 message HeadshotServiceUploadRequest {
   // The stored image: a WebP of at most 200 KiB. The table checks the same

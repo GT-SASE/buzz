@@ -260,9 +260,24 @@ func TestUploadRefusesAnImageThatCannotBeStored(t *testing.T) {
 	}
 }
 
+func reserve(c buzzv1connect.HeadshotServiceClient) error {
+	_, err := c.ReserveUpload(context.Background(), connect.NewRequest(&buzzv1.HeadshotServiceReserveUploadRequest{}))
+	return err
+}
+
+func hits(t *testing.T, pool *pgxpool.Pool, userID string) (n int) {
+	t.Helper()
+	err := pool.QueryRow(t.Context(), `SELECT coalesce(sum(count), 0) FROM buzz_rate_limit WHERE key = $1`, "headshot-upload:"+userID).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 // Six uploads a minute per member, counted in buzz_rate_limit under the key the
-// TypeScript route uses. The refused one stores nothing.
-func TestUploadIsLimitedPerMemberPerMinute(t *testing.T) {
+// TypeScript route uses, by ReserveUpload: Next calls it before sharp, as the
+// route took its token before sharp. The refused one counts too.
+func TestReserveUploadLimitsAMemberToSixAMinute(t *testing.T) {
 	pool := seeded(t)
 	srv := serve(t, pool)
 	winner := as(srv, "winner", "MEMBER")
@@ -271,26 +286,60 @@ func TestUploadIsLimitedPerMemberPerMinute(t *testing.T) {
 	}
 
 	for i := range 6 {
-		if _, err := upload(winner, webp(string(rune('a'+i)))); err != nil {
-			t.Fatalf("upload %d: %v", i+1, err)
+		if err := reserve(winner); err != nil {
+			t.Fatalf("reserve %d: %v", i+1, err)
 		}
 	}
-	_, err := upload(winner, webp("seventh"))
-	rpctest.Refused(t, "the seventh", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
-	if rows := photo(t, pool, "winner"); len(rows) != 1 || rows[0].byteSize != 13 {
-		t.Errorf("stored %+v, want the sixth photo still there", rows)
-	}
-	var count int
-	if err := pool.QueryRow(t.Context(), `SELECT sum(count) FROM buzz_rate_limit WHERE key = 'headshot-upload:winner'`).Scan(&count); err != nil || count != 7 {
-		t.Errorf("counted %d hits (%v), want 7 under headshot-upload:winner", count, err)
+	rpctest.Refused(t, "the seventh", reserve(winner), connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	if got := hits(t, pool, "winner"); got != 7 {
+		t.Errorf("counted %d hits, want 7 under headshot-upload:winner", got)
 	}
 
 	// Another member's count is their own.
 	user(t, pool, "other", "MEMBER", "Other")
 	position(t, pool, "vice", "e1", "Vice", 2)
 	candidate(t, pool, "vice", "other", "approved", 1)
-	if _, err := upload(as(srv, "other", "MEMBER"), webp("x")); err != nil {
+	if err := reserve(as(srv, "other", "MEMBER")); err != nil {
 		t.Errorf("another member: %v, want it allowed", err)
+	}
+}
+
+// A member with no seat is refused before anything is counted, as the route
+// checked the seat before it took a token.
+func TestReserveUploadRefusesNonHoldersWithoutCounting(t *testing.T) {
+	pool := seeded(t)
+	srv := serve(t, pool)
+	for _, id := range []string{"bystander", "officer"} {
+		err := reserve(as(srv, id, "MEMBER"))
+		rpctest.Refused(t, id, err, connect.CodePermissionDenied, "Only members on the current board can add a board photo.")
+		if got := hits(t, pool, id); got != 0 {
+			t.Errorf("%s: %d hits counted, want none", id, got)
+		}
+	}
+}
+
+// Upload takes no token, so an upload that was reserved costs one, not two. The
+// limit is held by ReserveUpload alone: Upload on its own is never refused for it.
+func TestUploadCostsTheOneTokenReserveTook(t *testing.T) {
+	pool := seeded(t)
+	winner := as(serve(t, pool), "winner", "MEMBER")
+
+	if err := reserve(winner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upload(winner, webp("abc")); err != nil {
+		t.Fatal(err)
+	}
+	if got := hits(t, pool, "winner"); got != 1 {
+		t.Errorf("reserve and upload counted %d hits, want 1", got)
+	}
+	for i := range 8 {
+		if _, err := upload(winner, webp(string(rune('a'+i)))); err != nil {
+			t.Fatalf("upload %d: %v, want no limit of its own", i+1, err)
+		}
+	}
+	if got := hits(t, pool, "winner"); got != 1 {
+		t.Errorf("uploads counted %d hits, want still 1", got)
 	}
 }
 

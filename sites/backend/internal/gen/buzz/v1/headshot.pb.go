@@ -281,6 +281,78 @@ func (x *HeadshotServiceRemoveResponse) GetUserId() string {
 	return ""
 }
 
+type HeadshotServiceReserveUploadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HeadshotServiceReserveUploadRequest) Reset() {
+	*x = HeadshotServiceReserveUploadRequest{}
+	mi := &file_buzz_v1_headshot_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HeadshotServiceReserveUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HeadshotServiceReserveUploadRequest) ProtoMessage() {}
+
+func (x *HeadshotServiceReserveUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_headshot_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HeadshotServiceReserveUploadRequest.ProtoReflect.Descriptor instead.
+func (*HeadshotServiceReserveUploadRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{6}
+}
+
+type HeadshotServiceReserveUploadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HeadshotServiceReserveUploadResponse) Reset() {
+	*x = HeadshotServiceReserveUploadResponse{}
+	mi := &file_buzz_v1_headshot_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HeadshotServiceReserveUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HeadshotServiceReserveUploadResponse) ProtoMessage() {}
+
+func (x *HeadshotServiceReserveUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_headshot_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HeadshotServiceReserveUploadResponse.ProtoReflect.Descriptor instead.
+func (*HeadshotServiceReserveUploadResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{7}
+}
+
 type HeadshotServiceUploadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The stored image: a WebP of at most 200 KiB. The table checks the same
@@ -292,7 +364,7 @@ type HeadshotServiceUploadRequest struct {
 
 func (x *HeadshotServiceUploadRequest) Reset() {
 	*x = HeadshotServiceUploadRequest{}
-	mi := &file_buzz_v1_headshot_proto_msgTypes[6]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -304,7 +376,7 @@ func (x *HeadshotServiceUploadRequest) String() string {
 func (*HeadshotServiceUploadRequest) ProtoMessage() {}
 
 func (x *HeadshotServiceUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_headshot_proto_msgTypes[6]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -317,7 +389,7 @@ func (x *HeadshotServiceUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeadshotServiceUploadRequest.ProtoReflect.Descriptor instead.
 func (*HeadshotServiceUploadRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{6}
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *HeadshotServiceUploadRequest) GetPhoto() []byte {
@@ -337,7 +409,7 @@ type HeadshotServiceUploadResponse struct {
 
 func (x *HeadshotServiceUploadResponse) Reset() {
 	*x = HeadshotServiceUploadResponse{}
-	mi := &file_buzz_v1_headshot_proto_msgTypes[7]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +421,7 @@ func (x *HeadshotServiceUploadResponse) String() string {
 func (*HeadshotServiceUploadResponse) ProtoMessage() {}
 
 func (x *HeadshotServiceUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_headshot_proto_msgTypes[7]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -362,7 +434,7 @@ func (x *HeadshotServiceUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeadshotServiceUploadResponse.ProtoReflect.Descriptor instead.
 func (*HeadshotServiceUploadResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{7}
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *HeadshotServiceUploadResponse) GetVersion() string {
@@ -380,7 +452,7 @@ type HeadshotServiceRemoveMineRequest struct {
 
 func (x *HeadshotServiceRemoveMineRequest) Reset() {
 	*x = HeadshotServiceRemoveMineRequest{}
-	mi := &file_buzz_v1_headshot_proto_msgTypes[8]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +464,7 @@ func (x *HeadshotServiceRemoveMineRequest) String() string {
 func (*HeadshotServiceRemoveMineRequest) ProtoMessage() {}
 
 func (x *HeadshotServiceRemoveMineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_headshot_proto_msgTypes[8]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +477,7 @@ func (x *HeadshotServiceRemoveMineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeadshotServiceRemoveMineRequest.ProtoReflect.Descriptor instead.
 func (*HeadshotServiceRemoveMineRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{8}
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{10}
 }
 
 type HeadshotServiceRemoveMineResponse struct {
@@ -416,7 +488,7 @@ type HeadshotServiceRemoveMineResponse struct {
 
 func (x *HeadshotServiceRemoveMineResponse) Reset() {
 	*x = HeadshotServiceRemoveMineResponse{}
-	mi := &file_buzz_v1_headshot_proto_msgTypes[9]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +500,7 @@ func (x *HeadshotServiceRemoveMineResponse) String() string {
 func (*HeadshotServiceRemoveMineResponse) ProtoMessage() {}
 
 func (x *HeadshotServiceRemoveMineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_headshot_proto_msgTypes[9]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +513,7 @@ func (x *HeadshotServiceRemoveMineResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use HeadshotServiceRemoveMineResponse.ProtoReflect.Descriptor instead.
 func (*HeadshotServiceRemoveMineResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{9}
+	return file_buzz_v1_headshot_proto_rawDescGZIP(), []int{11}
 }
 
 type HeadshotServiceSeatsResponse_Seat struct {
@@ -456,7 +528,7 @@ type HeadshotServiceSeatsResponse_Seat struct {
 
 func (x *HeadshotServiceSeatsResponse_Seat) Reset() {
 	*x = HeadshotServiceSeatsResponse_Seat{}
-	mi := &file_buzz_v1_headshot_proto_msgTypes[10]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +540,7 @@ func (x *HeadshotServiceSeatsResponse_Seat) String() string {
 func (*HeadshotServiceSeatsResponse_Seat) ProtoMessage() {}
 
 func (x *HeadshotServiceSeatsResponse_Seat) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_headshot_proto_msgTypes[10]
+	mi := &file_buzz_v1_headshot_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,17 +605,20 @@ const file_buzz_v1_headshot_proto_rawDesc = "" +
 	"\x1cHeadshotServiceRemoveRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\"8\n" +
 	"\x1dHeadshotServiceRemoveResponse\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"A\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"%\n" +
+	"#HeadshotServiceReserveUploadRequest\"&\n" +
+	"$HeadshotServiceReserveUploadResponse\"A\n" +
 	"\x1cHeadshotServiceUploadRequest\x12!\n" +
 	"\x05photo\x18\x01 \x01(\fB\v\xbaH\bz\x06\x10\x01\x18\x80\xc0\fR\x05photo\"9\n" +
 	"\x1dHeadshotServiceUploadResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\"\"\n" +
 	" HeadshotServiceRemoveMineRequest\"#\n" +
-	"!HeadshotServiceRemoveMineResponse2\xef\x03\n" +
+	"!HeadshotServiceRemoveMineResponse2\xe3\x04\n" +
 	"\x0fHeadshotService\x12W\n" +
 	"\x04Mine\x12#.buzz.v1.HeadshotServiceMineRequest\x1a$.buzz.v1.HeadshotServiceMineResponse\"\x04\x88\xb5\x18\x01\x12Z\n" +
 	"\x05Seats\x12$.buzz.v1.HeadshotServiceSeatsRequest\x1a%.buzz.v1.HeadshotServiceSeatsResponse\"\x04\x88\xb5\x18\x02\x12]\n" +
-	"\x06Remove\x12%.buzz.v1.HeadshotServiceRemoveRequest\x1a&.buzz.v1.HeadshotServiceRemoveResponse\"\x04\x88\xb5\x18\x02\x12]\n" +
+	"\x06Remove\x12%.buzz.v1.HeadshotServiceRemoveRequest\x1a&.buzz.v1.HeadshotServiceRemoveResponse\"\x04\x88\xb5\x18\x02\x12r\n" +
+	"\rReserveUpload\x12,.buzz.v1.HeadshotServiceReserveUploadRequest\x1a-.buzz.v1.HeadshotServiceReserveUploadResponse\"\x04\x88\xb5\x18\x01\x12]\n" +
 	"\x06Upload\x12%.buzz.v1.HeadshotServiceUploadRequest\x1a&.buzz.v1.HeadshotServiceUploadResponse\"\x04\x88\xb5\x18\x01\x12i\n" +
 	"\n" +
 	"RemoveMine\x12).buzz.v1.HeadshotServiceRemoveMineRequest\x1a*.buzz.v1.HeadshotServiceRemoveMineResponse\"\x04\x88\xb5\x18\x01B\x9c\x01\n" +
@@ -561,34 +636,38 @@ func file_buzz_v1_headshot_proto_rawDescGZIP() []byte {
 	return file_buzz_v1_headshot_proto_rawDescData
 }
 
-var file_buzz_v1_headshot_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_buzz_v1_headshot_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_buzz_v1_headshot_proto_goTypes = []any{
-	(*HeadshotServiceMineRequest)(nil),        // 0: buzz.v1.HeadshotServiceMineRequest
-	(*HeadshotServiceMineResponse)(nil),       // 1: buzz.v1.HeadshotServiceMineResponse
-	(*HeadshotServiceSeatsRequest)(nil),       // 2: buzz.v1.HeadshotServiceSeatsRequest
-	(*HeadshotServiceSeatsResponse)(nil),      // 3: buzz.v1.HeadshotServiceSeatsResponse
-	(*HeadshotServiceRemoveRequest)(nil),      // 4: buzz.v1.HeadshotServiceRemoveRequest
-	(*HeadshotServiceRemoveResponse)(nil),     // 5: buzz.v1.HeadshotServiceRemoveResponse
-	(*HeadshotServiceUploadRequest)(nil),      // 6: buzz.v1.HeadshotServiceUploadRequest
-	(*HeadshotServiceUploadResponse)(nil),     // 7: buzz.v1.HeadshotServiceUploadResponse
-	(*HeadshotServiceRemoveMineRequest)(nil),  // 8: buzz.v1.HeadshotServiceRemoveMineRequest
-	(*HeadshotServiceRemoveMineResponse)(nil), // 9: buzz.v1.HeadshotServiceRemoveMineResponse
-	(*HeadshotServiceSeatsResponse_Seat)(nil), // 10: buzz.v1.HeadshotServiceSeatsResponse.Seat
+	(*HeadshotServiceMineRequest)(nil),           // 0: buzz.v1.HeadshotServiceMineRequest
+	(*HeadshotServiceMineResponse)(nil),          // 1: buzz.v1.HeadshotServiceMineResponse
+	(*HeadshotServiceSeatsRequest)(nil),          // 2: buzz.v1.HeadshotServiceSeatsRequest
+	(*HeadshotServiceSeatsResponse)(nil),         // 3: buzz.v1.HeadshotServiceSeatsResponse
+	(*HeadshotServiceRemoveRequest)(nil),         // 4: buzz.v1.HeadshotServiceRemoveRequest
+	(*HeadshotServiceRemoveResponse)(nil),        // 5: buzz.v1.HeadshotServiceRemoveResponse
+	(*HeadshotServiceReserveUploadRequest)(nil),  // 6: buzz.v1.HeadshotServiceReserveUploadRequest
+	(*HeadshotServiceReserveUploadResponse)(nil), // 7: buzz.v1.HeadshotServiceReserveUploadResponse
+	(*HeadshotServiceUploadRequest)(nil),         // 8: buzz.v1.HeadshotServiceUploadRequest
+	(*HeadshotServiceUploadResponse)(nil),        // 9: buzz.v1.HeadshotServiceUploadResponse
+	(*HeadshotServiceRemoveMineRequest)(nil),     // 10: buzz.v1.HeadshotServiceRemoveMineRequest
+	(*HeadshotServiceRemoveMineResponse)(nil),    // 11: buzz.v1.HeadshotServiceRemoveMineResponse
+	(*HeadshotServiceSeatsResponse_Seat)(nil),    // 12: buzz.v1.HeadshotServiceSeatsResponse.Seat
 }
 var file_buzz_v1_headshot_proto_depIdxs = []int32{
-	10, // 0: buzz.v1.HeadshotServiceSeatsResponse.seats:type_name -> buzz.v1.HeadshotServiceSeatsResponse.Seat
+	12, // 0: buzz.v1.HeadshotServiceSeatsResponse.seats:type_name -> buzz.v1.HeadshotServiceSeatsResponse.Seat
 	0,  // 1: buzz.v1.HeadshotService.Mine:input_type -> buzz.v1.HeadshotServiceMineRequest
 	2,  // 2: buzz.v1.HeadshotService.Seats:input_type -> buzz.v1.HeadshotServiceSeatsRequest
 	4,  // 3: buzz.v1.HeadshotService.Remove:input_type -> buzz.v1.HeadshotServiceRemoveRequest
-	6,  // 4: buzz.v1.HeadshotService.Upload:input_type -> buzz.v1.HeadshotServiceUploadRequest
-	8,  // 5: buzz.v1.HeadshotService.RemoveMine:input_type -> buzz.v1.HeadshotServiceRemoveMineRequest
-	1,  // 6: buzz.v1.HeadshotService.Mine:output_type -> buzz.v1.HeadshotServiceMineResponse
-	3,  // 7: buzz.v1.HeadshotService.Seats:output_type -> buzz.v1.HeadshotServiceSeatsResponse
-	5,  // 8: buzz.v1.HeadshotService.Remove:output_type -> buzz.v1.HeadshotServiceRemoveResponse
-	7,  // 9: buzz.v1.HeadshotService.Upload:output_type -> buzz.v1.HeadshotServiceUploadResponse
-	9,  // 10: buzz.v1.HeadshotService.RemoveMine:output_type -> buzz.v1.HeadshotServiceRemoveMineResponse
-	6,  // [6:11] is the sub-list for method output_type
-	1,  // [1:6] is the sub-list for method input_type
+	6,  // 4: buzz.v1.HeadshotService.ReserveUpload:input_type -> buzz.v1.HeadshotServiceReserveUploadRequest
+	8,  // 5: buzz.v1.HeadshotService.Upload:input_type -> buzz.v1.HeadshotServiceUploadRequest
+	10, // 6: buzz.v1.HeadshotService.RemoveMine:input_type -> buzz.v1.HeadshotServiceRemoveMineRequest
+	1,  // 7: buzz.v1.HeadshotService.Mine:output_type -> buzz.v1.HeadshotServiceMineResponse
+	3,  // 8: buzz.v1.HeadshotService.Seats:output_type -> buzz.v1.HeadshotServiceSeatsResponse
+	5,  // 9: buzz.v1.HeadshotService.Remove:output_type -> buzz.v1.HeadshotServiceRemoveResponse
+	7,  // 10: buzz.v1.HeadshotService.ReserveUpload:output_type -> buzz.v1.HeadshotServiceReserveUploadResponse
+	9,  // 11: buzz.v1.HeadshotService.Upload:output_type -> buzz.v1.HeadshotServiceUploadResponse
+	11, // 12: buzz.v1.HeadshotService.RemoveMine:output_type -> buzz.v1.HeadshotServiceRemoveMineResponse
+	7,  // [7:13] is the sub-list for method output_type
+	1,  // [1:7] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
 	1,  // [1:1] is the sub-list for extension extendee
 	0,  // [0:1] is the sub-list for field type_name
@@ -607,7 +686,7 @@ func file_buzz_v1_headshot_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_headshot_proto_rawDesc), len(file_buzz_v1_headshot_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -65,14 +65,15 @@ func units(s string) int {
 }
 
 // hrefProblem is announcementHrefProblem: a site path or an https URL, and
-// nothing else (`javascript:`, `//host`). It returns "" for an acceptable link.
+// nothing else (`javascript:`, `//host`, `/\host`: a browser reads a backslash
+// after the slash as a second slash). It returns "" for an acceptable link.
 func hrefProblem(href string) string {
 	switch {
 	case href == "":
 		return ""
 	case hasSpace(href):
 		return "The link cannot contain spaces."
-	case strings.HasPrefix(href, "/") && !strings.HasPrefix(href, "//"):
+	case strings.HasPrefix(href, "/") && !strings.HasPrefix(href, "//") && !strings.HasPrefix(href, `/\`):
 		return ""
 	case !strings.HasPrefix(href, "https://"):
 		return "Start the link with / for a page on this site or https:// for another site."
