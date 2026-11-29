@@ -138,6 +138,30 @@ func TestSetArchivedStampsADateAndClearsItWithANull(t *testing.T) {
 	}
 }
 
+// The moment of the archive, and whether the event has started, are read when the
+// call has the row, after the wait for another officer's lock.
+func TestSetArchivedReadsTheClockAfterTheLockWait(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "wait", startsAt: clock.Add(10 * time.Minute)})
+	f.rsvp("wait", "ada", clock)
+	later := clock.Add(20 * time.Minute)
+
+	f.whileLocked("wait", later, func() {
+		if _, err := f.as("officer").SetArchived(t.Context(), req(&buzzv1.EventServiceSetArchivedRequest{Id: "wait", Archived: ptr(true)})); err != nil {
+			t.Error(err)
+		}
+	})
+	var at time.Time
+	f.scan(`SELECT "archivedAt" FROM buzz_event WHERE id = 'wait'`, nil, &at)
+	if !at.Equal(later) {
+		t.Errorf("archivedAt = %v, want %v, the moment the call had the row", at, later)
+	}
+	// By then the event had started, so nobody is told it is off.
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("sent %d messages for an event that had started", len(got))
+	}
+}
+
 func TestSetArchivedRepeatedChangesNothingAndTellsNobody(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "e", startsAt: clock.Add(48 * hour)})

@@ -221,8 +221,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	m := req.Msg
-	now := s.now()
-	f, problems := parseForm(now, m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
 	if len(problems) > 0 {
 		return nil, rpc.Invalid(problems...)
 	}
@@ -313,7 +312,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				mine = len(results)
 			}
 			if current.MaxCheckIns.Valid && (!row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32) {
-				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, now); err != nil {
+				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
 					return err
 				}
 			}
@@ -331,7 +330,9 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// and a typo fix there should not email the whole list. One Discord post per
 	// edit, however many occurrences it moved. After the commit. The calendar
 	// invite is the email, so a member is told once, and a failed send never
-	// undoes the edit.
+	// undoes the edit. Whether an event has started is read now, after the lock
+	// wait and the commit, as the TypeScript's Date.now() is.
+	now := s.now()
 	var notices []notify.Notice
 	for _, r := range results {
 		moved := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
@@ -463,7 +464,6 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		return nil, err
 	}
 	id, archive, scope := req.Msg.Id, req.Msg.GetArchived(), scopeOf(req.Msg.Scope)
-	now := s.now()
 
 	var shown buzz.BuzzEvent
 	var changes []buzz.BuzzEvent
@@ -479,14 +479,16 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		}
 		target := locked[i]
 
-		var archivedAt pgtype.Timestamptz
-		if archive {
-			archivedAt = pgtype.Timestamptz{Time: now, Valid: true}
-		}
 		for _, current := range locked {
 			// Already in the state asked for: nothing to write, nobody to tell.
 			if current.ArchivedAt.Valid == archive {
 				continue
+			}
+			// The moment of the archive is read after the lock wait, row by row, as
+			// the TypeScript's new Date() is.
+			var archivedAt pgtype.Timestamptz
+			if archive {
+				archivedAt = pgtype.Timestamptz{Time: s.now(), Valid: true}
 			}
 			row, err := q.EventSetArchivedAt(ctx, buzz.EventSetArchivedAtParams{ID: current.ID, ArchivedAt: archivedAt})
 			if err != nil {
@@ -516,6 +518,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		return nil, err
 	}
 
+	now := s.now()
 	change := notify.Restored
 	if archive {
 		change = notify.Cancelled

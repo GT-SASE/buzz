@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -186,6 +187,48 @@ func (f *fixture) refuse(table, cond string) {
 func (f *fixture) allow(table string) {
 	f.t.Helper()
 	f.exec(`ALTER TABLE ` + table + ` DROP CONSTRAINT test_refuses`)
+}
+
+// whileLocked runs call with the row of event id locked by a transaction of the
+// test's own, which it releases once call is waiting on the lock, and moves the
+// service's clock to later at that moment. So what call reads of the clock before
+// it takes the lock is not what it reads after: the TypeScript's `Date.now()` is
+// read after the wait, and so is this.
+func (f *fixture) whileLocked(id string, later time.Time, call func()) {
+	f.t.Helper()
+	ctx := f.t.Context()
+	tx, err := f.pool.Begin(ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM buzz_event WHERE id = $1 FOR UPDATE`, id); err != nil {
+		f.t.Fatal(err)
+	}
+	var ms atomic.Int64
+	ms.Store(f.svc.clock().UnixMilli())
+	f.svc.clock = func() time.Time { return time.UnixMilli(ms.Load()) }
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		call()
+	}()
+	// Wait for a backend to be waiting on a lock: the call, at the row.
+	for range 200 {
+		var waiting int
+		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`).Scan(&waiting); err != nil {
+			f.t.Fatal(err)
+		}
+		if waiting > 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	ms.Store(later.UnixMilli())
+	if err := tx.Commit(ctx); err != nil {
+		f.t.Fatal(err)
+	}
+	<-done
 }
 
 // storedKey is the key an event is stored with.
