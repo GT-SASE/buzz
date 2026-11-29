@@ -22,6 +22,10 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 		filepath.Join("db", "schema"),
 		filepath.Join("cmd", "buzzctl"),
 	}
+	// The tests of the handlers set up a guild and read back what a command wrote, as
+	// the superuser, which only the schema's own name can do. Their test files only:
+	// the handlers' own code still has no way round this package.
+	testsOnly := []string{filepath.Join("internal", "bot", "handlers")}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
@@ -33,6 +37,13 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 		for _, dir := range allowed {
 			if strings.HasPrefix(rel, dir+string(filepath.Separator)) {
 				return nil
+			}
+		}
+		if strings.HasSuffix(path, "_test.go") {
+			for _, dir := range testsOnly {
+				if strings.HasPrefix(rel, dir+string(filepath.Separator)) {
+					return nil
+				}
 			}
 		}
 		source, err := os.ReadFile(path) //nolint:gosec // G304: a Go file of this module, found by the walk.

@@ -75,6 +75,9 @@ func (s *Store) WithDeadline(deadline time.Duration) *Store {
 	return &Store{pool: s.pool, deadline: deadline}
 }
 
+// Deadline is the limit on each call, for a handler that shares it among several.
+func (s *Store) Deadline() time.Duration { return s.deadline }
+
 // Close closes the pool.
 func (s *Store) Close() { s.pool.Close() }
 
