@@ -5,10 +5,33 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - errorlint
     - gosec
     - noctx
     - sqlclosecheck
+  settings:
+    depguard:
+      rules:
+        # The bot's schema has one door. Only the bot's own packages and the wiring in
+        # cmd reach it, so no RPC handler can read or write discord_bot, and the
+        # concurrency suite that runs as bot_app covers every statement sent to it.
+        bot-schema:
+          files:
+            - "!**/internal/db/bot/**"
+            - "!**/internal/bot/**"
+            - "!**/cmd/**"
+          deny:
+            - pkg: github.com/GT-SASE/buzz/sites/backend/internal/db/bot
+              desc: only internal/bot and cmd may use the bot's database layer
+        # And the other way: the bot logs in as bot_app, which has no grant on buzz's tables.
+        buzz-schema:
+          files:
+            - "**/internal/db/bot/**"
+            - "**/internal/bot/**"
+          deny:
+            - pkg: github.com/GT-SASE/buzz/sites/backend/internal/db/buzz
+              desc: the bot has no access to buzz's tables
 
 formatters:
   enable:

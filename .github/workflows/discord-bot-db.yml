@@ -7,12 +7,22 @@ on:
     branches: [main]
     paths:
       - "sites/discord-bot/**"
+      - "sites/backend/internal/db/bot/**"
+      - "sites/backend/internal/testdb/**"
+      - "sites/backend/db/**"
+      - "sites/backend/go.mod"
+      - "sites/backend/go.sum"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
   push:
     branches: [main]
     paths:
       - "sites/discord-bot/**"
+      - "sites/backend/internal/db/bot/**"
+      - "sites/backend/internal/testdb/**"
+      - "sites/backend/db/**"
+      - "sites/backend/go.mod"
+      - "sites/backend/go.sum"
       - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
 
@@ -85,6 +95,19 @@ jobs:
           ALTER ROLE bot_app PASSWORD :'bot_password';
           SQL
       - run: bun run test:db:concurrency
+      # The Go port of the same races and rules, on the same server and as the same
+      # bot_app login. The suite makes its own databases from db/schema/bot.sql, owned
+      # by migration_owner, and gives bot_app BOT_APP_PASSWORD, as the step above did.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/tools/go.sum
+      - name: The Go suite as bot_app
+        working-directory: sites/backend
+        env:
+          # The superuser's password is the job's PGPASSWORD, which pgx reads.
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
+        run: go test -race -count=1 ./internal/db/bot/...
       - name: Show the server's log
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}"
