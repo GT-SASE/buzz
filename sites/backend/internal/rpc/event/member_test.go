@@ -306,6 +306,38 @@ func TestUpcomingKeepsAnEventExactlyADayOldAndDropsOneMillisecondOlder(t *testin
 	}
 }
 
+// The clock may read a fraction of a millisecond, which JavaScript's Date.now()
+// never does. The list's cutoff goes to the database as a bound, so it must be
+// the whole millisecond the door compares with: an event whose start is in the
+// cutoff's millisecond is listed and open, and one in the millisecond before is
+// neither, on every read that makes the cut.
+func TestTheListAndTheDoorAgreeOnTheMillisecondTheWindowEnds(t *testing.T) {
+	f := setup(t)
+	f.svc.clock = func() time.Time { return clock.Add(500 * time.Microsecond) }
+	f.event(spec{id: "edge", startsAt: clock.Add(-day + 200*time.Microsecond)})
+	f.event(spec{id: "before", startsAt: clock.Add(-day - 400*time.Microsecond)})
+
+	if list := upcoming(t, f.as("ada")); len(list) != 1 || list[0].Id != "edge" || !list[0].CheckInOpen {
+		t.Errorf("upcoming = %v, want edge, open", list)
+	}
+	if h := home(t, f.as("ada")); len(h.Upcoming) != 1 || h.Upcoming[0].Id != "edge" || !h.Upcoming[0].CheckInOpen {
+		t.Errorf("home upcoming = %v, want edge, open", h.Upcoming)
+	}
+	past := map[string]bool{}
+	for _, e := range listAll(t, f.as("officer"), nil, nil).Events {
+		past[e.Id] = e.IsPast
+	}
+	if past["edge"] || !past["before"] {
+		t.Errorf("listAll isPast = %v, want edge open and before past", past)
+	}
+	if d := getByID(t, f.as("officer"), "edge"); d.IsPast {
+		t.Error("getById calls edge past")
+	}
+	if d := getByID(t, f.as("officer"), "before"); !d.IsPast {
+		t.Error("getById calls before open")
+	}
+}
+
 func TestUpcomingMarksOnlyTheCallersOwnAttendanceAndRsvp(t *testing.T) {
 	f := upcomingDesk(t)
 	f.checkIn("today", "ada", 10, clock.Add(-30*time.Minute))

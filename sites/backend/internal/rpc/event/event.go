@@ -58,8 +58,8 @@ type Service struct {
 	// from. It is read on each call, as the TypeScript does, so a deployment
 	// without it refuses a check-in code and nothing else.
 	authSecret func() string
-	// now is the clock, which a test moves.
-	now func() time.Time
+	// clock is the time source, which a test moves. Read it through now.
+	clock func() time.Time
 }
 
 // New serves from pool. A nil pool is for tests of the Mux, which refuse a call
@@ -69,9 +69,16 @@ func New(pool *pgxpool.Pool) *Service {
 		q:          buzz.New(pool),
 		limit:      ratelimit.New(pool),
 		authSecret: func() string { return os.Getenv("AUTH_SECRET") },
-		now:        time.Now,
+		clock:      time.Now,
 	}
 }
+
+// now is Date.now(): the clock to the millisecond. Every cutoff taken from it,
+// whether compared here (checkInClosed) or sent to the database as a bound, is
+// then the instant the TypeScript has, so an event that starts on that
+// millisecond is on the same side of it in both. Read the time through this and
+// never through clock.
+func (s *Service) now() time.Time { return s.clock().Truncate(time.Millisecond) }
 
 // checkInNotYetOpen is the check-in door before its grace period starts. It
 // counts in whole milliseconds, as JavaScript's Date does, so a start with

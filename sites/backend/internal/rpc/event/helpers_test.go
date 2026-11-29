@@ -43,7 +43,7 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	svc := New(pool)
-	svc.now = func() time.Time { return clock }
+	svc.clock = func() time.Time { return clock }
 	svc.authSecret = func() string { return authSecret }
 	srv := rpctest.Start(t, func(o ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewEventServiceHandler(svc, o...)

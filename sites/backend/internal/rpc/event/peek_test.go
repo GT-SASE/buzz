@@ -101,7 +101,7 @@ func TestPeekAcceptsTheCodeOfTheWindowBeforeButNotTheOneBeforeThat(t *testing.T)
 		{"the next window", checkincode.WindowEnd(clock), true},
 		{"the one after that", checkincode.WindowEnd(clock).Add(win), false},
 	} {
-		f.svc.now = func() time.Time { return c.at }
+		f.svc.clock = func() time.Time { return c.at }
 		if got := mustPeek(t, ada, shown); (got != nil) != c.want {
 			t.Errorf("%s: peek = %v, want found %v", c.name, got, c.want)
 		}
