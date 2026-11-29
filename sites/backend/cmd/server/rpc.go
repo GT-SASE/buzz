@@ -9,6 +9,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/member"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 )
@@ -31,6 +32,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewMemberServiceHandler(member.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewNotificationServiceHandler(notification.New(pool), opts...)

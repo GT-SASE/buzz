@@ -1,4 +1,17 @@
 buzz.v1.AuthService/Whoami MEMBER
+buzz.v1.MemberService/ById OFFICER
+buzz.v1.MemberService/ExportRoster OFFICER
+buzz.v1.MemberService/GraduationYears OFFICER
+buzz.v1.MemberService/Leaderboard MEMBER
+buzz.v1.MemberService/LeaderboardPreference MEMBER
+buzz.v1.MemberService/List OFFICER
+buzz.v1.MemberService/Metrics OFFICER
+buzz.v1.MemberService/Profile MEMBER
+buzz.v1.MemberService/RevokeSessions OFFICER
+buzz.v1.MemberService/SetGraduationYear OFFICER
+buzz.v1.MemberService/SetLeaderboardPreference MEMBER
+buzz.v1.MemberService/SetProfile MEMBER
+buzz.v1.MemberService/SetRole SUPER_ADMIN
 buzz.v1.NotificationService/Mine MEMBER
 buzz.v1.NotificationService/Save MEMBER
 buzz.v1.ResumeService/Download MEMBER
