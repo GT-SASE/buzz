@@ -33,12 +33,15 @@ type Service struct {
 	pool  *pgxpool.Pool
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
+	// now is the clock the officer's calls read, which a test of the school year
+	// and semester moves.
+	now func() time.Time
 }
 
 // New serves from pool. A nil pool is for tests of the Mux, which refuse every
 // call before a handler runs.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool)}
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), now: time.Now}
 }
 
 // The refusals are built per call: a connect error allocates its headers on
