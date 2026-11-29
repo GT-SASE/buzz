@@ -163,7 +163,7 @@ describe.skipIf(!process.env.DATABASE_URL)("mentorship lock order", () => {
         ]);
         expect(await totalOf(bea)).toBe(2);
         // Paid if her seat was still there when the group was, never twice.
-        expect([0, 2]).toContain(await totalOf(ada));
+        expect([0, 2]).toContain((await totalOf(ada))!);
       }
     },
     SLOW,
