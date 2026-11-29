@@ -12,6 +12,7 @@
         "go.sum",
         "db/**",
         "internal/rpc/access.golden",
+        "internal/bot/**/testdata/**",
         "$TURBO_ROOT$/sites/web/src/app/**",
         "$TURBO_ROOT$/packages/api/src/page-slug.ts"
       ]
@@ -25,6 +26,7 @@
         "go.sum",
         "db/**",
         "internal/rpc/access.golden",
+        "internal/bot/**/testdata/**",
         "$TURBO_ROOT$/sites/web/src/app/**",
         "$TURBO_ROOT$/packages/api/src/page-slug.ts",
         "$TURBO_ROOT$/packages/api/src/rate-limit.ts",
