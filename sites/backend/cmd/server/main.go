@@ -127,6 +127,15 @@ func main() {
 		}
 	}
 
+	botStore, err := openBot(ctx)
+	if err != nil {
+		slog.Error("bot database pool failed", "err", err)
+		os.Exit(1)
+	}
+	if botStore != nil {
+		defer botStore.Close()
+	}
+
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "3001")
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -136,6 +145,10 @@ func main() {
 	mux := newMux(currentBuild(), checkDB)
 	if err := mountRPC(mux, live, shadow); err != nil {
 		slog.Error("rpc setup failed", "err", err)
+		os.Exit(1)
+	}
+	if err := mountBot(mux, botStore, secret); err != nil {
+		slog.Error("bot setup failed", "err", err)
 		os.Exit(1)
 	}
 	slog.Info("listening", "addr", ln.Addr().String())

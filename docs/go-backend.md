@@ -11,6 +11,7 @@ The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are conn
 | `GET /api/backend/version` | JSON `{"version", "commit"}` |
 | `GET /healthz` | `200 ok` |
 | `POST /rpc/<package>.<Service>/<Method>` | a Connect call, see below |
+| `POST /internal/discord/interactions`, `POST /internal/discord/deferred` | the Discord bot's two internal routes, which answer only the TypeScript front, see "The bot's endpoint" |
 | `GET /healthz/db` | `SELECT 1` on the pool, 2 s at most, and the answer is reused for 15 s whatever the callers do, so a flood cannot keep Neon awake or use up the pool. `200 ok`, or `503 unavailable` with the cause only in the log. `503` as well when `DATABASE_URL` is unset |
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
@@ -166,7 +167,7 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 
 ## The Discord bot library
 
-`internal/bot` is the request path of the Discord bot, ported from `sites/discord-bot/src`. It is library and tests only: nothing mounts it, so no request reaches it, and the TypeScript bot keeps answering Discord. The TypeScript tests are the spec. Each Go test file opens with a `// ports:` line naming the file it ports, and its cases keep the TypeScript titles.
+`internal/bot` is the request path of the Discord bot, ported from `sites/discord-bot/src`. The library packages below only serve a request through `internal/bot/endpoint`, which the TypeScript front reaches for the commands it lists (next section); with that list empty, no request reaches them and the TypeScript bot answers Discord alone. The TypeScript tests are the spec. Each Go test file opens with a `// ports:` line naming the file it ports, and its cases keep the TypeScript titles.
 
 | Package | Ports | What it holds |
 | --- | --- | --- |
@@ -174,6 +175,8 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 | `internal/bot/discord` | `verify.ts`, `interactions.ts`, `outbound.ts`, `channel-permissions.ts` | The Ed25519 check on the raw body (header shape, 5 minute skew, 64 KB limit), the strict parsers over decoded JSON, the wire constants from discord-api-types, and the builders of every body the bot sends, with the exact `allowed_mentions` and flags |
 | `internal/bot/discord/safetext` | `safe-text.ts` | The render boundary: `SafeText` and `PlainText` that only this package builds, escaping, truncation and chunking of untrusted text, mentions and timestamps |
 | `internal/bot/discord/client` | `client.ts` | The one REST client. Every send passes the managed channel check first, and a thread is judged by the parent Discord reports |
+| `internal/bot/handlers` | `src/handlers`: `router.ts`, `ping.ts`, `setup.ts`, `config.ts`, `mytasks.ts`, `club-roles.ts`, `render.ts`, `dependencies.ts` | The router and the four commands moved so far, see "The bot's endpoint" |
+| `internal/bot/endpoint` | `src/http/interactions.ts` | The two internal routes, see "The bot's endpoint" |
 | `internal/bot/testsupport` | `test/support` | Fixtures shared by the bot's tests: placeholder IDs, a signer standing in for Discord, the hostile text list |
 
 **One way out.** golangci-lint's `forbidigo` refuses `http.Client`, `http.Get`, `http.NewRequest` and the client methods `Do`, `Post` and `Head` anywhere under `internal/bot` except `internal/bot/discord/client` and test files. It replaces the TypeScript rule that bans `fetch` outside `client.ts`. The patterns are source text, so they read `http.`; `pkg: ^net/http$` keeps a header's `Get` out of it.
@@ -184,12 +187,37 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 
 **Known differences from the TypeScript.** `encoding/json` turns a lone surrogate escape into U+FFFD, which stays visible, where the TypeScript drops it; Discord does not send them. Numbers that must be whole (types, positions, flags) are refused when they are not, where JavaScript keeps 1.5. `cron-auth.ts` and its 11 cases in `env.test.ts` move with the cron endpoint.
 
+## The bot's endpoint
+
+The bot moves to Go a command at a time, as the tRPC routers do (D5, "Strangler"). Discord still calls the TypeScript endpoint, `/api/discord/interactions`, which checks the signature, the application and the allowed servers as before. `sites/discord-bot/src/http/go-routes.ts` lists the commands and custom_id prefixes that Go answers, and `GO_ROUTES` is empty, so nothing is forwarded and the endpoint answers exactly as it did (`src/http/interactions-unchanged.test.ts` pins that). Moving a command is listing its path and its panel's prefixes in one change; moving it back is removing them. Go must answer every prefix a command's reply can carry before the command is listed.
+
+| Route | Answer |
+| --- | --- |
+| `POST /internal/discord/interactions` | `{"reply": <the JSON for Discord>, "deferred": "<sealed text>"}`. `deferred` is there when the route has work after the acknowledgement |
+| `POST /internal/discord/deferred` | the sealed text as the body; `204` once the work is done |
+
+Both sit under `/internal`, outside every prefix the public rewrites send here (`/api/backend`, the cron paths and the Discord path), and answer only a caller that holds `BACKEND_INTERNAL_SECRET` (`x-buzz-internal`, checked before anything is routed or read, as for `/rpc`). P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/internal`.
+
+**Go checks again.** The front forwards the raw body and Discord's two signature headers. Go verifies the Ed25519 signature over those bytes, the five minute skew, the 64 KB limit, the application and the allowed servers itself, so a request that arrives with the secret but without a valid signature, or with an old one, is refused (`401`, `403`, `413`). Only `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS` are read, per request, and a missing one is a `500` that names the setting and never holds a value. Nothing of the request, its token or the sealed text is logged.
+
+**What the front does.** `askGo` waits at most 2.5 s (Discord allows 3). When Go cannot be reached, answers anything but `200` with a reply, or answers one that could post where others can see (`isDirectPayload`, the rule the endpoint already applies to its own replies), the member gets the fixed private "try again" reply. There is no retry and no fall back to TypeScript, because Go claims an interaction only in its deferred work, so nothing has run that a retry would repeat. A `deferred` text goes to `waitUntil(relayDeferred(...))`, which posts it to `/internal/discord/deferred` and keeps the invocation alive until Go is done. The front needs `PRIVATE_API_URL` and `BACKEND_INTERNAL_SECRET`, as the facade does.
+
+**Deferred work.** What the second request needs is the interaction, which holds the token that lets its holder reply as the bot. The first answer carries it sealed: AES-256-GCM under a key made from `BACKEND_INTERNAL_SECRET` (HMAC-SHA256 of a fixed label), over the exact signed request (signature, timestamp and body). The front passes the text back unread. The second request opens it, then runs every check of the first on what it holds, so a sealed text is good only while its signature is fresh, and it runs the route again on the longer deadline: the config read, the gate and, for a route that changes state, the claim of the interaction ID, so a replay of either request changes nothing twice. A route that is refused at that point edits the reply with the fixed refusal. Rotating the secret ends the sealed texts in flight, which live five minutes at most.
+
+**Time limits.** The read before the acknowledgement is bounded at 2.2 s (`bot.InteractionDeadline`), which leaves time for the fixed reply. The work after it runs on the 8 s store deadline per statement, and the whole request stops at 55 s (`endpoint.DeferredDeadline`), under the function's 60.
+
+**The router** ports `src/handlers/router.ts` and keeps its guarantees: a route is found by exact match in a map, so `constructor` and `__proto__` find nothing; every route's action is in the policy and in the family of its key; a gate can be made only by `NoRow` and `TierOnly`, and `NewRouter` refuses a copy, a gate for another action, a tier-only gate beside a reply, a gate that does not fit the row its action needs (the TypeScript types did that), and a public route that does more than reply. Authorization is `lib.Authorize` or `lib.HoldsTierFor` with an actor parsed from the interaction's own payload, deny by default. Replies are built by the `discord` package, so `allowed_mentions` is exact (`parse: []`, and only the users and roles a message names), and `SerializeDirectResponse` refuses a body that could post publicly.
+
+**Commands moved:** `/ping`, `/setup` (and its Confirm button), `/config` (its panel and buttons) and `/mytasks`. `/config` re-adding a forum redraws the posts of its events and sends their hand-offs, which needs the overview and the step workflow of `/event`. Those come with the event commands, and until then `handlers.Posts` is `unportedPosts`, which redraws nothing, so a re-added forum's reply says its posts could not be updated. List `/config` in `GO_ROUTES` after that, or accept that reply.
+
+**Deploying it.** The Go service reads `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, never `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS`, besides `BACKEND_INTERNAL_SECRET`. Without `DISCORD_BOT_DATABASE_URL` the routes still mount and only `/ping` answers.
+
 ## The bot's database layer
 
 `internal/db/bot` ports `sites/discord-bot/src/db`: every statement the bot sends to the `discord_bot` schema, as the `bot_app` role. Nothing else may name that schema. depguard keeps other packages from importing it (only `internal/bot` and `cmd` may, and it may not import `internal/db/buzz`), and `TestOnlyThisPackageNamesTheBotSchema` fails on any other Go file that writes `discord_bot`.
 
 - `bot.Open(ctx, url)` builds the pool from `DISCORD_BOT_DATABASE_URL`, through `db.Connect`, so it has the same limits and exec mode as buzz's. `Store` wraps it with a deadline: 8 s, or `InteractionDeadline` (2.2 s) for a handler Discord is waiting on.
-- Every write goes through `transact` (`write` for a single statement, such as an interaction claim) and every read through the pool. `transact` runs the write in one transaction at the default isolation, read committed, which the task quotas need. It sets `SET LOCAL statement_timeout`, `idle_in_transaction_session_timeout` and `transaction_timeout` (Postgres 17) to the deadline, so the server cancels a slow statement, ends a transaction the caller left idle and bounds the whole of it, and its locks go. A COMMIT already sent gets up to two seconds more; a caller told `Unavailable` may still have had that one reply lost. `transaction_timeout` needs Postgres 17, which `docs/SETUP.md` already requires of the bot's database. The lock order is in the package comment.
+- Every write goes through `transact` (`write` for a single statement, such as an interaction claim) and every read through the pool. `transact` runs the write in one transaction at the default isolation, read committed, which the task quotas need. It sets `SET LOCAL statement_timeout`, `idle_in_transaction_session_timeout` and `transaction_timeout` (Postgres 17) to the deadline, so the server cancels a slow statement, ends a transaction the caller left idle and bounds the whole of it, and its locks go. A COMMIT already sent gets up to two seconds more; a caller told `Unavailable` may still have had that one reply lost. `transact` sets `transaction_timeout` only when the server reports Postgres 17 or later; `docs/SETUP.md` requires 17 and production runs 18. The lock order is in the package comment.
 - Failures are `*bot.Error`: a category and a SQLSTATE, never the driver's message. `errors.As` reads them.
 - The database has no triggers, so `updateRecorded` does what they did around an update of the seven tracked tables: it locks the rows in key order, keeps each old row in `row_versions`, moves `updated_at` only when something else changed, and refuses what the triggers refused (a deleted row brought back, a closed event reopened, a change under a closed or deleted event, an unknown time zone). Its table, column and where text come from the caller's code; only values are bound.
 - `testdb.NewBot(t)` clones a database built from `db/schema/bot.sql` by `migration_owner` and returns the superuser's pool and one logged in as `bot_app`. It makes the roles as the bot's migration does (the three `ALTER ROLE ... SET` defaults included) and gives `bot_app` `BOT_APP_PASSWORD`, or a fixed one for a throwaway server. Roles are cluster-wide.
