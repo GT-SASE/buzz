@@ -11,7 +11,9 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
@@ -34,6 +36,7 @@ var newCommittee = committee.New
 // runs once per stack (see mountRPC), and a service that reads the database must
 // be built here from that stack's pool and from no other, or a shadow call could
 // reach the live pool.
+//
 // notifier is what the stack may send with: the live stack's own, and nil on the
 // shadow stack, which never sends. Its pool is read only, so no send could follow
 // a commit there, and a nil notifier makes that a rule of its own.
@@ -53,6 +56,12 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewPageServiceHandler(page.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewAnnouncementServiceHandler(announcement.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewHeadshotServiceHandler(headshot.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
