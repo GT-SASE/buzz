@@ -921,8 +921,8 @@ type ElectionServiceConfigureRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	ElectionId string                 `protobuf:"bytes,1,opt,name=election_id,json=electionId,proto3" json:"election_id,omitempty"`
 	// A field left out keeps what the election has. A time is cleared with its
-	// clear_ switch (the facade sends it for a null), and a switch with a time
-	// is refused.
+	// clear_ switch (the facade sets it for a null), and a switch sent with a
+	// time is refused.
 	OpensAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=opens_at,json=opensAt,proto3" json:"opens_at,omitempty"`
 	ClearOpensAt  bool                   `protobuf:"varint,3,opt,name=clear_opens_at,json=clearOpensAt,proto3" json:"clear_opens_at,omitempty"`
 	ClosesAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=closes_at,json=closesAt,proto3" json:"closes_at,omitempty"`
@@ -2505,14 +2505,14 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
 	"\x06notice\x18\f \x01(\v2\x0f.buzz.v1.NoticeR\x06noticeB\x10\n" +
-	"\x0e_created_by_id\"\xcf\x02\n" +
+	"\x0e_created_by_id\"\xec\x02\n" +
 	"\x1fElectionServiceConfigureRequest\x12(\n" +
 	"\velection_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
 	"electionId\x125\n" +
-	"\bopens_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aopensAt\x12$\n" +
-	"\x0eclear_opens_at\x18\x03 \x01(\bR\fclearOpensAt\x127\n" +
-	"\tcloses_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x12&\n" +
-	"\x0fclear_closes_at\x18\x05 \x01(\bR\rclearClosesAt\x122\n" +
+	"\bopens_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aopensAt\x122\n" +
+	"\x0eclear_opens_at\x18\x03 \x01(\bB\f\xa2\xb5\x18\bopens_atR\fclearOpensAt\x127\n" +
+	"\tcloses_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x125\n" +
+	"\x0fclear_closes_at\x18\x05 \x01(\bB\r\xa2\xb5\x18\tcloses_atR\rclearClosesAt\x122\n" +
 	"\rmin_check_ins\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01H\x00R\vminCheckIns\x88\x01\x01B\x10\n" +
 	"\x0e_min_check_ins\"\xc6\x01\n" +
 	" ElectionServiceConfigureResponse\x12\x0e\n" +

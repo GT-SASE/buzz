@@ -16,6 +16,7 @@
 import {
   getOption,
   hasOption,
+  ScalarType,
   toJson,
   type DescEnum,
   type DescField,
@@ -28,6 +29,7 @@ import { ZodRealError, type ZodError } from "zod";
 
 import {
   legacy_lowercase,
+  legacy_null_clears,
   legacy_result,
 } from "@buzz/contract/gen/buzz/v1/options_pb";
 
@@ -150,6 +152,29 @@ export function toLegacyResponse(desc: DescMessage, msg: Fields): unknown {
   return field ? answer[field.localName] : answer;
 }
 
+/**
+ * The field a bool names with `legacy_null_clears`, if it does: the field whose
+ * null in the tRPC input the bool stands for. The option names a field of the
+ * message itself, so a name that is not one (or a field that is not a bool) is a
+ * mistake in the .proto, and it throws rather than skip a clear.
+ */
+export function nullClearsTarget(f: DescField): DescField | undefined {
+  if (!hasOption(f, legacy_null_clears)) return undefined;
+  const name = getOption(f, legacy_null_clears);
+  const target = f.parent.fields.find((t) => t.name === name);
+  if (!target || target === f) {
+    throw new Error(
+      `${f.parent.typeName}.${f.name}: legacy_null_clears names "${name}", which is not another field of the message`,
+    );
+  }
+  if (f.fieldKind !== "scalar" || f.scalar !== ScalarType.BOOL) {
+    throw new Error(
+      `${f.parent.typeName}.${f.name}: legacy_null_clears is for a bool`,
+    );
+  }
+  return target;
+}
+
 function valueFromLegacy(f: DescField, v: unknown): unknown {
   switch (kindOf(f)) {
     case "enum":
@@ -177,15 +202,14 @@ export function fromLegacy(desc: DescMessage, value: unknown): unknown {
   const src = (value ?? {}) as Fields;
   const init: Fields = {};
   for (const f of desc.fields) {
-    const v = src[f.localName];
-    if (v === undefined) continue;
-    if (v === null) {
-      // A message cannot tell null from left out. Where a null means "clear",
-      // the request has a `clear_<field>` switch for it (`election.configure`).
-      const clear = desc.fields.find((c) => c.name === `clear_${f.name}`);
-      if (clear) init[clear.localName] = true;
+    // A switch is not an input key: it is set when its target is null.
+    const target = nullClearsTarget(f);
+    if (target) {
+      if (src[target.localName] === null) init[f.localName] = true;
       continue;
     }
+    const v = src[f.localName];
+    if (v === undefined || v === null) continue;
     if (f.fieldKind === "list") {
       init[f.localName] = (v as unknown[]).map((x) => valueFromLegacy(f, x));
     } else if (f.fieldKind === "map") {

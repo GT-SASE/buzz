@@ -310,12 +310,12 @@ message ElectionServiceCreateResponse {
 message ElectionServiceConfigureRequest {
   string election_id = 1 [(buf.validate.field).string.min_len = 1];
   // A field left out keeps what the election has. A time is cleared with its
-  // clear_ switch (the facade sends it for a null), and a switch with a time
-  // is refused.
+  // clear_ switch (the facade sets it for a null), and a switch sent with a
+  // time is refused.
   google.protobuf.Timestamp opens_at = 2;
-  bool clear_opens_at = 3;
+  bool clear_opens_at = 3 [(buzz.v1.legacy_null_clears) = "opens_at"];
   google.protobuf.Timestamp closes_at = 4;
-  bool clear_closes_at = 5;
+  bool clear_closes_at = 5 [(buzz.v1.legacy_null_clears) = "closes_at"];
   optional int32 min_check_ins = 6 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
 }
 
