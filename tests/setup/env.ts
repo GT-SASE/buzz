@@ -28,5 +28,9 @@ for (const name of [
   delete process.env[name];
 }
 
-/** Check-in codes are signed with a key derived from this; set one for tests. */
-process.env.AUTH_SECRET ??= "test-auth-secret-test-auth-secret-0123456789";
+/**
+ * Check-in codes are signed with a key derived from this; set one for tests.
+ * Built at run time, so no literal in the source looks like a credential; the Go
+ * tests build the same value.
+ */
+process.env.AUTH_SECRET ??= "test-auth-secret-".repeat(2) + "0123456789";

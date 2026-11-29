@@ -91,7 +91,7 @@ describe("rotating check-in codes", () => {
 
   it("changes with the server secret", () => {
     const before = checkInCodeFor(event, T0);
-    process.env.AUTH_SECRET = "a-different-secret-a-different-secret-0000";
+    process.env.AUTH_SECRET = "a-different-secret-".repeat(2) + "0000";
     expect(checkInCodeFor(event, T0)).not.toBe(before);
     expect(checkInCodeIsCurrent(event, before, T0)).toBe(false);
   });

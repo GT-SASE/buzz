@@ -314,6 +314,10 @@ export async function startHarness(): Promise<Harness> {
         ),
         DATABASE_URL: workUrl,
         BACKEND_INTERNAL_SECRET: SECRET,
+        // The check-in codes of both sides are derived from it.
+        ...(process.env.AUTH_SECRET
+          ? { AUTH_SECRET: process.env.AUTH_SECRET }
+          : {}),
         PORT: String(port),
       },
       stdout: "ignore",
