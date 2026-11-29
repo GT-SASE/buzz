@@ -20,6 +20,13 @@ buzz.v1.MemberService/SetGraduationYear OFFICER
 buzz.v1.MemberService/SetLeaderboardPreference MEMBER
 buzz.v1.MemberService/SetProfile MEMBER
 buzz.v1.MemberService/SetRole SUPER_ADMIN
+buzz.v1.MentorshipService/ExpressInterest MEMBER
+buzz.v1.MentorshipService/Groups MEMBER
+buzz.v1.MentorshipService/JoinGroup MEMBER
+buzz.v1.MentorshipService/LeaveGroup MEMBER
+buzz.v1.MentorshipService/Mine MEMBER
+buzz.v1.MentorshipService/MyGroup MEMBER
+buzz.v1.MentorshipService/Withdraw MEMBER
 buzz.v1.NotificationService/Mine MEMBER
 buzz.v1.NotificationService/Save MEMBER
 buzz.v1.PageService/ById OFFICER

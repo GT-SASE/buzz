@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -22,6 +23,19 @@ import (
 
 // callerHeader carries a caller as "id|role", for Authenticate to read.
 const callerHeader = "x-test-caller"
+
+// lockedWriter serializes writes, so calls that fail at the same moment do not
+// race on the Log buffer.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  *bytes.Buffer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
 
 // Server is a Mux behind an httptest server.
 type Server struct {
@@ -37,7 +51,7 @@ func Start(t *testing.T, newHandlers ...func(...connect.HandlerOption) (string, 
 	t.Helper()
 	log := &bytes.Buffer{}
 	m := rpc.NewMux(rpc.Config{
-		Log:      log,
+		Log:      &lockedWriter{w: log},
 		Internal: func(http.Header) bool { return true },
 		Authenticate: func(_ context.Context, h http.Header) (*rpc.Caller, error) {
 			id, role, ok := strings.Cut(h.Get(callerHeader), "|")
