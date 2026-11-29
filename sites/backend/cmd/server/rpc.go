@@ -15,6 +15,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/election"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/mentorship"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
@@ -75,6 +76,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			// the announcement over with the election messages; the deferral waits for
 			// the deploy that proves the response can go out before the work ends.
 			return buzzv1connect.NewElectionServiceHandler(election.New(pool, flow.New(pool, nil), nil), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewEventServiceHandler(event.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

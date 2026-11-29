@@ -371,20 +371,6 @@ export const electionRouter = createTRPCRouter({
         badRequest("Voting is not open for this election.");
       }
 
-      const [candidate] = await ctx.db
-        .select({
-          positionId: electionCandidates.positionId,
-          status: electionCandidates.status,
-        })
-        .from(electionCandidates)
-        .where(eq(electionCandidates.id, input.candidateId));
-      if (
-        candidate?.positionId !== input.positionId ||
-        candidate.status !== "approved"
-      ) {
-        badRequest("That candidate is not on this ballot.");
-      }
-
       try {
         await ctx.db.transaction(async (tx) => {
           const [locked] = await tx
@@ -397,6 +383,21 @@ export const electionRouter = createTRPCRouter({
             .for("share");
           if (locked?.phase !== "voting" || locked.over) {
             badRequest("Voting is not open for this election.");
+          }
+          // Read under the lock, so a candidate an officer rejected while this
+          // request was on its way cannot get a ballot.
+          const [candidate] = await tx
+            .select({
+              positionId: electionCandidates.positionId,
+              status: electionCandidates.status,
+            })
+            .from(electionCandidates)
+            .where(eq(electionCandidates.id, input.candidateId));
+          if (
+            candidate?.positionId !== input.positionId ||
+            candidate.status !== "approved"
+          ) {
+            badRequest("That candidate is not on this ballot.");
           }
           const [listed] = await tx
             .select({ userId: electionRoll.userId })

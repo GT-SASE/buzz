@@ -5,8 +5,10 @@ import { nextSemester, semester } from "../../packages/api/src/terms";
 import { CASES as announcementHeadshot } from "./announcement-headshot";
 import { CASES as election } from "./election";
 import { CASES as electionOfficer } from "./election-officer";
+import { CASES as eventReads } from "./event-reads";
 import type { Case, TsCall, Who } from "./harness";
 import { CASES as mentorship } from "./mentorship";
+import { CASES as mentorshipOfficer } from "./mentorship-officer";
 
 /**
  * The parity cases: one or more per procedure in `GO` or `SHADOW`
@@ -800,4 +802,6 @@ export const CASES: Case[] = [
   ...election,
   ...electionOfficer,
   ...mentorship,
+  ...mentorshipOfficer,
+  ...eventReads,
 ];

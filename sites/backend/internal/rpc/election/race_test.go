@@ -48,7 +48,8 @@ func TestWithdrawalArrivingAsVotingOpensIsRefused(t *testing.T) {
 func TestBallotArrivingAsVotingClosesIsRefusedAndRecordsNothing(t *testing.T) {
 	// ports: elections-v2 "a vote racing the phase flip refuses, and records nothing, for a ballot that arrives as voting closes"
 	r := newRig(t)
-	runner, voter := r.member(t, "runner", 1), r.member(t, "voter", 1)
+	r.member(t, "runner", 1)
+	voter := r.member(t, "voter", 1)
 	e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{"runner"}})
 	r.open(t, e.ID)
 
@@ -58,7 +59,26 @@ func TestBallotArrivingAsVotingClosesIsRefusedAndRecordsNothing(t *testing.T) {
 	if r.ballots(t, e.Positions[0]) != 0 || r.voters(t, e.Positions[0]) != 0 {
 		t.Errorf("ballots %d and voters %d, want nothing recorded", r.ballots(t, e.Positions[0]), r.voters(t, e.Positions[0]))
 	}
-	_ = runner
+}
+
+func TestBallotForACandidateRejectedWhileItWasOnItsWayIsRefused(t *testing.T) {
+	// The candidate is read under the election's lock, not before it: a candidate
+	// an officer rejects (voting reopened to nominations, which needs that nobody
+	// has voted, and opened again) after the request began must not get a ballot.
+	r := newRig(t)
+	r.member(t, "runner", 1)
+	voter := r.member(t, "voter", 1)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{"runner"}})
+	r.open(t, e.ID)
+
+	err := whileHolding(t, r.pool, e.ID, func() error { return vote(voter, e.Positions[0], e.Candidates[0]) },
+		`UPDATE buzz_election_candidate SET status = 'rejected'
+		 WHERE "positionId" IN (SELECT id FROM buzz_election_position WHERE "electionId" = $1)`)
+
+	rpctest.Refused(t, "the ballot", err, connect.CodeInvalidArgument, "That candidate is not on this ballot.")
+	if r.ballots(t, e.Positions[0]) != 0 || r.voters(t, e.Positions[0]) != 0 {
+		t.Errorf("ballots %d and voters %d, want nothing recorded", r.ballots(t, e.Positions[0]), r.voters(t, e.Positions[0]))
+	}
 }
 
 func TestEveryAcknowledgedBallotIsCountedAndNoneAfterTheClose(t *testing.T) {
