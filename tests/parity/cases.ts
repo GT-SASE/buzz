@@ -3,10 +3,12 @@ import type { SQL } from "bun";
 import { nextSemester, semester } from "../../packages/api/src/terms";
 
 import { CASES as announcementHeadshot } from "./announcement-headshot";
+import { CASES as election } from "./election";
 import { CASES as eventReads } from "./event-reads";
 import { CASES as eventWrites } from "./event-writes";
 import type { Case, TsCall, Who } from "./harness";
 import { CASES as mentorship } from "./mentorship";
+import { CASES as mentorshipOfficer } from "./mentorship-officer";
 
 /**
  * The parity cases: one or more per procedure in `GO` or `SHADOW`
@@ -797,7 +799,9 @@ export const CASES: Case[] = [
   // move behind the facade.
   ...pageCases(),
   ...announcementHeadshot,
+  ...election,
   ...mentorship,
+  ...mentorshipOfficer,
   ...eventReads,
   ...eventWrites,
 ];

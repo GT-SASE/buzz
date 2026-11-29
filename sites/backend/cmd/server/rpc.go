@@ -8,11 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/mentorship"
@@ -71,6 +73,13 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewMentorshipServiceHandler(mentorship.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			// TODO: nothing announces a flip yet, so a nil Announcer and a nil Defer
+			// (the notice is sent in place, within a deadline). notify.Notifier takes
+			// the announcement over with the election messages; the deferral waits for
+			// the deploy that proves the response can go out before the work ends.
+			return buzzv1connect.NewElectionServiceHandler(election.New(pool, flow.New(pool, nil), nil), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewEventServiceHandler(newEvent(pool, notifier), opts...)

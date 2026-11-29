@@ -53,6 +53,35 @@ const (
 	// MentorshipServiceLeaveGroupProcedure is the fully-qualified name of the MentorshipService's
 	// LeaveGroup RPC.
 	MentorshipServiceLeaveGroupProcedure = "/buzz.v1.MentorshipService/LeaveGroup"
+	// MentorshipServiceListProcedure is the fully-qualified name of the MentorshipService's List RPC.
+	MentorshipServiceListProcedure = "/buzz.v1.MentorshipService/List"
+	// MentorshipServiceSemestersProcedure is the fully-qualified name of the MentorshipService's
+	// Semesters RPC.
+	MentorshipServiceSemestersProcedure = "/buzz.v1.MentorshipService/Semesters"
+	// MentorshipServiceSetStatusProcedure is the fully-qualified name of the MentorshipService's
+	// SetStatus RPC.
+	MentorshipServiceSetStatusProcedure = "/buzz.v1.MentorshipService/SetStatus"
+	// MentorshipServiceAwardPointsProcedure is the fully-qualified name of the MentorshipService's
+	// AwardPoints RPC.
+	MentorshipServiceAwardPointsProcedure = "/buzz.v1.MentorshipService/AwardPoints"
+	// MentorshipServiceCreateGroupProcedure is the fully-qualified name of the MentorshipService's
+	// CreateGroup RPC.
+	MentorshipServiceCreateGroupProcedure = "/buzz.v1.MentorshipService/CreateGroup"
+	// MentorshipServiceCarryForwardGroupsProcedure is the fully-qualified name of the
+	// MentorshipService's CarryForwardGroups RPC.
+	MentorshipServiceCarryForwardGroupsProcedure = "/buzz.v1.MentorshipService/CarryForwardGroups"
+	// MentorshipServiceUpdateGroupProcedure is the fully-qualified name of the MentorshipService's
+	// UpdateGroup RPC.
+	MentorshipServiceUpdateGroupProcedure = "/buzz.v1.MentorshipService/UpdateGroup"
+	// MentorshipServiceDeleteGroupProcedure is the fully-qualified name of the MentorshipService's
+	// DeleteGroup RPC.
+	MentorshipServiceDeleteGroupProcedure = "/buzz.v1.MentorshipService/DeleteGroup"
+	// MentorshipServiceAssignGroupProcedure is the fully-qualified name of the MentorshipService's
+	// AssignGroup RPC.
+	MentorshipServiceAssignGroupProcedure = "/buzz.v1.MentorshipService/AssignGroup"
+	// MentorshipServiceAwardGroupPointsProcedure is the fully-qualified name of the MentorshipService's
+	// AwardGroupPoints RPC.
+	MentorshipServiceAwardGroupPointsProcedure = "/buzz.v1.MentorshipService/AwardGroupPoints"
 )
 
 // MentorshipServiceClient is a client for the buzz.v1.MentorshipService service.
@@ -82,6 +111,35 @@ type MentorshipServiceClient interface {
 	// LeaveGroup takes the caller out of their group, back to signed up. The
 	// year's KIN points stay with them.
 	LeaveGroup(context.Context, *connect.Request[v1.MentorshipServiceLeaveGroupRequest]) (*connect.Response[v1.MentorshipServiceLeaveGroupResponse], error)
+	// List is the signups of the school year a semester falls in, this semester's
+	// when none is named, newest change first, each with that semester's group.
+	List(context.Context, *connect.Request[v1.MentorshipServiceListRequest]) (*connect.Response[v1.MentorshipServiceListResponse], error)
+	// Semesters is every semester with a signup or a group, newest first, this
+	// one included.
+	Semesters(context.Context, *connect.Request[v1.MentorshipServiceSemestersRequest]) (*connect.Response[v1.MentorshipServiceSemestersResponse], error)
+	// SetStatus moves a member's signup for this school year to a status.
+	// Anything but enrolled also takes them out of this semester's group.
+	SetStatus(context.Context, *connect.Request[v1.MentorshipServiceSetStatusRequest]) (*connect.Response[v1.MentorshipServiceSetStatusResponse], error)
+	// AwardPoints adds to a member's yearly total, and to their seat of this
+	// semester if they have one, and writes the ledger row and the audit row in
+	// the same transaction.
+	AwardPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardPointsResponse], error)
+	// CreateGroup makes a group of this semester. Names are unique within a
+	// semester whatever their letter case.
+	CreateGroup(context.Context, *connect.Request[v1.MentorshipServiceCreateGroupRequest]) (*connect.Response[v1.MentorshipServiceCreateGroupResponse], error)
+	// CarryForwardGroups copies last semester's groups into this one and seats
+	// nobody. Sending it twice, or at once, creates each group once.
+	CarryForwardGroups(context.Context, *connect.Request[v1.MentorshipServiceCarryForwardGroupsRequest]) (*connect.Response[v1.MentorshipServiceCarryForwardGroupsResponse], error)
+	// UpdateGroup changes a group's name, description, size and openness.
+	UpdateGroup(context.Context, *connect.Request[v1.MentorshipServiceUpdateGroupRequest]) (*connect.Response[v1.MentorshipServiceUpdateGroupResponse], error)
+	// DeleteGroup removes a group. Its members go back to signed up with their
+	// points, unless they sit in another semester's group of the same year.
+	DeleteGroup(context.Context, *connect.Request[v1.MentorshipServiceDeleteGroupRequest]) (*connect.Response[v1.MentorshipServiceDeleteGroupResponse], error)
+	// AssignGroup places a member in a group of this semester whether it is open
+	// or full, or takes them out of theirs when no group is named.
+	AssignGroup(context.Context, *connect.Request[v1.MentorshipServiceAssignGroupRequest]) (*connect.Response[v1.MentorshipServiceAssignGroupResponse], error)
+	// AwardGroupPoints adds to every member of a group, once each.
+	AwardGroupPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardGroupPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardGroupPointsResponse], error)
 }
 
 // NewMentorshipServiceClient constructs a client for the buzz.v1.MentorshipService service. By
@@ -137,18 +195,88 @@ func NewMentorshipServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(mentorshipServiceMethods.ByName("LeaveGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		list: connect.NewClient[v1.MentorshipServiceListRequest, v1.MentorshipServiceListResponse](
+			httpClient,
+			baseURL+MentorshipServiceListProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("List")),
+			connect.WithClientOptions(opts...),
+		),
+		semesters: connect.NewClient[v1.MentorshipServiceSemestersRequest, v1.MentorshipServiceSemestersResponse](
+			httpClient,
+			baseURL+MentorshipServiceSemestersProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("Semesters")),
+			connect.WithClientOptions(opts...),
+		),
+		setStatus: connect.NewClient[v1.MentorshipServiceSetStatusRequest, v1.MentorshipServiceSetStatusResponse](
+			httpClient,
+			baseURL+MentorshipServiceSetStatusProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("SetStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		awardPoints: connect.NewClient[v1.MentorshipServiceAwardPointsRequest, v1.MentorshipServiceAwardPointsResponse](
+			httpClient,
+			baseURL+MentorshipServiceAwardPointsProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("AwardPoints")),
+			connect.WithClientOptions(opts...),
+		),
+		createGroup: connect.NewClient[v1.MentorshipServiceCreateGroupRequest, v1.MentorshipServiceCreateGroupResponse](
+			httpClient,
+			baseURL+MentorshipServiceCreateGroupProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("CreateGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		carryForwardGroups: connect.NewClient[v1.MentorshipServiceCarryForwardGroupsRequest, v1.MentorshipServiceCarryForwardGroupsResponse](
+			httpClient,
+			baseURL+MentorshipServiceCarryForwardGroupsProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("CarryForwardGroups")),
+			connect.WithClientOptions(opts...),
+		),
+		updateGroup: connect.NewClient[v1.MentorshipServiceUpdateGroupRequest, v1.MentorshipServiceUpdateGroupResponse](
+			httpClient,
+			baseURL+MentorshipServiceUpdateGroupProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("UpdateGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteGroup: connect.NewClient[v1.MentorshipServiceDeleteGroupRequest, v1.MentorshipServiceDeleteGroupResponse](
+			httpClient,
+			baseURL+MentorshipServiceDeleteGroupProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("DeleteGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		assignGroup: connect.NewClient[v1.MentorshipServiceAssignGroupRequest, v1.MentorshipServiceAssignGroupResponse](
+			httpClient,
+			baseURL+MentorshipServiceAssignGroupProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("AssignGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		awardGroupPoints: connect.NewClient[v1.MentorshipServiceAwardGroupPointsRequest, v1.MentorshipServiceAwardGroupPointsResponse](
+			httpClient,
+			baseURL+MentorshipServiceAwardGroupPointsProcedure,
+			connect.WithSchema(mentorshipServiceMethods.ByName("AwardGroupPoints")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // mentorshipServiceClient implements MentorshipServiceClient.
 type mentorshipServiceClient struct {
-	mine            *connect.Client[v1.MentorshipServiceMineRequest, v1.MentorshipServiceMineResponse]
-	expressInterest *connect.Client[v1.MentorshipServiceExpressInterestRequest, v1.MentorshipServiceExpressInterestResponse]
-	withdraw        *connect.Client[v1.MentorshipServiceWithdrawRequest, v1.MentorshipServiceWithdrawResponse]
-	groups          *connect.Client[v1.MentorshipServiceGroupsRequest, v1.MentorshipServiceGroupsResponse]
-	myGroup         *connect.Client[v1.MentorshipServiceMyGroupRequest, v1.MentorshipServiceMyGroupResponse]
-	joinGroup       *connect.Client[v1.MentorshipServiceJoinGroupRequest, v1.MentorshipServiceJoinGroupResponse]
-	leaveGroup      *connect.Client[v1.MentorshipServiceLeaveGroupRequest, v1.MentorshipServiceLeaveGroupResponse]
+	mine               *connect.Client[v1.MentorshipServiceMineRequest, v1.MentorshipServiceMineResponse]
+	expressInterest    *connect.Client[v1.MentorshipServiceExpressInterestRequest, v1.MentorshipServiceExpressInterestResponse]
+	withdraw           *connect.Client[v1.MentorshipServiceWithdrawRequest, v1.MentorshipServiceWithdrawResponse]
+	groups             *connect.Client[v1.MentorshipServiceGroupsRequest, v1.MentorshipServiceGroupsResponse]
+	myGroup            *connect.Client[v1.MentorshipServiceMyGroupRequest, v1.MentorshipServiceMyGroupResponse]
+	joinGroup          *connect.Client[v1.MentorshipServiceJoinGroupRequest, v1.MentorshipServiceJoinGroupResponse]
+	leaveGroup         *connect.Client[v1.MentorshipServiceLeaveGroupRequest, v1.MentorshipServiceLeaveGroupResponse]
+	list               *connect.Client[v1.MentorshipServiceListRequest, v1.MentorshipServiceListResponse]
+	semesters          *connect.Client[v1.MentorshipServiceSemestersRequest, v1.MentorshipServiceSemestersResponse]
+	setStatus          *connect.Client[v1.MentorshipServiceSetStatusRequest, v1.MentorshipServiceSetStatusResponse]
+	awardPoints        *connect.Client[v1.MentorshipServiceAwardPointsRequest, v1.MentorshipServiceAwardPointsResponse]
+	createGroup        *connect.Client[v1.MentorshipServiceCreateGroupRequest, v1.MentorshipServiceCreateGroupResponse]
+	carryForwardGroups *connect.Client[v1.MentorshipServiceCarryForwardGroupsRequest, v1.MentorshipServiceCarryForwardGroupsResponse]
+	updateGroup        *connect.Client[v1.MentorshipServiceUpdateGroupRequest, v1.MentorshipServiceUpdateGroupResponse]
+	deleteGroup        *connect.Client[v1.MentorshipServiceDeleteGroupRequest, v1.MentorshipServiceDeleteGroupResponse]
+	assignGroup        *connect.Client[v1.MentorshipServiceAssignGroupRequest, v1.MentorshipServiceAssignGroupResponse]
+	awardGroupPoints   *connect.Client[v1.MentorshipServiceAwardGroupPointsRequest, v1.MentorshipServiceAwardGroupPointsResponse]
 }
 
 // Mine calls buzz.v1.MentorshipService.Mine.
@@ -186,6 +314,56 @@ func (c *mentorshipServiceClient) LeaveGroup(ctx context.Context, req *connect.R
 	return c.leaveGroup.CallUnary(ctx, req)
 }
 
+// List calls buzz.v1.MentorshipService.List.
+func (c *mentorshipServiceClient) List(ctx context.Context, req *connect.Request[v1.MentorshipServiceListRequest]) (*connect.Response[v1.MentorshipServiceListResponse], error) {
+	return c.list.CallUnary(ctx, req)
+}
+
+// Semesters calls buzz.v1.MentorshipService.Semesters.
+func (c *mentorshipServiceClient) Semesters(ctx context.Context, req *connect.Request[v1.MentorshipServiceSemestersRequest]) (*connect.Response[v1.MentorshipServiceSemestersResponse], error) {
+	return c.semesters.CallUnary(ctx, req)
+}
+
+// SetStatus calls buzz.v1.MentorshipService.SetStatus.
+func (c *mentorshipServiceClient) SetStatus(ctx context.Context, req *connect.Request[v1.MentorshipServiceSetStatusRequest]) (*connect.Response[v1.MentorshipServiceSetStatusResponse], error) {
+	return c.setStatus.CallUnary(ctx, req)
+}
+
+// AwardPoints calls buzz.v1.MentorshipService.AwardPoints.
+func (c *mentorshipServiceClient) AwardPoints(ctx context.Context, req *connect.Request[v1.MentorshipServiceAwardPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardPointsResponse], error) {
+	return c.awardPoints.CallUnary(ctx, req)
+}
+
+// CreateGroup calls buzz.v1.MentorshipService.CreateGroup.
+func (c *mentorshipServiceClient) CreateGroup(ctx context.Context, req *connect.Request[v1.MentorshipServiceCreateGroupRequest]) (*connect.Response[v1.MentorshipServiceCreateGroupResponse], error) {
+	return c.createGroup.CallUnary(ctx, req)
+}
+
+// CarryForwardGroups calls buzz.v1.MentorshipService.CarryForwardGroups.
+func (c *mentorshipServiceClient) CarryForwardGroups(ctx context.Context, req *connect.Request[v1.MentorshipServiceCarryForwardGroupsRequest]) (*connect.Response[v1.MentorshipServiceCarryForwardGroupsResponse], error) {
+	return c.carryForwardGroups.CallUnary(ctx, req)
+}
+
+// UpdateGroup calls buzz.v1.MentorshipService.UpdateGroup.
+func (c *mentorshipServiceClient) UpdateGroup(ctx context.Context, req *connect.Request[v1.MentorshipServiceUpdateGroupRequest]) (*connect.Response[v1.MentorshipServiceUpdateGroupResponse], error) {
+	return c.updateGroup.CallUnary(ctx, req)
+}
+
+// DeleteGroup calls buzz.v1.MentorshipService.DeleteGroup.
+func (c *mentorshipServiceClient) DeleteGroup(ctx context.Context, req *connect.Request[v1.MentorshipServiceDeleteGroupRequest]) (*connect.Response[v1.MentorshipServiceDeleteGroupResponse], error) {
+	return c.deleteGroup.CallUnary(ctx, req)
+}
+
+// AssignGroup calls buzz.v1.MentorshipService.AssignGroup.
+func (c *mentorshipServiceClient) AssignGroup(ctx context.Context, req *connect.Request[v1.MentorshipServiceAssignGroupRequest]) (*connect.Response[v1.MentorshipServiceAssignGroupResponse], error) {
+	return c.assignGroup.CallUnary(ctx, req)
+}
+
+// AwardGroupPoints calls buzz.v1.MentorshipService.AwardGroupPoints.
+func (c *mentorshipServiceClient) AwardGroupPoints(ctx context.Context, req *connect.Request[v1.MentorshipServiceAwardGroupPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardGroupPointsResponse], error) {
+	return c.awardGroupPoints.CallUnary(ctx, req)
+}
+
 // MentorshipServiceHandler is an implementation of the buzz.v1.MentorshipService service.
 type MentorshipServiceHandler interface {
 	// Mine is the caller's signup for this school year with their group seat for
@@ -213,6 +391,35 @@ type MentorshipServiceHandler interface {
 	// LeaveGroup takes the caller out of their group, back to signed up. The
 	// year's KIN points stay with them.
 	LeaveGroup(context.Context, *connect.Request[v1.MentorshipServiceLeaveGroupRequest]) (*connect.Response[v1.MentorshipServiceLeaveGroupResponse], error)
+	// List is the signups of the school year a semester falls in, this semester's
+	// when none is named, newest change first, each with that semester's group.
+	List(context.Context, *connect.Request[v1.MentorshipServiceListRequest]) (*connect.Response[v1.MentorshipServiceListResponse], error)
+	// Semesters is every semester with a signup or a group, newest first, this
+	// one included.
+	Semesters(context.Context, *connect.Request[v1.MentorshipServiceSemestersRequest]) (*connect.Response[v1.MentorshipServiceSemestersResponse], error)
+	// SetStatus moves a member's signup for this school year to a status.
+	// Anything but enrolled also takes them out of this semester's group.
+	SetStatus(context.Context, *connect.Request[v1.MentorshipServiceSetStatusRequest]) (*connect.Response[v1.MentorshipServiceSetStatusResponse], error)
+	// AwardPoints adds to a member's yearly total, and to their seat of this
+	// semester if they have one, and writes the ledger row and the audit row in
+	// the same transaction.
+	AwardPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardPointsResponse], error)
+	// CreateGroup makes a group of this semester. Names are unique within a
+	// semester whatever their letter case.
+	CreateGroup(context.Context, *connect.Request[v1.MentorshipServiceCreateGroupRequest]) (*connect.Response[v1.MentorshipServiceCreateGroupResponse], error)
+	// CarryForwardGroups copies last semester's groups into this one and seats
+	// nobody. Sending it twice, or at once, creates each group once.
+	CarryForwardGroups(context.Context, *connect.Request[v1.MentorshipServiceCarryForwardGroupsRequest]) (*connect.Response[v1.MentorshipServiceCarryForwardGroupsResponse], error)
+	// UpdateGroup changes a group's name, description, size and openness.
+	UpdateGroup(context.Context, *connect.Request[v1.MentorshipServiceUpdateGroupRequest]) (*connect.Response[v1.MentorshipServiceUpdateGroupResponse], error)
+	// DeleteGroup removes a group. Its members go back to signed up with their
+	// points, unless they sit in another semester's group of the same year.
+	DeleteGroup(context.Context, *connect.Request[v1.MentorshipServiceDeleteGroupRequest]) (*connect.Response[v1.MentorshipServiceDeleteGroupResponse], error)
+	// AssignGroup places a member in a group of this semester whether it is open
+	// or full, or takes them out of theirs when no group is named.
+	AssignGroup(context.Context, *connect.Request[v1.MentorshipServiceAssignGroupRequest]) (*connect.Response[v1.MentorshipServiceAssignGroupResponse], error)
+	// AwardGroupPoints adds to every member of a group, once each.
+	AwardGroupPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardGroupPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardGroupPointsResponse], error)
 }
 
 // NewMentorshipServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -264,6 +471,66 @@ func NewMentorshipServiceHandler(svc MentorshipServiceHandler, opts ...connect.H
 		connect.WithSchema(mentorshipServiceMethods.ByName("LeaveGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mentorshipServiceListHandler := connect.NewUnaryHandler(
+		MentorshipServiceListProcedure,
+		svc.List,
+		connect.WithSchema(mentorshipServiceMethods.ByName("List")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceSemestersHandler := connect.NewUnaryHandler(
+		MentorshipServiceSemestersProcedure,
+		svc.Semesters,
+		connect.WithSchema(mentorshipServiceMethods.ByName("Semesters")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceSetStatusHandler := connect.NewUnaryHandler(
+		MentorshipServiceSetStatusProcedure,
+		svc.SetStatus,
+		connect.WithSchema(mentorshipServiceMethods.ByName("SetStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceAwardPointsHandler := connect.NewUnaryHandler(
+		MentorshipServiceAwardPointsProcedure,
+		svc.AwardPoints,
+		connect.WithSchema(mentorshipServiceMethods.ByName("AwardPoints")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceCreateGroupHandler := connect.NewUnaryHandler(
+		MentorshipServiceCreateGroupProcedure,
+		svc.CreateGroup,
+		connect.WithSchema(mentorshipServiceMethods.ByName("CreateGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceCarryForwardGroupsHandler := connect.NewUnaryHandler(
+		MentorshipServiceCarryForwardGroupsProcedure,
+		svc.CarryForwardGroups,
+		connect.WithSchema(mentorshipServiceMethods.ByName("CarryForwardGroups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceUpdateGroupHandler := connect.NewUnaryHandler(
+		MentorshipServiceUpdateGroupProcedure,
+		svc.UpdateGroup,
+		connect.WithSchema(mentorshipServiceMethods.ByName("UpdateGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceDeleteGroupHandler := connect.NewUnaryHandler(
+		MentorshipServiceDeleteGroupProcedure,
+		svc.DeleteGroup,
+		connect.WithSchema(mentorshipServiceMethods.ByName("DeleteGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceAssignGroupHandler := connect.NewUnaryHandler(
+		MentorshipServiceAssignGroupProcedure,
+		svc.AssignGroup,
+		connect.WithSchema(mentorshipServiceMethods.ByName("AssignGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mentorshipServiceAwardGroupPointsHandler := connect.NewUnaryHandler(
+		MentorshipServiceAwardGroupPointsProcedure,
+		svc.AwardGroupPoints,
+		connect.WithSchema(mentorshipServiceMethods.ByName("AwardGroupPoints")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.MentorshipService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MentorshipServiceMineProcedure:
@@ -280,6 +547,26 @@ func NewMentorshipServiceHandler(svc MentorshipServiceHandler, opts ...connect.H
 			mentorshipServiceJoinGroupHandler.ServeHTTP(w, r)
 		case MentorshipServiceLeaveGroupProcedure:
 			mentorshipServiceLeaveGroupHandler.ServeHTTP(w, r)
+		case MentorshipServiceListProcedure:
+			mentorshipServiceListHandler.ServeHTTP(w, r)
+		case MentorshipServiceSemestersProcedure:
+			mentorshipServiceSemestersHandler.ServeHTTP(w, r)
+		case MentorshipServiceSetStatusProcedure:
+			mentorshipServiceSetStatusHandler.ServeHTTP(w, r)
+		case MentorshipServiceAwardPointsProcedure:
+			mentorshipServiceAwardPointsHandler.ServeHTTP(w, r)
+		case MentorshipServiceCreateGroupProcedure:
+			mentorshipServiceCreateGroupHandler.ServeHTTP(w, r)
+		case MentorshipServiceCarryForwardGroupsProcedure:
+			mentorshipServiceCarryForwardGroupsHandler.ServeHTTP(w, r)
+		case MentorshipServiceUpdateGroupProcedure:
+			mentorshipServiceUpdateGroupHandler.ServeHTTP(w, r)
+		case MentorshipServiceDeleteGroupProcedure:
+			mentorshipServiceDeleteGroupHandler.ServeHTTP(w, r)
+		case MentorshipServiceAssignGroupProcedure:
+			mentorshipServiceAssignGroupHandler.ServeHTTP(w, r)
+		case MentorshipServiceAwardGroupPointsProcedure:
+			mentorshipServiceAwardGroupPointsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -315,4 +602,44 @@ func (UnimplementedMentorshipServiceHandler) JoinGroup(context.Context, *connect
 
 func (UnimplementedMentorshipServiceHandler) LeaveGroup(context.Context, *connect.Request[v1.MentorshipServiceLeaveGroupRequest]) (*connect.Response[v1.MentorshipServiceLeaveGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.LeaveGroup is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) List(context.Context, *connect.Request[v1.MentorshipServiceListRequest]) (*connect.Response[v1.MentorshipServiceListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.List is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) Semesters(context.Context, *connect.Request[v1.MentorshipServiceSemestersRequest]) (*connect.Response[v1.MentorshipServiceSemestersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.Semesters is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) SetStatus(context.Context, *connect.Request[v1.MentorshipServiceSetStatusRequest]) (*connect.Response[v1.MentorshipServiceSetStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.SetStatus is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) AwardPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardPointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.AwardPoints is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) CreateGroup(context.Context, *connect.Request[v1.MentorshipServiceCreateGroupRequest]) (*connect.Response[v1.MentorshipServiceCreateGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.CreateGroup is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) CarryForwardGroups(context.Context, *connect.Request[v1.MentorshipServiceCarryForwardGroupsRequest]) (*connect.Response[v1.MentorshipServiceCarryForwardGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.CarryForwardGroups is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) UpdateGroup(context.Context, *connect.Request[v1.MentorshipServiceUpdateGroupRequest]) (*connect.Response[v1.MentorshipServiceUpdateGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.UpdateGroup is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) DeleteGroup(context.Context, *connect.Request[v1.MentorshipServiceDeleteGroupRequest]) (*connect.Response[v1.MentorshipServiceDeleteGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.DeleteGroup is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) AssignGroup(context.Context, *connect.Request[v1.MentorshipServiceAssignGroupRequest]) (*connect.Response[v1.MentorshipServiceAssignGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.AssignGroup is not implemented"))
+}
+
+func (UnimplementedMentorshipServiceHandler) AwardGroupPoints(context.Context, *connect.Request[v1.MentorshipServiceAwardGroupPointsRequest]) (*connect.Response[v1.MentorshipServiceAwardGroupPointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MentorshipService.AwardGroupPoints is not implemented"))
 }

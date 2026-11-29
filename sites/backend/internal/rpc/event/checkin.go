@@ -77,10 +77,10 @@ func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[buzzv1
 		}); err != nil {
 			return err
 		}
-		if err := audit.Points(ctx, q, audit.PointsEntry{
-			UserID: member.ID, Delta: locked.PointsValue, Reason: "Checked in by an officer: " + locked.Title,
+		if err := audit.RecordPoints(ctx, q, audit.PointsEntry{
+			Delta: locked.PointsValue, Reason: "Checked in by an officer: " + locked.Title,
 			Source: "manual_check_in", EventID: locked.ID, ActedByUserID: caller.ID,
-		}); err != nil {
+		}, member.ID); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, q, audit.Entry{
@@ -138,10 +138,10 @@ func (s *Service) RemoveCheckIn(ctx context.Context, req *connect.Request[buzzv1
 
 		// The ledger takes the grant back with a row of its own: it is
 		// append-only, so the earlier grant stays and the pair nets to zero.
-		if err := audit.Points(ctx, q, audit.PointsEntry{
-			UserID: userID, Delta: -gone.PointsEarned, Reason: "Check-in removed: " + locked.Title,
+		if err := audit.RecordPoints(ctx, q, audit.PointsEntry{
+			Delta: -gone.PointsEarned, Reason: "Check-in removed: " + locked.Title,
 			Source: "check_in_removed", EventID: locked.ID, ActedByUserID: caller.ID,
-		}); err != nil {
+		}, userID); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, q, audit.Entry{
