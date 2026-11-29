@@ -3,7 +3,8 @@
 // officer's list, door list and export, and everything a member sees of events.
 // Then the officer's writes (create, update, the door and its code, and the
 // check-ins an officer makes and undoes), which every OFFICER method of this
-// service is. The member's writes (check-in, RSVP) are added to the same Service.
+// service is. Last the member's writes: the door (CheckIn, selfcheckin.go) and
+// the seats (Rsvp and CancelRsvp, rsvp.go), each for the caller alone.
 //
 // Two rules hold for every method. The stored check-in key (buzz_event.checkInCode)
 // is a bearer credential, so no response has a field for it, and only the queries

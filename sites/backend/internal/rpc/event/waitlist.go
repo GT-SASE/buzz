@@ -17,8 +17,7 @@ import (
 // race-safe: whatever adds or removes an RSVP, joins or leaves the waitlist, or
 // changes the seat count takes the event row's lock first and does all of it in
 // that one transaction. An edit has locked the rows it reaches (EventLockMany)
-// before it gets here. The RSVP and the waitlist that members make are the next
-// router's.
+// before it gets here, and so has an RSVP or a cancel (rsvp.go).
 
 // promoteMax is how many members one promotion moves at most.
 const promoteMax = 1000
@@ -60,7 +59,7 @@ func promoteWaitlist(ctx context.Context, q *buzz.Queries, e buzz.BuzzEvent, now
 	if err := q.EventWaitlistDrop(ctx, buzz.EventWaitlistDropParams{EventID: e.ID, UserIds: ids}); err != nil {
 		return nil, err
 	}
-	if err := q.EventRsvpAdd(ctx, buzz.EventRsvpAddParams{
+	if _, err := q.EventRsvpAdd(ctx, buzz.EventRsvpAddParams{
 		EventID: e.ID,
 		UserIds: ids,
 		At:      pgtype.Timestamptz{Time: now, Valid: true},

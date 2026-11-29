@@ -26,10 +26,27 @@ var lineBreaks = regexp.MustCompile(`[\r\n]+`)
 // entry as the one sent before, with a later SEQUENCE, so the calendar replaces
 // it. It reports whether the message went out, and logs why when it did not.
 func (n *Notifier) sendInvite(ctx context.Context, method Method, e InviteEvent, to string, change Change) bool {
+	subject, text := changeCopy(change, e.Title)
+	return n.send(ctx, method, e, to, subject, text)
+}
+
+// MemberInvite is sendCalendarInvite for a member's own doing, with no change
+// behind it: their RSVP puts the event on their calendar (REQUEST) and their
+// cancel takes it off (CANCEL). It reports whether the message went out, which is
+// false when no mail account is set, and it outlives the request that asked: the
+// RSVP it answers has committed. Call it after the commit.
+func (n *Notifier) MemberInvite(ctx context.Context, method Method, e InviteEvent, to string) bool {
+	subject, text := "You're going: "+e.Title, "See you at "+e.Title+". It's on your calendar."
+	if method == Cancel {
+		subject, text = "Cancelled: "+e.Title, "Your RSVP for "+e.Title+" is cancelled."
+	}
+	return n.send(context.WithoutCancel(ctx), method, e, to, subject, text)
+}
+
+func (n *Notifier) send(ctx context.Context, method Method, e InviteEvent, to, subject, text string) bool {
 	if n.Mail == nil {
 		return false
 	}
-	subject, text := changeCopy(change, e.Title)
 	err := n.Mail.SendInvite(ctx, to, lineBreaks.ReplaceAllString(subject, " "), text, mail.Invite{
 		Method:  string(method),
 		Content: InviteICS(method, e, n.Mail.User, to, time.Now()),

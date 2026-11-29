@@ -17,6 +17,8 @@ buzz.v1.ElectionService/Current MEMBER
 buzz.v1.ElectionService/Nominate MEMBER
 buzz.v1.ElectionService/Vote MEMBER
 buzz.v1.ElectionService/WithdrawNomination MEMBER
+buzz.v1.EventService/CancelRsvp MEMBER
+buzz.v1.EventService/CheckIn MEMBER
 buzz.v1.EventService/Create OFFICER
 buzz.v1.EventService/ExportAttendance OFFICER
 buzz.v1.EventService/GetById OFFICER
@@ -30,6 +32,7 @@ buzz.v1.EventService/Peek MEMBER
 buzz.v1.EventService/PresentCode OFFICER
 buzz.v1.EventService/RegenerateCode OFFICER
 buzz.v1.EventService/RemoveCheckIn OFFICER
+buzz.v1.EventService/Rsvp MEMBER
 buzz.v1.EventService/RsvpState MEMBER
 buzz.v1.EventService/SetArchived OFFICER
 buzz.v1.EventService/SetCheckInEnabled OFFICER
