@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification and resume services, the first two routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume and page services, the first three routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -48,6 +48,7 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | Service | Package | Ports |
 | --- | --- | --- |
 | `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
+| `PageService` | `internal/rpc/page` | `routers/page.ts`, `page-slug.ts`, and what the page-image route writes |
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
 
 What a port keeps and what it reuses:
@@ -58,6 +59,8 @@ What a port keeps and what it reuses:
 - **Missing tables.** `db.IsUndefinedTable` is `isUndefinedTable`: where the TypeScript answers a default while a migration has not run, so does the Go.
 - **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are `slice(0, n)` and `trim()`, for values that are stored.
 - **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
+- **The page builder.** `buzz_page` is what is live and `buzz_page_version` is every save: one open draft per page is edited in place, a publish stamps it, a restore opens a version from an old one, and a slug change at publish leaves a `buzz_page_redirect` row that names the page, so chains are one hop. Every `UPDATE` of `buzz_page` sets `updatedAt` itself, where Drizzle's `` did. The zod limits of a page's text are checked in the handler, not by protovalidate, because they are written in JavaScript's terms: the title and description are trimmed first (`jstext.Trim`) and every length counts UTF-16 units (an emoji is 2). So a bad slug, title or body is `invalid_argument` with a sentence, where TypeScript answered a `ZodError`, and the page editor shows `error.message` either way. The reserved slugs are a copy of `RESERVED_PAGE_SLUGS` that `TestReservedSlugsMatchTypeScript` and `TestReservedSlugsTrackTheAppRouter` hold to the TypeScript list and to the route folders of `sites/web`.
+- **Page images.** `PageService.UploadImage` is the write half of `POST /api/admin/page-image`: Next still decodes, scales and re-encodes with sharp, then sends the WebP bytes. The route took its upload token before sharp, so Next calls `ReserveImageUpload` first, which only counts the officer's hit under the route's key (`page-image:<id>`, 12 a minute) and answers `resource_exhausted` when it is over. `UploadImage` takes no token, so an upload costs one: it checks the size, the dimensions and the WebP header against what the table's CHECKs allow, computes the etag from the bytes and writes the row and the `page.upload_image` audit row in one transaction. The route must keep `sameOriginRejection` before any Go call, because both calls are the officer's own and a cross-site request could otherwise spend their tokens or store their upload. The route does not call either yet: it moves with the flip, and drops its own `takeToken` then so the key is not counted twice.
 
 Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
 
