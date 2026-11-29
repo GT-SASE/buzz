@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume and page services, the first three routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume, page, announcement, headshot and mentorship services, the first routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -52,6 +52,7 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
 | `AnnouncementService` | `internal/rpc/announcement` | `routers/announcement.ts` |
 | `HeadshotService` | `internal/rpc/headshot` | `routers/headshot.ts`, `board.ts`, and what `/api/portal/headshot` stores |
+| `MentorshipService` | `internal/rpc/mentorship` | `routers/mentorship.ts`: the member's calls (`mine`, `expressInterest`, `withdraw`, `groups`, `myGroup`, `joinGroup`, `leaveGroup`). The officer's calls join this service |
 
 What a port keeps and what it reuses:
 
@@ -166,7 +167,7 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 
 **Why `QueryExecModeCacheDescribe`.** pgx's default mode makes named prepared statements, and Neon's pooler is PgBouncer in transaction mode, which can hand the next transaction a different server connection. This mode caches only each statement's types and sends the query itself unnamed, in one round trip once cached. It does not depend on A9 below, which stays unproven.
 
-**Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle. Drizzle keeps its `$defaultFn` and prefers it, so TypeScript inserts are unchanged. That also keeps them off PGX's engine, which cannot yet run a multi-row `INSERT ... VALUES (DEFAULT), (DEFAULT)` on `gen_random_uuid()`. `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself.
+**Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle. Drizzle keeps its `$defaultFn` and prefers it, so TypeScript inserts are unchanged. That also keeps them off PGX's engine, which cannot yet run a multi-row `INSERT ... VALUES (DEFAULT), (DEFAULT)` on `gen_random_uuid()`. `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself, and so does every `INSERT` into a table whose `updatedAt` has no default (`buzz_mentorship_enrollment`, `buzz_kin_group`): Drizzle also runs `$onUpdate` when it inserts, so a TypeScript row never has a null `updatedAt` there.
 
 ## The Discord bot library
 

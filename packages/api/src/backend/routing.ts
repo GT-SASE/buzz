@@ -23,6 +23,9 @@ export const SHADOW: readonly string[] = [
   "announcement.get",
   "headshot.mine",
   "headshot.seats",
+  "mentorship.mine",
+  "mentorship.groups",
+  "mentorship.myGroup",
 ];
 
 /**

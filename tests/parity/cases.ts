@@ -2,6 +2,7 @@ import type { SQL } from "bun";
 
 import { CASES as announcementHeadshot } from "./announcement-headshot";
 import type { Case, TsCall, Who } from "./harness";
+import { CASES as mentorship } from "./mentorship";
 
 /**
  * The parity cases: one or more per procedure in `GO` or `SHADOW`
@@ -399,4 +400,5 @@ export const CASES: Case[] = [
   // move behind the facade.
   ...pageCases(),
   ...announcementHeadshot,
+  ...mentorship,
 ];
