@@ -69,6 +69,10 @@ RETURNING *;
 -- so two calls at once cannot both insert it. Nobody is seated. One statement,
 -- so the count of what there was to copy and the count of what was made are of
 -- the same snapshot.
+-- The rows go in by lower(name), the unique index's key. Ordered by name, a
+-- rename of letter case between two calls at once could put two keys in one
+-- order for one call and the other order for the other, and each would wait on
+-- the key the other holds (40P01).
 WITH source AS (
   SELECT name, description, capacity, "isOpen"
   FROM buzz_kin_group
@@ -78,7 +82,7 @@ made AS (
   INSERT INTO buzz_kin_group (year, semester, name, description, capacity, "isOpen", "updatedAt")
   SELECT sqlc.arg(year)::text, sqlc.arg(to_semester)::text, name, description, capacity, "isOpen", now()
   FROM source
-  ORDER BY name
+  ORDER BY lower(name)
   ON CONFLICT DO NOTHING
   RETURNING id
 )
