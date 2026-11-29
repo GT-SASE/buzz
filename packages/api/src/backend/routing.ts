@@ -14,7 +14,14 @@
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
 export const GO: readonly string[] = [];
-export const SHADOW: readonly string[] = ["notification.mine", "resume.mine"];
+export const SHADOW: readonly string[] = [
+  "committee.byId",
+  "committee.cycles",
+  "committee.list",
+  "committee.mine",
+  "notification.mine",
+  "resume.mine",
+];
 
 /**
  * Queries that write something, so a second implementation answering them
