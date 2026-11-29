@@ -24,7 +24,8 @@ export const SHADOW: readonly string[] = [
   "member.leaderboard",
   "member.leaderboardPreference",
   "member.list",
-  "member.metrics",
+  // Not member.metrics: its `since` instants are the clock, so Go, which answers
+  // after TypeScript, would differ on every call. Its parity case reads it.
   "member.profile",
   "notification.mine",
   "page.byId",
