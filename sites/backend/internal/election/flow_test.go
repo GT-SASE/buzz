@@ -473,3 +473,76 @@ func TestBallotShuffleAtClose(t *testing.T) {
 		t.Errorf("distinct xmin = %d (%v), want 1", xmins, err)
 	}
 }
+
+// failing is an announcer whose every send fails. It records, as it is called,
+// whether its context had ended and when it would, and the phase stored.
+type failing struct {
+	pool     *pgxpool.Pool
+	called   bool
+	ended    error
+	deadline time.Time
+	stored   string
+}
+
+func (f *failing) Phase(ctx context.Context, title string, _ election.Phase, _ func(context.Context) ([]election.Recipient, error)) election.Notice {
+	f.called, f.ended = true, ctx.Err()
+	f.deadline, _ = ctx.Deadline()
+	_ = f.pool.QueryRow(ctx, `SELECT phase FROM buzz_election WHERE title = $1`, title).Scan(&f.stored)
+	return election.Notice{Failed: 3, Channel: "failed"}
+}
+
+func TestAFailedNoticeNeverFailsTheCall(t *testing.T) {
+	// A flip has committed by the time anyone is told, so a send that fails is
+	// counted in the notice and nothing more: the call succeeds, the phase stays.
+	t.Run("in place", func(t *testing.T) {
+		r := newRig(t)
+		runner := r.member(t, "runner", 1)
+		e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{runner}})
+		announcer := &failing{pool: r.pool}
+
+		res, err := election.New(r.pool, announcer).Advance(t.Context(), election.Options{ElectionID: e.ID, To: election.Voting, ActorID: "officer"})
+
+		if err != nil || !res.Changed || res.Phase != election.Voting {
+			t.Fatalf("Advance = %+v, %v; want the flip, with no error", res, err)
+		}
+		if res.Notice.Failed != 3 || res.Notice.Channel != "failed" {
+			t.Errorf("notice = %+v, want the failure counted", res.Notice)
+		}
+		if announcer.stored != "voting" || r.phase(t, e.ID) != "voting" {
+			t.Errorf("the announcement saw %q and the phase is %q, want voting, committed before the announcement", announcer.stored, r.phase(t, e.ID))
+		}
+	})
+
+	t.Run("deferred past the end of the request", func(t *testing.T) {
+		r := newRig(t)
+		runner := r.member(t, "runner", 1)
+		past := time.Now().Add(-time.Minute)
+		electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{runner}, OpensAt: &past})
+		announcer := &failing{pool: r.pool}
+		var later electiontest.Later
+		request, endRequest := context.WithCancel(t.Context())
+
+		run, err := election.New(r.pool, announcer).RunScheduledFlips(request, time.Now(), later.Defer)
+
+		if err != nil || len(run.Flipped) != 1 {
+			t.Fatalf("RunScheduledFlips = %+v, %v; want the flip, with no error", run, err)
+		}
+		if announcer.called || later.Pending() != 1 {
+			t.Fatalf("the announcement ran inside the request: called %v, pending %d", announcer.called, later.Pending())
+		}
+		endRequest() // the response has gone out, and the request with it
+		later.Run()
+		if !announcer.called {
+			t.Fatal("the deferred announcement never ran")
+		}
+		if announcer.ended != nil {
+			t.Errorf("the announcement's context had ended with the request: %v", announcer.ended)
+		}
+		if announcer.deadline.IsZero() || time.Until(announcer.deadline) > 10*time.Second {
+			t.Errorf("deadline %v, want one within 10 s", announcer.deadline)
+		}
+		if announcer.stored != "voting" {
+			t.Errorf("the announcement saw phase %q, want voting, committed before it", announcer.stored)
+		}
+	})
+}

@@ -48,6 +48,13 @@ const NotReady = "Approve at least one candidate before opening voting."
 // cronActor is who the audit log names for a flip no officer clicked.
 const cronActor = "system:cron"
 
+// announceDeadline bounds an announcement. It is made after the flip has
+// committed, in the request that started it unless a Defer says otherwise, so a
+// slow mail server must not hold that request open, and it stays under the 15 s
+// the facade waits for Go (GO_TIMEOUT_MS in packages/api/src/backend/forward.ts):
+// a call that has committed must not time out on its email.
+const announceDeadline = 10 * time.Second
+
 // BadRequest is the refusal of a rule of the flow, the TRPCError BAD_REQUEST of
 // the TypeScript.
 func BadRequest(message string) error {
@@ -240,21 +247,23 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 		return Result{Reason: moved.reason}, nil
 	}
 
-	// After the commit: a failed send never undoes the phase change. The send
-	// outlives the request that started it.
+	// After the commit: a failed send never undoes the phase change, and never
+	// fails the call. The send outlives the request that started it, within
+	// announceDeadline.
 	res := Result{Changed: true, ID: moved.election.ID, Phase: o.To, Notice: Notice{Channel: "off"}}
 	if !moved.announce || f.announce == nil {
 		return res, nil
 	}
 	e := moved.election
 	send := func(ctx context.Context) Notice {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), announceDeadline)
+		defer cancel()
 		return f.announce.Phase(ctx, e.Title, o.To, func(ctx context.Context) ([]Recipient, error) {
 			return f.recipients(ctx, e, now)
 		})
 	}
 	if o.Defer != nil {
-		sendCtx := context.WithoutCancel(ctx)
-		o.Defer(func() { send(sendCtx) })
+		o.Defer(func() { send(ctx) })
 	} else {
 		res.Notice = send(ctx)
 	}
