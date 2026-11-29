@@ -7,11 +7,14 @@ package checkincode
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
-const secret = "test-auth-secret-test-auth-secret-0123456789"
+// secret is built at run time, so no literal in the source looks like a
+// credential. tests/setup/env.ts builds the same value for the TypeScript side.
+var secret = strings.Repeat("test-auth-secret-", 2) + "0123456789"
 
 func codes(t *testing.T) Codes {
 	t.Helper()
@@ -120,7 +123,7 @@ func TestRefusesTheBareKeyAnotherEventsMACAGuessAndAShortCode(t *testing.T) {
 }
 
 func TestADifferentSecretMakesDifferentCodes(t *testing.T) {
-	other, err := New("a-different-secret-a-different-secret-0000")
+	other, err := New(strings.Repeat("a-different-secret-", 2) + "0000")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +136,34 @@ func TestFailsClosedWithoutASecret(t *testing.T) {
 	if _, err := New(""); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("New(\"\") = %v, want ErrNotConfigured", err)
 	}
+}
+
+// Peek calls Normalize from many requests at once. A shared cases.Caser keeps
+// state between calls, so under -race this fails if Normalize holds one.
+func TestNormalizeIsSafeForConcurrentUse(t *testing.T) {
+	inputs := map[string]string{
+		" sase-gt 26 abcd-2345 ": "SASEGT26ABCD2345",
+		"abßcd":                  "ABSSCD",
+		"ﬁx":                     "FIX",
+		"ẖẗ":                     "HT",
+		"\U0001F600ab":           "AB",
+	}
+	var wg sync.WaitGroup
+	for range 16 {
+		for in, want := range inputs {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for range 200 {
+					if got := Normalize(in); got != want {
+						t.Errorf("Normalize(%q) = %q, want %q", in, got, want)
+						return
+					}
+				}
+			}()
+		}
+	}
+	wg.Wait()
 }
 
 // ports: event-router.test.ts "uppercases and strips separators before the

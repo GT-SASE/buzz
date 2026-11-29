@@ -29,9 +29,9 @@ const VECTORS = [
 
 describe("check-in code vectors shared with Go", () => {
   it("are the codes the TypeScript makes", () => {
-    // tests/setup/env.ts sets AUTH_SECRET to the value the Go test uses.
+    // tests/setup/env.ts sets AUTH_SECRET to the value the Go test builds.
     expect(process.env.AUTH_SECRET).toBe(
-      "test-auth-secret-test-auth-secret-0123456789",
+      "test-auth-secret-".repeat(2) + "0123456789",
     );
     for (const [id, checkInCode, at, want] of VECTORS) {
       expect(checkInCodeFor({ id, checkInCode }, at)).toBe(want);

@@ -94,15 +94,14 @@ func (c Codes) IsCurrent(eventID, storedKey, submitted string, at time.Time) boo
 	return ok == 1
 }
 
-var upper = cases.Upper(language.Und)
-
 // Normalize is normalizeCode: "  ab-cd ef " is "ABCDEF". Members retype these,
 // so case, spaces and dashes do not matter. JavaScript's toUpperCase applies the
 // full case mapping ("ß" is "SS", "ﬁ" is "FI"), so this does too, before every
-// character outside A-Z and 0-9 is dropped.
+// character outside A-Z and 0-9 is dropped. A cases.Caser keeps state between
+// calls and is not safe for concurrent use, so each call makes its own.
 func Normalize(input string) string {
 	var b strings.Builder
-	for _, r := range upper.String(input) {
+	for _, r := range cases.Upper(language.Und).String(input) {
 		if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
 			b.WriteRune(r)
 		}
