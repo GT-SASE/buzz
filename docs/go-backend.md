@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification and resume services, the first two routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume and member services, the first three routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -39,7 +39,7 @@ Bodies over 5 MB are refused, and request compression is off: connect-go inflate
 
 A message with a protovalidate rule needs three things beyond the annotation, which `NotificationService.Save` did first: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`, which writes `buf.lock`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and `include_imports: true` on the `protoc-gen-es` plugin so `buf/validate/validate_pb.ts` is generated. A switch that must be sent is `optional bool` with `(buf.validate.field).required = true`: a plain `bool` cannot tell false from absent.
 
-Every message of every service is in package `buzz.v1`, so a request or response is named `<Service><Method>Request` (`ResumeServiceMineRequest`), or two services with a `Mine` would collide. A request that must not name a member has no `user_id`; one an officer sends names the member `member_id`.
+Every message of every service is in package `buzz.v1`, so a request or response is named `<Service><Method>Request` (`ResumeServiceMineRequest`), or two services with a `Mine` would collide. A request that must not name a member has no `user_id`; one an officer sends names the member `member_id`, or `user_id`, `user_ids` and `id` where the procedure's own input did, because the facade maps an input to the message by field name (`MemberService`).
 
 ## Services
 
@@ -49,6 +49,7 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | --- | --- | --- |
 | `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
+| `MemberService` | `internal/rpc/member` | `routers/member.ts` and `leaderboard-rank.ts` |
 
 What a port keeps and what it reuses:
 
@@ -58,6 +59,8 @@ What a port keeps and what it reuses:
 - **Missing tables.** `db.IsUndefinedTable` is `isUndefinedTable`: where the TypeScript answers a default while a migration has not run, so does the Go.
 - **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are `slice(0, n)` and `trim()`, for values that are stored.
 - **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
+
+**Member.** Thirteen methods: the roster (`List`, `Metrics`, `ExportRoster`, `ById`), accounts (`RevokeSessions`, `SetRole`), years (`GraduationYears`, `SetGraduationYear`) and what a member keeps (`Leaderboard`, `Profile`, `SetProfile`, `LeaderboardPreference`, `SetLeaderboardPreference`). The roster is one sqlc query whose three `CASE` sort terms leave only the requested one non-constant. `ExportRoster` takes `export-roster:<id>` and writes `export.roster` before it returns, so it is in `NEVER_SHADOW`; `SetRole` locks the user row and writes `member.set_role` in its transaction; `RevokeSessions` writes no audit row, as the procedure writes none. `SetRole` is the one method only a super admin reaches, and nobody sets their own role to anything but the one they hold. A `MEMBER` method reads the user from `rpc.CallerFrom` alone. Two differences from the procedures, both for a caller that is not the web app: an omitted `tiers` and an empty one both mean `[0]`, and an omitted `graduationYear` clears the year as `null` does. Connect's JSON drops an enum name it does not know instead of refusing it, so the facade is what refuses a bad `sort` or `period`, and `SetRole` refuses an unset role. `Service.now` is the clock the windows read, which the unit tests move; the parity cases seed relative to the database's `now()` instead.
 
 Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
 
