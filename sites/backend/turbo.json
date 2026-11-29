@@ -3,13 +3,17 @@
   "extends": ["//"],
   "tasks": {
     "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum", "db/**"] },
+    // The page service's tests read the route folders of the web app and the
+    // TypeScript list of reserved slugs, which a Go file does not name.
     "test": {
       "inputs": [
         "**/*.go",
         "go.mod",
         "go.sum",
         "db/**",
-        "internal/rpc/access.golden"
+        "internal/rpc/access.golden",
+        "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/packages/api/src/page-slug.ts"
       ]
     },
     // Needs a disposable Postgres in TEST_DATABASE_URL. Without it the database
@@ -21,6 +25,8 @@
         "go.sum",
         "db/**",
         "internal/rpc/access.golden",
+        "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/packages/api/src/page-slug.ts",
         "$TURBO_ROOT$/packages/api/src/rate-limit.ts",
         "$TURBO_ROOT$/packages/db/src/**",
         "$TURBO_ROOT$/tests/helpers/rate-limit-instance.ts"
