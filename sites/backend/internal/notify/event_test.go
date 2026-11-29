@@ -103,15 +103,34 @@ func TestEventChange(t *testing.T) {
 
 	t.Run("sends from the chapter, with the entry's organizer the chapter's address", func(t *testing.T) {
 		r := newRig()
-		r.n.Now = func() time.Time { return time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC) }
 		r.n.EventChange(t.Context(), q, fallGBM, Moved, members(1), true)
 		m := r.m.sent[0]
 		if m.From.Name != "GT SASE" || m.From.Address != "chapter@example.com" {
 			t.Errorf("from = %v", m.From)
 		}
-		want := InviteICS(Request, fallGBM, "chapter@example.com", "m0@example.com", time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
-		if m.Invite.Content != want {
-			t.Errorf("entry\n%s\nwant\n%s", m.Invite.Content, want)
+		// DTSTAMP and SEQUENCE are the clock's; the rest is the entry the TypeScript
+		// writes (see TestInviteICSIsByteIdenticalToTheTypeScripts).
+		clockless := func(ics string) string {
+			var keep []string
+			for line := range strings.SplitSeq(ics, "\r\n") {
+				if !strings.HasPrefix(line, "DTSTAMP:") && !strings.HasPrefix(line, "SEQUENCE:") {
+					keep = append(keep, line)
+				}
+			}
+			return strings.Join(keep, "\r\n")
+		}
+		if got, want := clockless(m.Invite.Content), clockless(InviteICS(Request, fallGBM, "chapter@example.com", "m0@example.com", time.Time{})); got != want {
+			t.Errorf("entry\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("sends an event whose title has a line break, on one line of the subject", func(t *testing.T) {
+		r := newRig()
+		e := fallGBM
+		e.Title = "Fall\r\nGBM\nBcc: all@example.com"
+		got := r.n.EventChange(t.Context(), q, e, Moved, members(1), true)
+		if got.Sent != 1 || r.m.sent[0].Subject != "Updated: Fall GBM Bcc: all@example.com" {
+			t.Errorf("notice %+v, subject %q", got, r.m.sent[0].Subject)
 		}
 	})
 

@@ -182,7 +182,7 @@ func TestAnInviteIsAnAlternativeOfTheText(t *testing.T) {
 	var got [][2]string
 	for {
 		p, err := r.NextPart()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

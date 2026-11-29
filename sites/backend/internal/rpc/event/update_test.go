@@ -169,7 +169,7 @@ func (f *fixture) series(title string, n int32) []occurrence {
 // editing is an update of occurrence o that keeps its form but for what the test
 // changes.
 func editing(o occurrence, scope buzzv1.EventScope, change func(*buzzv1.EventServiceUpdateRequest)) *buzzv1.EventServiceUpdateRequest {
-	r := &buzzv1.EventServiceUpdateRequest{Id: o.ID, Title: o.Title, StartsAt: stamp(o.StartsAt), PointsValue: ptr(int32(o.Points)), Scope: scope}
+	r := &buzzv1.EventServiceUpdateRequest{Id: o.ID, Title: o.Title, StartsAt: stamp(o.StartsAt), PointsValue: ptr(o.Points), Scope: scope}
 	if o.Location != "" {
 		r.Location = ptr(o.Location)
 	}
@@ -226,14 +226,14 @@ func TestUpdateEditsThisAndLaterOccurrencesNeverEarlierOnesAndOnlyWhatChanged(t 
 	}
 	// The hand-edited room survives: location was not part of this edit.
 	var places []string
-	var points []int
+	var points []int32
 	for _, o := range after {
 		places, points = append(places, o.Location), append(points, o.Points)
 	}
 	if want := []string{"Klaus 1116", "Klaus 1116", "CULC 144", "Klaus 1116"}; !slices.Equal(places, want) {
 		t.Errorf("locations = %v, want %v", places, want)
 	}
-	if want := []int{10, 25, 25, 25}; !slices.Equal(points, want) {
+	if want := []int32{10, 25, 25, 25}; !slices.Equal(points, want) {
 		t.Errorf("points = %v, want %v", points, want)
 	}
 

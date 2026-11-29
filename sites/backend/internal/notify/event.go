@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,12 +19,8 @@ const sendBatch = 5
 // Recipient is a member a message goes to.
 type Recipient struct{ ID, Email string }
 
-func (n *Notifier) now() time.Time {
-	if n.Now != nil {
-		return n.Now()
-	}
-	return time.Now()
-}
+// lineBreaks are what a title may hold that a Subject header may not.
+var lineBreaks = regexp.MustCompile(`[\r\n]+`)
 
 // sendInvite is sendCalendarInvite for a change the organizer made: the same
 // entry as the one sent before, with a later SEQUENCE, so the calendar replaces
@@ -33,9 +30,9 @@ func (n *Notifier) sendInvite(ctx context.Context, method Method, e InviteEvent,
 		return false
 	}
 	subject, text := changeCopy(change, e.Title)
-	err := n.Mail.SendInvite(ctx, to, subject, text, mail.Invite{
+	err := n.Mail.SendInvite(ctx, to, lineBreaks.ReplaceAllString(subject, " "), text, mail.Invite{
 		Method:  string(method),
-		Content: InviteICS(method, e, n.Mail.User, to, n.now()),
+		Content: InviteICS(method, e, n.Mail.User, to, time.Now()),
 	})
 	if err != nil {
 		n.log().ErrorContext(ctx, "Calendar invite failed", "err", err)
@@ -49,18 +46,20 @@ func (n *Notifier) sendInvite(ctx context.Context, method Method, e InviteEvent,
 func inBatches[T any](items []T, send func(T) bool) (sent, failed int32) {
 	for i := 0; i < len(items); i += sendBatch {
 		var wg sync.WaitGroup
-		var lost atomic.Int32
+		var went, lost atomic.Int32
 		for _, item := range items[i:min(i+sendBatch, len(items))] {
 			wg.Go(func() {
-				if !send(item) {
+				if send(item) {
+					went.Add(1)
+				} else {
 					lost.Add(1)
 				}
 			})
 		}
 		wg.Wait()
-		failed += lost.Load()
+		sent, failed = sent+went.Load(), failed+lost.Load()
 	}
-	return int32(len(items)) - failed, failed
+	return sent, failed
 }
 
 // toMembers sends one message to each member who has not opted out of category,
@@ -77,13 +76,16 @@ func (n *Notifier) toMembers(ctx context.Context, q *buzz.Queries, category Cate
 		return Notice{Failed: 1, Channel: ChannelOff}
 	}
 	var wanted []Recipient
+	var skipped int32
 	for _, r := range recipients {
-		if !optedOut[r.ID] {
+		if optedOut[r.ID] {
+			skipped++
+		} else {
 			wanted = append(wanted, r)
 		}
 	}
 	sent, failed := inBatches(wanted, func(r Recipient) bool { return send(r.Email) })
-	return Notice{Sent: sent, Failed: failed, Skipped: int32(len(recipients) - len(wanted)), Channel: ChannelOff}
+	return Notice{Sent: sent, Failed: failed, Skipped: skipped, Channel: ChannelOff}
 }
 
 // whenLayout is how the channel post writes a start: Intl's en-US with a short

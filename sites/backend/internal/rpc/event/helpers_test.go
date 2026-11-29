@@ -121,7 +121,6 @@ func setup(t *testing.T) *fixture {
 		Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: sent},
 		HTTP: &http.Client{Transport: posted},
 		Log:  slog.New(slog.DiscardHandler),
-		Now:  func() time.Time { return clock },
 	})
 	svc.clock = func() time.Time { return clock }
 	svc.authSecret = func() string { return authSecret }

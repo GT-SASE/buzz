@@ -28,7 +28,15 @@ import (
 // is free.
 const attempts = 5
 
+// windowMs is how long a code is on screen, in the milliseconds PresentCode says.
+const windowMs = int32(checkincode.Window / time.Millisecond)
+
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
+
+// count is a number of events or members as the contract's int32. Every list it
+// counts is bounded, by 26 events of a series or by the 1000 members a promotion
+// moves, far below what an int32 holds.
+func count(n int) int32 { return int32(n) } //nolint:gosec // G115: see above.
 
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
@@ -115,7 +123,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	m := req.Msg
-	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.PointsValue, m.MaxCheckIns)
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
 	rep, repeatProblems := parseRepeat(m.Repeat)
 	if problems = append(problems, repeatProblems...); len(problems) > 0 {
 		return nil, rpc.Invalid(problems...)
@@ -169,7 +177,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventS
 		StartsAt: ts(first.StartsAt), PointsValue: first.PointsValue, CheckInEnabled: first.CheckInEnabled,
 		MaxCheckIns: intOf(first.MaxCheckIns), CurrentCheckIns: first.CurrentCheckIns, ArchivedAt: tsOf(first.ArchivedAt),
 		CreatedById: first.CreatedById, CreatedAt: ts(first.CreatedAt), UpdatedAt: tsOf(first.UpdatedAt),
-		Occurrences: int32(len(created)),
+		Occurrences: count(len(created)),
 	}), nil
 }
 
@@ -214,7 +222,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	}
 	m := req.Msg
 	now := s.now()
-	f, problems := parseForm(now, m.Title, m.Description, m.Location, m.StartsAt, m.PointsValue, m.MaxCheckIns)
+	f, problems := parseForm(now, m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
 	if len(problems) > 0 {
 		return nil, rpc.Invalid(problems...)
 	}
@@ -225,6 +233,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// low, and a cancel racing a capacity change cannot leave a seat empty with
 	// someone waiting.
 	var results []edit
+	mine := -1 // where the event named is in results
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := lockOccurrences(ctx, q, id, scope)
@@ -300,6 +309,9 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 
 			// Seats added: whoever has been waiting longest gets them now.
 			e := edit{before: current, row: row}
+			if current.ID == id {
+				mine = len(results)
+			}
 			if current.MaxCheckIns.Valid && (!row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32) {
 				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, now); err != nil {
 					return err
@@ -308,8 +320,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			results = append(results, e)
 		}
 
-		mine := results[indexOfEdit(results, id)]
-		return auditUpdate(ctx, q, caller.ID, mine, changed, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1, len(results))
+		return auditUpdate(ctx, q, caller.ID, results[mine], changed, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1, len(results))
 	})
 	if err != nil {
 		return nil, err
@@ -331,7 +342,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	}
 	var promoted int32
 	for _, r := range results {
-		promoted += int32(len(r.promoted))
+		promoted += count(len(r.promoted))
 		s.notify.WaitlistPromotion(ctx, inviteEvent(r.row), r.promoted)
 	}
 	invites := notify.NoNotice
@@ -339,28 +350,19 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		invites = notify.SumNotices(notices)
 	}
 
-	row := results[indexOfEdit(results, id)].row
+	row := results[mine].row
 	return connect.NewResponse(&buzzv1.EventServiceUpdateResponse{
 		Id: row.ID, Title: row.Title, Description: textOf(row.Description), Location: textOf(row.Location),
 		StartsAt: ts(row.StartsAt), PointsValue: row.PointsValue, CheckInEnabled: row.CheckInEnabled,
 		MaxCheckIns: intOf(row.MaxCheckIns), CurrentCheckIns: row.CurrentCheckIns, ArchivedAt: tsOf(row.ArchivedAt),
 		CreatedById: row.CreatedById, CreatedAt: ts(row.CreatedAt), UpdatedAt: tsOf(row.UpdatedAt),
-		Invites: invites.Proto(), Occurrences: int32(len(results)), Promoted: promoted,
+		Invites: invites.Proto(), Occurrences: count(len(results)), Promoted: promoted,
 	}), nil
 }
 
 func indexOf(rows []buzz.BuzzEvent, id string) int {
 	for i, r := range rows {
 		if r.ID == id {
-			return i
-		}
-	}
-	return -1
-}
-
-func indexOfEdit(edits []edit, id string) int {
-	for i, e := range edits {
-		if e.row.ID == id {
 			return i
 		}
 	}
@@ -530,7 +532,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		invites = notify.SumNotices(notices)
 	}
 	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
-		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: int32(len(changes)), Invites: invites.Proto(),
+		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),
 	}), nil
 }
 
@@ -595,7 +597,7 @@ func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.E
 	return connect.NewResponse(&buzzv1.EventServicePresentCodeResponse{
 		Code:         codes.For(ev.ID, ev.CheckInCode, now),
 		WindowEndsAt: float64(checkincode.WindowEnd(now).UnixMilli()),
-		WindowMs:     int32(checkincode.Window.Milliseconds()),
+		WindowMs:     windowMs,
 		ServerNow:    float64(now.UnixMilli()),
 	}), nil
 }

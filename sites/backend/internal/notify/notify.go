@@ -65,8 +65,6 @@ type Notifier struct {
 	Webhook string       // NOTIFY_DISCORD_WEBHOOK_URL
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
-	// Now is the clock of an invite's DTSTAMP and SEQUENCE. nil uses time.Now.
-	Now func() time.Time
 }
 
 // FromEnv reads the environment variables of mail.FromEnv and

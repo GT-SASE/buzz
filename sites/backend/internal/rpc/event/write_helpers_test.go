@@ -25,15 +25,6 @@ func newEvent(title string) *buzzv1.EventServiceCreateRequest {
 	return &buzzv1.EventServiceCreateRequest{Title: title, StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10))}
 }
 
-// editOf is the update request that leaves event e as it is: the whole form,
-// which the target of an update always takes.
-func editOf(e *buzzv1.EventServiceCreateResponse) *buzzv1.EventServiceUpdateRequest {
-	return &buzzv1.EventServiceUpdateRequest{
-		Id: e.Id, Title: e.Title, Description: e.Description, Location: e.Location, StartsAt: e.StartsAt,
-		PointsValue: ptr(e.PointsValue), MaxCheckIns: e.MaxCheckIns,
-	}
-}
-
 func create(t *testing.T, c buzzv1connect.EventServiceClient, r *buzzv1.EventServiceCreateRequest) *buzzv1.EventServiceCreateResponse {
 	t.Helper()
 	res, err := c.Create(t.Context(), req(r))
@@ -78,8 +69,8 @@ type occurrence struct {
 	StartsAt            time.Time
 	Archived            bool
 	Position            int
-	Seats, Current      int // -1 for NULL seats
-	Points              int
+	Seats               int // -1 for NULL seats
+	Points              int32
 }
 
 // occurrences is the series of an event, in order. An event in no series is
@@ -88,7 +79,7 @@ func (f *fixture) occurrences(id string) []occurrence {
 	f.t.Helper()
 	rows, err := f.pool.Query(f.t.Context(), `
 		SELECT e.id, e.title, coalesce(e.location, ''), e."startsAt", e."archivedAt" IS NOT NULL, coalesce(m."position", 0),
-		       coalesce(e."maxCheckIns", -1), e."currentCheckIns", e."pointsValue"
+		       coalesce(e."maxCheckIns", -1), e."pointsValue"
 		FROM buzz_event e
 		LEFT JOIN buzz_event_series_member m ON m."eventId" = e.id
 		WHERE e.id = $1 OR m."seriesId" = (SELECT "seriesId" FROM buzz_event_series_member WHERE "eventId" = $1)
@@ -100,7 +91,7 @@ func (f *fixture) occurrences(id string) []occurrence {
 	var out []occurrence
 	for rows.Next() {
 		var o occurrence
-		if err := rows.Scan(&o.ID, &o.Title, &o.Location, &o.StartsAt, &o.Archived, &o.Position, &o.Seats, &o.Current, &o.Points); err != nil {
+		if err := rows.Scan(&o.ID, &o.Title, &o.Location, &o.StartsAt, &o.Archived, &o.Position, &o.Seats, &o.Points); err != nil {
 			f.t.Fatal(err)
 		}
 		out = append(out, o)

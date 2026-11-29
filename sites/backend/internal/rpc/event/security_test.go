@@ -73,7 +73,7 @@ func TestOnlyTheQueriesThatNeedTheCheckInKeyNameIt(t *testing.T) {
 	allowed := map[string]bool{"EventByCheckInKey": true, "EventInsert": true, "EventRekey": true, "EventPresentKey": true}
 	found := map[string]bool{}
 	for _, file := range []string{"event_read.sql", "event_write.sql"} {
-		src, err := os.ReadFile("../../../db/queries/buzz/" + file)
+		src, err := os.ReadFile("../../../db/queries/buzz/" + file) //nolint:gosec // G304: one of the two query files named above.
 		if err != nil {
 			t.Fatal(err)
 		}

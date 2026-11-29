@@ -48,7 +48,7 @@ func promoteWaitlist(ctx context.Context, q *buzz.Queries, e buzz.BuzzEvent, now
 	if free <= 0 {
 		return nil, nil
 	}
-	next, err := q.EventWaitlistHead(ctx, buzz.EventWaitlistHeadParams{EventID: e.ID, MaxRows: int32(min(free, promoteMax))})
+	next, err := q.EventWaitlistHead(ctx, buzz.EventWaitlistHeadParams{EventID: e.ID, MaxRows: count(int(min(free, promoteMax)))})
 	if err != nil || len(next) == 0 {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func promoteWaitlist(ctx context.Context, q *buzz.Queries, e buzz.BuzzEvent, now
 	if err := q.EventRsvpAdd(ctx, buzz.EventRsvpAddParams{
 		EventID: e.ID,
 		UserIds: ids,
-		At:      pgtype.Timestamptz{Time: now.Truncate(time.Millisecond), Valid: true},
+		At:      pgtype.Timestamptz{Time: now, Valid: true},
 	}); err != nil {
 		return nil, err
 	}
