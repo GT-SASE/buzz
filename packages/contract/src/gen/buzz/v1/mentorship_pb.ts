@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/mentorship.proto.
  */
 export const file_buzz_v1_mentorship: GenFile = /*@__PURE__*/
-  fileDesc("ChhidXp6L3YxL21lbnRvcnNoaXAucHJvdG8SB2J1enoudjEiwAIKEE1lbnRvcnNoaXBTaWdudXASDwoHdXNlcl9pZBgBIAEoCRIMCgR5ZWFyGAIgASgJEiUKBHJvbGUYAyABKA4yFy5idXp6LnYxLk1lbnRvcnNoaXBSb2xlEikKBnN0YXR1cxgEIAEoDjIZLmJ1enoudjEuTWVudG9yc2hpcFN0YXR1cxIRCgRub3RlGAUgASgJSACIAQESDgoGcG9pbnRzGAYgASgFEi8KC2Vucm9sbGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbm90ZSLiAgoOTWVudG9yc2hpcFNlYXQSDwoHdXNlcl9pZBgBIAEoCRIMCgR5ZWFyGAIgASgJEiUKBHJvbGUYAyABKA4yFy5idXp6LnYxLk1lbnRvcnNoaXBSb2xlEikKBnN0YXR1cxgEIAEoDjIZLmJ1enoudjEuTWVudG9yc2hpcFN0YXR1cxIRCgRub3RlGAUgASgJSACIAQESDgoGcG9pbnRzGAYgASgFEi8KC2Vucm9sbGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghncm91cF9pZBgKIAEoCUgBiAEBQgcKBV9ub3RlQgsKCV9ncm91cF9pZCLTAQoPS2luR3JvdXBTdW1tYXJ5EgoKAmlkGAEgASgJEhAKCHNlbWVzdGVyGAIgASgJEgwKBG5hbWUYAyABKAkSGAoLZGVzY3JpcHRpb24YBCABKAlIAIgBARIVCghjYXBhY2l0eRgFIAEoBUgBiAEBEg8KB2lzX29wZW4YBiABKAgSFAoMbWVtYmVyX2NvdW50GAcgASgFEg4KBnBvaW50cxgIIAEoBRIPCgdtZW50b3JzGAkgAygJQg4KDF9kZXNjcmlwdGlvbkILCglfY2FwYWNpdHkigwEKDktpbkdyb3VwTWVtYmVyEg8KB3VzZXJfaWQYASABKAkSJQoEcm9sZRgCIAEoDjIXLmJ1enoudjEuTWVudG9yc2hpcFJvbGUSDgoGcG9pbnRzGAMgASgFEhEKBG5hbWUYBCABKAlIAIgBARINCgVlbWFpbBgFIAEoCUIHCgVfbmFtZSJ4CghLaW5Hcm91cBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESKAoHbWVtYmVycxgEIAMoCzIXLmJ1enoudjEuS2luR3JvdXBNZW1iZXJCDgoMX2Rlc2NyaXB0aW9uIh4KHE1lbnRvcnNoaXBTZXJ2aWNlTWluZVJlcXVlc3QiVAodTWVudG9yc2hpcFNlcnZpY2VNaW5lUmVzcG9uc2USJwoGc2lnbnVwGAEgASgLMhcuYnV6ei52MS5NZW50b3JzaGlwU2VhdDoKkrUYBnNpZ251cCJ4CidNZW50b3JzaGlwU2VydmljZUV4cHJlc3NJbnRlcmVzdFJlcXVlc3QSMQoEcm9sZRgBIAEoDjIXLmJ1enoudjEuTWVudG9yc2hpcFJvbGVCCrpIB4IBBBABIAASEQoEbm90ZRgCIAEoCUgAiAEBQgcKBV9ub3RlImEKKE1lbnRvcnNoaXBTZXJ2aWNlRXhwcmVzc0ludGVyZXN0UmVzcG9uc2USKQoGc2lnbnVwGAEgASgLMhkuYnV6ei52MS5NZW50b3JzaGlwU2lnbnVwOgqStRgGc2lnbnVwIiIKIE1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXF1ZXN0IloKIU1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiYgoeTWVudG9yc2hpcFNlcnZpY2VHcm91cHNSZXF1ZXN0EjMKCHNlbWVzdGVyGAEgASgJQhy6SBlyFzIVXihmYWxsfHNwcmluZyktXGR7NH0kSACIAQFCCwoJX3NlbWVzdGVyIlcKH01lbnRvcnNoaXBTZXJ2aWNlR3JvdXBzUmVzcG9uc2USKAoGZ3JvdXBzGAEgAygLMhguYnV6ei52MS5LaW5Hcm91cFN1bW1hcnk6CpK1GAZncm91cHMiIQofTWVudG9yc2hpcFNlcnZpY2VNeUdyb3VwUmVxdWVzdCJPCiBNZW50b3JzaGlwU2VydmljZU15R3JvdXBSZXNwb25zZRIgCgVncm91cBgBIAEoCzIRLmJ1enoudjEuS2luR3JvdXA6CZK1GAVncm91cCI+CiFNZW50b3JzaGlwU2VydmljZUpvaW5Hcm91cFJlcXVlc3QSGQoIZ3JvdXBfaWQYASABKAlCB7pIBHICEAEiWwoiTWVudG9yc2hpcFNlcnZpY2VKb2luR3JvdXBSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiJAoiTWVudG9yc2hpcFNlcnZpY2VMZWF2ZUdyb3VwUmVxdWVzdCJcCiNNZW50b3JzaGlwU2VydmljZUxlYXZlR3JvdXBSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAqbwoOTWVudG9yc2hpcFJvbGUSHwobTUVOVE9SU0hJUF9ST0xFX1VOU1BFQ0lGSUVEEAASGgoWTUVOVE9SU0hJUF9ST0xFX01FTlRPUhABEhoKFk1FTlRPUlNISVBfUk9MRV9NRU5URUUQAhoEmLUYASqeAQoQTWVudG9yc2hpcFN0YXR1cxIhCh1NRU5UT1JTSElQX1NUQVRVU19VTlNQRUNJRklFRBAAEiAKHE1FTlRPUlNISVBfU1RBVFVTX0lOVEVSRVNURUQQARIeChpNRU5UT1JTSElQX1NUQVRVU19FTlJPTExFRBACEh8KG01FTlRPUlNISVBfU1RBVFVTX1dJVEhEUkFXThADGgSYtRgBMvsFChFNZW50b3JzaGlwU2VydmljZRJbCgRNaW5lEiUuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZU1pbmVSZXF1ZXN0GiYuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZU1pbmVSZXNwb25zZSIEiLUYARJ8Cg9FeHByZXNzSW50ZXJlc3QSMC5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlRXhwcmVzc0ludGVyZXN0UmVxdWVzdBoxLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VFeHByZXNzSW50ZXJlc3RSZXNwb25zZSIEiLUYARJnCghXaXRoZHJhdxIpLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VXaXRoZHJhd1JlcXVlc3QaKi5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXNwb25zZSIEiLUYARJhCgZHcm91cHMSJy5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlR3JvdXBzUmVxdWVzdBooLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VHcm91cHNSZXNwb25zZSIEiLUYARJkCgdNeUdyb3VwEiguYnV6ei52MS5NZW50b3JzaGlwU2VydmljZU15R3JvdXBSZXF1ZXN0GikuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZU15R3JvdXBSZXNwb25zZSIEiLUYARJqCglKb2luR3JvdXASKi5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlSm9pbkdyb3VwUmVxdWVzdBorLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VKb2luR3JvdXBSZXNwb25zZSIEiLUYARJtCgpMZWF2ZUdyb3VwEisuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUxlYXZlR3JvdXBSZXF1ZXN0GiwuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUxlYXZlR3JvdXBSZXNwb25zZSIEiLUYAUKeAQoLY29tLmJ1enoudjFCD01lbnRvcnNoaXBQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_buzz_v1_options]);
+  fileDesc("ChhidXp6L3YxL21lbnRvcnNoaXAucHJvdG8SB2J1enoudjEiwAIKEE1lbnRvcnNoaXBTaWdudXASDwoHdXNlcl9pZBgBIAEoCRIMCgR5ZWFyGAIgASgJEiUKBHJvbGUYAyABKA4yFy5idXp6LnYxLk1lbnRvcnNoaXBSb2xlEikKBnN0YXR1cxgEIAEoDjIZLmJ1enoudjEuTWVudG9yc2hpcFN0YXR1cxIRCgRub3RlGAUgASgJSACIAQESDgoGcG9pbnRzGAYgASgFEi8KC2Vucm9sbGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbm90ZSLiAgoOTWVudG9yc2hpcFNlYXQSDwoHdXNlcl9pZBgBIAEoCRIMCgR5ZWFyGAIgASgJEiUKBHJvbGUYAyABKA4yFy5idXp6LnYxLk1lbnRvcnNoaXBSb2xlEikKBnN0YXR1cxgEIAEoDjIZLmJ1enoudjEuTWVudG9yc2hpcFN0YXR1cxIRCgRub3RlGAUgASgJSACIAQESDgoGcG9pbnRzGAYgASgFEi8KC2Vucm9sbGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghncm91cF9pZBgKIAEoCUgBiAEBQgcKBV9ub3RlQgsKCV9ncm91cF9pZCLTAQoPS2luR3JvdXBTdW1tYXJ5EgoKAmlkGAEgASgJEhAKCHNlbWVzdGVyGAIgASgJEgwKBG5hbWUYAyABKAkSGAoLZGVzY3JpcHRpb24YBCABKAlIAIgBARIVCghjYXBhY2l0eRgFIAEoBUgBiAEBEg8KB2lzX29wZW4YBiABKAgSFAoMbWVtYmVyX2NvdW50GAcgASgFEg4KBnBvaW50cxgIIAEoBRIPCgdtZW50b3JzGAkgAygJQg4KDF9kZXNjcmlwdGlvbkILCglfY2FwYWNpdHkigwEKDktpbkdyb3VwTWVtYmVyEg8KB3VzZXJfaWQYASABKAkSJQoEcm9sZRgCIAEoDjIXLmJ1enoudjEuTWVudG9yc2hpcFJvbGUSDgoGcG9pbnRzGAMgASgFEhEKBG5hbWUYBCABKAlIAIgBARINCgVlbWFpbBgFIAEoCUIHCgVfbmFtZSJ4CghLaW5Hcm91cBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESKAoHbWVtYmVycxgEIAMoCzIXLmJ1enoudjEuS2luR3JvdXBNZW1iZXJCDgoMX2Rlc2NyaXB0aW9uIh4KHE1lbnRvcnNoaXBTZXJ2aWNlTWluZVJlcXVlc3QiVAodTWVudG9yc2hpcFNlcnZpY2VNaW5lUmVzcG9uc2USJwoGc2lnbnVwGAEgASgLMhcuYnV6ei52MS5NZW50b3JzaGlwU2VhdDoKkrUYBnNpZ251cCJ4CidNZW50b3JzaGlwU2VydmljZUV4cHJlc3NJbnRlcmVzdFJlcXVlc3QSMQoEcm9sZRgBIAEoDjIXLmJ1enoudjEuTWVudG9yc2hpcFJvbGVCCrpIB4IBBBABIAASEQoEbm90ZRgCIAEoCUgAiAEBQgcKBV9ub3RlImEKKE1lbnRvcnNoaXBTZXJ2aWNlRXhwcmVzc0ludGVyZXN0UmVzcG9uc2USKQoGc2lnbnVwGAEgASgLMhkuYnV6ei52MS5NZW50b3JzaGlwU2lnbnVwOgqStRgGc2lnbnVwIiIKIE1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXF1ZXN0IloKIU1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiYgoeTWVudG9yc2hpcFNlcnZpY2VHcm91cHNSZXF1ZXN0EjMKCHNlbWVzdGVyGAEgASgJQhy6SBlyFzIVXihmYWxsfHNwcmluZyktXGR7NH0kSACIAQFCCwoJX3NlbWVzdGVyIlcKH01lbnRvcnNoaXBTZXJ2aWNlR3JvdXBzUmVzcG9uc2USKAoGZ3JvdXBzGAEgAygLMhguYnV6ei52MS5LaW5Hcm91cFN1bW1hcnk6CpK1GAZncm91cHMiIQofTWVudG9yc2hpcFNlcnZpY2VNeUdyb3VwUmVxdWVzdCJPCiBNZW50b3JzaGlwU2VydmljZU15R3JvdXBSZXNwb25zZRIgCgVncm91cBgBIAEoCzIRLmJ1enoudjEuS2luR3JvdXA6CZK1GAVncm91cCI+CiFNZW50b3JzaGlwU2VydmljZUpvaW5Hcm91cFJlcXVlc3QSGQoIZ3JvdXBfaWQYASABKAlCB7pIBHICEAEiWwoiTWVudG9yc2hpcFNlcnZpY2VKb2luR3JvdXBSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiJAoiTWVudG9yc2hpcFNlcnZpY2VMZWF2ZUdyb3VwUmVxdWVzdCJcCiNNZW50b3JzaGlwU2VydmljZUxlYXZlR3JvdXBSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAi1AIKE01lbnRvcnNoaXBSb3N0ZXJSb3cSDwoHdXNlcl9pZBgBIAEoCRIlCgRyb2xlGAIgASgOMhcuYnV6ei52MS5NZW50b3JzaGlwUm9sZRIpCgZzdGF0dXMYAyABKA4yGS5idXp6LnYxLk1lbnRvcnNoaXBTdGF0dXMSEQoEbm90ZRgEIAEoCUgAiAEBEg4KBnBvaW50cxgFIAEoBRIvCgtlbnJvbGxlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoEbmFtZRgIIAEoCUgBiAEBEg0KBWVtYWlsGAkgASgJEhUKCGdyb3VwX2lkGAogASgJSAKIAQFCBwoFX25vdGVCBwoFX25hbWVCCwoJX2dyb3VwX2lkIoYCCgtLaW5Hcm91cFJvdxIKCgJpZBgBIAEoCRIMCgR5ZWFyGAIgASgJEhAKCHNlbWVzdGVyGAMgASgJEgwKBG5hbWUYBCABKAkSGAoLZGVzY3JpcHRpb24YBSABKAlIAIgBARIVCghjYXBhY2l0eRgGIAEoBUgBiAEBEg8KB2lzX29wZW4YByABKAgSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDgoMX2Rlc2NyaXB0aW9uQgsKCV9jYXBhY2l0eSJgChxNZW50b3JzaGlwU2VydmljZUxpc3RSZXF1ZXN0EjMKCHNlbWVzdGVyGAEgASgJQhy6SBlyFzIVXihmYWxsfHNwcmluZyktXGR7NH0kSACIAQFCCwoJX3NlbWVzdGVyIlUKHU1lbnRvcnNoaXBTZXJ2aWNlTGlzdFJlc3BvbnNlEioKBHJvd3MYASADKAsyHC5idXp6LnYxLk1lbnRvcnNoaXBSb3N0ZXJSb3c6CJK1GARyb3dzIiMKIU1lbnRvcnNoaXBTZXJ2aWNlU2VtZXN0ZXJzUmVxdWVzdCJGCiJNZW50b3JzaGlwU2VydmljZVNlbWVzdGVyc1Jlc3BvbnNlEhEKCXNlbWVzdGVycxgBIAMoCToNkrUYCXNlbWVzdGVycyJ0CiFNZW50b3JzaGlwU2VydmljZVNldFN0YXR1c1JlcXVlc3QSGAoHdXNlcl9pZBgBIAEoCUIHukgEcgIQARI1CgZzdGF0dXMYAiABKA4yGS5idXp6LnYxLk1lbnRvcnNoaXBTdGF0dXNCCrpIB4IBBBABIAAiWwoiTWVudG9yc2hpcFNlcnZpY2VTZXRTdGF0dXNSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiWgojTWVudG9yc2hpcFNlcnZpY2VBd2FyZFBvaW50c1JlcXVlc3QSGAoHdXNlcl9pZBgBIAEoCUIHukgEcgIQARIZCgZwb2ludHMYAiABKAVCCbpIBhoEGDIoASJdCiRNZW50b3JzaGlwU2VydmljZUF3YXJkUG9pbnRzUmVzcG9uc2USKQoGc2lnbnVwGAEgASgLMhkuYnV6ei52MS5NZW50b3JzaGlwU2lnbnVwOgqStRgGc2lnbnVwIrYBCiNNZW50b3JzaGlwU2VydmljZUNyZWF0ZUdyb3VwUmVxdWVzdBIMCgRuYW1lGAEgASgJEhgKC2Rlc2NyaXB0aW9uGAIgASgJSACIAQESIAoIY2FwYWNpdHkYAyABKAVCCbpIBhoEGGQoAUgBiAEBEhwKB2lzX29wZW4YBCABKAhCBrpIA8gBAUgCiAEBQg4KDF9kZXNjcmlwdGlvbkILCglfY2FwYWNpdHlCCgoIX2lzX29wZW4iVgokTWVudG9yc2hpcFNlcnZpY2VDcmVhdGVHcm91cFJlc3BvbnNlEiMKBWdyb3VwGAEgASgLMhQuYnV6ei52MS5LaW5Hcm91cFJvdzoJkrUYBWdyb3VwIiwKKk1lbnRvcnNoaXBTZXJ2aWNlQ2FycnlGb3J3YXJkR3JvdXBzUmVxdWVzdCJpCitNZW50b3JzaGlwU2VydmljZUNhcnJ5Rm9yd2FyZEdyb3Vwc1Jlc3BvbnNlEgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkSDwoHY3JlYXRlZBgDIAEoBRIPCgdza2lwcGVkGAQgASgFIssBCiNNZW50b3JzaGlwU2VydmljZVVwZGF0ZUdyb3VwUmVxdWVzdBITCgJpZBgBIAEoCUIHukgEcgIQARIMCgRuYW1lGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESIAoIY2FwYWNpdHkYBCABKAVCCbpIBhoEGGQoAUgBiAEBEhwKB2lzX29wZW4YBSABKAhCBrpIA8gBAUgCiAEBQg4KDF9kZXNjcmlwdGlvbkILCglfY2FwYWNpdHlCCgoIX2lzX29wZW4iVgokTWVudG9yc2hpcFNlcnZpY2VVcGRhdGVHcm91cFJlc3BvbnNlEiMKBWdyb3VwGAEgASgLMhQuYnV6ei52MS5LaW5Hcm91cFJvdzoJkrUYBWdyb3VwIjoKI01lbnRvcnNoaXBTZXJ2aWNlRGVsZXRlR3JvdXBSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABIjIKJE1lbnRvcnNoaXBTZXJ2aWNlRGVsZXRlR3JvdXBSZXNwb25zZRIKCgJpZBgBIAEoCSJsCiNNZW50b3JzaGlwU2VydmljZUFzc2lnbkdyb3VwUmVxdWVzdBIYCgd1c2VyX2lkGAEgASgJQge6SARyAhABEh4KCGdyb3VwX2lkGAIgASgJQge6SARyAhABSACIAQFCCwoJX2dyb3VwX2lkIl0KJE1lbnRvcnNoaXBTZXJ2aWNlQXNzaWduR3JvdXBSZXNwb25zZRIpCgZzaWdudXAYASABKAsyGS5idXp6LnYxLk1lbnRvcnNoaXBTaWdudXA6CpK1GAZzaWdudXAiYAooTWVudG9yc2hpcFNlcnZpY2VBd2FyZEdyb3VwUG9pbnRzUmVxdWVzdBIZCghncm91cF9pZBgBIAEoCUIHukgEcgIQARIZCgZwb2ludHMYAiABKAVCCbpIBhoEGDIoASI8CilNZW50b3JzaGlwU2VydmljZUF3YXJkR3JvdXBQb2ludHNSZXNwb25zZRIPCgdhd2FyZGVkGAEgASgFKm8KDk1lbnRvcnNoaXBSb2xlEh8KG01FTlRPUlNISVBfUk9MRV9VTlNQRUNJRklFRBAAEhoKFk1FTlRPUlNISVBfUk9MRV9NRU5UT1IQARIaChZNRU5UT1JTSElQX1JPTEVfTUVOVEVFEAIaBJi1GAEqngEKEE1lbnRvcnNoaXBTdGF0dXMSIQodTUVOVE9SU0hJUF9TVEFUVVNfVU5TUEVDSUZJRUQQABIgChxNRU5UT1JTSElQX1NUQVRVU19JTlRFUkVTVEVEEAESHgoaTUVOVE9SU0hJUF9TVEFUVVNfRU5ST0xMRUQQAhIfChtNRU5UT1JTSElQX1NUQVRVU19XSVRIRFJBV04QAxoEmLUYATLzDgoRTWVudG9yc2hpcFNlcnZpY2USWwoETWluZRIlLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VNaW5lUmVxdWVzdBomLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VNaW5lUmVzcG9uc2UiBIi1GAESfAoPRXhwcmVzc0ludGVyZXN0EjAuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUV4cHJlc3NJbnRlcmVzdFJlcXVlc3QaMS5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlRXhwcmVzc0ludGVyZXN0UmVzcG9uc2UiBIi1GAESZwoIV2l0aGRyYXcSKS5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlV2l0aGRyYXdSZXF1ZXN0GiouYnV6ei52MS5NZW50b3JzaGlwU2VydmljZVdpdGhkcmF3UmVzcG9uc2UiBIi1GAESYQoGR3JvdXBzEicuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUdyb3Vwc1JlcXVlc3QaKC5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlR3JvdXBzUmVzcG9uc2UiBIi1GAESZAoHTXlHcm91cBIoLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VNeUdyb3VwUmVxdWVzdBopLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VNeUdyb3VwUmVzcG9uc2UiBIi1GAESagoJSm9pbkdyb3VwEiouYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUpvaW5Hcm91cFJlcXVlc3QaKy5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlSm9pbkdyb3VwUmVzcG9uc2UiBIi1GAESbQoKTGVhdmVHcm91cBIrLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VMZWF2ZUdyb3VwUmVxdWVzdBosLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VMZWF2ZUdyb3VwUmVzcG9uc2UiBIi1GAESWwoETGlzdBIlLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VMaXN0UmVxdWVzdBomLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VMaXN0UmVzcG9uc2UiBIi1GAISagoJU2VtZXN0ZXJzEiouYnV6ei52MS5NZW50b3JzaGlwU2VydmljZVNlbWVzdGVyc1JlcXVlc3QaKy5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlU2VtZXN0ZXJzUmVzcG9uc2UiBIi1GAISagoJU2V0U3RhdHVzEiouYnV6ei52MS5NZW50b3JzaGlwU2VydmljZVNldFN0YXR1c1JlcXVlc3QaKy5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlU2V0U3RhdHVzUmVzcG9uc2UiBIi1GAIScAoLQXdhcmRQb2ludHMSLC5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlQXdhcmRQb2ludHNSZXF1ZXN0Gi0uYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUF3YXJkUG9pbnRzUmVzcG9uc2UiBIi1GAIScAoLQ3JlYXRlR3JvdXASLC5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlQ3JlYXRlR3JvdXBSZXF1ZXN0Gi0uYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUNyZWF0ZUdyb3VwUmVzcG9uc2UiBIi1GAIShQEKEkNhcnJ5Rm9yd2FyZEdyb3VwcxIzLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VDYXJyeUZvcndhcmRHcm91cHNSZXF1ZXN0GjQuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUNhcnJ5Rm9yd2FyZEdyb3Vwc1Jlc3BvbnNlIgSItRgCEnAKC1VwZGF0ZUdyb3VwEiwuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZVVwZGF0ZUdyb3VwUmVxdWVzdBotLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VVcGRhdGVHcm91cFJlc3BvbnNlIgSItRgCEnAKC0RlbGV0ZUdyb3VwEiwuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZURlbGV0ZUdyb3VwUmVxdWVzdBotLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VEZWxldGVHcm91cFJlc3BvbnNlIgSItRgCEnAKC0Fzc2lnbkdyb3VwEiwuYnV6ei52MS5NZW50b3JzaGlwU2VydmljZUFzc2lnbkdyb3VwUmVxdWVzdBotLmJ1enoudjEuTWVudG9yc2hpcFNlcnZpY2VBc3NpZ25Hcm91cFJlc3BvbnNlIgSItRgCEn8KEEF3YXJkR3JvdXBQb2ludHMSMS5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlQXdhcmRHcm91cFBvaW50c1JlcXVlc3QaMi5idXp6LnYxLk1lbnRvcnNoaXBTZXJ2aWNlQXdhcmRHcm91cFBvaW50c1Jlc3BvbnNlIgSItRgCQp4BCgtjb20uYnV6ei52MUIPTWVudG9yc2hpcFByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_buzz_v1_options]);
 
 /**
  * MentorshipSignup is one member's signup for one school year: a row of
@@ -520,6 +520,554 @@ export const MentorshipServiceLeaveGroupResponseSchema: GenMessage<MentorshipSer
   messageDesc(file_buzz_v1_mentorship, 18);
 
 /**
+ * MentorshipRosterRow is one signup in the officer's list.
+ *
+ * @generated from message buzz.v1.MentorshipRosterRow
+ */
+export type MentorshipRosterRow = Message<"buzz.v1.MentorshipRosterRow"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: buzz.v1.MentorshipRole role = 2;
+   */
+  role: MentorshipRole;
+
+  /**
+   * @generated from field: buzz.v1.MentorshipStatus status = 3;
+   */
+  status: MentorshipStatus;
+
+  /**
+   * @generated from field: optional string note = 4;
+   */
+  note?: string | undefined;
+
+  /**
+   * @generated from field: int32 points = 5;
+   */
+  points: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp enrolled_at = 6;
+   */
+  enrolledAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional string name = 8;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: string email = 9;
+   */
+  email: string;
+
+  /**
+   * The group the member sits in during the semester asked for.
+   *
+   * @generated from field: optional string group_id = 10;
+   */
+  groupId?: string | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipRosterRow.
+ * Use `create(MentorshipRosterRowSchema)` to create a new message.
+ */
+export const MentorshipRosterRowSchema: GenMessage<MentorshipRosterRow> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 19);
+
+/**
+ * KinGroupRow is a row of buzz_kin_group, as the officer's calls answer it.
+ *
+ * @generated from message buzz.v1.KinGroupRow
+ */
+export type KinGroupRow = Message<"buzz.v1.KinGroupRow"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string year = 2;
+   */
+  year: string;
+
+  /**
+   * @generated from field: string semester = 3;
+   */
+  semester: string;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: optional string description = 5;
+   */
+  description?: string | undefined;
+
+  /**
+   * Unset when the group has no limit.
+   *
+   * @generated from field: optional int32 capacity = 6;
+   */
+  capacity?: number | undefined;
+
+  /**
+   * @generated from field: bool is_open = 7;
+   */
+  isOpen: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 8;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 9;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.KinGroupRow.
+ * Use `create(KinGroupRowSchema)` to create a new message.
+ */
+export const KinGroupRowSchema: GenMessage<KinGroupRow> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 20);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceListRequest
+ */
+export type MentorshipServiceListRequest = Message<"buzz.v1.MentorshipServiceListRequest"> & {
+  /**
+   * A semester id such as "fall-2026", this semester when unset.
+   *
+   * @generated from field: optional string semester = 1;
+   */
+  semester?: string | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceListRequest.
+ * Use `create(MentorshipServiceListRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceListRequestSchema: GenMessage<MentorshipServiceListRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 21);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceListResponse
+ */
+export type MentorshipServiceListResponse = Message<"buzz.v1.MentorshipServiceListResponse"> & {
+  /**
+   * @generated from field: repeated buzz.v1.MentorshipRosterRow rows = 1;
+   */
+  rows: MentorshipRosterRow[];
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceListResponse.
+ * Use `create(MentorshipServiceListResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceListResponseSchema: GenMessage<MentorshipServiceListResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 22);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceSemestersRequest
+ */
+export type MentorshipServiceSemestersRequest = Message<"buzz.v1.MentorshipServiceSemestersRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceSemestersRequest.
+ * Use `create(MentorshipServiceSemestersRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceSemestersRequestSchema: GenMessage<MentorshipServiceSemestersRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 23);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceSemestersResponse
+ */
+export type MentorshipServiceSemestersResponse = Message<"buzz.v1.MentorshipServiceSemestersResponse"> & {
+  /**
+   * @generated from field: repeated string semesters = 1;
+   */
+  semesters: string[];
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceSemestersResponse.
+ * Use `create(MentorshipServiceSemestersResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceSemestersResponseSchema: GenMessage<MentorshipServiceSemestersResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 24);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceSetStatusRequest
+ */
+export type MentorshipServiceSetStatusRequest = Message<"buzz.v1.MentorshipServiceSetStatusRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: buzz.v1.MentorshipStatus status = 2;
+   */
+  status: MentorshipStatus;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceSetStatusRequest.
+ * Use `create(MentorshipServiceSetStatusRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceSetStatusRequestSchema: GenMessage<MentorshipServiceSetStatusRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 25);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceSetStatusResponse
+ */
+export type MentorshipServiceSetStatusResponse = Message<"buzz.v1.MentorshipServiceSetStatusResponse"> & {
+  /**
+   * @generated from field: buzz.v1.MentorshipSignup signup = 1;
+   */
+  signup?: MentorshipSignup | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceSetStatusResponse.
+ * Use `create(MentorshipServiceSetStatusResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceSetStatusResponseSchema: GenMessage<MentorshipServiceSetStatusResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 26);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAwardPointsRequest
+ */
+export type MentorshipServiceAwardPointsRequest = Message<"buzz.v1.MentorshipServiceAwardPointsRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: int32 points = 2;
+   */
+  points: number;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAwardPointsRequest.
+ * Use `create(MentorshipServiceAwardPointsRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceAwardPointsRequestSchema: GenMessage<MentorshipServiceAwardPointsRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 27);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAwardPointsResponse
+ */
+export type MentorshipServiceAwardPointsResponse = Message<"buzz.v1.MentorshipServiceAwardPointsResponse"> & {
+  /**
+   * @generated from field: buzz.v1.MentorshipSignup signup = 1;
+   */
+  signup?: MentorshipSignup | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAwardPointsResponse.
+ * Use `create(MentorshipServiceAwardPointsResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceAwardPointsResponseSchema: GenMessage<MentorshipServiceAwardPointsResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 28);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceCreateGroupRequest
+ */
+export type MentorshipServiceCreateGroupRequest = Message<"buzz.v1.MentorshipServiceCreateGroupRequest"> & {
+  /**
+   * One to 80 characters once trimmed. That is zod's count, UTF-16 units, so
+   * the handler checks it, as it does the description.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Up to 600 characters once trimmed; blank is stored as none.
+   *
+   * @generated from field: optional string description = 2;
+   */
+  description?: string | undefined;
+
+  /**
+   * Unset for no limit.
+   *
+   * @generated from field: optional int32 capacity = 3;
+   */
+  capacity?: number | undefined;
+
+  /**
+   * Required, so that an omitted switch is refused instead of read as closed.
+   *
+   * @generated from field: optional bool is_open = 4;
+   */
+  isOpen?: boolean | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceCreateGroupRequest.
+ * Use `create(MentorshipServiceCreateGroupRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceCreateGroupRequestSchema: GenMessage<MentorshipServiceCreateGroupRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 29);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceCreateGroupResponse
+ */
+export type MentorshipServiceCreateGroupResponse = Message<"buzz.v1.MentorshipServiceCreateGroupResponse"> & {
+  /**
+   * @generated from field: buzz.v1.KinGroupRow group = 1;
+   */
+  group?: KinGroupRow | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceCreateGroupResponse.
+ * Use `create(MentorshipServiceCreateGroupResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceCreateGroupResponseSchema: GenMessage<MentorshipServiceCreateGroupResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 30);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceCarryForwardGroupsRequest
+ */
+export type MentorshipServiceCarryForwardGroupsRequest = Message<"buzz.v1.MentorshipServiceCarryForwardGroupsRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceCarryForwardGroupsRequest.
+ * Use `create(MentorshipServiceCarryForwardGroupsRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceCarryForwardGroupsRequestSchema: GenMessage<MentorshipServiceCarryForwardGroupsRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 31);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceCarryForwardGroupsResponse
+ */
+export type MentorshipServiceCarryForwardGroupsResponse = Message<"buzz.v1.MentorshipServiceCarryForwardGroupsResponse"> & {
+  /**
+   * The semester copied from and the one copied into.
+   *
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * Groups made, and groups left alone because the name was already here.
+   *
+   * @generated from field: int32 created = 3;
+   */
+  created: number;
+
+  /**
+   * @generated from field: int32 skipped = 4;
+   */
+  skipped: number;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceCarryForwardGroupsResponse.
+ * Use `create(MentorshipServiceCarryForwardGroupsResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceCarryForwardGroupsResponseSchema: GenMessage<MentorshipServiceCarryForwardGroupsResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 32);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceUpdateGroupRequest
+ */
+export type MentorshipServiceUpdateGroupRequest = Message<"buzz.v1.MentorshipServiceUpdateGroupRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: optional string description = 3;
+   */
+  description?: string | undefined;
+
+  /**
+   * @generated from field: optional int32 capacity = 4;
+   */
+  capacity?: number | undefined;
+
+  /**
+   * @generated from field: optional bool is_open = 5;
+   */
+  isOpen?: boolean | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceUpdateGroupRequest.
+ * Use `create(MentorshipServiceUpdateGroupRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceUpdateGroupRequestSchema: GenMessage<MentorshipServiceUpdateGroupRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 33);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceUpdateGroupResponse
+ */
+export type MentorshipServiceUpdateGroupResponse = Message<"buzz.v1.MentorshipServiceUpdateGroupResponse"> & {
+  /**
+   * @generated from field: buzz.v1.KinGroupRow group = 1;
+   */
+  group?: KinGroupRow | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceUpdateGroupResponse.
+ * Use `create(MentorshipServiceUpdateGroupResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceUpdateGroupResponseSchema: GenMessage<MentorshipServiceUpdateGroupResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 34);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceDeleteGroupRequest
+ */
+export type MentorshipServiceDeleteGroupRequest = Message<"buzz.v1.MentorshipServiceDeleteGroupRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceDeleteGroupRequest.
+ * Use `create(MentorshipServiceDeleteGroupRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceDeleteGroupRequestSchema: GenMessage<MentorshipServiceDeleteGroupRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 35);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceDeleteGroupResponse
+ */
+export type MentorshipServiceDeleteGroupResponse = Message<"buzz.v1.MentorshipServiceDeleteGroupResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceDeleteGroupResponse.
+ * Use `create(MentorshipServiceDeleteGroupResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceDeleteGroupResponseSchema: GenMessage<MentorshipServiceDeleteGroupResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 36);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAssignGroupRequest
+ */
+export type MentorshipServiceAssignGroupRequest = Message<"buzz.v1.MentorshipServiceAssignGroupRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * A group of this semester; unset takes the member out of their group.
+   *
+   * @generated from field: optional string group_id = 2;
+   */
+  groupId?: string | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAssignGroupRequest.
+ * Use `create(MentorshipServiceAssignGroupRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceAssignGroupRequestSchema: GenMessage<MentorshipServiceAssignGroupRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 37);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAssignGroupResponse
+ */
+export type MentorshipServiceAssignGroupResponse = Message<"buzz.v1.MentorshipServiceAssignGroupResponse"> & {
+  /**
+   * @generated from field: buzz.v1.MentorshipSignup signup = 1;
+   */
+  signup?: MentorshipSignup | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAssignGroupResponse.
+ * Use `create(MentorshipServiceAssignGroupResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceAssignGroupResponseSchema: GenMessage<MentorshipServiceAssignGroupResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 38);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAwardGroupPointsRequest
+ */
+export type MentorshipServiceAwardGroupPointsRequest = Message<"buzz.v1.MentorshipServiceAwardGroupPointsRequest"> & {
+  /**
+   * @generated from field: string group_id = 1;
+   */
+  groupId: string;
+
+  /**
+   * @generated from field: int32 points = 2;
+   */
+  points: number;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAwardGroupPointsRequest.
+ * Use `create(MentorshipServiceAwardGroupPointsRequestSchema)` to create a new message.
+ */
+export const MentorshipServiceAwardGroupPointsRequestSchema: GenMessage<MentorshipServiceAwardGroupPointsRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 39);
+
+/**
+ * @generated from message buzz.v1.MentorshipServiceAwardGroupPointsResponse
+ */
+export type MentorshipServiceAwardGroupPointsResponse = Message<"buzz.v1.MentorshipServiceAwardGroupPointsResponse"> & {
+  /**
+   * Seats in the group, whether or not their member had a signup to move.
+   *
+   * @generated from field: int32 awarded = 1;
+   */
+  awarded: number;
+};
+
+/**
+ * Describes the message buzz.v1.MentorshipServiceAwardGroupPointsResponse.
+ * Use `create(MentorshipServiceAwardGroupPointsResponseSchema)` to create a new message.
+ */
+export const MentorshipServiceAwardGroupPointsResponseSchema: GenMessage<MentorshipServiceAwardGroupPointsResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_mentorship, 40);
+
+/**
  * @generated from enum buzz.v1.MentorshipRole
  */
 export enum MentorshipRole {
@@ -578,9 +1126,8 @@ export const MentorshipStatusSchema: GenEnum<MentorshipStatus> = /*@__PURE__*/
 
 /**
  * MentorshipService is SASE KIN: a member's yearly signup as a mentor or
- * mentee, and the kin group they sit in each semester. These are the methods
- * every signed-in member calls; the officer's side (signups, groups, points)
- * joins this service.
+ * mentee, and the kin group they sit in each semester. The first seven methods
+ * are the member's own; the rest are the officer's (signups, groups, points).
  *
  * @generated from service buzz.v1.MentorshipService
  */
@@ -665,6 +1212,115 @@ export const MentorshipService: GenService<{
     methodKind: "unary";
     input: typeof MentorshipServiceLeaveGroupRequestSchema;
     output: typeof MentorshipServiceLeaveGroupResponseSchema;
+  },
+  /**
+   * List is the signups of the school year a semester falls in, this semester's
+   * when none is named, newest change first, each with that semester's group.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.List
+   */
+  list: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceListRequestSchema;
+    output: typeof MentorshipServiceListResponseSchema;
+  },
+  /**
+   * Semesters is every semester with a signup or a group, newest first, this
+   * one included.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.Semesters
+   */
+  semesters: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceSemestersRequestSchema;
+    output: typeof MentorshipServiceSemestersResponseSchema;
+  },
+  /**
+   * SetStatus moves a member's signup for this school year to a status.
+   * Anything but enrolled also takes them out of this semester's group.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.SetStatus
+   */
+  setStatus: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceSetStatusRequestSchema;
+    output: typeof MentorshipServiceSetStatusResponseSchema;
+  },
+  /**
+   * AwardPoints adds to a member's yearly total, and to their seat of this
+   * semester if they have one, and writes the ledger row and the audit row in
+   * the same transaction.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.AwardPoints
+   */
+  awardPoints: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceAwardPointsRequestSchema;
+    output: typeof MentorshipServiceAwardPointsResponseSchema;
+  },
+  /**
+   * CreateGroup makes a group of this semester. Names are unique within a
+   * semester whatever their letter case.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.CreateGroup
+   */
+  createGroup: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceCreateGroupRequestSchema;
+    output: typeof MentorshipServiceCreateGroupResponseSchema;
+  },
+  /**
+   * CarryForwardGroups copies last semester's groups into this one and seats
+   * nobody. Sending it twice, or at once, creates each group once.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.CarryForwardGroups
+   */
+  carryForwardGroups: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceCarryForwardGroupsRequestSchema;
+    output: typeof MentorshipServiceCarryForwardGroupsResponseSchema;
+  },
+  /**
+   * UpdateGroup changes a group's name, description, size and openness.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.UpdateGroup
+   */
+  updateGroup: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceUpdateGroupRequestSchema;
+    output: typeof MentorshipServiceUpdateGroupResponseSchema;
+  },
+  /**
+   * DeleteGroup removes a group. Its members go back to signed up with their
+   * points, unless they sit in another semester's group of the same year.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.DeleteGroup
+   */
+  deleteGroup: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceDeleteGroupRequestSchema;
+    output: typeof MentorshipServiceDeleteGroupResponseSchema;
+  },
+  /**
+   * AssignGroup places a member in a group of this semester whether it is open
+   * or full, or takes them out of theirs when no group is named.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.AssignGroup
+   */
+  assignGroup: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceAssignGroupRequestSchema;
+    output: typeof MentorshipServiceAssignGroupResponseSchema;
+  },
+  /**
+   * AwardGroupPoints adds to every member of a group, once each.
+   *
+   * @generated from rpc buzz.v1.MentorshipService.AwardGroupPoints
+   */
+  awardGroupPoints: {
+    methodKind: "unary";
+    input: typeof MentorshipServiceAwardGroupPointsRequestSchema;
+    output: typeof MentorshipServiceAwardGroupPointsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buzz_v1_mentorship, 0);
