@@ -90,6 +90,8 @@ var (
 	ExportRoster      = Options{Limit: 5, Interval: time.Minute}
 	MemberProfile     = Options{Limit: 20, Interval: time.Minute}
 	LeaderboardPref   = Options{Limit: 20, Interval: time.Minute}
+	HeadshotUpload    = Options{Limit: 6, Interval: time.Minute}
+	PageImageUpload   = Options{Limit: 12, Interval: time.Minute}
 )
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the

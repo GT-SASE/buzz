@@ -146,6 +146,7 @@ describe("announcement.set", () => {
     ["a javascript: address", { linkHref: "javascript:alert(1)" }],
     ["a protocol-relative address", { linkHref: "//evil.example/x" }],
     ["a plain http address", { linkHref: "http://example.com" }],
+    ["a backslash after the slash", { linkHref: "/\\evil.example" }],
     ["an address with a space", { linkHref: "/events now" }],
     ["a malformed https address", { linkHref: "https://" }],
   ])("refuses %s before writing", async (_name, patch) => {

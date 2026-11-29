@@ -23,7 +23,13 @@ export const SHADOW: readonly string[] = [
   "member.metrics",
   "member.profile",
   "notification.mine",
+  "page.byId",
+  "page.list",
+  "page.versions",
   "resume.mine",
+  "announcement.get",
+  "headshot.mine",
+  "headshot.seats",
 ];
 
 /**
