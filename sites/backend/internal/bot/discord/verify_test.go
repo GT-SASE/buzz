@@ -292,14 +292,19 @@ func TestVerifiedInteractionFrom(t *testing.T) {
 	t.Run("keeps the token out of inspection and JSON", func(t *testing.T) {
 		signed := signedPayload(t, payload(nil))
 		interaction, _ := discord.VerifiedInteractionFrom(signed)
+		// A struct that keeps one in a private field is out of reach of Format.
+		type holder struct {
+			signed      discord.SignedPayload
+			interaction discord.VerifiedInteraction
+		}
 		var text strings.Builder
-		for _, value := range []any{signed, &signed, interaction, &interaction, []any{signed, interaction}} {
+		for _, value := range []any{signed, &signed, interaction, &interaction, []any{signed, interaction}, holder{signed, interaction}, &holder{signed, interaction}} {
 			encoded, err := json.Marshal(value)
 			if err != nil {
 				t.Fatal(err)
 			}
 			text.Write(encoded)
-			for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%d", "%t", "%x", "%q"} {
 				fmt.Fprintf(&text, verb, value)
 			}
 		}

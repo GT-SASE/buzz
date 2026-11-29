@@ -53,17 +53,18 @@ func (e *Error) Error() string { return e.msg }
 
 func newError(msg string) error { return &Error{msg: msg} }
 
-// SafeText is text that is safe to place in a message's content.
-type SafeText struct{ v string }
+// SafeText is text that is safe to place in a message's content. Its field differs
+// from PlainText's, so the one cannot be converted into the other.
+type SafeText struct{ safe string }
 
 // String returns the text, ready to send.
-func (t SafeText) String() string { return t.v }
+func (t SafeText) String() string { return t.safe }
 
 // PlainText is text for places Discord shows literally: thread names, labels and titles.
-type PlainText struct{ v string }
+type PlainText struct{ plain string }
 
 // String returns the text, ready to send.
-func (t PlainText) String() string { return t.v }
+func (t PlainText) String() string { return t.plain }
 
 // Literal is a string the compiler knows is written in the source: an untyped string
 // constant converts to it implicitly and a string variable does not.
@@ -80,7 +81,7 @@ func PlainLit(s Literal) PlainText { return PlainText{string(s)} }
 func Safe(parts ...SafeText) SafeText {
 	var b strings.Builder
 	for _, part := range parts {
-		b.WriteString(part.v)
+		b.WriteString(part.safe)
 	}
 	return SafeText{b.String()}
 }

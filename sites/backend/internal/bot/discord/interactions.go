@@ -1,6 +1,8 @@
 package discord
 
 import (
+	"fmt"
+	"io"
 	"math/big"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/safetext"
@@ -23,15 +25,32 @@ type GuildAccessPolicy struct {
 
 // GuildInteraction is an interaction for this application, from a member inside
 // an allowed server, where the server itself installed the application. Only
-// the fields below are checked; Raw holds the whole payload.
+// the fields below are checked. The whole payload is behind Raw, and it holds the
+// interaction token, so it stays out of JSON, being private, and out of fmt,
+// being behind a function that fmt prints as an address under every verb.
 type GuildInteraction struct {
 	ApplicationID string
 	GuildID       string
 	// MemberUserID is the member's user ID, checked to be a Discord ID.
 	MemberUserID string
-	// Member is the member object, of which only the user ID is checked.
-	Member map[string]any
-	Raw    map[string]any
+	member       map[string]any
+	raw          func() map[string]any
+}
+
+// Member is the member object, of which only the user ID is checked.
+func (g GuildInteraction) Member() map[string]any { return g.member }
+
+// Raw is the whole payload, in which only the fields above are checked.
+func (g GuildInteraction) Raw() map[string]any {
+	if g.raw == nil {
+		return nil
+	}
+	return g.raw()
+}
+
+// Format keeps the payload out of logs under every fmt verb.
+func (GuildInteraction) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, "discord.GuildInteraction")
 }
 
 // ResolvedRole is a role from `resolved`, with its name still untrusted text.
@@ -105,8 +124,8 @@ func ParseAllowedGuildInteraction(value any, policy GuildAccessPolicy) (GuildInt
 		ApplicationID: applicationID,
 		GuildID:       guildID,
 		MemberUserID:  userID,
-		Member:        member,
-		Raw:           raw,
+		member:        member,
+		raw:           func() map[string]any { return raw },
 	}, true
 }
 
@@ -116,8 +135,8 @@ func ParseAllowedGuildInteraction(value any, policy GuildAccessPolicy) (GuildInt
 // and the caller must then refuse. There is no partial Actor, because guessing
 // at either field would turn a surprise from Discord into access.
 func (g GuildInteraction) Actor() (lib.Actor, bool) {
-	roles, ok := g.Member["roles"].([]any)
-	permissions := lib.ParsePermissions(g.Member["permissions"])
+	roles, ok := g.member["roles"].([]any)
+	permissions := lib.ParsePermissions(g.member["permissions"])
 	if !ok || permissions == nil {
 		return lib.Actor{}, false
 	}

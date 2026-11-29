@@ -67,8 +67,8 @@ type Body[K Kind] struct {
 	payload []byte
 }
 
-// JSON is the exact JSON Discord receives.
-func (b Body[K]) JSON() []byte { return b.payload }
+// JSON is the exact JSON Discord receives, as a copy.
+func (b Body[K]) JSON() []byte { return bytes.Clone(b.payload) }
 
 func newBody[K Kind](payload any) (Body[K], error) {
 	var out bytes.Buffer
@@ -81,22 +81,24 @@ func newBody[K Kind](payload any) (Body[K], error) {
 }
 
 type responseShape struct {
-	Type int `json:"type"`
-	Data struct {
-		Flags int `json:"flags"`
-	} `json:"data"`
+	Type  int
+	Flags int
 }
 
+// shapeOf reads the exact keys Discord reads. Decoding into a struct would match
+// keys without regard to case and let a second spelling of type win.
 func shapeOf(payload []byte) responseShape {
-	var shape responseShape
+	var decoded any
 	// Anything that is not a response leaves the zero value, which is no type.
-	_ = json.Unmarshal(payload, &shape)
-	return shape
+	_ = json.Unmarshal(payload, &decoded)
+	responseType, _ := lib.AsInt(lib.Field(decoded, "type"))
+	flags, _ := lib.AsInt(lib.Field(lib.Field(decoded, "data"), "flags"))
+	return responseShape{Type: responseType, Flags: flags}
 }
 
 func (s responseShape) isEphemeralFirst() bool {
 	return (s.Type == ResponseChannelMessageWithSource || s.Type == ResponseDeferredChannelMessageWithSource) &&
-		s.Data.Flags&MessageFlagEphemeral != 0
+		s.Flags&MessageFlagEphemeral != 0
 }
 
 func (s responseShape) isDirect() bool {

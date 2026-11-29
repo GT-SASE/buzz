@@ -5,6 +5,8 @@ import (
 	"crypto/ed25519"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"strconv"
 	"unicode/utf8"
 
@@ -113,18 +115,26 @@ func ParseInteractionBody(body []byte) any {
 }
 
 // SignedPayload is what Discord signed, decoded. Its zero value is not signed.
+//
+// The payload holds the interaction token, so it sits behind a function. fmt
+// prints a function as an address under every verb, where it would print the
+// fields of a pointer's target, and Format prints nothing of it at the top.
 type SignedPayload struct {
-	payload any
-	signed  bool
+	signed func() any
 }
 
 // Payload is nil if the signed bytes are not UTF-8 encoded JSON.
-func (s SignedPayload) Payload() any { return s.payload }
+func (s SignedPayload) Payload() any {
+	if s.signed == nil {
+		return nil
+	}
+	return s.signed()
+}
 
-// String and GoString keep the payload, which holds the interaction token, out
-// of logs and of fmt's reflection over private fields.
-func (SignedPayload) String() string   { return "discord.SignedPayload" }
-func (SignedPayload) GoString() string { return "discord.SignedPayload" }
+// Format keeps the payload out of logs under every fmt verb.
+func (SignedPayload) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, "discord.SignedPayload")
+}
 
 // VerifySignedRequest returns false unless the signature passes and the
 // timestamp is fresh.
@@ -132,7 +142,8 @@ func VerifySignedRequest(request SignedRequest, publicKeyHex string, nowMs int64
 	if !HasValidSignature(request, publicKeyHex) || !IsFreshTimestamp(request.Timestamp, nowMs) {
 		return SignedPayload{}, false
 	}
-	return SignedPayload{payload: ParseInteractionBody(request.Body), signed: true}, true
+	payload := ParseInteractionBody(request.Body)
+	return SignedPayload{signed: func() any { return payload }}, true
 }
 
 // VerifiedInteraction is an interaction from a signed payload. This is what
@@ -140,8 +151,10 @@ func VerifySignedRequest(request SignedRequest, publicKeyHex string, nowMs int64
 // signed, not from the caller. Its zero value has no token and is refused by the
 // client.
 type VerifiedInteraction struct {
-	id          string
-	token       string
+	id string
+	// The token sits behind a function, which fmt prints as an address under
+	// every verb, such as in a private field of another struct.
+	token       func() string
 	guildID     string
 	channelID   string
 	channelType int
@@ -158,21 +171,26 @@ func (i VerifiedInteraction) ParentID() (string, bool) { return i.parentID, i.pa
 
 // Token is the interaction token, which is a credential for 15 minutes. It is
 // empty for an interaction that was not made by VerifiedInteractionFrom.
-func (i VerifiedInteraction) Token() string { return i.token }
+func (i VerifiedInteraction) Token() string {
+	if i.token == nil {
+		return ""
+	}
+	return i.token()
+}
 
-// String and GoString keep the token out of logs and of fmt's reflection over
-// private fields.
-func (VerifiedInteraction) String() string   { return "discord.VerifiedInteraction" }
-func (VerifiedInteraction) GoString() string { return "discord.VerifiedInteraction" }
+// Format keeps the token out of logs under every fmt verb.
+func (VerifiedInteraction) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, "discord.VerifiedInteraction")
+}
 
 // VerifiedInteractionFrom returns false if the payload does not name everything
 // a reply needs, such as an interaction from a direct message, which has no
 // guild, or if it did not pass a signature check.
 func VerifiedInteractionFrom(signed SignedPayload) (VerifiedInteraction, bool) {
-	if !signed.signed {
+	if signed.signed == nil {
 		return VerifiedInteraction{}, false
 	}
-	payload := signed.payload
+	payload := signed.signed()
 	id, _ := lib.Field(payload, "id").(string)
 	token, _ := lib.Field(payload, "token").(string)
 	guildID, _ := lib.Field(payload, "guild_id").(string)
@@ -197,7 +215,7 @@ func VerifiedInteractionFrom(signed SignedPayload) (VerifiedInteraction, bool) {
 	}
 	return VerifiedInteraction{
 		id:          id,
-		token:       token,
+		token:       func() string { return token },
 		guildID:     guildID,
 		channelID:   channelID,
 		channelType: channelType,

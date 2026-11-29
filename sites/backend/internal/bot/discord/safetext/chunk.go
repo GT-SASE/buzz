@@ -321,7 +321,7 @@ func ChunkMessages(lines []ChunkLine, limits ChunkLimits) ([]Chunk, error) {
 	}
 
 	for _, line := range lines {
-		whole := line.Text.v
+		whole := line.Text.safe
 		allowed := make(map[string]struct{}, len(line.MentionUserIDs))
 		for _, id := range line.MentionUserIDs {
 			allowed[id] = struct{}{}

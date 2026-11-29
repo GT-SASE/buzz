@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord"
@@ -298,8 +299,18 @@ func TestParseActor(t *testing.T) {
 	interactionWith := func(t *testing.T, member object) discord.GuildInteraction {
 		t.Helper()
 		member["user"] = object{"id": user}
-		decodedMember, _ := decoded(t, member).(object)
-		return discord.GuildInteraction{ApplicationID: app, GuildID: guildID, MemberUserID: user, Member: decodedMember}
+		policy := discord.GuildAccessPolicy{ApplicationID: app, AllowedGuildIDs: map[string]struct{}{guildID: {}}}
+		parsed, ok := discord.ParseAllowedGuildInteraction(decoded(t, object{
+			"application_id":                 app,
+			"guild_id":                       guildID,
+			"context":                        discord.ContextGuild,
+			"authorizing_integration_owners": object{"0": guildID},
+			"member":                         member,
+		}), policy)
+		if !ok {
+			t.Fatal("the test interaction was refused")
+		}
+		return parsed
 	}
 	withPermissions := func(t *testing.T, permissions any) (lib.Actor, bool) {
 		t.Helper()
@@ -425,6 +436,32 @@ func TestParseAllowedGuildInteraction(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("keeps the interaction token out of fmt and JSON", func(t *testing.T) {
+		const token = "unit-test-interaction-token"
+		got, ok := discord.ParseAllowedGuildInteraction(payload(t, func(p object) { p["token"] = token }), policy)
+		if !ok {
+			t.Fatal("the interaction was refused")
+		}
+		type holder struct{ interaction discord.GuildInteraction }
+		var text strings.Builder
+		for _, value := range []any{got, &got, holder{got}, []any{got}} {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text.Write(encoded)
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%d", "%q"} {
+				fmt.Fprintf(&text, verb, value)
+			}
+		}
+		if strings.Contains(text.String(), token) {
+			t.Errorf("the token showed up in %q", text.String())
+		}
+		if raw := got.Raw(); raw["token"] != token {
+			t.Error("Raw lost the token it is meant to give the handler")
+		}
+	})
 
 	t.Run("refuses a value that is not an object", func(t *testing.T) {
 		for _, value := range []any{nil, "x", float64(1), []any{}} {
@@ -580,6 +617,17 @@ func TestChannelPermissions(t *testing.T) {
 			t.Error("an administrator lacks a permission")
 		}
 		expect(t, permissionsWith([]discord.GuildRole{role(guildID, high)}, channel()), high)
+	})
+
+	t.Run("reads a nil permission as data that is not usable", func(t *testing.T) {
+		withNilRole := []discord.GuildRole{{ID: guildID, Name: "r"}}
+		withNilOverwrite := channel(discord.PermissionOverwrite{ID: guildID, Type: 0, Allow: send})
+		if got := permissionsWith(withNilRole, channel()); got != nil {
+			t.Errorf("a role with no permissions gave %v", got)
+		}
+		if got := permissionsWith([]discord.GuildRole{role(guildID, view)}, withNilOverwrite); got != nil {
+			t.Errorf("an overwrite with no deny gave %v", got)
+		}
 	})
 
 	t.Run("does not change the roles it reads", func(t *testing.T) {

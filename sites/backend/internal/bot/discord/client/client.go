@@ -14,8 +14,9 @@
 // token was refused or a channel is unavailable, and does not ask Discord again,
 // because Discord restricts an IP after too many 401, 403 and 429 responses.
 //
-// golangci-lint's forbidigo rule keeps every other bot package from building an
-// outbound HTTP request, so this is the only way out.
+// golangci-lint's forbidigo rule refuses the usual ways to build or send an
+// outbound HTTP request in every other bot package. It is a guard for review, not
+// a sandbox: the one way out is this package by convention.
 package client
 
 import (
@@ -94,7 +95,8 @@ func (t ThreadTarget) ids() (string, string)  { return t.GuildID, t.ThreadID }
 // ManagedChannelCheck decides whether the bot may post to a channel of a guild.
 // A thread's ID is unknown to it and the client then asks about the thread's
 // parent. An error returned from here refuses the send, as does any answer other
-// than true, and so does running past the operation's budget.
+// than true, and so does running past the operation's budget. IsManaged must stop
+// when ctx is done: the client stops waiting then, but cannot stop the call.
 type ManagedChannelCheck interface {
 	IsManaged(ctx context.Context, guildID, channelID string) (bool, error)
 }
@@ -499,18 +501,20 @@ type discordClient struct {
 	now            func() time.Time
 	callbackBudget time.Duration
 	operationBudge time.Duration
-	botToken       string
-	appID          string
+	// botToken is behind a function, which fmt prints as an address under every
+	// verb, such as in a private field of another struct.
+	botToken func() string
+	appID    string
 
 	mu           sync.Mutex
 	tokenRefused bool
 	unavailable  map[string]Failure
 }
 
-// String and GoString keep the bot token out of logs and of fmt's reflection over
-// private fields.
-func (*discordClient) String() string   { return "client.Client" }
-func (*discordClient) GoString() string { return "client.Client" }
+// Format keeps the bot token out of logs under every fmt verb.
+func (*discordClient) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, "client.Client")
+}
 
 func sleepOnTimer(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
@@ -545,7 +549,7 @@ func New(options Options) (Client, error) {
 		now:            options.Now,
 		callbackBudget: options.CallbackBudget,
 		operationBudge: options.OperationBudget,
-		botToken:       botToken,
+		botToken:       func() string { return botToken },
 		appID:          appID,
 		unavailable:    make(map[string]Failure),
 	}
@@ -617,7 +621,7 @@ func (c *discordClient) send(ctx context.Context, r route, payload []byte, timeo
 		request.Header.Set("Content-Type", "application/json")
 	}
 	if r.botAuth {
-		request.Header.Set("Authorization", "Bot "+c.botToken)
+		request.Header.Set("Authorization", "Bot "+c.botToken())
 	}
 	response, err := c.httpClient.Do(request)
 	if err != nil {

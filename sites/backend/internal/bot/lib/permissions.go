@@ -204,11 +204,13 @@ type AuthorizationConfig struct {
 	MarketingRoleID *string
 }
 
-// EventResource holds the columns of an events row that decide access. A nil
-// DeletedAt is a NULL column, a live row.
+// EventResource holds the columns of an events row that decide access. Live is
+// true only when the loader read deleted_at as NULL. The zero value is a row the
+// loader did not vouch for and is refused, as the TypeScript refuses a query that
+// left the column out.
 type EventResource struct {
-	GuildID   string
-	DeletedAt *string
+	GuildID string
+	Live    bool
 }
 
 // TaskResource holds the columns of a tasks row that decide access.
@@ -220,43 +222,36 @@ type TaskResource struct {
 // Resource is the row an object-scoped action is about, as an *EventResource or
 // a *TaskResource. A nil Resource, or a nil pointer in one, is an absent row.
 type Resource interface {
-	columns() (guildID string, deletedAt *string, assigneeID string, ok bool)
+	columns() (guildID string, live bool, assigneeID string, ok bool)
 }
 
-func (e *EventResource) columns() (string, *string, string, bool) {
+func (e *EventResource) columns() (string, bool, string, bool) {
 	if e == nil {
-		return "", nil, "", false
+		return "", false, "", false
 	}
-	return e.GuildID, e.DeletedAt, "", true
+	return e.GuildID, e.Live, "", true
 }
 
-func (t *TaskResource) columns() (string, *string, string, bool) {
+func (t *TaskResource) columns() (string, bool, string, bool) {
 	if t == nil {
-		return "", nil, "", false
+		return "", false, "", false
 	}
-	return t.GuildID, t.DeletedAt, t.AssigneeID, true
+	return t.GuildID, t.Live, t.AssigneeID, true
 }
 
 // RefusedMessage is the one text a refusal carries. Callers show it and nothing
 // else, so a member cannot use replies to find out which rows exist.
 const RefusedMessage = "You can't do that, or it doesn't exist."
 
-// Decision is the outcome of Authorize. The zero value refuses.
+// Decision is the outcome of Authorize. The zero value is the one refusal,
+// shared by unknown action, wrong tier, before setup, absent row, another
+// guild's row and deleted row.
 type Decision struct {
 	allowed bool
 }
 
-// Refused is the one refusal, shared by unknown action, wrong tier, before
-// setup, absent row, another guild's row and deleted row. Do not reassign it.
-var Refused = Decision{}
-
-var allowed = Decision{allowed: true}
-
 func decision(ok bool) Decision {
-	if ok {
-		return allowed
-	}
-	return Refused
+	return Decision{allowed: ok}
 }
 
 func (d Decision) Allowed() bool {
@@ -362,27 +357,27 @@ func holdsTier(tier Tier, actor Actor, config *AuthorizationConfig) bool {
 func Authorize(action Action, actor Actor, config *AuthorizationConfig, resource Resource) Decision {
 	row, ok := commands[action]
 	if !ok {
-		return Refused
+		return Decision{}
 	}
 	if row.tier == TierPublic {
-		return allowed
+		return Decision{allowed: true}
 	}
 
 	if config == nil {
 		return decision(row.tier == TierBindings && actor.IsAdministrator)
 	}
 	if config.GuildID != actor.GuildID {
-		return Refused
+		return Decision{}
 	}
 	if row.scope == ScopeNone {
 		return decision(holdsTier(row.tier, actor, config))
 	}
 	if resource == nil {
-		return Refused
+		return Decision{}
 	}
-	guildID, deletedAt, assigneeID, ok := resource.columns()
-	if !ok || guildID != actor.GuildID || deletedAt != nil {
-		return Refused
+	guildID, live, assigneeID, ok := resource.columns()
+	if !ok || guildID != actor.GuildID || !live {
+		return Decision{}
 	}
 	if row.tier == TierSelf {
 		return decision((assigneeID != "" && assigneeID == actor.UserID) || IsOfficer(actor, config))

@@ -832,9 +832,11 @@ func TestFailures(t *testing.T) {
 		_, sendErr := instance.SendMessage(context.Background(), managedTarget, messageBody)
 		_, editErr := instance.EditInteractionReply(context.Background(), interactionIn(t, object{"id": managedForum, "type": 15}), editBody)
 
-		for i, value := range []any{sendErr, editErr, instance} {
+		// A struct that keeps the client in a private field is out of reach of Format.
+		type holder struct{ c client.Client }
+		for i, value := range []any{sendErr, editErr, instance, holder{instance}, &holder{instance}} {
 			var text strings.Builder
-			for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%d", "%t", "%q"} {
 				fmt.Fprintf(&text, verb, value)
 			}
 			encoded, _ := json.Marshal(value)

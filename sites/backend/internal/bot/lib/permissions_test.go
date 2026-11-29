@@ -4,9 +4,9 @@
 //   - "has an entry for every registered command and subcommand" reads the
 //     command registry of src/handlers, which is not in this package. The check
 //     belongs where the Go registry lives, and can use IsAction.
-//   - The "column left out gives undefined" row of "object-scoped actions" has
-//     no Go equivalent: a struct field that is left out is its zero value, and
-//     for DeletedAt that is nil, a live row.
+//   - The "column left out gives undefined" row of "object-scoped actions" is
+//     the zero Live of a resource: only a loader that read deleted_at as NULL
+//     sets it.
 //   - The @ts-expect-error type checks of "requires the row by type". Their
 //     runtime assertions are ported.
 
@@ -31,7 +31,6 @@ var (
 	eboardRole    = strings.Repeat("8", 18)
 	treasuryRole  = strings.Repeat("9", 18)
 	marketingRole = strings.Repeat("12", 9)
-	deletedStamp  = "2026-01-01T00:00:00Z"
 )
 
 func ptr(s string) *string { return &s }
@@ -46,7 +45,7 @@ var config = AuthorizationConfig{
 }
 
 var (
-	event       = EventResource{GuildID: guild}
+	event       = EventResource{GuildID: guild, Live: true}
 	ownTask     = TaskResource{EventResource: event, AssigneeID: user}
 	othersTask  = TaskResource{EventResource: event, AssigneeID: otherUser}
 	foreignConf = withGuild(config, otherGuild)
@@ -177,7 +176,7 @@ func TestCommandPolicy(t *testing.T) {
 
 	t.Run("refuses an object-scoped action with no row, even for the highest tier", func(t *testing.T) {
 		for _, action := range actionsInScope(ScopeEvent, ScopeTask) {
-			if got := Authorize(action, administrator.actor, &config, nil); got != Refused {
+			if got := Authorize(action, administrator.actor, &config, nil); got != (Decision{}) {
 				t.Errorf("%s: got %+v", action, got)
 			}
 		}
@@ -241,10 +240,10 @@ func TestUnmappedActions(t *testing.T) {
 				t.Error("IsAction")
 			}
 			for _, who := range everyKind {
-				if got := Authorize(Action(action), who.actor, &config, &ownTask); got != Refused {
+				if got := Authorize(Action(action), who.actor, &config, &ownTask); got != (Decision{}) {
 					t.Errorf("%s with config: got %+v", who.name, got)
 				}
-				if got := Authorize(Action(action), who.actor, nil, &ownTask); got != Refused {
+				if got := Authorize(Action(action), who.actor, nil, &ownTask); got != (Decision{}) {
 					t.Errorf("%s without config: got %+v", who.name, got)
 				}
 			}
@@ -302,7 +301,7 @@ func TestBeforeSetup(t *testing.T) {
 			policy := expectedPolicy()
 			for action, tier := range policy {
 				if action != "setup" && tier != TierPublic {
-					if got := Authorize(action, administrator.actor, nil, rowFor(action)); got != Refused {
+					if got := Authorize(action, administrator.actor, nil, rowFor(action)); got != (Decision{}) {
 						t.Errorf("%s: got %+v", action, got)
 					}
 				}
@@ -320,7 +319,7 @@ func TestAnotherGuildsConfig(t *testing.T) {
 			if tier == TierPublic {
 				continue
 			}
-			if got := Authorize(action, holdsAll, &foreignConf, rowFor(action)); got != Refused {
+			if got := Authorize(action, holdsAll, &foreignConf, rowFor(action)); got != (Decision{}) {
 				t.Errorf("%s: got %+v", action, got)
 			}
 		}
@@ -335,13 +334,13 @@ func TestObjectScopedActions(t *testing.T) {
 			if !Authorize(action, officer.actor, &config, &othersTask).Allowed() {
 				t.Error("officer refused")
 			}
-			if got := Authorize(action, member.actor, &config, &ownTask); got != Refused {
+			if got := Authorize(action, member.actor, &config, &ownTask); got != (Decision{}) {
 				t.Errorf("member: got %+v", got)
 			}
 			foreign := othersTask
 			foreign.GuildID = otherGuild
 			deleted := othersTask
-			deleted.DeletedAt = &deletedStamp
+			deleted.Live = false
 			for _, who := range []kind{officer, administrator} {
 				for i, row := range []Resource{
 					nil,
@@ -351,7 +350,7 @@ func TestObjectScopedActions(t *testing.T) {
 					(*TaskResource)(nil),
 					(*EventResource)(nil),
 				} {
-					if got := Authorize(action, who.actor, &config, row); got != Refused {
+					if got := Authorize(action, who.actor, &config, row); got != (Decision{}) {
 						t.Errorf("%s with row %d: got %+v", who.name, i, got)
 					}
 				}
@@ -369,19 +368,28 @@ func TestObjectScopedActions(t *testing.T) {
 		foreign := ownTask
 		foreign.GuildID = otherGuild
 		deleted := ownTask
-		deleted.DeletedAt = &deletedStamp
+		deleted.Live = false
 		for i, row := range []Resource{&othersTask, &foreign, &deleted, &event} {
-			if got := Authorize("task.done", member.actor, &config, row); got != Refused {
+			if got := Authorize("task.done", member.actor, &config, row); got != (Decision{}) {
 				t.Errorf("row %d: got %+v", i, got)
 			}
 		}
 	})
 
+	t.Run("refuses a row whose loader did not say it is live", func(t *testing.T) {
+		unvouched := &TaskResource{EventResource: EventResource{GuildID: guild}, AssigneeID: user}
+		for _, action := range []Action{"task.done", "task.edit", "event.close"} {
+			if got := Authorize(action, officer.actor, &config, unvouched); got != (Decision{}) {
+				t.Errorf("%s: got %+v", action, got)
+			}
+		}
+	})
+
 	t.Run("requires the row by type", func(t *testing.T) {
-		if got := Authorize("event.close", officer.actor, &config, nil); got != Refused {
+		if got := Authorize("event.close", officer.actor, &config, nil); got != (Decision{}) {
 			t.Errorf("event.close with no row: got %+v", got)
 		}
-		if got := Authorize("task.done", member.actor, &config, &event); got != Refused {
+		if got := Authorize("task.done", member.actor, &config, &event); got != (Decision{}) {
 			t.Errorf("task.done with an event row: got %+v", got)
 		}
 		if !Authorize("mytasks", member.actor, &config, &ownTask).Allowed() {
@@ -518,7 +526,7 @@ func TestABoundRoleThatEqualsTheGuildID(t *testing.T) {
 		if HoldsTierFor("event.picture_done", holdsGuildID, &allBound) {
 			t.Error("marketing")
 		}
-		if got := Authorize("config.view", holdsGuildID, &allBound, nil); got != Refused {
+		if got := Authorize("config.view", holdsGuildID, &allBound, nil); got != (Decision{}) {
 			t.Errorf("config.view: got %+v", got)
 		}
 		if got, ok := AutocompleteScope("event.close", holdsGuildID, &allBound); ok {
@@ -542,18 +550,15 @@ func TestTheRefusal(t *testing.T) {
 		}
 
 		for i, cause := range causes {
-			if cause != Refused {
+			if cause != (Decision{}) {
 				t.Errorf("cause %d: got %+v", i, cause)
 			}
 		}
-		if Refused.Allowed() {
-			t.Error("Refused is allowed")
+		if (Decision{}).Allowed() {
+			t.Error("the zero Decision is allowed")
 		}
-		if Refused.Message() != "You can't do that, or it doesn't exist." {
-			t.Errorf("message = %q", Refused.Message())
-		}
-		if (Decision{}) != Refused {
-			t.Error("the zero Decision is not a refusal")
+		if (Decision{}).Message() != "You can't do that, or it doesn't exist." {
+			t.Errorf("message = %q", (Decision{}).Message())
 		}
 		if got := Authorize("mytasks", member.actor, &config, nil); !got.Allowed() || got.Message() != "" {
 			t.Errorf("got %+v", got)

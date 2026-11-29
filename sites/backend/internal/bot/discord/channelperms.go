@@ -45,6 +45,21 @@ type ChannelAccessInput struct {
 	MemberID      string
 }
 
+// hasPermissions says whether every permission of the roles and overwrites is set.
+func hasPermissions(input ChannelAccessInput) bool {
+	for _, role := range input.Roles {
+		if role.Permissions == nil {
+			return false
+		}
+	}
+	for _, overwrite := range input.Channel.Overwrites {
+		if overwrite.Allow == nil || overwrite.Deny == nil {
+			return false
+		}
+	}
+	return true
+}
+
 func allPermissions() *big.Int {
 	return new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 128), big.NewInt(1))
 }
@@ -53,8 +68,12 @@ func allPermissions() *big.Int {
 // guild's roles and the channel's overwrites, in the order Discord documents:
 // the @everyone role and the member's roles, then Administrator, then the
 // @everyone overwrite, the role overwrites and the member overwrite. It returns
-// nil if the @everyone role is missing, which means the data is not usable.
+// nil if the @everyone role is missing or any permission it reads is nil, which
+// means the data is not usable.
 func ChannelPermissions(input ChannelAccessInput) *big.Int {
+	if !hasPermissions(input) {
+		return nil
+	}
 	var everyone *GuildRole
 	for i := range input.Roles {
 		if input.Roles[i].ID == input.GuildID {
