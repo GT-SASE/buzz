@@ -88,6 +88,7 @@ var (
 	ResumeUpload      = Options{Limit: 8, Interval: time.Minute}
 	NotificationPrefs = Options{Limit: 20, Interval: time.Minute}
 	PageImageUpload   = Options{Limit: 12, Interval: time.Minute}
+	ElectionAction    = Options{Limit: 20, Interval: time.Minute}
 )
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the

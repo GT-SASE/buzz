@@ -7,8 +7,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
@@ -41,6 +43,11 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewPageServiceHandler(page.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			// Nothing announces a flip and nothing defers one yet: they wait for
+			// internal/notify and the deferral mechanism, so no deployment reaches this.
+			return buzzv1connect.NewElectionServiceHandler(election.New(pool, flow.New(pool, nil), nil), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
