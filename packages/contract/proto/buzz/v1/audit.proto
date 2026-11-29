@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// The officer page's two lists. Both are read-only: the rows are written by the
+// mutations they describe, in the same transaction.
+//
+// An action and a points source are strings, not enums, because the facade in
+// packages/api/src/backend/legacy.ts maps an enum to its name without the
+// prefix (ROLE_ADMIN is "ADMIN"), and these are "member.set_role" and
+// "check_in" in the TypeScript backend. protovalidate holds each to its list,
+// and tests/contract/audit-enums.test.ts holds the lists to AUDIT_ACTIONS and
+// POINTS_SOURCES in packages/db/src/schema.ts.
+service AuditService {
+  // Log is the audit log, newest first.
+  rpc Log(AuditServiceLogRequest) returns (AuditServiceLogResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+  // Actors is everyone who appears in the log, for the actor filter.
+  rpc Actors(AuditServiceActorsRequest) returns (AuditServiceActorsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+  // Ledger is the points ledger, newest first.
+  rpc Ledger(AuditServiceLedgerRequest) returns (AuditServiceLedgerResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+message AuditServiceLogRequest {
+  // Only rows by this actor.
+  optional string actor_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  // Only rows of this action, a name in AUDIT_ACTIONS.
+  optional string action = 2 [(buf.validate.field).string = {
+    in: [
+      "member.set_role",
+      "member.set_graduation_year",
+      "committee.set_status",
+      "event.manual_check_in",
+      "event.remove_check_in",
+      "event.create",
+      "event.create_series",
+      "event.update",
+      "event.update_series",
+      "event.archive",
+      "event.archive_series",
+      "event.set_check_in",
+      "event.revoke_codes",
+      "mentorship.award_points",
+      "mentorship.award_group_points",
+      "kin_group.carry_forward",
+      "election.create",
+      "election.configure",
+      "election.set_phase",
+      "election.edit_positions",
+      "election.review_candidate",
+      "election.delete",
+      "export.election_tally",
+      "board.remove_photo",
+      "page.create",
+      "page.publish",
+      "page.unpublish",
+      "page.restore",
+      "page.delete",
+      "page.upload_image",
+      "export.roster",
+      "export.attendance",
+      "export.committee",
+      "resume.download"
+    ]
+  }];
+  // The first instant included.
+  optional google.protobuf.Timestamp from = 3;
+  // The first instant left out.
+  optional google.protobuf.Timestamp to = 4;
+  // Rows per page, 50 when unset.
+  optional int32 limit = 5 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+  // Rows to skip, 0 when unset.
+  optional int32 offset = 6 [(buf.validate.field).int32.gte = 0];
+}
+
+message AuditServiceLogResponse {
+  repeated AuditEntry rows = 1;
+  // Every row the filters match, not the page.
+  int32 total = 2;
+}
+
+message AuditEntry {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // A name in AUDIT_ACTIONS.
+  string action = 3;
+  string actor_id = 4;
+  // Unset once the actor's account is gone, and so for the next one.
+  optional string actor_name = 5;
+  optional string actor_email = 6;
+  // A free label: the TypeScript type is a union with no list to check against.
+  string target_type = 7;
+  optional string target_id = 8;
+  // What the target was called when the row was written.
+  optional string target_label = 9;
+  // The target member's name and email today. Set for a member target only.
+  optional string target_name = 10;
+  optional string target_email = 11;
+  // The fields that changed. Unset for an export or a download, which has no before.
+  google.protobuf.Struct before = 12;
+  google.protobuf.Struct after = 13;
+}
+
+message AuditServiceActorsRequest {}
+
+message AuditServiceActorsResponse {
+  // At most 200, by name, or email, or id when neither is known.
+  repeated AuditActor actors = 1;
+}
+
+message AuditActor {
+  string id = 1;
+  optional string name = 2;
+  optional string email = 3;
+}
+
+message AuditServiceLedgerRequest {
+  // Matches a member's name or email, case-insensitively. % and _ are
+  // themselves, not wildcards. Blank after trimming means no filter.
+  optional string search = 1 [(buf.validate.field).string.max_len = 100];
+  // Only rows of this source, a name in POINTS_SOURCES.
+  optional string source = 2 [(buf.validate.field).string = {
+    in: [
+      "check_in",
+      "manual_check_in",
+      "check_in_removed",
+      "kin_award",
+      "kin_group_award",
+      "opening_balance"
+    ]
+  }];
+  // The first instant included.
+  optional google.protobuf.Timestamp from = 3;
+  // The first instant left out.
+  optional google.protobuf.Timestamp to = 4;
+  // Rows per page, 50 when unset.
+  optional int32 limit = 5 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+  // Rows to skip, 0 when unset.
+  optional int32 offset = 6 [(buf.validate.field).int32.gte = 0];
+}
+
+message AuditServiceLedgerResponse {
+  repeated LedgerEntry rows = 1;
+  // Every row the filters match, not the page.
+  int32 total = 2;
+  // The sum of delta over every row the filters match, not the page.
+  int32 net = 3;
+}
+
+message LedgerEntry {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // Signed.
+  int32 delta = 3;
+  string reason = 4;
+  // A name in POINTS_SOURCES.
+  string source = 5;
+  optional string event_id = 6;
+  string user_id = 7;
+  optional string name = 8;
+  string email = 9;
+  // Who gave the points. Unset for a check-in by code, and once their account is gone.
+  optional string actor_name = 10;
+  optional string actor_email = 11;
+}

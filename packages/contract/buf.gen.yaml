@@ -3,6 +3,8 @@ version: v2
 # committed, and CI regenerates them to prove they are fresh.
 managed:
   enabled: true
+  disable:
+    - module: buf.build/bufbuild/protovalidate
   override:
     - file_option: go_package_prefix
       value: github.com/GT-SASE/buzz/sites/backend/internal/gen
@@ -18,5 +20,6 @@ plugins:
   - local: protoc-gen-es
     out: src/gen
     opt: target=ts
+    include_imports: true
 inputs:
   - directory: proto
