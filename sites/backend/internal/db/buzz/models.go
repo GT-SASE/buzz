@@ -269,6 +269,16 @@ type BuzzPageVersion struct {
 	SupersededAt pgtype.Timestamptz
 }
 
+type BuzzParityDiff struct {
+	Path        string
+	Kind        string
+	Fields      []string
+	Count       int64
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+	UserId      pgtype.Text
+}
+
 type BuzzPointsLedger struct {
 	ID            string
 	UserId        string

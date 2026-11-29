@@ -404,6 +404,21 @@ CREATE TABLE public.buzz_page_version (
 );
 
 --
+-- Name: buzz_parity_diff; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.buzz_parity_diff (
+    path character varying(255) NOT NULL,
+    kind character varying(16) NOT NULL,
+    fields text[] NOT NULL,
+    count bigint DEFAULT 1 NOT NULL,
+    "firstSeenAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "lastSeenAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "userId" character varying(255),
+    CONSTRAINT buzz_parity_diff_kind_check CHECK (((kind)::text = ANY ((ARRAY['output'::character varying, 'error'::character varying])::text[])))
+);
+
+--
 -- Name: buzz_points_ledger; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -680,6 +695,13 @@ ALTER TABLE ONLY public.buzz_page_redirect
 
 ALTER TABLE ONLY public.buzz_page_version
     ADD CONSTRAINT buzz_page_version_pkey PRIMARY KEY (id);
+
+--
+-- Name: buzz_parity_diff buzz_parity_diff_path_kind_fields_pk; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.buzz_parity_diff
+    ADD CONSTRAINT buzz_parity_diff_path_kind_fields_pk PRIMARY KEY (path, kind, fields);
 
 --
 -- Name: buzz_points_ledger buzz_points_ledger_pkey; Type: CONSTRAINT; Schema: public; Owner: -

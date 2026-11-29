@@ -148,6 +148,13 @@
       "when": 1795833167024,
       "tag": "0020_sql_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795914579403,
+      "tag": "0021_parity_diff",
+      "breakpoints": true
     }
   ]
 }

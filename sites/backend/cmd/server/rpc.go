@@ -4,23 +4,52 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// mountRPC serves the Connect services under rpc.Prefix. It returns an error
-// when a method has no access option, so the server never starts with an
-// unguarded one. cfg decides who gets in: without Internal nobody does, and
-// without Authenticate every caller is anonymous and refused.
-func mountRPC(mux *http.ServeMux, cfg rpc.Config) error {
-	m := rpc.NewMux(cfg)
-	if err := m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
+// stack is everything one copy of the services runs on: who may call it, and the
+// pool it reads. cfg decides who gets in: without Internal nobody does, and
+// without Authenticate every caller is anonymous and refused. The pool is nil
+// while no service reads the database.
+type stack struct {
+	cfg  rpc.Config
+	pool *pgxpool.Pool
+}
+
+// registerServices mounts every service on m. It returns an error when a method
+// has no access option, so the server never starts with an unguarded one. It
+// runs once per stack (see mountRPC), and a service that reads the database must
+// be built here from that stack's pool and from no other, or a shadow call could
+// reach the live pool.
+func registerServices(m *rpc.Mux, _ *pgxpool.Pool) error {
+	return m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
-	}); err != nil {
+	})
+}
+
+// mountRPC serves the Connect services under rpc.Prefix, twice: live, and
+// shadow for the calls that carry rpc.ShadowHeader. The shadow stack's pool is
+// held read only by Postgres, so a shadow call cannot write. A nil shadow means
+// that pool is not available: shadow calls get 503 and nothing runs.
+func mountRPC(mux *http.ServeMux, live stack, shadow *stack) error {
+	l := rpc.NewMux(live.cfg)
+	if err := registerServices(l, live.pool); err != nil {
 		return err
 	}
-	mux.Handle(rpc.Prefix+"/", m)
+	var s http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "shadow stack unavailable", http.StatusServiceUnavailable)
+	})
+	if shadow != nil {
+		m := rpc.NewMux(shadow.cfg)
+		if err := registerServices(m, shadow.pool); err != nil {
+			return err
+		}
+		s = m
+	}
+	mux.Handle(rpc.Prefix+"/", rpc.SplitShadow(l, s))
 	return nil
 }

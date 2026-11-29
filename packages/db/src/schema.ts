@@ -1071,6 +1071,35 @@ export const rateLimits = createTable(
   ],
 );
 
+/** How a shadowed call differed: see `parityDiffs`. */
+export type ParityKind = "output" | "error";
+
+/**
+ * Where shadow mode (packages/api/src/backend) records that the Go backend
+ * answered a query differently from the TypeScript one. One row per distinct
+ * difference, with a count, so a call that always differs adds no rows after
+ * the first. `fields` are the paths that differ (`items[].startsAt`), sorted;
+ * no value from either answer is ever stored, so the table holds nothing a
+ * member wrote. `userId` is the last caller: an id, with no foreign key, so a
+ * deleted member leaves no hole.
+ */
+export const parityDiffs = createTable(
+  "parity_diff",
+  (d) => ({
+    path: d.varchar({ length: 255 }).notNull(),
+    kind: d.varchar({ length: 16 }).$type<ParityKind>().notNull(),
+    fields: d.text().array().notNull(),
+    count: d.bigint({ mode: "number" }).notNull().default(1),
+    firstSeenAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    userId: d.varchar({ length: 255 }),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.path, t.kind, t.fields] }),
+    check(idx("parity_diff_kind_check"), sql`${t.kind} in ('output', 'error')`),
+  ],
+);
+
 /**
  * What an officer did, for the audit page. The vocabulary is open on purpose:
  * a feature that adds an officer action adds a name here, with no migration,

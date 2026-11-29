@@ -58,6 +58,45 @@ Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` ro
 
 **On the Next side**, build the client once per request, from that request's `Cookie` header and `env.BACKEND_INTERNAL_SECRET`, in server code only. Nothing calls it yet.
 
+## The facade
+
+`packages/api/src/backend` lets the tRPC procedures hand a call to Go without the web changing. Nothing is turned on: `GO` and `SHADOW` are empty, so every call runs as before, and `forward.ts` is not even loaded.
+
+| File | What it does |
+| --- | --- |
+| `routing.ts` | `GO` and `SHADOW`, two pattern lists in git (`event.getById`, `event.*` or `*`). `BUZZ_FORCE_TS`, a comma separated list of the same patterns, sends matches back to TypeScript, and needs a redeploy. `NEVER_SHADOW` names the queries that write |
+| `forward.ts` | `SERVICES` (the Go service behind each tRPC router, one line per router PR), `callGo`, and `shadow` |
+| `legacy.ts` | the two-way map between messages and the procedures' own shapes, and the error map |
+| `diff.ts` | how two answers are compared |
+
+`backendMiddleware` in `trpc.ts` runs first on every procedure. For a path in `GO` it answers from Go and skips the rest, including the input parser and the session check, because Go validates and authenticates for itself. A router's PR checks that Go's access level for each method is the one its TypeScript builder had (`tests/api/backend-routing.test.ts`). For a query in `SHADOW`, TypeScript answers, and then `ctx.defer` (Next's `after`) asks Go the same thing and compares. A path in both lists goes to Go. Where there is no `defer` (tests, scripts) the comparison runs in place.
+
+**A shadow call cannot write.** Mutations are never shadowed, and neither is a query in `NEVER_SHADOW` (rate-limit tokens, audit rows, the lazy election flips), because two writers would write twice. That list is checked by reading each query's body, which cannot see a write made through a helper, so the guarantee is Postgres's. A shadow call carries `x-buzz-shadow: 1`. `rpc.SplitShadow` gives it to a second stack, mounted by `mountRPC` with `registerServices` run for it too, whose pool (`db.ConnectReadOnly`) starts every connection with `default_transaction_read_only = on`. A write on it fails with SQLSTATE 25006. That pool takes the direct endpoint as written, because a pooler (PgBouncer in transaction mode) refuses the startup setting or shares the session, and refuses a `-pooler` host. A service that reads the database must be built from its stack's own pool in `registerServices`, never from one it holds elsewhere. If the read-only pool cannot open, shadow calls answer 503 and live calls are unaffected. Both stacks check the internal secret first, and the header can only make a call more restricted. The parity harness calls Go this way for a `readOnly` case.
+
+**Shadow is a sample.** It compares signed-in calls only, and at most 60 a minute for each procedure on each instance, with 5 s for Go to answer.
+
+Next reaches Go with `PRIVATE_API_URL` (the service binding, which must be http or https) and `BACKEND_INTERNAL_SECRET`. Neither is set anywhere yet. With them missing, a `GO` call fails with `SERVICE_UNAVAILABLE`. A shadow call that cannot reach Go (not configured, refused, timed out) writes no row, because a Go that is down would add a write to every request; it is counted in memory and logged as `parity.unreached` at most once a minute.
+
+**Legacy shape.** Go's answer is converted to what the procedure returned: a `Timestamp` is a `Date`, an enum is its name without the enum's prefix (`ROLE_ADMIN` is `"ADMIN"`), a `Struct`, `Value` or `ListValue` is the JSON it holds, and a field that is not set, or an enum at its `*_UNSPECIFIED` zero, is `null`. A procedure's input is converted the other way. Conversion reads the message descriptors, so a new service needs no code here. A message with a `oneof` is refused until one is needed.
+
+**Errors.** A Connect code becomes the `TRPCError` code `rpc/errors.go` came from (`InvalidArgument` is `BAD_REQUEST`, `PermissionDenied` is `FORBIDDEN`, and so on). The message passes through only for the codes the service writes for a caller to read. For the rest it is the code, because a refused connection names the private host and connect-es writes Internal errors of its own. A refused `BACKEND_INTERNAL_SECRET` is `SERVICE_UNAVAILABLE`, not a signed-out member's `UNAUTHORIZED`. Anything that throws while converting is `INTERNAL_SERVER_ERROR` with a message of its own. protovalidate's violations arrive as a `buf.validate.Violations` detail, which connect-go also writes as JSON under `debug`, and become a `ZodError`, so `error.data.zodError` keeps working.
+
+**`buzz_parity_diff`** (Drizzle 0021) records what shadow mode finds, one row per distinct difference with a count, so a call that always differs adds no rows. A row has the procedure `path`, a `kind` (`output` or `error`), the sorted `fields` that differ (`items[].startsAt`; array positions are `[]`, and a key that is not a plain identifier is `{}`), `count`, `firstSeenAt`, `lastSeenAt` and the last caller's `userId`. It never holds a value, so it holds nothing a member wrote. Hobby keeps logs for an hour, which is why this is a table. An empty table says nothing was different, not that anything was asked: check that the procedure had calls before counting a quiet soak.
+
+```sql
+select path, kind, fields, count, "lastSeenAt" from buzz_parity_diff order by "lastSeenAt" desc;
+```
+
+## The parity harness
+
+`tests/parity` runs a procedure as TypeScript and as the real Go server, each on its own copy of one seeded database, and compares what they answered and what they left in every `buzz_*` table. `bun run parity` runs it; the `parity` job in `ci.yml` does too. It needs the Go toolchain and a disposable local Postgres in `TEST_DATABASE_URL` (the repo's guard refuses anything else, and a URL whose query sets `host`, `dbname` and the like). Without `PARITY=1`, which the script sets, its tests skip. The Go server it starts gets only the environment it needs.
+
+For each case the harness clones `parity_work` from a template that holds `db/schema/buzz.sql` and a few signed-in members, runs the case's `seed`, runs the TypeScript side on the real `appRouter` (with `BUZZ_FORCE_TS=*`, so a path in `GO` is not sent to Go), snapshots the tables, drops the database (`DROP DATABASE ... WITH (FORCE)`), clones it again, seeds it again, starts the Go server on it, calls Go through `callGo` (so the legacy conversion is under test too) and snapshots again. Ids and instants are replaced by placeholders before comparing, because two runs draw different ones; ids are numbered by where they appear, so a reference from one row to another stays a reference. The comparison covers the answer, the error code and message, and every table. That is more than the plan's declared tables, so a write nobody declared shows too.
+
+A case is in `tests/parity/cases.ts`: who calls (`as`), the path, the input, an optional `seed` and an optional `ts` (the procedure on the real router when absent). A procedure in `GO` or `SHADOW` needs one, and `tests/api/backend-routing.test.ts` fails without it. A query in `SHADOW` needs its cases `readOnly`: the harness then checks, for each side, that no table differs from the seeded copy (`writes`), which `rows` cannot show when both sides write the same thing, and calls Go as a shadow call. Go's `-tags parity` fixed clock is not built yet: the harness builds with the tag, and the first procedure that reads the clock adds the files that fix it and freezes the TypeScript side to the same instant.
+
+`auth.whoami` has no tRPC procedure, so its TypeScript side is a tiny router in the case: the real `protectedProcedure` over the session as Auth.js hands it to `auth()`.
+
 ## Run it
 
 From `sites/backend`, or through `bun run --cwd sites/backend <script>`:

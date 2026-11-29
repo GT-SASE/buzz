@@ -26,6 +26,11 @@ export type BackendOptions = {
    * goes to the service as `x-buzz-session`; with none, the call is anonymous.
    */
   cookie?: string | null;
+  /**
+   * Marks a call made only to compare Go's answer with TypeScript's (shadow
+   * mode). The service serves it from a database pool that cannot write.
+   */
+  shadow?: boolean;
 };
 
 /**
@@ -57,7 +62,7 @@ function sessionToken(cookie: string | null | undefined): string | undefined {
  */
 export function createBackendClient<S extends DescService>(
   service: S,
-  { baseUrl, internalSecret, cookie }: BackendOptions,
+  { baseUrl, internalSecret, cookie, shadow }: BackendOptions,
 ): Client<S> {
   const token = sessionToken(cookie);
   const addHeaders: Interceptor = (next) => (req) => {
@@ -65,6 +70,7 @@ export function createBackendClient<S extends DescService>(
     // from the variable too, so a secret saved with a trailing newline still matches.
     req.header.set("x-buzz-internal", internalSecret.trim());
     if (token) req.header.set("x-buzz-session", token);
+    if (shadow) req.header.set("x-buzz-shadow", "1");
     return next(req);
   };
   return createClient(

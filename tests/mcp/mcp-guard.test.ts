@@ -36,6 +36,31 @@ describe("guardTestDatabase", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("refuses a query that overrides the host or the database", () => {
+    // pgx and libpq read these over the URL, so a local-looking URL can dial anywhere.
+    for (const param of [
+      "host=db.example.com",
+      "hostaddr=10.0.0.5",
+      "dbname=buzz",
+      "database=buzz",
+      "service=prod",
+    ]) {
+      const r = guardTestDatabase(
+        { TEST_DATABASE_URL: `postgresql://u@localhost:5544/x?${param}` },
+        undefined,
+      );
+      expect(r.ok).toBe(false);
+    }
+    expect(
+      guardTestDatabase(
+        {
+          TEST_DATABASE_URL: "postgresql://u@localhost:5544/x?sslmode=disable",
+        },
+        undefined,
+      ).ok,
+    ).toBe(true);
+  });
+
   it("refuses the URL from the repo .env", () => {
     const r = guardTestDatabase({ TEST_DATABASE_URL: prod }, prod);
     expect(r).toEqual({

@@ -25,7 +25,8 @@ trusting any list in prose, including this file:
 ```
 packages/api/src/root.ts        appRouter; every router must be added here by hand
 packages/api/src/routers/*.ts   tRPC routers (chapter committee election event member mentorship page resume)
-packages/api/src/trpc.ts        context and procedure builders (protected, admin, superAdmin)
+packages/api/src/trpc.ts        context and procedure builders (protected, admin, superAdmin); `backendMiddleware` runs first on every procedure
+packages/api/src/backend/       the facade to the Go backend: `routing.ts` (the `GO` and `SHADOW` lists, both empty, and `BUZZ_FORCE_TS`), `forward.ts`, `legacy.ts`, `diff.ts`; shadow mode writes `buzz_parity_diff`; see `docs/go-backend.md`
 packages/api/src/*.ts           helpers (page-slug, terms, ...) with unit tests; rate-limit.ts is the Postgres rate limiter (`buzz_rate_limit`)
 packages/api/src/check-in-code.ts  rotating check-in codes: stored key + HMAC of a 30 s window, current and previous accepted, secret derived from AUTH_SECRET (no extra env var); tests pass a code from `tests/helpers/check-in-code.ts`, never the stored key
 packages/api/src/waitlist.ts    RSVP capacity (seats = `maxCheckIns`), waitlist promotion; every RSVP/cancel/seat change locks the event row first
@@ -37,7 +38,7 @@ packages/db/scripts/            seeds
 packages/auth/src/              NextAuth config and auth()
 packages/mcp/src/               this MCP server
 packages/contract/              the Connect contract: `proto/buzz/v1/*.proto`, `src/gen` (generated TypeScript, committed), `src/client.ts`; the generated Go is `sites/backend/internal/gen`; regenerate with `bun run --cwd packages/contract generate`
-sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `cmd/buzzctl` (`schema dump`), `internal/rpc` (Connect mux, access interceptor, `access.golden`), `internal/auth` (internal secret, session lookup, `AuthService`), `internal/{db,testdb,ratelimit,terms,aggregates}`, `db/schema/*.sql` (derived dumps, never hand-edited), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; not deployed yet, see `docs/go-backend.md`
+sites/backend/                  Go service (stdlib net/http), its own Go module: `cmd/server`, `cmd/buzzctl` (`schema dump`), `internal/rpc` (Connect mux, access interceptor, `access.golden`, `SplitShadow`: a call with `x-buzz-shadow` is served by a second stack on a read-only pool), `internal/auth` (internal secret, session lookup, `AuthService`), `internal/{db,testdb,ratelimit,terms,aggregates}`, `db/schema/*.sql` (derived dumps, never hand-edited), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; not deployed yet, see `docs/go-backend.md`
 sites/discord-bot/              the events Discord bot: src/ (its endpoints are `src/http/`, served by the web routes `api/discord/interactions` and `api/cron/discord-reminders`), db/drizzle (drizzle-kit; `src/db/schema.ts` is the schema, writes are TypeScript in `src/db`), its own README and docs/
 sites/web/src/app/(marketing)/  public pages, prerendered; [slug] serves CMS pages
 sites/web/src/app/portal/(member)/        member portal pages (needs a session)
@@ -47,7 +48,7 @@ sites/web/src/components/ui/    vendored Watermelon UI (do not hand-fix; `bun ru
 sites/web/src/components/site/  editorial components built on ui
 sites/web/src/data/             content constants and cached loaders (chapter-events.ts, pages.ts)
 sites/web/src/trpc/             tRPC client/server glue for the app
-tests/                          all root tests (bun test), by area: api/ (routers, api helpers, auth), integration/ (needs Postgres: *.integration.test.ts, the load test), db/ (migration SQL, connection URLs), web/ (site code and every .tsx suite), mcp/, repo/ (repo-wide rules); shared setup/, helpers/, mocks/
+tests/                          all root tests (bun test), by area: api/ (routers, api helpers, auth), integration/ (needs Postgres: *.integration.test.ts, the load test), db/ (migration SQL, connection URLs), web/ (site code and every .tsx suite), mcp/, parity/ (the Go parity harness, `bun run parity`), repo/ (repo-wide rules); shared setup/, helpers/, mocks/
 scripts/                        vercel-build.mjs, bundle-budget.mjs (per-route gzip budget, raise a line on purpose), axe-marketing.mjs (axe on built marketing routes), smoke.mjs, uptime.mjs, site-url.mjs, install-gitleaks.sh, start-database.sh (local Postgres in Docker), bench-procedures.ts, fonts/
 config/gitleaks/                gitleaks.toml (secret-scan rules) and version (the pinned gitleaks release)
 .github/                        CI workflows, Dependabot, CODEOWNERS, SECURITY.md (reporting policy)
@@ -65,6 +66,7 @@ Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from th
 - `bun run db:generate | db:migrate | db:push | db:seed | db:seed:calendar | db:studio`
 - `bun run smoke` = `bun scripts/smoke.mjs` against the live site
 - Discord bot (`sites/discord-bot`, `bun run --cwd sites/discord-bot <script>`): `test`, `test:db`, `test:db:concurrency` (needs `CONCURRENCY_DATABASE_URL` and `BOT_APP_PASSWORD`, see its README), `db:migrate` (drizzle-kit migrator into the `discord_bot` schema, which must exist first; `DATABASE_URL` of a disposable DB only), `commands:register <guild-id>...` (replaces those servers' slash commands; needs the Discord env vars, never run it in a test)
+- `bun run parity`: the TypeScript-against-Go parity harness (`tests/parity`; needs the Go toolchain and `TEST_DATABASE_URL`, CI job `parity`)
 - `bun run hooks:install` and `bun run gitleaks:install`: pre-push secret scan, rules in `config/gitleaks/gitleaks.toml`
 
 ## Tests
@@ -86,7 +88,7 @@ Remote cache (Vercel, team `sasegt`) is optional and off by default. Locally: `b
 
 ## Dependencies
 
-- `bunfig.toml` uses the isolated linker, so a package imported by a root file (tests, `eslint.config.ts`, `prettier.config.ts`) must be declared in the root `package.json`, and one only a workspace imports must not be. `bun why <pkg>` lists who needs it. Root keeps `drizzle-orm`, `react`, `react-dom` and `@modelcontextprotocol/sdk` because tests import them (`tests/web/rsvp.test.tsx` renders on the server with `react-dom/server`); `nodemailer` and `@types/react*` reach root code through the workspaces and are not repeated there; `typescript-7` is declared at the root because `typecheck:tsc:self` runs its bin.
+- `bunfig.toml` uses the isolated linker, so a package imported by a root file (tests, `eslint.config.ts`, `prettier.config.ts`) must be declared in the root `package.json`, and one only a workspace imports must not be. `bun why <pkg>` lists who needs it. Root keeps `drizzle-orm`, `react`, `react-dom`, `@modelcontextprotocol/sdk`, `@bufbuild/protobuf`, `@connectrpc/connect`, `@trpc/server` and `zod` because tests import them (`tests/web/rsvp.test.tsx` renders on the server with `react-dom/server`); `nodemailer` and `@types/react*` reach root code through the workspaces and are not repeated there; `typescript-7` is declared at the root because `typecheck:tsc:self` runs its bin.
 - Every workspace and the root type-check with TypeScript 7 (`target`/`lib` ES2025 in `tsconfig.base.json` and the bot's tsconfig). TypeScript 6.0.x is installed only as a library: typescript-eslint reads the compiler API and its peer range stops below 6.1.0, and the MCP server imports `typescript` at runtime to parse routers (`packages/mcp/src/procedures.ts`); TypeScript 7 exposes no stable JS API. Where both are installed (root, `packages/mcp`) the `tsc` bin is 6.x, so their `typecheck:tsc` scripts run `bun node_modules/typescript-7/bin/tsc`; elsewhere `tsc` comes from the `typescript-7` alias, and `sites/web` declares `typescript` `^7` itself because Next looks it up by that name. `tsrs` is the Rust port of TypeScript 7.1 beta: kept as the fast local check (`bun run typecheck`, about 3.5 s for the root program against 41 s for tsc) and run in CI with `continue-on-error`, so only `typecheck:tsc` gates a merge. Dependabot ignores `typescript`, `typescript-7` and `tsrs`; move them by hand, together.
 - `next-auth` stays on `5.0.0-beta.32`, pinned exactly in every workspace and ignored by Dependabot: there is no stable v5 (npm `latest` is still 4.24.x, `beta` is 5.0.0-beta.32), so a range would drift between betas and `latest` would be a downgrade to v4.
 - `nodemailer` 10 ships its own types, so there is no `@types/nodemailer`. Only `packages/api` declares it; `tests/integration/rsvp.integration.test.ts` mocks it by name without a root entry.
