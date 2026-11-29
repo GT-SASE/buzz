@@ -3,7 +3,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { stubEnv, unstubAllEnvs } from "../helpers/env";
 import { FAKE_WEBHOOK } from "../helpers/webhook";
 
-import { inviteIcs, type InviteEvent } from "../../packages/api/src/calendar-invite";
+import {
+  inviteIcs,
+  type InviteEvent,
+} from "../../packages/api/src/calendar-invite";
 import { notifyEventChange } from "../../packages/api/src/notify";
 
 /**
