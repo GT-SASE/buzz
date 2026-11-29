@@ -52,7 +52,6 @@ const savedResume = (sql: SQL) =>
       values (${MEMBER}, 'resume.pdf', 'application/pdf', 13, ${Buffer.from("%PDF-1.4 test").toString("base64")}, '2026-09-06T12:00:00Z')`;
 
 // P14. The members the member cases act on, and an afternoon of attendance.
-const OFFICER = "parity-officer";
 const SUPER = "parity-superAdmin";
 const TARGET = "parity-target";
 
@@ -476,6 +475,11 @@ export const CASES: Case[] = [
     readOnly: true,
     input: { limit: 101 },
   }),
+  call("member.list", "a search past 100 characters is refused", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "a".repeat(101) },
+  }),
   call("member.metrics", "bands the roster on the floors it is sent", {
     as: "officer",
     readOnly: true,
@@ -568,6 +572,10 @@ export const CASES: Case[] = [
     as: "officer",
     seed: attendance,
     input: {},
+  }),
+  call("member.exportRoster", "a search past 100 characters is refused", {
+    as: "officer",
+    input: { search: "a".repeat(101) },
   }),
   call("member.exportRoster", "a member is refused", { input: {} }),
   call("member.revokeSessions", "drops every session of a member", {

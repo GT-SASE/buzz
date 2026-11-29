@@ -167,7 +167,9 @@ func TestMemberList(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 			}
 			if !c.ok {
-				rpctest.Refused(t, name, err, connect.CodeInvalidArgument, "The search is 100 characters at most.")
+				if got := violations(t, err); !slices.Equal(got, []string{"search: " + tooLong}) {
+					t.Errorf("%s: violations = %v, want the search one", name, got)
+				}
 			}
 		}
 	})
@@ -553,7 +555,9 @@ func TestMemberExportRoster(t *testing.T) {
 	t.Run("refuses a search past 100 characters before it spends a token", func(t *testing.T) {
 		r := newRig(t)
 		_, err := r.officer().ExportRoster(t.Context(), connect.NewRequest(&buzzv1.MemberServiceExportRosterRequest{Search: ptr(strings.Repeat("a", 101))}))
-		rpctest.Refused(t, "export", err, connect.CodeInvalidArgument, "The search is 100 characters at most.")
+		if got := violations(t, err); !slices.Equal(got, []string{"search: " + tooLong}) {
+			t.Errorf("violations = %v, want the search one", got)
+		}
 		if n := r.count(t, `SELECT count(*) FROM buzz_rate_limit`); n != 0 {
 			t.Errorf("a refused search spent %d tokens", n)
 		}

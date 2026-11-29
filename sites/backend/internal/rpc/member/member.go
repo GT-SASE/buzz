@@ -62,7 +62,10 @@ func int32Of(n int64) (int32, error) {
 }
 
 // searchMax is the longest search, in the UTF-16 units zod counts.
-const searchMax = 100
+const (
+	searchMax = 100
+	tooLong   = "The search is 100 characters at most."
+)
 
 // pattern is the ILIKE pattern of an optional search, and the trimmed text for
 // the audit log. A search is trimmed before anything else, and one that is
@@ -79,7 +82,8 @@ func pattern(search *string) (like pgtype.Text, trimmed *string, err error) {
 		units += utf16.RuneLen(r)
 	}
 	if units > searchMax {
-		return pgtype.Text{}, nil, rpc.Refuse(connect.CodeInvalidArgument, "The search is 100 characters at most.")
+		// protovalidate cannot trim first, so this is the rule it would write.
+		return pgtype.Text{}, nil, rpc.Invalid(rpc.Violation{Field: "search", Message: tooLong})
 	}
 	if text == "" {
 		return pgtype.Text{}, &text, nil

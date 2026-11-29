@@ -1,10 +1,12 @@
 package member
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 	"time"
 
+	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -129,6 +131,26 @@ func at(s string) time.Time {
 		panic(err)
 	}
 	return v
+}
+
+// violations are what a refused call names, as "field: message".
+func violations(t *testing.T, err error) []string {
+	t.Helper()
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("got %v, want an invalid_argument error", err)
+	}
+	var out []string
+	for _, d := range ce.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			t.Fatal(derr)
+		}
+		for _, x := range v.(*validate.Violations).Violations {
+			out = append(out, x.GetField().GetElements()[0].GetFieldName()+": "+x.GetMessage())
+		}
+	}
+	return out
 }
 
 func emails(members []*buzzv1.RosterMember) []string {
