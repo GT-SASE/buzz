@@ -55,6 +55,47 @@ func Record(ctx context.Context, q *buzz.Queries, e Entry) error {
 	})
 }
 
+// PointsEntry is one row of the points ledger. Source is one of the strings of
+// the table's CHECK: check_in, manual_check_in, check_in_removed, kin_award,
+// kin_group_award or opening_balance. EventID and ActedByUserID are NULL when
+// empty.
+type PointsEntry struct {
+	UserID        string
+	Delta         int32
+	Reason        string
+	Source        string
+	EventID       string
+	ActedByUserID string
+}
+
+// Points is recordPoints: one signed row per entry. The ledger is append-only, so
+// a grant that is taken back is a row of its own. Pass the queries of the
+// change's own transaction, so the rows and the change commit or roll back
+// together.
+func Points(ctx context.Context, q *buzz.Queries, entries ...PointsEntry) error {
+	for _, e := range entries {
+		eventID, actedBy := text(e.EventID), text(e.ActedByUserID)
+		if err := q.InsertPointsLedger(ctx, buzz.InsertPointsLedgerParams{
+			UserId:        e.UserID,
+			Delta:         e.Delta,
+			Reason:        jstext.Prefix(e.Reason, labelMax),
+			Source:        e.Source,
+			EventId:       eventID,
+			ActedByUserId: actedBy,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func text(s string) pgtype.Text {
+	if s == "" {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: s, Valid: true}
+}
+
 func clip(s string) pgtype.Text {
 	if s == "" {
 		return pgtype.Text{}

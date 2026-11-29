@@ -30,8 +30,12 @@ type stack struct {
 	pool *pgxpool.Pool
 }
 
-// newCommittee is committee.New; a test swaps it to see what each stack is given.
-var newCommittee = committee.New
+// newCommittee and newEvent are committee.New and event.New; a test swaps them to
+// see what each stack is given.
+var (
+	newCommittee = committee.New
+	newEvent     = event.New
+)
 
 // registerServices mounts every service on m. It returns an error when a method
 // has no access option, so the server never starts with an unguarded one. It
@@ -69,7 +73,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			return buzzv1connect.NewMentorshipServiceHandler(mentorship.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return buzzv1connect.NewEventServiceHandler(event.New(pool), opts...)
+			return buzzv1connect.NewEventServiceHandler(newEvent(pool, notifier), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

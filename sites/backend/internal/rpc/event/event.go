@@ -1,13 +1,15 @@
 // Package event is buzz.v1.EventService, a port of packages/api/src/routers/event.ts
 // and attendance.ts, one procedure at a time. The reads come first: the
 // officer's list, door list and export, and everything a member sees of events.
-// The writes (create, update, check-in, RSVP) are added to the same Service.
+// Then the officer's writes (create, update, the door and its code, and the
+// check-ins an officer makes and undoes), which every OFFICER method of this
+// service is. The member's writes (check-in, RSVP) are added to the same Service.
 //
-// Two rules hold for every read. The check-in key (buzz_event.checkInCode) is a
-// bearer credential, so no response has a field for it, and only
-// EventByCheckInKey selects it, for Peek, which never sends it on
-// (security_test.go). And a member's reads take the member from rpc.CallerFrom,
-// never from the request.
+// Two rules hold for every method. The stored check-in key (buzz_event.checkInCode)
+// is a bearer credential, so no response has a field for it, and only the queries
+// named in security_test.go select it: EventByCheckInKey, for Peek, which never
+// sends it on, and the writes that draw and use it. And a member's reads take the
+// member from rpc.CallerFrom, never from the request.
 package event
 
 import (
@@ -28,6 +30,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
@@ -41,7 +44,7 @@ const (
 	// checkInGrace is how early before the start members may check in.
 	checkInGrace = 2 * time.Hour
 	// codeLength is the length of an event's stored key.
-	codeLength = 8
+	codeLength = checkincode.KeyLength
 	// exportCap bounds a CSV export, so an event with no cap cannot exhaust
 	// the handler.
 	exportCap = 5000
@@ -52,24 +55,37 @@ const (
 
 // Service is the events of the chapter.
 type Service struct {
+	pool  *pgxpool.Pool
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
+	// notify sends what a change to an event tells the members who RSVPed. It
+	// is called after the change has committed, never inside its transaction.
+	notify *notify.Notifier
 	// authSecret is AUTH_SECRET, which the check-in codes derive their MAC key
 	// from. It is read on each call, as the TypeScript does, so a deployment
 	// without it refuses a check-in code and nothing else.
 	authSecret func() string
 	// clock is the time source, which a test moves. Read it through now.
 	clock func() time.Time
+	// newKey draws the stored key of an event, which a test makes collide.
+	newKey func() (string, error)
 }
 
-// New serves from pool. A nil pool is for tests of the Mux, which refuse a call
+// New serves from pool. n sends the notices of an edit; nil sends nothing, as the
+// shadow stack's does. A nil pool is for tests of the Mux, which refuse a call
 // before a handler runs.
-func New(pool *pgxpool.Pool) *Service {
+func New(pool *pgxpool.Pool, n *notify.Notifier) *Service {
+	if n == nil {
+		n = &notify.Notifier{}
+	}
 	return &Service{
+		pool:       pool,
 		q:          buzz.New(pool),
 		limit:      ratelimit.New(pool),
+		notify:     n,
 		authSecret: func() string { return os.Getenv("AUTH_SECRET") },
 		clock:      time.Now,
+		newKey:     checkincode.NewKey,
 	}
 }
 

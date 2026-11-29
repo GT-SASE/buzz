@@ -5,6 +5,8 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../buf/validate/validate_pb";
+import type { Notice } from "./notice_pb";
+import { file_buzz_v1_notice } from "./notice_pb";
 import { file_buzz_v1_options } from "./options_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
@@ -14,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/event.proto.
  */
 export const file_buzz_v1_event: GenFile = /*@__PURE__*/
-  fileDesc("ChNidXp6L3YxL2V2ZW50LnByb3RvEgdidXp6LnYxIloKC0V2ZW50U2VyaWVzEhEKCXNlcmllc19pZBgBIAEoCRImCgdjYWRlbmNlGAIgASgOMhUuYnV6ei52MS5FdmVudENhZGVuY2USEAoIcG9zaXRpb24YAyABKAUiwgMKC0V2ZW50TGlzdGVkEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIvCgthcmNoaXZlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJYXR0ZW5kZWVzGAogASgFEiQKBnNlcmllcxgLIAEoCzIULmJ1enoudjEuRXZlbnRTZXJpZXMSDwoHaXNfcGFzdBgMIAEoCBIUCgxub3RfeWV0X29wZW4YDSABKAgSLAoIb3BlbnNfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CEAoOX21heF9jaGVja19pbnMixgMKC0V2ZW50RGV0YWlsEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIZChFjdXJyZW50X2NoZWNrX2lucxgJIAEoBRIvCgthcmNoaXZlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNY3JlYXRlZF9ieV9pZBgLIAEoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfZGVzY3JpcHRpb25CCwoJX2xvY2F0aW9uQhAKDl9tYXhfY2hlY2tfaW5zIsQBCg9FdmVudENoZWNrSW5Sb3cSDwoHdXNlcl9pZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSKwoGbWV0aG9kGAQgASgOMhsuYnV6ei52MS5FdmVudENoZWNrSW5NZXRob2QSFQoNcG9pbnRzX2Vhcm5lZBgFIAEoBRIxCg1jaGVja2VkX2luX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbmFtZSJ5CgtFdmVudFNpZ251cBIPCgd1c2VyX2lkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRIuCgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbmFtZSL0AQoNRXZlbnRBdHRlbmRlZBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIVCghsb2NhdGlvbhgDIAEoCUgAiAEBEi0KCXN0YXJ0c19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNcG9pbnRzX2Vhcm5lZBgFIAEoBRIrCgZtZXRob2QYBiABKA4yGy5idXp6LnYxLkV2ZW50Q2hlY2tJbk1ldGhvZBIxCg1jaGVja2VkX2luX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEILCglfbG9jYXRpb24i+wMKDUV2ZW50VXBjb21pbmcSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBARIVCghsb2NhdGlvbhgEIAEoCUgBiAEBEi0KCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMcG9pbnRzX3ZhbHVlGAYgASgFEhgKEGNoZWNrX2luX2VuYWJsZWQYByABKAgSGgoNbWF4X2NoZWNrX2lucxgIIAEoBUgCiAEBEi8KC2F0dGVuZGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglyc3ZwZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKCnNlYXRzX2xlZnQYCyABKAVIA4gBARIeChF3YWl0bGlzdF9wb3NpdGlvbhgMIAEoBUgEiAEBEgwKBGZ1bGwYDSABKAgSEQoJcnN2cF9vcGVuGA4gASgIEhUKDWNoZWNrX2luX29wZW4YDyABKAhCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIQCg5fbWF4X2NoZWNrX2luc0INCgtfc2VhdHNfbGVmdEIUChJfd2FpdGxpc3RfcG9zaXRpb24i7AMKEUV2ZW50SG9tZVVwY29taW5nEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIvCgthdHRlbmRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcnN2cGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCgpzZWF0c19sZWZ0GAsgASgFSAOIAQESHgoRd2FpdGxpc3RfcG9zaXRpb24YDCABKAVIBIgBARIMCgRmdWxsGA0gASgIEhUKDWNoZWNrX2luX29wZW4YDiABKAhCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIQCg5fbWF4X2NoZWNrX2luc0INCgtfc2VhdHNfbGVmdEIUChJfd2FpdGxpc3RfcG9zaXRpb24ibwoaRXZlbnRTZXJ2aWNlTGlzdEFsbFJlcXVlc3QSHgoFbGltaXQYASABKAVCCrpIBxoFGMgBKAFIAIgBARIcCgZvZmZzZXQYAiABKAVCB7pIBBoCKABIAYgBAUIICgZfbGltaXRCCQoHX29mZnNldCJSChtFdmVudFNlcnZpY2VMaXN0QWxsUmVzcG9uc2USJAoGZXZlbnRzGAEgAygLMhQuYnV6ei52MS5FdmVudExpc3RlZBINCgV0b3RhbBgCIAEoBSKEAQoaRXZlbnRTZXJ2aWNlR2V0QnlJZFJlcXVlc3QSEwoCaWQYASABKAlCB7pIBHICEAESHgoFbGltaXQYAiABKAVCCrpIBxoFGPQDKAFIAIgBARIcCgZvZmZzZXQYAyABKAVCB7pIBBoCKABIAYgBAUIICgZfbGltaXRCCQoHX29mZnNldCLKAgobRXZlbnRTZXJ2aWNlR2V0QnlJZFJlc3BvbnNlEiMKBWV2ZW50GAEgASgLMhQuYnV6ei52MS5FdmVudERldGFpbBIkCgZzZXJpZXMYAiABKAsyFC5idXp6LnYxLkV2ZW50U2VyaWVzEiYKCHdhaXRsaXN0GAMgAygLMhQuYnV6ei52MS5FdmVudFNpZ251cBIoCgZyb3N0ZXIYBCADKAsyGC5idXp6LnYxLkV2ZW50Q2hlY2tJblJvdxIUCgxyb3N0ZXJfdG90YWwYBSABKAUSDwoHaXNfcGFzdBgGIAEoCBIUCgxub3RfeWV0X29wZW4YByABKAgSLAoIb3BlbnNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiMKBXJzdnBzGAkgAygLMhQuYnV6ei52MS5FdmVudFNpZ251cCI6CiNFdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVxdWVzdBITCgJpZBgBIAEoCUIHukgEcgIQASJhCiRFdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVzcG9uc2USJgoEcm93cxgBIAMoCzIYLmJ1enoudjEuRXZlbnRDaGVja0luUm93EhEKCXRydW5jYXRlZBgCIAEoCCIdChtFdmVudFNlcnZpY2VNeUV2ZW50c1JlcXVlc3QiUgocRXZlbnRTZXJ2aWNlTXlFdmVudHNSZXNwb25zZRImCgZldmVudHMYASADKAsyFi5idXp6LnYxLkV2ZW50QXR0ZW5kZWQ6CpK1GAZldmVudHMiHAoaRXZlbnRTZXJ2aWNlTXlTdGF0c1JlcXVlc3QiewobRXZlbnRTZXJ2aWNlTXlTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX2V2ZW50cxgBIAEoBRIUCgx0b3RhbF9wb2ludHMYAiABKAUSMAoMbWVtYmVyX3NpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJCChpFdmVudFNlcnZpY2VNeVJzdnBzUmVxdWVzdBIkCglldmVudF9pZHMYASADKAlCEbpIDpIBCxBkIgdyBRABGP8BIj8KG0V2ZW50U2VydmljZU15UnN2cHNSZXNwb25zZRIRCglldmVudF9pZHMYASADKAk6DZK1GAlldmVudF9pZHMiRAocRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVxdWVzdBIkCglldmVudF9pZHMYASADKAlCEbpIDpIBCxBkIgdyBRABGP8BIq8BCh1FdmVudFNlcnZpY2VSc3ZwU3RhdGVSZXNwb25zZRINCgVnb2luZxgBIAMoCRJCCgp3YWl0bGlzdGVkGAIgAygLMi4uYnV6ei52MS5FdmVudFNlcnZpY2VSc3ZwU3RhdGVSZXNwb25zZS5XYWl0aW5nEgwKBGZ1bGwYAyADKAkaLQoHV2FpdGluZxIQCghldmVudF9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBSIdChtFdmVudFNlcnZpY2VVcGNvbWluZ1JlcXVlc3QiUgocRXZlbnRTZXJ2aWNlVXBjb21pbmdSZXNwb25zZRImCgZldmVudHMYASADKAsyFi5idXp6LnYxLkV2ZW50VXBjb21pbmc6CpK1GAZldmVudHMiJwoXRXZlbnRTZXJ2aWNlUGVla1JlcXVlc3QSDAoEY29kZRgBIAEoCSJIChhFdmVudFNlcnZpY2VQZWVrUmVzcG9uc2USIQoFZXZlbnQYASABKAsyEi5idXp6LnYxLkV2ZW50UGVlazoJkrUYBWV2ZW50IpoBCglFdmVudFBlZWsSDQoFdGl0bGUYASABKAkSLQoJc3RhcnRzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghsb2NhdGlvbhgDIAEoCUgAiAEBEhQKDHBvaW50c192YWx1ZRgEIAEoBRIVCg1jaGVja19pbl9vcGVuGAUgASgIQgsKCV9sb2NhdGlvbiIZChdFdmVudFNlcnZpY2VIb21lUmVxdWVzdCKOAwoYRXZlbnRTZXJ2aWNlSG9tZVJlc3BvbnNlEigKCGF0dGVuZGVkGAEgAygLMhYuYnV6ei52MS5FdmVudEF0dGVuZGVkEiwKCHVwY29taW5nGAIgAygLMhouYnV6ei52MS5FdmVudEhvbWVVcGNvbWluZxI2CgVzdGF0cxgDIAEoCzInLmJ1enoudjEuRXZlbnRTZXJ2aWNlSG9tZVJlc3BvbnNlLlN0YXRzGuEBCgVTdGF0cxIUCgx0b3RhbF9ldmVudHMYASABKAUSFAoMdG90YWxfcG9pbnRzGAIgASgFEjAKDG1lbWJlcl9zaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQgoIc2VtZXN0ZXIYBCABKAsyMC5idXp6LnYxLkV2ZW50U2VydmljZUhvbWVSZXNwb25zZS5TdGF0cy5TZW1lc3Rlcho2CghTZW1lc3RlchIUCgx0b3RhbF9wb2ludHMYASABKAUSFAoMdG90YWxfZXZlbnRzGAIgASgFKmkKDEV2ZW50Q2FkZW5jZRIdChlFVkVOVF9DQURFTkNFX1VOU1BFQ0lGSUVEEAASGAoURVZFTlRfQ0FERU5DRV9XRUVLTFkQARIaChZFVkVOVF9DQURFTkNFX0JJV0VFS0xZEAIaBJi1GAEqgwEKEkV2ZW50Q2hlY2tJbk1ldGhvZBIlCiFFVkVOVF9DSEVDS19JTl9NRVRIT0RfVU5TUEVDSUZJRUQQABIeChpFVkVOVF9DSEVDS19JTl9NRVRIT0RfQ09ERRABEiAKHEVWRU5UX0NIRUNLX0lOX01FVEhPRF9NQU5VQUwQAhoEmLUYATK7BwoMRXZlbnRTZXJ2aWNlEloKB0xpc3RBbGwSIy5idXp6LnYxLkV2ZW50U2VydmljZUxpc3RBbGxSZXF1ZXN0GiQuYnV6ei52MS5FdmVudFNlcnZpY2VMaXN0QWxsUmVzcG9uc2UiBIi1GAISWgoHR2V0QnlJZBIjLmJ1enoudjEuRXZlbnRTZXJ2aWNlR2V0QnlJZFJlcXVlc3QaJC5idXp6LnYxLkV2ZW50U2VydmljZUdldEJ5SWRSZXNwb25zZSIEiLUYAhJ1ChBFeHBvcnRBdHRlbmRhbmNlEiwuYnV6ei52MS5FdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVxdWVzdBotLmJ1enoudjEuRXZlbnRTZXJ2aWNlRXhwb3J0QXR0ZW5kYW5jZVJlc3BvbnNlIgSItRgCEl0KCE15RXZlbnRzEiQuYnV6ei52MS5FdmVudFNlcnZpY2VNeUV2ZW50c1JlcXVlc3QaJS5idXp6LnYxLkV2ZW50U2VydmljZU15RXZlbnRzUmVzcG9uc2UiBIi1GAESWgoHTXlTdGF0cxIjLmJ1enoudjEuRXZlbnRTZXJ2aWNlTXlTdGF0c1JlcXVlc3QaJC5idXp6LnYxLkV2ZW50U2VydmljZU15U3RhdHNSZXNwb25zZSIEiLUYARJaCgdNeVJzdnBzEiMuYnV6ei52MS5FdmVudFNlcnZpY2VNeVJzdnBzUmVxdWVzdBokLmJ1enoudjEuRXZlbnRTZXJ2aWNlTXlSc3Zwc1Jlc3BvbnNlIgSItRgBEmAKCVJzdnBTdGF0ZRIlLmJ1enoudjEuRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVxdWVzdBomLmJ1enoudjEuRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVzcG9uc2UiBIi1GAESXQoIVXBjb21pbmcSJC5idXp6LnYxLkV2ZW50U2VydmljZVVwY29taW5nUmVxdWVzdBolLmJ1enoudjEuRXZlbnRTZXJ2aWNlVXBjb21pbmdSZXNwb25zZSIEiLUYARJRCgRQZWVrEiAuYnV6ei52MS5FdmVudFNlcnZpY2VQZWVrUmVxdWVzdBohLmJ1enoudjEuRXZlbnRTZXJ2aWNlUGVla1Jlc3BvbnNlIgSItRgBElEKBEhvbWUSIC5idXp6LnYxLkV2ZW50U2VydmljZUhvbWVSZXF1ZXN0GiEuYnV6ei52MS5FdmVudFNlcnZpY2VIb21lUmVzcG9uc2UiBIi1GAFCmQEKC2NvbS5idXp6LnYxQgpFdmVudFByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_buzz_v1_options, file_google_protobuf_timestamp]);
+  fileDesc("ChNidXp6L3YxL2V2ZW50LnByb3RvEgdidXp6LnYxIloKC0V2ZW50U2VyaWVzEhEKCXNlcmllc19pZBgBIAEoCRImCgdjYWRlbmNlGAIgASgOMhUuYnV6ei52MS5FdmVudENhZGVuY2USEAoIcG9zaXRpb24YAyABKAUiwgMKC0V2ZW50TGlzdGVkEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIvCgthcmNoaXZlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJYXR0ZW5kZWVzGAogASgFEiQKBnNlcmllcxgLIAEoCzIULmJ1enoudjEuRXZlbnRTZXJpZXMSDwoHaXNfcGFzdBgMIAEoCBIUCgxub3RfeWV0X29wZW4YDSABKAgSLAoIb3BlbnNfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CEAoOX21heF9jaGVja19pbnMixgMKC0V2ZW50RGV0YWlsEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIZChFjdXJyZW50X2NoZWNrX2lucxgJIAEoBRIvCgthcmNoaXZlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNY3JlYXRlZF9ieV9pZBgLIAEoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfZGVzY3JpcHRpb25CCwoJX2xvY2F0aW9uQhAKDl9tYXhfY2hlY2tfaW5zIsQBCg9FdmVudENoZWNrSW5Sb3cSDwoHdXNlcl9pZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSKwoGbWV0aG9kGAQgASgOMhsuYnV6ei52MS5FdmVudENoZWNrSW5NZXRob2QSFQoNcG9pbnRzX2Vhcm5lZBgFIAEoBRIxCg1jaGVja2VkX2luX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbmFtZSJ5CgtFdmVudFNpZ251cBIPCgd1c2VyX2lkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRIuCgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIHCgVfbmFtZSL0AQoNRXZlbnRBdHRlbmRlZBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIVCghsb2NhdGlvbhgDIAEoCUgAiAEBEi0KCXN0YXJ0c19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNcG9pbnRzX2Vhcm5lZBgFIAEoBRIrCgZtZXRob2QYBiABKA4yGy5idXp6LnYxLkV2ZW50Q2hlY2tJbk1ldGhvZBIxCg1jaGVja2VkX2luX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEILCglfbG9jYXRpb24i+wMKDUV2ZW50VXBjb21pbmcSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBARIVCghsb2NhdGlvbhgEIAEoCUgBiAEBEi0KCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMcG9pbnRzX3ZhbHVlGAYgASgFEhgKEGNoZWNrX2luX2VuYWJsZWQYByABKAgSGgoNbWF4X2NoZWNrX2lucxgIIAEoBUgCiAEBEi8KC2F0dGVuZGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglyc3ZwZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKCnNlYXRzX2xlZnQYCyABKAVIA4gBARIeChF3YWl0bGlzdF9wb3NpdGlvbhgMIAEoBUgEiAEBEgwKBGZ1bGwYDSABKAgSEQoJcnN2cF9vcGVuGA4gASgIEhUKDWNoZWNrX2luX29wZW4YDyABKAhCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIQCg5fbWF4X2NoZWNrX2luc0INCgtfc2VhdHNfbGVmdEIUChJfd2FpdGxpc3RfcG9zaXRpb24i7AMKEUV2ZW50SG9tZVVwY29taW5nEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBvaW50c192YWx1ZRgGIAEoBRIYChBjaGVja19pbl9lbmFibGVkGAcgASgIEhoKDW1heF9jaGVja19pbnMYCCABKAVIAogBARIvCgthdHRlbmRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcnN2cGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCgpzZWF0c19sZWZ0GAsgASgFSAOIAQESHgoRd2FpdGxpc3RfcG9zaXRpb24YDCABKAVIBIgBARIMCgRmdWxsGA0gASgIEhUKDWNoZWNrX2luX29wZW4YDiABKAhCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIQCg5fbWF4X2NoZWNrX2luc0INCgtfc2VhdHNfbGVmdEIUChJfd2FpdGxpc3RfcG9zaXRpb24ibwoaRXZlbnRTZXJ2aWNlTGlzdEFsbFJlcXVlc3QSHgoFbGltaXQYASABKAVCCrpIBxoFGMgBKAFIAIgBARIcCgZvZmZzZXQYAiABKAVCB7pIBBoCKABIAYgBAUIICgZfbGltaXRCCQoHX29mZnNldCJSChtFdmVudFNlcnZpY2VMaXN0QWxsUmVzcG9uc2USJAoGZXZlbnRzGAEgAygLMhQuYnV6ei52MS5FdmVudExpc3RlZBINCgV0b3RhbBgCIAEoBSKEAQoaRXZlbnRTZXJ2aWNlR2V0QnlJZFJlcXVlc3QSEwoCaWQYASABKAlCB7pIBHICEAESHgoFbGltaXQYAiABKAVCCrpIBxoFGPQDKAFIAIgBARIcCgZvZmZzZXQYAyABKAVCB7pIBBoCKABIAYgBAUIICgZfbGltaXRCCQoHX29mZnNldCLKAgobRXZlbnRTZXJ2aWNlR2V0QnlJZFJlc3BvbnNlEiMKBWV2ZW50GAEgASgLMhQuYnV6ei52MS5FdmVudERldGFpbBIkCgZzZXJpZXMYAiABKAsyFC5idXp6LnYxLkV2ZW50U2VyaWVzEiYKCHdhaXRsaXN0GAMgAygLMhQuYnV6ei52MS5FdmVudFNpZ251cBIoCgZyb3N0ZXIYBCADKAsyGC5idXp6LnYxLkV2ZW50Q2hlY2tJblJvdxIUCgxyb3N0ZXJfdG90YWwYBSABKAUSDwoHaXNfcGFzdBgGIAEoCBIUCgxub3RfeWV0X29wZW4YByABKAgSLAoIb3BlbnNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiMKBXJzdnBzGAkgAygLMhQuYnV6ei52MS5FdmVudFNpZ251cCI6CiNFdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVxdWVzdBITCgJpZBgBIAEoCUIHukgEcgIQASJhCiRFdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVzcG9uc2USJgoEcm93cxgBIAMoCzIYLmJ1enoudjEuRXZlbnRDaGVja0luUm93EhEKCXRydW5jYXRlZBgCIAEoCCIdChtFdmVudFNlcnZpY2VNeUV2ZW50c1JlcXVlc3QiUgocRXZlbnRTZXJ2aWNlTXlFdmVudHNSZXNwb25zZRImCgZldmVudHMYASADKAsyFi5idXp6LnYxLkV2ZW50QXR0ZW5kZWQ6CpK1GAZldmVudHMiHAoaRXZlbnRTZXJ2aWNlTXlTdGF0c1JlcXVlc3QiewobRXZlbnRTZXJ2aWNlTXlTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX2V2ZW50cxgBIAEoBRIUCgx0b3RhbF9wb2ludHMYAiABKAUSMAoMbWVtYmVyX3NpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJCChpFdmVudFNlcnZpY2VNeVJzdnBzUmVxdWVzdBIkCglldmVudF9pZHMYASADKAlCEbpIDpIBCxBkIgdyBRABGP8BIj8KG0V2ZW50U2VydmljZU15UnN2cHNSZXNwb25zZRIRCglldmVudF9pZHMYASADKAk6DZK1GAlldmVudF9pZHMiRAocRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVxdWVzdBIkCglldmVudF9pZHMYASADKAlCEbpIDpIBCxBkIgdyBRABGP8BIq8BCh1FdmVudFNlcnZpY2VSc3ZwU3RhdGVSZXNwb25zZRINCgVnb2luZxgBIAMoCRJCCgp3YWl0bGlzdGVkGAIgAygLMi4uYnV6ei52MS5FdmVudFNlcnZpY2VSc3ZwU3RhdGVSZXNwb25zZS5XYWl0aW5nEgwKBGZ1bGwYAyADKAkaLQoHV2FpdGluZxIQCghldmVudF9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBSIdChtFdmVudFNlcnZpY2VVcGNvbWluZ1JlcXVlc3QiUgocRXZlbnRTZXJ2aWNlVXBjb21pbmdSZXNwb25zZRImCgZldmVudHMYASADKAsyFi5idXp6LnYxLkV2ZW50VXBjb21pbmc6CpK1GAZldmVudHMiJwoXRXZlbnRTZXJ2aWNlUGVla1JlcXVlc3QSDAoEY29kZRgBIAEoCSJIChhFdmVudFNlcnZpY2VQZWVrUmVzcG9uc2USIQoFZXZlbnQYASABKAsyEi5idXp6LnYxLkV2ZW50UGVlazoJkrUYBWV2ZW50IpoBCglFdmVudFBlZWsSDQoFdGl0bGUYASABKAkSLQoJc3RhcnRzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghsb2NhdGlvbhgDIAEoCUgAiAEBEhQKDHBvaW50c192YWx1ZRgEIAEoBRIVCg1jaGVja19pbl9vcGVuGAUgASgIQgsKCV9sb2NhdGlvbiIZChdFdmVudFNlcnZpY2VIb21lUmVxdWVzdCKOAwoYRXZlbnRTZXJ2aWNlSG9tZVJlc3BvbnNlEigKCGF0dGVuZGVkGAEgAygLMhYuYnV6ei52MS5FdmVudEF0dGVuZGVkEiwKCHVwY29taW5nGAIgAygLMhouYnV6ei52MS5FdmVudEhvbWVVcGNvbWluZxI2CgVzdGF0cxgDIAEoCzInLmJ1enoudjEuRXZlbnRTZXJ2aWNlSG9tZVJlc3BvbnNlLlN0YXRzGuEBCgVTdGF0cxIUCgx0b3RhbF9ldmVudHMYASABKAUSFAoMdG90YWxfcG9pbnRzGAIgASgFEjAKDG1lbWJlcl9zaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQgoIc2VtZXN0ZXIYBCABKAsyMC5idXp6LnYxLkV2ZW50U2VydmljZUhvbWVSZXNwb25zZS5TdGF0cy5TZW1lc3Rlcho2CghTZW1lc3RlchIUCgx0b3RhbF9wb2ludHMYASABKAUSFAoMdG90YWxfZXZlbnRzGAIgASgFIpUBCgtFdmVudFJlcGVhdBIyCgdjYWRlbmNlGAEgASgOMhUuYnV6ei52MS5FdmVudENhZGVuY2VCCrpIB4IBBBABIAASHQoFY291bnQYAiABKAVCCbpIBhoEGBooAkgAiAEBEikKBXVudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIICgZfY291bnQiyQIKGUV2ZW50U2VydmljZUNyZWF0ZVJlcXVlc3QSDQoFdGl0bGUYASABKAkSGAoLZGVzY3JpcHRpb24YAiABKAlIAIgBARIVCghsb2NhdGlvbhgDIAEoCUgBiAEBEjUKCXN0YXJ0c19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARInCgxwb2ludHNfdmFsdWUYBSABKAVCDLpICcgBARoEGGQoAEgCiAEBEiYKDW1heF9jaGVja19pbnMYBiABKAVCCrpIBxoFGJBOKAFIA4gBARIkCgZyZXBlYXQYByABKAsyFC5idXp6LnYxLkV2ZW50UmVwZWF0Qg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CDwoNX3BvaW50c192YWx1ZUIQCg5fbWF4X2NoZWNrX2lucyLqAwoaRXZlbnRTZXJ2aWNlQ3JlYXRlUmVzcG9uc2USCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBARIVCghsb2NhdGlvbhgEIAEoCUgBiAEBEi0KCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMcG9pbnRzX3ZhbHVlGAYgASgFEhgKEGNoZWNrX2luX2VuYWJsZWQYByABKAgSGgoNbWF4X2NoZWNrX2lucxgIIAEoBUgCiAEBEhkKEWN1cnJlbnRfY2hlY2tfaW5zGAkgASgFEi8KC2FyY2hpdmVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jcmVhdGVkX2J5X2lkGAsgASgJEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC29jY3VycmVuY2VzGA4gASgFQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CEAoOX21heF9jaGVja19pbnMi5gIKGUV2ZW50U2VydmljZVVwZGF0ZVJlcXVlc3QSEwoCaWQYASABKAlCB7pIBHICEAESDQoFdGl0bGUYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBARIVCghsb2NhdGlvbhgEIAEoCUgBiAEBEjUKCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARInCgxwb2ludHNfdmFsdWUYBiABKAVCDLpICcgBARoEGGQoAEgCiAEBEiYKDW1heF9jaGVja19pbnMYByABKAVCCrpIBxoFGJBOKAFIA4gBARIsCgVzY29wZRgIIAEoDjITLmJ1enoudjEuRXZlbnRTY29wZUIIukgFggECEAFCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIPCg1fcG9pbnRzX3ZhbHVlQhAKDl9tYXhfY2hlY2tfaW5zIp4EChpFdmVudFNlcnZpY2VVcGRhdGVSZXNwb25zZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIYCgtkZXNjcmlwdGlvbhgDIAEoCUgAiAEBEhUKCGxvY2F0aW9uGAQgASgJSAGIAQESLQoJc3RhcnRzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxwb2ludHNfdmFsdWUYBiABKAUSGAoQY2hlY2tfaW5fZW5hYmxlZBgHIAEoCBIaCg1tYXhfY2hlY2tfaW5zGAggASgFSAKIAQESGQoRY3VycmVudF9jaGVja19pbnMYCSABKAUSLwoLYXJjaGl2ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWNyZWF0ZWRfYnlfaWQYCyABKAkSLgoKY3JlYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIAoHaW52aXRlcxgOIAEoCzIPLmJ1enoudjEuTm90aWNlEhMKC29jY3VycmVuY2VzGA8gASgFEhAKCHByb21vdGVkGBAgASgFQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CEAoOX21heF9jaGVja19pbnMiZQokRXZlbnRTZXJ2aWNlU2V0Q2hlY2tJbkVuYWJsZWRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABEhwKB2VuYWJsZWQYAiABKAhCBrpIA8gBAUgAiAEBQgoKCF9lbmFibGVkIk0KJUV2ZW50U2VydmljZVNldENoZWNrSW5FbmFibGVkUmVzcG9uc2USCgoCaWQYASABKAkSGAoQY2hlY2tfaW5fZW5hYmxlZBgCIAEoCCKPAQoeRXZlbnRTZXJ2aWNlU2V0QXJjaGl2ZWRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABEh0KCGFyY2hpdmVkGAIgASgIQga6SAPIAQFIAIgBARIsCgVzY29wZRgDIAEoDjITLmJ1enoudjEuRXZlbnRTY29wZUIIukgFggECEAFCCwoJX2FyY2hpdmVkIpUBCh9FdmVudFNlcnZpY2VTZXRBcmNoaXZlZFJlc3BvbnNlEgoKAmlkGAEgASgJEi8KC2FyY2hpdmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtvY2N1cnJlbmNlcxgDIAEoBRIgCgdpbnZpdGVzGAQgASgLMg8uYnV6ei52MS5Ob3RpY2UiOAohRXZlbnRTZXJ2aWNlUmVnZW5lcmF0ZUNvZGVSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABIjAKIkV2ZW50U2VydmljZVJlZ2VuZXJhdGVDb2RlUmVzcG9uc2USCgoCaWQYASABKAkiNQoeRXZlbnRTZXJ2aWNlUHJlc2VudENvZGVSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABIm4KH0V2ZW50U2VydmljZVByZXNlbnRDb2RlUmVzcG9uc2USDAoEY29kZRgBIAEoCRIWCg53aW5kb3dfZW5kc19hdBgCIAEoARIRCgl3aW5kb3dfbXMYAyABKAUSEgoKc2VydmVyX25vdxgEIAEoASJMCiBFdmVudFNlcnZpY2VNYW51YWxDaGVja0luUmVxdWVzdBIZCghldmVudF9pZBgBIAEoCUIHukgEcgIQARINCgVlbWFpbBgCIAEoCSJOCiFFdmVudFNlcnZpY2VNYW51YWxDaGVja0luUmVzcG9uc2USEQoEbmFtZRgBIAEoCUgAiAEBEg0KBWVtYWlsGAIgASgJQgcKBV9uYW1lIlcKIEV2ZW50U2VydmljZVJlbW92ZUNoZWNrSW5SZXF1ZXN0EhkKCGV2ZW50X2lkGAEgASgJQge6SARyAhABEhgKB3VzZXJfaWQYAiABKAlCB7pIBHICEAEiNAohRXZlbnRTZXJ2aWNlUmVtb3ZlQ2hlY2tJblJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgqaQoMRXZlbnRDYWRlbmNlEh0KGUVWRU5UX0NBREVOQ0VfVU5TUEVDSUZJRUQQABIYChRFVkVOVF9DQURFTkNFX1dFRUtMWRABEhoKFkVWRU5UX0NBREVOQ0VfQklXRUVLTFkQAhoEmLUYASqDAQoSRXZlbnRDaGVja0luTWV0aG9kEiUKIUVWRU5UX0NIRUNLX0lOX01FVEhPRF9VTlNQRUNJRklFRBAAEh4KGkVWRU5UX0NIRUNLX0lOX01FVEhPRF9DT0RFEAESIAocRVZFTlRfQ0hFQ0tfSU5fTUVUSE9EX01BTlVBTBACGgSYtRgBKlwKCkV2ZW50U2NvcGUSGwoXRVZFTlRfU0NPUEVfVU5TUEVDSUZJRUQQABITCg9FVkVOVF9TQ09QRV9PTkUQARIWChJFVkVOVF9TQ09QRV9GVVRVUkUQAhoEmLUYATKEDgoMRXZlbnRTZXJ2aWNlEloKB0xpc3RBbGwSIy5idXp6LnYxLkV2ZW50U2VydmljZUxpc3RBbGxSZXF1ZXN0GiQuYnV6ei52MS5FdmVudFNlcnZpY2VMaXN0QWxsUmVzcG9uc2UiBIi1GAISWgoHR2V0QnlJZBIjLmJ1enoudjEuRXZlbnRTZXJ2aWNlR2V0QnlJZFJlcXVlc3QaJC5idXp6LnYxLkV2ZW50U2VydmljZUdldEJ5SWRSZXNwb25zZSIEiLUYAhJ1ChBFeHBvcnRBdHRlbmRhbmNlEiwuYnV6ei52MS5FdmVudFNlcnZpY2VFeHBvcnRBdHRlbmRhbmNlUmVxdWVzdBotLmJ1enoudjEuRXZlbnRTZXJ2aWNlRXhwb3J0QXR0ZW5kYW5jZVJlc3BvbnNlIgSItRgCEl0KCE15RXZlbnRzEiQuYnV6ei52MS5FdmVudFNlcnZpY2VNeUV2ZW50c1JlcXVlc3QaJS5idXp6LnYxLkV2ZW50U2VydmljZU15RXZlbnRzUmVzcG9uc2UiBIi1GAESWgoHTXlTdGF0cxIjLmJ1enoudjEuRXZlbnRTZXJ2aWNlTXlTdGF0c1JlcXVlc3QaJC5idXp6LnYxLkV2ZW50U2VydmljZU15U3RhdHNSZXNwb25zZSIEiLUYARJaCgdNeVJzdnBzEiMuYnV6ei52MS5FdmVudFNlcnZpY2VNeVJzdnBzUmVxdWVzdBokLmJ1enoudjEuRXZlbnRTZXJ2aWNlTXlSc3Zwc1Jlc3BvbnNlIgSItRgBEmAKCVJzdnBTdGF0ZRIlLmJ1enoudjEuRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVxdWVzdBomLmJ1enoudjEuRXZlbnRTZXJ2aWNlUnN2cFN0YXRlUmVzcG9uc2UiBIi1GAESXQoIVXBjb21pbmcSJC5idXp6LnYxLkV2ZW50U2VydmljZVVwY29taW5nUmVxdWVzdBolLmJ1enoudjEuRXZlbnRTZXJ2aWNlVXBjb21pbmdSZXNwb25zZSIEiLUYARJRCgRQZWVrEiAuYnV6ei52MS5FdmVudFNlcnZpY2VQZWVrUmVxdWVzdBohLmJ1enoudjEuRXZlbnRTZXJ2aWNlUGVla1Jlc3BvbnNlIgSItRgBElEKBEhvbWUSIC5idXp6LnYxLkV2ZW50U2VydmljZUhvbWVSZXF1ZXN0GiEuYnV6ei52MS5FdmVudFNlcnZpY2VIb21lUmVzcG9uc2UiBIi1GAESVwoGQ3JlYXRlEiIuYnV6ei52MS5FdmVudFNlcnZpY2VDcmVhdGVSZXF1ZXN0GiMuYnV6ei52MS5FdmVudFNlcnZpY2VDcmVhdGVSZXNwb25zZSIEiLUYAhJXCgZVcGRhdGUSIi5idXp6LnYxLkV2ZW50U2VydmljZVVwZGF0ZVJlcXVlc3QaIy5idXp6LnYxLkV2ZW50U2VydmljZVVwZGF0ZVJlc3BvbnNlIgSItRgCEngKEVNldENoZWNrSW5FbmFibGVkEi0uYnV6ei52MS5FdmVudFNlcnZpY2VTZXRDaGVja0luRW5hYmxlZFJlcXVlc3QaLi5idXp6LnYxLkV2ZW50U2VydmljZVNldENoZWNrSW5FbmFibGVkUmVzcG9uc2UiBIi1GAISZgoLU2V0QXJjaGl2ZWQSJy5idXp6LnYxLkV2ZW50U2VydmljZVNldEFyY2hpdmVkUmVxdWVzdBooLmJ1enoudjEuRXZlbnRTZXJ2aWNlU2V0QXJjaGl2ZWRSZXNwb25zZSIEiLUYAhJvCg5SZWdlbmVyYXRlQ29kZRIqLmJ1enoudjEuRXZlbnRTZXJ2aWNlUmVnZW5lcmF0ZUNvZGVSZXF1ZXN0GisuYnV6ei52MS5FdmVudFNlcnZpY2VSZWdlbmVyYXRlQ29kZVJlc3BvbnNlIgSItRgCEmYKC1ByZXNlbnRDb2RlEicuYnV6ei52MS5FdmVudFNlcnZpY2VQcmVzZW50Q29kZVJlcXVlc3QaKC5idXp6LnYxLkV2ZW50U2VydmljZVByZXNlbnRDb2RlUmVzcG9uc2UiBIi1GAISbAoNTWFudWFsQ2hlY2tJbhIpLmJ1enoudjEuRXZlbnRTZXJ2aWNlTWFudWFsQ2hlY2tJblJlcXVlc3QaKi5idXp6LnYxLkV2ZW50U2VydmljZU1hbnVhbENoZWNrSW5SZXNwb25zZSIEiLUYAhJsCg1SZW1vdmVDaGVja0luEikuYnV6ei52MS5FdmVudFNlcnZpY2VSZW1vdmVDaGVja0luUmVxdWVzdBoqLmJ1enoudjEuRXZlbnRTZXJ2aWNlUmVtb3ZlQ2hlY2tJblJlc3BvbnNlIgSItRgCQpkBCgtjb20uYnV6ei52MUIKRXZlbnRQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_buzz_v1_notice, file_buzz_v1_options, file_google_protobuf_timestamp]);
 
 /**
  * EventSeries is where an event stands in its recurring series.
@@ -1126,6 +1128,658 @@ export const EventServiceHomeResponse_Stats_SemesterSchema: GenMessage<EventServ
   messageDesc(file_buzz_v1_event, 28, 0, 0);
 
 /**
+ * EventRepeat is how a new event repeats: Count times, or until a date, one or
+ * the other.
+ *
+ * @generated from message buzz.v1.EventRepeat
+ */
+export type EventRepeat = Message<"buzz.v1.EventRepeat"> & {
+  /**
+   * @generated from field: buzz.v1.EventCadence cadence = 1;
+   */
+  cadence: EventCadence;
+
+  /**
+   * 2 to 26, counting the first. Set it or until, not both.
+   *
+   * @generated from field: optional int32 count = 2;
+   */
+  count?: number | undefined;
+
+  /**
+   * The last start there may be, inclusive. At most 26 events are made.
+   *
+   * @generated from field: google.protobuf.Timestamp until = 3;
+   */
+  until?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.EventRepeat.
+ * Use `create(EventRepeatSchema)` to create a new message.
+ */
+export const EventRepeatSchema: GenMessage<EventRepeat> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 29);
+
+/**
+ * The form of an event, in EventServiceCreateRequest and EventServiceUpdateRequest.
+ * zod trims the text before it counts it, in UTF-16 units, so the handler checks
+ * the three texts, as it does the repeat and the start: protovalidate cannot say
+ * them. The rest is here.
+ *
+ * @generated from message buzz.v1.EventServiceCreateRequest
+ */
+export type EventServiceCreateRequest = Message<"buzz.v1.EventServiceCreateRequest"> & {
+  /**
+   * Trimmed, then 1 to 200 characters.
+   *
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * Trimmed, up to 1000 characters. Unset is none.
+   *
+   * @generated from field: optional string description = 2;
+   */
+  description?: string | undefined;
+
+  /**
+   * Trimmed, up to 200 characters. Unset is none.
+   *
+   * @generated from field: optional string location = 3;
+   */
+  location?: string | undefined;
+
+  /**
+   * Within two years of now, either way.
+   *
+   * @generated from field: google.protobuf.Timestamp starts_at = 4;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * What attending is worth, 0 to 100.
+   *
+   * @generated from field: optional int32 points_value = 5;
+   */
+  pointsValue?: number | undefined;
+
+  /**
+   * Seats, 1 to 10000. Unset is uncapped.
+   *
+   * @generated from field: optional int32 max_check_ins = 6;
+   */
+  maxCheckIns?: number | undefined;
+
+  /**
+   * Unset makes one event.
+   *
+   * @generated from field: buzz.v1.EventRepeat repeat = 7;
+   */
+  repeat?: EventRepeat | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceCreateRequest.
+ * Use `create(EventServiceCreateRequestSchema)` to create a new message.
+ */
+export const EventServiceCreateRequestSchema: GenMessage<EventServiceCreateRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 30);
+
+/**
+ * EventServiceCreateResponse is the first event as the table holds it, but for
+ * its check-in key, and how many were made.
+ *
+ * @generated from message buzz.v1.EventServiceCreateResponse
+ */
+export type EventServiceCreateResponse = Message<"buzz.v1.EventServiceCreateResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: optional string description = 3;
+   */
+  description?: string | undefined;
+
+  /**
+   * @generated from field: optional string location = 4;
+   */
+  location?: string | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 points_value = 6;
+   */
+  pointsValue: number;
+
+  /**
+   * @generated from field: bool check_in_enabled = 7;
+   */
+  checkInEnabled: boolean;
+
+  /**
+   * @generated from field: optional int32 max_check_ins = 8;
+   */
+  maxCheckIns?: number | undefined;
+
+  /**
+   * @generated from field: int32 current_check_ins = 9;
+   */
+  currentCheckIns: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp archived_at = 10;
+   */
+  archivedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string created_by_id = 11;
+   */
+  createdById: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 13;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * How many events were made: more than one for a repeating event.
+   *
+   * @generated from field: int32 occurrences = 14;
+   */
+  occurrences: number;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceCreateResponse.
+ * Use `create(EventServiceCreateResponseSchema)` to create a new message.
+ */
+export const EventServiceCreateResponseSchema: GenMessage<EventServiceCreateResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 31);
+
+/**
+ * @generated from message buzz.v1.EventServiceUpdateRequest
+ */
+export type EventServiceUpdateRequest = Message<"buzz.v1.EventServiceUpdateRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Trimmed, then 1 to 200 characters.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Trimmed, up to 1000 characters. Unset clears it.
+   *
+   * @generated from field: optional string description = 3;
+   */
+  description?: string | undefined;
+
+  /**
+   * Trimmed, up to 200 characters. Unset clears it.
+   *
+   * @generated from field: optional string location = 4;
+   */
+  location?: string | undefined;
+
+  /**
+   * Within two years of now, either way.
+   *
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * What attending is worth, 0 to 100.
+   *
+   * @generated from field: optional int32 points_value = 6;
+   */
+  pointsValue?: number | undefined;
+
+  /**
+   * Seats, 1 to 10000. Unset is uncapped, and clears a limit.
+   *
+   * @generated from field: optional int32 max_check_ins = 7;
+   */
+  maxCheckIns?: number | undefined;
+
+  /**
+   * Unset is one.
+   *
+   * @generated from field: buzz.v1.EventScope scope = 8;
+   */
+  scope: EventScope;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceUpdateRequest.
+ * Use `create(EventServiceUpdateRequestSchema)` to create a new message.
+ */
+export const EventServiceUpdateRequestSchema: GenMessage<EventServiceUpdateRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 32);
+
+/**
+ * EventServiceUpdateResponse is the event as the table holds it now, but for its
+ * check-in key, with what the edit did.
+ *
+ * @generated from message buzz.v1.EventServiceUpdateResponse
+ */
+export type EventServiceUpdateResponse = Message<"buzz.v1.EventServiceUpdateResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: optional string description = 3;
+   */
+  description?: string | undefined;
+
+  /**
+   * @generated from field: optional string location = 4;
+   */
+  location?: string | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 points_value = 6;
+   */
+  pointsValue: number;
+
+  /**
+   * @generated from field: bool check_in_enabled = 7;
+   */
+  checkInEnabled: boolean;
+
+  /**
+   * @generated from field: optional int32 max_check_ins = 8;
+   */
+  maxCheckIns?: number | undefined;
+
+  /**
+   * @generated from field: int32 current_check_ins = 9;
+   */
+  currentCheckIns: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp archived_at = 10;
+   */
+  archivedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string created_by_id = 11;
+   */
+  createdById: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 13;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * What the members who RSVPed were sent: nothing, unless the time or place of
+   * an event that has not started changed.
+   *
+   * @generated from field: buzz.v1.Notice invites = 14;
+   */
+  invites?: Notice | undefined;
+
+  /**
+   * How many events the edit wrote.
+   *
+   * @generated from field: int32 occurrences = 15;
+   */
+  occurrences: number;
+
+  /**
+   * How many members moved off the waitlist onto a seat the edit made.
+   *
+   * @generated from field: int32 promoted = 16;
+   */
+  promoted: number;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceUpdateResponse.
+ * Use `create(EventServiceUpdateResponseSchema)` to create a new message.
+ */
+export const EventServiceUpdateResponseSchema: GenMessage<EventServiceUpdateResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 33);
+
+/**
+ * @generated from message buzz.v1.EventServiceSetCheckInEnabledRequest
+ */
+export type EventServiceSetCheckInEnabledRequest = Message<"buzz.v1.EventServiceSetCheckInEnabledRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Required, so that an omitted switch is refused instead of read as off.
+   *
+   * @generated from field: optional bool enabled = 2;
+   */
+  enabled?: boolean | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceSetCheckInEnabledRequest.
+ * Use `create(EventServiceSetCheckInEnabledRequestSchema)` to create a new message.
+ */
+export const EventServiceSetCheckInEnabledRequestSchema: GenMessage<EventServiceSetCheckInEnabledRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 34);
+
+/**
+ * @generated from message buzz.v1.EventServiceSetCheckInEnabledResponse
+ */
+export type EventServiceSetCheckInEnabledResponse = Message<"buzz.v1.EventServiceSetCheckInEnabledResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool check_in_enabled = 2;
+   */
+  checkInEnabled: boolean;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceSetCheckInEnabledResponse.
+ * Use `create(EventServiceSetCheckInEnabledResponseSchema)` to create a new message.
+ */
+export const EventServiceSetCheckInEnabledResponseSchema: GenMessage<EventServiceSetCheckInEnabledResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 35);
+
+/**
+ * @generated from message buzz.v1.EventServiceSetArchivedRequest
+ */
+export type EventServiceSetArchivedRequest = Message<"buzz.v1.EventServiceSetArchivedRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Required, so that an omitted switch is refused instead of read as off.
+   *
+   * @generated from field: optional bool archived = 2;
+   */
+  archived?: boolean | undefined;
+
+  /**
+   * Unset is one.
+   *
+   * @generated from field: buzz.v1.EventScope scope = 3;
+   */
+  scope: EventScope;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceSetArchivedRequest.
+ * Use `create(EventServiceSetArchivedRequestSchema)` to create a new message.
+ */
+export const EventServiceSetArchivedRequestSchema: GenMessage<EventServiceSetArchivedRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 36);
+
+/**
+ * @generated from message buzz.v1.EventServiceSetArchivedResponse
+ */
+export type EventServiceSetArchivedResponse = Message<"buzz.v1.EventServiceSetArchivedResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Unset when the event is not archived.
+   *
+   * @generated from field: google.protobuf.Timestamp archived_at = 2;
+   */
+  archivedAt?: Timestamp | undefined;
+
+  /**
+   * How many events changed: one that was already in the state asked for is not
+   * counted.
+   *
+   * @generated from field: int32 occurrences = 3;
+   */
+  occurrences: number;
+
+  /**
+   * What the members who RSVPed were sent.
+   *
+   * @generated from field: buzz.v1.Notice invites = 4;
+   */
+  invites?: Notice | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceSetArchivedResponse.
+ * Use `create(EventServiceSetArchivedResponseSchema)` to create a new message.
+ */
+export const EventServiceSetArchivedResponseSchema: GenMessage<EventServiceSetArchivedResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 37);
+
+/**
+ * @generated from message buzz.v1.EventServiceRegenerateCodeRequest
+ */
+export type EventServiceRegenerateCodeRequest = Message<"buzz.v1.EventServiceRegenerateCodeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceRegenerateCodeRequest.
+ * Use `create(EventServiceRegenerateCodeRequestSchema)` to create a new message.
+ */
+export const EventServiceRegenerateCodeRequestSchema: GenMessage<EventServiceRegenerateCodeRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 38);
+
+/**
+ * @generated from message buzz.v1.EventServiceRegenerateCodeResponse
+ */
+export type EventServiceRegenerateCodeResponse = Message<"buzz.v1.EventServiceRegenerateCodeResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceRegenerateCodeResponse.
+ * Use `create(EventServiceRegenerateCodeResponseSchema)` to create a new message.
+ */
+export const EventServiceRegenerateCodeResponseSchema: GenMessage<EventServiceRegenerateCodeResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 39);
+
+/**
+ * @generated from message buzz.v1.EventServicePresentCodeRequest
+ */
+export type EventServicePresentCodeRequest = Message<"buzz.v1.EventServicePresentCodeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServicePresentCodeRequest.
+ * Use `create(EventServicePresentCodeRequestSchema)` to create a new message.
+ */
+export const EventServicePresentCodeRequestSchema: GenMessage<EventServicePresentCodeRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 40);
+
+/**
+ * @generated from message buzz.v1.EventServicePresentCodeResponse
+ */
+export type EventServicePresentCodeResponse = Message<"buzz.v1.EventServicePresentCodeResponse"> & {
+  /**
+   * What to show: the event's key and a MAC of this window, which admits
+   * whoever has it until the window after next begins.
+   *
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * When the window ends, in milliseconds since the epoch. A double holds one
+   * exactly, and a JavaScript number is what the screen reads.
+   *
+   * @generated from field: double window_ends_at = 2;
+   */
+  windowEndsAt: number;
+
+  /**
+   * How long a window is, in milliseconds.
+   *
+   * @generated from field: int32 window_ms = 3;
+   */
+  windowMs: number;
+
+  /**
+   * The server's clock when it answered, in milliseconds since the epoch, so the
+   * screen can correct for a wrong clock on the laptop driving the projector.
+   *
+   * @generated from field: double server_now = 4;
+   */
+  serverNow: number;
+};
+
+/**
+ * Describes the message buzz.v1.EventServicePresentCodeResponse.
+ * Use `create(EventServicePresentCodeResponseSchema)` to create a new message.
+ */
+export const EventServicePresentCodeResponseSchema: GenMessage<EventServicePresentCodeResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 41);
+
+/**
+ * @generated from message buzz.v1.EventServiceManualCheckInRequest
+ */
+export type EventServiceManualCheckInRequest = Message<"buzz.v1.EventServiceManualCheckInRequest"> & {
+  /**
+   * @generated from field: string event_id = 1;
+   */
+  eventId: string;
+
+  /**
+   * The member's email, which zod's email check reads, so the handler checks it.
+   *
+   * @generated from field: string email = 2;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceManualCheckInRequest.
+ * Use `create(EventServiceManualCheckInRequestSchema)` to create a new message.
+ */
+export const EventServiceManualCheckInRequestSchema: GenMessage<EventServiceManualCheckInRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 42);
+
+/**
+ * @generated from message buzz.v1.EventServiceManualCheckInResponse
+ */
+export type EventServiceManualCheckInResponse = Message<"buzz.v1.EventServiceManualCheckInResponse"> & {
+  /**
+   * Unset for a member who has no name.
+   *
+   * @generated from field: optional string name = 1;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceManualCheckInResponse.
+ * Use `create(EventServiceManualCheckInResponseSchema)` to create a new message.
+ */
+export const EventServiceManualCheckInResponseSchema: GenMessage<EventServiceManualCheckInResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 43);
+
+/**
+ * @generated from message buzz.v1.EventServiceRemoveCheckInRequest
+ */
+export type EventServiceRemoveCheckInRequest = Message<"buzz.v1.EventServiceRemoveCheckInRequest"> & {
+  /**
+   * @generated from field: string event_id = 1;
+   */
+  eventId: string;
+
+  /**
+   * @generated from field: string user_id = 2;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceRemoveCheckInRequest.
+ * Use `create(EventServiceRemoveCheckInRequestSchema)` to create a new message.
+ */
+export const EventServiceRemoveCheckInRequestSchema: GenMessage<EventServiceRemoveCheckInRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 44);
+
+/**
+ * @generated from message buzz.v1.EventServiceRemoveCheckInResponse
+ */
+export type EventServiceRemoveCheckInResponse = Message<"buzz.v1.EventServiceRemoveCheckInResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+};
+
+/**
+ * Describes the message buzz.v1.EventServiceRemoveCheckInResponse.
+ * Use `create(EventServiceRemoveCheckInResponseSchema)` to create a new message.
+ */
+export const EventServiceRemoveCheckInResponseSchema: GenMessage<EventServiceRemoveCheckInResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_event, 45);
+
+/**
  * EventCadence is how often a series repeats. Lowercase on the procedure it
  * replaces ("weekly").
  *
@@ -1188,11 +1842,47 @@ export const EventCheckInMethodSchema: GenEnum<EventCheckInMethod> = /*@__PURE__
   enumDesc(file_buzz_v1_event, 1);
 
 /**
+ * EventScope is how far an edit reaches in a repeating series. Lowercase on the
+ * procedure it replaces ("one"). Unset is one.
+ *
+ * @generated from enum buzz.v1.EventScope
+ */
+export enum EventScope {
+  /**
+   * @generated from enum value: EVENT_SCOPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The event named.
+   *
+   * @generated from enum value: EVENT_SCOPE_ONE = 1;
+   */
+  ONE = 1,
+
+  /**
+   * The event named and every later one of its series. An event that is in no
+   * series is just itself.
+   *
+   * @generated from enum value: EVENT_SCOPE_FUTURE = 2;
+   */
+  FUTURE = 2,
+}
+
+/**
+ * Describes the enum buzz.v1.EventScope.
+ */
+export const EventScopeSchema: GenEnum<EventScope> = /*@__PURE__*/
+  enumDesc(file_buzz_v1_event, 2);
+
+/**
  * EventService is the chapter's events: what officers list and open, and what
- * members see, RSVP to and check in at. Every read is here. No message of it
- * carries an event's check-in key (buzz_event.checkInCode), which is a bearer
- * credential: a member is shown only what event.ts's publicEventColumns lists,
- * and an officer's screen gets its QR from PresentCode, never from a read.
+ * members see, RSVP to and check in at. Every read and the officer's writes are
+ * here. No message of it carries an event's stored check-in key
+ * (buzz_event.checkInCode), which is a bearer credential: a member is shown only
+ * what event.ts's publicEventColumns lists, and an officer's screen gets its QR
+ * from PresentCode, which sends the code of this 30 second window and never the
+ * key it is made from.
  *
  * @generated from service buzz.v1.EventService
  */
@@ -1309,6 +1999,100 @@ export const EventService: GenService<{
     methodKind: "unary";
     input: typeof EventServiceHomeRequestSchema;
     output: typeof EventServiceHomeResponseSchema;
+  },
+  /**
+   * Create makes an event, or a series of them: one real event for each
+   * occurrence, in Atlanta wall-clock time, all with a code of their own. It
+   * writes one audit row for the lot.
+   *
+   * @generated from rpc buzz.v1.EventService.Create
+   */
+  create: {
+    methodKind: "unary";
+    input: typeof EventServiceCreateRequestSchema;
+    output: typeof EventServiceCreateResponseSchema;
+  },
+  /**
+   * Update edits an event, or this one and the later ones of its series. The
+   * event named takes the whole form; a later one takes only what changed. A
+   * changed time or place of an event that has not started sends the members who
+   * RSVPed an updated calendar entry, after the commit. More seats move the
+   * waitlist up.
+   *
+   * @generated from rpc buzz.v1.EventService.Update
+   */
+  update: {
+    methodKind: "unary";
+    input: typeof EventServiceUpdateRequestSchema;
+    output: typeof EventServiceUpdateResponseSchema;
+  },
+  /**
+   * SetCheckInEnabled opens or closes the door. It refuses to open one whose
+   * event ended more than a day ago.
+   *
+   * @generated from rpc buzz.v1.EventService.SetCheckInEnabled
+   */
+  setCheckInEnabled: {
+    methodKind: "unary";
+    input: typeof EventServiceSetCheckInEnabledRequestSchema;
+    output: typeof EventServiceSetCheckInEnabledResponseSchema;
+  },
+  /**
+   * SetArchived cancels an event, or restores it, or this one and the later ones
+   * of its series. The members who RSVPed to one that has not started are told,
+   * after the commit.
+   *
+   * @generated from rpc buzz.v1.EventService.SetArchived
+   */
+  setArchived: {
+    methodKind: "unary";
+    input: typeof EventServiceSetArchivedRequestSchema;
+    output: typeof EventServiceSetArchivedResponseSchema;
+  },
+  /**
+   * RegenerateCode draws a new stored key, so every code shown so far stops
+   * admitting people. It takes one of the officer's 10 a minute.
+   *
+   * @generated from rpc buzz.v1.EventService.RegenerateCode
+   */
+  regenerateCode: {
+    methodKind: "unary";
+    input: typeof EventServiceRegenerateCodeRequestSchema;
+    output: typeof EventServiceRegenerateCodeResponseSchema;
+  },
+  /**
+   * PresentCode is the code to show on the projector now, and when it changes.
+   * Only an officer is sent it: it admits whoever reads it.
+   *
+   * @generated from rpc buzz.v1.EventService.PresentCode
+   */
+  presentCode: {
+    methodKind: "unary";
+    input: typeof EventServicePresentCodeRequestSchema;
+    output: typeof EventServicePresentCodeResponseSchema;
+  },
+  /**
+   * ManualCheckIn is for the member whose phone died. It takes one of the
+   * officer's 30 a minute, and writes the check-in, the points and the audit row
+   * together.
+   *
+   * @generated from rpc buzz.v1.EventService.ManualCheckIn
+   */
+  manualCheckIn: {
+    methodKind: "unary";
+    input: typeof EventServiceManualCheckInRequestSchema;
+    output: typeof EventServiceManualCheckInResponseSchema;
+  },
+  /**
+   * RemoveCheckIn undoes one, and takes the points back with a row of its own.
+   * Removing what is not there is not an error.
+   *
+   * @generated from rpc buzz.v1.EventService.RemoveCheckIn
+   */
+  removeCheckIn: {
+    methodKind: "unary";
+    input: typeof EventServiceRemoveCheckInRequestSchema;
+    output: typeof EventServiceRemoveCheckInResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buzz_v1_event, 0);

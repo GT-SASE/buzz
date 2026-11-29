@@ -350,7 +350,7 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Com
 		notice = s.notify.ApplicationDecision(ctx, *applicant, status, cycle)
 	}
 	res := fill(&buzzv1.CommitteeServiceSetStatusResponse{}, application(updated))
-	res.Notice = noticeOf(notice)
+	res.Notice = notice.Proto()
 	return connect.NewResponse(res), nil
 }
 
@@ -519,13 +519,4 @@ func (s *Service) SetCycleCommittees(ctx context.Context, req *connect.Request[b
 		Id: row.ID, ClosesAt: timestamppb.New(row.ClosesAt), Committees: committeeEnumList(row.Committees),
 		CreatedById: textPtr(row.CreatedById), CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: stamp(row.UpdatedAt),
 	}), nil
-}
-
-func noticeOf(n notify.Notice) *buzzv1.Notice {
-	channel := map[notify.Channel]buzzv1.NoticeChannel{
-		notify.ChannelPosted: buzzv1.NoticeChannel_NOTICE_CHANNEL_POSTED,
-		notify.ChannelFailed: buzzv1.NoticeChannel_NOTICE_CHANNEL_FAILED,
-		notify.ChannelOff:    buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF,
-	}[n.Channel]
-	return &buzzv1.Notice{Sent: n.Sent, Failed: n.Failed, Skipped: n.Skipped, Channel: channel}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 )
 
 // A shadow call reads and never writes, so nothing it does is a reason to tell
@@ -21,26 +22,33 @@ func TestOnlyTheLiveStackIsGivenANotifier(t *testing.T) {
 	t.Setenv("GMAIL_APP_PASSWORD", strings.Repeat("p", 16))
 	t.Setenv("NOTIFY_DISCORD_WEBHOOK_URL", strings.Join([]string{"https://discord.com", "api", "webhooks", "1", "x"}, "/"))
 
-	var given []*notify.Notifier
-	real := newCommittee
+	var committees, events []*notify.Notifier
+	realCommittee, realEvent := newCommittee, newEvent
 	newCommittee = func(pool *pgxpool.Pool, n *notify.Notifier) *committee.Service {
-		given = append(given, n)
-		return real(pool, n)
+		committees = append(committees, n)
+		return realCommittee(pool, n)
 	}
-	t.Cleanup(func() { newCommittee = real })
+	newEvent = func(pool *pgxpool.Pool, n *notify.Notifier) *event.Service {
+		events = append(events, n)
+		return realEvent(pool, n)
+	}
+	t.Cleanup(func() { newCommittee, newEvent = realCommittee, realEvent })
 
 	s := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret)}}
 	if err := mountRPC(newMux(build{}, nil), s, &s); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(given) != 2 {
-		t.Fatalf("the committee service was built %d times, want once for each stack", len(given))
-	}
-	if live := given[0]; live == nil || live.Mail == nil || live.Webhook == "" {
-		t.Errorf("the live stack was given %+v, want the notifier of the environment", live)
-	}
-	if given[1] != nil {
-		t.Errorf("the shadow stack was given %+v, want none", given[1])
+	// Every service that can send is built once for each stack.
+	for name, given := range map[string][]*notify.Notifier{"committee": committees, "event": events} {
+		if len(given) != 2 {
+			t.Fatalf("the %s service was built %d times, want once for each stack", name, len(given))
+		}
+		if live := given[0]; live == nil || live.Mail == nil || live.Webhook == "" {
+			t.Errorf("%s: the live stack was given %+v, want the notifier of the environment", name, live)
+		}
+		if given[1] != nil {
+			t.Errorf("%s: the shadow stack was given %+v, want none", name, given[1])
+		}
 	}
 }

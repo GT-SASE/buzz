@@ -39,3 +39,31 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 	)
 	return err
 }
+
+const insertPointsLedger = `-- name: InsertPointsLedger :exec
+INSERT INTO buzz_points_ledger ("userId", delta, reason, source, "eventId", "actedByUserId")
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertPointsLedgerParams struct {
+	UserId        string
+	Delta         int32
+	Reason        string
+	Source        string
+	EventId       pgtype.Text
+	ActedByUserId pgtype.Text
+}
+
+// One signed row of the points ledger, which is append-only: a grant that is
+// taken back is a row of its own. id and at come from the column defaults.
+func (q *Queries) InsertPointsLedger(ctx context.Context, arg InsertPointsLedgerParams) error {
+	_, err := q.db.Exec(ctx, insertPointsLedger,
+		arg.UserId,
+		arg.Delta,
+		arg.Reason,
+		arg.Source,
+		arg.EventId,
+		arg.ActedByUserId,
+	)
+	return err
+}

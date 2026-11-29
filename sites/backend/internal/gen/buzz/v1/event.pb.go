@@ -127,6 +127,60 @@ func (EventCheckInMethod) EnumDescriptor() ([]byte, []int) {
 	return file_buzz_v1_event_proto_rawDescGZIP(), []int{1}
 }
 
+// EventScope is how far an edit reaches in a repeating series. Lowercase on the
+// procedure it replaces ("one"). Unset is one.
+type EventScope int32
+
+const (
+	EventScope_EVENT_SCOPE_UNSPECIFIED EventScope = 0
+	// The event named.
+	EventScope_EVENT_SCOPE_ONE EventScope = 1
+	// The event named and every later one of its series. An event that is in no
+	// series is just itself.
+	EventScope_EVENT_SCOPE_FUTURE EventScope = 2
+)
+
+// Enum value maps for EventScope.
+var (
+	EventScope_name = map[int32]string{
+		0: "EVENT_SCOPE_UNSPECIFIED",
+		1: "EVENT_SCOPE_ONE",
+		2: "EVENT_SCOPE_FUTURE",
+	}
+	EventScope_value = map[string]int32{
+		"EVENT_SCOPE_UNSPECIFIED": 0,
+		"EVENT_SCOPE_ONE":         1,
+		"EVENT_SCOPE_FUTURE":      2,
+	}
+)
+
+func (x EventScope) Enum() *EventScope {
+	p := new(EventScope)
+	*p = x
+	return p
+}
+
+func (x EventScope) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EventScope) Descriptor() protoreflect.EnumDescriptor {
+	return file_buzz_v1_event_proto_enumTypes[2].Descriptor()
+}
+
+func (EventScope) Type() protoreflect.EnumType {
+	return &file_buzz_v1_event_proto_enumTypes[2]
+}
+
+func (x EventScope) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EventScope.Descriptor instead.
+func (EventScope) EnumDescriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{2}
+}
+
 // EventSeries is where an event stands in its recurring series.
 type EventSeries struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -2150,6 +2204,1249 @@ func (x *EventServiceHomeResponse) GetStats() *EventServiceHomeResponse_Stats {
 	return nil
 }
 
+// EventRepeat is how a new event repeats: Count times, or until a date, one or
+// the other.
+type EventRepeat struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Cadence EventCadence           `protobuf:"varint,1,opt,name=cadence,proto3,enum=buzz.v1.EventCadence" json:"cadence,omitempty"`
+	// 2 to 26, counting the first. Set it or until, not both.
+	Count *int32 `protobuf:"varint,2,opt,name=count,proto3,oneof" json:"count,omitempty"`
+	// The last start there may be, inclusive. At most 26 events are made.
+	Until         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=until,proto3" json:"until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventRepeat) Reset() {
+	*x = EventRepeat{}
+	mi := &file_buzz_v1_event_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventRepeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventRepeat) ProtoMessage() {}
+
+func (x *EventRepeat) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventRepeat.ProtoReflect.Descriptor instead.
+func (*EventRepeat) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *EventRepeat) GetCadence() EventCadence {
+	if x != nil {
+		return x.Cadence
+	}
+	return EventCadence_EVENT_CADENCE_UNSPECIFIED
+}
+
+func (x *EventRepeat) GetCount() int32 {
+	if x != nil && x.Count != nil {
+		return *x.Count
+	}
+	return 0
+}
+
+func (x *EventRepeat) GetUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Until
+	}
+	return nil
+}
+
+// The form of an event, in EventServiceCreateRequest and EventServiceUpdateRequest.
+// zod trims the text before it counts it, in UTF-16 units, so the handler checks
+// the three texts, as it does the repeat and the start: protovalidate cannot say
+// them. The rest is here.
+type EventServiceCreateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Trimmed, then 1 to 200 characters.
+	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// Trimmed, up to 1000 characters. Unset is none.
+	Description *string `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// Trimmed, up to 200 characters. Unset is none.
+	Location *string `protobuf:"bytes,3,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	// Within two years of now, either way.
+	StartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// What attending is worth, 0 to 100.
+	PointsValue *int32 `protobuf:"varint,5,opt,name=points_value,json=pointsValue,proto3,oneof" json:"points_value,omitempty"`
+	// Seats, 1 to 10000. Unset is uncapped.
+	MaxCheckIns *int32 `protobuf:"varint,6,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Unset makes one event.
+	Repeat        *EventRepeat `protobuf:"bytes,7,opt,name=repeat,proto3" json:"repeat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceCreateRequest) Reset() {
+	*x = EventServiceCreateRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceCreateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceCreateRequest) ProtoMessage() {}
+
+func (x *EventServiceCreateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceCreateRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceCreateRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *EventServiceCreateRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventServiceCreateRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *EventServiceCreateRequest) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
+func (x *EventServiceCreateRequest) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventServiceCreateRequest) GetPointsValue() int32 {
+	if x != nil && x.PointsValue != nil {
+		return *x.PointsValue
+	}
+	return 0
+}
+
+func (x *EventServiceCreateRequest) GetMaxCheckIns() int32 {
+	if x != nil && x.MaxCheckIns != nil {
+		return *x.MaxCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceCreateRequest) GetRepeat() *EventRepeat {
+	if x != nil {
+		return x.Repeat
+	}
+	return nil
+}
+
+// EventServiceCreateResponse is the first event as the table holds it, but for
+// its check-in key, and how many were made.
+type EventServiceCreateResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description     *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location        *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue     int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	CheckInEnabled  bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	MaxCheckIns     *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	CurrentCheckIns int32                  `protobuf:"varint,9,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
+	ArchivedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
+	CreatedById     string                 `protobuf:"bytes,11,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// How many events were made: more than one for a repeating event.
+	Occurrences   int32 `protobuf:"varint,14,opt,name=occurrences,proto3" json:"occurrences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceCreateResponse) Reset() {
+	*x = EventServiceCreateResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceCreateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceCreateResponse) ProtoMessage() {}
+
+func (x *EventServiceCreateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceCreateResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceCreateResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *EventServiceCreateResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceCreateResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventServiceCreateResponse) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *EventServiceCreateResponse) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
+func (x *EventServiceCreateResponse) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventServiceCreateResponse) GetPointsValue() int32 {
+	if x != nil {
+		return x.PointsValue
+	}
+	return 0
+}
+
+func (x *EventServiceCreateResponse) GetCheckInEnabled() bool {
+	if x != nil {
+		return x.CheckInEnabled
+	}
+	return false
+}
+
+func (x *EventServiceCreateResponse) GetMaxCheckIns() int32 {
+	if x != nil && x.MaxCheckIns != nil {
+		return *x.MaxCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceCreateResponse) GetCurrentCheckIns() int32 {
+	if x != nil {
+		return x.CurrentCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceCreateResponse) GetArchivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ArchivedAt
+	}
+	return nil
+}
+
+func (x *EventServiceCreateResponse) GetCreatedById() string {
+	if x != nil {
+		return x.CreatedById
+	}
+	return ""
+}
+
+func (x *EventServiceCreateResponse) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *EventServiceCreateResponse) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *EventServiceCreateResponse) GetOccurrences() int32 {
+	if x != nil {
+		return x.Occurrences
+	}
+	return 0
+}
+
+type EventServiceUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Trimmed, then 1 to 200 characters.
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// Trimmed, up to 1000 characters. Unset clears it.
+	Description *string `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// Trimmed, up to 200 characters. Unset clears it.
+	Location *string `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	// Within two years of now, either way.
+	StartsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// What attending is worth, 0 to 100.
+	PointsValue *int32 `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3,oneof" json:"points_value,omitempty"`
+	// Seats, 1 to 10000. Unset is uncapped, and clears a limit.
+	MaxCheckIns *int32 `protobuf:"varint,7,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Unset is one.
+	Scope         EventScope `protobuf:"varint,8,opt,name=scope,proto3,enum=buzz.v1.EventScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceUpdateRequest) Reset() {
+	*x = EventServiceUpdateRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceUpdateRequest) ProtoMessage() {}
+
+func (x *EventServiceUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceUpdateRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *EventServiceUpdateRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateRequest) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateRequest) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateRequest) GetPointsValue() int32 {
+	if x != nil && x.PointsValue != nil {
+		return *x.PointsValue
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateRequest) GetMaxCheckIns() int32 {
+	if x != nil && x.MaxCheckIns != nil {
+		return *x.MaxCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateRequest) GetScope() EventScope {
+	if x != nil {
+		return x.Scope
+	}
+	return EventScope_EVENT_SCOPE_UNSPECIFIED
+}
+
+// EventServiceUpdateResponse is the event as the table holds it now, but for its
+// check-in key, with what the edit did.
+type EventServiceUpdateResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description     *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location        *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue     int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	CheckInEnabled  bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	MaxCheckIns     *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	CurrentCheckIns int32                  `protobuf:"varint,9,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
+	ArchivedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
+	CreatedById     string                 `protobuf:"bytes,11,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// What the members who RSVPed were sent: nothing, unless the time or place of
+	// an event that has not started changed.
+	Invites *Notice `protobuf:"bytes,14,opt,name=invites,proto3" json:"invites,omitempty"`
+	// How many events the edit wrote.
+	Occurrences int32 `protobuf:"varint,15,opt,name=occurrences,proto3" json:"occurrences,omitempty"`
+	// How many members moved off the waitlist onto a seat the edit made.
+	Promoted      int32 `protobuf:"varint,16,opt,name=promoted,proto3" json:"promoted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceUpdateResponse) Reset() {
+	*x = EventServiceUpdateResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceUpdateResponse) ProtoMessage() {}
+
+func (x *EventServiceUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceUpdateResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *EventServiceUpdateResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateResponse) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateResponse) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateResponse) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateResponse) GetPointsValue() int32 {
+	if x != nil {
+		return x.PointsValue
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateResponse) GetCheckInEnabled() bool {
+	if x != nil {
+		return x.CheckInEnabled
+	}
+	return false
+}
+
+func (x *EventServiceUpdateResponse) GetMaxCheckIns() int32 {
+	if x != nil && x.MaxCheckIns != nil {
+		return *x.MaxCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateResponse) GetCurrentCheckIns() int32 {
+	if x != nil {
+		return x.CurrentCheckIns
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateResponse) GetArchivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ArchivedAt
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateResponse) GetCreatedById() string {
+	if x != nil {
+		return x.CreatedById
+	}
+	return ""
+}
+
+func (x *EventServiceUpdateResponse) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateResponse) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateResponse) GetInvites() *Notice {
+	if x != nil {
+		return x.Invites
+	}
+	return nil
+}
+
+func (x *EventServiceUpdateResponse) GetOccurrences() int32 {
+	if x != nil {
+		return x.Occurrences
+	}
+	return 0
+}
+
+func (x *EventServiceUpdateResponse) GetPromoted() int32 {
+	if x != nil {
+		return x.Promoted
+	}
+	return 0
+}
+
+type EventServiceSetCheckInEnabledRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Required, so that an omitted switch is refused instead of read as off.
+	Enabled       *bool `protobuf:"varint,2,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceSetCheckInEnabledRequest) Reset() {
+	*x = EventServiceSetCheckInEnabledRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceSetCheckInEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceSetCheckInEnabledRequest) ProtoMessage() {}
+
+func (x *EventServiceSetCheckInEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceSetCheckInEnabledRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceSetCheckInEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *EventServiceSetCheckInEnabledRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceSetCheckInEnabledRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+type EventServiceSetCheckInEnabledResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CheckInEnabled bool                   `protobuf:"varint,2,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EventServiceSetCheckInEnabledResponse) Reset() {
+	*x = EventServiceSetCheckInEnabledResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceSetCheckInEnabledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceSetCheckInEnabledResponse) ProtoMessage() {}
+
+func (x *EventServiceSetCheckInEnabledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceSetCheckInEnabledResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceSetCheckInEnabledResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *EventServiceSetCheckInEnabledResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceSetCheckInEnabledResponse) GetCheckInEnabled() bool {
+	if x != nil {
+		return x.CheckInEnabled
+	}
+	return false
+}
+
+type EventServiceSetArchivedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Required, so that an omitted switch is refused instead of read as off.
+	Archived *bool `protobuf:"varint,2,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	// Unset is one.
+	Scope         EventScope `protobuf:"varint,3,opt,name=scope,proto3,enum=buzz.v1.EventScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceSetArchivedRequest) Reset() {
+	*x = EventServiceSetArchivedRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceSetArchivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceSetArchivedRequest) ProtoMessage() {}
+
+func (x *EventServiceSetArchivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceSetArchivedRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceSetArchivedRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *EventServiceSetArchivedRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceSetArchivedRequest) GetArchived() bool {
+	if x != nil && x.Archived != nil {
+		return *x.Archived
+	}
+	return false
+}
+
+func (x *EventServiceSetArchivedRequest) GetScope() EventScope {
+	if x != nil {
+		return x.Scope
+	}
+	return EventScope_EVENT_SCOPE_UNSPECIFIED
+}
+
+type EventServiceSetArchivedResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Unset when the event is not archived.
+	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
+	// How many events changed: one that was already in the state asked for is not
+	// counted.
+	Occurrences int32 `protobuf:"varint,3,opt,name=occurrences,proto3" json:"occurrences,omitempty"`
+	// What the members who RSVPed were sent.
+	Invites       *Notice `protobuf:"bytes,4,opt,name=invites,proto3" json:"invites,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceSetArchivedResponse) Reset() {
+	*x = EventServiceSetArchivedResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceSetArchivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceSetArchivedResponse) ProtoMessage() {}
+
+func (x *EventServiceSetArchivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceSetArchivedResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceSetArchivedResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *EventServiceSetArchivedResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EventServiceSetArchivedResponse) GetArchivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ArchivedAt
+	}
+	return nil
+}
+
+func (x *EventServiceSetArchivedResponse) GetOccurrences() int32 {
+	if x != nil {
+		return x.Occurrences
+	}
+	return 0
+}
+
+func (x *EventServiceSetArchivedResponse) GetInvites() *Notice {
+	if x != nil {
+		return x.Invites
+	}
+	return nil
+}
+
+type EventServiceRegenerateCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceRegenerateCodeRequest) Reset() {
+	*x = EventServiceRegenerateCodeRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceRegenerateCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceRegenerateCodeRequest) ProtoMessage() {}
+
+func (x *EventServiceRegenerateCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceRegenerateCodeRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceRegenerateCodeRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *EventServiceRegenerateCodeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type EventServiceRegenerateCodeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceRegenerateCodeResponse) Reset() {
+	*x = EventServiceRegenerateCodeResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceRegenerateCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceRegenerateCodeResponse) ProtoMessage() {}
+
+func (x *EventServiceRegenerateCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceRegenerateCodeResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceRegenerateCodeResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *EventServiceRegenerateCodeResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type EventServicePresentCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServicePresentCodeRequest) Reset() {
+	*x = EventServicePresentCodeRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServicePresentCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServicePresentCodeRequest) ProtoMessage() {}
+
+func (x *EventServicePresentCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServicePresentCodeRequest.ProtoReflect.Descriptor instead.
+func (*EventServicePresentCodeRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *EventServicePresentCodeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type EventServicePresentCodeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What to show: the event's key and a MAC of this window, which admits
+	// whoever has it until the window after next begins.
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// When the window ends, in milliseconds since the epoch. A double holds one
+	// exactly, and a JavaScript number is what the screen reads.
+	WindowEndsAt float64 `protobuf:"fixed64,2,opt,name=window_ends_at,json=windowEndsAt,proto3" json:"window_ends_at,omitempty"`
+	// How long a window is, in milliseconds.
+	WindowMs int32 `protobuf:"varint,3,opt,name=window_ms,json=windowMs,proto3" json:"window_ms,omitempty"`
+	// The server's clock when it answered, in milliseconds since the epoch, so the
+	// screen can correct for a wrong clock on the laptop driving the projector.
+	ServerNow     float64 `protobuf:"fixed64,4,opt,name=server_now,json=serverNow,proto3" json:"server_now,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServicePresentCodeResponse) Reset() {
+	*x = EventServicePresentCodeResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServicePresentCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServicePresentCodeResponse) ProtoMessage() {}
+
+func (x *EventServicePresentCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServicePresentCodeResponse.ProtoReflect.Descriptor instead.
+func (*EventServicePresentCodeResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *EventServicePresentCodeResponse) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *EventServicePresentCodeResponse) GetWindowEndsAt() float64 {
+	if x != nil {
+		return x.WindowEndsAt
+	}
+	return 0
+}
+
+func (x *EventServicePresentCodeResponse) GetWindowMs() int32 {
+	if x != nil {
+		return x.WindowMs
+	}
+	return 0
+}
+
+func (x *EventServicePresentCodeResponse) GetServerNow() float64 {
+	if x != nil {
+		return x.ServerNow
+	}
+	return 0
+}
+
+type EventServiceManualCheckInRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	// The member's email, which zod's email check reads, so the handler checks it.
+	Email         string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceManualCheckInRequest) Reset() {
+	*x = EventServiceManualCheckInRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceManualCheckInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceManualCheckInRequest) ProtoMessage() {}
+
+func (x *EventServiceManualCheckInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceManualCheckInRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceManualCheckInRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *EventServiceManualCheckInRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *EventServiceManualCheckInRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type EventServiceManualCheckInResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset for a member who has no name.
+	Name          *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Email         string  `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceManualCheckInResponse) Reset() {
+	*x = EventServiceManualCheckInResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceManualCheckInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceManualCheckInResponse) ProtoMessage() {}
+
+func (x *EventServiceManualCheckInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceManualCheckInResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceManualCheckInResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *EventServiceManualCheckInResponse) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *EventServiceManualCheckInResponse) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type EventServiceRemoveCheckInRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceRemoveCheckInRequest) Reset() {
+	*x = EventServiceRemoveCheckInRequest{}
+	mi := &file_buzz_v1_event_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceRemoveCheckInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceRemoveCheckInRequest) ProtoMessage() {}
+
+func (x *EventServiceRemoveCheckInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceRemoveCheckInRequest.ProtoReflect.Descriptor instead.
+func (*EventServiceRemoveCheckInRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *EventServiceRemoveCheckInRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *EventServiceRemoveCheckInRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type EventServiceRemoveCheckInResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventServiceRemoveCheckInResponse) Reset() {
+	*x = EventServiceRemoveCheckInResponse{}
+	mi := &file_buzz_v1_event_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventServiceRemoveCheckInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventServiceRemoveCheckInResponse) ProtoMessage() {}
+
+func (x *EventServiceRemoveCheckInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_event_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventServiceRemoveCheckInResponse.ProtoReflect.Descriptor instead.
+func (*EventServiceRemoveCheckInResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_event_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *EventServiceRemoveCheckInResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
 // An event the caller is waiting on, and their place in line (1 is next).
 type EventServiceRsvpStateResponse_Waiting struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2161,7 +3458,7 @@ type EventServiceRsvpStateResponse_Waiting struct {
 
 func (x *EventServiceRsvpStateResponse_Waiting) Reset() {
 	*x = EventServiceRsvpStateResponse_Waiting{}
-	mi := &file_buzz_v1_event_proto_msgTypes[29]
+	mi := &file_buzz_v1_event_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2173,7 +3470,7 @@ func (x *EventServiceRsvpStateResponse_Waiting) String() string {
 func (*EventServiceRsvpStateResponse_Waiting) ProtoMessage() {}
 
 func (x *EventServiceRsvpStateResponse_Waiting) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_event_proto_msgTypes[29]
+	mi := &file_buzz_v1_event_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2217,7 +3514,7 @@ type EventServiceHomeResponse_Stats struct {
 
 func (x *EventServiceHomeResponse_Stats) Reset() {
 	*x = EventServiceHomeResponse_Stats{}
-	mi := &file_buzz_v1_event_proto_msgTypes[30]
+	mi := &file_buzz_v1_event_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2229,7 +3526,7 @@ func (x *EventServiceHomeResponse_Stats) String() string {
 func (*EventServiceHomeResponse_Stats) ProtoMessage() {}
 
 func (x *EventServiceHomeResponse_Stats) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_event_proto_msgTypes[30]
+	mi := &file_buzz_v1_event_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +3580,7 @@ type EventServiceHomeResponse_Stats_Semester struct {
 
 func (x *EventServiceHomeResponse_Stats_Semester) Reset() {
 	*x = EventServiceHomeResponse_Stats_Semester{}
-	mi := &file_buzz_v1_event_proto_msgTypes[31]
+	mi := &file_buzz_v1_event_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2295,7 +3592,7 @@ func (x *EventServiceHomeResponse_Stats_Semester) String() string {
 func (*EventServiceHomeResponse_Stats_Semester) ProtoMessage() {}
 
 func (x *EventServiceHomeResponse_Stats_Semester) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_event_proto_msgTypes[31]
+	mi := &file_buzz_v1_event_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +3626,7 @@ var File_buzz_v1_event_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x13buzz/v1/event.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x15buzz/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"w\n" +
+	"\x13buzz/v1/event.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x14buzz/v1/notice.proto\x1a\x15buzz/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"w\n" +
 	"\vEventSeries\x12\x1b\n" +
 	"\tseries_id\x18\x01 \x01(\tR\bseriesId\x12/\n" +
 	"\acadence\x18\x02 \x01(\x0e2\x15.buzz.v1.EventCadenceR\acadence\x12\x1a\n" +
@@ -2530,7 +3827,129 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\bsemester\x18\x04 \x01(\v20.buzz.v1.EventServiceHomeResponse.Stats.SemesterR\bsemester\x1aP\n" +
 	"\bSemester\x12!\n" +
 	"\ftotal_points\x18\x01 \x01(\x05R\vtotalPoints\x12!\n" +
-	"\ftotal_events\x18\x02 \x01(\x05R\vtotalEvents*i\n" +
+	"\ftotal_events\x18\x02 \x01(\x05R\vtotalEvents\"\xac\x01\n" +
+	"\vEventRepeat\x12;\n" +
+	"\acadence\x18\x01 \x01(\x0e2\x15.buzz.v1.EventCadenceB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\acadence\x12$\n" +
+	"\x05count\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\x1a(\x02H\x00R\x05count\x88\x01\x01\x120\n" +
+	"\x05until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05untilB\b\n" +
+	"\x06_count\"\x93\x03\n" +
+	"\x19EventServiceCreateRequest\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\blocation\x18\x03 \x01(\tH\x01R\blocation\x88\x01\x01\x12?\n" +
+	"\tstarts_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bstartsAt\x124\n" +
+	"\fpoints_value\x18\x05 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x123\n" +
+	"\rmax_check_ins\x18\x06 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x12,\n" +
+	"\x06repeat\x18\a \x01(\v2\x14.buzz.v1.EventRepeatR\x06repeatB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_locationB\x0f\n" +
+	"\r_points_valueB\x10\n" +
+	"\x0e_max_check_ins\"\x8d\x05\n" +
+	"\x1aEventServiceCreateResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
+	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
+	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
+	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12*\n" +
+	"\x11current_check_ins\x18\t \x01(\x05R\x0fcurrentCheckIns\x12;\n" +
+	"\varchived_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"archivedAt\x12\"\n" +
+	"\rcreated_by_id\x18\v \x01(\tR\vcreatedById\x129\n" +
+	"\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12 \n" +
+	"\voccurrences\x18\x0e \x01(\x05R\voccurrencesB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_locationB\x10\n" +
+	"\x0e_max_check_ins\"\xb3\x03\n" +
+	"\x19EventServiceUpdateRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x12?\n" +
+	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bstartsAt\x124\n" +
+	"\fpoints_value\x18\x06 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x123\n" +
+	"\rmax_check_ins\x18\a \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x123\n" +
+	"\x05scope\x18\b \x01(\x0e2\x13.buzz.v1.EventScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scopeB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_locationB\x0f\n" +
+	"\r_points_valueB\x10\n" +
+	"\x0e_max_check_ins\"\xd4\x05\n" +
+	"\x1aEventServiceUpdateResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
+	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
+	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
+	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12*\n" +
+	"\x11current_check_ins\x18\t \x01(\x05R\x0fcurrentCheckIns\x12;\n" +
+	"\varchived_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"archivedAt\x12\"\n" +
+	"\rcreated_by_id\x18\v \x01(\tR\vcreatedById\x129\n" +
+	"\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12)\n" +
+	"\ainvites\x18\x0e \x01(\v2\x0f.buzz.v1.NoticeR\ainvites\x12 \n" +
+	"\voccurrences\x18\x0f \x01(\x05R\voccurrences\x12\x1a\n" +
+	"\bpromoted\x18\x10 \x01(\x05R\bpromotedB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_locationB\x10\n" +
+	"\x0e_max_check_ins\"r\n" +
+	"$EventServiceSetCheckInEnabledRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12%\n" +
+	"\aenabled\x18\x02 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"a\n" +
+	"%EventServiceSetCheckInEnabledResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12(\n" +
+	"\x10check_in_enabled\x18\x02 \x01(\bR\x0echeckInEnabled\"\xa4\x01\n" +
+	"\x1eEventServiceSetArchivedRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12'\n" +
+	"\barchived\x18\x02 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\barchived\x88\x01\x01\x123\n" +
+	"\x05scope\x18\x03 \x01(\x0e2\x13.buzz.v1.EventScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scopeB\v\n" +
+	"\t_archived\"\xbb\x01\n" +
+	"\x1fEventServiceSetArchivedResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
+	"\varchived_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"archivedAt\x12 \n" +
+	"\voccurrences\x18\x03 \x01(\x05R\voccurrences\x12)\n" +
+	"\ainvites\x18\x04 \x01(\v2\x0f.buzz.v1.NoticeR\ainvites\"<\n" +
+	"!EventServiceRegenerateCodeRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"4\n" +
+	"\"EventServiceRegenerateCodeResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"9\n" +
+	"\x1eEventServicePresentCodeRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\x97\x01\n" +
+	"\x1fEventServicePresentCodeResponse\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12$\n" +
+	"\x0ewindow_ends_at\x18\x02 \x01(\x01R\fwindowEndsAt\x12\x1b\n" +
+	"\twindow_ms\x18\x03 \x01(\x05R\bwindowMs\x12\x1d\n" +
+	"\n" +
+	"server_now\x18\x04 \x01(\x01R\tserverNow\"\\\n" +
+	" EventServiceManualCheckInRequest\x12\"\n" +
+	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\"[\n" +
+	"!EventServiceManualCheckInResponse\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05emailB\a\n" +
+	"\x05_name\"h\n" +
+	" EventServiceRemoveCheckInRequest\x12\"\n" +
+	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\x12 \n" +
+	"\auser_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\"=\n" +
+	"!EventServiceRemoveCheckInResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess*i\n" +
 	"\fEventCadence\x12\x1d\n" +
 	"\x19EVENT_CADENCE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EVENT_CADENCE_WEEKLY\x10\x01\x12\x1a\n" +
@@ -2538,7 +3957,12 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\x12EventCheckInMethod\x12%\n" +
 	"!EVENT_CHECK_IN_METHOD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aEVENT_CHECK_IN_METHOD_CODE\x10\x01\x12 \n" +
-	"\x1cEVENT_CHECK_IN_METHOD_MANUAL\x10\x02\x1a\x04\x98\xb5\x18\x012\xbb\a\n" +
+	"\x1cEVENT_CHECK_IN_METHOD_MANUAL\x10\x02\x1a\x04\x98\xb5\x18\x01*\\\n" +
+	"\n" +
+	"EventScope\x12\x1b\n" +
+	"\x17EVENT_SCOPE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fEVENT_SCOPE_ONE\x10\x01\x12\x16\n" +
+	"\x12EVENT_SCOPE_FUTURE\x10\x02\x1a\x04\x98\xb5\x18\x012\x84\x0e\n" +
 	"\fEventService\x12Z\n" +
 	"\aListAll\x12#.buzz.v1.EventServiceListAllRequest\x1a$.buzz.v1.EventServiceListAllResponse\"\x04\x88\xb5\x18\x02\x12Z\n" +
 	"\aGetById\x12#.buzz.v1.EventServiceGetByIdRequest\x1a$.buzz.v1.EventServiceGetByIdResponse\"\x04\x88\xb5\x18\x02\x12u\n" +
@@ -2549,7 +3973,15 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\tRsvpState\x12%.buzz.v1.EventServiceRsvpStateRequest\x1a&.buzz.v1.EventServiceRsvpStateResponse\"\x04\x88\xb5\x18\x01\x12]\n" +
 	"\bUpcoming\x12$.buzz.v1.EventServiceUpcomingRequest\x1a%.buzz.v1.EventServiceUpcomingResponse\"\x04\x88\xb5\x18\x01\x12Q\n" +
 	"\x04Peek\x12 .buzz.v1.EventServicePeekRequest\x1a!.buzz.v1.EventServicePeekResponse\"\x04\x88\xb5\x18\x01\x12Q\n" +
-	"\x04Home\x12 .buzz.v1.EventServiceHomeRequest\x1a!.buzz.v1.EventServiceHomeResponse\"\x04\x88\xb5\x18\x01B\x99\x01\n" +
+	"\x04Home\x12 .buzz.v1.EventServiceHomeRequest\x1a!.buzz.v1.EventServiceHomeResponse\"\x04\x88\xb5\x18\x01\x12W\n" +
+	"\x06Create\x12\".buzz.v1.EventServiceCreateRequest\x1a#.buzz.v1.EventServiceCreateResponse\"\x04\x88\xb5\x18\x02\x12W\n" +
+	"\x06Update\x12\".buzz.v1.EventServiceUpdateRequest\x1a#.buzz.v1.EventServiceUpdateResponse\"\x04\x88\xb5\x18\x02\x12x\n" +
+	"\x11SetCheckInEnabled\x12-.buzz.v1.EventServiceSetCheckInEnabledRequest\x1a..buzz.v1.EventServiceSetCheckInEnabledResponse\"\x04\x88\xb5\x18\x02\x12f\n" +
+	"\vSetArchived\x12'.buzz.v1.EventServiceSetArchivedRequest\x1a(.buzz.v1.EventServiceSetArchivedResponse\"\x04\x88\xb5\x18\x02\x12o\n" +
+	"\x0eRegenerateCode\x12*.buzz.v1.EventServiceRegenerateCodeRequest\x1a+.buzz.v1.EventServiceRegenerateCodeResponse\"\x04\x88\xb5\x18\x02\x12f\n" +
+	"\vPresentCode\x12'.buzz.v1.EventServicePresentCodeRequest\x1a(.buzz.v1.EventServicePresentCodeResponse\"\x04\x88\xb5\x18\x02\x12l\n" +
+	"\rManualCheckIn\x12).buzz.v1.EventServiceManualCheckInRequest\x1a*.buzz.v1.EventServiceManualCheckInResponse\"\x04\x88\xb5\x18\x02\x12l\n" +
+	"\rRemoveCheckIn\x12).buzz.v1.EventServiceRemoveCheckInRequest\x1a*.buzz.v1.EventServiceRemoveCheckInResponse\"\x04\x88\xb5\x18\x02B\x99\x01\n" +
 	"\vcom.buzz.v1B\n" +
 	"EventProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
@@ -2565,111 +3997,164 @@ func file_buzz_v1_event_proto_rawDescGZIP() []byte {
 	return file_buzz_v1_event_proto_rawDescData
 }
 
-var file_buzz_v1_event_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_buzz_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_buzz_v1_event_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_buzz_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_buzz_v1_event_proto_goTypes = []any{
 	(EventCadence)(0),                               // 0: buzz.v1.EventCadence
 	(EventCheckInMethod)(0),                         // 1: buzz.v1.EventCheckInMethod
-	(*EventSeries)(nil),                             // 2: buzz.v1.EventSeries
-	(*EventListed)(nil),                             // 3: buzz.v1.EventListed
-	(*EventDetail)(nil),                             // 4: buzz.v1.EventDetail
-	(*EventCheckInRow)(nil),                         // 5: buzz.v1.EventCheckInRow
-	(*EventSignup)(nil),                             // 6: buzz.v1.EventSignup
-	(*EventAttended)(nil),                           // 7: buzz.v1.EventAttended
-	(*EventUpcoming)(nil),                           // 8: buzz.v1.EventUpcoming
-	(*EventHomeUpcoming)(nil),                       // 9: buzz.v1.EventHomeUpcoming
-	(*EventServiceListAllRequest)(nil),              // 10: buzz.v1.EventServiceListAllRequest
-	(*EventServiceListAllResponse)(nil),             // 11: buzz.v1.EventServiceListAllResponse
-	(*EventServiceGetByIdRequest)(nil),              // 12: buzz.v1.EventServiceGetByIdRequest
-	(*EventServiceGetByIdResponse)(nil),             // 13: buzz.v1.EventServiceGetByIdResponse
-	(*EventServiceExportAttendanceRequest)(nil),     // 14: buzz.v1.EventServiceExportAttendanceRequest
-	(*EventServiceExportAttendanceResponse)(nil),    // 15: buzz.v1.EventServiceExportAttendanceResponse
-	(*EventServiceMyEventsRequest)(nil),             // 16: buzz.v1.EventServiceMyEventsRequest
-	(*EventServiceMyEventsResponse)(nil),            // 17: buzz.v1.EventServiceMyEventsResponse
-	(*EventServiceMyStatsRequest)(nil),              // 18: buzz.v1.EventServiceMyStatsRequest
-	(*EventServiceMyStatsResponse)(nil),             // 19: buzz.v1.EventServiceMyStatsResponse
-	(*EventServiceMyRsvpsRequest)(nil),              // 20: buzz.v1.EventServiceMyRsvpsRequest
-	(*EventServiceMyRsvpsResponse)(nil),             // 21: buzz.v1.EventServiceMyRsvpsResponse
-	(*EventServiceRsvpStateRequest)(nil),            // 22: buzz.v1.EventServiceRsvpStateRequest
-	(*EventServiceRsvpStateResponse)(nil),           // 23: buzz.v1.EventServiceRsvpStateResponse
-	(*EventServiceUpcomingRequest)(nil),             // 24: buzz.v1.EventServiceUpcomingRequest
-	(*EventServiceUpcomingResponse)(nil),            // 25: buzz.v1.EventServiceUpcomingResponse
-	(*EventServicePeekRequest)(nil),                 // 26: buzz.v1.EventServicePeekRequest
-	(*EventServicePeekResponse)(nil),                // 27: buzz.v1.EventServicePeekResponse
-	(*EventPeek)(nil),                               // 28: buzz.v1.EventPeek
-	(*EventServiceHomeRequest)(nil),                 // 29: buzz.v1.EventServiceHomeRequest
-	(*EventServiceHomeResponse)(nil),                // 30: buzz.v1.EventServiceHomeResponse
-	(*EventServiceRsvpStateResponse_Waiting)(nil),   // 31: buzz.v1.EventServiceRsvpStateResponse.Waiting
-	(*EventServiceHomeResponse_Stats)(nil),          // 32: buzz.v1.EventServiceHomeResponse.Stats
-	(*EventServiceHomeResponse_Stats_Semester)(nil), // 33: buzz.v1.EventServiceHomeResponse.Stats.Semester
-	(*timestamppb.Timestamp)(nil),                   // 34: google.protobuf.Timestamp
+	(EventScope)(0),                                 // 2: buzz.v1.EventScope
+	(*EventSeries)(nil),                             // 3: buzz.v1.EventSeries
+	(*EventListed)(nil),                             // 4: buzz.v1.EventListed
+	(*EventDetail)(nil),                             // 5: buzz.v1.EventDetail
+	(*EventCheckInRow)(nil),                         // 6: buzz.v1.EventCheckInRow
+	(*EventSignup)(nil),                             // 7: buzz.v1.EventSignup
+	(*EventAttended)(nil),                           // 8: buzz.v1.EventAttended
+	(*EventUpcoming)(nil),                           // 9: buzz.v1.EventUpcoming
+	(*EventHomeUpcoming)(nil),                       // 10: buzz.v1.EventHomeUpcoming
+	(*EventServiceListAllRequest)(nil),              // 11: buzz.v1.EventServiceListAllRequest
+	(*EventServiceListAllResponse)(nil),             // 12: buzz.v1.EventServiceListAllResponse
+	(*EventServiceGetByIdRequest)(nil),              // 13: buzz.v1.EventServiceGetByIdRequest
+	(*EventServiceGetByIdResponse)(nil),             // 14: buzz.v1.EventServiceGetByIdResponse
+	(*EventServiceExportAttendanceRequest)(nil),     // 15: buzz.v1.EventServiceExportAttendanceRequest
+	(*EventServiceExportAttendanceResponse)(nil),    // 16: buzz.v1.EventServiceExportAttendanceResponse
+	(*EventServiceMyEventsRequest)(nil),             // 17: buzz.v1.EventServiceMyEventsRequest
+	(*EventServiceMyEventsResponse)(nil),            // 18: buzz.v1.EventServiceMyEventsResponse
+	(*EventServiceMyStatsRequest)(nil),              // 19: buzz.v1.EventServiceMyStatsRequest
+	(*EventServiceMyStatsResponse)(nil),             // 20: buzz.v1.EventServiceMyStatsResponse
+	(*EventServiceMyRsvpsRequest)(nil),              // 21: buzz.v1.EventServiceMyRsvpsRequest
+	(*EventServiceMyRsvpsResponse)(nil),             // 22: buzz.v1.EventServiceMyRsvpsResponse
+	(*EventServiceRsvpStateRequest)(nil),            // 23: buzz.v1.EventServiceRsvpStateRequest
+	(*EventServiceRsvpStateResponse)(nil),           // 24: buzz.v1.EventServiceRsvpStateResponse
+	(*EventServiceUpcomingRequest)(nil),             // 25: buzz.v1.EventServiceUpcomingRequest
+	(*EventServiceUpcomingResponse)(nil),            // 26: buzz.v1.EventServiceUpcomingResponse
+	(*EventServicePeekRequest)(nil),                 // 27: buzz.v1.EventServicePeekRequest
+	(*EventServicePeekResponse)(nil),                // 28: buzz.v1.EventServicePeekResponse
+	(*EventPeek)(nil),                               // 29: buzz.v1.EventPeek
+	(*EventServiceHomeRequest)(nil),                 // 30: buzz.v1.EventServiceHomeRequest
+	(*EventServiceHomeResponse)(nil),                // 31: buzz.v1.EventServiceHomeResponse
+	(*EventRepeat)(nil),                             // 32: buzz.v1.EventRepeat
+	(*EventServiceCreateRequest)(nil),               // 33: buzz.v1.EventServiceCreateRequest
+	(*EventServiceCreateResponse)(nil),              // 34: buzz.v1.EventServiceCreateResponse
+	(*EventServiceUpdateRequest)(nil),               // 35: buzz.v1.EventServiceUpdateRequest
+	(*EventServiceUpdateResponse)(nil),              // 36: buzz.v1.EventServiceUpdateResponse
+	(*EventServiceSetCheckInEnabledRequest)(nil),    // 37: buzz.v1.EventServiceSetCheckInEnabledRequest
+	(*EventServiceSetCheckInEnabledResponse)(nil),   // 38: buzz.v1.EventServiceSetCheckInEnabledResponse
+	(*EventServiceSetArchivedRequest)(nil),          // 39: buzz.v1.EventServiceSetArchivedRequest
+	(*EventServiceSetArchivedResponse)(nil),         // 40: buzz.v1.EventServiceSetArchivedResponse
+	(*EventServiceRegenerateCodeRequest)(nil),       // 41: buzz.v1.EventServiceRegenerateCodeRequest
+	(*EventServiceRegenerateCodeResponse)(nil),      // 42: buzz.v1.EventServiceRegenerateCodeResponse
+	(*EventServicePresentCodeRequest)(nil),          // 43: buzz.v1.EventServicePresentCodeRequest
+	(*EventServicePresentCodeResponse)(nil),         // 44: buzz.v1.EventServicePresentCodeResponse
+	(*EventServiceManualCheckInRequest)(nil),        // 45: buzz.v1.EventServiceManualCheckInRequest
+	(*EventServiceManualCheckInResponse)(nil),       // 46: buzz.v1.EventServiceManualCheckInResponse
+	(*EventServiceRemoveCheckInRequest)(nil),        // 47: buzz.v1.EventServiceRemoveCheckInRequest
+	(*EventServiceRemoveCheckInResponse)(nil),       // 48: buzz.v1.EventServiceRemoveCheckInResponse
+	(*EventServiceRsvpStateResponse_Waiting)(nil),   // 49: buzz.v1.EventServiceRsvpStateResponse.Waiting
+	(*EventServiceHomeResponse_Stats)(nil),          // 50: buzz.v1.EventServiceHomeResponse.Stats
+	(*EventServiceHomeResponse_Stats_Semester)(nil), // 51: buzz.v1.EventServiceHomeResponse.Stats.Semester
+	(*timestamppb.Timestamp)(nil),                   // 52: google.protobuf.Timestamp
+	(*Notice)(nil),                                  // 53: buzz.v1.Notice
 }
 var file_buzz_v1_event_proto_depIdxs = []int32{
 	0,  // 0: buzz.v1.EventSeries.cadence:type_name -> buzz.v1.EventCadence
-	34, // 1: buzz.v1.EventListed.starts_at:type_name -> google.protobuf.Timestamp
-	34, // 2: buzz.v1.EventListed.archived_at:type_name -> google.protobuf.Timestamp
-	2,  // 3: buzz.v1.EventListed.series:type_name -> buzz.v1.EventSeries
-	34, // 4: buzz.v1.EventListed.opens_at:type_name -> google.protobuf.Timestamp
-	34, // 5: buzz.v1.EventDetail.starts_at:type_name -> google.protobuf.Timestamp
-	34, // 6: buzz.v1.EventDetail.archived_at:type_name -> google.protobuf.Timestamp
-	34, // 7: buzz.v1.EventDetail.created_at:type_name -> google.protobuf.Timestamp
-	34, // 8: buzz.v1.EventDetail.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 1: buzz.v1.EventListed.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 2: buzz.v1.EventListed.archived_at:type_name -> google.protobuf.Timestamp
+	3,  // 3: buzz.v1.EventListed.series:type_name -> buzz.v1.EventSeries
+	52, // 4: buzz.v1.EventListed.opens_at:type_name -> google.protobuf.Timestamp
+	52, // 5: buzz.v1.EventDetail.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 6: buzz.v1.EventDetail.archived_at:type_name -> google.protobuf.Timestamp
+	52, // 7: buzz.v1.EventDetail.created_at:type_name -> google.protobuf.Timestamp
+	52, // 8: buzz.v1.EventDetail.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 9: buzz.v1.EventCheckInRow.method:type_name -> buzz.v1.EventCheckInMethod
-	34, // 10: buzz.v1.EventCheckInRow.checked_in_at:type_name -> google.protobuf.Timestamp
-	34, // 11: buzz.v1.EventSignup.created_at:type_name -> google.protobuf.Timestamp
-	34, // 12: buzz.v1.EventAttended.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 10: buzz.v1.EventCheckInRow.checked_in_at:type_name -> google.protobuf.Timestamp
+	52, // 11: buzz.v1.EventSignup.created_at:type_name -> google.protobuf.Timestamp
+	52, // 12: buzz.v1.EventAttended.starts_at:type_name -> google.protobuf.Timestamp
 	1,  // 13: buzz.v1.EventAttended.method:type_name -> buzz.v1.EventCheckInMethod
-	34, // 14: buzz.v1.EventAttended.checked_in_at:type_name -> google.protobuf.Timestamp
-	34, // 15: buzz.v1.EventUpcoming.starts_at:type_name -> google.protobuf.Timestamp
-	34, // 16: buzz.v1.EventUpcoming.attended_at:type_name -> google.protobuf.Timestamp
-	34, // 17: buzz.v1.EventUpcoming.rsvped_at:type_name -> google.protobuf.Timestamp
-	34, // 18: buzz.v1.EventHomeUpcoming.starts_at:type_name -> google.protobuf.Timestamp
-	34, // 19: buzz.v1.EventHomeUpcoming.attended_at:type_name -> google.protobuf.Timestamp
-	34, // 20: buzz.v1.EventHomeUpcoming.rsvped_at:type_name -> google.protobuf.Timestamp
-	3,  // 21: buzz.v1.EventServiceListAllResponse.events:type_name -> buzz.v1.EventListed
-	4,  // 22: buzz.v1.EventServiceGetByIdResponse.event:type_name -> buzz.v1.EventDetail
-	2,  // 23: buzz.v1.EventServiceGetByIdResponse.series:type_name -> buzz.v1.EventSeries
-	6,  // 24: buzz.v1.EventServiceGetByIdResponse.waitlist:type_name -> buzz.v1.EventSignup
-	5,  // 25: buzz.v1.EventServiceGetByIdResponse.roster:type_name -> buzz.v1.EventCheckInRow
-	34, // 26: buzz.v1.EventServiceGetByIdResponse.opens_at:type_name -> google.protobuf.Timestamp
-	6,  // 27: buzz.v1.EventServiceGetByIdResponse.rsvps:type_name -> buzz.v1.EventSignup
-	5,  // 28: buzz.v1.EventServiceExportAttendanceResponse.rows:type_name -> buzz.v1.EventCheckInRow
-	7,  // 29: buzz.v1.EventServiceMyEventsResponse.events:type_name -> buzz.v1.EventAttended
-	34, // 30: buzz.v1.EventServiceMyStatsResponse.member_since:type_name -> google.protobuf.Timestamp
-	31, // 31: buzz.v1.EventServiceRsvpStateResponse.waitlisted:type_name -> buzz.v1.EventServiceRsvpStateResponse.Waiting
-	8,  // 32: buzz.v1.EventServiceUpcomingResponse.events:type_name -> buzz.v1.EventUpcoming
-	28, // 33: buzz.v1.EventServicePeekResponse.event:type_name -> buzz.v1.EventPeek
-	34, // 34: buzz.v1.EventPeek.starts_at:type_name -> google.protobuf.Timestamp
-	7,  // 35: buzz.v1.EventServiceHomeResponse.attended:type_name -> buzz.v1.EventAttended
-	9,  // 36: buzz.v1.EventServiceHomeResponse.upcoming:type_name -> buzz.v1.EventHomeUpcoming
-	32, // 37: buzz.v1.EventServiceHomeResponse.stats:type_name -> buzz.v1.EventServiceHomeResponse.Stats
-	34, // 38: buzz.v1.EventServiceHomeResponse.Stats.member_since:type_name -> google.protobuf.Timestamp
-	33, // 39: buzz.v1.EventServiceHomeResponse.Stats.semester:type_name -> buzz.v1.EventServiceHomeResponse.Stats.Semester
-	10, // 40: buzz.v1.EventService.ListAll:input_type -> buzz.v1.EventServiceListAllRequest
-	12, // 41: buzz.v1.EventService.GetById:input_type -> buzz.v1.EventServiceGetByIdRequest
-	14, // 42: buzz.v1.EventService.ExportAttendance:input_type -> buzz.v1.EventServiceExportAttendanceRequest
-	16, // 43: buzz.v1.EventService.MyEvents:input_type -> buzz.v1.EventServiceMyEventsRequest
-	18, // 44: buzz.v1.EventService.MyStats:input_type -> buzz.v1.EventServiceMyStatsRequest
-	20, // 45: buzz.v1.EventService.MyRsvps:input_type -> buzz.v1.EventServiceMyRsvpsRequest
-	22, // 46: buzz.v1.EventService.RsvpState:input_type -> buzz.v1.EventServiceRsvpStateRequest
-	24, // 47: buzz.v1.EventService.Upcoming:input_type -> buzz.v1.EventServiceUpcomingRequest
-	26, // 48: buzz.v1.EventService.Peek:input_type -> buzz.v1.EventServicePeekRequest
-	29, // 49: buzz.v1.EventService.Home:input_type -> buzz.v1.EventServiceHomeRequest
-	11, // 50: buzz.v1.EventService.ListAll:output_type -> buzz.v1.EventServiceListAllResponse
-	13, // 51: buzz.v1.EventService.GetById:output_type -> buzz.v1.EventServiceGetByIdResponse
-	15, // 52: buzz.v1.EventService.ExportAttendance:output_type -> buzz.v1.EventServiceExportAttendanceResponse
-	17, // 53: buzz.v1.EventService.MyEvents:output_type -> buzz.v1.EventServiceMyEventsResponse
-	19, // 54: buzz.v1.EventService.MyStats:output_type -> buzz.v1.EventServiceMyStatsResponse
-	21, // 55: buzz.v1.EventService.MyRsvps:output_type -> buzz.v1.EventServiceMyRsvpsResponse
-	23, // 56: buzz.v1.EventService.RsvpState:output_type -> buzz.v1.EventServiceRsvpStateResponse
-	25, // 57: buzz.v1.EventService.Upcoming:output_type -> buzz.v1.EventServiceUpcomingResponse
-	27, // 58: buzz.v1.EventService.Peek:output_type -> buzz.v1.EventServicePeekResponse
-	30, // 59: buzz.v1.EventService.Home:output_type -> buzz.v1.EventServiceHomeResponse
-	50, // [50:60] is the sub-list for method output_type
-	40, // [40:50] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	52, // 14: buzz.v1.EventAttended.checked_in_at:type_name -> google.protobuf.Timestamp
+	52, // 15: buzz.v1.EventUpcoming.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 16: buzz.v1.EventUpcoming.attended_at:type_name -> google.protobuf.Timestamp
+	52, // 17: buzz.v1.EventUpcoming.rsvped_at:type_name -> google.protobuf.Timestamp
+	52, // 18: buzz.v1.EventHomeUpcoming.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 19: buzz.v1.EventHomeUpcoming.attended_at:type_name -> google.protobuf.Timestamp
+	52, // 20: buzz.v1.EventHomeUpcoming.rsvped_at:type_name -> google.protobuf.Timestamp
+	4,  // 21: buzz.v1.EventServiceListAllResponse.events:type_name -> buzz.v1.EventListed
+	5,  // 22: buzz.v1.EventServiceGetByIdResponse.event:type_name -> buzz.v1.EventDetail
+	3,  // 23: buzz.v1.EventServiceGetByIdResponse.series:type_name -> buzz.v1.EventSeries
+	7,  // 24: buzz.v1.EventServiceGetByIdResponse.waitlist:type_name -> buzz.v1.EventSignup
+	6,  // 25: buzz.v1.EventServiceGetByIdResponse.roster:type_name -> buzz.v1.EventCheckInRow
+	52, // 26: buzz.v1.EventServiceGetByIdResponse.opens_at:type_name -> google.protobuf.Timestamp
+	7,  // 27: buzz.v1.EventServiceGetByIdResponse.rsvps:type_name -> buzz.v1.EventSignup
+	6,  // 28: buzz.v1.EventServiceExportAttendanceResponse.rows:type_name -> buzz.v1.EventCheckInRow
+	8,  // 29: buzz.v1.EventServiceMyEventsResponse.events:type_name -> buzz.v1.EventAttended
+	52, // 30: buzz.v1.EventServiceMyStatsResponse.member_since:type_name -> google.protobuf.Timestamp
+	49, // 31: buzz.v1.EventServiceRsvpStateResponse.waitlisted:type_name -> buzz.v1.EventServiceRsvpStateResponse.Waiting
+	9,  // 32: buzz.v1.EventServiceUpcomingResponse.events:type_name -> buzz.v1.EventUpcoming
+	29, // 33: buzz.v1.EventServicePeekResponse.event:type_name -> buzz.v1.EventPeek
+	52, // 34: buzz.v1.EventPeek.starts_at:type_name -> google.protobuf.Timestamp
+	8,  // 35: buzz.v1.EventServiceHomeResponse.attended:type_name -> buzz.v1.EventAttended
+	10, // 36: buzz.v1.EventServiceHomeResponse.upcoming:type_name -> buzz.v1.EventHomeUpcoming
+	50, // 37: buzz.v1.EventServiceHomeResponse.stats:type_name -> buzz.v1.EventServiceHomeResponse.Stats
+	0,  // 38: buzz.v1.EventRepeat.cadence:type_name -> buzz.v1.EventCadence
+	52, // 39: buzz.v1.EventRepeat.until:type_name -> google.protobuf.Timestamp
+	52, // 40: buzz.v1.EventServiceCreateRequest.starts_at:type_name -> google.protobuf.Timestamp
+	32, // 41: buzz.v1.EventServiceCreateRequest.repeat:type_name -> buzz.v1.EventRepeat
+	52, // 42: buzz.v1.EventServiceCreateResponse.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 43: buzz.v1.EventServiceCreateResponse.archived_at:type_name -> google.protobuf.Timestamp
+	52, // 44: buzz.v1.EventServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	52, // 45: buzz.v1.EventServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 46: buzz.v1.EventServiceUpdateRequest.starts_at:type_name -> google.protobuf.Timestamp
+	2,  // 47: buzz.v1.EventServiceUpdateRequest.scope:type_name -> buzz.v1.EventScope
+	52, // 48: buzz.v1.EventServiceUpdateResponse.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 49: buzz.v1.EventServiceUpdateResponse.archived_at:type_name -> google.protobuf.Timestamp
+	52, // 50: buzz.v1.EventServiceUpdateResponse.created_at:type_name -> google.protobuf.Timestamp
+	52, // 51: buzz.v1.EventServiceUpdateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	53, // 52: buzz.v1.EventServiceUpdateResponse.invites:type_name -> buzz.v1.Notice
+	2,  // 53: buzz.v1.EventServiceSetArchivedRequest.scope:type_name -> buzz.v1.EventScope
+	52, // 54: buzz.v1.EventServiceSetArchivedResponse.archived_at:type_name -> google.protobuf.Timestamp
+	53, // 55: buzz.v1.EventServiceSetArchivedResponse.invites:type_name -> buzz.v1.Notice
+	52, // 56: buzz.v1.EventServiceHomeResponse.Stats.member_since:type_name -> google.protobuf.Timestamp
+	51, // 57: buzz.v1.EventServiceHomeResponse.Stats.semester:type_name -> buzz.v1.EventServiceHomeResponse.Stats.Semester
+	11, // 58: buzz.v1.EventService.ListAll:input_type -> buzz.v1.EventServiceListAllRequest
+	13, // 59: buzz.v1.EventService.GetById:input_type -> buzz.v1.EventServiceGetByIdRequest
+	15, // 60: buzz.v1.EventService.ExportAttendance:input_type -> buzz.v1.EventServiceExportAttendanceRequest
+	17, // 61: buzz.v1.EventService.MyEvents:input_type -> buzz.v1.EventServiceMyEventsRequest
+	19, // 62: buzz.v1.EventService.MyStats:input_type -> buzz.v1.EventServiceMyStatsRequest
+	21, // 63: buzz.v1.EventService.MyRsvps:input_type -> buzz.v1.EventServiceMyRsvpsRequest
+	23, // 64: buzz.v1.EventService.RsvpState:input_type -> buzz.v1.EventServiceRsvpStateRequest
+	25, // 65: buzz.v1.EventService.Upcoming:input_type -> buzz.v1.EventServiceUpcomingRequest
+	27, // 66: buzz.v1.EventService.Peek:input_type -> buzz.v1.EventServicePeekRequest
+	30, // 67: buzz.v1.EventService.Home:input_type -> buzz.v1.EventServiceHomeRequest
+	33, // 68: buzz.v1.EventService.Create:input_type -> buzz.v1.EventServiceCreateRequest
+	35, // 69: buzz.v1.EventService.Update:input_type -> buzz.v1.EventServiceUpdateRequest
+	37, // 70: buzz.v1.EventService.SetCheckInEnabled:input_type -> buzz.v1.EventServiceSetCheckInEnabledRequest
+	39, // 71: buzz.v1.EventService.SetArchived:input_type -> buzz.v1.EventServiceSetArchivedRequest
+	41, // 72: buzz.v1.EventService.RegenerateCode:input_type -> buzz.v1.EventServiceRegenerateCodeRequest
+	43, // 73: buzz.v1.EventService.PresentCode:input_type -> buzz.v1.EventServicePresentCodeRequest
+	45, // 74: buzz.v1.EventService.ManualCheckIn:input_type -> buzz.v1.EventServiceManualCheckInRequest
+	47, // 75: buzz.v1.EventService.RemoveCheckIn:input_type -> buzz.v1.EventServiceRemoveCheckInRequest
+	12, // 76: buzz.v1.EventService.ListAll:output_type -> buzz.v1.EventServiceListAllResponse
+	14, // 77: buzz.v1.EventService.GetById:output_type -> buzz.v1.EventServiceGetByIdResponse
+	16, // 78: buzz.v1.EventService.ExportAttendance:output_type -> buzz.v1.EventServiceExportAttendanceResponse
+	18, // 79: buzz.v1.EventService.MyEvents:output_type -> buzz.v1.EventServiceMyEventsResponse
+	20, // 80: buzz.v1.EventService.MyStats:output_type -> buzz.v1.EventServiceMyStatsResponse
+	22, // 81: buzz.v1.EventService.MyRsvps:output_type -> buzz.v1.EventServiceMyRsvpsResponse
+	24, // 82: buzz.v1.EventService.RsvpState:output_type -> buzz.v1.EventServiceRsvpStateResponse
+	26, // 83: buzz.v1.EventService.Upcoming:output_type -> buzz.v1.EventServiceUpcomingResponse
+	28, // 84: buzz.v1.EventService.Peek:output_type -> buzz.v1.EventServicePeekResponse
+	31, // 85: buzz.v1.EventService.Home:output_type -> buzz.v1.EventServiceHomeResponse
+	34, // 86: buzz.v1.EventService.Create:output_type -> buzz.v1.EventServiceCreateResponse
+	36, // 87: buzz.v1.EventService.Update:output_type -> buzz.v1.EventServiceUpdateResponse
+	38, // 88: buzz.v1.EventService.SetCheckInEnabled:output_type -> buzz.v1.EventServiceSetCheckInEnabledResponse
+	40, // 89: buzz.v1.EventService.SetArchived:output_type -> buzz.v1.EventServiceSetArchivedResponse
+	42, // 90: buzz.v1.EventService.RegenerateCode:output_type -> buzz.v1.EventServiceRegenerateCodeResponse
+	44, // 91: buzz.v1.EventService.PresentCode:output_type -> buzz.v1.EventServicePresentCodeResponse
+	46, // 92: buzz.v1.EventService.ManualCheckIn:output_type -> buzz.v1.EventServiceManualCheckInResponse
+	48, // 93: buzz.v1.EventService.RemoveCheckIn:output_type -> buzz.v1.EventServiceRemoveCheckInResponse
+	76, // [76:94] is the sub-list for method output_type
+	58, // [58:76] is the sub-list for method input_type
+	58, // [58:58] is the sub-list for extension type_name
+	58, // [58:58] is the sub-list for extension extendee
+	0,  // [0:58] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_event_proto_init() }
@@ -2677,6 +4162,7 @@ func file_buzz_v1_event_proto_init() {
 	if File_buzz_v1_event_proto != nil {
 		return
 	}
+	file_buzz_v1_notice_proto_init()
 	file_buzz_v1_options_proto_init()
 	file_buzz_v1_event_proto_msgTypes[1].OneofWrappers = []any{}
 	file_buzz_v1_event_proto_msgTypes[2].OneofWrappers = []any{}
@@ -2688,13 +4174,21 @@ func file_buzz_v1_event_proto_init() {
 	file_buzz_v1_event_proto_msgTypes[8].OneofWrappers = []any{}
 	file_buzz_v1_event_proto_msgTypes[10].OneofWrappers = []any{}
 	file_buzz_v1_event_proto_msgTypes[26].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[29].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[30].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[31].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[32].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[33].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[34].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[36].OneofWrappers = []any{}
+	file_buzz_v1_event_proto_msgTypes[43].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_event_proto_rawDesc), len(file_buzz_v1_event_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   32,
+			NumEnums:      3,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
