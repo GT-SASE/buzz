@@ -11,14 +11,25 @@ import {
 } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { TRPCError } from "@trpc/server";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
 
+import { committeeIdsSchema } from "../../packages/api/src/committee-cycle";
 import {
   fromLegacy,
   toLegacy,
+  toLegacyResponse,
   toTRPCError,
 } from "../../packages/api/src/backend/legacy";
 import { WhoamiResponseSchema } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
+import {
+  CommitteeId,
+  CommitteeServiceListResponseSchema,
+  CommitteeServiceOpenCycleRequestSchema,
+  CommitteeServiceSetStatusRequestSchema,
+  CommitteeServiceSetStatusResponseSchema,
+  CommitteeStatus,
+} from "../../packages/contract/src/gen/buzz/v1/committee_pb";
+import { NoticeChannel } from "../../packages/contract/src/gen/buzz/v1/notice_pb";
 import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
 
 /**
@@ -376,5 +387,110 @@ describe("toTRPCError", () => {
     );
     expect(error.code).toBe("BAD_REQUEST");
     expect(error.cause).not.toBeInstanceOf(ZodError);
+  });
+});
+
+describe("the committee messages", () => {
+  const at = new Date("2026-09-10T04:00:00.000Z");
+
+  it("answers a list with the array the procedure returned", () => {
+    const row = {
+      id: "app-1",
+      status: CommitteeStatus.SUBMITTED,
+      submittedAt: timestampFromDate(at),
+      email: "ada@example.com",
+    };
+    const legacy = toLegacyResponse(
+      CommitteeServiceListResponseSchema,
+      create(CommitteeServiceListResponseSchema, { rows: [row] }),
+    ) as Record<string, unknown>[];
+    expect(Array.isArray(legacy)).toBe(true);
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]).toMatchObject({
+      id: "app-1",
+      status: "submitted",
+      submittedAt: at,
+      updatedAt: null,
+      officerNotes: null,
+      name: null,
+      email: "ada@example.com",
+    });
+    expect(
+      toLegacyResponse(
+        CommitteeServiceListResponseSchema,
+        create(CommitteeServiceListResponseSchema),
+      ),
+    ).toEqual([]);
+  });
+
+  it("writes the lowercase literals the procedures return", () => {
+    const legacy = toLegacy(
+      CommitteeServiceSetStatusResponseSchema,
+      create(CommitteeServiceSetStatusResponseSchema, {
+        status: CommitteeStatus.ACCEPTED,
+        notice: { failed: 1, channel: NoticeChannel.OFF },
+      }),
+    );
+    expect(legacy).toMatchObject({
+      status: "accepted",
+      notice: { sent: 0, failed: 1, skipped: 0, channel: "off" },
+    });
+  });
+
+  it("reads a lowercase literal into its enum, and refuses a name it does not have", () => {
+    expect(
+      fromLegacy(CommitteeServiceSetStatusRequestSchema, {
+        id: "app-1",
+        status: "accepted",
+      }),
+    ).toEqual({ id: "app-1", status: CommitteeStatus.ACCEPTED });
+    expect(() =>
+      fromLegacy(CommitteeServiceSetStatusRequestSchema, {
+        id: "app-1",
+        status: "nonesuch",
+      }),
+    ).toThrow();
+  });
+
+  it("reads an array of committees into a list that is sent, even when it is empty", () => {
+    const init = (committees?: string[]) =>
+      fromLegacy(CommitteeServiceOpenCycleRequestSchema, {
+        closesAt: at,
+        committees,
+      }) as { committees?: { ids: CommitteeId[] } };
+    expect(init(["website", "events"]).committees).toEqual({
+      ids: [CommitteeId.WEBSITE, CommitteeId.EVENTS],
+    });
+    // Left out is every committee; sent and empty is a refusal.
+    expect(init([]).committees).toEqual({ ids: [] });
+    expect(init(undefined).committees).toBeUndefined();
+  });
+});
+
+describe("a refused committee list", () => {
+  it("is reported at the path committeeIdsSchema reports it at", () => {
+    // What zod says of `committees: []`, and what Go sends for it: a violation
+    // at the field `committees` (TestOpenCycleCommittees in the Go service checks
+    // that it is not at `committees.ids`).
+    const zodIssue = z
+      .object({ committees: committeeIdsSchema.optional() })
+      .safeParse({ committees: [] }).error!.issues[0]!;
+    const invalid = new ConnectError("validation error", Code.InvalidArgument);
+    (invalid.details as unknown[]).push({
+      type: "buf.validate.Violations",
+      value: new Uint8Array(),
+      debug: {
+        violations: [
+          {
+            field: { elements: [{ fieldName: "committees" }] },
+            message: "Open at least one committee.",
+          },
+        ],
+      },
+    });
+
+    const issue = (toTRPCError(invalid).cause as ZodError).issues[0]!;
+    expect(issue.path).toEqual(zodIssue.path);
+    expect(issue.message).toBe(zodIssue.message);
   });
 });
