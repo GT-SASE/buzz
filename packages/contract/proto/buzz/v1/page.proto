@@ -1,0 +1,247 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// PageService is the page builder: officers write the pages the public site
+// serves at /{slug}. buzz_page is only what is live; every save goes to
+// buzz_page_version, and one open draft per page is edited in place. The
+// slug, title, description and body limits are checked in the handler, in
+// UTF-16 units and with JavaScript's trim, as the zod schema was.
+service PageService {
+  // List is every page but the site banner, newest edit first. A page with an
+  // open draft shows the draft's title and the later of the two edit times.
+  rpc List(PageServiceListRequest) returns (PageServiceListResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ById is the page as it is live, and the draft the editor works on (the
+  // live text when there is none).
+  rpc ById(PageServiceByIdRequest) returns (PageServiceByIdResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Versions is a page's history, newest first.
+  rpc Versions(PageServiceVersionsRequest) returns (PageServiceVersionsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Create starts a page as a draft: it is not on the public site until
+  // Publish.
+  rpc Create(PageServiceCreateRequest) returns (PageServiceCreateResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SaveDraft saves the text without publishing. It edits the open draft in
+  // place, or opens the next version when there is none. Not audited: nothing
+  // public changes until Publish.
+  rpc SaveDraft(PageServiceSaveDraftRequest) returns (PageServiceSaveDraftResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Publish makes the draft the live page. A page that was live at another
+  // address leaves a redirect from the old one, and a redirect from the new
+  // address is dropped. The reply names every address whose cache must drop.
+  rpc Publish(PageServicePublishRequest) returns (PageServicePublishResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Unpublish takes the page off the public site. Its text and history stay.
+  rpc Unpublish(PageServiceUnpublishRequest) returns (PageServiceUnpublishResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Restore copies an old version's text into a new draft version. It does not
+  // touch the live page. An unpublished draft already open stays in the
+  // history as replaced.
+  rpc Restore(PageServiceRestoreRequest) returns (PageServiceRestoreResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Delete removes the page with its versions and redirects.
+  rpc Delete(PageServiceDeleteRequest) returns (PageServiceDeleteResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // UploadImage stores an image the web app has already re-encoded as WebP.
+  // The web app does the image work; the limits on what is stored are here.
+  rpc UploadImage(PageServiceUploadImageRequest) returns (PageServiceUploadImageResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+// PageSummary is one row of the page list.
+message PageSummary {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  bool published = 4;
+  bool has_draft = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// PageDraft is the text the editor shows.
+message PageDraft {
+  int32 number = 1;
+  string slug = 2;
+  string title = 3;
+  string description = 4;
+  string body = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+enum PageVersionState {
+  PAGE_VERSION_STATE_UNSPECIFIED = 0;
+  // The newest published version of a page that is up.
+  PAGE_VERSION_STATE_LIVE = 1;
+  // Published once, and since replaced by a later publish.
+  PAGE_VERSION_STATE_PUBLISHED = 2;
+  // An unpublished draft that a restore set aside.
+  PAGE_VERSION_STATE_REPLACED = 3;
+  PAGE_VERSION_STATE_DRAFT = 4;
+}
+
+// PageVersion is one saved state of a page.
+message PageVersion {
+  int32 number = 1;
+  string slug = 2;
+  string title = 3;
+  // The version this one was copied from, when it came from a restore.
+  optional int32 restored_from = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  google.protobuf.Timestamp published_at = 7;
+  google.protobuf.Timestamp superseded_at = 8;
+  // Who saved it last. Unset when that member is gone.
+  optional string author_name = 9;
+  optional string author_email = 10;
+  PageVersionState state = 11;
+}
+
+message PageServiceListRequest {}
+
+message PageServiceListResponse {
+  repeated PageSummary pages = 1;
+}
+
+message PageServiceByIdRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message PageServiceByIdResponse {
+  string id = 1;
+  bool published = 2;
+  // The address it is live at (or was, when it is a draft again).
+  string live_slug = 3;
+  string live_title = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  bool has_draft = 7;
+  // The highest version number; 0 before the migration.
+  int32 latest_version = 8;
+  PageDraft draft = 9;
+}
+
+message PageServiceVersionsRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message PageServiceVersionsResponse {
+  repeated PageVersion versions = 1;
+}
+
+message PageServiceCreateRequest {
+  string slug = 1;
+  string title = 2;
+  string description = 3;
+  string body = 4;
+}
+
+// PageServiceCreateResponse is the page row as it was stored.
+message PageServiceCreateResponse {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  string description = 4;
+  string body = 5;
+  bool published = 6;
+  optional string created_by_id = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message PageServiceSaveDraftRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  string slug = 2;
+  string title = 3;
+  string description = 4;
+  string body = 5;
+}
+
+message PageServiceSaveDraftResponse {
+  // The version the text went into.
+  int32 number = 1;
+}
+
+message PageServicePublishRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message PageServicePublishResponse {
+  string slug = 1;
+  int32 version = 2;
+  // Every address the cache must drop: the old slug, the new one (the same
+  // twice when it did not move), then each address that redirects to the page.
+  repeated string revalidate = 3;
+}
+
+message PageServiceUnpublishRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message PageServiceUnpublishResponse {
+  string slug = 1;
+  repeated string revalidate = 2;
+}
+
+message PageServiceRestoreRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // The version to copy.
+  int32 number = 2 [(buf.validate.field).int32.gte = 1];
+}
+
+message PageServiceRestoreResponse {
+  // The new draft version.
+  int32 number = 1;
+}
+
+message PageServiceDeleteRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message PageServiceDeleteResponse {
+  string id = 1;
+  string slug = 2;
+  // The addresses that redirected to the page.
+  repeated string old = 3;
+  // The slug, then the old addresses.
+  repeated string revalidate = 4;
+}
+
+message PageServiceUploadImageRequest {
+  // What the browser called the file. It is kept, cut to 120 characters, in
+  // the audit row.
+  string file_name = 1;
+  // The WebP bytes, 1 MiB at most.
+  bytes data = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
+
+message PageServiceUploadImageResponse {
+  // Where the image is served: /page-image/{id}.
+  string id = 1;
+}
