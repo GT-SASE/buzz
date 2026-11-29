@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume and mentorship services, the first routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has three routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume, page, announcement, headshot and mentorship services, the first routers ported), and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -48,7 +48,10 @@ A router becomes a package `internal/rpc/<service>` that implements the generate
 | Service | Package | Ports |
 | --- | --- | --- |
 | `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
+| `PageService` | `internal/rpc/page` | `routers/page.ts`, `page-slug.ts`, and what the page-image route writes |
 | `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
+| `AnnouncementService` | `internal/rpc/announcement` | `routers/announcement.ts` |
+| `HeadshotService` | `internal/rpc/headshot` | `routers/headshot.ts`, `board.ts`, and what `/api/portal/headshot` stores |
 | `MentorshipService` | `internal/rpc/mentorship` | `routers/mentorship.ts`: the member's calls (`mine`, `expressInterest`, `withdraw`, `groups`, `myGroup`, `joinGroup`, `leaveGroup`). The officer's calls join this service |
 
 What a port keeps and what it reuses:
@@ -59,6 +62,10 @@ What a port keeps and what it reuses:
 - **Missing tables.** `db.IsUndefinedTable` is `isUndefinedTable`: where the TypeScript answers a default while a migration has not run, so does the Go.
 - **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are `slice(0, n)` and `trim()`, for values that are stored.
 - **Stored bytes.** `buzz_resume."fileBytes"` is base64 text, as `Buffer.toString("base64")` writes it, so either backend reads what the other wrote. Next parses the multipart form and builds the download headers (`resumeDownloadHeaders`); the file's rules are in Go. A resume is sent over Connect JSON, where its bytes grow by a third, so the web checks the size before it calls: 2 MB is about 2.8 MB on the wire, under the 5 MB read limit, but a 4 MB file is not.
+- **The page builder.** `buzz_page` is what is live and `buzz_page_version` is every save: one open draft per page is edited in place, a publish stamps it, a restore opens a version from an old one, and a slug change at publish leaves a `buzz_page_redirect` row that names the page, so chains are one hop. Every `UPDATE` of `buzz_page` sets `updatedAt` itself, where Drizzle's `` did. The zod limits of a page's text are checked in the handler, not by protovalidate, because they are written in JavaScript's terms: the title and description are trimmed first (`jstext.Trim`) and every length counts UTF-16 units (an emoji is 2). So a bad slug, title or body is `invalid_argument` with a sentence, where TypeScript answered a `ZodError`, and the page editor shows `error.message` either way. The reserved slugs are a copy of `RESERVED_PAGE_SLUGS` that `TestReservedSlugsMatchTypeScript` and `TestReservedSlugsTrackTheAppRouter` hold to the TypeScript list and to the route folders of `sites/web`.
+- **Page images.** `PageService.UploadImage` is the write half of `POST /api/admin/page-image`: Next still decodes, scales and re-encodes with sharp, then sends the WebP bytes. The route took its upload token before sharp, so Next calls `ReserveImageUpload` first, which only counts the officer's hit under the route's key (`page-image:<id>`, 12 a minute) and answers `resource_exhausted` when it is over. `UploadImage` takes no token, so an upload costs one: it checks the size, the dimensions and the WebP header against what the table's CHECKs allow, computes the etag from the bytes and writes the row and the `page.upload_image` audit row in one transaction. The route must keep `sameOriginRejection` before any Go call, because both calls are the officer's own and a cross-site request could otherwise spend their tokens or store their upload. The route does not call either yet: it moves with the flip, and drops its own `takeToken` then so the key is not counted twice.
+- **Board photos.** `HeadshotService.Upload` and `RemoveMine` are the write halves of `POST` and `DELETE /api/portal/headshot`: Next still decodes, scales and re-encodes with sharp, drops the board's cache, and sends the WebP bytes. The route took its upload token before sharp, so Next calls `ReserveUpload` first, which checks the seat and then counts the member's hit under the route's key (`headshot-upload:<id>`, 6 a minute), answering `resource_exhausted` when it is over. `Upload` checks the seat again and the WebP header and size, but takes no token, so an upload costs one. The route must keep `sameOriginRejection` before any Go call, because these calls are the member's own and a cross-site request could otherwise spend their tokens or replace their photo. The route does not call them yet: it moves with the flip, and drops its own `takeToken` then so the key is not counted twice. The board's seats (`board.ts`) are the latest published election's winners, and `/board/photo/[id]` stays in Next, reading SQL.
+- **Banner links.** `AnnouncementService.Set` checks the link as `announcementHrefProblem` does: a site path or an `https` URL, and not `//host` or `/\host`, which a browser reads as a link to another site. Both backends refuse both, and `Set` writes its refusals with `rpc.Invalid`, so the facade makes the same `ZodError` of them as of zod's.
 
 Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test names its cases as the TypeScript test does and carries a `// ports:` line.
 
@@ -146,6 +153,7 @@ Drizzle owns the DDL until the goose cut-over, so the Go side reads a derived co
 | `internal/ratelimit` | `buzz_rate_limit`, same keys, windows and sweep as `packages/api/src/rate-limit.ts`. The test runs the TypeScript limiter in a second process against the same database |
 | `internal/terms` | `terms.ts` and `periods.ts`, in Atlanta time with `time/tzdata` embedded |
 | `internal/aggregates` | `asInt` and `asDate` for what pgx returns from `sum`, `count`, `min` and `max`. The expressions stay in SQL |
+| `internal/db/bot`, `db/queries/bot` | the Discord bot's database layer, see below |
 
 After a Drizzle migration, regenerate the dumps. With a disposable Postgres 17 in `DATABASE_URL`, from the repo root:
 
@@ -160,6 +168,37 @@ CI runs the same steps on a fresh database and fails on a diff. It also fails wh
 **Why `QueryExecModeCacheDescribe`.** pgx's default mode makes named prepared statements, and Neon's pooler is PgBouncer in transaction mode, which can hand the next transaction a different server connection. This mode caches only each statement's types and sends the query itself unnamed, in one round trip once cached. It does not depend on A9 below, which stays unproven.
 
 **Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle. Drizzle keeps its `$defaultFn` and prefers it, so TypeScript inserts are unchanged. That also keeps them off PGX's engine, which cannot yet run a multi-row `INSERT ... VALUES (DEFAULT), (DEFAULT)` on `gen_random_uuid()`. `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself, and so does every `INSERT` into a table whose `updatedAt` has no default (`buzz_mentorship_enrollment`, `buzz_kin_group`): Drizzle also runs `$onUpdate` when it inserts, so a TypeScript row never has a null `updatedAt` there.
+
+## The Discord bot library
+
+`internal/bot` is the request path of the Discord bot, ported from `sites/discord-bot/src`. It is library and tests only: nothing mounts it, so no request reaches it, and the TypeScript bot keeps answering Discord. The TypeScript tests are the spec. Each Go test file opens with a `// ports:` line naming the file it ports, and its cases keep the TypeScript titles.
+
+| Package | Ports | What it holds |
+| --- | --- | --- |
+| `internal/bot/lib` | `src/lib` | Settings read lazily from the environment, with a `ConfigError` that never holds a value. Dates in a guild's time zone, with `time/tzdata` embedded. `COMMAND_POLICY` and `Authorize`, deny by default. `IsSnowflake`, `Field`, the bounded body read, and `ParsePermissions`, which gives a `*big.Int` because the bits pass 2^53 and the text allows more than 64 |
+| `internal/bot/discord` | `verify.ts`, `interactions.ts`, `outbound.ts`, `channel-permissions.ts` | The Ed25519 check on the raw body (header shape, 5 minute skew, 64 KB limit), the strict parsers over decoded JSON, the wire constants from discord-api-types, and the builders of every body the bot sends, with the exact `allowed_mentions` and flags |
+| `internal/bot/discord/safetext` | `safe-text.ts` | The render boundary: `SafeText` and `PlainText` that only this package builds, escaping, truncation and chunking of untrusted text, mentions and timestamps |
+| `internal/bot/discord/client` | `client.ts` | The one REST client. Every send passes the managed channel check first, and a thread is judged by the parent Discord reports |
+| `internal/bot/testsupport` | `test/support` | Fixtures shared by the bot's tests: placeholder IDs, a signer standing in for Discord, the hostile text list |
+
+**One way out.** golangci-lint's `forbidigo` refuses `http.Client`, `http.Get`, `http.NewRequest` and the client methods `Do`, `Post` and `Head` anywhere under `internal/bot` except `internal/bot/discord/client` and test files. It replaces the TypeScript rule that bans `fetch` outside `client.ts`. The patterns are source text, so they read `http.`; `pkg: ^net/http$` keeps a header's `Get` out of it.
+
+**Bodies.** `Body[K]` takes its kind from a type parameter, but `SerializeDirectResponse` and `IsEphemeralInitialResponse` read the JSON, never the kind, so a body converted to another kind is still judged by what it would post.
+
+**Text.** Go strings are UTF-8 and the TypeScript bot's are UTF-16. Lengths are counted in UTF-16 units (`TextLength`), and an invalid byte stands in for a lone surrogate and is removed with them. The standard library has no grapheme segmentation, no Emoji, Extended_Pictographic or Default_Ignorable property and no normalization, so `safetext` carries its own. `unicode_tables.go` is generated by `go generate ./internal/bot/discord/safetext` from the Unicode Character Database for the Go toolchain's `unicode.Version` (17.0.0, the same as Bun's ICU), and a test fails when a Go upgrade moves that version. Normalization is `golang.org/x/text/unicode/norm`, already in `go.sum` through protovalidate and now a direct dependency. `testdata/golden.json` holds what the real TypeScript returns for a corpus of hostile and awkward text, written by `bun testdata/gen-golden.ts` in that folder, and `TestGolden` requires byte-identical output.
+
+**Known differences from the TypeScript.** `encoding/json` turns a lone surrogate escape into U+FFFD, which stays visible, where the TypeScript drops it; Discord does not send them. Numbers that must be whole (types, positions, flags) are refused when they are not, where JavaScript keeps 1.5. `cron-auth.ts` and its 11 cases in `env.test.ts` move with the cron endpoint.
+
+## The bot's database layer
+
+`internal/db/bot` ports `sites/discord-bot/src/db`: every statement the bot sends to the `discord_bot` schema, as the `bot_app` role. Nothing else may name that schema. depguard keeps other packages from importing it (only `internal/bot` and `cmd` may, and it may not import `internal/db/buzz`), and `TestOnlyThisPackageNamesTheBotSchema` fails on any other Go file that writes `discord_bot`.
+
+- `bot.Open(ctx, url)` builds the pool from `DISCORD_BOT_DATABASE_URL`, through `db.Connect`, so it has the same limits and exec mode as buzz's. `Store` wraps it with a deadline: 8 s, or `InteractionDeadline` (2.2 s) for a handler Discord is waiting on.
+- Every write goes through `transact` (`write` for a single statement, such as an interaction claim) and every read through the pool. `transact` runs the write in one transaction at the default isolation, read committed, which the task quotas need. It sets `SET LOCAL statement_timeout`, `idle_in_transaction_session_timeout` and `transaction_timeout` (Postgres 17) to the deadline, so the server cancels a slow statement, ends a transaction the caller left idle and bounds the whole of it, and its locks go. A COMMIT already sent gets up to two seconds more; a caller told `Unavailable` may still have had that one reply lost. `transaction_timeout` needs Postgres 17, which `docs/SETUP.md` already requires of the bot's database. The lock order is in the package comment.
+- Failures are `*bot.Error`: a category and a SQLSTATE, never the driver's message. `errors.As` reads them.
+- The database has no triggers, so `updateRecorded` does what they did around an update of the seven tracked tables: it locks the rows in key order, keeps each old row in `row_versions`, moves `updated_at` only when something else changed, and refuses what the triggers refused (a deleted row brought back, a closed event reopened, a change under a closed or deleted event, an unknown time zone). Its table, column and where text come from the caller's code; only values are bound.
+- `testdb.NewBot(t)` clones a database built from `db/schema/bot.sql` by `migration_owner` and returns the superuser's pool and one logged in as `bot_app`. It makes the roles as the bot's migration does (the three `ALTER ROLE ... SET` defaults included) and gives `bot_app` `BOT_APP_PASSWORD`, or a fixed one for a throwaway server. Roles are cluster-wide.
+- The tests port `test/db` (access-layer, db-rules, history-and-rules, error-codes, schema-isolation, config-writes) and `test/db-concurrency`. Each case names its TypeScript source in a `// ports:` comment. What waits for the code it exercises (tasks, events, steps, reminders: P27 to P29) is listed in the PR. `.github/workflows/discord-bot-db.yml` runs the package on Postgres 17 as `bot_app`, after the TypeScript concurrency suite.
 
 ## Assumptions to prove
 

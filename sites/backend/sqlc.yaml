@@ -11,3 +11,45 @@ sql:
         overrides:
           - db_type: pg_catalog.timestamptz
             go_type: time.Time
+  - engine: postgresql
+    schema: db/schema/bot.sql
+    queries: db/queries/bot
+    gen:
+      go:
+        package: bot
+        out: internal/db/bot
+        sql_package: pgx/v5
+        overrides:
+          - db_type: pg_catalog.timestamptz
+            go_type: time.Time
+          - db_type: pg_catalog.timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: uuid
+            go_type: string
+          # Discord IDs: the domain discord_bot.discord_id over text.
+          - db_type: discord_bot.discord_id
+            go_type: string
+          - db_type: discord_bot.discord_id
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: discord_id
+            go_type: string
+          - db_type: discord_id
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+        rename:
+          discord_bot_guild_config: GuildConfig
+          discord_bot_config_audit: ConfigAudit
+          discord_bot_setup_draft: SetupDraft
+          discord_bot_job_run: JobRun
+          discord_bot_managed_channel: ManagedChannel
+          discord_bot_job_run_status: JobRunStatus
+          discord_bot_managed_channel_status: ManagedChannelStatus
