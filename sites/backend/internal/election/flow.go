@@ -266,25 +266,20 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 func (f *Flow) recipients(ctx context.Context, e buzz.ElectionLockRow, now time.Time) ([]Recipient, error) {
 	if e.RollFrozenAt.Valid {
 		rows, err := f.q.ElectionRollRecipients(ctx, e.ID)
-		if err != nil {
-			return nil, err
-		}
-		out := make([]Recipient, len(rows))
-		for i, r := range rows {
-			out[i] = Recipient{ID: r.ID, Email: r.Email}
-		}
-		return out, nil
+		return recipientsOf(rows), err
 	}
 	window := terms.SchoolYearWindow(now)
 	rows, err := f.q.ElectionRuleRecipients(ctx, buzz.ElectionRuleRecipientsParams{FromAt: window.From, ToAt: window.To, MinCheckIns: e.MinCheckIns})
-	if err != nil {
-		return nil, err
-	}
+	return recipientsOf(rows), err
+}
+
+// recipientsOf is the id and email of each row of a recipients query.
+func recipientsOf[R ~struct{ ID, Email string }](rows []R) []Recipient {
 	out := make([]Recipient, len(rows))
 	for i, r := range rows {
-		out[i] = Recipient{ID: r.ID, Email: r.Email}
+		out[i] = Recipient(r)
 	}
-	return out, nil
+	return out
 }
 
 // shuffleBallots rewrites an election's ballots in random order under new

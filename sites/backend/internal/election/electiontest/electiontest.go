@@ -39,7 +39,6 @@ type Spec struct {
 // Election is what was seeded: the ids, in the order of the spec.
 type Election struct {
 	ID         string
-	Title      string
 	Positions  []string
 	Candidates []string
 }
@@ -60,7 +59,7 @@ func Elect(t *testing.T, pool *pgxpool.Pool, s Spec) Election {
 	if s.Phase == "" {
 		s.Phase = "nominating"
 	}
-	e := Election{Title: s.Title}
+	var e Election
 	one := func(dest *string, query string, args ...any) {
 		t.Helper()
 		if err := pool.QueryRow(t.Context(), query, args...).Scan(dest); err != nil {
@@ -134,8 +133,7 @@ type Announcer struct {
 // NewAnnouncer reads the stored phases from pool.
 func NewAnnouncer(pool *pgxpool.Pool) *Announcer { return &Announcer{pool: pool} }
 
-// Phase records the announcement and answers a notice that counts its
-// recipients as sent.
+// Phase records the announcement and answers a notice that says it posted.
 func (a *Announcer) Phase(ctx context.Context, title string, phase election.Phase, recipients func(context.Context) ([]election.Recipient, error)) election.Notice {
 	call := Announcement{Title: title, Phase: phase}
 	_ = a.pool.QueryRow(ctx, `SELECT phase FROM buzz_election WHERE title = $1`, title).Scan(&call.Stored)
@@ -146,7 +144,7 @@ func (a *Announcer) Phase(ctx context.Context, title string, phase election.Phas
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.Calls = append(a.Calls, call)
-	return election.Notice{Sent: int32(len(to)), Channel: "posted"}
+	return election.Notice{Channel: "posted"}
 }
 
 // Count is how many announcements have been made.

@@ -230,13 +230,13 @@ func TestNoQueryJoinsVoterToBallot(t *testing.T) {
 		var statements []string
 		switch {
 		case strings.HasPrefix(slash, "../../../db/queries/") && strings.HasSuffix(slash, ".sql"):
-			text, err := os.ReadFile(path)
+			text, err := os.ReadFile(path) //nolint:gosec // G304: a file of this module, found by the walk.
 			if err != nil {
 				return err
 			}
 			statements = strings.Split(string(text), ";")
 		case strings.HasSuffix(slash, ".go") && !strings.HasSuffix(slash, "_test.go") && !strings.HasPrefix(slash, "../../../internal/db/buzz/"):
-			text, err := os.ReadFile(path)
+			text, err := os.ReadFile(path) //nolint:gosec // G304: a file of this module, found by the walk.
 			if err != nil {
 				return err
 			}

@@ -1,6 +1,7 @@
 import type { SQL } from "bun";
 
 import { CASES as announcementHeadshot } from "./announcement-headshot";
+import { CASES as election } from "./election";
 import type { Case, TsCall, Who } from "./harness";
 import { CASES as mentorship } from "./mentorship";
 
@@ -400,5 +401,6 @@ export const CASES: Case[] = [
   // move behind the facade.
   ...pageCases(),
   ...announcementHeadshot,
+  ...election,
   ...mentorship,
 ];
