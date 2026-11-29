@@ -48,12 +48,16 @@ message ResumeInfo {
 message ResumeServiceMineRequest {}
 
 message ResumeServiceMineResponse {
+  option (buzz.v1.legacy_result) = "resume";
+
   ResumeInfo resume = 1;
 }
 
 message ResumeServiceRemoveRequest {}
 
 message ResumeServiceRemoveResponse {
+  option (buzz.v1.legacy_result) = "resume";
+
   ResumeInfo resume = 1;
 }
 

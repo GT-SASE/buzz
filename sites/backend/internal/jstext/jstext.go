@@ -3,20 +3,33 @@
 // results are stored: `slice(0, n)` and `trim()`.
 package jstext
 
-import (
-	"strings"
-	"unicode/utf16"
-)
+import "strings"
 
 // Prefix is s.slice(0, n): the first n UTF-16 code units. A cut inside a
 // surrogate pair leaves a lone surrogate, which Node writes as U+FFFD, and so
 // does this.
 func Prefix(s string, n int) string {
-	u := utf16.Encode([]rune(s))
-	if len(u) <= n {
+	// A string's UTF-16 length never exceeds its UTF-8 length, so a short one
+	// needs no walk, and a long one is cut without being copied.
+	if len(s) <= n {
 		return s
 	}
-	return string(utf16.Decode(u[:n]))
+	units := 0
+	for i, r := range s {
+		width := 1
+		if r >= 0x10000 {
+			width = 2
+		}
+		if units+width > n {
+			if units < n {
+				// Only the first half of a pair fits.
+				return s[:i] + "�"
+			}
+			return s[:i]
+		}
+		units += width
+	}
+	return s
 }
 
 // Trim is s.trim(): it drops ECMAScript white space and line terminators. That

@@ -7,14 +7,14 @@
  *   the same thing and any difference lands in `buzz_parity_diff`.
  *
  * Entries are a procedure path (`event.getById`), a router (`event.*`) or `*`.
- * Both lists are empty until a router's Go service lands and its parity cases
- * pass; nothing is served or shadowed before that.
+ * A router's queries join `SHADOW` when its Go service and parity cases land,
+ * and a mutation stays off until its flip; `GO` is empty until a flip.
  *
  * `BUZZ_FORCE_TS` is the rollback: the same kind of list, comma separated,
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
 export const GO: readonly string[] = [];
-export const SHADOW: readonly string[] = [];
+export const SHADOW: readonly string[] = ["notification.mine", "resume.mine"];
 
 /**
  * Queries that write something, so a second implementation answering them
