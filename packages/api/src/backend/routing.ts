@@ -15,11 +15,29 @@
  */
 export const GO: readonly string[] = [];
 export const SHADOW: readonly string[] = [
+  "committee.byId",
+  "committee.cycles",
+  "committee.list",
+  "committee.mine",
   "notification.mine",
   "page.byId",
   "page.list",
   "page.versions",
   "resume.mine",
+  "announcement.get",
+  "headshot.mine",
+  "headshot.seats",
+  "mentorship.mine",
+  "mentorship.groups",
+  "mentorship.myGroup",
+  "event.getById",
+  "event.home",
+  "event.listAll",
+  "event.myEvents",
+  "event.myRsvps",
+  "event.myStats",
+  "event.rsvpState",
+  "event.upcoming",
 ];
 
 /**
