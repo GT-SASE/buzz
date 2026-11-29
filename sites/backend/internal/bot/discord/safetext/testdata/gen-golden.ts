@@ -20,9 +20,7 @@ import {
 } from "../../../../../../discord-bot/src/discord/safe-text.ts";
 
 type Outcome =
-  | { out: unknown }
-  | { outSha: string; outLen: number }
-  | { err: string };
+  { out: unknown } | { outSha: string; outLen: number } | { err: string };
 
 // A long result is stored as the SHA-256 of its UTF-8 bytes and its length in UTF-16
 // units, to keep the file small. golden_test.go hashes what Go returns.
@@ -296,7 +294,16 @@ range(0xe0000, 0xe007f, 9);
 POINTS.push(0xe0001, 0xe0020, 0xe0041, 0xe007f, 0xe0100, 0xe01ef);
 POINTS.push(0xe000, 0xf8ff, 0xf0000, 0x10fffd, 0x100000);
 POINTS.push(0x378, 0x379, 0x5ff, 0xfffe, 0xffff, 0x1fffe, 0x10ffff, 0xe01f0);
-POINTS.push(0x20c1, 0x11db0, 0x16ea0, 0x10940, 0x1e6c0, 0x323b0, 0xa7ce, 0x1c89);
+POINTS.push(
+  0x20c1,
+  0x11db0,
+  0x16ea0,
+  0x10940,
+  0x1e6c0,
+  0x323b0,
+  0xa7ce,
+  0x1c89,
+);
 POINTS.push(0x10d40, 0x16d40, 0x16d67, 0x16d68, 0x11bc0, 0x1bca0, 0x1d173);
 POINTS.push(0xd800, 0xdbff, 0xdc00, 0xdfff);
 
@@ -445,18 +452,39 @@ const inviteCases = [
 }));
 
 const stampCases = [
-  ...[0, 1, 999, 1000, 1001, -1, -999, -1000, -1001, 1_700_000_000_000, 1_793_745_000_999, 253_402_300_799_999, -62_135_596_800_000]
-    .flatMap((ms) => ["t", "T", "d", "D", "f", "F", "R", "x", "", "x>"].map((style) => ({ ms, style }))),
+  ...[
+    0, 1, 999, 1000, 1001, -1, -999, -1000, -1001, 1_700_000_000_000,
+    1_793_745_000_999, 253_402_300_799_999, -62_135_596_800_000,
+  ].flatMap((ms) =>
+    ["t", "T", "d", "D", "f", "F", "R", "x", "", "x>"].map((style) => ({
+      ms,
+      style,
+    })),
+  ),
 ].map(({ ms, style }) => ({
   ms,
   style,
   ...attempt(() =>
-    safeTextValue(discordTimestamp(ms, style as Parameters<typeof discordTimestamp>[1])),
+    safeTextValue(
+      discordTimestamp(ms, style as Parameters<typeof discordTimestamp>[1]),
+    ),
   ),
 }));
 
-const mentionCases = [ID, "everyone", "", `${ID}><@&1`, "0123456789012345678", "123", "1".repeat(16), "1".repeat(17), "1".repeat(20), "1".repeat(21), "\u0663".repeat(17)]
-  .flatMap((id) => [
+const mentionCases = [
+  ID,
+  "everyone",
+  "",
+  `${ID}><@&1`,
+  "0123456789012345678",
+  "123",
+  "1".repeat(16),
+  "1".repeat(17),
+  "1".repeat(20),
+  "1".repeat(21),
+  "\u0663".repeat(17),
+].flatMap((id) =>
+  [
     { kind: "user", make: userMention },
     { kind: "role", make: roleMention },
     { kind: "channel", make: channelMention },
@@ -464,7 +492,8 @@ const mentionCases = [ID, "everyone", "", `${ID}><@&1`, "0123456789012345678", "
     kind,
     id,
     ...attempt(() => safeTextValue(make(id))),
-  })));
+  })),
+);
 
 // --- chunking ---
 
@@ -520,16 +549,55 @@ const scenarios: Scenario[] = [];
 
 // Fixed scenarios, among them the ones outbound.test.ts uses.
 scenarios.push(
-  { lines: [line([user("xxxxx"), mention(ID), mention(ID)], [ID])], maxLength: 30 },
+  {
+    lines: [line([user("xxxxx"), mention(ID), mention(ID)], [ID])],
+    maxLength: 30,
+  },
   { lines: [line([user("a".repeat(12)), lit(" # title")])], maxLength: 12 },
-  { lines: [line([user("x".repeat(5)), stamp(1_793_745_000_000), stamp(1_793_745_000_000)])], maxLength: 24 },
+  {
+    lines: [
+      line([
+        user("x".repeat(5)),
+        stamp(1_793_745_000_000),
+        stamp(1_793_745_000_000),
+      ]),
+    ],
+    maxLength: 24,
+  },
   { lines: [line([mention(ID)], [])] },
   { lines: [line([lit("nobody")], [ID])] },
-  { lines: [line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS)] },
-  { lines: [line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS)], maxMentions: 1 },
-  { lines: [line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS)], maxMentions: 2, maxLength: 40 },
-  { lines: [line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], [ID, THIRD])], maxMentions: 1, maxLength: 50 },
-  { lines: [line([user("x"), mention(ID), lit(" "), mention(ID)], [ID])], maxLength: 25 },
+  {
+    lines: [
+      line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS),
+    ],
+  },
+  {
+    lines: [
+      line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS),
+    ],
+    maxMentions: 1,
+  },
+  {
+    lines: [
+      line([user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])], IDS),
+    ],
+    maxMentions: 2,
+    maxLength: 40,
+  },
+  {
+    lines: [
+      line(
+        [user("Due"), ...IDS.flatMap((id) => [lit(" "), mention(id)])],
+        [ID, THIRD],
+      ),
+    ],
+    maxMentions: 1,
+    maxLength: 50,
+  },
+  {
+    lines: [line([user("x"), mention(ID), lit(" "), mention(ID)], [ID])],
+    maxLength: 25,
+  },
   { lines: [line([user(FAMILY)])], maxLength: 5 },
   { lines: [line([user(FAMILY)])], maxLength: 8 },
   { lines: [line([user(FAMILY.repeat(4))])], maxLength: 20 },
@@ -537,42 +605,192 @@ scenarios.push(
   { lines: [line([user("aaaaaaaa bbb ccccccccc dd")])], maxLength: 12 },
   { lines: [line([user("aaaaaaaa"), lit(" "), user("bbb")])], maxLength: 9 },
   { lines: [line([lit("word ".repeat(30))])], maxLength: 40 },
-  { lines: [line([lit("1. first item that is long enough to be split into pieces")])], maxLength: 20 },
+  {
+    lines: [
+      line([lit("1. first item that is long enough to be split into pieces")]),
+    ],
+    maxLength: 20,
+  },
   { lines: [line([lit("aaaa bbbb 1. cccc dddd 2. eeee")])], maxLength: 10 },
-  { lines: [line([lit("aaaa bbbb # cccc dddd ## eeee ### ffff #### gggg")])], maxLength: 11 },
-  { lines: [line([lit("aaaa bbbb - cccc dddd + eeee * ffff > gggg >> hhhh >>> iiii -# jjjj")])], maxLength: 11 },
-  { lines: [line([lit("aaaa bbbb -#x cccc -x dddd #x eeee 1.x ffff 12 gggg")])], maxLength: 11 },
-  { lines: [line([lit("see https://example.com/a/very/long/path/that/never/ends?x=1 for details and more")])], maxLength: 30 },
-  { lines: [line([lit("see https://example.com/a/very/long/path/that/never/ends?x=1 for details")])], maxLength: 20 },
-  { lines: [line([lit("https://a.b "), lit("https://c.d/"), user("tail text here")])], maxLength: 16 },
-  { lines: [line([user("a@b"), lit(" \\@ \\\\ \\"), user("c#d")])], maxLength: 8 },
+  {
+    lines: [line([lit("aaaa bbbb # cccc dddd ## eeee ### ffff #### gggg")])],
+    maxLength: 11,
+  },
+  {
+    lines: [
+      line([
+        lit(
+          "aaaa bbbb - cccc dddd + eeee * ffff > gggg >> hhhh >>> iiii -# jjjj",
+        ),
+      ]),
+    ],
+    maxLength: 11,
+  },
+  {
+    lines: [line([lit("aaaa bbbb -#x cccc -x dddd #x eeee 1.x ffff 12 gggg")])],
+    maxLength: 11,
+  },
+  {
+    lines: [
+      line([
+        lit(
+          "see https://example.com/a/very/long/path/that/never/ends?x=1 for details and more",
+        ),
+      ]),
+    ],
+    maxLength: 30,
+  },
+  {
+    lines: [
+      line([
+        lit(
+          "see https://example.com/a/very/long/path/that/never/ends?x=1 for details",
+        ),
+      ]),
+    ],
+    maxLength: 20,
+  },
+  {
+    lines: [
+      line([lit("https://a.b "), lit("https://c.d/"), user("tail text here")]),
+    ],
+    maxLength: 16,
+  },
+  {
+    lines: [line([user("a@b"), lit(" \\@ \\\\ \\"), user("c#d")])],
+    maxLength: 8,
+  },
   { lines: [line([lit("x\\")])], maxLength: 8 },
   { lines: [line([lit("\\\\\\\\\\\\\\\\\\\\")])], maxLength: 5 },
-  { lines: [line([lit("a <@123456789012345678> b <#123456789012345678> c <@&123456789012345678> d")], ["123456789012345678"])], maxLength: 30 },
-  { lines: [line([lit("<@123456789012345678> <@123456789012345678>")], ["123456789012345678"])], maxLength: 20 },
-  { lines: [line([lit("<t:-5:R> <t:12:t> <t:1:x> <t:> <t:-:R>")])], maxLength: 10 },
+  {
+    lines: [
+      line(
+        [
+          lit(
+            "a <@123456789012345678> b <#123456789012345678> c <@&123456789012345678> d",
+          ),
+        ],
+        ["123456789012345678"],
+      ),
+    ],
+    maxLength: 30,
+  },
+  {
+    lines: [
+      line(
+        [lit("<@123456789012345678> <@123456789012345678>")],
+        ["123456789012345678"],
+      ),
+    ],
+    maxLength: 20,
+  },
+  {
+    lines: [line([lit("<t:-5:R> <t:12:t> <t:1:x> <t:> <t:-:R>")])],
+    maxLength: 10,
+  },
   { lines: [line([lit("<@12a> <@> <@12 > <@12>")], ["12"])], maxLength: 8 },
   { lines: [line([user("x".repeat(40))])], maxLength: 12 },
-  { lines: [line([user("x".repeat(30))]), line([user("y".repeat(30))]), line([user("z".repeat(30))])], maxLength: 64 },
-  { lines: [line([lit("")]), line([lit("a")]), line([lit("")]), line([lit("b")])], maxLength: 10 },
-  { lines: [line([lit("  a  ")]), line([lit("\n\nb\n")]), line([lit("\u00A0c\u00A0")])], maxLength: 10 },
-  { lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])], maxLength: 3 },
-  { lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])], maxLength: 2 },
-  { lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])], maxLength: 1 },
+  {
+    lines: [
+      line([user("x".repeat(30))]),
+      line([user("y".repeat(30))]),
+      line([user("z".repeat(30))]),
+    ],
+    maxLength: 64,
+  },
+  {
+    lines: [
+      line([lit("")]),
+      line([lit("a")]),
+      line([lit("")]),
+      line([lit("b")]),
+    ],
+    maxLength: 10,
+  },
+  {
+    lines: [
+      line([lit("  a  ")]),
+      line([lit("\n\nb\n")]),
+      line([lit("\u00A0c\u00A0")]),
+    ],
+    maxLength: 10,
+  },
+  {
+    lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])],
+    maxLength: 3,
+  },
+  {
+    lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])],
+    maxLength: 2,
+  },
+  {
+    lines: [line([lit("a")]), line([lit("b")]), line([lit("c")])],
+    maxLength: 1,
+  },
   { lines: [line([lit("aa bb cc")])], maxLength: 1 },
   { lines: [line([lit("aa")])], maxLength: 1 },
   { lines: [line([lit("a")])], maxLength: 1 },
   { lines: [line([lit("abc def ghi")])], maxLength: 4 },
-  { lines: [line([mention(ID)], [ID]), line([mention(OTHER)], [OTHER]), line([mention(THIRD)], [THIRD])], maxMentions: 2 },
-  { lines: [line([mention(ID)], [ID]), line([mention(OTHER)], [OTHER]), line([mention(THIRD)], [THIRD])], maxMentions: 1, maxLength: 100 },
-  { lines: [line([mention(ID), mention(OTHER)], [ID, OTHER]), line([mention(OTHER), mention(ID)], [ID, OTHER])], maxMentions: 2 },
-  { lines: [line([mention(OTHER), mention(ID)], [ID, OTHER]), line([mention(ID), mention(THIRD)], [ID, THIRD])], maxMentions: 3 },
-  { lines: [line([mention(ID), lit(" "), mention(OTHER), lit(" "), mention(THIRD)], [ID, OTHER, THIRD])], maxMentions: 2, maxLength: 60 },
-  { lines: [line([user("\u00E9\u0301".repeat(30)), lit(" "), user("\uD55C".repeat(10))])], maxLength: 16 },
+  {
+    lines: [
+      line([mention(ID)], [ID]),
+      line([mention(OTHER)], [OTHER]),
+      line([mention(THIRD)], [THIRD]),
+    ],
+    maxMentions: 2,
+  },
+  {
+    lines: [
+      line([mention(ID)], [ID]),
+      line([mention(OTHER)], [OTHER]),
+      line([mention(THIRD)], [THIRD]),
+    ],
+    maxMentions: 1,
+    maxLength: 100,
+  },
+  {
+    lines: [
+      line([mention(ID), mention(OTHER)], [ID, OTHER]),
+      line([mention(OTHER), mention(ID)], [ID, OTHER]),
+    ],
+    maxMentions: 2,
+  },
+  {
+    lines: [
+      line([mention(OTHER), mention(ID)], [ID, OTHER]),
+      line([mention(ID), mention(THIRD)], [ID, THIRD]),
+    ],
+    maxMentions: 3,
+  },
+  {
+    lines: [
+      line(
+        [mention(ID), lit(" "), mention(OTHER), lit(" "), mention(THIRD)],
+        [ID, OTHER, THIRD],
+      ),
+    ],
+    maxMentions: 2,
+    maxLength: 60,
+  },
+  {
+    lines: [
+      line([
+        user("\u00E9\u0301".repeat(30)),
+        lit(" "),
+        user("\uD55C".repeat(10)),
+      ]),
+    ],
+    maxLength: 16,
+  },
   { lines: [line([user("\u{1F600}".repeat(30))])], maxLength: 21 },
   { lines: [line([user("\u{1F1FA}\u{1F1F8}".repeat(10))])], maxLength: 9 },
   // Chunk parts travel as plain JSON strings, which cannot hold a lone surrogate.
-  { lines: WELL_FORMED.slice(0, 12).map((text) => line([user(text.slice(0, 40))])), maxLength: 30 },
+  {
+    lines: WELL_FORMED.slice(0, 12).map((text) =>
+      line([user(text.slice(0, 40))]),
+    ),
+    maxLength: 30,
+  },
   { lines: [] },
   { lines: [line([lit("hi")])] },
   { lines: [line([lit("x", 2000)])] },
@@ -583,11 +801,54 @@ scenarios.push(
 
 // Random scenarios.
 const LITS = [
-  " ", " ", " ", "  ", "\n", "# ", "- ", "> ", "1. ", "-# ", "+ ", "* ", "word", "a", "bc", "def",
-  "https://x.y/z", "https://example.com/very/long/link/path", "\\", "\\\\", "\\@", ".", "…", "\u00A0",
-  "<@123456789012345678>", "<t:1:R>", "<#9>", "**", "~", "#", ">",
+  " ",
+  " ",
+  " ",
+  "  ",
+  "\n",
+  "# ",
+  "- ",
+  "> ",
+  "1. ",
+  "-# ",
+  "+ ",
+  "* ",
+  "word",
+  "a",
+  "bc",
+  "def",
+  "https://x.y/z",
+  "https://example.com/very/long/link/path",
+  "\\",
+  "\\\\",
+  "\\@",
+  ".",
+  "…",
+  "\u00A0",
+  "<@123456789012345678>",
+  "<t:1:R>",
+  "<#9>",
+  "**",
+  "~",
+  "#",
+  ">",
 ];
-const USERS = ["a", "bb ccc", "Hello world", "x".repeat(12), "\u00E9\u0301", "\uD55C\uAD6D\uC5B4", "\u{1F600}\u{1F468}\u200D\u{1F469}", "@here", "a.b 1.5", "[x](y)", FAMILY, "\u0915\u094D\u0937 \u0924\u094D\u0930", "a".repeat(3), "foo-bar baz"];
+const USERS = [
+  "a",
+  "bb ccc",
+  "Hello world",
+  "x".repeat(12),
+  "\u00E9\u0301",
+  "\uD55C\uAD6D\uC5B4",
+  "\u{1F600}\u{1F468}\u200D\u{1F469}",
+  "@here",
+  "a.b 1.5",
+  "[x](y)",
+  FAMILY,
+  "\u0915\u094D\u0937 \u0924\u094D\u0930",
+  "a".repeat(3),
+  "foo-bar baz",
+];
 
 function randomPart(): Part {
   const roll = random();
@@ -617,8 +878,12 @@ for (let i = 0; i < 24; i++) {
 let skipped = 0;
 const chunkCases = scenarios.flatMap((scenario) => {
   const limits = {
-    ...(scenario.maxLength === undefined ? {} : { maxLength: scenario.maxLength }),
-    ...(scenario.maxMentions === undefined ? {} : { maxMentions: scenario.maxMentions }),
+    ...(scenario.maxLength === undefined
+      ? {}
+      : { maxLength: scenario.maxLength }),
+    ...(scenario.maxMentions === undefined
+      ? {}
+      : { maxMentions: scenario.maxMentions }),
   };
   let lines;
   try {
