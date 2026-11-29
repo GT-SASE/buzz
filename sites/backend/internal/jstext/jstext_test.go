@@ -80,3 +80,11 @@ func TestPrefixOfAHugeString(t *testing.T) {
 		t.Errorf("%v allocations for one cut, want at most 1", allocs)
 	}
 }
+
+func TestLenCountsUTF16Units(t *testing.T) {
+	for s, want := range map[string]int{"": 0, "abc": 3, "é": 1, "履": 1, "🚀": 2, "a🚀b": 4} {
+		if got := Len(s); got != want {
+			t.Errorf("Len(%q) = %d, want %d", s, got, want)
+		}
+	}
+}
