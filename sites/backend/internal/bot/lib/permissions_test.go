@@ -1,12 +1,12 @@
 // ports: sites/discord-bot/src/lib/permissions.test.ts
 //
+// The "column left out gives undefined" row of "object-scoped actions" is the zero Live
+// of a resource, which refuses: "refuses a row whose loader did not say it is live".
+//
 // Not ported:
 //   - "has an entry for every registered command and subcommand" reads the
 //     command registry of src/handlers, which is not in this package. The check
 //     belongs where the Go registry lives, and can use IsAction.
-//   - The "column left out gives undefined" row of "object-scoped actions" is
-//     the zero Live of a resource: only a loader that read deleted_at as NULL
-//     sets it.
 //   - The @ts-expect-error type checks of "requires the row by type". Their
 //     runtime assertions are ported.
 

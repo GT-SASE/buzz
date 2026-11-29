@@ -495,12 +495,12 @@ func (r reply) json() any {
 type remaining func() time.Duration
 
 type discordClient struct {
-	check          ManagedChannelCheck
-	httpClient     *http.Client
-	sleep          func(ctx context.Context, d time.Duration) error
-	now            func() time.Time
-	callbackBudget time.Duration
-	operationBudge time.Duration
+	check           ManagedChannelCheck
+	httpClient      *http.Client
+	sleep           func(ctx context.Context, d time.Duration) error
+	now             func() time.Time
+	callbackBudget  time.Duration
+	operationBudget time.Duration
 	// botToken is behind a function, which fmt prints as an address under every
 	// verb, such as in a private field of another struct.
 	botToken func() string
@@ -543,15 +543,15 @@ func New(options Options) (Client, error) {
 		return nil, errors.New("client: a managed channel check is required")
 	}
 	c := &discordClient{
-		check:          options.Check,
-		httpClient:     options.HTTPClient,
-		sleep:          options.Sleep,
-		now:            options.Now,
-		callbackBudget: options.CallbackBudget,
-		operationBudge: options.OperationBudget,
-		botToken:       func() string { return botToken },
-		appID:          appID,
-		unavailable:    make(map[string]Failure),
+		check:           options.Check,
+		httpClient:      options.HTTPClient,
+		sleep:           options.Sleep,
+		now:             options.Now,
+		callbackBudget:  options.CallbackBudget,
+		operationBudget: options.OperationBudget,
+		botToken:        func() string { return botToken },
+		appID:           appID,
+		unavailable:     make(map[string]Failure),
 	}
 	if c.httpClient == nil {
 		c.httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -567,8 +567,8 @@ func New(options Options) (Client, error) {
 	if c.callbackBudget == 0 {
 		c.callbackBudget = defaultCallbackBudget
 	}
-	if c.operationBudge == 0 {
-		c.operationBudge = defaultOperationBudget
+	if c.operationBudget == 0 {
+		c.operationBudget = defaultOperationBudget
 	}
 	return c, nil
 }
@@ -869,7 +869,7 @@ func readGuild[T any](ctx context.Context, c *discordClient, ids []string, path 
 			return zero, failKind(OpReadGuild, FailureInvalidTarget)
 		}
 	}
-	answer, err := c.request(ctx, OpReadGuild, route{method: http.MethodGet, path: path, botAuth: true}, nil, c.startBudget(c.operationBudge))
+	answer, err := c.request(ctx, OpReadGuild, route{method: http.MethodGet, path: path, botAuth: true}, nil, c.startBudget(c.operationBudget))
 	if err != nil {
 		return zero, err
 	}
@@ -926,7 +926,7 @@ func (c *discordClient) GetChannel(ctx context.Context, guildID, channelID strin
 	if !lib.IsSnowflake(guildID) || !lib.IsSnowflake(channelID) {
 		return Channel{}, failKind(OpReadChannel, FailureInvalidTarget)
 	}
-	channel, err := c.lookUpChannel(ctx, OpReadChannel, channelID, c.startBudget(c.operationBudge))
+	channel, err := c.lookUpChannel(ctx, OpReadChannel, channelID, c.startBudget(c.operationBudget))
 	if err != nil {
 		return Channel{}, err
 	}
@@ -934,7 +934,7 @@ func (c *discordClient) GetChannel(ctx context.Context, guildID, channelID strin
 }
 
 func (c *discordClient) SendMessage(ctx context.Context, target SendTarget, body discord.Body[discord.ChannelMessage]) (Resource, error) {
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	guildID, channelID := target.ids()
 	if err := c.assertManaged(ctx, OpSendMessage, guildID, channelID, left); err != nil {
 		return Resource{}, err
@@ -950,7 +950,7 @@ func (c *discordClient) EditMessage(ctx context.Context, target SendTarget, mess
 	if !lib.IsSnowflake(messageID) {
 		return Resource{}, failKind(OpEditMessage, FailureInvalidTarget)
 	}
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	guildID, channelID := target.ids()
 	if err := c.assertManaged(ctx, OpEditMessage, guildID, channelID, left); err != nil {
 		return Resource{}, err
@@ -963,7 +963,7 @@ func (c *discordClient) EditMessage(ctx context.Context, target SendTarget, mess
 }
 
 func (c *discordClient) ReopenThread(ctx context.Context, target ThreadTarget) error {
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	if err := c.assertManaged(ctx, OpReopenThread, target.GuildID, target.ThreadID, left); err != nil {
 		return err
 	}
@@ -976,7 +976,7 @@ func (c *discordClient) CreateThread(ctx context.Context, parent ChannelTarget, 
 	if !lib.IsSnowflake(parent.GuildID) || !lib.IsSnowflake(parent.ChannelID) {
 		return ForumPost{}, failKind(OpCreateThread, FailureInvalidTarget)
 	}
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	// A forum must be managed itself: there is no parent to fall back on.
 	managed, err := c.isManaged(ctx, OpCreateThread, parent.GuildID, parent.ChannelID, left)
 	if err != nil {
@@ -1029,7 +1029,7 @@ func (c *discordClient) EditInteractionReply(ctx context.Context, interaction di
 	if err != nil {
 		return Resource{}, err
 	}
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	if err := c.assertInteractionManaged(ctx, OpEditInteractionReply, interaction, left); err != nil {
 		return Resource{}, err
 	}
@@ -1041,7 +1041,7 @@ func (c *discordClient) SendFollowUp(ctx context.Context, interaction discord.Ve
 	if err != nil {
 		return Resource{}, err
 	}
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	if err := c.assertInteractionManaged(ctx, OpSendFollowUp, interaction, left); err != nil {
 		return Resource{}, err
 	}
@@ -1069,7 +1069,7 @@ func (c *discordClient) EditEphemeralReply(ctx context.Context, interaction disc
 	if err != nil {
 		return Resource{}, err
 	}
-	left := c.startBudget(c.operationBudge)
+	left := c.startBudget(c.operationBudget)
 	original, err := c.readOriginal(ctx, OpEditInteractionReply, path, left)
 	if err != nil {
 		return Resource{}, err
@@ -1163,7 +1163,7 @@ func (c *discordClient) DescribeChannel(ctx context.Context, channelID string) (
 	if !lib.IsSnowflake(channelID) {
 		return ChannelSummary{}, failKind(OpReadChannel, FailureInvalidTarget)
 	}
-	channel, err := c.lookUpChannel(ctx, OpReadChannel, channelID, c.startBudget(c.operationBudge))
+	channel, err := c.lookUpChannel(ctx, OpReadChannel, channelID, c.startBudget(c.operationBudget))
 	if err != nil {
 		return ChannelSummary{}, err
 	}
