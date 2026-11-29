@@ -7,10 +7,12 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 
 import { createBackendClient } from "@buzz/contract";
+import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
+import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
@@ -27,6 +29,8 @@ export const SERVICES: Record<string, DescService> = {
   notification: NotificationService,
   page: PageService,
   resume: ResumeService,
+  announcement: AnnouncementService,
+  headshot: HeadshotService,
 };
 
 /** Where the service is and the secret that proves a call is ours. */

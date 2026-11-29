@@ -24,7 +24,14 @@ export const ANNOUNCEMENT_HREF_MAX = 500;
 export function announcementHrefProblem(href: string): string | null {
   if (href === "") return null;
   if (/\s/.test(href)) return "The link cannot contain spaces.";
-  if (href.startsWith("/") && !href.startsWith("//")) return null;
+  // `/\host` is out too: a browser reads the backslash as a second slash.
+  if (
+    href.startsWith("/") &&
+    !href.startsWith("//") &&
+    !href.startsWith("/\\")
+  ) {
+    return null;
+  }
   if (!href.startsWith("https://")) {
     return "Start the link with / for a page on this site or https:// for another site.";
   }
