@@ -684,16 +684,19 @@ func (c *discordClient) request(ctx context.Context, operation Operation, r rout
 		body, bodyIsJSON := parseJSON(answer.body)
 		wait := retryWait(answer.header, body)
 		scope := rateLimitScope(answer.header, body, bodyIsJSON)
+		limited := fail(operation, Failure{
+			Kind:         FailureRateLimited,
+			RetryAfterMs: wait.Milliseconds(),
+			Attempts:     attempt,
+			Scope:        scope,
+		})
 		if scope == "global" || attempt >= maxAttempts || wait >= left() {
-			return reply{}, fail(operation, Failure{
-				Kind:         FailureRateLimited,
-				RetryAfterMs: wait.Milliseconds(),
-				Attempts:     attempt,
-				Scope:        scope,
-			})
+			return reply{}, limited
 		}
-		if err := c.sleep(ctx, wait); err != nil {
-			return reply{}, failKind(operation, FailureNetwork)
+		// A 429 says Discord did not process the request, so a wait cut short leaves
+		// it limited and not landed, never a network failure.
+		if c.sleep(ctx, wait) != nil {
+			return reply{}, limited
 		}
 	}
 }

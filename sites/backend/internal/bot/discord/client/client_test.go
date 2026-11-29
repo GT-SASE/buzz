@@ -700,6 +700,34 @@ func TestRetries(t *testing.T) {
 		}
 	})
 
+	t.Run("reads a wait cut short after a 429 as limited and not landed", func(t *testing.T) {
+		fake := setup(t)
+		fake.respond = func(*http.Request) (*http.Response, error) {
+			return jsonResponse(429, object{}, "Retry-After", "1.5"), nil
+		}
+		c, err := client.New(client.Options{
+			Check:      managedForumOnly,
+			HTTPClient: &http.Client{Transport: fake},
+			Sleep:      func(context.Context, time.Duration) error { return context.Canceled },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = c.SendMessage(context.Background(), managedTarget, messageBody)
+
+		got := failureOf(t, err)
+		if got.Kind != client.FailureRateLimited || got.Attempts != 1 || got.RetryAfterMs != 1500 {
+			t.Errorf("failure = %+v", got)
+		}
+		if client.MayHaveLanded(got) {
+			t.Error("a request Discord limited was said to have landed")
+		}
+		if len(fake.writes()) != 1 {
+			t.Errorf("writes = %d, want 1", len(fake.writes()))
+		}
+	})
+
 	t.Run("treats a 429 with no JSON body as global", func(t *testing.T) {
 		fake := setup(t)
 		fake.respond = func(*http.Request) (*http.Response, error) {
