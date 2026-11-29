@@ -1,5 +1,6 @@
 import type { SQL } from "bun";
 
+import { CASES as announcementHeadshot } from "./announcement-headshot";
 import type { Case, TsCall, Who } from "./harness";
 
 /**
@@ -107,4 +108,5 @@ export const CASES: Case[] = [
   call("resume.remove", "deletes the member's resume", { seed: savedResume }),
   call("resume.remove", "a member with no resume is not found"),
   call("resume.remove", "no session cookie is refused", { as: "anonymous" }),
+  ...announcementHeadshot,
 ];

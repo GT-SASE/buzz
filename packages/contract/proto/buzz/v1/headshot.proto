@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+
+// HeadshotService is the board photo of the public board page. A member
+// uploads their own, and only while they hold a seat on the current board (the
+// seats of the latest published election). Officers can take one down. The
+// image is resized and re-encoded to WebP by the Next app before it gets here.
+service HeadshotService {
+  // Mine is the caller's seat and photo, as settings shows them.
+  rpc Mine(HeadshotServiceMineRequest) returns (HeadshotServiceMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Seats is everyone on the current board, for the officer's takedown list.
+  rpc Seats(HeadshotServiceSeatsRequest) returns (HeadshotServiceSeatsResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Remove takes a member's photo down. It is logged.
+  rpc Remove(HeadshotServiceRemoveRequest) returns (HeadshotServiceRemoveResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Upload stores or replaces the caller's own photo.
+  rpc Upload(HeadshotServiceUploadRequest) returns (HeadshotServiceUploadResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // RemoveMine deletes the caller's own photo, if they hold a seat.
+  rpc RemoveMine(HeadshotServiceRemoveMineRequest) returns (HeadshotServiceRemoveMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+message HeadshotServiceMineRequest {}
+
+message HeadshotServiceMineResponse {
+  // Every seat the caller holds. Empty when they hold none.
+  repeated string roles = 1;
+  // The public URL of the photo, versioned by its hash. Unset when the caller
+  // has none, or holds no seat.
+  optional string photo = 2;
+}
+
+message HeadshotServiceSeatsRequest {}
+
+message HeadshotServiceSeatsResponse {
+  // The procedure returned an array, so the facade answers with this list.
+  option (buzz.v1.legacy_result) = "seats";
+
+  message Seat {
+    string user_id = 1;
+    string name = 2;
+    string role = 3;
+    bool has_photo = 4;
+  }
+  repeated Seat seats = 1;
+}
+
+message HeadshotServiceRemoveRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message HeadshotServiceRemoveResponse {
+  string user_id = 1;
+}
+
+message HeadshotServiceUploadRequest {
+  // The stored image: a WebP of at most 200 KiB. The table checks the same
+  // size.
+  bytes photo = 1 [(buf.validate.field).bytes = {
+    min_len: 1
+    max_len: 204800
+  }];
+}
+
+message HeadshotServiceUploadResponse {
+  // The version in the photo's public URL: a hash of the bytes.
+  string version = 1;
+}
+
+message HeadshotServiceRemoveMineRequest {}
+
+message HeadshotServiceRemoveMineResponse {}

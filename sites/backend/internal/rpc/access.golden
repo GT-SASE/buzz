@@ -1,4 +1,11 @@
+buzz.v1.AnnouncementService/Get OFFICER
+buzz.v1.AnnouncementService/Set OFFICER
 buzz.v1.AuthService/Whoami MEMBER
+buzz.v1.HeadshotService/Mine MEMBER
+buzz.v1.HeadshotService/Remove OFFICER
+buzz.v1.HeadshotService/RemoveMine MEMBER
+buzz.v1.HeadshotService/Seats OFFICER
+buzz.v1.HeadshotService/Upload MEMBER
 buzz.v1.NotificationService/Mine MEMBER
 buzz.v1.NotificationService/Save MEMBER
 buzz.v1.ResumeService/Download MEMBER
