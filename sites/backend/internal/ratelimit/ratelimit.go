@@ -90,6 +90,7 @@ var (
 	NotificationPrefs = Options{Limit: 20, Interval: time.Minute}
 	HeadshotUpload    = Options{Limit: 6, Interval: time.Minute}
 	PageImageUpload   = Options{Limit: 12, Interval: time.Minute}
+	ElectionAction    = Options{Limit: 20, Interval: time.Minute}
 	ExportAttendance  = Options{Limit: 5, Interval: time.Minute}
 	CheckIn           = Options{Limit: 10, Interval: time.Minute}
 )

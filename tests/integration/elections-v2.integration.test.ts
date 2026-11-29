@@ -389,9 +389,18 @@ describe.skipIf(!process.env.DATABASE_URL)("elections v2", () => {
   });
 
   describe("a vote racing the phase flip", () => {
-    async function whileFlipping(
+    /**
+     * What an officer's transaction does while it holds the election row (FOR
+     * UPDATE) and has not committed, with `during` running meanwhile: `change`
+     * is the write it makes, committed once `during` has had time to start
+     * waiting on the lock.
+     */
+    async function whileHolding(
       electionId: string,
       during: () => Promise<unknown>,
+      change: (
+        tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+      ) => Promise<unknown>,
     ) {
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -403,10 +412,7 @@ describe.skipIf(!process.env.DATABASE_URL)("elections v2", () => {
           .from(elections)
           .where(eq(elections.id, electionId))
           .for("update");
-        await tx
-          .update(elections)
-          .set({ phase: "closed" })
-          .where(eq(elections.id, electionId));
+        await change(tx);
         locked();
         await held;
       });
@@ -417,6 +423,56 @@ describe.skipIf(!process.env.DATABASE_URL)("elections v2", () => {
       await flip;
       return outcome;
     }
+
+    const whileFlipping = (
+      electionId: string,
+      during: () => Promise<unknown>,
+    ) =>
+      whileHolding(electionId, during, (tx) =>
+        tx
+          .update(elections)
+          .set({ phase: "closed" })
+          .where(eq(elections.id, electionId)),
+      );
+
+    it(
+      "refuses a ballot for a candidate rejected while the request was on its way",
+      async () => {
+        const runner = await makeUser("rej-runner");
+        const voter = await makeUser("rej-voter");
+        await checkIn(runner);
+        await checkIn(voter);
+        const election = await makeElection("rejected", {
+          candidates: [runner],
+        });
+        await open(election.id);
+        const position = election.positions[0]!.id;
+
+        const outcome = await whileHolding(
+          election.id,
+          () =>
+            callerFor(voter).election.vote({
+              positionId: position,
+              candidateId: election.candidateIds[0]!,
+            }),
+          (tx) =>
+            tx
+              .update(electionCandidates)
+              .set({ status: "rejected" })
+              .where(eq(electionCandidates.id, election.candidateIds[0]!)),
+        );
+
+        expect(outcome).toBe("BAD_REQUEST");
+        expect(await ballotsFor(position)).toHaveLength(0);
+        expect(
+          await db
+            .select()
+            .from(electionVoters)
+            .where(eq(electionVoters.positionId, position)),
+        ).toHaveLength(0);
+      },
+      SLOW,
+    );
 
     it(
       "refuses, and records nothing, for a ballot that arrives as voting closes",
