@@ -25,7 +25,11 @@ schedule = "0 17 * * *"
 [services.frontend]
 root = "sites/web/"
 framework = "nextjs"
-installCommand = "cd ../.. && bun install --frozen-lockfile"
+# Vercel runs this install with its default Bun (1.3.x) before it reads
+# bunVersion, and that Bun cannot read bun.lock (lockfileVersion 3). So the
+# install runs the Bun that wrote the lockfile, the packageManager one; a test
+# keeps the two the same.
+installCommand = "cd ../.. && bun x bun@1.4.5 install --frozen-lockfile"
 buildCommand = "cd ../.. && bun run vercel-build"
 
 # The backend's private address, injected at runtime only.

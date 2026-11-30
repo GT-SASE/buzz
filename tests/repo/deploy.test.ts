@@ -52,13 +52,22 @@ describe("vercel deploy", () => {
 
   it("applies committed migrations before the Next build", () => {
     expect(frontend.buildCommand).toContain("bun run vercel-build");
-    expect(frontend.installCommand).toContain("bun install");
     expect(frontend.installCommand).toContain("frozen-lockfile");
     expect(vercel.bunVersion).toBe("1.4.x");
 
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+      packageManager: string;
       scripts: Record<string, string>;
     };
+
+    // Vercel installs with its default Bun (1.3.x) before it reads bunVersion,
+    // and that Bun fails on bun.lock ("Unknown lockfile version"). The install
+    // runs the Bun that wrote the lockfile, which is packageManager's.
+    const bun = pkg.packageManager.replace(/^bun@/, "");
+    expect(bun).toMatch(/^1\.4\.\d+$/);
+    expect(frontend.installCommand).toBe(
+      `cd ../.. && bun x bun@${bun} install --frozen-lockfile`,
+    );
     expect(pkg.scripts["vercel-build"]).toBe("bun scripts/vercel-build.mjs");
 
     const script = readFileSync("scripts/vercel-build.mjs", "utf8");
