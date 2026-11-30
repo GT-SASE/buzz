@@ -16,9 +16,9 @@ import (
 
 // electionsPath is the cron route of the election flips, the path of
 // sites/web/src/app/api/cron/elections/route.ts. Vercel Cron calls it at 09:00
-// UTC, from the schedule in sites/web/vercel.json, and the public rewrite that
-// sends it here comes with the project's move onto Services: until then the Next
-// route answers it and this one is reached by nobody.
+// UTC, from the schedule in the root vercel.toml. Its rewrites send the path to
+// the Next route, which answers it; a rewrite to this one comes with the switch of
+// the cron, and until then this one is reached by nobody.
 const electionsPath = "/api/cron/elections"
 
 // electionsRun is what the cron answers: how many elections moved and how many

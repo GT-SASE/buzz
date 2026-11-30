@@ -1,0 +1,52 @@
+"$schema" = "https://openapi.vercel.sh/vercel.json"
+
+# One Vercel project, "buzz", with Root Directory set to the repo root. It builds
+# two services, the Next app and the Go backend. docs/go-backend.md#p2-cutover has
+# the project settings, the checks after a deploy and the rollback.
+bunVersion = "1.4.x"
+regions = ["cle1"]
+
+[env]
+AUTH_REDIRECT_PROXY_URL = "https://buzzsase.vercel.app/api/auth"
+
+# Every cron path is a Next route: the rewrites below send it to the frontend.
+[[crons]]
+path = "/api/cron/elections"
+schedule = "0 9 * * *"
+
+[[crons]]
+path = "/api/cron/discord-reminders"
+schedule = "0 15 * * *"
+
+[[crons]]
+path = "/api/cron/discord-reminders"
+schedule = "0 17 * * *"
+
+[services.frontend]
+root = "sites/web/"
+framework = "nextjs"
+installCommand = "cd ../.. && bun install --frozen-lockfile"
+buildCommand = "cd ../.. && bun run vercel-build"
+
+# The backend's private address, injected at runtime only.
+[[services.frontend.bindings]]
+type = "service"
+service = "backend"
+format = "url"
+env = "PRIVATE_API_URL"
+
+# The Go preset finds go.mod here and cmd/server/main.go as the entrypoint.
+[services.backend]
+root = "sites/backend/"
+framework = "go"
+
+# The first match wins, and a request routed into a service is never retried on
+# another. Only /api/backend reaches the backend: /rpc and /internal are for the
+# private binding, so no source here may match them (tests/repo/deploy.test.ts).
+[[rewrites]]
+source = "/api/backend/(.*)"
+destination = { service = "backend" }
+
+[[rewrites]]
+source = "/(.*)"
+destination = { service = "frontend" }

@@ -26,4 +26,6 @@ jobs:
       - name: Check live pages
         # Hits the production domain from site.ts, not the per-deploy URL,
         # which can sit behind Vercel's login.
+        env:
+          SMOKE_COMMIT: ${{ github.event.deployment.sha }}
         run: bun scripts/smoke.mjs
