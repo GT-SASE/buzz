@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -176,8 +177,14 @@ func (d *eventDiscord) CreateThread(_ context.Context, parent client.ChannelTarg
 	}
 	made.post = d.decode(wire.Message)
 	made.ParentID, made.Name = parent.ChannelID, wire.Name
-	made.ThreadID, made.MessageID = testsupport.FakeID(), testsupport.FakeID()
+	// Discord gives the first message of a post the post's own ID, and the post is the
+	// bot's own: it can be described afterwards.
+	made.ThreadID = testsupport.FakeID()
+	made.MessageID = made.ThreadID
 	d.created = append(d.created, made)
+	d.channels[made.ThreadID] = client.ChannelSummary{
+		ID: made.ThreadID, Type: discord.ChannelPublicThread, GuildID: parent.GuildID, ParentID: parent.ChannelID, OwnerID: appID, Name: wire.Name,
+	}
 	return client.ForumPost{ID: made.ThreadID, FirstMessageID: made.MessageID}, nil
 }
 
@@ -273,6 +280,8 @@ func apiRefusal(op client.Operation, status, code int) error {
 type eventWorld struct {
 	*configWorld
 	ed *eventDiscord
+	// foreign is another guild, once a test has made one.
+	foreign string
 }
 
 func newEventWorld(t *testing.T) *eventWorld {
@@ -280,6 +289,7 @@ func newEventWorld(t *testing.T) *eventWorld {
 	w := newConfigWorld(t, configured(), defaultForums(), fakeData{})
 	ed := &eventDiscord{fakeDiscord: w.discord, channels: map[string]client.ChannelSummary{}, describeErr: map[string]error{},
 		editErrFor: map[string]error{}, archived: map[string]bool{}}
+	ed.channels[theForum] = client.ChannelSummary{ID: theForum, Type: discord.ChannelGuildForum, GuildID: guildID}
 	w.deps.Discord = func() (client.Client, error) { return ed, nil }
 	// The real overview drawing and hand-offs, not a recording of them.
 	w.deps.Posts = nil
@@ -295,11 +305,6 @@ func eventCommand(sub string, options []any, fields, resolved obj) obj {
 		data["resolved"] = resolved
 	}
 	return commandPayload("event", fields, data)
-}
-
-// eventArg is `/event <sub>` with one string option naming the event.
-func eventArg(sub, eventID string, fields obj) obj {
-	return eventCommand(sub, []any{strOpt("event", eventID)}, fields, nil)
 }
 
 // runEvent runs an interaction through the real router, to the end.
@@ -437,7 +442,58 @@ func (w *eventWorld) stepStatus(eventID, kind string) string {
 	return status
 }
 
-// summary is what Discord says a thread in the guild's forum is.
-func (w *eventWorld) summary(threadID, name string) client.ChannelSummary {
-	return client.ChannelSummary{ID: threadID, Type: 11, GuildID: guildID, ParentID: theForum, OwnerID: testsupport.FakeID(), Name: name}
+// addThread is a post in a forum that Discord would describe, started by someone else,
+// and returns its ID.
+func (w *eventWorld) addThread(parent, name string) string {
+	w.t.Helper()
+	id := testsupport.FakeID()
+	w.ed.channels[id] = client.ChannelSummary{ID: id, Type: discord.ChannelPublicThread, GuildID: guildID, ParentID: parent, OwnerID: testsupport.FakeID(), Name: name}
+	return id
+}
+
+// officerFields is an officer running the command.
+func officerFields() obj { return obj{"member": officerOf(memberID)} }
+
+// denyColumnUpdate makes every update that sets the column fail for bot_app, as Postgres
+// refuses it, and leaves it able to update all the others.
+func (w *eventWorld) denyColumnUpdate(table, column string) {
+	w.t.Helper()
+	rows, err := w.b.Admin.Query(w.t.Context(), `SELECT column_name FROM information_schema.columns
+		WHERE table_schema = 'discord_bot' AND table_name = $1 AND column_name <> $2 ORDER BY ordinal_position`, table, column)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	var others []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			w.t.Fatal(err)
+		}
+		others = append(others, name)
+	}
+	rows.Close()
+	w.exec(`REVOKE UPDATE ON discord_bot.` + table + ` FROM bot_app`)
+	w.exec(`GRANT UPDATE (` + strings.Join(others, ", ") + `) ON discord_bot.` + table + ` TO bot_app`)
+}
+
+// allowUpdates gives bot_app back its update of a whole table.
+func (w *eventWorld) allowUpdates(table string) {
+	w.t.Helper()
+	w.exec(`GRANT UPDATE ON discord_bot.` + table + ` TO bot_app`)
+}
+
+// forbidden is Discord saying the bot may not see the channel.
+func forbidden(op client.Operation) error {
+	return failure(op, client.Failure{Kind: client.FailureChannelUnavailable, Status: 403, Code: client.CodeMissingAccess, HasCode: true})
+}
+
+// foreignForum is a managed forum of another guild, with that guild set up.
+func (w *eventWorld) foreignForum() string {
+	w.t.Helper()
+	other, forum := testsupport.FakeID(), testsupport.FakeID()
+	w.exec(`INSERT INTO discord_bot.guild_config (guild_id, officer_role_id, admin_role_id) VALUES ($1, $2, $3)`,
+		other, testsupport.FakeID(), testsupport.FakeID())
+	w.exec(`INSERT INTO discord_bot.managed_channels (guild_id, channel_id, status) VALUES ($1, $2, 'active')`, other, forum)
+	w.foreign = other
+	return forum
 }
