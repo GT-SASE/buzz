@@ -176,6 +176,7 @@ func TestResumeUpload(t *testing.T) {
 
 	t.Run("refuses a bad file with the member's message, and still counts the attempt", func(t *testing.T) {
 		r := newRig(t)
+		rpctest.FreshMinute(t)
 		ada := r.as(t, "ada", "MEMBER")
 		for name, tc := range map[string]struct {
 			file, mime string
@@ -202,6 +203,7 @@ func TestResumeUpload(t *testing.T) {
 
 	t.Run("Upload and Remove share one limit of 8 a minute, per member", func(t *testing.T) {
 		r := newRig(t)
+		rpctest.FreshMinute(t)
 		ada, grace := r.as(t, "ada", "MEMBER"), r.as(t, "grace", "MEMBER")
 		if _, err := ada.Upload(t.Context(), upload("cv.pdf", "", pdfBytes(0))); err != nil {
 			t.Fatal(err)

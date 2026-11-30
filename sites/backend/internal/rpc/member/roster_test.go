@@ -534,6 +534,7 @@ func TestMemberExportRoster(t *testing.T) {
 
 	t.Run("takes a rate limit token under the TypeScript key and refuses the sixth in a minute", func(t *testing.T) {
 		r := newRig(t)
+		rpctest.FreshMinute(t)
 		for i := range 5 {
 			if _, err := r.officer().ExportRoster(t.Context(), connect.NewRequest(&buzzv1.MemberServiceExportRosterRequest{})); err != nil {
 				t.Fatalf("export %d: %v", i+1, err)
