@@ -3,6 +3,8 @@ package page
 import (
 	"fmt"
 	"regexp"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 )
 
 // announcementSlug is the row of buzz_page that holds the site banner. It is
@@ -46,9 +48,10 @@ var reservedSlugs = map[string]bool{
 }
 
 // slugProblem is the reason a slug is unusable, or "" when it is fine
-// (pageSlugProblem).
+// (pageSlugProblem). That function reads `slug.length` itself, not through a zod
+// limit, so the length is in UTF-16 units.
 func slugProblem(slug string) string {
-	switch n := utf16Len(slug); {
+	switch n := jstext.UTF16Len(slug); {
 	case n == 0:
 		return "Enter a URL."
 	case n > slugMax:
@@ -59,17 +62,4 @@ func slugProblem(slug string) string {
 		return fmt.Sprintf(`"%s" is already a page.`, slug)
 	}
 	return ""
-}
-
-// utf16Len is JavaScript's string length, which the limits of the zod schemas
-// were written in: an emoji counts twice.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
 }

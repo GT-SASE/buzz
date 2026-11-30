@@ -560,17 +560,6 @@ func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (SetUs
 	return i, err
 }
 
-const userEmail = `-- name: UserEmail :one
-SELECT email FROM buzz_user WHERE id = $1
-`
-
-func (q *Queries) UserEmail(ctx context.Context, id string) (string, error) {
-	row := q.db.QueryRow(ctx, userEmail, id)
-	var email string
-	err := row.Scan(&email)
-	return email, err
-}
-
 const userRole = `-- name: UserRole :one
 SELECT role, email FROM buzz_user WHERE id = $1
 `

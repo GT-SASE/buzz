@@ -948,8 +948,8 @@ export const EventServiceUpcomingResponseSchema: GenMessage<EventServiceUpcoming
  */
 export type EventServicePeekRequest = Message<"buzz.v1.EventServicePeekRequest"> & {
   /**
-   * What the QR or the screen showed. 4 to 32 characters, counted in UTF-16
-   * code units as zod does, so the handler checks it and not protovalidate.
+   * What the QR or the screen showed. 4 to 32 characters, counted in code
+   * points as zod does, so the handler checks it and not protovalidate.
    * Case, spaces and dashes do not matter.
    *
    * @generated from field: string code = 1;

@@ -86,6 +86,7 @@ func (l *Limiter) prune(ctx context.Context, now time.Time) error {
 // share with it. Each is per member and per minute.
 var (
 	MentorshipEnroll  = Options{Limit: 10, Interval: time.Minute}
+	MentorshipAward   = Options{Limit: 30, Interval: time.Minute}
 	ResumeUpload      = Options{Limit: 8, Interval: time.Minute}
 	NotificationPrefs = Options{Limit: 20, Interval: time.Minute}
 	ExportRoster      = Options{Limit: 5, Interval: time.Minute}
@@ -93,6 +94,7 @@ var (
 	LeaderboardPref   = Options{Limit: 20, Interval: time.Minute}
 	HeadshotUpload    = Options{Limit: 6, Interval: time.Minute}
 	PageImageUpload   = Options{Limit: 12, Interval: time.Minute}
+	ElectionAction    = Options{Limit: 20, Interval: time.Minute}
 	ExportAttendance  = Options{Limit: 5, Interval: time.Minute}
 	CheckIn           = Options{Limit: 10, Interval: time.Minute}
 )

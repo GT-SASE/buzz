@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// ElectionService is the chapter's officer elections as a member sees them:
+// who is running, nominating yourself, and voting. Voting is a secret ballot.
+// Who voted is kept in buzz_election_voter and what was chosen in
+// buzz_election_ballot, which carries no voter, no time and nothing the two
+// rows share, and no call here returns the choice of a ballot to anyone but
+// the member who just cast it. Phases change in one place, the flow in
+// internal/election, which every call that reads elections runs first.
+service ElectionService {
+  // Current is this school year's elections. It shows approved candidates
+  // only, the caller's own candidacies, whether the caller has voted on each
+  // position (never for whom), and vote counts only once an officer has
+  // published. A phase change that is due takes effect on this call.
+  rpc Current(ElectionServiceCurrentRequest) returns (ElectionServiceCurrentResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Nominate puts the caller forward for a position, while nominations are
+  // open.
+  rpc Nominate(ElectionServiceNominateRequest) returns (ElectionServiceNominateResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // WithdrawNomination takes the caller's own candidacy back, while
+  // nominations are open.
+  rpc WithdrawNomination(ElectionServiceWithdrawNominationRequest) returns (ElectionServiceWithdrawNominationResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Vote casts the caller's one ballot for a position. It is final, and it
+  // returns no tally.
+  rpc Vote(ElectionServiceVoteRequest) returns (ElectionServiceVoteResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+// ElectionPhase is lowercase on the tRPC procedures it replaces
+// ("nominating").
+enum ElectionPhase {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  ELECTION_PHASE_UNSPECIFIED = 0;
+  ELECTION_PHASE_NOMINATING = 1;
+  ELECTION_PHASE_VOTING = 2;
+  ELECTION_PHASE_CLOSED = 3;
+  ELECTION_PHASE_PUBLISHED = 4;
+}
+
+// CandidateStatus is lowercase on the tRPC procedures it replaces
+// ("pending").
+enum CandidateStatus {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  CANDIDATE_STATUS_UNSPECIFIED = 0;
+  CANDIDATE_STATUS_PENDING = 1;
+  CANDIDATE_STATUS_APPROVED = 2;
+  CANDIDATE_STATUS_REJECTED = 3;
+}
+
+message ElectionServiceCurrentRequest {}
+
+message ElectionServiceCurrentResponse {
+  // The school year, such as 2026-2027.
+  string year = 1;
+  // Counted check-ins this school year: what an election's rule is measured
+  // against.
+  int32 check_ins = 2;
+  // Newest first.
+  repeated Election elections = 3;
+
+  message Election {
+    string id = 1;
+    string title = 2;
+    ElectionPhase phase = 3;
+    google.protobuf.Timestamp opens_at = 4;
+    google.protobuf.Timestamp closes_at = 5;
+    int32 min_check_ins = 6;
+    // The voter list is frozen: voting has opened.
+    bool roll_frozen = 7;
+    // Once voting has opened the frozen list decides; before, the rule.
+    bool eligible = 8;
+    // In the order officers set.
+    repeated Position positions = 9;
+  }
+
+  message Position {
+    string id = 1;
+    string title = 2;
+    // Approved candidates, by name.
+    repeated Candidate candidates = 3;
+    // The caller's own candidacy, in any status. Unset when they are not
+    // running.
+    Mine mine = 4;
+    // The caller has voted on this position. Never which candidate.
+    bool voted = 5;
+  }
+
+  message Candidate {
+    string id = 1;
+    string name = 2;
+    string statement = 3;
+    // Unset until the election is published.
+    optional int32 votes = 4;
+  }
+
+  message Mine {
+    string id = 1;
+    CandidateStatus status = 2;
+    string statement = 3;
+  }
+}
+
+message ElectionServiceNominateRequest {
+  string position_id = 1 [(buf.validate.field).string.min_len = 1];
+  // One to 1000 characters once trimmed, checked in the handler as the zod
+  // schema did.
+  string statement = 2;
+}
+
+message ElectionServiceNominateResponse {
+  string id = 1;
+  CandidateStatus status = 2;
+}
+
+message ElectionServiceWithdrawNominationRequest {
+  string candidate_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ElectionServiceWithdrawNominationResponse {
+  string id = 1;
+}
+
+message ElectionServiceVoteRequest {
+  string position_id = 1 [(buf.validate.field).string.min_len = 1];
+  string candidate_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message ElectionServiceVoteResponse {
+  string position_id = 1;
+  string candidate_id = 2;
+}

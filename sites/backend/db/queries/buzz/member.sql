@@ -160,9 +160,6 @@ SELECT "graduationYear" FROM buzz_member_profile WHERE "userId" = $1;
 SELECT "userId", "graduationYear" FROM buzz_member_profile
 WHERE "userId" = ANY(sqlc.arg(user_ids)::text[]);
 
--- name: UserEmail :one
-SELECT email FROM buzz_user WHERE id = $1;
-
 -- name: LockProfileYear :one
 -- Locked so the logged "before" is the year this edit replaces.
 SELECT "graduationYear" FROM buzz_member_profile WHERE "userId" = $1 FOR UPDATE;

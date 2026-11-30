@@ -778,8 +778,9 @@ export const PageVersionStateSchema: GenEnum<PageVersionState> = /*@__PURE__*/
  * PageService is the page builder: officers write the pages the public site
  * serves at /{slug}. buzz_page is only what is live; every save goes to
  * buzz_page_version, and one open draft per page is edited in place. The
- * slug, title, description and body limits are checked in the handler, in
- * UTF-16 units and with JavaScript's trim, as the zod schema was.
+ * slug, title, description and body limits are checked in the handler, with
+ * JavaScript's trim, as the zod schema was. The slug is measured in UTF-16 units
+ * (`slug.length`); the others in code points, as zod counts them.
  *
  * @generated from service buzz.v1.PageService
  */

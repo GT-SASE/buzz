@@ -104,6 +104,26 @@ export const CASES: Case[] = [
     ...BANNER,
     linkHref: `/${"x".repeat(500)}`,
   }),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  set("a message of 200 emoji", { ...BANNER, message: "🚀".repeat(200) }),
+  set("a message of 201 emoji is over the limit", {
+    ...BANNER,
+    message: "🚀".repeat(201),
+  }),
+  set("a label of 40 emoji", { ...BANNER, linkLabel: "🚀".repeat(40) }),
+  set("a label of 41 emoji is over the limit", {
+    ...BANNER,
+    linkLabel: "🚀".repeat(41),
+  }),
+  set("an address of 500 emoji", {
+    ...BANNER,
+    linkHref: `/${"🚀".repeat(499)}`,
+  }),
+  set("an address of 501 emoji is over the limit", {
+    ...BANNER,
+    linkHref: `/${"🚀".repeat(500)}`,
+  }),
   set("a label without an address", { ...BANNER, linkHref: "" }),
   set("an address without a label", { ...BANNER, linkLabel: "" }),
   set("a javascript: address", { ...BANNER, linkHref: "javascript:alert(1)" }),
