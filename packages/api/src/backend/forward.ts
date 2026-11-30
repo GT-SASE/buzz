@@ -87,8 +87,9 @@ type Client = Record<
   ) => Promise<never>
 >;
 
-/** The two services the upload routes call, built for one request. */
+/** The services the upload routes call, built for one request. */
 export type RouteClients = {
+  page: ConnectClient<typeof PageService>;
   resume: ConnectClient<typeof ResumeService>;
   headshot: ConnectClient<typeof HeadshotService>;
 };
@@ -111,6 +112,7 @@ export function routeClients(
   const { baseUrl, internalSecret } = target ?? targetFromEnv();
   const options = { baseUrl, internalSecret, cookie, timeoutMs };
   return {
+    page: createBackendClient(PageService, options),
     resume: createBackendClient(ResumeService, options),
     headshot: createBackendClient(HeadshotService, options),
   };

@@ -8,6 +8,7 @@ import { SQL } from "bun";
 import type * as HeadshotRoute from "../../sites/web/src/app/api/portal/headshot/route";
 import type * as MemberRoute from "../../sites/web/src/app/api/portal/admin/members/[id]/resume/route";
 import type * as ResumeRoute from "../../sites/web/src/app/api/portal/resume/route";
+import type * as PageImageRoute from "../../sites/web/src/app/api/admin/page-image/route";
 
 import { guardTestDatabase } from "../../packages/mcp/src/checks";
 import {
@@ -108,6 +109,7 @@ type Routes = {
   resume: typeof ResumeRoute;
   headshot: typeof HeadshotRoute;
   member: typeof MemberRoute;
+  pageImage: typeof PageImageRoute;
 };
 
 describe.skipIf(!process.env.PARITY)(
@@ -213,6 +215,8 @@ describe.skipIf(!process.env.PARITY)(
           await import("../../sites/web/src/app/api/portal/headshot/route"),
         member:
           await import("../../sites/web/src/app/api/portal/admin/members/[id]/resume/route"),
+        pageImage:
+          await import("../../sites/web/src/app/api/admin/page-image/route"),
       };
 
       // A published board: one seat for each member who may upload a photo.
@@ -323,6 +327,10 @@ describe.skipIf(!process.env.PARITY)(
       return JSON.parse(
         JSON.stringify(value)
           .replaceAll(`up-${mode}-`, "up-<side>-")
+          .replace(
+            /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
+            "<id>",
+          )
           .replace(
             /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
             "<ts>",
@@ -566,6 +574,109 @@ describe.skipIf(!process.env.PARITY)(
       return alike([out, first, after]);
     }
 
+    // ---- the page image route ----
+
+    const pageUpload = (
+      person: Person | null,
+      file: Uint8Array | null,
+      extra = {},
+    ) =>
+      act(person, () =>
+        routes.pageImage.POST(
+          request(
+            "/api/admin/page-image",
+            "POST",
+            person,
+            form(file, "banner.png", "image/png"),
+            extra,
+          ),
+        ),
+      );
+
+    const imageRows = async (person: Person) =>
+      sql<
+        Record<string, unknown>[]
+      >`select "contentType", "byteSize", width, height, etag, "createdById"
+        from public.buzz_page_image where "createdById" = ${person.id} order by "byteSize", etag`;
+
+    const imageAudit = async (person: Person) =>
+      sql<
+        Record<string, unknown>[]
+      >`select action, "targetType", "targetLabel", after
+        from public.buzz_audit_log where "actorId" = ${person.id} and action = 'page.upload_image'
+        order by after::text`;
+
+    async function pageImagePlay() {
+      const officer = await who("page-officer", "ADMIN");
+      const member = await who("page-member");
+      const out: unknown[] = [];
+      out.push(["anonymous", await pageUpload(null, bytesOf(PNG_B64))]);
+      out.push(["a member", await pageUpload(member, bytesOf(PNG_B64))]);
+      out.push([
+        "cross-site",
+        await pageUpload(officer, bytesOf(PNG_B64), {
+          origin: "https://evil.example",
+        }),
+      ]);
+      out.push(["nothing yet", await imageRows(officer)]);
+      out.push(["no file", await pageUpload(officer, null)]);
+      out.push(["a gif", await pageUpload(officer, bytesOf(GIF_B64))]);
+      out.push(["not an image", await pageUpload(officer, PDF)]);
+      out.push(["still nothing", await imageRows(officer)]);
+      out.push(["a jpeg", await pageUpload(officer, bytesOf(JPEG_B64))]);
+      out.push(["a png", await pageUpload(officer, bytesOf(PNG_B64))]);
+      out.push(["its rows", await imageRows(officer)]);
+      out.push(["its audit rows", await imageAudit(officer)]);
+      return out.map(alike);
+    }
+
+    // Twelve a minute, and a refused file counts: three refusals leave nine uploads.
+    async function pageImageLimitPlay() {
+      const burst = await who("page-burst", "ADMIN");
+      const statuses: number[] = [];
+      let last: unknown;
+      for (const file of [null, bytesOf(GIF_B64), PDF]) {
+        statuses.push(
+          ((await pageUpload(burst, file)) as { status: number }).status,
+        );
+      }
+      for (let i = 0; i < 11; i++) {
+        last = await pageUpload(burst, bytesOf(JPEG_B64));
+        statuses.push((last as { status: number }).status);
+      }
+      return alike([statuses, last]);
+    }
+
+    it(
+      "keep the page image route's answers, rows and audit rows",
+      async () => {
+        mode = "ts";
+        const ts = await pageImagePlay();
+        mode = "go";
+        const go = await pageImagePlay();
+        expect(go).toEqual(ts);
+        expect(JSON.stringify(ts)).toContain('"url":"/page-image/<id>"');
+      },
+      SLOW,
+    );
+
+    it(
+      "count a page image upload before sharp runs, as the route always did",
+      async () => {
+        mode = "ts";
+        const ts = await pageImageLimitPlay();
+        mode = "go";
+        const go = await pageImageLimitPlay();
+        expect(go).toEqual(ts);
+        const [statuses, last] = go as [number[], { body: { error: string } }];
+        expect(statuses).toEqual([
+          400, 400, 400, 200, 200, 200, 200, 200, 200, 200, 200, 200, 429, 429,
+        ]);
+        expect(last.body.error).toBe("Too many uploads. Try again shortly.");
+      },
+      SLOW,
+    );
+
     it(
       "keep the headshot route's answers, rows and cache drops",
       async () => {
@@ -748,6 +859,7 @@ describe.skipIf(!process.env.PARITY)(
         mode = "go";
         const winner = await who("winner");
         const member = await who("member");
+        const officer = await who("page-officer", "ADMIN");
         const before = process.env.PRIVATE_API_URL;
         const dead = await freePort();
         process.env.PRIVATE_API_URL = `http://127.0.0.1:${dead}`;
@@ -760,7 +872,11 @@ describe.skipIf(!process.env.PARITY)(
             status: number;
             body: { error: string };
           };
-          for (const answer of [photo, resume]) {
+          const image = (await pageUpload(officer, bytesOf(JPEG_B64))) as {
+            status: number;
+            body: { error: string };
+          };
+          for (const answer of [photo, resume, image]) {
             expect(answer.status).toBe(503);
             expect(answer.body.error).toBe(
               "The service is unavailable. Try again shortly.",

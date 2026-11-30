@@ -60,6 +60,17 @@ describe("goFailure", () => {
     });
   });
 
+  it("uses the route's own sentence for a limit when it has one", async () => {
+    const response = goFailure(
+      new ConnectError("rate limit key abc", Code.ResourceExhausted),
+      { ...MESSAGES, limit: "Too many uploads. Try again shortly." },
+    );
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({
+      error: "Too many uploads. Try again shortly.",
+    });
+  });
+
   it("tells a caller whose session Go refused to sign in", async () => {
     expect(
       await answered(new ConnectError("Sign in.", Code.Unauthenticated)),
