@@ -137,6 +137,9 @@ export default tseslint.config(
       "packages/contract/src/gen/**",
       // Manual bench tool, not shipped or tested; pokes at pg internals.
       "scripts/bench-procedures.ts",
+      // Replays text through the bot's TypeScript to write the Go port's golden file.
+      // It sits in no tsconfig, and goes with the TypeScript bot.
+      "sites/backend/internal/bot/discord/safetext/testdata/gen-golden.ts",
     ],
   },
   ...exceptBot(webAndTooling),
@@ -167,6 +170,14 @@ export default tseslint.config(
         { patterns: [discordRoutes, databaseOnlyInDb] },
       ],
     },
+  },
+  {
+    // go-forward.ts calls the Go service at PRIVATE_API_URL, never Discord: it names no
+    // Discord route, and what Go answers is checked as a direct response before it is
+    // returned. Only fetch is allowed here; the import rules above still apply.
+    name: "discord-bot/go-service-fetch",
+    files: ["sites/discord-bot/src/http/go-forward.ts"],
+    rules: { "no-restricted-globals": "off" },
   },
   {
     name: "discord-bot/db-driver",

@@ -462,7 +462,7 @@ function notReady(): OutboundBody<"direct-response"> {
   return ephemeralReply({ content: NOT_READY, mentionUserIds: [] });
 }
 
-function unavailable(): OutboundBody<"direct-response"> {
+export function unavailable(): OutboundBody<"direct-response"> {
   return ephemeralReply({ content: UNAVAILABLE_TEXT, mentionUserIds: [] });
 }
 

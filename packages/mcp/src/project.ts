@@ -4,8 +4,7 @@ import { promisify } from "node:util";
 
 import { readdirSync } from "node:fs";
 
-import { BOT_MIGRATIONS_DIR } from "./bot";
-import { listDir, readRepoFile, repoPath } from "./repo";
+import { readRepoFile, repoPath } from "./repo";
 
 const run = promisify(execFile);
 
@@ -24,42 +23,6 @@ function workspaceDirs(): string[] {
   return dirs;
 }
 
-export function migrations(): string {
-  const files = listDir("packages/db/drizzle").filter((f) =>
-    f.endsWith(".sql"),
-  );
-  const latest = files.at(-1);
-  const n = Number(latest?.slice(0, 4));
-  const botFiles = listDir(BOT_MIGRATIONS_DIR).filter((f) =>
-    f.endsWith(".sql"),
-  );
-  return [
-    "== buzz database (Drizzle, packages/db/drizzle) ==",
-    ...files.map((f) => `packages/db/drizzle/${f}`),
-    "",
-    `latest: ${latest ?? "none"}; next number: ${String(n + 1).padStart(4, "0")}`,
-    "",
-    "Process:",
-    "1. Edit packages/db/src/schema.ts.",
-    "2. bun run db:generate (writes SQL + meta into packages/db/drizzle).",
-    "3. Commit the generated SQL and meta with the schema change.",
-    "4. bun run db:migrate (against a disposable DB, never the repo .env one).",
-    "Production migrates during the Vercel production build via scripts/vercel-build.mjs (previews skip it).",
-    "",
-    `== bot database (Drizzle, ${BOT_MIGRATIONS_DIR}) ==`,
-    ...botFiles.map((f) => `${BOT_MIGRATIONS_DIR}/${f}`),
-    "",
-    `latest: ${botFiles.at(-1) ?? "none"}; next file: made by drizzle-kit, numbered in order`,
-    "",
-    "Process:",
-    "1. Edit sites/discord-bot/src/db/schema.ts and run bun run --cwd sites/discord-bot db:generate, or add --custom for SQL by hand (triggers, grants). An applied file never changes; there are no down migrations.",
-    "2. Repeat the bot_app REVOKEs and grants for any new object.",
-    "3. bun run --cwd sites/discord-bot db:migrate against a disposable DB (DATABASE_URL of its owner role, never the repo .env one, never bot_app).",
-    "4. bun run --cwd sites/discord-bot test:db (PGlite) pins the schema.",
-    "Production is a manual owner step: no build or workflow applies these. Apply migrations first with the owner's direct connection string, then merge the code (sites/discord-bot/docs/RUNBOOK.md, 'Migrations go first, then code').",
-  ].join("\n");
-}
-
 async function isShallow(): Promise<boolean> {
   return (
     (
@@ -71,59 +34,18 @@ async function isShallow(): Promise<boolean> {
   );
 }
 
-export async function version(): Promise<string> {
-  const pkg = JSON.parse(readRepoFile("sites/web/package.json")) as {
-    version: string;
-  };
-  const lines = [`sites/web/package.json version: ${pkg.version}`];
-  const mismatched: string[] = [];
-  for (const dir of workspaceDirs()) {
+/** The workspaces whose package.json version differs from the site's. */
+export function versionMismatches(): string[] {
+  const site = (
+    JSON.parse(readRepoFile("sites/web/package.json")) as { version: string }
+  ).version;
+  return workspaceDirs().flatMap((dir) => {
     const w = JSON.parse(readRepoFile(dir, "package.json")) as {
       name: string;
       version: string;
     };
-    const flag = w.version === pkg.version ? "" : "  MISMATCH";
-    if (flag) mismatched.push(w.name);
-    lines.push(
-      `  ${w.name}  ${w.version}  (${dir || "."}/package.json)${flag}`,
-    );
-  }
-  if (mismatched.length > 0) {
-    lines.push(
-      `MISMATCH: ${mismatched.join(", ")} differ from the site version; tests/repo/versions.test.ts fails.`,
-    );
-  }
-  try {
-    if (await isShallow()) {
-      const [major, minor] = pkg.version.split(".");
-      lines.push(
-        `computed build: skipped on a shallow clone (PATCH needs history); MAJOR.MINOR is ${major}.${minor}`,
-      );
-    } else {
-      const { appBuild } = (await import(
-        pathToFileURL(repoPath("sites/web/build-version.ts")).href
-      )) as { appBuild: () => { version: string; commit: string } };
-      const b = appBuild();
-      lines.push(`computed build: ${b.version} (commit ${b.commit})`);
-    }
-  } catch (e) {
-    lines.push(`computed build unavailable: ${(e as Error).message}`);
-  }
-  lines.push(
-    "Rule: one version for the whole repo. MAJOR.MINOR from package.json by hand (every workspace shares X.Y.0); PATCH = first-parent commits since the version line last changed, rolls into MINOR at 100.",
-    "",
-  );
-  const readme = readRepoFile("README.md").split(/\r?\n/);
-  const start = readme.findIndex((l) => l.startsWith("| Version |"));
-  if (start >= 0) {
-    const table: string[] = [];
-    for (const l of readme.slice(start)) {
-      if (!l.startsWith("|")) break;
-      table.push(l);
-    }
-    lines.push("README.md version table:", ...table);
-  }
-  return lines.join("\n");
+    return w.version === site ? [] : [`${w.name} ${w.version}`];
+  });
 }
 
 async function gh(...args: string[]): Promise<string> {
@@ -136,7 +58,8 @@ const REPO = "GT-SASE/buzz";
 export type CommitStatus = {
   context: string;
   state: string;
-  description: string;
+  /** GitHub sends null for a status with no description. */
+  description: string | null;
 };
 
 /** GitHub lists statuses newest first and keeps history: keep one per context. */
@@ -157,17 +80,16 @@ export type CiRun = {
   displayTitle?: string;
 };
 
-/** One line for the newest CI run on main; `mainSha` flags a run for an older commit. */
+/** The newest CI run on main; `mainSha` flags a run for an older commit. */
 export function formatCiRun(runs: CiRun[], mainSha?: string): string {
   const r = runs[0];
-  if (!r) return "github CI (main): no runs found";
+  if (!r) return "CI: no runs found";
   const state = r.conclusion ?? r.status;
   const stale =
     mainSha && r.headSha !== mainSha
       ? ` (run is for ${r.headSha.slice(0, 7)}, not main's ${mainSha.slice(0, 7)})`
       : "";
-  const warn = state === "success" ? "" : "  NOT GREEN";
-  return `github CI (main): ${state} ${r.headSha.slice(0, 7)}${stale} ${r.url}${warn}`;
+  return `CI: ${state}${stale}${state === "success" ? "" : ` NOT GREEN ${r.url}`}`;
 }
 
 /** Latest CI conclusion for main. Degrades to a message when gh is missing or fails. */
@@ -192,49 +114,55 @@ export async function ciStatus(
     );
     return formatCiRun(JSON.parse(out) as CiRun[], mainSha);
   } catch (e) {
-    return `github CI (main) unavailable (gh missing or not authed): ${(e as Error).message.split("\n")[0]}`;
+    return `CI: unavailable (${(e as Error).message.split("\n")[0]})`;
   }
 }
 
+/** The main-commit line: sha, subject, Vercel state per context, then CI. */
+export function formatMain(
+  sha: string,
+  subject: string,
+  statuses: CommitStatus[],
+  ci: string,
+): string {
+  const vercel = latestVercelStatuses(statuses)
+    .map((s) => {
+      if (s.state === "success") return "ok";
+      const why = s.description?.slice(0, 80);
+      return why ? `${s.state} (${why})` : s.state;
+    })
+    .join(", ");
+  return `main ${sha.slice(0, 7)} ${subject}; vercel ${vercel || "none"}; ${ci}`;
+}
+
 /** Never touches /api/health or any route that reads the database. */
-export async function deployStatus(): Promise<string> {
-  const lines: string[] = [];
-  let mainSha: string | undefined;
+export async function status(): Promise<string> {
+  const lines = [`version ${await serverVersion()}`];
+  const mismatched = versionMismatches();
+  if (mismatched.length > 0) lines.push(`MISMATCH ${mismatched.join(", ")}`);
   try {
     const sha = await gh("api", `repos/${REPO}/commits/main`, "--jq", ".sha");
-    const msg = await gh(
+    const subject = await gh(
       "api",
       `repos/${REPO}/commits/${sha}`,
       "--jq",
       '.commit.message | split("\\n")[0]',
     );
-    mainSha = sha;
-    lines.push(`main: ${sha.slice(0, 7)} ${msg}`);
     const statuses = JSON.parse(
       await gh("api", `repos/${REPO}/commits/${sha}/statuses`),
     ) as CommitStatus[];
-    const vercel = latestVercelStatuses(statuses);
-    if (vercel.length === 0) lines.push("vercel status: none reported yet");
-    for (const s of vercel) {
-      lines.push(`vercel status: ${s.state} (${s.context}) ${s.description}`);
-    }
+    lines.push(formatMain(sha, subject, statuses, await ciStatus(gh, sha)));
   } catch (e) {
-    lines.push(
-      `github unavailable (gh missing or not authed): ${(e as Error).message.split("\n")[0]}`,
-    );
+    lines.push(`github unavailable (${(e as Error).message.split("\n")[0]})`);
   }
-  lines.push(await ciStatus(gh, mainSha));
   try {
     const res = await fetch("https://buzzsase.vercel.app/", {
       signal: AbortSignal.timeout(15_000),
     });
-    const html = await res.text();
-    const m = /v(?:<!-- -->)?(\d+\.\d+\.\d+)/.exec(html);
-    lines.push(
-      `live footer version: ${m ? `v${m[1]}` : "not found"} (HTTP ${res.status})`,
-    );
+    const m = /v(?:<!-- -->)?(\d+\.\d+\.\d+)/.exec(await res.text());
+    lines.push(`live ${m ? `v${m[1]}` : "no version"} (HTTP ${res.status})`);
   } catch (e) {
-    lines.push(`live site unreachable: ${(e as Error).message}`);
+    lines.push(`live unreachable: ${(e as Error).message}`);
   }
   return lines.join("\n");
 }

@@ -5,13 +5,15 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buzz_v1_options } from "./options_pb";
+import type { Role } from "./role_pb";
+import { file_buzz_v1_role } from "./role_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file buzz/v1/auth.proto.
  */
 export const file_buzz_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChJidXp6L3YxL2F1dGgucHJvdG8SB2J1enoudjEiDwoNV2hvYW1pUmVxdWVzdCIQCg5XaG9hbWlSZXNwb25zZTJOCgtBdXRoU2VydmljZRI/CgZXaG9hbWkSFi5idXp6LnYxLldob2FtaVJlcXVlc3QaFy5idXp6LnYxLldob2FtaVJlc3BvbnNlIgSItRgBQpgBCgtjb20uYnV6ei52MUIJQXV0aFByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buzz_v1_options]);
+  fileDesc("ChJidXp6L3YxL2F1dGgucHJvdG8SB2J1enoudjEiDwoNV2hvYW1pUmVxdWVzdCJkCg5XaG9hbWlSZXNwb25zZRIKCgJpZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIRCgRuYW1lGAMgASgJSACIAQESGwoEcm9sZRgEIAEoDjINLmJ1enoudjEuUm9sZUIHCgVfbmFtZTJOCgtBdXRoU2VydmljZRI/CgZXaG9hbWkSFi5idXp6LnYxLldob2FtaVJlcXVlc3QaFy5idXp6LnYxLldob2FtaVJlc3BvbnNlIgSItRgBQpgBCgtjb20uYnV6ei52MUIJQXV0aFByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buzz_v1_options, file_buzz_v1_role]);
 
 /**
  * @generated from message buzz.v1.WhoamiRequest
@@ -30,6 +32,25 @@ export const WhoamiRequestSchema: GenMessage<WhoamiRequest> = /*@__PURE__*/
  * @generated from message buzz.v1.WhoamiResponse
  */
 export type WhoamiResponse = Message<"buzz.v1.WhoamiResponse"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+
+  /**
+   * @generated from field: optional string name = 3;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: buzz.v1.Role role = 4;
+   */
+  role: Role;
 };
 
 /**
@@ -40,12 +61,12 @@ export const WhoamiResponseSchema: GenMessage<WhoamiResponse> = /*@__PURE__*/
   messageDesc(file_buzz_v1_auth, 1);
 
 /**
- * AuthService is a placeholder until the session work fills in Whoami.
- *
  * @generated from service buzz.v1.AuthService
  */
 export const AuthService: GenService<{
   /**
+   * Whoami is the signed-in user, as the database session says right now.
+   *
    * @generated from rpc buzz.v1.AuthService.Whoami
    */
   whoami: {

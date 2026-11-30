@@ -1,0 +1,737 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/notice.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// EventService is the chapter's events: what officers list and open, and what
+// members see, RSVP to and check in at. Every read, the officer's writes and the
+// member's (check in, RSVP, cancel) are here. No message of it carries an event's
+// stored check-in key
+// (buzz_event.checkInCode), which is a bearer credential: a member is shown only
+// what event.ts's publicEventColumns lists, and an officer's screen gets its QR
+// from PresentCode, which sends the code of this 30 second window and never the
+// key it is made from.
+service EventService {
+  // ListAll is every event with its attendance count, newest start first, a
+  // page at a time.
+  rpc ListAll(EventServiceListAllRequest) returns (EventServiceListAllResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // GetById is one event with its door list, RSVPs and waitlist. It answers
+  // NotFound for an event that does not exist.
+  rpc GetById(EventServiceGetByIdRequest) returns (EventServiceGetByIdResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ExportAttendance is every check-in of an event, at most 5000, for the CSV
+  // the officer downloads. It takes one of the officer's 5 exports a minute and
+  // writes an export.attendance audit row, so it is never shadowed.
+  rpc ExportAttendance(EventServiceExportAttendanceRequest) returns (EventServiceExportAttendanceResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // MyEvents is what the caller has attended that still counts (archived
+  // events are left out), newest first, at most 100.
+  rpc MyEvents(EventServiceMyEventsRequest) returns (EventServiceMyEventsResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // MyStats is the caller's totals over the events that still count.
+  rpc MyStats(EventServiceMyStatsRequest) returns (EventServiceMyStatsResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // MyRsvps is which of the given events the caller has RSVPed to.
+  rpc MyRsvps(EventServiceMyRsvpsRequest) returns (EventServiceMyRsvpsResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // RsvpState is what the public pages need to draw an RSVP button for each of
+  // the given events: which the caller is going to, which they wait on (and
+  // their place in line), and which are full.
+  rpc RsvpState(EventServiceRsvpStateRequest) returns (EventServiceRsvpStateResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Upcoming is what is still open, marked with whether the caller went or
+  // RSVPed, at most 20.
+  rpc Upcoming(EventServiceUpcomingRequest) returns (EventServiceUpcomingResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Peek is a look at the event a scanned code belongs to, so the confirm
+  // screen can name it before anyone commits. It takes one of the caller's 10
+  // check-in tokens a minute, so it cannot be used to guess codes, and is never
+  // shadowed. An unknown, stale or malformed code is an unset event, not an
+  // error.
+  rpc Peek(EventServicePeekRequest) returns (EventServicePeekResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Home is the member home screen in one call: attended events, upcoming
+  // ones, and the totals, with this semester's from the points ledger.
+  rpc Home(EventServiceHomeRequest) returns (EventServiceHomeResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Create makes an event, or a series of them: one real event for each
+  // occurrence, in Atlanta wall-clock time, all with a code of their own. It
+  // writes one audit row for the lot.
+  rpc Create(EventServiceCreateRequest) returns (EventServiceCreateResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Update edits an event, or this one and the later ones of its series. The
+  // event named takes the whole form; a later one takes only what changed. A
+  // changed time or place of an event that has not started sends the members who
+  // RSVPed an updated calendar entry, after the commit. More seats move the
+  // waitlist up.
+  rpc Update(EventServiceUpdateRequest) returns (EventServiceUpdateResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetCheckInEnabled opens or closes the door. It refuses to open one whose
+  // event ended more than a day ago.
+  rpc SetCheckInEnabled(EventServiceSetCheckInEnabledRequest) returns (EventServiceSetCheckInEnabledResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // SetArchived cancels an event, or restores it, or this one and the later ones
+  // of its series. The members who RSVPed to one that has not started are told,
+  // after the commit.
+  rpc SetArchived(EventServiceSetArchivedRequest) returns (EventServiceSetArchivedResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // RegenerateCode draws a new stored key, so every code shown so far stops
+  // admitting people. It takes one of the officer's 10 a minute.
+  rpc RegenerateCode(EventServiceRegenerateCodeRequest) returns (EventServiceRegenerateCodeResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // PresentCode is the code to show on the projector now, and when it changes.
+  // Only an officer is sent it: it admits whoever reads it.
+  rpc PresentCode(EventServicePresentCodeRequest) returns (EventServicePresentCodeResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // ManualCheckIn is for the member whose phone died. It takes one of the
+  // officer's 30 a minute, and writes the check-in, the points and the audit row
+  // together.
+  rpc ManualCheckIn(EventServiceManualCheckInRequest) returns (EventServiceManualCheckInResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // RemoveCheckIn undoes one, and takes the points back with a row of its own.
+  // Removing what is not there is not an error.
+  rpc RemoveCheckIn(EventServiceRemoveCheckInRequest) returns (EventServiceRemoveCheckInResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // CheckIn is the door: the caller admits themselves with the code on the
+  // screen, once per event, and the event's points are stamped on the row. It
+  // takes one of the caller's 10 check-in tokens a minute.
+  rpc CheckIn(EventServiceCheckInRequest) returns (EventServiceCheckInResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Rsvp says the caller plans to come, before the event starts. A repeat is a
+  // no-op. An event with seats takes RSVPs until they are gone and then a
+  // waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
+  // CancelRsvp shares.
+  rpc Rsvp(EventServiceRsvpRequest) returns (EventServiceRsvpResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // CancelRsvp gives up the caller's seat, or their place in line. A freed seat
+  // goes to the first member on the waitlist in the same transaction, who is
+  // told after it commits.
+  rpc CancelRsvp(EventServiceCancelRsvpRequest) returns (EventServiceCancelRsvpResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+// EventCadence is how often a series repeats. Lowercase on the procedure it
+// replaces ("weekly").
+enum EventCadence {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  EVENT_CADENCE_UNSPECIFIED = 0;
+  EVENT_CADENCE_WEEKLY = 1;
+  EVENT_CADENCE_BIWEEKLY = 2;
+}
+
+// EventCheckInMethod is how a check-in was made. Lowercase on the procedure it
+// replaces ("code").
+enum EventCheckInMethod {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  EVENT_CHECK_IN_METHOD_UNSPECIFIED = 0;
+  // The member scanned or typed the code.
+  EVENT_CHECK_IN_METHOD_CODE = 1;
+  // An officer checked them in.
+  EVENT_CHECK_IN_METHOD_MANUAL = 2;
+}
+
+// EventSeries is where an event stands in its recurring series.
+message EventSeries {
+  string series_id = 1;
+  EventCadence cadence = 2;
+  // 0 for the first occurrence.
+  int32 position = 3;
+}
+
+// EventListed is one row of the officer's list.
+message EventListed {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  // The effective state: a past event is always closed, whatever was stored.
+  bool check_in_enabled = 7;
+  // Unset means uncapped.
+  optional int32 max_check_ins = 8;
+  google.protobuf.Timestamp archived_at = 9;
+  int32 attendees = 10;
+  // Unset for an event that is in no series.
+  EventSeries series = 11;
+  // Started more than 24 hours ago, so check-in is closed for good.
+  bool is_past = 12;
+  // More than two hours before the start, so check-in is not open yet.
+  bool not_yet_open = 13;
+  // Two hours before the start.
+  google.protobuf.Timestamp opens_at = 14;
+}
+
+// EventDetail is an event as the officer's screen shows it: every column but
+// the check-in key.
+message EventDetail {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  // The effective state, as in EventListed.
+  bool check_in_enabled = 7;
+  optional int32 max_check_ins = 8;
+  int32 current_check_ins = 9;
+  google.protobuf.Timestamp archived_at = 10;
+  string created_by_id = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// EventCheckInRow is one check-in on an event's door list.
+message EventCheckInRow {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  EventCheckInMethod method = 4;
+  int32 points_earned = 5;
+  google.protobuf.Timestamp checked_in_at = 6;
+}
+
+// EventSignup is a member on an event's RSVP list or waitlist, with when they
+// joined it.
+message EventSignup {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// EventAttended is an event the caller went to, with what it earned them.
+message EventAttended {
+  string id = 1;
+  string title = 2;
+  optional string location = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  int32 points_earned = 5;
+  EventCheckInMethod method = 6;
+  google.protobuf.Timestamp checked_in_at = 7;
+}
+
+// EventUpcoming is an event still open to the caller, as the events page lists
+// it.
+message EventUpcoming {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  bool check_in_enabled = 7;
+  optional int32 max_check_ins = 8;
+  // When the caller checked in. Unset if they have not.
+  google.protobuf.Timestamp attended_at = 9;
+  // When the caller RSVPed. Unset if they have not.
+  google.protobuf.Timestamp rsvped_at = 10;
+  // Unset for an uncapped event.
+  optional int32 seats_left = 11;
+  // The caller's place in line (1 is next). Unset when they are not waiting.
+  optional int32 waitlist_position = 12;
+  // Capped, full, and the caller is not going.
+  bool full = 13;
+  // RSVPs close at the start time, though the list keeps the event a day more.
+  bool rsvp_open = 14;
+  // What CheckIn would accept right now.
+  bool check_in_open = 15;
+}
+
+// EventHomeUpcoming is an event of the home screen's list: EventUpcoming
+// without rsvp_open, which the home screen never read.
+message EventHomeUpcoming {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  bool check_in_enabled = 7;
+  optional int32 max_check_ins = 8;
+  google.protobuf.Timestamp attended_at = 9;
+  google.protobuf.Timestamp rsvped_at = 10;
+  optional int32 seats_left = 11;
+  optional int32 waitlist_position = 12;
+  bool full = 13;
+  bool check_in_open = 14;
+}
+
+message EventServiceListAllRequest {
+  // 50 when unset.
+  optional int32 limit = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  // 0 when unset.
+  optional int32 offset = 2 [(buf.validate.field).int32.gte = 0];
+}
+
+message EventServiceListAllResponse {
+  repeated EventListed events = 1;
+  // Every event, not only this page.
+  int32 total = 2;
+}
+
+message EventServiceGetByIdRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // Of the door list. 100 when unset.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 500
+  }];
+  // Of the door list. 0 when unset.
+  optional int32 offset = 3 [(buf.validate.field).int32.gte = 0];
+}
+
+message EventServiceGetByIdResponse {
+  EventDetail event = 1;
+  // Unset for an event that is in no series.
+  EventSeries series = 2;
+  // In line order.
+  repeated EventSignup waitlist = 3;
+  // Newest check-in first, one page.
+  repeated EventCheckInRow roster = 4;
+  // Every check-in, not only this page.
+  int32 roster_total = 5;
+  bool is_past = 6;
+  bool not_yet_open = 7;
+  google.protobuf.Timestamp opens_at = 8;
+  // Oldest first.
+  repeated EventSignup rsvps = 9;
+}
+
+message EventServiceExportAttendanceRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceExportAttendanceResponse {
+  // Newest check-in first.
+  repeated EventCheckInRow rows = 1;
+  // The event has more check-ins than the 5000 that were read.
+  bool truncated = 2;
+}
+
+message EventServiceMyEventsRequest {}
+
+message EventServiceMyEventsResponse {
+  // The procedure returned an array, so the facade answers with this list.
+  option (buzz.v1.legacy_result) = "events";
+
+  repeated EventAttended events = 1;
+}
+
+message EventServiceMyStatsRequest {}
+
+message EventServiceMyStatsResponse {
+  int32 total_events = 1;
+  int32 total_points = 2;
+  // The caller's first counted check-in. Unset when they have none.
+  google.protobuf.Timestamp member_since = 3;
+}
+
+message EventServiceMyRsvpsRequest {
+  repeated string event_ids = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {
+        min_len: 1
+        max_len: 255
+      }
+    }
+  }];
+}
+
+message EventServiceMyRsvpsResponse {
+  // The procedure returned an array, so the facade answers with this list.
+  option (buzz.v1.legacy_result) = "event_ids";
+
+  repeated string event_ids = 1;
+}
+
+message EventServiceRsvpStateRequest {
+  repeated string event_ids = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {
+        min_len: 1
+        max_len: 255
+      }
+    }
+  }];
+}
+
+message EventServiceRsvpStateResponse {
+  // An event the caller is waiting on, and their place in line (1 is next).
+  message Waiting {
+    string event_id = 1;
+    int32 position = 2;
+  }
+
+  // Events the caller has a seat at.
+  repeated string going = 1;
+  repeated Waiting waitlisted = 2;
+  // Events that are capped, full, and not the caller's.
+  repeated string full = 3;
+}
+
+message EventServiceUpcomingRequest {}
+
+message EventServiceUpcomingResponse {
+  // The procedure returned an array, so the facade answers with this list.
+  option (buzz.v1.legacy_result) = "events";
+
+  // Soonest first.
+  repeated EventUpcoming events = 1;
+}
+
+message EventServicePeekRequest {
+  // What the QR or the screen showed. 4 to 32 characters, counted in code
+  // points as zod does, so the handler checks it and not protovalidate.
+  // Case, spaces and dashes do not matter.
+  string code = 1;
+}
+
+message EventServicePeekResponse {
+  // The procedure returned an event or null, so the facade answers with this.
+  option (buzz.v1.legacy_result) = "event";
+
+  // What the confirm screen names. Unset for a code that admits to nothing now.
+  EventPeek event = 1;
+}
+
+// EventPeek is what a valid code lets a member see before they commit.
+message EventPeek {
+  string title = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  optional string location = 3;
+  int32 points_value = 4;
+  // Whether CheckIn would accept the code right now.
+  bool check_in_open = 5;
+}
+
+message EventServiceHomeRequest {}
+
+message EventServiceHomeResponse {
+  // What the card shows: the caller's totals, and this semester's from the
+  // ledger.
+  message Stats {
+    message Semester {
+      int32 total_points = 1;
+      int32 total_events = 2;
+    }
+
+    int32 total_events = 1;
+    int32 total_points = 2;
+    google.protobuf.Timestamp member_since = 3;
+    Semester semester = 4;
+  }
+
+  // Newest check-in first, at most 100.
+  repeated EventAttended attended = 1;
+  // Soonest first, at most 20.
+  repeated EventHomeUpcoming upcoming = 2;
+  Stats stats = 3;
+}
+
+// EventScope is how far an edit reaches in a repeating series. Lowercase on the
+// procedure it replaces ("one"). Unset is one.
+enum EventScope {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  EVENT_SCOPE_UNSPECIFIED = 0;
+  // The event named.
+  EVENT_SCOPE_ONE = 1;
+  // The event named and every later one of its series. An event that is in no
+  // series is just itself.
+  EVENT_SCOPE_FUTURE = 2;
+}
+
+// EventRepeat is how a new event repeats: Count times, or until a date, one or
+// the other.
+message EventRepeat {
+  EventCadence cadence = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // 2 to 26, counting the first. Set it or until, not both.
+  optional int32 count = 2 [(buf.validate.field).int32 = {
+    gte: 2
+    lte: 26
+  }];
+  // The last start there may be, inclusive. At most 26 events are made.
+  google.protobuf.Timestamp until = 3;
+}
+
+// The form of an event, in EventServiceCreateRequest and EventServiceUpdateRequest.
+// zod trims the text before it counts it, in UTF-16 units, so the handler checks
+// the three texts, as it does the repeat and the start: protovalidate cannot say
+// them. The rest is here.
+message EventServiceCreateRequest {
+  // Trimmed, then 1 to 200 characters.
+  string title = 1;
+  // Trimmed, up to 1000 characters. Unset is none.
+  optional string description = 2;
+  // Trimmed, up to 200 characters. Unset is none.
+  optional string location = 3;
+  // Within two years of now, either way.
+  google.protobuf.Timestamp starts_at = 4 [(buf.validate.field).required = true];
+  // What attending is worth, 0 to 100.
+  optional int32 points_value = 5 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 100
+    }
+  ];
+  // Seats, 1 to 10000. Unset is uncapped.
+  optional int32 max_check_ins = 6 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 10000
+  }];
+  // Unset makes one event.
+  EventRepeat repeat = 7;
+}
+
+// EventServiceCreateResponse is the first event as the table holds it, but for
+// its check-in key, and how many were made.
+message EventServiceCreateResponse {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  bool check_in_enabled = 7;
+  optional int32 max_check_ins = 8;
+  int32 current_check_ins = 9;
+  google.protobuf.Timestamp archived_at = 10;
+  string created_by_id = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  // How many events were made: more than one for a repeating event.
+  int32 occurrences = 14;
+}
+
+message EventServiceUpdateRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // Trimmed, then 1 to 200 characters.
+  string title = 2;
+  // Trimmed, up to 1000 characters. Unset clears it.
+  optional string description = 3;
+  // Trimmed, up to 200 characters. Unset clears it.
+  optional string location = 4;
+  // Within two years of now, either way.
+  google.protobuf.Timestamp starts_at = 5 [(buf.validate.field).required = true];
+  // What attending is worth, 0 to 100.
+  optional int32 points_value = 6 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 100
+    }
+  ];
+  // Seats, 1 to 10000. Unset is uncapped, and clears a limit.
+  optional int32 max_check_ins = 7 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 10000
+  }];
+  // Unset is one.
+  EventScope scope = 8 [(buf.validate.field).enum.defined_only = true];
+}
+
+// EventServiceUpdateResponse is the event as the table holds it now, but for its
+// check-in key, with what the edit did.
+message EventServiceUpdateResponse {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 points_value = 6;
+  bool check_in_enabled = 7;
+  optional int32 max_check_ins = 8;
+  int32 current_check_ins = 9;
+  google.protobuf.Timestamp archived_at = 10;
+  string created_by_id = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  // What the members who RSVPed were sent: nothing, unless the time or place of
+  // an event that has not started changed.
+  Notice invites = 14;
+  // How many events the edit wrote.
+  int32 occurrences = 15;
+  // How many members moved off the waitlist onto a seat the edit made.
+  int32 promoted = 16;
+}
+
+message EventServiceSetCheckInEnabledRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // Required, so that an omitted switch is refused instead of read as off.
+  optional bool enabled = 2 [(buf.validate.field).required = true];
+}
+
+message EventServiceSetCheckInEnabledResponse {
+  string id = 1;
+  bool check_in_enabled = 2;
+}
+
+message EventServiceSetArchivedRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // Required, so that an omitted switch is refused instead of read as off.
+  optional bool archived = 2 [(buf.validate.field).required = true];
+  // Unset is one.
+  EventScope scope = 3 [(buf.validate.field).enum.defined_only = true];
+}
+
+message EventServiceSetArchivedResponse {
+  string id = 1;
+  // Unset when the event is not archived.
+  google.protobuf.Timestamp archived_at = 2;
+  // How many events changed: one that was already in the state asked for is not
+  // counted.
+  int32 occurrences = 3;
+  // What the members who RSVPed were sent.
+  Notice invites = 4;
+}
+
+message EventServiceRegenerateCodeRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceRegenerateCodeResponse {
+  string id = 1;
+}
+
+message EventServicePresentCodeRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServicePresentCodeResponse {
+  // What to show: the event's key and a MAC of this window, which admits
+  // whoever has it until the window after next begins.
+  string code = 1;
+  // When the window ends, in milliseconds since the epoch. A double holds one
+  // exactly, and a JavaScript number is what the screen reads.
+  double window_ends_at = 2;
+  // How long a window is, in milliseconds.
+  int32 window_ms = 3;
+  // The server's clock when it answered, in milliseconds since the epoch, so the
+  // screen can correct for a wrong clock on the laptop driving the projector.
+  double server_now = 4;
+}
+
+message EventServiceManualCheckInRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+  // The member's email, which zod's email check reads, so the handler checks it.
+  string email = 2;
+}
+
+message EventServiceManualCheckInResponse {
+  // Unset for a member who has no name.
+  optional string name = 1;
+  string email = 2;
+}
+
+message EventServiceRemoveCheckInRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+  string user_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceRemoveCheckInResponse {
+  bool success = 1;
+}
+
+message EventServiceCheckInRequest {
+  // What the QR or the screen showed. 4 to 32 characters, counted in code points
+  // as zod 4 does, so the handler checks it and not protovalidate (whose
+  // violations the facade words differently). Case, spaces and dashes do not
+  // matter.
+  string code = 1;
+}
+
+message EventServiceCheckInResponse {
+  string event_title = 1;
+  // What the event paid when the caller checked in, kept on the row.
+  int32 points_earned = 2;
+  // The caller's totals over the events that still count, read after the
+  // check-in committed.
+  int32 total_points = 3;
+  int32 total_events = 4;
+}
+
+message EventServiceRsvpRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceRsvpResponse {
+  string event_id = 1;
+  // The caller has a seat.
+  bool rsvped = 2;
+  // The caller is in line for one.
+  bool waitlisted = 3;
+  // Their place in line (1 is next). Unset when they are not waiting.
+  optional int32 waitlist_position = 4;
+  // A calendar entry was sent to the caller's email.
+  bool invited = 5;
+}
+
+message EventServiceCancelRsvpRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceCancelRsvpResponse {
+  string event_id = 1;
+  // Always false: the caller has no seat now.
+  bool rsvped = 2;
+  // A cancellation was sent to the caller's email.
+  bool uninvited = 3;
+}

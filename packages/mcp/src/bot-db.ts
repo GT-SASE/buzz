@@ -6,6 +6,9 @@ import { repoPath } from "./repo";
 
 type Row = Record<string, string | boolean | null>;
 
+/** One database object: `name` is schema-qualified, `detail` its description. */
+export type DbObject = { name: string; detail: string };
+
 /** Each Drizzle migration's SQL, in the order drizzle-kit runs them. */
 function migrationsUp(): { name: string; sql: string }[] {
   const dir = repoPath(BOT_MIGRATIONS_DIR);
@@ -28,7 +31,7 @@ const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n
  * transaction, then describes what they made from the catalogs.
  * A migration that fails to apply throws; there is no partial output.
  */
-async function describe(): Promise<string> {
+async function describe(): Promise<DbObject[]> {
   // Loaded on demand: PGlite is heavy and only this tool needs it.
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite();
@@ -105,9 +108,8 @@ async function describe(): Promise<string> {
       SELECT n.nspname AS schema FROM pg_namespace n
       WHERE ${USER_SCHEMA} ORDER BY n.nspname`);
 
-    const out: string[] = [];
+    const out: DbObject[] = [];
     for (const { schema } of schemas as { schema: string }[]) {
-      const body: string[] = [];
       const tables = [
         ...new Set(
           columns.filter((c) => c.schema === schema).map((c) => c.table),
@@ -138,67 +140,47 @@ async function describe(): Promise<string> {
         )) {
           lines.push(`  ${i.def as string}`);
         }
-        body.push(lines.join("\n"));
+        out.push({
+          name: `${schema}.${table as string}`,
+          detail: lines.join("\n"),
+        });
       }
       for (const e of enums.filter((x) => x.schema === schema)) {
-        body.push(`enum ${schema}.${e.name as string}: ${e.values as string}`);
+        out.push({
+          name: `${schema}.${e.name as string}`,
+          detail: `enum ${schema}.${e.name as string}: ${e.values as string}`,
+        });
       }
       for (const d of domains.filter((x) => x.schema === schema)) {
-        body.push(`domain ${schema}.${d.name as string}: ${d.type as string}`);
+        out.push({
+          name: `${schema}.${d.name as string}`,
+          detail: `domain ${schema}.${d.name as string}: ${d.type as string}`,
+        });
       }
       for (const f of functions.filter((x) => x.schema === schema)) {
         const attrs = [
           f.language as string,
           f.security_definer ? "security definer" : "",
         ].filter(Boolean);
-        body.push(
-          `function ${schema}.${f.name as string}(${f.args as string}) returns ${f.returns as string}  [${attrs.join(", ")}]`,
-        );
+        out.push({
+          name: `${schema}.${f.name as string}`,
+          detail: `function ${schema}.${f.name as string}(${f.args as string}) returns ${f.returns as string}  [${attrs.join(", ")}]`,
+        });
       }
-      if (body.length)
-        out.push(`-- schema ${schema} --\n\n${body.join("\n\n")}`);
     }
-    return out.join("\n\n");
+    return out;
   } finally {
     await db.close();
   }
 }
 
-let cached: Promise<string> | undefined;
+let cached: Promise<DbObject[]> | undefined;
 
-/** The whole bot database, described once per process. A failure is not cached. */
-function botDatabaseText(): Promise<string> {
+/** The bot's tables, enums, domains and functions, described once per process. A failure is not cached. */
+export function botDbObjects(): Promise<DbObject[]> {
   cached ??= describe().catch((e: unknown) => {
     cached = undefined;
     throw e;
   });
   return cached;
-}
-
-/**
- * Keeps the blocks (separated by blank lines) whose first line names an object
- * matching `filter`, plus each schema heading that still has a block.
- */
-export async function formatBotDatabase(filter?: string): Promise<string> {
-  const text = await botDatabaseText();
-  const f = filter?.trim().toLowerCase();
-  if (!f) return text;
-  const out: string[] = [];
-  let heading: string | undefined;
-  for (const block of text.split("\n\n")) {
-    if (block.startsWith("-- schema ")) {
-      const [head, ...rest] = block.split("\n");
-      heading = head;
-      if (rest.some(Boolean)) out.push(block);
-      continue;
-    }
-    const name = /^(?:table|enum|domain|function) \S*?\.([^\s(:]+)/.exec(
-      block,
-    )?.[1];
-    if (name?.toLowerCase().includes(f)) {
-      if (heading && !out.includes(heading)) out.push(heading);
-      out.push(block);
-    }
-  }
-  return out.length ? out.join("\n\n") : "No matching bot database objects.";
 }

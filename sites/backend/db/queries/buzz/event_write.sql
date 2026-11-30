@@ -1,0 +1,170 @@
+-- The officer's writes of packages/api/src/routers/event.ts, and the waitlist
+-- promotion of waitlist.ts that an edit can cause. Every UPDATE sets
+-- "updatedAt", as Drizzle's $onUpdate did.
+--
+-- The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
+-- the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
+-- checkIn do, and only then the rows that hang off it, so a TypeScript writer and
+-- a Go one queue on the same row in the same order.
+--
+-- The check-in key (checkInCode) is a bearer credential. The queries that write
+-- or return it are named in security_test.go: EventInsert and EventLockMany
+-- (whole rows, which a handler never copies the key out of), EventRekey and
+-- EventPresentKey.
+
+-- name: EventInsert :one
+-- One event. A key that is already taken (or any other conflict) inserts nothing
+-- and returns no row, so the caller draws another.
+INSERT INTO buzz_event (title, description, location, "startsAt", "pointsValue", "checkInCode", "maxCheckIns", "createdById", "updatedAt")
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+ON CONFLICT DO NOTHING
+RETURNING *;
+
+-- name: NewSeriesID :one
+SELECT gen_random_uuid()::text;
+
+-- name: EventSeriesAdd :exec
+-- Every occurrence of a new series, at its place in the list, counted from 0.
+INSERT INTO buzz_event_series_member ("eventId", "seriesId", cadence, "position")
+SELECT t.event_id, @series_id::text, @cadence::text, (t.place - 1)::int
+FROM unnest(@event_ids::text[]) WITH ORDINALITY AS t(event_id, place);
+
+-- name: EventSeriesIDsFrom :many
+-- The events of a series at or after a position, the one at it included.
+SELECT "eventId" FROM buzz_event_series_member
+WHERE "seriesId" = @series_id AND "position" >= @position;
+
+-- name: EventLockMany :many
+-- The events an edit reaches, locked together and in one order, so two officers
+-- editing the same series queue rather than deadlock.
+SELECT * FROM buzz_event
+WHERE id = ANY(@ids::text[])
+ORDER BY "startsAt" ASC, id ASC
+FOR UPDATE;
+
+-- name: EventEdit :one
+-- The form of an event. A later occurrence is written with its own values for
+-- what the edit did not change. currentCheckIns is recounted by the caller when
+-- the event has seats, and left alone otherwise.
+UPDATE buzz_event SET
+  title = @title,
+  description = @description,
+  location = @location,
+  "startsAt" = @starts_at,
+  "pointsValue" = @points_value,
+  "maxCheckIns" = @max_check_ins,
+  "currentCheckIns" = COALESCE(sqlc.narg(current_check_ins)::int, "currentCheckIns"),
+  "updatedAt" = now()
+WHERE id = @id
+RETURNING *;
+
+-- name: EventStartsAt :one
+SELECT "startsAt" FROM buzz_event WHERE id = $1;
+
+-- name: EventSetCheckIn :one
+UPDATE buzz_event SET "checkInEnabled" = @enabled, "updatedAt" = now()
+WHERE id = @id
+RETURNING id, title, "checkInEnabled";
+
+-- name: EventSetArchivedAt :one
+-- Archives with a time, or restores with none.
+UPDATE buzz_event SET "archivedAt" = sqlc.narg(archived_at), "updatedAt" = now()
+WHERE id = @id
+RETURNING *;
+
+-- name: EventRekey :one
+-- A new stored key: every code shown so far stops admitting people. A key that
+-- is taken is a unique violation, and the caller draws another.
+UPDATE buzz_event SET "checkInCode" = @check_in_code, "updatedAt" = now()
+WHERE id = @id
+RETURNING id, title;
+
+-- name: EventPresentKey :one
+-- What the projector's code is made of. Sent to nobody: PresentCode answers the
+-- code of the window, an officer's, never this.
+SELECT id, "checkInCode" FROM buzz_event WHERE id = $1;
+
+-- name: EventUserByEmail :one
+-- An exact match, as the TypeScript's eq(users.email, email) is. The caller has
+-- lower-cased the address.
+SELECT id, name, email FROM buzz_user WHERE email = $1;
+
+-- name: EventUserEmail :one
+SELECT email FROM buzz_user WHERE id = $1;
+
+-- name: EventAddManualCheckIn :exec
+-- A unique violation is a member who is already checked in.
+INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "actedByUserId")
+VALUES (@event_id, @user_id, 'manual', @points_earned, @acted_by_user_id);
+
+-- name: EventDropCheckIn :one
+-- No row is a member who was not checked in.
+DELETE FROM buzz_event_check_in
+WHERE "eventId" = @event_id AND "userId" = @user_id
+RETURNING id, "pointsEarned", method;
+
+-- name: EventSetCurrent :exec
+-- The counter of an event with seats.
+UPDATE buzz_event SET "currentCheckIns" = @current_check_ins, "updatedAt" = now()
+WHERE id = @id;
+
+-- name: EventRsvpTotal :one
+SELECT count(*)::int FROM buzz_event_rsvp WHERE "eventId" = $1;
+
+-- name: EventWaitlistHead :many
+-- Who is next in line, first in line first. Missing before the waitlist
+-- migration.
+SELECT w."userId" AS id, u.email
+FROM buzz_event_waitlist w
+JOIN buzz_user u ON u.id = w."userId"
+WHERE w."eventId" = @event_id
+ORDER BY w."createdAt" ASC, w."userId" ASC
+LIMIT @max_rows;
+
+-- name: EventWaitlistDrop :exec
+DELETE FROM buzz_event_waitlist
+WHERE "eventId" = @event_id AND "userId" = ANY(@user_ids::text[]);
+
+-- name: EventRsvpAdd :execrows
+-- Seats for members, all joined at one moment: the ones moved off the waitlist,
+-- and the member who RSVPs, who is the one the count says was added. The caller
+-- cuts the moment to the millisecond, as a JavaScript Date is, so the waitlist
+-- place of a TypeScript row counts it the same.
+INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
+SELECT @event_id::text, u, @at::timestamptz FROM unnest(@user_ids::text[]) AS u
+ON CONFLICT DO NOTHING;
+
+-- name: EventRsvpRecipients :many
+-- Who RSVPed: the members told when an event changes or is cancelled.
+SELECT u.id, u.email
+FROM buzz_event_rsvp r
+JOIN buzz_user u ON u.id = r."userId"
+WHERE r."eventId" = $1;
+
+-- name: EventCheckInExists :one
+SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2);
+
+-- name: EventAddCodeCheckIn :exec
+-- The points are the event's at this moment and are never recomputed. A unique
+-- violation is a member who is already checked in.
+INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned")
+VALUES (@event_id, @user_id, 'code', @points_earned);
+
+-- name: EventRsvpExists :one
+SELECT EXISTS (SELECT 1 FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2);
+
+-- name: EventRsvpDrop :execrows
+DELETE FROM buzz_event_rsvp WHERE "eventId" = @event_id AND "userId" = @user_id;
+
+-- name: EventWaitlistJoin :exec
+-- The place in line, at the millisecond a JavaScript Date holds, so the place the
+-- TypeScript counts for this row is the one Go counts.
+INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt")
+VALUES (@event_id, @user_id, @at)
+ON CONFLICT DO NOTHING;
+
+-- name: EventWaitlistJoinedAt :one
+SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2;
+
+-- name: EventWaitlistLeave :exec
+DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2;

@@ -25,7 +25,7 @@ type Option = {
   channel_types?: number[];
   options?: Option[];
 };
-type Command = Option & {
+export type Command = Option & {
   default_member_permissions?: string | null;
   contexts?: number[] | null;
 };
@@ -54,7 +54,7 @@ function describeOption(o: Option, depth: number): string[] {
     ];
   }
   const extras = [
-    o.required ? "required" : "optional",
+    o.required ? "required" : "",
     o.autocomplete ? "autocomplete" : "",
     o.choices ? `choices: ${o.choices.map((c) => c.name).join("|")}` : "",
     o.min_value !== undefined ? `min ${o.min_value}` : "",
@@ -64,34 +64,29 @@ function describeOption(o: Option, depth: number): string[] {
     o.channel_types ? `channel types ${o.channel_types.join(",")}` : "",
   ].filter(Boolean);
   return [
-    `${pad}${o.name}: ${kind}  ${extras.join(", ")}  ${o.description ?? ""}`.trimEnd(),
+    [`${pad}${o.name}: ${kind}`, extras.join(", "), o.description]
+      .filter(Boolean)
+      .join("  "),
   ];
 }
 
-function describeCommands(commands: Command[], filter?: string): string {
-  const f = filter?.trim().toLowerCase();
-  const blocks = commands
-    .filter((c) => !f || c.name.toLowerCase().includes(f))
-    .map((c) => {
-      const head = [`/${c.name}  ${c.description ?? ""}`.trimEnd()];
-      if (c.default_member_permissions) {
-        head.push(
-          `  default_member_permissions: ${c.default_member_permissions}`,
-        );
-      }
-      const body = (c.options ?? []).flatMap((o) => describeOption(o, 1));
-      return [...head, ...body].join("\n");
-    });
-  return blocks.length ? blocks.join("\n\n") : "No matching commands.";
+/** One command with its subcommands and options, as an indented block. */
+export function describeCommand(c: Command): string {
+  const head = [`/${c.name}  ${c.description ?? ""}`.trimEnd()];
+  if (c.default_member_permissions) {
+    head.push(`  default_member_permissions: ${c.default_member_permissions}`);
+  }
+  const body = (c.options ?? []).flatMap((o) => describeOption(o, 1));
+  return [...head, ...body].join("\n");
 }
 
 /**
  * The slash commands exactly as scripts/register-commands.ts sends them. The
  * registry only builds objects and reads no env, so importing it is safe.
  */
-export async function formatBotCommands(filter?: string): Promise<string> {
+export async function botCommands(): Promise<Command[]> {
   const { COMMANDS } = await importBot<{ COMMANDS: Command[] }>(
     "src/handlers/registry.ts",
   );
-  return describeCommands(COMMANDS, filter);
+  return COMMANDS;
 }

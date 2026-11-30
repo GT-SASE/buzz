@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -12,8 +13,22 @@ import (
 
 // Caller is the signed-in user behind a request.
 type Caller struct {
-	ID   string
-	Role string // MEMBER, ADMIN or SUPER_ADMIN, as in buzz_user.role
+	ID    string
+	Email string
+	Name  *string // nil when buzz_user.name is NULL
+	Role  string  // MEMBER, ADMIN or SUPER_ADMIN, as in buzz_user.role
+}
+
+// CallerFrom is the user behind the request. A handler takes the user from here
+// and from nowhere else: a request message never names the member it acts for,
+// so a member cannot act as another (TestMemberRequestsCarryNoUserID). Every
+// method has an access level, so requireAccess has set it by the time a handler
+// runs; an error here means a handler ran outside the Mux.
+func CallerFrom(ctx context.Context) (Caller, error) {
+	if c, ok := ctx.Value(callerKey{}).(*Caller); ok {
+		return *c, nil
+	}
+	return Caller{}, connect.NewError(connect.CodeInternal, errors.New("rpc: no caller in context"))
 }
 
 // Authenticate resolves a request's headers to its caller. It returns nil, nil
@@ -36,7 +51,10 @@ var denied = map[buzzv1.Access]string{
 	buzzv1.Access_ACCESS_SUPER_ADMIN: "Super admin access required.",
 }
 
-type callKey struct{}
+type (
+	callKey   struct{}
+	callerKey struct{}
+)
 
 // call is what the interceptors share about one request. failures creates it
 // so that it can log the caller that access admitted.
@@ -68,7 +86,7 @@ func requireAccess(authenticate Authenticate) connect.UnaryInterceptorFunc {
 			if need := accessOf(md); roleAccess[caller.Role] < need {
 				return nil, Refuse(connect.CodePermissionDenied, denied[need])
 			}
-			return next(ctx, req)
+			return next(context.WithValue(ctx, callerKey{}, caller), req)
 		}
 	}
 }

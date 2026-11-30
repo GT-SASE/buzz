@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { stripVTControlCharacters } from "node:util";
 
 import { readEnvFileValue, repoPath, repoRoot } from "./repo";
 
@@ -55,6 +56,7 @@ export function planChecks(tasks: CheckTask[], force = false): string[][] {
 export type GuardResult = { ok: true } | { ok: false; reason: string };
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const OVERRIDES = ["host", "hostaddr", "dbname", "database", "service"];
 
 /**
  * Refuses to run the test suite against anything but a local scratch database.
@@ -76,10 +78,22 @@ export function guardTestDatabase(
     return { ok: false, reason: `${key} points at neon.tech.` };
   }
   let host: string;
+  let parsed: URL;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    parsed = new URL(url);
+    host = parsed.hostname.toLowerCase();
   } catch {
     return { ok: false, reason: `${key} is not a valid URL.` };
+  }
+  // pgx and libpq let these override the URL's own host and database, so a
+  // local-looking URL could dial anywhere (sites/backend/internal/testdb.Guard).
+  for (const param of OVERRIDES) {
+    if (parsed.searchParams.has(param)) {
+      return {
+        ok: false,
+        reason: `${key} sets ${param} in the query, which overrides the URL.`,
+      };
+    }
   }
   if (!LOCAL_HOSTS.has(host)) {
     return {
@@ -97,6 +111,58 @@ export function guardTestDatabase(
 }
 
 export type CheckResult = { ok: boolean; output: string };
+
+/** bun's failing test and tsc's error: a failure wherever the line sits. */
+const HARD = /\(fail\)|\berror TS\d+/;
+
+/**
+ * Other lines a tool prints for a failure: `error:`, `Error:` or
+ * `TypeError:` at the start (after turbo's `pkg:task: `), eslint's
+ * `1:2  error`, prettier's `[warn]`, and `go test`'s `--- FAIL`.
+ */
+const REAL = /^(?:\S+: )?\s*\w*error:|\s\d+:\d+\s+error\s|\[warn\]|--- FAIL/i;
+
+/** Turbo and bun saying a task failed, which every failure prints. */
+const PLUMBING =
+  /\bexited (?:\(\d+\)|with code \d+)|^Failed:|\bERR_\w+|\brun failed\b/;
+
+/** Any line that merely mentions an error, such as a passing test's name. */
+const MENTION = /\berror\b|\bFAIL\b/i;
+
+/**
+ * The lines that say what broke, at most 15, each cut at 160 characters:
+ * the real failure lines, else the lines that mention an error, then the
+ * turbo and bun lines that say a task failed if there is room. With none of
+ * these, the last 10 lines. A passing test named "handles an error" is not a
+ * failure, and turbo's summary never pushes a real error out.
+ * The user and password in a URL (`://user:pass@host`) are replaced with
+ * `***` before the cut, so a test that prints a connection string leaks
+ * nothing.
+ */
+export function failureLines(output: string): string {
+  const lines = stripVTControlCharacters(output).split(/\r?\n/).filter(Boolean);
+  const real: string[] = [];
+  const mention: string[] = [];
+  const plumbing: string[] = [];
+  for (const l of lines) {
+    if (HARD.test(l)) real.push(l);
+    else if (PLUMBING.test(l)) plumbing.push(l);
+    else if (REAL.test(l)) real.push(l);
+    else if (MENTION.test(l)) mention.push(l);
+  }
+  const lead = real.length > 0 ? real : mention;
+  const hits = lead.length > 0 ? [...lead, ...plumbing] : lines.slice(-10);
+  return hits
+    .slice(0, 15)
+    .map((l) => l.replace(/(:\/\/)[^\s/@]+@/g, "$1***@").slice(0, 160))
+    .join("\n");
+}
+
+export const passText = (tasks: CheckTask[], secs: number) =>
+  `PASS ${tasks.join(",")} ${secs}s`;
+
+export const failText = (tasks: CheckTask[], output: string) =>
+  `FAIL ${tasks.join(",")}\n${failureLines(output)}`;
 
 export async function runChecks(
   tasks: CheckTask[],
@@ -121,13 +187,13 @@ export async function runChecks(
   env.SKIP_ENV_VALIDATION = "1";
   env.MSYS_NO_PATHCONV = "1";
 
-  let output = "";
+  const started = Date.now();
   for (const args of planChecks(tasks, force)) {
     const r = await runBun(args, env);
-    output += `${output ? "\n\n" : ""}bun ${args.join(" ")}\n${r.output}`;
-    if (!r.ok) return { ok: false, output };
+    if (!r.ok) return { ok: false, output: failText(tasks, r.output) };
   }
-  return { ok: true, output };
+  const secs = Math.round((Date.now() - started) / 100) / 10;
+  return { ok: true, output: passText(tasks, secs) };
 }
 
 function runBun(args: string[], env: NodeJS.ProcessEnv): Promise<CheckResult> {
@@ -143,7 +209,7 @@ function runBun(args: string[], env: NodeJS.ProcessEnv): Promise<CheckResult> {
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      const tail = out.trimEnd().split(/\r?\n/).slice(-80).join("\n");
+      const tail = out.trimEnd().split(/\r?\n/).slice(-300).join("\n");
       resolve({ ok: code === 0, output: tail });
     });
   });

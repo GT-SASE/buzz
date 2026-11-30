@@ -7,6 +7,9 @@
  * Only the signature headers and content-length are read. Do not base a decision
  * on x-forwarded-*, host or x-vercel-* headers: the signed payload is the only
  * source of identity here.
+ *
+ * An interaction listed in GO_ROUTES is answered by the Go service, once it has passed
+ * every check below; with the list empty nothing here changes. See go-forward.ts.
  */
 
 import { waitUntil } from "@vercel/functions";
@@ -23,6 +26,7 @@ import {
 } from "../discord/verify.ts";
 import { liveDependencies } from "../handlers/dependencies.ts";
 import { ROUTER } from "../handlers/registry.ts";
+import { unavailable } from "../handlers/router.ts";
 import {
   ConfigError,
   getAllowedGuildIds,
@@ -30,6 +34,13 @@ import {
   getDiscordPublicKey,
 } from "../lib/env.ts";
 import { isDeclaredLengthWithin, readBodyWithin } from "../lib/read-body.ts";
+import {
+  askGo,
+  isGoRoute,
+  relayDeferred,
+  type SignedInput,
+} from "./go-forward.ts";
+import { GO_ROUTES } from "./go-routes.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -54,6 +65,25 @@ function tooLarge(): Response {
 
 function forbidden(): Response {
   return new Response("forbidden", { status: 403 });
+}
+
+/**
+ * Go builds its replies from the same rules, and what it sends is checked once more
+ * before it is returned, so the same holds: nothing here posts where others can see.
+ * The work it deferred goes back to it from here, which keeps this invocation alive
+ * until it is done.
+ */
+async function answerFromGo(input: SignedInput): Promise<Response> {
+  const answer = await askGo(input);
+  if (answer === undefined) {
+    return respond(unavailable());
+  }
+  if (answer.deferred !== undefined) {
+    waitUntil(relayDeferred(answer.deferred));
+  }
+  return new Response(JSON.stringify(answer.reply), {
+    headers: { "content-type": "application/json" },
+  });
 }
 
 async function handle(request: Request): Promise<Response> {
@@ -102,6 +132,9 @@ async function handle(request: Request): Promise<Response> {
   const verified = interaction && verifiedInteractionFrom(signed);
   if (interaction === undefined || verified === undefined) {
     return forbidden();
+  }
+  if (isGoRoute(interaction, GO_ROUTES)) {
+    return answerFromGo({ body, signature, timestamp });
   }
 
   const { reply, after } = await ROUTER.handle(

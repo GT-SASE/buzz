@@ -1,0 +1,414 @@
+// While a router moves, a TypeScript writer and a Go writer of the same event
+// share its rows, so they have to take the locks in one order or Postgres ends
+// one of them as a deadlock. The rule is waitlist.ts's: whatever adds or removes
+// an RSVP, joins or leaves the waitlist or changes the seat count takes the event
+// row FOR UPDATE first, and checkIn does the same before it reads the counter.
+// These tests hold Go to the order the TypeScript statements are in, by reading
+// what it sends the database, and run both writers on one event at once.
+package event
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
+)
+
+// wire records every statement a pool sends, in order.
+type wire struct {
+	mu  sync.Mutex
+	sql []string
+}
+
+func (w *wire) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.sql = append(w.sql, d.SQL)
+	return ctx
+}
+
+func (w *wire) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (w *wire) take() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := w.sql
+	w.sql = nil
+	return out
+}
+
+var (
+	verbOf  = regexp.MustCompile(`(?i)^\s*(select|insert|update|delete)\b`)
+	fromOf  = regexp.MustCompile(`(?i)\bfrom\s+(buzz_\w+)`)
+	intoOf  = regexp.MustCompile(`(?i)\binto\s+(buzz_\w+)`)
+	updates = regexp.MustCompile(`(?i)^\s*update\s+(buzz_\w+)`)
+)
+
+// shape is a statement as "verb table", or "lock table" for a row lock. What is not
+// about the event's rows is left out: the transaction's own statements and its
+// savepoints, and the rate limit, which is taken before any transaction.
+func shape(sql string) string {
+	var b strings.Builder
+	for line := range strings.SplitSeq(sql, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "--") {
+			b.WriteString(line + "\n")
+		}
+	}
+	s := b.String()
+	verb := verbOf.FindStringSubmatch(s)
+	if verb == nil {
+		return ""
+	}
+	var table []string
+	switch strings.ToLower(verb[1]) {
+	case "insert":
+		table = intoOf.FindStringSubmatch(s)
+	case "update":
+		table = updates.FindStringSubmatch(s)
+	default:
+		table = fromOf.FindStringSubmatch(s)
+	}
+	if table == nil || table[1] == "buzz_rate_limit" || table[1] == "buzz_session" {
+		return ""
+	}
+	if strings.EqualFold(verb[1], "select") && strings.Contains(strings.ToUpper(s), "FOR UPDATE") {
+		return "lock " + table[1]
+	}
+	return strings.ToLower(verb[1]) + " " + table[1]
+}
+
+func shapes(sql []string) []string {
+	var out []string
+	for _, s := range sql {
+		if sh := shape(s); sh != "" {
+			out = append(out, sh)
+		}
+	}
+	return out
+}
+
+// tracedDesk is a fixture and a second service on the same database through a pool
+// that records what it sends, behind a server of its own.
+func tracedDesk(t *testing.T) (*fixture, *wire, func(id string) buzzv1connect.EventServiceClient) {
+	t.Helper()
+	f := setup(t)
+	cfg, err := pgxpool.ParseConfig(f.pool.Config().ConnConfig.ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &wire{}
+	cfg.ConnConfig.Tracer = w
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	svc := New(pool, nil)
+	svc.clock, svc.authSecret = f.svc.clock, f.svc.authSecret
+	srv := rpctest.Start(t, func(o ...connect.HandlerOption) (string, http.Handler) {
+		return buzzv1connect.NewEventServiceHandler(svc, o...)
+	})
+	return f, w, func(id string) buzzv1connect.EventServiceClient {
+		return buzzv1connect.NewEventServiceClient(http.DefaultClient, srv.URL, rpctest.As(id, f.roles[id]))
+	}
+}
+
+// What each call sends, in the order of packages/api/src/routers/event.ts and
+// waitlist.ts: the event row first, then the rows that hang off it. A "lock" is
+// the TypeScript's `.for("update")`; the others are one statement each.
+func TestEveryMemberWriteTakesTheEventRowFirstAndThenItsRowsInTheTypeScriptsOrder(t *testing.T) {
+	f, w, as := tracedDesk(t)
+	f.door(spec{id: "capped", startsAt: clock, seats: 5})
+	f.door(spec{id: "free", startsAt: clock})
+	f.event(spec{id: "seats", startsAt: clock.Add(day), seats: 2})
+	f.event(spec{id: "open", startsAt: clock.Add(day)})
+	f.event(spec{id: "line", startsAt: clock.Add(day), seats: 1})
+	f.rsvp("line", "bob", clock.Add(-hour))
+	f.wait("line", "cy", clock.Add(-hour))
+	f.event(spec{id: "queue", startsAt: clock.Add(day), seats: 1})
+	f.rsvp("queue", "ada", clock.Add(-2*hour))
+	f.wait("queue", "bob", clock.Add(-hour))
+	f.event(spec{id: "none", startsAt: clock.Add(day)})
+	f.rsvp("none", "ada", clock.Add(-hour))
+	f.event(spec{id: "gone", startsAt: clock.Add(day)})
+
+	for _, c := range []struct {
+		name string
+		call func() error
+		want []string
+	}{
+		{
+			// checkIn: eventForCode's findFirst, the locked select, the check for a
+			// duplicate (an event with seats only), the insert, recordPoints, the
+			// counter, and the totals after the commit.
+			"checkIn, an event with seats",
+			func() error { _, err := checkIn(as("ada"), f.shown("capped")); return err },
+			[]string{"select buzz_event", "lock buzz_event", "select buzz_event_check_in", "insert buzz_event_check_in", "insert buzz_points_ledger", "update buzz_event", "select buzz_event_check_in"},
+		},
+		{
+			"checkIn, an event without seats",
+			func() error { _, err := checkIn(as("ada"), f.shown("free")); return err },
+			[]string{"select buzz_event", "lock buzz_event", "insert buzz_event_check_in", "insert buzz_points_ledger", "select buzz_event_check_in"},
+		},
+		{
+			// rsvp: lockEvent, the member's own row, the count, the insert.
+			"rsvp, a seat left",
+			func() error { _, err := rsvp(as("ada"), "seats"); return err },
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "select buzz_event_rsvp", "insert buzz_event_rsvp"},
+		},
+		{
+			"rsvp, no seats limit",
+			func() error { _, err := rsvp(as("ada"), "open"); return err },
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "insert buzz_event_rsvp"},
+		},
+		{
+			// A full event: the line is joined in a savepoint, then the place is read.
+			"rsvp, the seats taken",
+			func() error { _, err := rsvp(as("ada"), "line"); return err },
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "select buzz_event_rsvp", "insert buzz_event_waitlist", "select buzz_event_waitlist", "select buzz_event_waitlist"},
+		},
+		{
+			// cancelRsvp: lockEvent, the delete, then in a savepoint the waitlist row
+			// and promoteWaitlist (the count, who is next, their row, their seat).
+			"cancelRsvp, which promotes the first in line",
+			func() error { _, err := cancelRsvp(as("ada"), "queue"); return err },
+			[]string{"lock buzz_event", "delete buzz_event_rsvp", "delete buzz_event_waitlist", "select buzz_event_rsvp", "select buzz_event_waitlist", "delete buzz_event_waitlist", "insert buzz_event_rsvp"},
+		},
+		{
+			"cancelRsvp, a place in line",
+			func() error { _, err := cancelRsvp(as("cy"), "line"); return err },
+			[]string{"lock buzz_event", "delete buzz_event_rsvp", "delete buzz_event_waitlist"},
+		},
+		{
+			"cancelRsvp, no seats limit",
+			func() error { _, err := cancelRsvp(as("ada"), "none"); return err },
+			[]string{"lock buzz_event", "delete buzz_event_rsvp", "delete buzz_event_waitlist", "select buzz_event_waitlist"},
+		},
+		{
+			"cancelRsvp, nothing to leave",
+			func() error { _, err := cancelRsvp(as("bob"), "open"); return err },
+			[]string{"lock buzz_event", "delete buzz_event_rsvp"},
+		},
+		{
+			"cancelRsvp, no such event",
+			func() error { _, err := cancelRsvp(as("ada"), "gone-for-good"); return err },
+			[]string{"lock buzz_event"},
+		},
+	} {
+		w.take()
+		if err := c.call(); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if got := shapes(w.take()); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got  %v\n want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// ------------------------------------------------------------- both at once
+
+func deadlocked(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "40P01"
+}
+
+// tsRsvp is what the TypeScript's rsvp does, one statement for each of its own
+// (event.ts and waitlist.ts), on a connection that is not Go's.
+func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var seats *int32
+		if err := tx.QueryRow(ctx, `SELECT "maxCheckIns" FROM buzz_event WHERE id = $1 FOR UPDATE`, eventID).Scan(&seats); err != nil {
+			return err
+		}
+		var going int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID).Scan(&going); err != nil || going > 0 {
+			return err
+		}
+		if seats != nil {
+			var taken int32
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, eventID).Scan(&taken); err != nil {
+				return err
+			}
+			if taken >= *seats {
+				at := time.Now().Truncate(time.Millisecond)
+				_, err := tx.Exec(ctx, `INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, at)
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, time.Now().Truncate(time.Millisecond))
+		return err
+	})
+}
+
+// tsCancel is cancelRsvp, with promoteWaitlist.
+func tsCancel(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var seats *int32
+		if err := tx.QueryRow(ctx, `SELECT "maxCheckIns" FROM buzz_event WHERE id = $1 FOR UPDATE`, eventID).Scan(&seats); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID)
+		if err != nil {
+			return err
+		}
+		removed := tag.RowsAffected() > 0
+		if seats == nil && !removed {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID); err != nil || !removed {
+			return err
+		}
+		free := int32(1 << 30)
+		if seats != nil {
+			var taken int32
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, eventID).Scan(&taken); err != nil {
+				return err
+			}
+			free = *seats - taken
+		}
+		if free <= 0 {
+			return nil
+		}
+		rows, err := tx.Query(ctx, `SELECT w."userId" FROM buzz_event_waitlist w JOIN buzz_user u ON u.id = w."userId"
+			WHERE w."eventId" = $1 ORDER BY w."createdAt", w."userId" LIMIT $2`, eventID, free)
+		if err != nil {
+			return err
+		}
+		next, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(next) == 0 {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = ANY($2)`, eventID, next); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") SELECT $1::text, u, $3::timestamptz FROM unnest($2::text[]) u ON CONFLICT DO NOTHING`, eventID, next, time.Now().Truncate(time.Millisecond))
+		return err
+	})
+}
+
+var errFull = errors.New("this event is full")
+
+// tsCheckIn is checkIn on an event the code was already matched to.
+func tsCheckIn(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var seats *int32
+		var current, points int32
+		if err := tx.QueryRow(ctx, `SELECT "maxCheckIns", "currentCheckIns", "pointsValue" FROM buzz_event WHERE id = $1 FOR UPDATE`, eventID).Scan(&seats, &current, &points); err != nil {
+			return err
+		}
+		if seats != nil {
+			var inside bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2)`, eventID, userID).Scan(&inside); err != nil {
+				return err
+			}
+			if inside {
+				return errors.New("already checked in")
+			}
+			if current >= *seats {
+				return errFull
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned") VALUES ($1, $2, 'code', $3)`, eventID, userID, points); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO buzz_points_ledger ("userId", delta, reason, source, "eventId") VALUES ($1, $2, 'Checked in', 'check_in', $3)`, userID, points, eventID); err != nil {
+			return err
+		}
+		if seats != nil {
+			_, err := tx.Exec(ctx, `UPDATE buzz_event SET "currentCheckIns" = $2 WHERE id = $1`, eventID, current+1)
+			return err
+		}
+		return nil
+	})
+}
+
+// mixed runs one writer for each member at once, the odd ones through the
+// TypeScript's statements and the even ones through Go, and fails the test on any
+// error that is not what the writers answer to a full event.
+func mixed(t *testing.T, members []string, goCall func(who string) error, tsCall func(ctx context.Context, who string) error) {
+	t.Helper()
+	var wg sync.WaitGroup
+	for i, who := range members {
+		wg.Go(func() {
+			kind, call := "TypeScript", func() error { return tsCall(t.Context(), who) }
+			if i%2 == 0 {
+				kind, call = "Go", func() error { return goCall(who) }
+			}
+			err := call()
+			full := errors.Is(err, errFull) || (connect.CodeOf(err) == connect.CodeInvalidArgument && strings.Contains(fmt.Sprint(err), "This event is full."))
+			if err != nil && !full {
+				t.Errorf("%s (%s): %v (deadlock: %v)", who, kind, err, deadlocked(err))
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestAGoWriterAndATypeScriptWriterQueueOnOneEventWithoutADeadlock(t *testing.T) {
+	f := setup(t)
+	members := f.users(12)
+	for round := range 4 {
+		id := fmt.Sprintf("both%d", round)
+		f.event(spec{id: id, startsAt: clock.Add(2 * day), seats: 3})
+
+		// Twelve RSVPs at once: three get seats, nine wait, whoever each came through.
+		mixed(t, members,
+			func(who string) error { _, err := rsvp(f.as(who), id); return err },
+			func(ctx context.Context, who string) error { return tsRsvp(ctx, f.pool, id, who) })
+		if g, w := len(f.going(id)), len(f.waiting(id)); g != 3 || w != 9 {
+			t.Fatalf("round %d: %d seated and %d waiting, want 3 and 9", round, g, w)
+		}
+
+		// Eleven cancels at once, the writers now the other way round: seats pass
+		// down the line, and when the twelfth member's goes last nobody is left
+		// holding one or waiting.
+		mixed(t, members[1:],
+			func(who string) error { _, err := cancelRsvp(f.as(who), id); return err },
+			func(ctx context.Context, who string) error { return tsCancel(ctx, f.pool, id, who) })
+		if err := tsCancel(t.Context(), f.pool, id, members[0]); err != nil {
+			t.Fatal(err)
+		}
+		if g, w := len(f.going(id)), len(f.waiting(id)); g != 0 || w != 0 {
+			t.Fatalf("round %d: %d still seated and %d still waiting", round, g, w)
+		}
+	}
+}
+
+func TestAGoCheckInAndATypeScriptCheckInQueueOnOneEventAndAdmitExactlyItsSeats(t *testing.T) {
+	f := setup(t)
+	members := f.users(10)
+	for round := range 4 {
+		id := fmt.Sprintf("door%d", round)
+		f.door(spec{id: id, startsAt: clock, seats: 3, points: 4})
+		code := f.shown(id)
+
+		mixed(t, members,
+			func(who string) error { _, err := checkIn(f.as(who), code); return err },
+			func(ctx context.Context, who string) error { return tsCheckIn(ctx, f.pool, id, who) })
+
+		if n, c := len(f.checkedIn(id)), f.current(id); n != 3 || c != 3 {
+			t.Fatalf("round %d: %d rows and a counter of %d, want 3 and 3", round, n, c)
+		}
+		var paid int
+		f.scan(`SELECT count(*) FROM buzz_points_ledger WHERE "eventId" = $1 AND source = 'check_in' AND delta = 4`, []any{id}, &paid)
+		if paid != 3 {
+			t.Fatalf("round %d: %d ledger rows, want 3", round, paid)
+		}
+	}
+}

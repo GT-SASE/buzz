@@ -31,6 +31,10 @@ import (
 
 var update = flag.Bool("update", false, "rewrite access.golden")
 
+// allowAll is an Internal check that lets every request in, for the tests that
+// are about what the Mux does after the internal secret.
+func allowAll(http.Header) bool { return true }
+
 // probe describes one method of the test service test.v1.Probe. Its request and
 // response are google.protobuf.Empty, or test.v1.Named when validated is set.
 type probe struct {
@@ -161,7 +165,8 @@ func newProbeMux(t *testing.T, probes []probe) *testMux {
 	t.Helper()
 	m := &testMux{}
 	m.Mux = NewMux(Config{
-		Log: &m.log,
+		Log:      &m.log,
+		Internal: allowAll,
 		Authenticate: func(_ context.Context, h http.Header) (*Caller, error) {
 			if role := h.Get("X-Test-Role"); role != "" {
 				return &Caller{ID: "u1", Role: role}, nil
@@ -378,7 +383,7 @@ func TestSuccessLogsNothing(t *testing.T) {
 // compressed body is refused outright, because inflating one past the cap costs
 // far more than the cap.
 func TestAuthServiceIsGuarded(t *testing.T) {
-	m := NewMux(Config{})
+	m := NewMux(Config{Internal: allowAll})
 	if err := m.Register(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewAuthServiceHandler(buzzv1connect.UnimplementedAuthServiceHandler{}, o...)
 	}); err != nil {

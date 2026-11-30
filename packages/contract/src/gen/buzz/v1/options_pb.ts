@@ -4,14 +4,14 @@
 
 import type { GenEnum, GenExtension, GenFile } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, extDesc, fileDesc } from "@bufbuild/protobuf/codegenv2";
-import type { MethodOptions } from "@bufbuild/protobuf/wkt";
+import type { EnumOptions, FieldOptions, MessageOptions, MethodOptions } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 
 /**
  * Describes the file buzz/v1/options.proto.
  */
 export const file_buzz_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("ChVidXp6L3YxL29wdGlvbnMucHJvdG8SB2J1enoudjEqXwoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19NRU1CRVIQARISCg5BQ0NFU1NfT0ZGSUNFUhACEhYKEkFDQ0VTU19TVVBFUl9BRE1JThADOkkKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNGGAyABKA4yDy5idXp6LnYxLkFjY2Vzc1IGYWNjZXNzQpsBCgtjb20uYnV6ei52MUIMT3B0aW9uc1Byb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChVidXp6L3YxL29wdGlvbnMucHJvdG8SB2J1enoudjEqXwoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19NRU1CRVIQARISCg5BQ0NFU1NfT0ZGSUNFUhACEhYKEkFDQ0VTU19TVVBFUl9BRE1JThADOkkKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNGGAyABKA4yDy5idXp6LnYxLkFjY2Vzc1IGYWNjZXNzOkYKDWxlZ2FjeV9yZXN1bHQSHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMY0oYDIAEoCVIMbGVnYWN5UmVzdWx0Ok0KEmxlZ2FjeV9udWxsX2NsZWFycxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY1IYDIAEoCVIQbGVnYWN5TnVsbENsZWFyczpJChBsZWdhY3lfbG93ZXJjYXNlEhwuZ29vZ2xlLnByb3RvYnVmLkVudW1PcHRpb25zGNOGAyABKAhSD2xlZ2FjeUxvd2VyY2FzZUKbAQoLY29tLmJ1enoudjFCDE9wdGlvbnNQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * Access is the lowest role that may call a method. The server refuses to
@@ -56,4 +56,43 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
  */
 export const access: GenExtension<MethodOptions, Access> = /*@__PURE__*/
   extDesc(file_buzz_v1_options, 0);
+
+/**
+ * legacy_result names the field of a response message that is the whole
+ * result of the tRPC procedure it replaces. A message cannot be null or a
+ * list, so a procedure that returned `row | null` or an array has a response
+ * with one field, and this option says which: while both backends run, the
+ * facade (packages/api/src/backend/legacy.ts) answers that field's value, null
+ * when it is an unset message or optional field.
+ *
+ * @generated from extension: string legacy_result = 50002;
+ */
+export const legacy_result: GenExtension<MessageOptions, string> = /*@__PURE__*/
+  extDesc(file_buzz_v1_options, 1);
+
+/**
+ * legacy_null_clears marks a bool of a request that stands for a null: it
+ * names the field of the same message that the tRPC input set to null to
+ * clear it. A message cannot tell null from left out, so a procedure that
+ * clears a value on null and keeps it when left out (`election.configure`'s
+ * `opensAt`) gets a switch beside the field. While both backends run, the
+ * facade sets the bool when the input has that key and its value is null. The
+ * bool is not an input key itself. A name that is not a field of the message
+ * is a mistake in the .proto, and the facade throws.
+ *
+ * @generated from extension: string legacy_null_clears = 50004;
+ */
+export const legacy_null_clears: GenExtension<FieldOptions, string> = /*@__PURE__*/
+  extDesc(file_buzz_v1_options, 2);
+
+/**
+ * legacy_lowercase marks an enum whose procedure values are lowercase
+ * ("submitted") where the proto names are not (SUBMITTED). The facade
+ * lowercases its bare value names on the way out and uppercases them on the
+ * way in.
+ *
+ * @generated from extension: bool legacy_lowercase = 50003;
+ */
+export const legacy_lowercase: GenExtension<EnumOptions, boolean> = /*@__PURE__*/
+  extDesc(file_buzz_v1_options, 3);
 

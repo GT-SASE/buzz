@@ -1,9 +1,11 @@
 import { initTRPC, TRPCError } from "@trpc/server";
+import { middlewareMarker } from "@trpc/server/unstable-core-do-not-import";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
 import { auth } from "@buzz/auth";
 import { db, isOfficerRole } from "@buzz/db";
+import { routeFor } from "./backend/routing";
 
 export type Defer = (task: () => Promise<unknown>) => void;
 
@@ -58,20 +60,60 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
-/** Signed-in members only: guarantees `ctx.session.user` is not null. */
-export const protectedProcedure = t.procedure
-  .use(timingMiddleware)
-  .use(({ ctx, next }) => {
-    if (!ctx.session?.user) {
-      throw new TRPCError({ code: "UNAUTHORIZED" });
+/**
+ * The facade for the move to the Go backend (packages/api/src/backend). For a
+ * procedure listed in `GO` it answers from Go and skips the rest of the chain,
+ * including the input parser and the session check: Go validates and
+ * authenticates for itself. For one in `SHADOW` it lets TypeScript answer, then
+ * asks Go in `ctx.defer` and records a difference. With both lists empty it is
+ * one lookup and `next()`; `forward.ts` is not even loaded.
+ *
+ * When a Go answer says an election announcement is owed, the drain is asked for
+ * in `ctx.defer` too, after the response has gone out. Where there is no `defer`
+ * (tests, scripts) nothing is asked: the 09:00 cron sends it.
+ */
+const backendMiddleware = t.middleware(
+  async ({ ctx, path, type, getRawInput, next }) => {
+    const route = routeFor(path, type);
+    if (route === "ts") return next();
+
+    const { callGo, shadow, drainAnnouncements } =
+      await import("./backend/forward");
+    if (route === "go") {
+      const data = await callGo(path, await getRawInput(), {
+        cookie: ctx.headers.get("cookie"),
+        onDrain: () => ctx.defer?.(() => drainAnnouncements()),
+      });
+      return { ok: true, data, ctx, marker: middlewareMarker };
     }
-    return next({
-      ctx: {
-        // infers the `session` as non-nullable
-        session: { ...ctx.session, user: ctx.session.user },
-      },
-    });
+
+    const result = await next();
+    await shadow(
+      ctx,
+      path,
+      getRawInput,
+      result.ok
+        ? { ok: true, data: result.data }
+        : { ok: false, error: result.error },
+    );
+    return result;
+  },
+);
+
+const baseProcedure = t.procedure.use(timingMiddleware).use(backendMiddleware);
+
+/** Signed-in members only: guarantees `ctx.session.user` is not null. */
+export const protectedProcedure = baseProcedure.use(({ ctx, next }) => {
+  if (!ctx.session?.user) {
+    throw new TRPCError({ code: "UNAUTHORIZED" });
+  }
+  return next({
+    ctx: {
+      // infers the `session` as non-nullable
+      session: { ...ctx.session, user: ctx.session.user },
+    },
   });
+});
 
 /**
  * Officer (admin) procedure.

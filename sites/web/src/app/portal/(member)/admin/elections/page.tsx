@@ -13,6 +13,11 @@ import { ElectionAdmin } from "./election-admin";
 
 export const metadata: Metadata = { title: "Elections" };
 
+// A Go answer that leaves an election announcement owed is followed by a drain in
+// after(), which runs inside this function's time (Go sends inside that call, up
+// to 55 s): 60 s, where no maxDuration was set before (the platform default).
+export const maxDuration = 60;
+
 export default function AdminElectionsPage() {
   return (
     <Suspense fallback={<AdminLoading />}>

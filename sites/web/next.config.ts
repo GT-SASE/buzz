@@ -14,6 +14,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@buzz/api",
     "@buzz/auth",
+    "@buzz/contract",
     "@buzz/db",
     "@buzz/discord-bot",
   ],

@@ -2,9 +2,41 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum"] },
+    "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum", "db/**"] },
+    // The page service's tests read the route folders of the web app and the
+    // TypeScript list of reserved slugs, and the query files' test reads which
+    // columns have $onUpdate, which a Go file does not name.
     "test": {
-      "inputs": ["**/*.go", "go.mod", "go.sum", "internal/rpc/access.golden"]
+      "inputs": [
+        "**/*.go",
+        "go.mod",
+        "go.sum",
+        "db/**",
+        "internal/rpc/access.golden",
+        "internal/bot/**/testdata/**",
+        "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/packages/api/src/page-slug.ts",
+        "$TURBO_ROOT$/packages/db/src/schema.ts",
+        "$TURBO_ROOT$/packages/api/src/backend/forward.ts"
+      ]
+    },
+    // Needs a disposable Postgres in TEST_DATABASE_URL. Without it the database
+    // tests skip. The rate limiter's test also runs the TypeScript limiter.
+    "test:db": {
+      "inputs": [
+        "**/*.go",
+        "go.mod",
+        "go.sum",
+        "db/**",
+        "internal/rpc/access.golden",
+        "internal/bot/**/testdata/**",
+        "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/packages/api/src/page-slug.ts",
+        "$TURBO_ROOT$/packages/api/src/rate-limit.ts",
+        "$TURBO_ROOT$/packages/db/src/**",
+        "$TURBO_ROOT$/tests/helpers/rate-limit-instance.ts"
+      ],
+      "env": ["TEST_DATABASE_URL"]
     },
     "lint": {
       "inputs": [

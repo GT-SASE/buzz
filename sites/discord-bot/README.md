@@ -92,6 +92,8 @@ The bot receives Discord's HTTP interactions and opens no gateway connection. It
 
 Discord allows 3 seconds for the first reply. So the bot makes one database read, sends a private acknowledgement, and finishes the work with `waitUntil`.
 
+The commands are moving to the Go service in `sites/backend` one at a time. `GO_ROUTES` in `src/http/go-routes.ts` lists the commands and button prefixes it answers, and it is empty. A request for a listed one passes every check here first, then goes to Go with its raw body and Discord's headers. Go checks the signature again and answers `{reply, deferred?}`, and the work it defers goes back to it through `waitUntil`. Moving a command back is removing it from the list. [docs/go-backend.md](../../docs/go-backend.md) has the rest.
+
 | Path             | Holds                                                      |
 | ---------------- | ---------------------------------------------------------- |
 | `src/http/`      | The two public endpoints, served as routes by `sites/web`  |
