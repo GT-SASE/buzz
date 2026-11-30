@@ -178,14 +178,17 @@ INSERT INTO buzz_election_ballot ("positionId", "candidateId")
 SELECT unnest(@position_ids::text[]), unnest(@candidate_ids::text[]);
 
 -- name: ElectionRollRecipients :many
--- Who an announcement goes to once the voter list is frozen.
+-- Who an announcement goes to once the voter list is frozen, in bytewise id order:
+-- the order an announcement's place is kept in, which a collation would change.
 SELECT u.id, u.email
 FROM buzz_election_roll r
 JOIN buzz_user u ON u.id = r."userId"
-WHERE r."electionId" = $1;
+WHERE r."electionId" = $1
+ORDER BY u.id COLLATE "C";
 
 -- name: ElectionRuleRecipients :many
--- Who an announcement goes to before that: the members who meet the rule now.
+-- Who an announcement goes to before that: the members who meet the rule now, in
+-- bytewise id order.
 SELECT u.id, u.email
 FROM (
   SELECT ci."userId"
@@ -197,7 +200,8 @@ FROM (
   GROUP BY ci."userId"
   HAVING count(*) >= @min_check_ins::int
 ) q
-JOIN buzz_user u ON u.id = q."userId";
+JOIN buzz_user u ON u.id = q."userId"
+ORDER BY u.id COLLATE "C";
 
 -- name: ElectionYears :many
 -- Every school year that has an election.

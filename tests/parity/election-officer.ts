@@ -29,10 +29,9 @@ import type { Case } from "./harness";
  * compares the rows it leaves: the election, its positions and candidates, the
  * voter list, and the audit row.
  *
- * No case here has a member who could be emailed: a flip to voting or to
- * published tells the voter list, and the TypeScript counts a send with no mail
- * configured as failed where Go has no announcer yet, so the lists are empty
- * (`roll: []`, no check-ins) wherever a notice goes out.
+ * A case that tells members (see ANNOUNCED) compares the counts of the notice. The
+ * parity server has no mail account, as the TypeScript side has none here, so
+ * every send counts as failed on both sides.
  */
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
@@ -647,6 +646,81 @@ const PHASE: Case[] = [
 const exportTally = (name: string, seed: Seed, electionId = ID) =>
   asOfficer("election.exportTally", name, { electionId }, seed);
 
+/**
+ * Members who are told. The parity server has no mail account, as the
+ * TypeScript side has none here, so each send counts as failed on both sides: the
+ * counts of the notice are what is compared, with the members who switched the
+ * emails off counted as skipped.
+ */
+const optedOut =
+  (user: string): Seed =>
+  async (sql) => {
+    await sql`insert into public.buzz_notification_preference ("userId", "electionEmails") values (${user}, false)`;
+  };
+
+const ANNOUNCED: Case[] = [
+  setPhase(
+    "opening voting tells the members on the frozen list",
+    "voting",
+    all(nominating, checkIns(MEMBER, 1), checkIns(NAMELESS, 1)),
+  ),
+  setPhase(
+    "opening voting skips a member who switched election emails off",
+    "voting",
+    all(
+      nominating,
+      checkIns(MEMBER, 1),
+      checkIns(NAMELESS, 1),
+      optedOut(MEMBER),
+    ),
+  ),
+  setPhase(
+    "publishing tells the frozen list",
+    "published",
+    election(ID, {
+      phase: "closed",
+      roll: [MEMBER, OFFICER, NAMELESS],
+      positions: approved,
+    }),
+  ),
+  setPhase(
+    "publishing skips a member who switched election emails off",
+    "published",
+    all(
+      election(ID, {
+        phase: "closed",
+        roll: [MEMBER, OFFICER, NAMELESS],
+        positions: approved,
+      }),
+      optedOut(OFFICER),
+    ),
+  ),
+  setPhase(
+    "closing the polls tells nobody, whoever is on the list",
+    "closed",
+    withBallots("voting"),
+  ),
+  setPhase(
+    "reopening nominations tells nobody",
+    "nominating",
+    election(ID, {
+      phase: "voting",
+      roll: [MEMBER, OFFICER],
+      positions: approved,
+    }),
+  ),
+  create(
+    "a new election tells the members with a counted check-in",
+    board,
+    all(checkIns(MEMBER, 1), checkIns(NAMELESS, 2)),
+  ),
+  create(
+    "a new election skips a member who switched election emails off",
+    board,
+    all(checkIns(MEMBER, 1), checkIns(NAMELESS, 1), optedOut(NAMELESS)),
+  ),
+];
+
 const TALLY: Case[] = [
   exportTally(
     "exports a closed election's counts, shares and turnout",
@@ -693,6 +767,7 @@ export const CASES: Case[] = [
   ...REMOVE,
   ...REVIEW,
   ...PHASE,
+  ...ANNOUNCED,
   ...TALLY,
   ...DELETE,
 ];

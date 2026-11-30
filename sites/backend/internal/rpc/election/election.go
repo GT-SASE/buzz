@@ -42,15 +42,21 @@ type Service struct {
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
 	flow  *flow.Flow
-	after flow.Defer
 }
 
-// New serves from pool, with phases changed by f. after sends the notices of a
-// flip a request triggered once its response is out; nil sends them in place. A
-// nil pool is for tests of the Mux, which refuse every call before a handler
-// runs.
-func New(pool *pgxpool.Pool, f *flow.Flow, after flow.Defer) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f, after: after}
+// owe says that n announcements wait for a drain that this call did not make:
+// the response, or the error, carries rpc.DrainHeader, and the facade then asks
+// for it (after it has answered the member), which cmd/server serves.
+func owe(ctx context.Context, n int) {
+	if n > 0 {
+		rpc.Owe(ctx, "election")
+	}
+}
+
+// New serves from pool, with phases changed by f. A nil pool is for tests of the
+// Mux, which refuse every call before a handler runs.
+func New(pool *pgxpool.Pool, f *flow.Flow) *Service {
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f}
 }
 
 // ts is an instant as the TypeScript read it from the driver: whole
@@ -118,8 +124,11 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		return nil, err
 	}
 	// A scheduled time that has passed takes effect on this request, not at the
-	// next cron run. Notices go out after the response.
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	// next cron run. Its announcement is drained after the response, on the
+	// facade's say-so (DrainHeader).
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
+	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -315,7 +324,9 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
 		return nil, err
 	}
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
+	if err != nil {
 		return nil, err
 	}
 	notOpen := func() error { return flow.BadRequest("Voting is not open for this election.") }

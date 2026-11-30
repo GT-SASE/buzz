@@ -35,7 +35,7 @@ func (n *Notifier) sendInvite(ctx context.Context, method Method, e InviteEvent,
 		Content: InviteICS(method, e, n.Mail.User, to, time.Now()),
 	})
 	if err != nil {
-		n.log().ErrorContext(ctx, "Calendar invite failed", "err", err)
+		n.log().ErrorContext(ctx, "Calendar invite failed", "err", redactAddresses(err.Error()))
 		return false
 	}
 	return true

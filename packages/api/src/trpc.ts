@@ -67,16 +67,22 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
  * authenticates for itself. For one in `SHADOW` it lets TypeScript answer, then
  * asks Go in `ctx.defer` and records a difference. With both lists empty it is
  * one lookup and `next()`; `forward.ts` is not even loaded.
+ *
+ * When a Go answer says an election announcement is owed, the drain is asked for
+ * in `ctx.defer` too, after the response has gone out. Where there is no `defer`
+ * (tests, scripts) nothing is asked: the 09:00 cron sends it.
  */
 const backendMiddleware = t.middleware(
   async ({ ctx, path, type, getRawInput, next }) => {
     const route = routeFor(path, type);
     if (route === "ts") return next();
 
-    const { callGo, shadow } = await import("./backend/forward");
+    const { callGo, shadow, drainAnnouncements } =
+      await import("./backend/forward");
     if (route === "go") {
       const data = await callGo(path, await getRawInput(), {
         cookie: ctx.headers.get("cookie"),
+        onDrain: () => ctx.defer?.(() => drainAnnouncements()),
       });
       return { ok: true, data, ctx, marker: middlewareMarker };
     }

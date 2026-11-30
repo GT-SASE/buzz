@@ -33,11 +33,12 @@ type stack struct {
 	pool *pgxpool.Pool
 }
 
-// newCommittee and newEvent are committee.New and event.New; a test swaps them to
+// newCommittee, newEvent and newFlow are committee.New, event.New and flow.New; a test swaps them to
 // see what each stack is given.
 var (
 	newCommittee = committee.New
 	newEvent     = event.New
+	newFlow      = flow.New
 )
 
 // registerServices mounts every service on m. It returns an error when a method
@@ -79,11 +80,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			return buzzv1connect.NewMentorshipServiceHandler(mentorship.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			// TODO: nothing announces a flip yet, so a nil Announcer and a nil Defer
-			// (the notice is sent in place, within a deadline). notify.Notifier takes
-			// the announcement over with the election messages; the deferral waits for
-			// the deploy that proves the response can go out before the work ends.
-			return buzzv1connect.NewElectionServiceHandler(election.New(pool, flow.New(pool, nil), nil), opts...)
+			// The flow sends a phase with the stack's notifier, so the shadow stack,
+			// which is given none, announces and queues nothing.
+			return buzzv1connect.NewElectionServiceHandler(election.New(pool, newFlow(pool, flow.NewSender(notifier, pool))), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewEventServiceHandler(newEvent(pool, notifier), opts...)

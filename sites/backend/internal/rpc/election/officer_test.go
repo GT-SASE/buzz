@@ -143,7 +143,7 @@ func TestOfficerCallsRefuseAMember(t *testing.T) {
 	// No pool: a call that reached the database would panic, and the failure
 	// interceptor would answer internal, not permission_denied.
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil), nil), opts...)
+		return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil)), opts...)
 	})
 	methods := buzzv1.File_buzz_v1_election_proto.Services().ByName("ElectionService").Methods()
 	var officer, member []string

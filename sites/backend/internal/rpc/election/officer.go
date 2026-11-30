@@ -96,6 +96,19 @@ func checkTitle(raw, field, noun string, max int) (string, *rpc.Violation) {
 	return title, nil
 }
 
+// officerInline is how long an officer's own call sends the announcement it
+// started, so the counts it answers with are those of a list that fits (the
+// legacy behaviour). A longer list is finished by a drain, after the answer.
+const officerInline = 5 * time.Second
+
+// pendingN is the count owed of a flag.
+func pendingN(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 // noticeOf is the Notice an officer reads after a change that told people.
 func noticeOf(n flow.Notice) *buzzv1.Notice {
 	return &buzzv1.Notice{
@@ -147,7 +160,9 @@ func (s *Service) Years(ctx context.Context, _ *connect.Request[buzzv1.ElectionS
 // watches the race; turnout shows throughout. Like Current it starts the phase
 // changes that are due, so it is never shadowed.
 func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceListRequest]) (*connect.Response[buzzv1.ElectionServiceListResponse], error) {
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
+	if err != nil {
 		return nil, err
 	}
 	year := terms.SchoolYear(time.Now())
@@ -283,10 +298,15 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.Electi
 	}
 
 	var created buzz.BuzzElection
+	var queued string
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
 		if created, err = q.ElectionInsert(ctx, params); err != nil {
+			return err
+		}
+		// The announcement a new election owes is written with it.
+		if queued, err = s.flow.Queue(ctx, q, created.ID, created.Title, flow.Phase(created.Phase)); err != nil {
 			return err
 		}
 		orders := make([]int32, len(positionTitles))
@@ -308,10 +328,10 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.Electi
 		return nil, err
 	}
 
-	// A new election opens for nominations. Told after the commit.
-	notice := s.flow.Announce(ctx, buzz.ElectionLockRow{
-		ID: created.ID, Title: created.Title, MinCheckIns: created.MinCheckIns, RollFrozenAt: created.RollFrozenAt,
-	}, flow.Phase(created.Phase), time.Now())
+	// A new election opens for nominations, and that is announced: sent here for as
+	// long as the inline budget allows, and left to a drain beyond it.
+	notice, pending := s.flow.DrainOne(ctx, queued, officerInline)
+	owe(ctx, pendingN(pending))
 	return connect.NewResponse(&buzzv1.ElectionServiceCreateResponse{
 		Id: created.ID, Year: created.Year, Title: created.Title, Phase: phaseEnum(created.Phase),
 		OpensAt: ts(created.OpensAt), ClosesAt: ts(created.ClosesAt), MinCheckIns: created.MinCheckIns, RollFrozenAt: ts(created.RollFrozenAt),
@@ -595,10 +615,11 @@ func (s *Service) SetPhase(ctx context.Context, req *connect.Request[buzzv1.Elec
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.flow.Advance(ctx, flow.Options{ElectionID: req.Msg.ElectionId, To: phaseOf(req.Msg.Phase), ActorID: caller.ID})
+	res, err := s.flow.Advance(ctx, flow.Options{ElectionID: req.Msg.ElectionId, To: phaseOf(req.Msg.Phase), ActorID: caller.ID, Inline: officerInline})
 	if err != nil {
 		return nil, err
 	}
+	owe(ctx, pendingN(res.Pending))
 	// Not scheduled, so it always changes or fails.
 	if !res.Changed {
 		return nil, flow.BadRequest(res.Reason)

@@ -172,6 +172,14 @@ export default tseslint.config(
     },
   },
   {
+    // go-forward.ts calls the Go service at PRIVATE_API_URL, never Discord: it names no
+    // Discord route, and what Go answers is checked as a direct response before it is
+    // returned. Only fetch is allowed here; the import rules above still apply.
+    name: "discord-bot/go-service-fetch",
+    files: ["sites/discord-bot/src/http/go-forward.ts"],
+    rules: { "no-restricted-globals": "off" },
+  },
+  {
     name: "discord-bot/db-driver",
     files: ["sites/discord-bot/src/db/**/*.ts"],
     ignores: ["**/*.test.ts"],
