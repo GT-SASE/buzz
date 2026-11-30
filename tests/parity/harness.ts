@@ -264,13 +264,30 @@ export function blankDrawn(tables: Tables, drawn: Case["drawn"]): Tables {
  */
 const WHOLE_MS = ["buzz_event_rsvp.createdAt", "buzz_event_waitlist.createdAt"];
 
-/** The columns of `WHOLE_MS` that hold an instant finer than a millisecond. */
-export function finerThanMs(side: string, tables: Tables): string[] {
+/**
+ * The columns of `WHOLE_MS` that hold an instant finer than a millisecond, in
+ * rows the call wrote: a row of `seeded`, the tables as they stood before the
+ * call, is a case's own setup (a seed may use the database's `now()`).
+ */
+export function finerThanMs(
+  side: string,
+  tables: Tables,
+  seeded: Tables = {},
+): string[] {
+  const key = (row: unknown) => {
+    const { eventId, userId } = row as Record<string, unknown>;
+    return `${String(eventId)}|${String(userId)}`;
+  };
   return WHOLE_MS.flatMap((path) => {
     const [table = "", column = ""] = path.split(".");
+    const old = new Set((seeded[table] ?? []).map(key));
     const fine = (tables[table] ?? []).some((row) => {
       const value = (row as Record<string, unknown>)[column];
-      return typeof value === "string" && /\.\d{4,}/.test(value);
+      return (
+        !old.has(key(row)) &&
+        typeof value === "string" &&
+        /\.\d{4,}/.test(value)
+      );
     });
     return fine
       ? [`${side}:${table}[].${column} is finer than a millisecond`]
@@ -429,7 +446,7 @@ export async function startHarness(): Promise<Harness> {
       );
       await own.close();
       const tsTables = blankDrawn(await snapshot(tsDb), c.drawn);
-      const fine = finerThanMs("ts", tsTables);
+      const fine = finerThanMs("ts", tsTables, before);
       await tsDb.close();
 
       // Go's, on another fresh copy of the same template.
@@ -446,7 +463,7 @@ export async function startHarness(): Promise<Harness> {
         ),
       );
       const goTables = blankDrawn(await snapshot(goDb), c.drawn);
-      fine.push(...finerThanMs("go", goTables));
+      fine.push(...finerThanMs("go", goTables, before));
       await goDb.close();
 
       const data = (outcome: Outcome) => (outcome.ok ? outcome.data : null);

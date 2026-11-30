@@ -6,8 +6,6 @@
 package event
 
 import (
-	"encoding/json"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -57,18 +55,9 @@ func TestARoomOfThirtyScanningAtOnceIsAdmittedOnceEachOnAnEventWithNoLimit(t *te
 	}
 
 	// Throughput is recorded, not asserted tightly: the number is mostly the
-	// machine. It is written to the file BENCH_JSON names, and only then, like the
-	// TypeScript's, so a regression into serial execution shows as a multiple.
+	// machine, so it is logged (go test -v) and a regression into serial execution
+	// shows as a multiple.
 	t.Logf("%d scans in %v, %v each", room, elapsed, elapsed/room)
-	if path := os.Getenv("BENCH_JSON"); path != "" {
-		out, err := json.MarshalIndent(map[string]any{"room": room, "elapsedMs": elapsed.Milliseconds(), "perScanMs": float64(elapsed.Microseconds()) / 1000 / room}, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, out, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if elapsed > 30*time.Second {
 		t.Errorf("the room took %v", elapsed)
 	}
