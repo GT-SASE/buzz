@@ -74,6 +74,23 @@ export const NEVER_SHADOW: readonly string[] = [
   "member.exportRoster",
 ];
 
+/**
+ * What the upload routes ask of Go. They are route handlers, not tRPC
+ * procedures, so no procedure has these names; `GO` may still list them, or
+ * their router (`resume.*`), and a route serves from Go exactly when
+ * `routeFor` says so for its path. `BUZZ_FORCE_TS` is their rollback too.
+ * `level` is what the route checks before it calls, and what Go requires.
+ */
+export const ROUTE_CALLS = {
+  "resume.download": { type: "query", level: "member" },
+  "resume.downloadMember": { type: "query", level: "officer" },
+  "resume.upload": { type: "mutation", level: "member" },
+  "headshot.upload": { type: "mutation", level: "member" },
+  "headshot.removeMine": { type: "mutation", level: "member" },
+} as const;
+
+export type RouteCall = keyof typeof ROUTE_CALLS;
+
 export type Route = "ts" | "go" | "shadow";
 
 export type Lists = {
