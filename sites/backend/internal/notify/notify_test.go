@@ -185,6 +185,22 @@ func TestApplicationDecision(t *testing.T) {
 		}
 	})
 
+	t.Run("logs why a send was refused without the applicant's address, which the server's reply echoes", func(t *testing.T) {
+		r := newRig()
+		r.n.Mail.Transport = echoing{}
+		got := r.n.ApplicationDecision(t.Context(), ada, "accepted", "fall-2026")
+		if got != (Notice{Failed: 1, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		log := r.log.String()
+		if !strings.Contains(log, "Application decision email failed") || !strings.Contains(log, "Recipient address rejected") {
+			t.Errorf("the failure was not logged with its reason: %q", log)
+		}
+		if strings.Contains(log, "ada@") || strings.Contains(log, "example.com") {
+			t.Errorf("the log names the applicant: %q", log)
+		}
+	})
+
 	t.Run("counts an unconfigured mailer as not sent", func(t *testing.T) {
 		r := newRig()
 		r.n.Mail = nil
