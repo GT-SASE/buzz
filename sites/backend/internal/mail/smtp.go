@@ -115,7 +115,7 @@ func (m Message) bytes(now time.Time, id string) ([]byte, *mail.Address, error) 
 		}
 		header("Reply-To", reply.String())
 	}
-	header("Subject", mime.QEncoding.Encode("utf-8", m.Subject))
+	header("Subject", foldWords(mime.QEncoding.Encode("utf-8", m.Subject)))
 	header("Message-ID", "<"+id+"@"+domain+">")
 	header("MIME-Version", "1.0")
 	if m.Invite == nil {
@@ -167,4 +167,13 @@ func writeQuotedPrintable(w io.Writer, s string) error {
 		return err
 	}
 	return qp.Close()
+}
+
+// foldWords puts a line break before each encoded word after the first. Go
+// writes the words of a long Subject one line, a space apart; a header line may
+// not pass 998 octets (RFC 5322), and the words here are at most 75 each, so a
+// folded line is at most 76 (RFC 2047). A reader joins the words again: the white
+// space between two encoded words is not part of the text.
+func foldWords(encoded string) string {
+	return strings.ReplaceAll(encoded, "?= =?", "?=\r\n =?")
 }

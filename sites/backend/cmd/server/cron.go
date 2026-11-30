@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 )
 
 // electionsPath is the cron route of the election flips, the path of
@@ -40,4 +43,14 @@ func mountCron(mux *http.ServeMux, flows *flow.Flow, secret string) {
 		}
 		return electionsRun{Flipped: len(run.Flipped), Skipped: len(run.Skipped)}, nil
 	}))
+}
+
+// cronFlow is the flow the cron runs: on the live pool, and with the live
+// notifier, so what it opens and publishes is announced as an officer's click is.
+// It is nil with no database.
+func cronFlow(pool *pgxpool.Pool, n *notify.Notifier) *flow.Flow {
+	if pool == nil {
+		return nil
+	}
+	return newFlow(pool, flow.NewAnnouncer(n, pool))
 }
