@@ -321,3 +321,66 @@ func TestSearchEvents(t *testing.T) {
 		wantError(t, err, InvalidInput, "")
 	})
 }
+
+func TestSearchEventsByName(t *testing.T) {
+	t.Parallel()
+	s, b := newStore(t)
+	ctx := context.Background()
+	names := func(choices []EventChoice) []string {
+		out := make([]string, len(choices))
+		for i, c := range choices {
+			out[i] = c.Name
+		}
+		return out
+	}
+
+	t.Run("lists active events first at the cap, then the latest dates", func(t *testing.T) {
+		// ports: access-layer "lists active events first at the cap, then the latest dates"
+		g := insertGuild(t, s)
+		exec(t, b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by, status)
+			SELECT $1, $2, 'Old ' || n, date '2030-01-15', $3, 'closed' FROM generate_series(1, 101) AS n`,
+			g.GuildID, g.ChannelID, fakeID())
+		exec(t, b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by)
+			VALUES ($1, $2, 'Live', '2020-01-01', $3)`, g.GuildID, g.ChannelID, fakeID())
+		exec(t, b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by, status)
+			VALUES ($1, $2, 'Newer', '2031-01-01', $3, 'closed')`, g.GuildID, g.ChannelID, fakeID())
+
+		got, err := s.SearchEvents(ctx, g.GuildID, "")
+		noError(t, err)
+		if len(got) != autocompleteChoices || got[0].Name != "Live" || got[1].Name != "Newer" {
+			t.Errorf("found %d choices led by %v, want %d led by the active event, then the latest closed one", len(got), names(got[:2]), autocompleteChoices)
+		}
+	})
+
+	t.Run("finds a term as plain text, ignoring case, in this guild's live events only", func(t *testing.T) {
+		// ports: access-layer describe("autocomplete") it.each
+		g := insertGuild(t, s)
+		other := insertGuild(t, s)
+		add := func(g guild, name string) {
+			exec(t, b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by)
+				VALUES ($1, $2, $3, '2030-01-01', $4)`, g.GuildID, g.ChannelID, name, fakeID())
+		}
+		add(g, "Spring social")
+		add(g, "Budget 100%")
+		add(g, "Spring cancelled")
+		exec(t, b, "UPDATE discord_bot.events SET deleted_at = now() WHERE name = 'Spring cancelled'")
+		add(other, "Spring social elsewhere")
+
+		for _, tc := range []struct {
+			term string
+			want []string
+		}{
+			{"SPRING", []string{"Spring social"}},
+			{"%", []string{"Budget 100%"}},
+			{"x,deleted_at.not.is.null", []string{}},
+		} {
+			got, err := s.SearchEvents(ctx, g.GuildID, tc.term)
+			noError(t, err)
+			if !slices.Equal(names(got), tc.want) {
+				t.Errorf("term %q found %v, want %v", tc.term, names(got), tc.want)
+			}
+		}
+		_, err := s.SearchEvents(ctx, g.GuildID, "a\x00")
+		wantError(t, err, InvalidInput, "")
+	})
+}
