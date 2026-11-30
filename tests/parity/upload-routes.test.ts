@@ -443,10 +443,20 @@ describe.skipIf(!process.env.PARITY)(
         routes.resume.GET(request("/api/portal/resume", "GET", person)),
       );
 
-    const downloadMember = (person: Person | null, id: string) =>
+    const downloadMember = (
+      person: Person | null,
+      id: string,
+      extra: Record<string, string> = {},
+    ) =>
       act(person, () =>
         routes.member.GET(
-          request(`/api/portal/admin/members/${id}/resume`, "GET", person),
+          request(
+            `/api/portal/admin/members/${id}/resume`,
+            "GET",
+            person,
+            undefined,
+            extra,
+          ),
           { params: Promise.resolve({ id }) },
         ),
       );
@@ -518,6 +528,20 @@ describe.skipIf(!process.env.PARITY)(
       out.push(["unknown", await downloadMember(officer, "up-nobody-at-all")]);
       out.push(["has no resume", await downloadMember(officer, nobody.id)]);
       out.push(["audit before", await auditRows(member)]);
+      // A link from another site must not write an audit row, or read the file.
+      out.push([
+        "cross-site origin",
+        await downloadMember(officer, member.id, {
+          origin: "https://evil.example",
+        }),
+      ]);
+      out.push([
+        "cross-site fetch",
+        await downloadMember(officer, member.id, {
+          "sec-fetch-site": "cross-site",
+        }),
+      ]);
+      out.push(["audit still before", await auditRows(member)]);
       out.push(["the officer", await downloadMember(officer, member.id)]);
       out.push(["audit after", await auditRows(member)]);
       return out.map(alike);
@@ -596,6 +620,17 @@ describe.skipIf(!process.env.PARITY)(
         const go = await memberDownloadPlay();
         expect(go).toEqual(ts);
         expect(JSON.stringify(ts)).toContain('"action":"resume.download"');
+        // Both sides share the route's own check, so the two agreeing is not enough:
+        // a request from another site is refused, and writes no audit row.
+        for (const side of [ts, go]) {
+          const steps = new Map(side as [string, unknown][]);
+          for (const step of ["cross-site origin", "cross-site fetch"]) {
+            expect((steps.get(step) as { status: number }).status).toBe(403);
+          }
+          expect(steps.get("audit still before")).toEqual(
+            steps.get("audit before"),
+          );
+        }
       },
       SLOW,
     );
@@ -616,33 +651,64 @@ describe.skipIf(!process.env.PARITY)(
       SLOW,
     );
 
+    // Eight a minute, and a request Next refuses before Go sees it still counts: the
+    // ninth is limited whatever the first eight were.
+    async function refusedLimitPlay() {
+      const out: unknown[] = [];
+      for (const [label, file] of [
+        ["no file", null],
+        ["over the limit", pdfOf(MAX_RESUME + 1)],
+      ] as const) {
+        const member = await who(`refused-${label.replace(/ /g, "-")}`);
+        const statuses: number[] = [];
+        let last: unknown;
+        for (let i = 0; i < 10; i++) {
+          last = await upload(member, file);
+          statuses.push((last as { status: number }).status);
+        }
+        out.push([label, statuses, last]);
+      }
+      return alike(out);
+    }
+
     it(
-      "refuse a file over the limit in Next without spending a token, which TypeScript did spend",
+      "limit a résumé that Next refuses before Go sees it, as TypeScript did",
       async () => {
-        // The one place the two differ: Go takes the token when it is given the file,
-        // and a file over the limit is never sent. A refusal costs the member nothing.
-        const remaining = async () => {
-          const member = await who(
-            `measure-${crypto.randomUUID().slice(0, 6)}`,
-          );
-          const refused = (await upload(member, pdfOf(MAX_RESUME + 1))) as {
-            status: number;
-          };
-          expect(refused.status).toBe(400);
-          let fits = 0;
-          for (let i = 0; i < 9; i++) {
-            if (
-              ((await upload(member, PDF)) as { status: number }).status === 200
-            )
-              fits++;
-          }
-          return fits;
-        };
         mode = "ts";
-        const ts = await remaining();
+        const ts = await refusedLimitPlay();
         mode = "go";
-        const go = await remaining();
-        expect([ts, go]).toEqual([7, 8]);
+        const go = await refusedLimitPlay();
+        expect(go).toEqual(ts);
+        for (const [, statuses] of go as [string, number[]][]) {
+          expect(statuses).toEqual([
+            400, 400, 400, 400, 400, 400, 400, 400, 429, 429,
+          ]);
+        }
+      },
+      SLOW,
+    );
+
+    it(
+      "refuse a body whose length says it is over the limit before reading it",
+      async () => {
+        mode = "go";
+        const member = await who("long-body");
+        const answer = (await act(member, () =>
+          routes.resume.POST(
+            request(
+              "/api/portal/resume",
+              "POST",
+              member,
+              form(PDF, "cv.pdf", "application/pdf"),
+              { "content-length": String(MAX_RESUME + 128 * 1024) },
+            ),
+          ),
+        )) as { status: number; body: { error: string } };
+        expect(answer.status).toBe(413);
+        expect(answer.body.error).toBe(
+          "Resumes must be a PDF of 2 MB or less.",
+        );
+        expect((await resumeRows(member)).length).toBe(0);
       },
       SLOW,
     );

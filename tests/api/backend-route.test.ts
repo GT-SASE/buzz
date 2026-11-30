@@ -3,7 +3,10 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { TRPCError } from "@trpc/server";
 
 import { goFailure, isoOf } from "../../packages/api/src/backend/route";
-import { routeClients } from "../../packages/api/src/backend/forward";
+import {
+  ROUTE_TIMEOUT_MS,
+  routeClients,
+} from "../../packages/api/src/backend/forward";
 import { stubEnv, unstubAllEnvs } from "../helpers/env";
 
 // The words and statuses the upload routes answered before they called Go.
@@ -166,5 +169,36 @@ describe("isoOf", () => {
       isoOf({ seconds: 1_700_000_000n, nanos: 123_000_000 } as never),
     ).toBe("2023-11-14T22:13:20.123Z");
     expect(() => isoOf(undefined)).toThrow();
+  });
+});
+
+describe("a Go that hangs", () => {
+  it("ends as DeadlineExceeded, which the route answers as unavailable", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => new Promise<Response>(() => undefined),
+    });
+    try {
+      const { resume } = routeClients(
+        null,
+        {
+          baseUrl: `http://127.0.0.1:${server.port}`,
+          internalSecret: "s".repeat(40),
+        },
+        150,
+      );
+      const failure: unknown = await resume
+        .download({})
+        .catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(ConnectError);
+      expect((failure as ConnectError).code).toBe(Code.DeadlineExceeded);
+      expect(goFailure(failure, MESSAGES).status).toBe(503);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  it("is waited for 15 s unless a call says otherwise", () => {
+    expect(ROUTE_TIMEOUT_MS).toBe(15_000);
   });
 });

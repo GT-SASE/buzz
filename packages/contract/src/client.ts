@@ -27,6 +27,12 @@ export type BackendOptions = {
    */
   cookie?: string | null;
   /**
+   * How long a call may take before the client gives up with DeadlineExceeded.
+   * Unset, a call waits as long as fetch does, and a Go that hangs hangs the
+   * caller; a call can still set its own `timeoutMs`.
+   */
+  timeoutMs?: number;
+  /**
    * Marks a call made only to compare Go's answer with TypeScript's (shadow
    * mode). The service serves it from a database pool that cannot write.
    */
@@ -62,7 +68,7 @@ function sessionToken(cookie: string | null | undefined): string | undefined {
  */
 export function createBackendClient<S extends DescService>(
   service: S,
-  { baseUrl, internalSecret, cookie, shadow }: BackendOptions,
+  { baseUrl, internalSecret, cookie, shadow, timeoutMs }: BackendOptions,
 ): Client<S> {
   const token = sessionToken(cookie);
   const addHeaders: Interceptor = (next) => (req) => {
@@ -77,6 +83,7 @@ export function createBackendClient<S extends DescService>(
     service,
     createConnectTransport({
       baseUrl: baseUrl.replace(/\/+$/, "") + RPC_PREFIX,
+      defaultTimeoutMs: timeoutMs,
       interceptors: [addHeaders],
     }),
   );
