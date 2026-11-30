@@ -16,8 +16,8 @@ import (
 
 // botPrefix is where the bot's two routes sit. It is under /internal, outside
 // /api/backend, the cron paths and the Discord path, the only prefixes the public
-// rewrites send here: P2's root vercel.toml must keep it so, with no rewrite source
-// that matches /internal.
+// rewrites send here: the root vercel.toml keeps it so, with no rewrite source that
+// matches /internal (tests/repo/deploy.test.ts fails if one does).
 const botPrefix = "/internal/discord/"
 
 // openBot connects the bot's own role, bot_app, from DISCORD_BOT_DATABASE_URL. It is

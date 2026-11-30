@@ -1,9 +1,10 @@
 import { execSync } from "node:child_process";
 
 /**
- * Vercel Root Directory is sites/web, so this runs from the repo root via
- * `cd ../.. && bun run vercel-build`. Apply committed SQL when a database is
- * configured; skip when a preview has none so the public site still builds.
+ * The frontend service in vercel.toml is rooted at sites/web, so it runs this
+ * from the repo root via `cd ../.. && bun run vercel-build`. Apply committed
+ * SQL when a database is configured; skip when a preview has none so the public
+ * site still builds.
  */
 function run(command) {
   execSync(command, { stdio: "inherit" });

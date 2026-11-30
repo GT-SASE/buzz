@@ -851,7 +851,9 @@ describe("event.getById check-in state", () => {
       c.then = (resolve: (v: unknown) => unknown) => resolve(result);
       return c;
     };
-    const results = [[], [{ total: 0 }], [], [], []];
+    // Roster, its count, RSVPs, the waitlist, the subquery that leaves out a
+    // member who holds a seat, and the series lookup, in the order they are built.
+    const results = [[], [{ total: 0 }], [], [], [], []];
     let call = 0;
     const db = {
       query: {

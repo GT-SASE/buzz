@@ -30,7 +30,7 @@ export const MAX_ATTEMPTS_WITH_PING = 3;
 
 const MS_PER_DAY = 86_400_000;
 /**
- * When a schedule slot starts: the first discord-reminders cron in sites/web/vercel.json,
+ * When a schedule slot starts: the first discord-reminders cron in vercel.toml,
  * which cron-endpoint.test.ts checks. `beginJobRun` is given the slot's start.
  */
 export const SLOT_START_HOUR_UTC = 15;

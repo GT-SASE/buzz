@@ -67,7 +67,7 @@ Vercel's project transfer needs the sender to own the source team and be a membe
 The steps:
 
 1. On the old project, use Settings > Cron Jobs > Disable Cron Jobs. Otherwise both projects will run the daily job.
-2. The bot runs in the buzz web app, so this is the web app's project. The incoming maintainer creates it from the transferred repo with Root Directory `sites/web`, as the root README says, adds the bot's settings from step 5 of [SETUP.md](SETUP.md) beside the web app's, keeps Standard Protection, and adds the firewall rules from step 9.
+2. The bot runs in the buzz web app, so this is the web app's project. The incoming maintainer creates it from the transferred repo with Root Directory at the repo root, as the root README says, adds the bot's settings from step 5 of [SETUP.md](SETUP.md) beside the web app's, keeps Standard Protection, and adds the firewall rules from step 9.
 3. The incoming maintainer generates the first three secrets in the Step 4 table now, and adds them to the new project with the other settings. Do not copy old values. A new `bot_app` password cuts off the old project's database access at once, and so does resetting the bot token, so its posts and reminders fail from then on. Do this together, and go straight on to steps 4 and 5.
 4. Push a commit authored by the incoming maintainer, so that Vercel accepts the deployment.
 5. Change the Interactions Endpoint URL in Discord to `/api/discord/interactions` on the new domain, and test `/ping`.

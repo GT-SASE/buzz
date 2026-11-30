@@ -769,3 +769,342 @@ func TestRsvpAndCancelActOnTheCallerAlone(t *testing.T) {
 		t.Errorf("a signed-out cancel got %v", err)
 	}
 }
+
+// ------------------------------------------- a free seat while members wait
+
+// A seat can be free while members wait: an event is cancelled, a member leaves
+// it, and it is restored; or it is moved to a later time after it started. Nobody
+// takes such a seat ahead of the line, and the next RSVP gives the line its seats
+// first, so an event in that state heals itself.
+func TestRsvpGivesFreeSeatsToTheLineFirstAndQueuesTheNewcomerBehindIt(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	f.event(spec{id: "gap", startsAt: clock.Add(day), seats: 3})
+	f.rsvp("gap", "ada", clock.Add(-3*hour))
+	f.wait("gap", "bob", clock.Add(-2*hour))
+	f.wait("gap", "cy", clock.Add(-hour))
+	f.mail.reset()
+
+	// Two seats are free and two members wait for them: they have them, and the
+	// newcomer finds the event full.
+	res := mustRsvp(t, f.as(u[0]), "gap")
+	if res.Rsvped || !res.Waitlisted || res.GetWaitlistPosition() != 1 {
+		t.Errorf("a newcomer to an event the line has filled: %v", res)
+	}
+	if got := f.going("gap"); !slices.Equal(got, []string{"ada", "bob", "cy"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("gap"); !slices.Equal(got, []string{u[0]}) {
+		t.Errorf("waiting = %v", got)
+	}
+	var told []string
+	for _, m := range f.mail.messages() {
+		told = append(told, m.To)
+	}
+	slices.Sort(told)
+	if !slices.Equal(told, []string{"bob@gatech.edu", "cy@gatech.edu"}) {
+		t.Errorf("told %v: the two moved up, and nobody else", told)
+	}
+}
+
+// With seats to spare after the line has had its share, the newcomer is seated.
+func TestRsvpSeatsTheNewcomerWhenTheLineHasHadItsSeatsAndOneIsLeft(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	f.event(spec{id: "stuck", startsAt: clock.Add(day), seats: 4})
+	f.rsvp("stuck", "ada", clock.Add(-3*hour))
+	f.wait("stuck", "bob", clock.Add(-2*hour))
+	f.wait("stuck", "cy", clock.Add(-hour))
+	f.mail.reset()
+
+	res := mustRsvp(t, f.as(u[0]), "stuck")
+	if !res.Rsvped || res.Waitlisted || !res.Invited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("stuck"); !slices.Equal(got, []string{"ada", "bob", "cy", u[0]}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("stuck"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// The head of the line asking for a seat that is free gets it: the answer is a
+// seat, and they are told once, by the notice of the promotion.
+func TestRsvpFromTheHeadOfTheLineTakesAFreeSeat(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "head", title: "Dinner", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("head", "ada", clock.Add(-3*hour))
+	f.wait("head", "bob", clock.Add(-2*hour))
+	f.wait("head", "cy", clock.Add(-hour))
+	f.mail.reset()
+
+	res := mustRsvp(t, f.as("bob"), "head")
+	if !res.Rsvped || res.Waitlisted || !res.Invited {
+		t.Errorf("answer = %v, want a seat and the calendar entry sent", res)
+	}
+	if got := f.going("head"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("head"); !slices.Equal(got, []string{"cy"}) {
+		t.Errorf("waiting = %v", got)
+	}
+	if got := f.mail.messages(); len(got) != 1 || got[0].To != "bob@gatech.edu" || !strings.Contains(got[0].Subject, "A seat opened") {
+		t.Errorf("sent %+v, want one notice of the seat to bob", got)
+	}
+}
+
+// A row of a member who holds a seat is inert: it is not counted as waiting and it
+// is not promoted, so it neither keeps a newcomer out of a free seat nor takes a
+// seat that someone who is waiting should have.
+func TestAWaitingRowOfAMemberWhoHoldsASeatIsInert(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	f.event(spec{id: "stale", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("stale", "ada", clock.Add(-4*hour))
+	f.rsvp("stale", "cy", clock.Add(-4*hour))
+	f.wait("stale", "cy", clock.Add(-3*hour)) // left by an RSVP that did not take it away
+	f.wait("stale", "bob", clock.Add(-hour))
+
+	// The seat ada gives up goes to bob, not to cy's stale row ahead of his.
+	mustCancel(t, f.as("ada"), "stale")
+	if got := f.going("stale"); !slices.Equal(got, []string{"bob", "cy"}) {
+		t.Errorf("going = %v, want bob in ada's seat", got)
+	}
+
+	// And with only the stale row left, nobody is waiting: a free seat is the newcomer's.
+	f.event(spec{id: "alone", startsAt: clock.Add(day), seats: 3})
+	f.rsvp("alone", "ada", clock.Add(-4*hour))
+	f.rsvp("alone", "cy", clock.Add(-4*hour))
+	f.wait("alone", "cy", clock.Add(-3*hour))
+	if res := mustRsvp(t, f.as(u[0]), "alone"); !res.Rsvped || res.Waitlisted {
+		t.Errorf("a newcomer behind a stale row: %v", res)
+	}
+}
+
+// The places read back are the same ones the writes use: a row left behind by a
+// member who holds a seat is neither shown as a place in line, nor counted in
+// anyone's place, nor listed on the officer's roster of those waiting.
+func TestAStaleWaitingRowIsNotShownCountedOrListed(t *testing.T) {
+	f := setup(t)
+	u := f.users(1)
+	f.event(spec{id: "stale", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("stale", "ada", clock.Add(-4*hour))
+	f.rsvp("stale", "bob", clock.Add(-4*hour))
+	f.wait("stale", "bob", clock.Add(-3*hour)) // ahead of cy, and bob is going
+	f.wait("stale", "cy", clock.Add(-hour))
+
+	if got := rsvpState(t, f.as("bob"), "stale"); !slices.Equal(got.Going, []string{"stale"}) || len(got.Waitlisted) != 0 {
+		t.Errorf("bob is going, and is not also waiting: %v", got)
+	}
+	if got := rsvpState(t, f.as("cy"), "stale"); len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != 1 {
+		t.Errorf("cy is first in line, the stale row not counted: %v", got.Waitlisted)
+	}
+	if e := upcomingBy(t, f.as("bob"), "stale"); e.WaitlistPosition != nil {
+		t.Errorf("upcoming for bob has a place in line: %v", e.GetWaitlistPosition())
+	}
+	if res := mustRsvp(t, f.as(u[0]), "stale"); !res.Waitlisted || res.GetWaitlistPosition() != 2 {
+		t.Errorf("a newcomer behind cy: %v", res)
+	}
+	d := getByID(t, f.as("officer"), "stale")
+	if got, want := idsOf(d.Waitlist, (*buzzv1.EventSignup).GetUserId), []string{"cy", u[0]}; !slices.Equal(got, want) {
+		t.Errorf("waitlist = %v, want %v", got, want)
+	}
+}
+
+// An event with no limit has no waitlist, but a row can be left behind (the limit
+// was lifted before this member was moved up): taking the seat takes it away.
+func TestRsvpClearsAWaitingRowOfAnEventWithNoLimit(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "open", startsAt: clock.Add(day)})
+	f.wait("open", "bob", clock.Add(-hour))
+	if res := mustRsvp(t, f.as("bob"), "open"); !res.Rsvped {
+		t.Fatalf("answer = %v", res)
+	}
+	if got := f.waiting("open"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// With nobody else waiting a free seat is the newcomer's, as before.
+func TestRsvpSeatsAMemberWhenASeatIsFreeAndNobodyElseWaits(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "free", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("free", "ada", clock.Add(-hour))
+	if res := mustRsvp(t, f.as("bob"), "free"); !res.Rsvped || res.Waitlisted {
+		t.Errorf("answer = %v", res)
+	}
+}
+
+// A member who waits alone while a seat is free is seated, and their place in line
+// goes: left behind, a later promotion would pick them again and tell them a seat
+// opened.
+func TestRsvpClearsTheMembersOwnPlaceInLineWhenItSeatsThem(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "alone", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("alone", "ada", clock.Add(-2*hour))
+	f.wait("alone", "bob", clock.Add(-hour))
+
+	if res := mustRsvp(t, f.as("bob"), "alone"); !res.Rsvped || res.Waitlisted {
+		t.Fatalf("answer = %v", res)
+	}
+	if got := f.waiting("alone"); len(got) != 0 {
+		t.Errorf("waiting = %v, want nobody: bob has a seat", got)
+	}
+	f.mail.reset()
+	mustCancel(t, f.as("ada"), "alone")
+	for _, m := range f.mail.messages() {
+		if strings.Contains(m.Subject, "A seat opened") {
+			t.Errorf("a seated member was told a seat opened: %q to %s", m.Subject, m.To)
+		}
+	}
+	if got := f.going("alone"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// A member second in line who asks again while a seat is free does not pass the
+// one ahead of them: the seat goes to bob, and cy keeps the first place.
+func TestRsvpAgainDoesNotPassTheMemberAhead(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "line", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("line", "ada", clock.Add(-3*hour))
+	f.wait("line", "bob", clock.Add(-2*hour))
+	f.wait("line", "cy", clock.Add(-hour))
+	if res := mustRsvp(t, f.as("cy"), "line"); !res.Waitlisted || res.GetWaitlistPosition() != 1 {
+		t.Errorf("cy asking again with bob ahead: %v", res)
+	}
+	if got := f.going("line"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// ports: events-v2b "promotes the first waiter when a seat is freed", for the case
+// an archive makes: a seat given up while the event is cancelled cannot be given
+// away, and a restore gives it to the first in line.
+func TestRestoreMovesTheWaitlistOntoSeatsFreedWhileTheEventWasCancelled(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "back", title: "Dinner", startsAt: clock.Add(2 * day), seats: 1})
+	mustRsvp(t, f.as("ada"), "back")
+	mustRsvp(t, f.as("bob"), "back") // waitlisted
+	setArchived(t, f.as("officer"), "back", true, 0)
+	mustCancel(t, f.as("ada"), "back") // the seat is free, and nobody can have it
+	if got := f.waiting("back"); !slices.Equal(got, []string{"bob"}) {
+		t.Fatalf("waiting while cancelled = %v", got)
+	}
+	f.mail.reset()
+
+	setArchived(t, f.as("officer"), "back", false, 0)
+
+	if got := f.going("back"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going after the restore = %v", got)
+	}
+	if got := f.waiting("back"); len(got) != 0 {
+		t.Errorf("waiting after the restore = %v", got)
+	}
+	// Told once: by the notice of his seat, and not again by the notice that the
+	// event is back on, which is for the members who already had one.
+	var told []string
+	for _, m := range f.mail.messages() {
+		told = append(told, m.To+" "+m.Subject)
+	}
+	if !slices.Equal(told, []string{"bob@gatech.edu A seat opened: you're going to Dinner"}) {
+		t.Errorf("told %v, want bob once, by the notice of his seat", told)
+	}
+}
+
+// A restore of an event with no waitlist, or none free, moves nobody.
+func TestRestoreMovesNobodyWhenNoSeatIsFree(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1, archived: true})
+	f.rsvp("full", "ada", clock.Add(-2*hour))
+	f.wait("full", "bob", clock.Add(-hour))
+	setArchived(t, f.as("officer"), "full", false, 0)
+	if got := f.waiting("full"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// ports: events-v2b "promotes from the waitlist when an officer raises the seats",
+// for an event that had started and is moved to a time that has not.
+func TestMovingAStartedEventToTheFuturePromotesTheWaitlist(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "late", title: "Social", startsAt: clock.Add(-hour), seats: 2})
+	f.rsvp("late", "ada", clock.Add(-day))
+	f.wait("late", "bob", clock.Add(-day))
+	f.mail.reset()
+
+	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "late", Title: "Social", StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(2))})
+
+	if res.Promoted != 1 {
+		t.Errorf("promoted %d, want 1", res.Promoted)
+	}
+	if got := f.going("late"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("late"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+	// ada's calendar entry moves; bob, moved up by the same edit, is told of his seat
+	// and not also that the time changed.
+	var told []string
+	for _, m := range f.mail.messages() {
+		told = append(told, m.To+" "+m.Subject)
+	}
+	slices.Sort(told)
+	want := []string{"ada@gatech.edu Updated: Social", "bob@gatech.edu A seat opened: you're going to Social"}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %v, want %v", told, want)
+	}
+}
+
+// Any edit of an event that has not started asks the line for the free seats, with
+// or without a limit: an event whose limit was lifted before a waiting member was
+// moved up (older code left them there) is healed by the next edit.
+func TestAnyEditOfAFutureEventGivesFreeSeatsToTheLine(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "open", title: "Social", startsAt: clock.Add(day)})
+	f.wait("open", "bob", clock.Add(-hour))
+	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "open", Title: "Social, renamed", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10))})
+	if res.Promoted != 1 {
+		t.Errorf("promoted %d, want 1", res.Promoted)
+	}
+	if got := f.going("open"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// Lifting the limit moves everyone up; the edits after it, a move of the start and a
+// new limit below the number going, move nobody and evict nobody.
+func TestLiftingTheLimitThenMovingThenLimitingAgainLeavesNobodyWaiting(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "cycle", title: "Social", startsAt: clock.Add(day), seats: 1})
+	f.rsvp("cycle", "ada", clock.Add(-3*hour))
+	f.wait("cycle", "bob", clock.Add(-2*hour))
+	f.wait("cycle", "cy", clock.Add(-hour))
+	officer := f.as("officer")
+	edit := func(startsAt time.Time, seats *int32) *buzzv1.EventServiceUpdateResponse {
+		return update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "cycle", Title: "Social", StartsAt: stamp(startsAt), PointsValue: ptr(int32(10)), MaxCheckIns: seats})
+	}
+
+	if res := edit(clock.Add(day), nil); res.Promoted != 2 {
+		t.Errorf("lifting the limit promoted %d, want 2", res.Promoted)
+	}
+	if res := edit(clock.Add(2*day), nil); res.Promoted != 0 {
+		t.Errorf("moving it promoted %d, want 0", res.Promoted)
+	}
+	if res := edit(clock.Add(2*day), ptr(int32(2))); res.Promoted != 0 {
+		t.Errorf("limiting it again promoted %d, want 0", res.Promoted)
+	}
+	if got := f.going("cycle"); !slices.Equal(got, []string{"ada", "bob", "cy"}) {
+		t.Errorf("going = %v: nobody is evicted by a new limit", got)
+	}
+	if got := f.waiting("cycle"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+}

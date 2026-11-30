@@ -590,6 +590,7 @@ SELECT w."userId" AS id, u.email
 FROM buzz_event_waitlist w
 JOIN buzz_user u ON u.id = w."userId"
 WHERE w."eventId" = $1
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 ORDER BY w."createdAt" ASC, w."userId" ASC
 LIMIT $2
 `
@@ -605,7 +606,8 @@ type EventWaitlistHeadRow struct {
 }
 
 // Who is next in line, first in line first. Missing before the waitlist
-// migration.
+// migration. A row of a member who holds a seat already is inert: an RSVP once
+// left the place in line behind, and such a row is neither counted nor promoted.
 func (q *Queries) EventWaitlistHead(ctx context.Context, arg EventWaitlistHeadParams) ([]EventWaitlistHeadRow, error) {
 	rows, err := q.db.Query(ctx, eventWaitlistHead, arg.EventID, arg.MaxRows)
 	if err != nil {
@@ -673,6 +675,27 @@ type EventWaitlistLeaveParams struct {
 func (q *Queries) EventWaitlistLeave(ctx context.Context, arg EventWaitlistLeaveParams) error {
 	_, err := q.db.Exec(ctx, eventWaitlistLeave, arg.EventId, arg.UserId)
 	return err
+}
+
+const eventWaitlistOthers = `-- name: EventWaitlistOthers :one
+SELECT count(*)::int FROM buzz_event_waitlist w
+WHERE w."eventId" = $1 AND w."userId" <> $2
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
+`
+
+type EventWaitlistOthersParams struct {
+	EventId string
+	UserId  string
+}
+
+// How many members besides this one are waiting for a seat: a newcomer does not
+// take a free seat ahead of them. Missing before the waitlist migration. A row of
+// a member who holds a seat already is not waiting (see EventWaitlistHead).
+func (q *Queries) EventWaitlistOthers(ctx context.Context, arg EventWaitlistOthersParams) (int32, error) {
+	row := q.db.QueryRow(ctx, eventWaitlistOthers, arg.EventId, arg.UserId)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const newSeriesID = `-- name: NewSeriesID :one
