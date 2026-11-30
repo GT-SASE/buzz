@@ -182,7 +182,9 @@ export TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/buzz
 
 Export it in the shell that runs the tests. The suite never loads the repo-root
 `.env`, which holds the deployment's secrets, so a value written there is
-ignored. CI sets it to its own `postgres:16` service container.
+ignored, and it refuses to start when the URL is not a local scratch database
+(a remote host, neon.tech, a `#`, or a `host=` or `dbname=` query). CI sets it
+to its own `postgres:16` service container.
 
 ### Google OAuth redirect URIs
 
