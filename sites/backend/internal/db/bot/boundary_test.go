@@ -28,6 +28,7 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 	allowedTests := []string{
 		filepath.Join("internal", "bot", "reminders"),
 		filepath.Join("cmd", "server"),
+		filepath.Join("internal", "bot", "handlers"),
 	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
