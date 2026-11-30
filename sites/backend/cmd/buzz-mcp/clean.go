@@ -14,16 +14,12 @@ var ansi = regexp.MustCompile(`\x{1B}\][^\x{7}\x{1B}]*(?:\x{7}|\x{1B}\\)|` +
 	`(?:(?:(?:(?:;[-a-zA-Z\d/#&.:=?%@~_]+)*|[a-zA-Z\d]+(?:;[-a-zA-Z\d/#&.:=?%@~_]*)*)?\x{7})` +
 	`|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))`)
 
-// hidden are the characters that reorder or hide text without being a control:
-// bidirectional marks, embeddings and isolates, and the zero-width ones.
+// hidden are the characters that reorder, hide or break text without being a
+// control: every format character (bidirectional marks, embeddings and
+// isolates, the zero-width ones, the soft hyphen, the tag characters that carry
+// text no one sees) and the line and paragraph separators.
 func hidden(r rune) bool {
-	switch {
-	case r == 0x061C, r == 0x200E, r == 0x200F, r == 0x2060, r == 0xFEFF:
-		return true
-	case r >= 0x200B && r <= 0x200D, r >= 0x202A && r <= 0x202E, r >= 0x2066 && r <= 0x2069:
-		return true
-	}
-	return false
+	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
 }
 
 // clean is s as one line an agent can read: escape sequences, control

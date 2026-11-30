@@ -3,40 +3,91 @@
 package main
 
 import (
-	"context"
 	"os/exec"
-	"strconv"
-	"time"
+	"sync"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// start runs cmd, and arranges that the whole tree it grows, not only the
-// child, is ended when the context ends: taskkill follows the parent links of
-// the processes alive at that moment. (A job object per command would race with
-// the child's own first children, which are born before the child can be put in
-// it.) The returned function does nothing: a process id is not safe to kill
-// once the command has ended, because Windows reuses it.
-func start(cmd *exec.Cmd) (func(), error) {
-	cmd.Cancel = func() error { return killTree(cmd.Process.Pid) }
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	return func() {}, nil
+// jobTree is a job object that holds one command and everything it starts.
+type jobTree struct {
+	mu  sync.Mutex
+	job windows.Handle
 }
 
-func killTree(pid int) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return exec.CommandContext(ctx, "taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run() //nolint:gosec // a fixed program and a process id
+// kill ends every process in the job and releases it. It may be called more than
+// once, and from the context's goroutine and the caller's at the same time.
+func (j *jobTree) kill() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.job != 0 {
+		_ = windows.TerminateJobObject(j.job, 1)
+		_ = windows.CloseHandle(j.job)
+		j.job = 0
+	}
+}
+
+// start runs cmd in a job object of its own, and returns the function that ends
+// the job: the child and every process it started, however deep. The child is
+// created suspended, put in the job, and only then resumed, so no process of its
+// tree is born outside the job (taskkill /T would follow parent links that a
+// process can break, and would miss one born between the walk and the kill).
+// The job also ends when the handle closes, which it does when kill runs.
+func start(cmd *exec.Cmd) (kill func(), err error) {
+	job, err := windows.CreateJobObject(nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
+		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE},
+	}
+	j := &jobTree{job: job}
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil { //nolint:gosec // the structure the call documents
+		j.kill()
+		return nil, err
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
+	cmd.Cancel = func() error { j.kill(); return nil }
+	if err := cmd.Start(); err != nil {
+		j.kill()
+		return nil, err
+	}
+	if err := putInJobAndResume(job, uint32(cmd.Process.Pid)); err != nil { //nolint:gosec // a process id is never negative
+		j.kill()
+		_ = cmd.Wait()
+		return nil, err
+	}
+	return j.kill, nil
+}
+
+var ntResumeProcess = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess")
+
+// putInJobAndResume assigns the suspended process to the job, then resumes it.
+// The process cannot exit, nor its id be reused, while it is suspended.
+func putInJobAndResume(job windows.Handle, pid uint32) error {
+	h, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME, false, pid)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	if err := windows.AssignProcessToJobObject(job, h); err != nil {
+		return err
+	}
+	if status, _, _ := ntResumeProcess.Call(uintptr(h)); int32(status) < 0 { //nolint:gosec // an NTSTATUS is signed
+		return windows.NTStatus(status) //nolint:gosec // the status of the failed call
+	}
+	return nil
 }
 
 // containDescendants puts this process in a job object that ends every process
 // in it when the job closes, which is when this process ends, however it ends.
 // The processes this server starts afterwards, and theirs, are born in the job,
 // so none outlives the server. A server that cannot be put in a job (one that is
-// already in a job that forbids it) runs without.
+// already in a job that forbids it) runs without. No breakaway is allowed: no
+// tool this server runs needs to leave the job.
 func containDescendants() {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {

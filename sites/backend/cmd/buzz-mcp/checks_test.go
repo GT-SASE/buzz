@@ -34,6 +34,15 @@ func TestGuardTestDatabase(t *testing.T) {
 		"a host in the fragment":             "postgresql://u@localhost/x#?host=db.example.com",
 		"a fragment":                         "postgresql://u@localhost/x#frag",
 		"a key/value string":                 "host=db.example.com dbname=x",
+		// Go lowercases a scheme and pgconn does not: these are key/value strings to pgconn.
+		"an upper case scheme":      "POSTGRES://db.example.com/?a=b host=localhost",
+		"a capitalised scheme":      "Postgresql://u@db.example.com/x?a=b host=localhost",
+		"an upper case local URL":   "POSTGRESQL://u@localhost:5544/x",
+		"a tab":                     "postgresql://u@localhost:5544/x?a=b\thost=db.example.com",
+		"a line break":              "postgresql://u@localhost:5544/x?a=b\nhost=db.example.com",
+		"a space before the scheme": "x postgresql://u@localhost:5544/x",
+		"a second host that is far": "postgresql://u@localhost:5544,db.example.com:5432/x",
+		"a bracketed far host":      "postgresql://u@[2001:db8::1]:5432/x",
 	} {
 		if guard(url, "") == "" {
 			t.Errorf("%s: %s was accepted", name, url)
@@ -83,6 +92,15 @@ func TestSameDatabase(t *testing.T) {
 		"another port":             {"postgresql://u@localhost:5544/prod", prod, false},
 		"no .env URL":              {prod, "", false},
 		"a .env that is no URL":    {prod, "not a url at all", false},
+		// Every name of this machine is the same server.
+		"localhost and 127.0.0.1":    {"postgresql://u@127.0.0.1:5432/prod", prod, true},
+		"localhost and ::1":          {"postgresql://u@[::1]:5432/prod", prod, true},
+		"::1 and 127.0.0.1":          {"postgresql://u@[::1]:5432/prod", "postgresql://u@127.0.0.1:5432/prod", true},
+		"another port on both":       {"postgresql://u@127.0.0.1:5544/prod", prod, false},
+		"a fallback of this one":     {"postgresql://u@db.example.com:5432,127.0.0.1:5432/prod", prod, true},
+		"a fallback of the .env":     {prod, "postgresql://u@db.example.com:5432,127.0.0.1:5432/prod", true},
+		"a remote host of the same":  {"postgresql://u@db.example.com:5432/prod", prod, false},
+		"fallbacks that do not meet": {"postgresql://u@db.example.com:5432,127.0.0.1:5544/prod", prod, false},
 	} {
 		if got := sameDatabase(tc.a, tc.b); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
@@ -398,4 +416,39 @@ func contains(lines []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// A password may hold an @ or a / that was never escaped: the user and password
+// run to the last @ of the word. The passwords are joined in at run time, so no
+// connection string with a password is written in this file.
+func TestFailureLinesHidesAWholePassword(t *testing.T) {
+	t.Parallel()
+	for _, pw := range []string{"ab/cd", "x@y", "x%40y", "x:y"} {
+		in := "error: connect postgres://u:" + pw + "@h:5432/db failed"
+		if got, want := failureLines(in), "error: connect postgres://***@h:5432/db failed"; got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+	for _, line := range []string{
+		"error: connect postgres://h/db failed",
+		"error: see https://x.example/a and mail a@b",
+	} {
+		if got := failureLines(line); got != line {
+			t.Errorf("%q changed to %q", line, got)
+		}
+	}
+}
+
+// A key set twice in the .env takes its last value, as Node's loadEnvFile does,
+// so the guard compares with the database the app would use.
+func TestEnvFileValueTakesTheLastDuplicate(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), ".env")
+	body := "DATABASE_URL=postgres://u@first/db\nOTHER=1\nexport DATABASE_URL=postgres://u@second/db # c\n"
+	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := envFileValue(file, "DATABASE_URL"); err != nil || got != "postgres://u@second/db" {
+		t.Errorf("got %q, %v", got, err)
+	}
 }

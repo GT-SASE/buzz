@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -105,17 +109,36 @@ func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (r
 	if strings.Contains(strings.ToLower(raw), "neon.tech") {
 		return key + " points at neon.tech."
 	}
+	// The scheme is read as pgconn reads it, which is case-sensitive: it takes a
+	// string for a URL only when it starts with exactly one of these. Go's own
+	// parser lowercases the scheme, so POSTGRES://... would pass a check made on
+	// the parsed URL and be read by pgconn as a key/value string instead.
+	if !strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://") {
+		return key + " is not a postgres:// URL."
+	}
+	// Whitespace is what separates the pairs of a key/value string, so a URL
+	// that has it can be read as one by whoever looks at it second.
+	if strings.ContainsAny(raw, " \t\n\v\f\r") {
+		return key + " has whitespace in it."
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return key + " is not a valid URL."
-	}
-	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
-		return key + " is not a postgres:// URL."
 	}
 	// A fragment is no part of the connection, and the libraries that read it
 	// as part of the query disagree with those that drop it.
 	if strings.Contains(raw, "#") {
 		return key + " has a # in it."
+	}
+	// A URL may name several hosts, separated by commas; each is checked as the
+	// URL reads it, besides the ones pgconn goes on to report.
+	for _, hostport := range strings.Split(u.Host, ",") {
+		if hostport == "" {
+			continue // no host: pgconn's default, which the check below reads
+		}
+		if host := hostOf(hostport); !db.IsLocalHost(host) {
+			return key + ` host "` + host + `" is not localhost, 127.0.0.1 or ::1.`
+		}
 	}
 	for _, param := range overrides {
 		if u.Query().Has(param) {
@@ -141,9 +164,34 @@ func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (r
 	return ""
 }
 
-// sameDatabase reports whether two URLs name the same database: the same host,
-// port and database name, whatever the user, the password or the options. Text
-// that is not a connection string is the same only when it is equal.
+// hostOf is the host of one host:port of a URL's authority: brackets and port
+// removed.
+func hostOf(hostport string) string {
+	if host, _, err := net.SplitHostPort(hostport); err == nil {
+		return host
+	}
+	return strings.Trim(hostport, "[]")
+}
+
+// endpoints are the host and port pgconn would try for a connection string, the
+// fallbacks too, with every name of this machine as one: localhost, 127.0.0.1
+// and ::1 reach the same server.
+func endpoints(cfg *pgconn.Config) []string {
+	var out []string
+	for _, e := range append([]*pgconn.FallbackConfig{{Host: cfg.Host, Port: cfg.Port}}, cfg.Fallbacks...) {
+		host := strings.ToLower(e.Host)
+		if db.IsLocalHost(host) && !strings.HasPrefix(host, "/") {
+			host = "localhost"
+		}
+		out = append(out, host+":"+strconv.Itoa(int(e.Port)))
+	}
+	return out
+}
+
+// sameDatabase reports whether two URLs name the same database: the same
+// database name on a host and port that either one tries, whatever the user, the
+// password or the options. Text that is not a connection string is the same
+// only when it is equal.
 func sameDatabase(a, b string) bool {
 	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
 	if b == "" {
@@ -154,10 +202,11 @@ func sameDatabase(a, b string) bool {
 	}
 	ca, errA := pgconn.ParseConfig(a)
 	cb, errB := pgconn.ParseConfig(b)
-	if errA != nil || errB != nil {
+	if errA != nil || errB != nil || ca.Database != cb.Database {
 		return false
 	}
-	return strings.EqualFold(ca.Host, cb.Host) && ca.Port == cb.Port && ca.Database == cb.Database
+	theirs := endpoints(cb)
+	return slices.ContainsFunc(endpoints(ca), func(e string) bool { return slices.Contains(theirs, e) })
 }
 
 // checkResult is what a run says: whether it passed, and the text to show.
@@ -177,8 +226,9 @@ var (
 	plumbingLine = regexp.MustCompile(`\bexited (?:\(\d+\)|with code \d+)|^Failed:|\bERR_\w+|\brun failed\b`)
 	// Any line that merely mentions an error, such as a passing test's name.
 	mentionLine = regexp.MustCompile(`(?i)\berror\b|\bFAIL\b`)
-	// The user and password of a URL: ://user:pass@host.
-	urlUser = regexp.MustCompile(`(://)[^\s/@]+@`)
+	// The user and password of a URL: ://user:pass@host, to the last @ of the
+	// word, since a password may hold an @ or a / that was never escaped.
+	urlUser = regexp.MustCompile(`(://)\S*@`)
 )
 
 const (
@@ -255,11 +305,12 @@ const (
 // secretKeep are the variables a test needs whatever their names look like.
 var secretKeep = []string{"TEST_DATABASE_URL", "CONCURRENCY_DATABASE_URL", "BOT_APP_PASSWORD"}
 
-// scrubSecrets removes from env what a test run must not inherit: the
-// production database URLs, the credentials of GitHub, Vercel and AWS, Postgres'
-// password and where-to-connect variables, and anything named like a secret or a
-// token. Tests that need a credential set it themselves. No allowlist: that would
-// break a test that reads a variable nobody listed.
+// scrubSecrets removes from env what a test run must not inherit: every
+// database URL of the host (DATABASE_URL and its variants, the bot's, Vercel's
+// POSTGRES_ family), the credentials of GitHub, Vercel and AWS, Postgres'
+// password and where-to-connect variables, and anything named like a secret, a
+// token, a password or a key. Tests that need a credential set it themselves.
+// No allowlist: that would break a test that reads a variable nobody listed.
 func scrubSecrets(env map[string]string) {
 	for key := range env {
 		name := strings.ToUpper(key)
@@ -267,9 +318,11 @@ func scrubSecrets(env map[string]string) {
 			continue
 		}
 		switch {
-		case slices.Contains([]string{"DATABASE_URL", "DISCORD_BOT_DATABASE_URL", "GH_TOKEN", "GITHUB_TOKEN", "PGPASSWORD", "PGSERVICE", "PGHOSTADDR"}, name),
+		case slices.Contains([]string{"DISCORD_BOT_DATABASE_URL", "GH_TOKEN", "GITHUB_TOKEN", "PGPASSWORD", "PGSERVICE", "PGHOSTADDR"}, name),
+			strings.HasPrefix(name, "DATABASE_URL"), strings.HasPrefix(name, "POSTGRES_"),
 			strings.HasPrefix(name, "VERCEL_"), strings.HasPrefix(name, "AWS_"),
-			strings.HasSuffix(name, "_SECRET"), strings.HasSuffix(name, "_TOKEN"):
+			strings.HasSuffix(name, "_SECRET"), strings.HasSuffix(name, "_TOKEN"),
+			strings.HasSuffix(name, "_PASSWORD"), strings.HasSuffix(name, "_KEY"):
 			delete(env, key)
 		}
 	}
@@ -336,13 +389,18 @@ func runBun(ctx context.Context, dir string, args []string, env map[string]strin
 }
 
 // tail keeps the last max bytes written to it, so a command that prints without
-// end costs a bounded amount of memory.
+// end costs a bounded amount of memory. It is safe for one writer and one
+// reader at once: the reader may be the caller that gave up waiting for the
+// writer.
 type tail struct {
+	mu  sync.Mutex
 	max int
 	buf []byte
 }
 
 func (t *tail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.buf = append(t.buf, p...)
 	if len(t.buf) > 2*t.max {
 		t.buf = append(t.buf[:0], t.buf[len(t.buf)-t.max:]...)
@@ -351,13 +409,19 @@ func (t *tail) Write(p []byte) (int, error) {
 }
 
 func (t *tail) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	return string(t.buf[max(0, len(t.buf)-t.max):])
 }
 
-// runCommand runs name in its own process tree and returns the last of its
-// output, which is what a failure is read from. It ends the whole tree when the
-// timeout passes or the context ends, and returns within waitDelay after that
-// even when a process that outlived the command holds the output open.
+// runCommand runs name in a process tree of its own and returns the last of its
+// output, which is what a failure is read from. The command passed or failed
+// when the program it started exited, whatever it left behind: the whole tree is
+// ended then, so a server a test started and forgot, or a process that holds the
+// output open, neither outlives the call nor turns a pass into a failure. The
+// tree is ended too when the timeout passes or the context ends, and the call
+// returns within delay after that even if something got out of the tree and
+// still holds the output.
 func runCommand(ctx context.Context, dir, name string, args []string, env map[string]string, timeout, delay time.Duration) (output string, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -367,14 +431,33 @@ func runCommand(ctx context.Context, dir, name string, args []string, env map[st
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
-	out := &tail{max: maxOutput}
-	cmd.Stdout, cmd.Stderr = out, out
-	kill, err := start(cmd)
+	// One pipe for both streams, read here: the command's own copying would make
+	// Wait wait for every process that holds the pipe, not only for the command.
+	pr, pw, err := os.Pipe()
 	if err != nil {
 		return "Failed to start: " + err.Error(), false
 	}
-	defer kill()
+	defer func() { _ = pr.Close() }()
+	cmd.Stdout, cmd.Stderr = pw, pw
+	kill, err := start(cmd)
+	_ = pw.Close() // the child has its own; this end must go for the reader to see the end
+	if err != nil {
+		return "Failed to start: " + err.Error(), false
+	}
+	out := &tail{max: maxOutput}
+	drained := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(out, pr)
+		close(drained)
+	}()
 	err = cmd.Wait()
+	kill()
+	select {
+	case <-drained:
+	case <-time.After(delay):
+		// Something outside the tree holds the pipe. What it printed so far is
+		// kept; closing pr (deferred) ends the read where the system lets it.
+	}
 	lines := strings.Split(strings.TrimRight(out.String(), " \t\r\n"), "\n")
 	text := strings.Join(lines[max(0, len(lines)-outputLines):], "\n")
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {

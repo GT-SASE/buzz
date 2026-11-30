@@ -48,9 +48,43 @@ func TestRunCommandEndsTheWholeTreeAtItsTimeout(t *testing.T) {
 	if ok || !strings.HasSuffix(out, "error: timed out after 3s") {
 		t.Errorf("out = %q, ok = %v", out, ok)
 	}
-	first, err := os.ReadFile(beat) //nolint:gosec // a file of this test's temp directory
-	if err != nil {
-		t.Fatalf("the grandchild never ran: %v", err)
+	assertStopped(t, beat)
+}
+
+// The command passed or failed when its program exited. A process it left
+// behind, holding the output open, is ended then: it neither makes the call wait
+// for the delay nor turns a pass into a failure.
+func TestRunCommandJudgesTheProgramNotWhatItLeftBehind(t *testing.T) {
+	t.Parallel()
+	for mode, wantOK := range map[string]bool{"leave": true, "leavefail": false} {
+		beat := filepath.Join(t.TempDir(), "beat")
+		env := childEnv(map[string]string{asMode: mode, "BUZZ_MCP_TEST_BEAT": beat})
+		started := time.Now()
+		out, ok := runCommand(t.Context(), t.TempDir(), os.Args[0], nil, env, time.Minute, 60*time.Second)
+		if took := time.Since(started); took > 30*time.Second {
+			t.Errorf("%s: the call took %v with a 60s delay", mode, took)
+		}
+		if ok != wantOK || !strings.Contains(out, "child done") || strings.Contains(out, "timed out") {
+			t.Errorf("%s: out = %q, ok = %v, want ok %v", mode, out, ok, wantOK)
+		}
+		assertStopped(t, beat)
+	}
+}
+
+// assertStopped fails when the heartbeat file still changes: the process that
+// writes it is alive.
+func assertStopped(t *testing.T, beat string) {
+	t.Helper()
+	var first []byte
+	for range 100 { // the grandchild writes within its first 50 ms
+		var err error
+		if first, err = os.ReadFile(beat); err == nil { //nolint:gosec // a file of this test's temp directory
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if first == nil {
+		t.Fatal("the grandchild never ran")
 	}
 	time.Sleep(time.Second)
 	second, _ := os.ReadFile(beat) //nolint:gosec // a file of this test's temp directory
@@ -99,6 +133,10 @@ func TestScrubSecrets(t *testing.T) {
 		"CRON_SECRET": "m", "turbo_token": "n", "BACKEND_INTERNAL_SECRET": "o", "AUTH_SECRET": "p",
 		"TEST_DATABASE_URL": "q", "CONCURRENCY_DATABASE_URL": "r", "BOT_APP_PASSWORD": "s", "test_database_url": "t",
 		"BUN_INSTALL": "u", "TOKENIZER": "kept", "SECRETARY": "kept",
+		// Passwords and keys by name, and the database URLs of a Vercel integration.
+		"DB_PASSWORD": "v", "stripe_api_key": "w", "SIGNING_KEY": "x", "POSTGRES_URL": "y",
+		"POSTGRES_URL_NON_POOLING": "z", "Postgres_Prisma_Url": "A", "DATABASE_URL_UNPOOLED": "B",
+		"KEYBOARD": "kept", "PASSWORDS_FILE": "kept",
 	}
 	scrubSecrets(env)
 	var left []string
@@ -106,7 +144,7 @@ func TestScrubSecrets(t *testing.T) {
 		left = append(left, k)
 	}
 	slices.Sort(left)
-	want := []string{"BOT_APP_PASSWORD", "BUN_INSTALL", "CONCURRENCY_DATABASE_URL", "HOME", "PATH", "PGHOST", "SECRETARY", "SystemRoot", "TEST_DATABASE_URL", "TOKENIZER", "test_database_url"}
+	want := []string{"BOT_APP_PASSWORD", "BUN_INSTALL", "CONCURRENCY_DATABASE_URL", "HOME", "KEYBOARD", "PASSWORDS_FILE", "PATH", "PGHOST", "SECRETARY", "SystemRoot", "TEST_DATABASE_URL", "TOKENIZER", "test_database_url"}
 	if !slices.Equal(left, want) {
 		t.Errorf("left %v, want %v", left, want)
 	}
@@ -134,6 +172,9 @@ func TestClean(t *testing.T) {
 		"a line break and a tab":    {"a\nb\rc\td", 0, "abc d"},
 		"bidi overrides":            {"a\u202eb\u2066c\u2069d\u200fe", 0, "abcde"},
 		"zero width characters":     {"a\u200bb\u2060c\ufeffd", 0, "abcd"},
+		"a soft hyphen":             {"a\u00adb", 0, "ab"},
+		"tag characters":            {"a\U000E0041\U000E0062\U000E007Fb", 0, "ab"},
+		"line and paragraph breaks": {"a\u2028b\u2029c", 0, "abc"},
 		"cut at the character":      {"😀😀😀😀", 3, "😀😀😀"},
 		"cut after the removals":    {"\x1b[31mabcdef", 3, "abc"},
 		"nothing to do":             {"plain text", 0, "plain text"},

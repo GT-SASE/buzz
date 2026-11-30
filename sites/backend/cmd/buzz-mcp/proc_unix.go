@@ -8,9 +8,10 @@ import (
 )
 
 // start runs cmd in a process group of its own, and returns the function that
-// kills the whole group: the child and every process it started. The group is
-// also killed when the context ends, which a bare Kill of the child would not do
-// for a grandchild that keeps the output pipe open.
+// kills the whole group: the child and every process it started that has not
+// left the group. The group is also killed when the context ends, which a bare
+// Kill of the child would not do for a grandchild that keeps the output open.
+// kill may be called more than once; a group with no member left is no error.
 func start(cmd *exec.Cmd) (kill func(), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	killGroup := func() {

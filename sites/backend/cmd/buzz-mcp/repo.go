@@ -79,9 +79,9 @@ var trailingComment = regexp.MustCompile(`\s+#.*$`)
 // envFileValue reads one key out of a dotenv file without loading the file into
 // the environment, so the repo's production DATABASE_URL never reaches a child
 // process. It is read for one thing: to refuse a TEST_DATABASE_URL naming the
-// same database. A file that is not there, or has no such key, gives "" and no
-// error; one that cannot be read to its end is an error, because the comparison
-// could not be trusted.
+// same database. A key set more than once has its last value. A file that is
+// not there, or has no such key, gives "" and no error; one that cannot be read
+// to its end is an error, because the comparison could not be trusted.
 func envFileValue(file, key string) (string, error) {
 	f, err := os.Open(file) //nolint:gosec // the repo's .env, named by this package
 	if errors.Is(err, fs.ErrNotExist) {
@@ -114,7 +114,8 @@ func envFileValue(file, key string) (string, error) {
 		} else {
 			found = trailingComment.ReplaceAllString(value, "")
 		}
-		break
+		// No break: a key set twice takes its last value, as Node's loadEnvFile,
+		// util.parseEnv and bun read it.
 	}
 	if err := sc.Err(); err != nil {
 		return "", err

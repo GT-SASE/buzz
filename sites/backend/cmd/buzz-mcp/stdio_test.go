@@ -28,6 +28,10 @@ func TestMain(m *testing.M) {
 		heartbeat(os.Getenv("BUZZ_MCP_TEST_BEAT"))
 	case "flood":
 		flood()
+	case "leave":
+		leave(0)
+	case "leavefail":
+		leave(1)
 	default:
 		os.Exit(m.Run())
 	}
@@ -43,6 +47,26 @@ func hang() {
 		os.Exit(2)
 	}
 	time.Sleep(time.Hour)
+}
+
+// leave starts a grandchild that keeps this process's output open, says it is
+// done and exits with code: a test that started a server and forgot it.
+func leave(code int) {
+	grandchild := exec.CommandContext(context.Background(), os.Args[0]) //nolint:gosec // this test binary, run again as the grandchild
+	grandchild.Env = append(os.Environ(), asMode+"=grandchild")
+	grandchild.Stdout, grandchild.Stderr = os.Stdout, os.Stderr
+	if err := grandchild.Start(); err != nil {
+		os.Exit(2)
+	}
+	// Exit only once the grandchild is running, so the test can tell it was ended.
+	for range 200 {
+		if _, err := os.Stat(os.Getenv("BUZZ_MCP_TEST_BEAT")); err == nil { //nolint:gosec // the file the test named
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	_, _ = os.Stdout.WriteString("child done\n")
+	os.Exit(code)
 }
 
 // heartbeat rewrites file every 50 ms with a number that grows, so a test can
