@@ -16,6 +16,8 @@
 import {
   getOption,
   hasOption,
+  ScalarType,
+  toJson,
   type DescEnum,
   type DescField,
   type DescMessage,
@@ -27,13 +29,15 @@ import { ZodRealError, type ZodError } from "zod";
 
 import {
   legacy_lowercase,
+  legacy_null_clears,
   legacy_result,
 } from "@buzz/contract/gen/buzz/v1/options_pb";
 
 const TIMESTAMP = "google.protobuf.Timestamp";
 
-// protobuf-es holds these as plain JSON already, which is what a jsonb column
-// or a free-form procedure field was.
+// What a jsonb column or a free-form procedure field was: plain JSON. A field of
+// one of these types is a message when it comes off the wire (a `ListValue` of
+// `Value`s, each with its `kind`), and its JSON mapping is the plain value.
 const JSON_VALUES = new Set([
   "google.protobuf.Struct",
   "google.protobuf.Value",
@@ -99,7 +103,9 @@ export function toLegacy(desc: DescMessage, msg: Fields): unknown {
   if (desc.typeName === TIMESTAMP) {
     return timestampDate(msg as Parameters<typeof timestampDate>[0]);
   }
-  if (JSON_VALUES.has(desc.typeName)) return msg;
+  if (JSON_VALUES.has(desc.typeName)) {
+    return "$typeName" in msg ? toJson(desc, msg as never) : msg;
+  }
   const out: Fields = {};
   for (const f of desc.fields) {
     if (f.oneof) throw new Error(`${f.parent.typeName}: oneof is not mapped`);
@@ -146,6 +152,29 @@ export function toLegacyResponse(desc: DescMessage, msg: Fields): unknown {
   return field ? answer[field.localName] : answer;
 }
 
+/**
+ * The field a bool names with `legacy_null_clears`, if it does: the field whose
+ * null in the tRPC input the bool stands for. The option names a field of the
+ * message itself, so a name that is not one (or a field that is not a bool) is a
+ * mistake in the .proto, and it throws rather than skip a clear.
+ */
+export function nullClearsTarget(f: DescField): DescField | undefined {
+  if (!hasOption(f, legacy_null_clears)) return undefined;
+  const name = getOption(f, legacy_null_clears);
+  const target = f.parent.fields.find((t) => t.name === name);
+  if (!target || target === f) {
+    throw new Error(
+      `${f.parent.typeName}.${f.name}: legacy_null_clears names "${name}", which is not another field of the message`,
+    );
+  }
+  if (f.fieldKind !== "scalar" || f.scalar !== ScalarType.BOOL) {
+    throw new Error(
+      `${f.parent.typeName}.${f.name}: legacy_null_clears is for a bool`,
+    );
+  }
+  return target;
+}
+
 function valueFromLegacy(f: DescField, v: unknown): unknown {
   switch (kindOf(f)) {
     case "enum":
@@ -173,6 +202,12 @@ export function fromLegacy(desc: DescMessage, value: unknown): unknown {
   const src = (value ?? {}) as Fields;
   const init: Fields = {};
   for (const f of desc.fields) {
+    // A switch is not an input key: it is set when its target is null.
+    const target = nullClearsTarget(f);
+    if (target) {
+      if (src[target.localName] === null) init[f.localName] = true;
+      continue;
+    }
     const v = src[f.localName];
     if (v === undefined || v === null) continue;
     if (f.fieldKind === "list") {

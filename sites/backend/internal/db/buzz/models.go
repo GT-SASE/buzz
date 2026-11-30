@@ -93,6 +93,22 @@ type BuzzElection struct {
 	RollFrozenAt pgtype.Timestamptz
 }
 
+type BuzzElectionAnnouncement struct {
+	ID           string
+	ElectionId   string
+	Phase        string
+	Title        string
+	CreatedAt    time.Time
+	ClaimedAt    pgtype.Timestamptz
+	ClaimToken   pgtype.UUID
+	LastMemberId pgtype.Text
+	SentAt       pgtype.Timestamptz
+	Sent         int32
+	Failed       int32
+	Skipped      int32
+	Channel      pgtype.Text
+}
+
 type BuzzElectionBallot struct {
 	ID          string
 	PositionId  string

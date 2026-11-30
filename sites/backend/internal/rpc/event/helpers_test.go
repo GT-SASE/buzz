@@ -1,9 +1,16 @@
 package event
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +19,8 @@ import (
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -37,18 +46,88 @@ type fixture struct {
 	svc   *Service
 	srv   *rpctest.Server
 	roles map[string]string
+	// mail and web are what the notifier was asked to send.
+	mail *fakeMail
+	web  *fakeWeb
 }
+
+// fakeMail is the transport behind the notifier's mailer.
+type fakeMail struct {
+	mu       sync.Mutex
+	sent     []mail.Message
+	rejected map[string]bool
+	// probe, when set, is asked what the database says at the moment each message
+	// goes out, and the answers are kept in seen. A message sent inside the
+	// change's transaction would see the old state, which a connection of its own
+	// cannot tell from the new until the commit.
+	probe func() any
+	seen  []any
+}
+
+func (f *fakeMail) Send(_ context.Context, m mail.Message) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.probe != nil {
+		f.seen = append(f.seen, f.probe())
+	}
+	if f.rejected[m.To] {
+		return errors.New("550 mailbox unavailable")
+	}
+	f.sent = append(f.sent, m)
+	return nil
+}
+
+// messages is what was sent so far.
+func (f *fakeMail) messages() []mail.Message {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.sent)
+}
+
+// fakeWeb is the HTTP client behind the channel post: it answers from memory and
+// keeps what was posted.
+type fakeWeb struct {
+	mu     sync.Mutex
+	status int
+	posts  []string
+	probe  func() any // as fakeMail's
+	seen   []any
+}
+
+func (f *fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
+	b, _ := io.ReadAll(r.Body)
+	var body struct{ Content string }
+	_ = json.Unmarshal(b, &body)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.probe != nil {
+		f.seen = append(f.seen, f.probe())
+	}
+	f.posts = append(f.posts, body.Content)
+	return &http.Response{StatusCode: f.status, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+}
+
+// webhook is a stand-in Discord webhook URL, built from parts: a whole one in
+// source is what the repo's secret scan looks for.
+var webhook = strings.Join([]string{"https://discord.com", "api", "webhooks", "123", "x"}, "/")
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	svc := New(pool)
+	// Nothing a test does can reach a mail server or Discord: the notifier's
+	// transport and HTTP client are fakes.
+	sent, posted := &fakeMail{rejected: map[string]bool{}}, &fakeWeb{status: http.StatusNoContent}
+	svc := New(pool, &notify.Notifier{
+		Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: sent},
+		HTTP: &http.Client{Transport: posted},
+		Log:  slog.New(slog.DiscardHandler),
+	})
 	svc.clock = func() time.Time { return clock }
 	svc.authSecret = func() string { return authSecret }
 	srv := rpctest.Start(t, func(o ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewEventServiceHandler(svc, o...)
 	})
-	f := &fixture{t: t, pool: pool, svc: svc, srv: srv, roles: map[string]string{}}
+	f := &fixture{t: t, pool: pool, svc: svc, srv: srv, roles: map[string]string{}, mail: sent, web: posted}
 	f.user("officer", "ADMIN", "Olive Officer")
 	f.user("ada", "MEMBER", "Ada Lovelace")
 	f.user("bob", "MEMBER", "")

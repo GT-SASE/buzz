@@ -54,6 +54,28 @@ const (
 	EventServicePeekProcedure = "/buzz.v1.EventService/Peek"
 	// EventServiceHomeProcedure is the fully-qualified name of the EventService's Home RPC.
 	EventServiceHomeProcedure = "/buzz.v1.EventService/Home"
+	// EventServiceCreateProcedure is the fully-qualified name of the EventService's Create RPC.
+	EventServiceCreateProcedure = "/buzz.v1.EventService/Create"
+	// EventServiceUpdateProcedure is the fully-qualified name of the EventService's Update RPC.
+	EventServiceUpdateProcedure = "/buzz.v1.EventService/Update"
+	// EventServiceSetCheckInEnabledProcedure is the fully-qualified name of the EventService's
+	// SetCheckInEnabled RPC.
+	EventServiceSetCheckInEnabledProcedure = "/buzz.v1.EventService/SetCheckInEnabled"
+	// EventServiceSetArchivedProcedure is the fully-qualified name of the EventService's SetArchived
+	// RPC.
+	EventServiceSetArchivedProcedure = "/buzz.v1.EventService/SetArchived"
+	// EventServiceRegenerateCodeProcedure is the fully-qualified name of the EventService's
+	// RegenerateCode RPC.
+	EventServiceRegenerateCodeProcedure = "/buzz.v1.EventService/RegenerateCode"
+	// EventServicePresentCodeProcedure is the fully-qualified name of the EventService's PresentCode
+	// RPC.
+	EventServicePresentCodeProcedure = "/buzz.v1.EventService/PresentCode"
+	// EventServiceManualCheckInProcedure is the fully-qualified name of the EventService's
+	// ManualCheckIn RPC.
+	EventServiceManualCheckInProcedure = "/buzz.v1.EventService/ManualCheckIn"
+	// EventServiceRemoveCheckInProcedure is the fully-qualified name of the EventService's
+	// RemoveCheckIn RPC.
+	EventServiceRemoveCheckInProcedure = "/buzz.v1.EventService/RemoveCheckIn"
 )
 
 // EventServiceClient is a client for the buzz.v1.EventService service.
@@ -91,6 +113,36 @@ type EventServiceClient interface {
 	// Home is the member home screen in one call: attended events, upcoming
 	// ones, and the totals, with this semester's from the points ledger.
 	Home(context.Context, *connect.Request[v1.EventServiceHomeRequest]) (*connect.Response[v1.EventServiceHomeResponse], error)
+	// Create makes an event, or a series of them: one real event for each
+	// occurrence, in Atlanta wall-clock time, all with a code of their own. It
+	// writes one audit row for the lot.
+	Create(context.Context, *connect.Request[v1.EventServiceCreateRequest]) (*connect.Response[v1.EventServiceCreateResponse], error)
+	// Update edits an event, or this one and the later ones of its series. The
+	// event named takes the whole form; a later one takes only what changed. A
+	// changed time or place of an event that has not started sends the members who
+	// RSVPed an updated calendar entry, after the commit. More seats move the
+	// waitlist up.
+	Update(context.Context, *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error)
+	// SetCheckInEnabled opens or closes the door. It refuses to open one whose
+	// event ended more than a day ago.
+	SetCheckInEnabled(context.Context, *connect.Request[v1.EventServiceSetCheckInEnabledRequest]) (*connect.Response[v1.EventServiceSetCheckInEnabledResponse], error)
+	// SetArchived cancels an event, or restores it, or this one and the later ones
+	// of its series. The members who RSVPed to one that has not started are told,
+	// after the commit.
+	SetArchived(context.Context, *connect.Request[v1.EventServiceSetArchivedRequest]) (*connect.Response[v1.EventServiceSetArchivedResponse], error)
+	// RegenerateCode draws a new stored key, so every code shown so far stops
+	// admitting people. It takes one of the officer's 10 a minute.
+	RegenerateCode(context.Context, *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error)
+	// PresentCode is the code to show on the projector now, and when it changes.
+	// Only an officer is sent it: it admits whoever reads it.
+	PresentCode(context.Context, *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error)
+	// ManualCheckIn is for the member whose phone died. It takes one of the
+	// officer's 30 a minute, and writes the check-in, the points and the audit row
+	// together.
+	ManualCheckIn(context.Context, *connect.Request[v1.EventServiceManualCheckInRequest]) (*connect.Response[v1.EventServiceManualCheckInResponse], error)
+	// RemoveCheckIn undoes one, and takes the points back with a row of its own.
+	// Removing what is not there is not an error.
+	RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buzz.v1.EventService service. By default, it
@@ -164,21 +216,77 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("Home")),
 			connect.WithClientOptions(opts...),
 		),
+		create: connect.NewClient[v1.EventServiceCreateRequest, v1.EventServiceCreateResponse](
+			httpClient,
+			baseURL+EventServiceCreateProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("Create")),
+			connect.WithClientOptions(opts...),
+		),
+		update: connect.NewClient[v1.EventServiceUpdateRequest, v1.EventServiceUpdateResponse](
+			httpClient,
+			baseURL+EventServiceUpdateProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("Update")),
+			connect.WithClientOptions(opts...),
+		),
+		setCheckInEnabled: connect.NewClient[v1.EventServiceSetCheckInEnabledRequest, v1.EventServiceSetCheckInEnabledResponse](
+			httpClient,
+			baseURL+EventServiceSetCheckInEnabledProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("SetCheckInEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		setArchived: connect.NewClient[v1.EventServiceSetArchivedRequest, v1.EventServiceSetArchivedResponse](
+			httpClient,
+			baseURL+EventServiceSetArchivedProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("SetArchived")),
+			connect.WithClientOptions(opts...),
+		),
+		regenerateCode: connect.NewClient[v1.EventServiceRegenerateCodeRequest, v1.EventServiceRegenerateCodeResponse](
+			httpClient,
+			baseURL+EventServiceRegenerateCodeProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("RegenerateCode")),
+			connect.WithClientOptions(opts...),
+		),
+		presentCode: connect.NewClient[v1.EventServicePresentCodeRequest, v1.EventServicePresentCodeResponse](
+			httpClient,
+			baseURL+EventServicePresentCodeProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("PresentCode")),
+			connect.WithClientOptions(opts...),
+		),
+		manualCheckIn: connect.NewClient[v1.EventServiceManualCheckInRequest, v1.EventServiceManualCheckInResponse](
+			httpClient,
+			baseURL+EventServiceManualCheckInProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("ManualCheckIn")),
+			connect.WithClientOptions(opts...),
+		),
+		removeCheckIn: connect.NewClient[v1.EventServiceRemoveCheckInRequest, v1.EventServiceRemoveCheckInResponse](
+			httpClient,
+			baseURL+EventServiceRemoveCheckInProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("RemoveCheckIn")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // eventServiceClient implements EventServiceClient.
 type eventServiceClient struct {
-	listAll          *connect.Client[v1.EventServiceListAllRequest, v1.EventServiceListAllResponse]
-	getById          *connect.Client[v1.EventServiceGetByIdRequest, v1.EventServiceGetByIdResponse]
-	exportAttendance *connect.Client[v1.EventServiceExportAttendanceRequest, v1.EventServiceExportAttendanceResponse]
-	myEvents         *connect.Client[v1.EventServiceMyEventsRequest, v1.EventServiceMyEventsResponse]
-	myStats          *connect.Client[v1.EventServiceMyStatsRequest, v1.EventServiceMyStatsResponse]
-	myRsvps          *connect.Client[v1.EventServiceMyRsvpsRequest, v1.EventServiceMyRsvpsResponse]
-	rsvpState        *connect.Client[v1.EventServiceRsvpStateRequest, v1.EventServiceRsvpStateResponse]
-	upcoming         *connect.Client[v1.EventServiceUpcomingRequest, v1.EventServiceUpcomingResponse]
-	peek             *connect.Client[v1.EventServicePeekRequest, v1.EventServicePeekResponse]
-	home             *connect.Client[v1.EventServiceHomeRequest, v1.EventServiceHomeResponse]
+	listAll           *connect.Client[v1.EventServiceListAllRequest, v1.EventServiceListAllResponse]
+	getById           *connect.Client[v1.EventServiceGetByIdRequest, v1.EventServiceGetByIdResponse]
+	exportAttendance  *connect.Client[v1.EventServiceExportAttendanceRequest, v1.EventServiceExportAttendanceResponse]
+	myEvents          *connect.Client[v1.EventServiceMyEventsRequest, v1.EventServiceMyEventsResponse]
+	myStats           *connect.Client[v1.EventServiceMyStatsRequest, v1.EventServiceMyStatsResponse]
+	myRsvps           *connect.Client[v1.EventServiceMyRsvpsRequest, v1.EventServiceMyRsvpsResponse]
+	rsvpState         *connect.Client[v1.EventServiceRsvpStateRequest, v1.EventServiceRsvpStateResponse]
+	upcoming          *connect.Client[v1.EventServiceUpcomingRequest, v1.EventServiceUpcomingResponse]
+	peek              *connect.Client[v1.EventServicePeekRequest, v1.EventServicePeekResponse]
+	home              *connect.Client[v1.EventServiceHomeRequest, v1.EventServiceHomeResponse]
+	create            *connect.Client[v1.EventServiceCreateRequest, v1.EventServiceCreateResponse]
+	update            *connect.Client[v1.EventServiceUpdateRequest, v1.EventServiceUpdateResponse]
+	setCheckInEnabled *connect.Client[v1.EventServiceSetCheckInEnabledRequest, v1.EventServiceSetCheckInEnabledResponse]
+	setArchived       *connect.Client[v1.EventServiceSetArchivedRequest, v1.EventServiceSetArchivedResponse]
+	regenerateCode    *connect.Client[v1.EventServiceRegenerateCodeRequest, v1.EventServiceRegenerateCodeResponse]
+	presentCode       *connect.Client[v1.EventServicePresentCodeRequest, v1.EventServicePresentCodeResponse]
+	manualCheckIn     *connect.Client[v1.EventServiceManualCheckInRequest, v1.EventServiceManualCheckInResponse]
+	removeCheckIn     *connect.Client[v1.EventServiceRemoveCheckInRequest, v1.EventServiceRemoveCheckInResponse]
 }
 
 // ListAll calls buzz.v1.EventService.ListAll.
@@ -231,6 +339,46 @@ func (c *eventServiceClient) Home(ctx context.Context, req *connect.Request[v1.E
 	return c.home.CallUnary(ctx, req)
 }
 
+// Create calls buzz.v1.EventService.Create.
+func (c *eventServiceClient) Create(ctx context.Context, req *connect.Request[v1.EventServiceCreateRequest]) (*connect.Response[v1.EventServiceCreateResponse], error) {
+	return c.create.CallUnary(ctx, req)
+}
+
+// Update calls buzz.v1.EventService.Update.
+func (c *eventServiceClient) Update(ctx context.Context, req *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error) {
+	return c.update.CallUnary(ctx, req)
+}
+
+// SetCheckInEnabled calls buzz.v1.EventService.SetCheckInEnabled.
+func (c *eventServiceClient) SetCheckInEnabled(ctx context.Context, req *connect.Request[v1.EventServiceSetCheckInEnabledRequest]) (*connect.Response[v1.EventServiceSetCheckInEnabledResponse], error) {
+	return c.setCheckInEnabled.CallUnary(ctx, req)
+}
+
+// SetArchived calls buzz.v1.EventService.SetArchived.
+func (c *eventServiceClient) SetArchived(ctx context.Context, req *connect.Request[v1.EventServiceSetArchivedRequest]) (*connect.Response[v1.EventServiceSetArchivedResponse], error) {
+	return c.setArchived.CallUnary(ctx, req)
+}
+
+// RegenerateCode calls buzz.v1.EventService.RegenerateCode.
+func (c *eventServiceClient) RegenerateCode(ctx context.Context, req *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error) {
+	return c.regenerateCode.CallUnary(ctx, req)
+}
+
+// PresentCode calls buzz.v1.EventService.PresentCode.
+func (c *eventServiceClient) PresentCode(ctx context.Context, req *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error) {
+	return c.presentCode.CallUnary(ctx, req)
+}
+
+// ManualCheckIn calls buzz.v1.EventService.ManualCheckIn.
+func (c *eventServiceClient) ManualCheckIn(ctx context.Context, req *connect.Request[v1.EventServiceManualCheckInRequest]) (*connect.Response[v1.EventServiceManualCheckInResponse], error) {
+	return c.manualCheckIn.CallUnary(ctx, req)
+}
+
+// RemoveCheckIn calls buzz.v1.EventService.RemoveCheckIn.
+func (c *eventServiceClient) RemoveCheckIn(ctx context.Context, req *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error) {
+	return c.removeCheckIn.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buzz.v1.EventService service.
 type EventServiceHandler interface {
 	// ListAll is every event with its attendance count, newest start first, a
@@ -266,6 +414,36 @@ type EventServiceHandler interface {
 	// Home is the member home screen in one call: attended events, upcoming
 	// ones, and the totals, with this semester's from the points ledger.
 	Home(context.Context, *connect.Request[v1.EventServiceHomeRequest]) (*connect.Response[v1.EventServiceHomeResponse], error)
+	// Create makes an event, or a series of them: one real event for each
+	// occurrence, in Atlanta wall-clock time, all with a code of their own. It
+	// writes one audit row for the lot.
+	Create(context.Context, *connect.Request[v1.EventServiceCreateRequest]) (*connect.Response[v1.EventServiceCreateResponse], error)
+	// Update edits an event, or this one and the later ones of its series. The
+	// event named takes the whole form; a later one takes only what changed. A
+	// changed time or place of an event that has not started sends the members who
+	// RSVPed an updated calendar entry, after the commit. More seats move the
+	// waitlist up.
+	Update(context.Context, *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error)
+	// SetCheckInEnabled opens or closes the door. It refuses to open one whose
+	// event ended more than a day ago.
+	SetCheckInEnabled(context.Context, *connect.Request[v1.EventServiceSetCheckInEnabledRequest]) (*connect.Response[v1.EventServiceSetCheckInEnabledResponse], error)
+	// SetArchived cancels an event, or restores it, or this one and the later ones
+	// of its series. The members who RSVPed to one that has not started are told,
+	// after the commit.
+	SetArchived(context.Context, *connect.Request[v1.EventServiceSetArchivedRequest]) (*connect.Response[v1.EventServiceSetArchivedResponse], error)
+	// RegenerateCode draws a new stored key, so every code shown so far stops
+	// admitting people. It takes one of the officer's 10 a minute.
+	RegenerateCode(context.Context, *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error)
+	// PresentCode is the code to show on the projector now, and when it changes.
+	// Only an officer is sent it: it admits whoever reads it.
+	PresentCode(context.Context, *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error)
+	// ManualCheckIn is for the member whose phone died. It takes one of the
+	// officer's 30 a minute, and writes the check-in, the points and the audit row
+	// together.
+	ManualCheckIn(context.Context, *connect.Request[v1.EventServiceManualCheckInRequest]) (*connect.Response[v1.EventServiceManualCheckInResponse], error)
+	// RemoveCheckIn undoes one, and takes the points back with a row of its own.
+	// Removing what is not there is not an error.
+	RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -335,6 +513,54 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("Home")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceCreateHandler := connect.NewUnaryHandler(
+		EventServiceCreateProcedure,
+		svc.Create,
+		connect.WithSchema(eventServiceMethods.ByName("Create")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceUpdateHandler := connect.NewUnaryHandler(
+		EventServiceUpdateProcedure,
+		svc.Update,
+		connect.WithSchema(eventServiceMethods.ByName("Update")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceSetCheckInEnabledHandler := connect.NewUnaryHandler(
+		EventServiceSetCheckInEnabledProcedure,
+		svc.SetCheckInEnabled,
+		connect.WithSchema(eventServiceMethods.ByName("SetCheckInEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceSetArchivedHandler := connect.NewUnaryHandler(
+		EventServiceSetArchivedProcedure,
+		svc.SetArchived,
+		connect.WithSchema(eventServiceMethods.ByName("SetArchived")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceRegenerateCodeHandler := connect.NewUnaryHandler(
+		EventServiceRegenerateCodeProcedure,
+		svc.RegenerateCode,
+		connect.WithSchema(eventServiceMethods.ByName("RegenerateCode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServicePresentCodeHandler := connect.NewUnaryHandler(
+		EventServicePresentCodeProcedure,
+		svc.PresentCode,
+		connect.WithSchema(eventServiceMethods.ByName("PresentCode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceManualCheckInHandler := connect.NewUnaryHandler(
+		EventServiceManualCheckInProcedure,
+		svc.ManualCheckIn,
+		connect.WithSchema(eventServiceMethods.ByName("ManualCheckIn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceRemoveCheckInHandler := connect.NewUnaryHandler(
+		EventServiceRemoveCheckInProcedure,
+		svc.RemoveCheckIn,
+		connect.WithSchema(eventServiceMethods.ByName("RemoveCheckIn")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceListAllProcedure:
@@ -357,6 +583,22 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServicePeekHandler.ServeHTTP(w, r)
 		case EventServiceHomeProcedure:
 			eventServiceHomeHandler.ServeHTTP(w, r)
+		case EventServiceCreateProcedure:
+			eventServiceCreateHandler.ServeHTTP(w, r)
+		case EventServiceUpdateProcedure:
+			eventServiceUpdateHandler.ServeHTTP(w, r)
+		case EventServiceSetCheckInEnabledProcedure:
+			eventServiceSetCheckInEnabledHandler.ServeHTTP(w, r)
+		case EventServiceSetArchivedProcedure:
+			eventServiceSetArchivedHandler.ServeHTTP(w, r)
+		case EventServiceRegenerateCodeProcedure:
+			eventServiceRegenerateCodeHandler.ServeHTTP(w, r)
+		case EventServicePresentCodeProcedure:
+			eventServicePresentCodeHandler.ServeHTTP(w, r)
+		case EventServiceManualCheckInProcedure:
+			eventServiceManualCheckInHandler.ServeHTTP(w, r)
+		case EventServiceRemoveCheckInProcedure:
+			eventServiceRemoveCheckInHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -404,4 +646,36 @@ func (UnimplementedEventServiceHandler) Peek(context.Context, *connect.Request[v
 
 func (UnimplementedEventServiceHandler) Home(context.Context, *connect.Request[v1.EventServiceHomeRequest]) (*connect.Response[v1.EventServiceHomeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.Home is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) Create(context.Context, *connect.Request[v1.EventServiceCreateRequest]) (*connect.Response[v1.EventServiceCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.Create is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) Update(context.Context, *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.Update is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) SetCheckInEnabled(context.Context, *connect.Request[v1.EventServiceSetCheckInEnabledRequest]) (*connect.Response[v1.EventServiceSetCheckInEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.SetCheckInEnabled is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) SetArchived(context.Context, *connect.Request[v1.EventServiceSetArchivedRequest]) (*connect.Response[v1.EventServiceSetArchivedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.SetArchived is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) RegenerateCode(context.Context, *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.RegenerateCode is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) PresentCode(context.Context, *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.PresentCode is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) ManualCheckIn(context.Context, *connect.Request[v1.EventServiceManualCheckInRequest]) (*connect.Response[v1.EventServiceManualCheckInResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.ManualCheckIn is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.RemoveCheckIn is not implemented"))
 }

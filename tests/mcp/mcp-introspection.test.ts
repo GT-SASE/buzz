@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
-import { formatBotCommands } from "../../packages/mcp/src/bot";
-import { formatBotDatabase } from "../../packages/mcp/src/bot-db";
+import { botCommands, describeCommand } from "../../packages/mcp/src/bot";
+import { botDbObjects } from "../../packages/mcp/src/bot-db";
+import { find } from "../../packages/mcp/src/find";
 import { listProcedures } from "../../packages/mcp/src/procedures";
-import { formatRoutes, listRoutes } from "../../packages/mcp/src/routes";
-import { describeSchema } from "../../packages/mcp/src/schema";
+import { listRoutes } from "../../packages/mcp/src/routes";
+import { buzzTables } from "../../packages/mcp/src/schema";
 
 describe("mcp introspection", () => {
   it("parses tRPC procedures", () => {
@@ -18,9 +19,9 @@ describe("mcp introspection", () => {
   });
 
   it("describes the pages table with its slug column", async () => {
-    const out = await describeSchema("page");
-    expect(out).toContain("buzz_page");
-    expect(out).toMatch(/\n {2}slug {2}varchar\(60\)/);
+    const page = (await buzzTables()).find((t) => t.name === "buzz_page");
+    expect(page?.detail).toMatch(/\n {2}slug {2}varchar\(60\)/);
+    expect(page?.detail).toContain("FK (createdById) -> buzz_user(id)");
   });
 
   it("lists routes with route groups stripped", () => {
@@ -35,65 +36,85 @@ describe("mcp introspection", () => {
 
 describe("mcp bot introspection", () => {
   it("applies the real bot migrations to PGlite and describes them", async () => {
-    const out = await formatBotDatabase();
+    const objects = await botDbObjects();
+    const detail = (name: string) =>
+      objects.find((o) => o.name === name)?.detail ?? "";
     for (const t of ["events", "tasks", "event_steps"]) {
-      expect(out).toContain(`table discord_bot.${t}\n`);
+      expect(detail(`discord_bot.${t}`)).toStartWith(
+        `table discord_bot.${t}\n`,
+      );
     }
     // Columns, types, nullability and defaults come from the catalogs.
-    expect(out).toMatch(/\n {2}guild_id {2}discord_bot\.discord_id {2}notNull/);
-    expect(out).toMatch(
+    expect(detail("discord_bot.events")).toMatch(
+      /\n {2}guild_id {2}discord_bot\.discord_id {2}notNull/,
+    );
+    expect(detail("discord_bot.events")).toMatch(
       /\n {2}status {2}discord_bot\.event_status {2}notNull default 'active'/,
     );
     // A later migration's column and enum values, in sort order.
-    expect(out).toContain("not_needed_at  timestamp with time zone");
-    expect(out).toMatch(
-      /enum discord_bot\.event_step_kind: .*engage_picture, budget_approved, slides/,
+    expect(detail("discord_bot.event_steps")).toContain(
+      "not_needed_at  timestamp with time zone",
     );
-    expect(out).toContain("domain discord_bot.discord_id: text");
-    expect(out).toContain("table discord_bot.row_versions");
-    expect(out).toContain("-- schema discord_bot --");
-    expect(out).toContain(
+    expect(detail("discord_bot.event_step_kind")).toMatch(
+      /^enum discord_bot\.event_step_kind: .*engage_picture, budget_approved, slides/,
+    );
+    expect(detail("discord_bot.discord_id")).toBe(
+      "domain discord_bot.discord_id: text",
+    );
+    expect(detail("discord_bot.row_versions")).toStartWith("table ");
+    expect(detail("discord_bot.event_steps")).toContain(
       "CONSTRAINT event_steps_pkey: PRIMARY KEY (event_id, kind)",
     );
-    expect(out).toMatch(/INDEX events_live_thread_uq|events_live_thread_uq/);
     // The database holds no functions or triggers of the bot's; the writes are TypeScript.
-    expect(out).not.toContain("function discord_bot.");
+    expect(objects.some((o) => o.detail.startsWith("function "))).toBe(false);
   }, 60_000);
 
-  it("filters bot objects by name and keeps the schema heading", async () => {
-    const out = await formatBotDatabase("event_steps");
-    expect(out).toStartWith("-- schema discord_bot --");
-    expect(out).toContain("table discord_bot.event_steps");
-    expect(out).not.toContain("table discord_bot.tasks");
-    expect(await formatBotDatabase("zzz-none")).toBe(
-      "No matching bot database objects.",
+  it("lists slash commands, subcommands and options", async () => {
+    const event = (await botCommands()).find((c) => c.name === "event");
+    const out = describeCommand(event!);
+    expect(out).toStartWith("/event");
+    expect(out).toMatch(/\n {2}create {2}\(subcommand\)/);
+    expect(out).toMatch(/\n {4}name: string {2}required/);
+  });
+});
+
+describe("find", () => {
+  it("counts every kind with no arguments", async () => {
+    expect(await find()).toMatch(
+      /^rpc \d+ {2}table \d+ {2}route \d+ {2}cmd \d+ {2}migration \d+$/,
+    );
+  }, 60_000);
+
+  it("lists one name a line, 50 a page, and says when there are more", async () => {
+    const first = (await find(undefined, "rpc")).split("\n");
+    expect(first).toHaveLength(51);
+    expect(first[0]).toMatch(/^\S+ {2}\S+ (query|mutation)$/);
+    expect(first.at(-1)).toBe("more: page=2");
+    const last = await find(undefined, "rpc", 99);
+    expect(last).toStartWith("no page 99");
+    // The last page has no footer.
+    const total = Number(/rpc (\d+)/.exec(await find())?.[1]);
+    const lastPage = Math.ceil(total / 50);
+    expect(await find(undefined, "rpc", lastPage)).not.toContain("more:");
+  }, 60_000);
+
+  it("returns the detail for an exact name or a single hit", async () => {
+    expect(await find("page.create", "rpc")).toMatch(
+      /^page\.create {2}admin mutation {2}packages\/api\/src\/routers\/page\.ts:\d+$/,
+    );
+    expect(await find("/portal/admin/pages", "route")).toContain(
+      "portal admin  sites/web/src/app/",
+    );
+    expect(await find("buzz_page_redirect", "table")).toStartWith(
+      "buzz_page_redirect  (",
     );
   });
 
-  it("filters buzz from bot in describeSchema", async () => {
-    const buzz = await describeSchema("page", "buzz");
-    expect(buzz).toContain("buzz_page");
-    expect(buzz).not.toContain("bot database");
-    const bot = await describeSchema("event_steps", "bot");
-    expect(bot).toContain("table discord_bot.event_steps");
-    expect(bot).not.toContain("buzz_page");
-    const all = await describeSchema("event");
-    expect(all).toContain("=== buzz database");
-    expect(all).toContain("=== bot database");
-  });
-
-  it("lists the bot routes with the app routes", () => {
-    const out = formatRoutes();
-    expect(out).toContain("/api/discord/interactions  [api]");
-    expect(out).toContain("/api/cron/discord-reminders  [api]");
-    expect(out).toContain("/portal/admin/pages  [portal admin]");
-  });
-
-  it("lists slash commands, subcommands and options", async () => {
-    const out = await formatBotCommands();
-    expect(out).toContain("/event");
-    expect(out).toMatch(/\n {2}create {2}\(subcommand\)/);
-    expect(out).toMatch(/\n {4}name: string {2}required/);
-    expect(await formatBotCommands("zzz-none")).toBe("No matching commands.");
-  });
+  it("groups hits by kind when no kind is given, and reports none", async () => {
+    const out = await find("page");
+    expect(out).toStartWith("rpc:\npage.");
+    expect(out).toContain("\ntable:\nbuzz_page");
+    expect(out).toContain("\nroute:\n");
+    expect(await find("zzz-none", "route")).toBe("no match");
+  }, 60_000);
 });

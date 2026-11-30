@@ -1,7 +1,8 @@
 // Package notify is every message the chapter sends on its own: an email to an
-// applicant, a post to the Discord channel. It ports the committee decision and
-// the channel post of packages/api/src/notify.ts. The event, waitlist and
-// election messages port with the routers that send them.
+// applicant, a calendar invite to the members who RSVPed, a post to the Discord
+// channel. It ports the committee decision, the event change, the waitlist
+// promotion, the election announcement and the channel post of
+// packages/api/src/notify.ts, and calendar-invite.ts.
 //
 // Rules every caller relies on, as in the TypeScript:
 //   - Nothing here fails. A failed send is logged and counted in the Notice the
@@ -109,6 +110,14 @@ func OptedOutOf(ctx context.Context, q *buzz.Queries, category Category) (map[st
 	return out, nil
 }
 
+// addressLike is what looks like an email address in a line of text.
+var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
+
+// redactAddresses is s with each address in it replaced: a mail server's reply
+// to a refused recipient echoes the address, and a log is not where a member's
+// address belongs.
+func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
+
 // Applicant is who a committee decision is for. Name is empty when the member
 // has none.
 type Applicant struct{ Email, Name string }
@@ -150,7 +159,7 @@ func (n *Notifier) ApplicationDecision(ctx context.Context, applicant Applicant,
 		return Notice{Failed: 1, Channel: ChannelOff}
 	}
 	if err := n.Mail.Send(ctx, applicant.Email, subject, text); err != nil {
-		n.log().ErrorContext(ctx, "Application decision email failed", "err", err)
+		n.log().ErrorContext(ctx, "Application decision email failed", "err", redactAddresses(err.Error()))
 		return Notice{Failed: 1, Channel: ChannelOff}
 	}
 	return Notice{Sent: 1, Channel: ChannelOff}

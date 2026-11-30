@@ -100,4 +100,9 @@ const handler = async (req: NextRequest) => {
   });
 };
 
+// Every call to Go that leaves an election announcement owed is followed by a drain in
+// after() (see createContext), which sends inside this function's time: Go gets up
+// to 55 s for it. maxDuration was not set before (the platform default).
+export const maxDuration = 60;
+
 export { handler as GET, handler as POST };

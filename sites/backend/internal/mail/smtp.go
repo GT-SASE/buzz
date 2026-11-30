@@ -8,11 +8,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
@@ -112,18 +115,65 @@ func (m Message) bytes(now time.Time, id string) ([]byte, *mail.Address, error) 
 		}
 		header("Reply-To", reply.String())
 	}
-	header("Subject", mime.QEncoding.Encode("utf-8", m.Subject))
+	header("Subject", foldWords(mime.QEncoding.Encode("utf-8", m.Subject)))
 	header("Message-ID", "<"+id+"@"+domain+">")
 	header("MIME-Version", "1.0")
-	header("Content-Type", "text/plain; charset=utf-8")
-	header("Content-Transfer-Encoding", "quoted-printable")
+	if m.Invite == nil {
+		header("Content-Type", "text/plain; charset=utf-8")
+		header("Content-Transfer-Encoding", "quoted-printable")
+		b.WriteString("\r\n")
+		if err := writeQuotedPrintable(&b, m.Text); err != nil {
+			return nil, nil, err
+		}
+		return b.Bytes(), to, nil
+	}
+
+	// The text and the calendar entry are two alternatives of one message, as
+	// nodemailer sends an icalEvent: a client that reads the entry offers it, and
+	// one that does not shows the text.
+	if m.Invite.Method != "REQUEST" && m.Invite.Method != "CANCEL" {
+		return nil, nil, fmt.Errorf("mail: invite method %q is not REQUEST or CANCEL", m.Invite.Method)
+	}
+	header("Content-Type", "multipart/alternative; boundary="+id)
 	b.WriteString("\r\n")
-	qp := quotedprintable.NewWriter(&b)
-	if _, err := qp.Write([]byte(m.Text)); err != nil {
+	w := multipart.NewWriter(&b)
+	if err := w.SetBoundary(id); err != nil {
 		return nil, nil, err
 	}
-	if err := qp.Close(); err != nil {
+	for _, p := range []struct{ contentType, body string }{
+		{"text/plain; charset=utf-8", m.Text},
+		{"text/calendar; charset=utf-8; method=" + m.Invite.Method, m.Invite.Content},
+	} {
+		part, err := w.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {p.contentType},
+			"Content-Transfer-Encoding": {"quoted-printable"},
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := writeQuotedPrintable(part, p.body); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
 		return nil, nil, err
 	}
 	return b.Bytes(), to, nil
+}
+
+func writeQuotedPrintable(w io.Writer, s string) error {
+	qp := quotedprintable.NewWriter(w)
+	if _, err := qp.Write([]byte(s)); err != nil {
+		return err
+	}
+	return qp.Close()
+}
+
+// foldWords puts a line break before each encoded word after the first. Go
+// writes the words of a long Subject one line, a space apart; a header line may
+// not pass 998 octets (RFC 5322), and the words here are at most 75 each, so a
+// folded line is at most 76 (RFC 2047). A reader joins the words again: the white
+// space between two encoded words is not part of the text.
+func foldWords(encoded string) string {
+	return strings.ReplaceAll(encoded, "?= =?", "?=\r\n =?")
 }

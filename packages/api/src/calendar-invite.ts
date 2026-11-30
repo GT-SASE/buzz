@@ -17,13 +17,18 @@ function stamp(date: Date) {
     .replace(/\.\d{3}/, "");
 }
 
-/** RFC 5545 text: backslash, semicolon, comma and newline are escaped. */
+/**
+ * RFC 5545 text: backslash, semicolon, comma and every kind of line break (CRLF,
+ * a lone CR, a lone LF) are escaped. A lone CR has to go too: mail encoders turn
+ * one into a real line break on the wire, and what follows it would start a
+ * property of its own (an ORGANIZER of the title's choosing).
+ */
 function text(value: string) {
   return value
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n");
 }
 
 /**
