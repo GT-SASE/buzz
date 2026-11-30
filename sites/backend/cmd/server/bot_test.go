@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,6 +11,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/endpoint"
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
 )
 
 // The bot's two routes sit behind the internal secret and nothing else, and on no path
@@ -76,5 +80,54 @@ func TestTheBotDatabaseIsOptional(t *testing.T) {
 	store, err := openBot(t.Context())
 	if err != nil || store != nil {
 		t.Fatalf("openBot = %v, %v, want nothing and no error", store, err)
+	}
+}
+
+// A bot that cannot be set up turns only its own routes off.
+func TestABotThatCannotStartTurnsOnlyItselfOff(t *testing.T) {
+	for name, tt := range map[string]struct {
+		url   string
+		mount func(*http.ServeMux, *bot.Store, string) error
+	}{
+		"a database URL that does not parse": {"postgres://marker-host-value:notaport/db", mountBot},
+		"routes that cannot be built":        {"", func(*http.ServeMux, *bot.Store, string) error { return errors.New("marker-detail-value") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+			t.Setenv("DISCORD_BOT_DATABASE_URL", tt.url)
+			mux := newMux(build{Version: "3.0.12"}, nil)
+
+			stop := startBotWith(t.Context(), mux, testSecret, tt.mount)
+			stop()
+
+			do := func(method, path, secret string) *httptest.ResponseRecorder {
+				req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+				if secret != "" {
+					req.Header.Set(auth.InternalHeader, secret)
+				}
+				rec := httptest.NewRecorder()
+				mux.ServeHTTP(rec, req)
+				return rec
+			}
+			if rec := do(http.MethodGet, "/healthz", ""); rec.Code != http.StatusOK {
+				t.Errorf("the rest of the server answers %d", rec.Code)
+			}
+			if rec := do(http.MethodPost, endpoint.InteractionsPath, ""); rec.Code != http.StatusUnauthorized {
+				t.Errorf("without the secret: %d, want 401", rec.Code)
+			}
+			for _, path := range []string{endpoint.InteractionsPath, endpoint.DeferredPath} {
+				rec := do(http.MethodPost, path, testSecret)
+				if rec.Code != http.StatusServiceUnavailable || strings.TrimSpace(rec.Body.String()) != "the bot is unavailable" {
+					t.Errorf("%s with the secret: %d %q, want the fixed 503", path, rec.Code, rec.Body.String())
+				}
+			}
+			out := logs.String()
+			if !strings.Contains(out, "the bot is off") || strings.Contains(out, "marker-host-value") || strings.Contains(out, "marker-detail-value") {
+				t.Errorf("log = %s", out)
+			}
+		})
 	}
 }

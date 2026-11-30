@@ -59,7 +59,8 @@ type Config struct {
 	// does. Nil refuses every request, so an endpoint built without it serves no one.
 	Internal func(http.Header) bool
 	// Secret is BACKEND_INTERNAL_SECRET, from which the key that seals a deferred
-	// request is made. One too short to use serves no one.
+	// request is made. Whether it is long enough is Internal's to decide: built from
+	// the same secret, it refuses every request when the secret is too short.
 	Secret string
 	// Log receives a line for a request that failed on a setting, never one of its
 	// content. Nil means slog.Default.

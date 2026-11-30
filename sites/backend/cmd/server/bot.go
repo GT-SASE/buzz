@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,6 +13,12 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/lib"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
 )
+
+// botPrefix is where the bot's two routes sit. It is under /internal, outside
+// /api/backend, the cron paths and the Discord path, the only prefixes the public
+// rewrites send here: P2's root vercel.toml must keep it so, with no rewrite source
+// that matches /internal.
+const botPrefix = "/internal/discord/"
 
 // openBot connects the bot's own role, bot_app, from DISCORD_BOT_DATABASE_URL. It is
 // not DATABASE_URL: the bot's role has no grant on buzz's tables, and buzz's has none
@@ -26,9 +33,7 @@ func openBot(ctx context.Context) (*bot.Store, error) {
 }
 
 // mountBot serves the bot's two internal routes, which only a caller holding the
-// internal secret reaches. They sit under /internal, outside /api/backend, the cron
-// paths and the Discord path, the only prefixes the public rewrites send here: P2's
-// root vercel.toml must keep it so, with no rewrite source that matches /internal.
+// internal secret reaches.
 func mountBot(mux *http.ServeMux, store *bot.Store, secret string) error {
 	router, _, err := handlers.Registry()
 	if err != nil {
@@ -43,6 +48,48 @@ func mountBot(mux *http.ServeMux, store *bot.Store, secret string) error {
 	if err != nil {
 		return err
 	}
-	mux.Handle("/internal/discord/", handler)
+	mux.Handle(botPrefix, handler)
 	return nil
+}
+
+// mountBotOff answers the bot's routes when it could not be set up: 401 to a caller
+// without the internal secret, as the real routes do, and a fixed 503 to one with it.
+func mountBotOff(mux *http.ServeMux, secret string) {
+	internal := auth.Internal(secret)
+	mux.HandleFunc(botPrefix, func(w http.ResponseWriter, r *http.Request) {
+		if !internal(r.Header) {
+			http.Error(w, "internal secret required", http.StatusUnauthorized)
+			return
+		}
+		http.Error(w, "the bot is unavailable", http.StatusServiceUnavailable)
+	})
+}
+
+// startBot opens the bot's database and mounts its routes, and returns what closes the
+// database. Whatever is wrong with the bot, the rest of the server runs: its routes
+// answer 503 instead, and the log names the setting and never its value, because a
+// connection error can quote the connection string.
+func startBot(ctx context.Context, mux *http.ServeMux, secret string) (stop func()) {
+	return startBotWith(ctx, mux, secret, mountBot)
+}
+
+func startBotWith(ctx context.Context, mux *http.ServeMux, secret string, mount func(*http.ServeMux, *bot.Store, string) error) (stop func()) {
+	store, err := openBot(ctx)
+	if err != nil {
+		slog.Error("the bot is off: DISCORD_BOT_DATABASE_URL is not usable", "setting", "DISCORD_BOT_DATABASE_URL")
+		mountBotOff(mux, secret)
+		return func() {}
+	}
+	closeStore := func() {
+		if store != nil {
+			store.Close()
+		}
+	}
+	if err := mount(mux, store, secret); err != nil {
+		slog.Error("the bot is off: its routes could not be set up", "detail", fmt.Sprintf("%T", err))
+		closeStore()
+		mountBotOff(mux, secret)
+		return func() {}
+	}
+	return closeStore
 }

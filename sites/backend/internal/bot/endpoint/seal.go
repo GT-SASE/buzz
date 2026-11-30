@@ -27,8 +27,9 @@ const sealLabel = "buzz/discord/deferred/v1"
 
 type sealer struct{ aead cipher.AEAD }
 
-// newSealer derives the key from the internal secret. A secret too short to use gives
-// no sealer, and the endpoint then refuses everything.
+// newSealer derives the key from whatever secret it is given, and does not judge it.
+// One too short to use never gets a request this far, because auth.Internal, built
+// from the same secret, refuses every request first.
 func newSealer(secret string) (*sealer, error) {
 	mac := hmac.New(sha256.New, []byte(strings.TrimSpace(secret)))
 	mac.Write([]byte(sealLabel))

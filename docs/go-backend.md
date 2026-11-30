@@ -265,7 +265,7 @@ Both sit under `/internal`, outside every prefix the public rewrites send here (
 
 **Commands moved:** `/ping`, `/setup` (and its Confirm button), `/config` (its panel and buttons) and `/mytasks`. `/config` re-adding a forum redraws the posts of its events and sends their hand-offs, which needs the overview and the step workflow of `/event`. Those come with the event commands, and until then `handlers.Posts` is `unportedPosts`, which redraws nothing, so a re-added forum's reply says its posts could not be updated. List `/config` in `GO_ROUTES` after that, or accept that reply.
 
-**Deploying it.** The Go service reads `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, never `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS`, besides `BACKEND_INTERNAL_SECRET`. Without `DISCORD_BOT_DATABASE_URL` the routes still mount and only `/ping` answers.
+**Deploying it.** The Go service reads `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, never `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS`, besides `BACKEND_INTERNAL_SECRET`. Without `DISCORD_BOT_DATABASE_URL` the routes still mount and only `/ping` answers. A value that does not parse, or routes that cannot be built, turn only the bot off: `/internal/discord/*` answers `401` without the internal secret and a fixed `503` with it, the log names the setting and never its value, and the rest of the server runs. The service does not check at start that the URL logs in as `bot_app`, because that query would come before Discord's 3 second deadline on a cold start: the owner checks it once when setting the variable, with `SELECT current_user` on the URL.
 
 ## The bot's database layer
 

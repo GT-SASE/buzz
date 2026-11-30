@@ -129,15 +129,6 @@ func main() {
 		}
 	}
 
-	botStore, err := openBot(ctx)
-	if err != nil {
-		slog.Error("bot database pool failed", "err", err)
-		os.Exit(1)
-	}
-	if botStore != nil {
-		defer botStore.Close()
-	}
-
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "3001")
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -149,10 +140,8 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
-	if err := mountBot(mux, botStore, secret); err != nil {
-		slog.Error("bot setup failed", "err", err)
-		os.Exit(1)
-	}
+	// The bot has its own database and its own failures, and neither stops the rest.
+	defer startBot(ctx, mux, secret)()
 	announcer := cronFlow(live.pool, notify.FromEnv(os.Getenv))
 	mountCron(mux, announcer, os.Getenv("CRON_SECRET"))
 	mountDrain(mux, announcer, secret)
