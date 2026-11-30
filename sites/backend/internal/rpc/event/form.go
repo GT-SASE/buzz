@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -47,7 +46,7 @@ func parseForm(now time.Time, title string, description, location *string, start
 	f := form{points: points, seats: seats}
 
 	f.title = jstext.Trim(title)
-	switch n := utf8.RuneCountInString(f.title); {
+	switch n := jstext.ZodLen(f.title); {
 	case n < 1:
 		vs = append(vs, rpc.Violation{Field: "title", Message: tooSmall(1)})
 	case n > 200:
@@ -69,7 +68,7 @@ func trimmed(s *string, max int, field string, vs *[]rpc.Violation) *string {
 		return nil
 	}
 	t := jstext.Trim(*s)
-	if utf8.RuneCountInString(t) > max {
+	if jstext.ZodLen(t) > max {
 		*vs = append(*vs, rpc.Violation{Field: field, Message: tooBig(max)})
 	}
 	return &t
