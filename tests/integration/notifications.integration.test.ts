@@ -82,6 +82,10 @@ type Role = "MEMBER" | "ADMIN";
 type TestUser = { id: string; email: string; role: Role };
 
 function callerFor(user: TestUser, database: typeof db = db) {
+  // notification.save is in GO, so a call goes to Go unless it is forced back. This
+  // tests the TypeScript router, which is what the parity harness compares Go against.
+  // Set here and not in a hook, because `beforeAll` blocks call it too.
+  stubEnv("BUZZ_FORCE_TS", "*");
   return createCaller({
     db: database,
     session: {
@@ -200,9 +204,6 @@ describe.skipIf(!process.env.DATABASE_URL)("notifications", () => {
     probe = null;
     stubEnv("GMAIL_USER", "chapter@example.com");
     stubEnv("GMAIL_APP_PASSWORD", "app-password");
-    // The procedure is in GO, so a call goes to Go unless it is forced back. This tests
-    // the TypeScript router, which is what the parity harness compares Go against.
-    stubEnv("BUZZ_FORCE_TS", "*");
   });
 
   afterEach(() => {
