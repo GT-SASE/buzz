@@ -244,6 +244,36 @@ const COMMITTEE: Case[] = [
   committee("submit", "no session is refused", "anonymous", treasury, {
     seed: open,
   }),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  committee(
+    "submit",
+    "a handle of 80 emoji",
+    "member",
+    { ...treasury, discordHandle: ` ${"😀".repeat(80)} ` },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "a handle of 81 emoji is over the limit",
+    "member",
+    { ...treasury, discordHandle: "😀".repeat(81) },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "an answer of 2000 emoji",
+    "member",
+    { ...treasury, treasuryWhy: "😀".repeat(2000) },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "an answer of 2001 emoji is over the limit",
+    "member",
+    { ...treasury, treasuryWhy: "😀".repeat(2001) },
+    { seed: open },
+  ),
 
   // withdraw
   committee("withdraw", "an application in the inbox", "member", undefined, {
@@ -367,6 +397,20 @@ const COMMITTEE: Case[] = [
     id: "missing",
     officerNotes: "x",
   }),
+  committee(
+    "setNotes",
+    "notes of 4000 emoji",
+    "officer",
+    { id: "parity-app-member", officerNotes: "😀".repeat(4000) },
+    { seed: openWithApp },
+  ),
+  committee(
+    "setNotes",
+    "notes of 4001 emoji are over the limit",
+    "officer",
+    { id: "parity-app-member", officerNotes: "😀".repeat(4001) },
+    { seed: openWithApp },
+  ),
 
   // exportCycle writes an audit row and a rate-limit token, so it is not read only
   committee("exportCycle", "the current cycle", "officer", undefined, {
@@ -663,6 +707,35 @@ function pageCases(): Case[] {
     officer("page.create", "a slug another page holds is a conflict", {
       ...seeded,
       input: { slug: "kickoff", title: "Kickoff", description: "", body: "" },
+    }),
+    // zod 4 counts the title, description and body in code points: an emoji
+    // is 1, though JavaScript's `.length` says 2. Only what is accepted is
+    // compared here: a page's refusal is a sentence in Go and a ZodError in
+    // TypeScript on purpose (docs/go-backend.md), so the refusals one over
+    // each limit are held by TestParseTextCountsCodePoints in `rpc/page`.
+    officer("page.create", "a title of 200 emoji", {
+      input: {
+        slug: "emoji-title",
+        title: ` ${"😀".repeat(200)} `,
+        description: "",
+        body: "",
+      },
+    }),
+    officer("page.create", "a description of 300 emoji", {
+      input: {
+        slug: "emoji-description",
+        title: "Emoji",
+        description: "😀".repeat(300),
+        body: "",
+      },
+    }),
+    officer("page.create", "a body of 100000 emoji", {
+      input: {
+        slug: "emoji-body",
+        title: "Emoji",
+        description: "",
+        body: "😀".repeat(100_000),
+      },
     }),
     officer("page.saveDraft", "edits the open draft in place", {
       ...seeded,

@@ -1884,8 +1884,8 @@ func (x *EventServiceUpcomingResponse) GetEvents() []*EventUpcoming {
 
 type EventServicePeekRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What the QR or the screen showed. 4 to 32 characters, counted in UTF-16
-	// code units as zod does, so the handler checks it and not protovalidate.
+	// What the QR or the screen showed. 4 to 32 characters, counted in code
+	// points as zod does, so the handler checks it and not protovalidate.
 	// Case, spaces and dashes do not matter.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields

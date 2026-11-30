@@ -118,17 +118,20 @@ func TestSetRefusesBeforeWriting(t *testing.T) {
 	}
 }
 
-// zod trims first and counts UTF-16 code units, so the limits are checked on
-// what is stored and an emoji counts twice. protovalidate does neither.
-func TestParseTrimsAndCountsUTF16(t *testing.T) {
+// zod trims first and counts code points, so the limits are checked on what is
+// stored and an emoji counts once, though it is two UTF-16 units.
+// protovalidate counts code points but cannot trim.
+func TestParseTrimsAndCountsCodePoints(t *testing.T) {
 	ok := func(message, label, href string) error {
 		_, err := parse(&buzzv1.AnnouncementServiceSetRequest{Message: message, LinkLabel: label, LinkHref: href})
 		return err
 	}
 	for name, err := range map[string]error{
 		"padding does not count":     ok("  "+strings.Repeat("x", 200)+"\t\n", "", ""),
-		"200 units of emoji":         ok(strings.Repeat("🚀", 100), "", ""),
-		"a label of 40 units":        ok("Hi", strings.Repeat("x", 40), "/a"),
+		"200 emoji":                  ok(strings.Repeat("🚀", 200), "", ""),
+		"a label of 40 emoji":        ok("Hi", strings.Repeat("🚀", 40), "/a"),
+		"a label of 40 characters":   ok("Hi", strings.Repeat("x", 40), "/a"),
+		"an address of 500 emoji":    ok("Hi", "Go", "/"+strings.Repeat("🚀", 499)),
 		"an address of 500 units":    ok("Hi", "Go", "/"+strings.Repeat("x", 499)),
 		"padding around the address": ok("Hi", " Go ", "  /events  "),
 		// strings.TrimSpace would drop a NEL, and String.prototype.trim keeps it.
@@ -139,7 +142,9 @@ func TestParseTrimsAndCountsUTF16(t *testing.T) {
 		}
 	}
 	for name, err := range map[string]error{
-		"201 units of emoji":      ok(strings.Repeat("🚀", 100)+"x", "", ""),
+		"201 emoji":               ok(strings.Repeat("🚀", 201), "", ""),
+		"a label of 41 emoji":     ok("Hi", strings.Repeat("🚀", 41), "/a"),
+		"an address of 501 emoji": ok("Hi", "Go", "/"+strings.Repeat("🚀", 500)),
 		"a BOM is white space":    ok("\xef\xbb\xbf\xef\xbb\xbf", "", ""),
 		"an ideographic space":    ok("Hi", "Go", "/a\xe3\x80\x80b"),
 		"a line separator inside": ok("Hi", "Go", "/a\xe2\x80\xa8b"),

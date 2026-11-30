@@ -17,7 +17,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -70,8 +69,6 @@ func isUniqueViolation(err error) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
-
-func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
 
 // whileNominating runs write while the election is still nominating, under a
 // shared lock on its row. The flow takes the same row FOR UPDATE, so a phase
@@ -216,7 +213,8 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 }
 
 // Nominate puts the caller forward for a position, as themselves: the body
-// names no member. A statement is one to 1000 characters once trimmed, which
+// names no member. A statement is one to 1000 characters once trimmed, counted
+// in code points as zod counts them (z.string().trim().min(1).max(1000)), which
 // the schema cannot say, so it is checked here.
 func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceNominateRequest]) (*connect.Response[buzzv1.ElectionServiceNominateResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
@@ -227,7 +225,7 @@ func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.Elec
 	switch {
 	case statement == "":
 		return nil, rpc.Invalid(rpc.Violation{Field: "statement", Message: "Enter a statement."})
-	case utf16Len(statement) > 1000:
+	case jstext.ZodLen(statement) > 1000:
 		return nil, rpc.Invalid(rpc.Violation{Field: "statement", Message: "Keep the statement to 1000 characters or fewer."})
 	}
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
