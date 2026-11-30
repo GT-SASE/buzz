@@ -81,10 +81,12 @@ func stringOption(payload discord.GuildInteraction, name string) (string, bool) 
 	return value, ok
 }
 
-// formatVersion is how Postgres writes a timestamp in UTC, which is what the
-// TypeScript hashed: the same task has the same fingerprint in either backend.
+// formatVersion is the text the TypeScript hashed: Postgres's text for a timestamptz in
+// UTC, in ISO form (isoTimestamp in db/parsers.ts), so the same task has the same
+// fingerprint in either backend. Trailing zeros of the fraction are dropped, as
+// Postgres drops them.
 func formatVersion(t time.Time) string {
-	return t.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
+	return t.UTC().Format("2006-01-02T15:04:05.999999") + "+00:00"
 }
 
 // versionFingerprint names one version of a row, for a button that must act on the

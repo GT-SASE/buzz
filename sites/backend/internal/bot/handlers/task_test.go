@@ -1614,12 +1614,22 @@ func TestTaskCommandDefinition(t *testing.T) {
 }
 
 func TestVersionFingerprintMatchesPostgresText(t *testing.T) {
-	// The TypeScript hashed the text Postgres gives a timestamptz in UTC, so a Confirm button
-	// shown by one backend and clicked in the other still matches.
+	// The TypeScript hashed the text Postgres gives a timestamptz in UTC after isoTimestamp
+	// (db/parsers.ts) made it ISO, so a Confirm button shown by one backend and clicked in
+	// the other still matches. The hashes are what the TypeScript's own isoTimestamp and
+	// versionFingerprint give for the same Postgres text.
 	//
-	// ports: shared.ts versionFingerprint
-	at := time.Date(2030, time.March, 4, 5, 6, 7, 890120000, time.UTC)
-	requireEqual(t, formatVersion(at), "2030-03-04 05:06:07.89012+00")
-	requireEqual(t, formatVersion(at.In(time.FixedZone("x", -5*3600))), "2030-03-04 05:06:07.89012+00")
-	requireEqual(t, len(versionFingerprint(at)), 16)
+	// ports: shared.ts versionFingerprint, parsers.ts isoTimestamp
+	for _, tc := range []struct {
+		at         time.Time
+		text, hash string
+	}{
+		{time.Date(2030, time.January, 10, 12, 0, 0, 123456000, time.UTC), "2030-01-10T12:00:00.123456+00:00", "359666b74048051f"},
+		{time.Date(2030, time.March, 4, 5, 6, 7, 890120000, time.UTC), "2030-03-04T05:06:07.89012+00:00", "8fc48a827a20c052"},
+		{time.Date(2030, time.March, 4, 5, 6, 7, 0, time.UTC), "2030-03-04T05:06:07+00:00", "51d55e1a7da4e710"},
+	} {
+		requireEqual(t, formatVersion(tc.at), tc.text)
+		requireEqual(t, formatVersion(tc.at.In(time.FixedZone("x", -5*3600))), tc.text)
+		requireEqual(t, versionFingerprint(tc.at), tc.hash)
+	}
 }

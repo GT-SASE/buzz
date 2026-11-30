@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"strings"
 	"testing"
 	"time"
@@ -704,4 +705,35 @@ func TestTaskRaces(t *testing.T) {
 		})
 		wantOneWinner(t, results, NotFound, "")
 	})
+}
+
+func TestEditTaskKeepsTheDateInAnyTimeZone(t *testing.T) {
+	t.Parallel()
+	s, b := newStore(t)
+	ctx := context.Background()
+	g := insertGuild(t, s)
+	eventID := insertEvent(t, b, g)
+	task := mustCreate(t, s, fixtureTask(g, eventID))
+
+	// A session 14 hours ahead of UTC, so a date that went through a timestamp would
+	// land on another day. Postgres takes the time zone from the connection's options.
+	cfg, err := pgxpool.ParseConfig(b.BotURL)
+	noError(t, err)
+	cfg.ConnConfig.RuntimeParams["timezone"] = "Pacific/Kiritimati"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	noError(t, err)
+	t.Cleanup(pool.Close)
+	ahead := NewStore(pool)
+
+	saved, err := ahead.EditTask(ctx, TaskEdit{
+		GuildID: g.GuildID, TaskID: task.ID, ExpectedUpdatedAt: task.UpdatedAt,
+		Description: task.Description, DueDate: "2040-06-15", AssigneeID: task.AssigneeID, ActorID: fakeID(),
+	})
+	noError(t, err)
+	if saved.DueDate != "2040-06-15" {
+		t.Errorf("the edit returned %q, want 2040-06-15", saved.DueDate)
+	}
+	if got := column(t, b, "SELECT due_date::text FROM discord_bot.tasks WHERE id = $1", task.ID); got != "2040-06-15" {
+		t.Errorf("stored %v, want 2040-06-15", got)
+	}
 }
