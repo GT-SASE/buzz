@@ -77,16 +77,26 @@ func isUniqueViolation(err error) bool {
 // opened. Vote does the same for ballots. write is given the election's title,
 // which an officer's audit row names.
 func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries, title string) error) error {
+	return s.holdNominating(ctx, closedMessage, func(q *buzz.Queries) (phase, title string, err error) {
+		locked, err := q.ElectionLockShared(ctx, electionID)
+		return locked.Phase, locked.Title, err
+	}, write)
+}
+
+// holdNominating runs write in a transaction after lock has taken its lock on the
+// election's row and answered the phase and title it saw. An election that is
+// not found or not nominating is closedMessage.
+func (s *Service) holdNominating(ctx context.Context, closedMessage string, lock func(q *buzz.Queries) (phase, title string, err error), write func(q *buzz.Queries, title string) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := q.ElectionLockShared(ctx, electionID)
+		phase, title, err := lock(q)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if err != nil || flow.Phase(locked.Phase) != flow.Nominating {
+		if err != nil || flow.Phase(phase) != flow.Nominating {
 			return flow.BadRequest(closedMessage)
 		}
-		return write(q, locked.Title)
+		return write(q, title)
 	})
 }
 

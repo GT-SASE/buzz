@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -689,4 +690,72 @@ func TestExportTallyOfAnUnknownElectionIsNotFound(t *testing.T) {
 	if n := len(r.audits(t, "export.election_tally", "")); n != 0 {
 		t.Errorf("export audit rows = %d, want none for a call that gave nothing out", n)
 	}
+}
+
+// concurrently runs call on n goroutines released together, and answers what
+// each returned.
+func concurrently(n int, call func(i int) error) []error {
+	start := make(chan struct{})
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			errs[i] = call(i)
+		})
+	}
+	close(start)
+	wg.Wait()
+	return errs
+}
+
+func TestConcurrentPositionEditsKeepTheLimits(t *testing.T) {
+	// The TypeScript reads the count of positions under the shared lock, so two
+	// calls both read 19 and add, or both read 2 and remove, and leave 21 or none.
+	r := newRig(t)
+	boss := r.officer(t, "boss")
+
+	t.Run("at most 20 positions", func(t *testing.T) {
+		e := electiontest.Elect(t, r.pool, electiontest.Spec{Positions: positionNames(19)})
+		errs := concurrently(8, func(int) error {
+			return try(boss.AddPosition, &buzzv1.ElectionServiceAddPositionRequest{ElectionId: e.ID, Title: "Extra"})
+		})
+		added := 0
+		for _, err := range errs {
+			if err == nil {
+				added++
+				continue
+			}
+			rpctest.Refused(t, "an addition that lost the race", err, connect.CodeInvalidArgument, "An election has at most 20 positions.")
+		}
+		if got := r.count(t, `SELECT count(*) FROM buzz_election_position WHERE "electionId" = $1`, e.ID); got != 20 || added != 1 {
+			t.Errorf("%d added, %d positions, want 1 and 20", added, got)
+		}
+	})
+
+	t.Run("at least one position", func(t *testing.T) {
+		e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Two", Positions: []string{"A", "B"}})
+		errs := concurrently(2, func(i int) error {
+			return try(boss.RemovePosition, &buzzv1.ElectionServiceRemovePositionRequest{PositionId: e.Positions[i]})
+		})
+		removed := 0
+		for _, err := range errs {
+			if err == nil {
+				removed++
+				continue
+			}
+			rpctest.Refused(t, "a removal that lost the race", err, connect.CodeInvalidArgument, "An election needs at least one position.")
+		}
+		if got := r.count(t, `SELECT count(*) FROM buzz_election_position WHERE "electionId" = $1`, e.ID); got != 1 || removed != 1 {
+			t.Errorf("%d removed, %d positions, want 1 and 1", removed, got)
+		}
+	})
+}
+
+func positionNames(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "Position " + strconv.Itoa(i+1)
+	}
+	return out
 }

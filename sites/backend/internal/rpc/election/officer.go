@@ -115,6 +115,18 @@ func candidateStatusText(s buzzv1.CandidateStatus) string {
 
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
+// whileNominatingAlone is whileNominating under FOR UPDATE: only the one write
+// holds the election's row. The count of positions a write checks (at most 20,
+// at least 1) is read under the lock, because under the shared lock two writes
+// both read 19 and both add, or both read 2 and both remove. The TypeScript
+// checks it under the shared lock and has that race.
+func (s *Service) whileNominatingAlone(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries, title string) error) error {
+	return s.holdNominating(ctx, closedMessage, func(q *buzz.Queries) (phase, title string, err error) {
+		locked, err := q.ElectionLock(ctx, electionID)
+		return locked.Phase, locked.Title, err
+	}, write)
+}
+
 // Years is every school year with an election, and this one, newest first.
 func (s *Service) Years(ctx context.Context, _ *connect.Request[buzzv1.ElectionServiceYearsRequest]) (*connect.Response[buzzv1.ElectionServiceYearsResponse], error) {
 	stored, err := s.q.ElectionYears(ctx)
@@ -408,7 +420,7 @@ func (s *Service) AddPosition(ctx context.Context, req *connect.Request[buzzv1.E
 	}
 	electionID := req.Msg.ElectionId
 	var created buzz.ElectionInsertPositionRow
-	err = s.whileNominating(ctx, electionID, positionsLocked, func(q *buzz.Queries, electionTitle string) error {
+	err = s.whileNominatingAlone(ctx, electionID, positionsLocked, func(q *buzz.Queries, electionTitle string) error {
 		stats, err := q.ElectionPositionStats(ctx, electionID)
 		if err != nil {
 			return err
@@ -489,7 +501,7 @@ func (s *Service) RemovePosition(ctx context.Context, req *connect.Request[buzzv
 	if err != nil {
 		return nil, err
 	}
-	err = s.whileNominating(ctx, position.ElectionId, positionsLocked, func(q *buzz.Queries, electionTitle string) error {
+	err = s.whileNominatingAlone(ctx, position.ElectionId, positionsLocked, func(q *buzz.Queries, electionTitle string) error {
 		n, err := q.ElectionPositionCount(ctx, position.ElectionId)
 		if err != nil {
 			return err
