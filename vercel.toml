@@ -6,6 +6,18 @@
 bunVersion = "1.4.x"
 regions = ["cle1"]
 
+# With services, Vercel does not lift the frontend's next/image config up to the
+# project, and turns its image optimizer on only when the project declares one,
+# so without this every /_next/image request is a 404. These mirror
+# sites/web/next.config.ts: deviceSizes plus Next's default imageSizes, Next's
+# default quality, format and cache time. tests/repo/deploy.test.ts keeps them
+# in step.
+[images]
+sizes = [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920]
+qualities = [75]
+formats = ["image/webp"]
+minimumCacheTTL = 14400
+
 [env]
 AUTH_REDIRECT_PROXY_URL = "https://buzzsase.vercel.app/api/auth"
 
