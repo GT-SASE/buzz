@@ -142,6 +142,8 @@ export default tseslint.config(
       "sites/backend/internal/bot/discord/safetext/testdata/gen-golden.ts",
       // The same, for the commands that `buzzctl discord register` sends.
       "sites/backend/cmd/buzzctl/testdata/gen-golden.ts",
+      // The same, for the fingerprints of /task delete's Confirm button.
+      "sites/backend/internal/bot/handlers/testdata/gen-version-fingerprint.ts",
     ],
   },
   ...exceptBot(webAndTooling),
