@@ -81,9 +81,9 @@ func TestEveryCommandGoRegistersIsTheOneTypeScriptRegisters(t *testing.T) {
 	}
 }
 
-// TODO(P27, P28): these are the commands the registration still lacks. Each of the two
-// PRs adds its handler to handlers.Registry and drops its name from the pending list, and
-// this test fails until both are done, so none can be left out of what is registered.
+// TODO(P28): /event is the command the registration still lacks. Its PR adds the handler
+// to handlers.Registry and drops its name from the pending list, and this test fails until
+// both are done, so it cannot be left out of what is registered.
 func TestCommandsTheGoRouterDoesNotHaveYetAreTheOnesListedAsPending(t *testing.T) {
 	names, _ := golden(t)
 	var have []string

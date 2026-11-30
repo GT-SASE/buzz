@@ -294,7 +294,7 @@ Both sit under `/internal`, outside every prefix the public rewrites send here (
 
 **Before the cutover (P30), still to do:**
 
-- [ ] P27 ports `/task`: add its handler to `Registry`, add the option fields its definitions use (`max_length`, `autocomplete`, and so on) to `CommandOption`, drop `"task"` from `pendingCommands`. The golden already holds the TypeScript command.
+- [x] P27 ported `/task`: its handler is in `Registry`, `CommandOption` has `max_length` and `autocomplete`, `"task"` is off `pendingCommands`, and the byte comparison with the golden passes for it.
 - [ ] P28 ports `/event` the same way, and drops `"event"`. When the list is empty, `TestCommandsTheGoRouterDoesNotHaveYetAreTheOnesListedAsPending` and the byte comparison cover every command, and `buzzctl discord register` sends.
 - [ ] After the cutover, remove "draft" from the Go sections of the bot's README, RUNBOOK, SETUP and SECURITY, and make Go's registration the one the SETUP step names. The `commands:register` script goes with the TypeScript bot (P34).
 - [ ] The rewrite of `/api/discord/interactions` (or the relay) and `vercel.toml` belong to P2 and P30, and are not changed here.
