@@ -297,6 +297,25 @@ func (s *Store) RecordReminderRefused(ctx context.Context, key ReminderKey, clai
 	return n > 0, err
 }
 
+// CanonicalTimezone is how the database spells a zone name given in any case (the spelling
+// it checked a guild's setting against when it was saved), or "" if it does not know the
+// zone. It reads the list of zones, which is not cheap: ask it only for a name the
+// runtime does not know as written.
+func (s *Store) CanonicalTimezone(ctx context.Context, name string) (string, error) {
+	if !isStoredText(name, maxTimezoneLength) {
+		return "", fail(InvalidInput, "")
+	}
+	spelled, err := read(ctx, s, func(ctx context.Context, q *Queries) (string, error) {
+		var spelled string
+		err := q.db.QueryRow(ctx, "SELECT name FROM pg_timezone_names WHERE lower(name) = lower($1) ORDER BY name = $1 DESC, name LIMIT 1", name).Scan(&spelled)
+		return spelled, err
+	})
+	if failure := (*Error)(nil); errors.As(err, &failure) && failure.Category == NotFound {
+		return "", nil
+	}
+	return spelled, err
+}
+
 // GetEventChannel is the forum a live event of the guild is in, and false if there is
 // no such event.
 func (s *Store) GetEventChannel(ctx context.Context, guildID, eventID string) (string, bool, error) {

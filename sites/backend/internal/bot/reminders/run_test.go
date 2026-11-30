@@ -1,9 +1,11 @@
 package reminders
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -727,4 +729,88 @@ func TestEachGuildsOwnZone(t *testing.T) {
 			t.Errorf("messages = %v", byThread)
 		}
 	})
+}
+
+func TestARunsWindowFollowsItsContext(t *testing.T) {
+	start := time.Date(2026, 11, 15, 15, 0, 0, 0, time.UTC)
+	limits := DefaultLimits()
+
+	// With no end of its own, the limits decide.
+	deadline, hardStop := runWindow(t.Context(), start, limits)
+	if !deadline.Equal(start.Add(limits.Work)) || !hardStop.Equal(start.Add(limits.HardStop)) {
+		t.Errorf("window = %v to %v, want the limits'", deadline, hardStop)
+	}
+
+	// A route's own 55 s ends before the 60 s the limits were made for: the last marks
+	// need the time of two database calls before it, and the work stops early enough
+	// for what is under way to be marked.
+	ending, cancel := context.WithDeadline(t.Context(), start.Add(55*time.Second))
+	defer cancel()
+	deadline, hardStop = runWindow(ending, start, limits)
+	if want := start.Add(55*time.Second - 2*DatabaseCall); !hardStop.Equal(want) {
+		t.Errorf("hard stop = %v, want %v", hardStop, want)
+	}
+	if want := hardStop.Add(-(DatabaseCall + DiscordOperation + workMargin)); !deadline.Equal(want) {
+		t.Errorf("deadline = %v, want %v", deadline, want)
+	}
+
+	// A context that ends later than the limits changes nothing.
+	later, cancelLater := context.WithDeadline(t.Context(), start.Add(10*time.Minute))
+	defer cancelLater()
+	if d, h := runWindow(later, start, limits); !d.Equal(start.Add(limits.Work)) || !h.Equal(start.Add(limits.HardStop)) {
+		t.Errorf("window = %v to %v, want the limits'", d, h)
+	}
+}
+
+func TestAGuildsZoneIsFoundWhateverCaseItIsStoredIn(t *testing.T) {
+	// The bot only saves a zone the database lists by that exact spelling, but PostgreSQL
+	// and Intl take any case, and the Go zone lookup does not: a setting that was not
+	// saved by the bot must not leave a guild without reminders.
+	w := newWorld(t)
+	g := w.guildInZone("America/New_York")
+	w.exec(`UPDATE discord_bot.guild_config SET timezone = 'america/new_york' WHERE guild_id = $1`, g.GuildID)
+	e := w.eventWithThread(g, "Spring gala")
+	w.task(g, e.ID, dateOffset(1), "Book it", testsupport.FakeID())
+	today := w.event(g, "Spring social", dateOffset(0))
+	w.exec(`UPDATE discord_bot.events SET pickup_time = '17:30' WHERE id = $1`, today.ID)
+	w.exec(`UPDATE discord_bot.event_steps SET status = 'done', completed_at = now(), completed_by = $2 WHERE event_id = $1 AND kind = 'food_pickup'`, today.ID, testsupport.FakeID())
+	pickupPerson := w.assign(g, today, "food_pickup")
+
+	result := w.run([]guildFx{g})
+
+	if result.Status != StatusSucceeded || w.jobRow().count("guilds_invalid_zone") != 0 {
+		t.Fatalf("result %+v, results %v", result, w.jobRow().Results)
+	}
+	var task, pickup string
+	for _, m := range w.sentMessages() {
+		switch {
+		case strings.Contains(m.Content, "Book it"):
+			task = m.Content
+		case slices.Contains(m.Users, pickupPerson):
+			pickup = m.Content
+		}
+	}
+	if !strings.Contains(task, "1 day left") {
+		t.Errorf("the task reminder = %q", task)
+	}
+	// The pickup time is a timestamp worked out in the guild's zone.
+	if !strings.Contains(pickup, "you are on food pickup at <t:") {
+		t.Errorf("the pickup reminder = %q", pickup)
+	}
+}
+
+func TestAZoneNobodyKnowsLeavesThatGuildAloneAndFailsTheRun(t *testing.T) {
+	w := newWorld(t)
+	g := w.guildInZone("America/New_York")
+	w.exec(`UPDATE discord_bot.guild_config SET timezone = 'Nowhere/Land' WHERE guild_id = $1`, g.GuildID)
+	w.eventsDueIn(g, 3)
+
+	result := w.run([]guildFx{g})
+
+	if result.Status != StatusFailed || result.Error != "guild_plan_failed" || len(w.posts()) != 0 {
+		t.Errorf("result %+v with %d posts", result, len(w.posts()))
+	}
+	if row := w.jobRow(); row.count("guilds_invalid_zone") != 1 || row.count("event_guilds_invalid_zone") != 1 {
+		t.Errorf("results = %v", row.Results)
+	}
 }

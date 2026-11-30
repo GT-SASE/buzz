@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/lib"
@@ -94,8 +95,11 @@ type eventStep struct {
 	db            DB
 	allowedGuilds map[string]struct{}
 	host          eventHost
-	stale         map[string]bot.EventReminderStaleClaim
-	missing       []string
+	// zones are shared with the task reminders of the run, by the same lock.
+	zones   map[string]string
+	zonesMu *sync.Mutex
+	stale   map[string]bot.EventReminderStaleClaim
+	missing []string
 }
 
 // run does the step and returns the events whose post is gone, so their reminders stopped.
@@ -118,7 +122,7 @@ func (s *eventStep) run(ctx context.Context, now time.Time) []string {
 		s.host.logLine("Event reminder candidates truncated: events remain unread")
 	}
 	s.readStaleClaims(ctx, now)
-	guilds := s.planGuilds(candidates.Rows, now)
+	guilds := s.planGuilds(ctx, candidates.Rows, now)
 	s.sendInTurns(ctx, guilds)
 	for _, guild := range guilds {
 		s.recordSkips(ctx, guild.plan.Skips)
@@ -145,7 +149,7 @@ func (s *eventStep) readStaleClaims(ctx context.Context, now time.Time) {
 	}
 }
 
-func (s *eventStep) planGuilds(rows []bot.EventReminderCandidate, now time.Time) []*guildEvents {
+func (s *eventStep) planGuilds(ctx context.Context, rows []bot.EventReminderCandidate, now time.Time) []*guildEvents {
 	var order []string
 	byGuild := map[string][]bot.EventReminderCandidate{}
 	for _, row := range rows {
@@ -160,22 +164,27 @@ func (s *eventStep) planGuilds(rows []bot.EventReminderCandidate, now time.Time)
 			s.host.count("event_guilds_not_allowed", 1, false)
 			continue
 		}
-		if guild := s.planGuild(guildID, byGuild[guildID], now); guild != nil {
+		if guild := s.planGuild(ctx, guildID, byGuild[guildID], now); guild != nil {
 			guilds = append(guilds, guild)
 		}
 	}
 	return guilds
 }
 
-func (s *eventStep) planGuild(guildID string, events []bot.EventReminderCandidate, now time.Time) *guildEvents {
+func (s *eventStep) planGuild(ctx context.Context, guildID string, events []bot.EventReminderCandidate, now time.Time) *guildEvents {
 	fail := func() *guildEvents {
 		s.host.count("event_guilds_invalid_zone", 1, true)
 		s.host.logLine("Event reminder plan failed for guild " + guildID)
 		return nil
 	}
-	timezone := events[0].Timezone
-	if !lib.IsUsableTimeZone(timezone) {
+	timezone, ok := zoneOf(ctx, s.db, s.zonesMu, s.zones, events[0].Timezone)
+	if !ok {
 		return fail()
+	}
+	// The plan and the messages go by the zone as the runtime spells it.
+	events = slices.Clone(events)
+	for i := range events {
+		events[i].Timezone = timezone
 	}
 	today, err := SlotToday(now, timezone)
 	if err != nil {

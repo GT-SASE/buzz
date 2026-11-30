@@ -309,10 +309,12 @@ type run struct {
 	deadline      time.Time
 	hardStop      time.Time
 
-	mu           sync.Mutex
-	err          *bot.RunFailure // what ended the run, which marks it failed
-	staleClaims  map[string]bot.StaleClaim
-	forums       map[string]forumState
+	mu          sync.Mutex
+	err         *bot.RunFailure // what ended the run, which marks it failed
+	staleClaims map[string]bot.StaleClaim
+	forums      map[string]forumState
+	// zones are the zone names a guild's setting was resolved to, by the setting.
+	zones        map[string]string
 	missingIDs   []string
 	logLines     int
 	sendAttempts int
@@ -415,6 +417,33 @@ func (r *run) results() bot.JobResults {
 	return out
 }
 
+// zoneOf is the zone a guild's setting names, as this runtime knows it. A setting that
+// the runtime does not know as it is written, which Intl would accept in any case, is
+// looked up by the database that checked it when it was saved, which says how it is
+// spelled. False if neither knows it.
+func (r *run) zoneOf(ctx context.Context, setting string) (string, bool) {
+	return zoneOf(ctx, r.db, &r.mu, r.zones, setting)
+}
+
+func zoneOf(ctx context.Context, db DB, mu *sync.Mutex, known map[string]string, setting string) (string, bool) {
+	if lib.IsUsableTimeZone(setting) {
+		return setting, true
+	}
+	mu.Lock()
+	canonical, seen := known[setting]
+	mu.Unlock()
+	if !seen {
+		var err error
+		if canonical, err = db.CanonicalTimezone(ctx, setting); err != nil || !lib.IsUsableTimeZone(canonical) {
+			canonical = ""
+		}
+		mu.Lock()
+		known[setting] = canonical
+		mu.Unlock()
+	}
+	return canonical, canonical != ""
+}
+
 func (r *run) noteMissing(eventID string) {
 	r.mu.Lock()
 	known := slices.Contains(r.missingIDs, eventID)
@@ -431,7 +460,7 @@ func (r *run) work(ctx context.Context) {
 	now := r.now()
 	r.taskReminders(ctx, now)
 	// Under the same lock, cap and deadlines as the task reminders.
-	step := &eventStep{db: r.db, allowedGuilds: r.allowedGuilds, host: r}
+	step := &eventStep{db: r.db, allowedGuilds: r.allowedGuilds, host: r, zones: r.zones, zonesMu: &r.mu}
 	for _, id := range step.run(ctx, now) {
 		r.noteMissing(id)
 	}
@@ -460,7 +489,7 @@ func (r *run) taskReminders(ctx context.Context, now time.Time) {
 	}
 
 	r.readStaleClaims(ctx, now)
-	plans := r.planGuilds(candidates.Rows, now)
+	plans := r.planGuilds(ctx, candidates.Rows, now)
 
 	r.sendInTurns(ctx, plans)
 	for _, guild := range plans {
@@ -490,7 +519,7 @@ func (r *run) readStaleClaims(ctx context.Context, now time.Time) {
 	}
 }
 
-func (r *run) planGuilds(rows []bot.ReminderCandidate, now time.Time) []guildPlan {
+func (r *run) planGuilds(ctx context.Context, rows []bot.ReminderCandidate, now time.Time) []guildPlan {
 	var order []string
 	byGuild := map[string][]bot.ReminderCandidate{}
 	for _, row := range rows {
@@ -505,7 +534,7 @@ func (r *run) planGuilds(rows []bot.ReminderCandidate, now time.Time) []guildPla
 			r.counts.add("guilds_not_allowed", 1)
 			continue
 		}
-		if plan, ok := r.planGuild(guildID, byGuild[guildID], now); ok {
+		if plan, ok := r.planGuild(ctx, guildID, byGuild[guildID], now); ok {
 			plans = append(plans, plan)
 		}
 	}
@@ -513,7 +542,7 @@ func (r *run) planGuilds(rows []bot.ReminderCandidate, now time.Time) []guildPla
 }
 
 // planGuild: a zone that fails here stops only that guild, but the run must say so.
-func (r *run) planGuild(guildID string, rows []bot.ReminderCandidate, now time.Time) (guildPlan, bool) {
+func (r *run) planGuild(ctx context.Context, guildID string, rows []bot.ReminderCandidate, now time.Time) (guildPlan, bool) {
 	r.counts.add("guilds", 1)
 	invalid := func() (guildPlan, bool) {
 		r.counts.add("guilds_invalid_zone", 1)
@@ -521,8 +550,8 @@ func (r *run) planGuild(guildID string, rows []bot.ReminderCandidate, now time.T
 		r.setErrorIfNone(failure("guild_plan_failed", ""))
 		return guildPlan{}, false
 	}
-	timezone := rows[0].Timezone
-	if !lib.IsUsableTimeZone(timezone) {
+	timezone, ok := r.zoneOf(ctx, rows[0].Timezone)
+	if !ok {
 		return invalid()
 	}
 	today, err := SlotToday(now, timezone)
@@ -1121,6 +1150,24 @@ func (r *run) closeUnplannedStaleClaims(ctx context.Context, plans []guildPlan) 
 	})
 }
 
+// runWindow is when no new claim or send starts (deadline), and when no mark does
+// (hardStop). A context that ends sooner than the limits say, as a route's does, pulls
+// both in, with the time the last marks need left before it ends.
+func runWindow(ctx context.Context, startedAt time.Time, limits Limits) (deadline, hardStop time.Time) {
+	deadline, hardStop = startedAt.Add(limits.Work), startedAt.Add(limits.HardStop)
+	if end, ok := ctx.Deadline(); ok {
+		if latest := end.Add(-2 * DatabaseCall); latest.Before(hardStop) {
+			hardStop = latest
+		}
+		// What is under way when the deadline passes can still take a claim and one Discord
+		// operation before the hard stop.
+		if latest := hardStop.Add(-(DatabaseCall + DiscordOperation + workMargin)); latest.Before(deadline) {
+			deadline = latest
+		}
+	}
+	return deadline, hardStop
+}
+
 // RunReminders is the daily reminder run: the task reminders, then the event workflow
 // reminders, under the job's lock.
 func RunReminders(ctx context.Context, deps RunDeps) RunResult {
@@ -1146,9 +1193,10 @@ func RunReminders(ctx context.Context, deps RunDeps) RunResult {
 	}
 
 	limits := deps.Limits.withDefaults()
+	deadline, hardStop := runWindow(ctx, startedAt, limits)
 	r := &run{
 		db: db, client: deps.Client, allowedGuilds: deps.AllowedGuilds, now: now, log: logf, limits: limits,
-		deadline: startedAt.Add(limits.Work), hardStop: startedAt.Add(limits.HardStop),
+		deadline: deadline, hardStop: hardStop, zones: map[string]string{},
 		staleClaims: map[string]bot.StaleClaim{}, forums: map[string]forumState{},
 	}
 	func() {

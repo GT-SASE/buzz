@@ -105,5 +105,6 @@ func orUnrecorded(s string) string {
 // to log.
 func IsConfigError(err error) (*lib.ConfigError, bool) {
 	var ce *lib.ConfigError
-	return ce, errors.As(err, &ce)
+	ok := errors.As(err, &ce)
+	return ce, ok
 }

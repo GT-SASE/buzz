@@ -39,6 +39,10 @@ type DB interface {
 	MarkEventReminderSkipped(ctx context.Context, key bot.EventReminderKey, claimToken string) (bool, error)
 	CloseStaleEventClaim(ctx context.Context, key bot.EventReminderKey, claimToken, beforeDate string) (string, error)
 
+	// CanonicalTimezone is how the database spells a zone name given in any case, or ""
+	// if it does not know the zone.
+	CanonicalTimezone(ctx context.Context, name string) (string, error)
+
 	GetEventChannel(ctx context.Context, guildID, eventID string) (string, bool, error)
 	MarkEventThreadMissing(ctx context.Context, guildID, eventID string) error
 

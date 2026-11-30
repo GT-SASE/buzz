@@ -58,7 +58,10 @@ func reply(w http.ResponseWriter, status int, text string) {
 
 // guarded serves a cron route: a call without the secret, or one made while the
 // secret is unusable, is 401 and runs nothing. A call that has it gets the answer of
-// serve, within RunTimeout, with caching off.
+// serve, within RunTimeout, with caching off. The run does not stop when the client
+// hangs up, as the TypeScript routes do not: a send that worked must be marked, a flip
+// that committed must be announced, and the platform may cut the connection of a cron
+// call that runs long. RunTimeout bounds it instead.
 func guarded(name, secret string, serve func(ctx context.Context, w http.ResponseWriter, r *http.Request)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -71,7 +74,7 @@ func guarded(name, secret string, serve func(ctx context.Context, w http.Respons
 			reply(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), RunTimeout)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), RunTimeout)
 		defer cancel()
 		serve(ctx, w, r)
 	})

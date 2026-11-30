@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/reminders"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/testsupport"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
@@ -37,6 +39,8 @@ type discordStub struct {
 	channels map[string]map[string]any
 	// refuse is answered to every request while set.
 	refuse int
+	// onPost runs when a message arrives, before it is answered.
+	onPost func()
 }
 
 func (d *discordStub) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -52,6 +56,9 @@ func (d *discordStub) RoundTrip(r *http.Request) (*http.Response, error) {
 		return respond(d.refuse, map[string]int{"code": 0})
 	}
 	if r.Method == http.MethodPost {
+		if d.onPost != nil {
+			d.onPost()
+		}
 		d.posts = append(d.posts, strings.Split(path, "/")[2])
 		return respond(http.StatusOK, map[string]string{"id": testsupport.FakeID()})
 	}
@@ -159,14 +166,66 @@ func TestBotCronRefusesBeforeAnyDatabaseOrDiscordCall(t *testing.T) {
 	// The bare secret is not the header's value.
 	refused(callBot(rig.mux, http.MethodGet, remindersPath, map[string]string{"Authorization": botSecret}))
 
+	// HEAD is refused as GET is, since a GET pattern serves it (as the Next route does).
+	refused(callBot(rig.mux, http.MethodHead, remindersPath, nil))
+	refused(callBot(rig.mux, http.MethodHead, remindersPath, bearer(strings.Repeat("d", 40))))
+
 	// GET and nothing else.
-	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
 		if rec := callBot(rig.mux, method, remindersPath, bearer(botSecret)); rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("%s answered %d, want 405", method, rec.Code)
 		}
 	}
 	if requests, _ := rig.stub.count(); requests != 0 {
 		t.Errorf("%d Discord requests were made by refused calls", requests)
+	}
+}
+
+func TestBotCronAnswersHEADAsItDoesGET(t *testing.T) {
+	// The Next route handles HEAD with its GET, and so does a GET pattern here: a call that
+	// has the secret runs the job, whichever of the two it is.
+	rig := newBotRig(t)
+
+	rec := callBot(rig.mux, http.MethodHead, remindersPath, bearer(botSecret))
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("answered %d, want 200", rec.Code)
+	}
+	if _, posts := rig.stub.count(); posts != 1 {
+		t.Errorf("%d messages sent, want the run to have happened", posts)
+	}
+}
+
+func TestBotCronFinishesWhenTheClientHangsUpMidRun(t *testing.T) {
+	// The request is cancelled as the first message goes out, as a platform that cut the
+	// connection would: the send worked, so it must be marked, or the next run sends it
+	// again with a ping, and the run's row must be closed, or the lock holds for minutes.
+	rig := newBotRig(t)
+	hungUp, hangUp := context.WithCancel(context.Background())
+	rig.stub.onPost = hangUp
+
+	req := httptest.NewRequestWithContext(hungUp, http.MethodGet, remindersPath, http.NoBody)
+	req.Header.Set("Authorization", "Bearer "+botSecret)
+	rec := httptest.NewRecorder()
+	rig.mux.ServeHTTP(rec, req)
+
+	rows, err := rig.b.Admin.Query(t.Context(), `SELECT state::text FROM discord_bot.reminder_log`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(states, []string{"sent"}) {
+		t.Errorf("reminder log = %v, want the one sent and marked", states)
+	}
+	var running int
+	if err := rig.b.Admin.QueryRow(t.Context(), `SELECT count(*)::int FROM discord_bot.job_runs WHERE status = 'running'`).Scan(&running); err != nil || running != 0 {
+		t.Errorf("%d runs still open (%v), want every run closed", running, err)
+	}
+	if rec.Code != http.StatusOK {
+		t.Errorf("answered %d", rec.Code)
 	}
 }
 

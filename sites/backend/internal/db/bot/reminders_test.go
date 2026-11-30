@@ -140,3 +140,26 @@ func TestReminderStatementsRefuseWhatIsNotADateOrAnID(t *testing.T) {
 	_, err = s.ClaimEventReminder(ctx, EventReminderKey{EventID: "x", Kind: "event_today", ReminderDate: fixtureDueDate})
 	wantError(t, err, InvalidInput, "")
 }
+
+func TestCanonicalTimezoneIsHowTheDatabaseSpellsIt(t *testing.T) {
+	t.Parallel()
+	s, _ := newStore(t)
+	ctx := context.Background()
+	for name, want := range map[string]string{
+		"America/New_York": "America/New_York",
+		"america/new_york": "America/New_York",
+		"AMERICA/NEW_YORK": "America/New_York",
+		"utc":              "UTC",
+		"asia/singapore":   "Asia/Singapore",
+		"Nowhere/Land":     "",
+		"america/new york": "",
+	} {
+		got, err := s.CanonicalTimezone(ctx, name)
+		noError(t, err)
+		if got != want {
+			t.Errorf("%q is spelled %q, want %q", name, got, want)
+		}
+	}
+	_, err := s.CanonicalTimezone(ctx, "")
+	wantError(t, err, InvalidInput, "")
+}
