@@ -163,7 +163,13 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 	}
 
 	// Members the line moved up onto free seats are told once the seats are theirs
-	// for good.
+	// for good. The caller, when the line gave them their seat, is told by the same
+	// calendar entry, and the answer says whether it went out.
+	var self *notify.Recipient
+	if i := slices.IndexFunc(promoted, func(m notify.Recipient) bool { return m.ID == c.ID }); i >= 0 {
+		moved := promoted[i]
+		self, promoted = &moved, slices.Delete(promoted, i, i+1)
+	}
 	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
 
 	res := &buzzv1.EventServiceRsvpResponse{EventId: event.ID}
@@ -172,9 +178,12 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		return connect.NewResponse(res), nil
 	}
 	res.Rsvped = true
+	switch {
+	case self != nil:
+		res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email)
 	// After the commit, and only for the RSVP that was new: the calendar entry says
 	// "you're going", which a repeat has already said.
-	if added && c.Email != "" {
+	case added && c.Email != "":
 		res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email)
 	}
 	return connect.NewResponse(res), nil

@@ -168,6 +168,13 @@ func (n *Notifier) WaitlistPromotion(ctx context.Context, e InviteEvent, promote
 	return Notice{Sent: sent, Failed: failed, Channel: ChannelOff}
 }
 
+// PromotionInvite is WaitlistPromotion for one member, who asked for the seat the
+// message tells them they have: the same calendar entry, and whether it went out,
+// which is false when no mail account is set. Call it after the commit.
+func (n *Notifier) PromotionInvite(ctx context.Context, e InviteEvent, to string) bool {
+	return n.sendInvite(context.WithoutCancel(ctx), Request, e, to, Promoted)
+}
+
 // SumNotices is several notices as one, for an edit that touched a whole series.
 func SumNotices(notices []Notice) Notice {
 	sum := Notice{Channel: ChannelOff}

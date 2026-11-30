@@ -973,6 +973,72 @@ describe.skipIf(!process.env.DATABASE_URL)("events v2b", () => {
     );
 
     it(
+      "says the calendar entry went out to a head of the line who is given a seat, and sends it once",
+      async () => {
+        stubEnv("GMAIL_USER", "chapter@example.com");
+        stubEnv("GMAIL_APP_PASSWORD", "app-password");
+        const id = await seatedEvent(2, "headmail");
+        const [a, b, c] = await Promise.all(
+          ["r1", "r2", "r3"].map((tag) => makeUser(tag)),
+        );
+        await callerFor(a!).event.rsvp({ eventId: id });
+        await db.insert(eventWaitlist).values([
+          { eventId: id, userId: b!.id, createdAt: waitingSince(2) },
+          { eventId: id, userId: c!.id, createdAt: waitingSince(1) },
+        ]);
+        sent.length = 0;
+
+        expect(await callerFor(b!).event.rsvp({ eventId: id })).toMatchObject({
+          rsvped: true,
+          waitlisted: false,
+          invited: true,
+        });
+        const toB = sent.filter((mail) => mail.to === b!.email);
+        expect(toB).toHaveLength(1);
+        expect(toB[0]!.subject).toContain("A seat opened");
+      },
+      SLOW,
+    );
+
+    it(
+      "does not show, count or list the left-behind place of a member who holds a seat",
+      async () => {
+        const id = await seatedEvent(2, "readstale");
+        const [a, b, c, d] = await Promise.all(
+          ["s1", "s2", "s3", "s4"].map((tag) => makeUser(tag)),
+        );
+        await db.insert(eventRsvps).values([
+          { eventId: id, userId: a!.id },
+          { eventId: id, userId: b!.id },
+        ]);
+        // b is going, and has a place in line ahead of c's that a seat left behind.
+        await db.insert(eventWaitlist).values([
+          { eventId: id, userId: b!.id, createdAt: waitingSince(3) },
+          { eventId: id, userId: c!.id, createdAt: waitingSince(1) },
+        ]);
+
+        expect(await callerFor(b!).event.rsvpState({ eventIds: [id] })).toEqual(
+          { going: [id], waitlisted: [], full: [] },
+        );
+        expect(await callerFor(c!).event.rsvpState({ eventIds: [id] })).toEqual(
+          { going: [], waitlisted: [{ eventId: id, position: 1 }], full: [] },
+        );
+        const list = await callerFor(b!).event.upcoming();
+        expect(list.find((row) => row.id === id)?.waitlistPosition).toBeFalsy();
+        expect(await callerFor(d!).event.rsvp({ eventId: id })).toMatchObject({
+          waitlisted: true,
+          waitlistPosition: 2,
+        });
+        const detail = await callerFor(admin).event.getById({ id });
+        expect(detail.waitlist.map((row) => row.userId)).toEqual([
+          c!.id,
+          d!.id,
+        ]);
+      },
+      SLOW,
+    );
+
+    it(
       "takes a left-behind place in line away when it seats a member of an event with no limit",
       async () => {
         const created = await createEvent({ title: `nolimit ${suffix}` });

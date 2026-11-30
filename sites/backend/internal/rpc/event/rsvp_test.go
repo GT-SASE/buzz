@@ -843,8 +843,8 @@ func TestRsvpFromTheHeadOfTheLineTakesAFreeSeat(t *testing.T) {
 	f.mail.reset()
 
 	res := mustRsvp(t, f.as("bob"), "head")
-	if !res.Rsvped || res.Waitlisted || res.Invited {
-		t.Errorf("answer = %v", res)
+	if !res.Rsvped || res.Waitlisted || !res.Invited {
+		t.Errorf("answer = %v, want a seat and the calendar entry sent", res)
 	}
 	if got := f.going("head"); !slices.Equal(got, []string{"ada", "bob"}) {
 		t.Errorf("going = %v", got)
@@ -883,6 +883,36 @@ func TestAWaitingRowOfAMemberWhoHoldsASeatIsInert(t *testing.T) {
 	f.wait("alone", "cy", clock.Add(-3*hour))
 	if res := mustRsvp(t, f.as(u[0]), "alone"); !res.Rsvped || res.Waitlisted {
 		t.Errorf("a newcomer behind a stale row: %v", res)
+	}
+}
+
+// The places read back are the same ones the writes use: a row left behind by a
+// member who holds a seat is neither shown as a place in line, nor counted in
+// anyone's place, nor listed on the officer's roster of those waiting.
+func TestAStaleWaitingRowIsNotShownCountedOrListed(t *testing.T) {
+	f := setup(t)
+	u := f.users(1)
+	f.event(spec{id: "stale", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("stale", "ada", clock.Add(-4*hour))
+	f.rsvp("stale", "bob", clock.Add(-4*hour))
+	f.wait("stale", "bob", clock.Add(-3*hour)) // ahead of cy, and bob is going
+	f.wait("stale", "cy", clock.Add(-hour))
+
+	if got := rsvpState(t, f.as("bob"), "stale"); !slices.Equal(got.Going, []string{"stale"}) || len(got.Waitlisted) != 0 {
+		t.Errorf("bob is going, and is not also waiting: %v", got)
+	}
+	if got := rsvpState(t, f.as("cy"), "stale"); len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != 1 {
+		t.Errorf("cy is first in line, the stale row not counted: %v", got.Waitlisted)
+	}
+	if e := upcomingBy(t, f.as("bob"), "stale"); e.WaitlistPosition != nil {
+		t.Errorf("upcoming for bob has a place in line: %v", e.GetWaitlistPosition())
+	}
+	if res := mustRsvp(t, f.as(u[0]), "stale"); !res.Waitlisted || res.GetWaitlistPosition() != 2 {
+		t.Errorf("a newcomer behind cy: %v", res)
+	}
+	d := getByID(t, f.as("officer"), "stale")
+	if got, want := idsOf(d.Waitlist, (*buzzv1.EventSignup).GetUserId), []string{"cy", u[0]}; !slices.Equal(got, want) {
+		t.Errorf("waitlist = %v, want %v", got, want)
 	}
 }
 

@@ -23,8 +23,10 @@ const MS = "date_trunc('milliseconds', now())";
  * Six events and who is at them. `past` was three days ago (a talk with two
  * check-ins), `open` an hour ago, `off` an hour and a half ago with its door
  * switched off, `hidden` is archived, `soon` is tomorrow with two seats (taken
- * by the member and the officer, with `nameless` and a waiter in line) and
- * `later` is in ten days. `soon` and `later` are a weekly series.
+ * by the member and the officer, with `nameless` and a waiter in line, and a
+ * place in line of the officer that a seat they hold left behind: it is not a
+ * place, not counted in the places behind it and not on the roster of those
+ * waiting) and `later` is in ten days. `soon` and `later` are a weekly series.
  */
 const SEED = `
 insert into public.buzz_user (id, name, email, role)
@@ -46,6 +48,7 @@ insert into public.buzz_event_rsvp ("eventId", "userId", "createdAt") values
   ('parity-e-soon', 'parity-officer', ${MS} - interval '2 hours'),
   ('parity-e-later', 'parity-member', ${MS} - interval '1 hour');
 insert into public.buzz_event_waitlist ("eventId", "userId", "createdAt") values
+  ('parity-e-soon', 'parity-officer', ${MS} - interval '2 hours'),
   ('parity-e-soon', 'parity-nameless', ${MS} - interval '90 minutes'),
   ('parity-e-soon', 'parity-waiter', ${MS} - interval '60 minutes');
 insert into public.buzz_event_series_member ("eventId", "seriesId", cadence, "position") values

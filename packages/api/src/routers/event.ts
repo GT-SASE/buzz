@@ -1385,7 +1385,11 @@ export const eventRouter = createTRPCRouter({
       const outcome = await ctx.db.transaction(async (tx) => {
         const [event] = await lockEvent(tx, input.eventId);
         if (!event || event.archivedAt) notFound("Event");
-        if (event.startsAt.getTime() <= Date.now()) {
+        // Read once the lock is held: the start is tested at this moment, and
+        // so is the promotion below, which gives nothing to an event that has
+        // started.
+        const now = Date.now();
+        if (event.startsAt.getTime() <= now) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "This event has already started.",
@@ -1429,7 +1433,7 @@ export const eventRouter = createTRPCRouter({
                 seats < max &&
                 (await othersWaiting(sp, event.id, userId)) > 0
               ) {
-                const moved = await promoteWaitlist(sp, event);
+                const moved = await promoteWaitlist(sp, event, now);
                 seats += moved.length;
                 if (moved.some((member) => member.id === userId)) {
                   return { promoted: moved, position: null, self: true };
@@ -1509,8 +1513,13 @@ export const eventRouter = createTRPCRouter({
       });
 
       // Members the line moved up onto free seats are told once the seats are
-      // theirs for good.
-      await notifyWaitlistPromotion(outcome.event, outcome.promoted);
+      // theirs for good. The caller, when the line gave them their seat, is told
+      // by the same calendar entry, and the answer says whether it went out.
+      const self = outcome.promoted.find((member) => member.id === userId);
+      await notifyWaitlistPromotion(
+        outcome.event,
+        outcome.promoted.filter((member) => member !== self),
+      );
 
       if (outcome.status === "waitlisted") {
         return {
@@ -1522,8 +1531,11 @@ export const eventRouter = createTRPCRouter({
         };
       }
       const email = ctx.session.user.email;
-      const invited =
-        outcome.added && email
+      const invited = self
+        ? await sendCalendarInvite("REQUEST", outcome.event, self.email, {
+            change: "promoted",
+          })
+        : outcome.added && email
           ? await sendCalendarInvite("REQUEST", outcome.event, email)
           : false;
       return {

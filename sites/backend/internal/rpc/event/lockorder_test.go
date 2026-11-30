@@ -242,7 +242,9 @@ func deadlocked(err error) bool {
 }
 
 // tsRsvp is what the TypeScript's rsvp does, one statement for each of its own
-// (event.ts and waitlist.ts), on a connection that is not Go's.
+// (event.ts and waitlist.ts), on a connection that is not Go's: with a seat free
+// and members waiting, the line is moved up onto the seats first (promoteWaitlist),
+// and the caller is seated if one is left, or put in line behind the rest.
 func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		var seats *int32
@@ -264,10 +266,25 @@ func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) err
 					return err
 				}
 			}
-			if taken >= *seats || others > 0 {
+			if others > 0 {
+				moved, err := tsPromote(ctx, tx, eventID, seats)
+				if err != nil || slices.Contains(moved, userID) {
+					return err
+				}
+				taken += count(len(moved))
+			}
+			if taken >= *seats {
 				at := time.Now().Truncate(time.Millisecond)
-				_, err := tx.Exec(ctx, `INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, at)
-				return err
+				if _, err := tx.Exec(ctx, `INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, at); err != nil {
+					return err
+				}
+				var joinedAt time.Time
+				if err := tx.QueryRow(ctx, `SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID).Scan(&joinedAt); err != nil {
+					return err
+				}
+				var place int
+				return tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_waitlist w WHERE w."eventId" = $1 AND w."createdAt" <= $2
+					AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")`, eventID, joinedAt).Scan(&place)
 			}
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, time.Now().Truncate(time.Millisecond))
@@ -277,6 +294,38 @@ func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) err
 		_, err = tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID)
 		return err
 	})
+}
+
+// tsPromote is promoteWaitlist: the free seats go to the members waiting the
+// longest, and a member who holds a seat already is not waiting. It answers who
+// moved up.
+func tsPromote(ctx context.Context, tx pgx.Tx, eventID string, seats *int32) ([]string, error) {
+	free := int32(1 << 30)
+	if seats != nil {
+		var taken int32
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, eventID).Scan(&taken); err != nil {
+			return nil, err
+		}
+		free = *seats - taken
+	}
+	if free <= 0 {
+		return nil, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT w."userId" FROM buzz_event_waitlist w JOIN buzz_user u ON u.id = w."userId"
+		WHERE w."eventId" = $1 AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
+		ORDER BY w."createdAt", w."userId" LIMIT $2`, eventID, free)
+	if err != nil {
+		return nil, err
+	}
+	next, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(next) == 0 {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = ANY($2)`, eventID, next); err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") SELECT $1::text, u, $3::timestamptz FROM unnest($2::text[]) u ON CONFLICT DO NOTHING`, eventID, next, time.Now().Truncate(time.Millisecond))
+	return next, err
 }
 
 // tsCancel is cancelRsvp, with promoteWaitlist.
@@ -297,31 +346,7 @@ func tsCancel(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) e
 		if _, err := tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID); err != nil || !removed {
 			return err
 		}
-		free := int32(1 << 30)
-		if seats != nil {
-			var taken int32
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, eventID).Scan(&taken); err != nil {
-				return err
-			}
-			free = *seats - taken
-		}
-		if free <= 0 {
-			return nil
-		}
-		rows, err := tx.Query(ctx, `SELECT w."userId" FROM buzz_event_waitlist w JOIN buzz_user u ON u.id = w."userId"
-			WHERE w."eventId" = $1 AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
-			ORDER BY w."createdAt", w."userId" LIMIT $2`, eventID, free)
-		if err != nil {
-			return err
-		}
-		next, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil || len(next) == 0 {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = ANY($2)`, eventID, next); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") SELECT $1::text, u, $3::timestamptz FROM unnest($2::text[]) u ON CONFLICT DO NOTHING`, eventID, next, time.Now().Truncate(time.Millisecond))
+		_, err = tsPromote(ctx, tx, eventID, seats)
 		return err
 	})
 }
@@ -411,6 +436,97 @@ func TestAGoWriterAndATypeScriptWriterQueueOnOneEventWithoutADeadlock(t *testing
 		if g, w := len(f.going(id)), len(f.waiting(id)); g != 0 || w != 0 {
 			t.Fatalf("round %d: %d still seated and %d still waiting", round, g, w)
 		}
+	}
+}
+
+// An event that is stuck (seats free and members waiting for them, one of the
+// seated members with a place in line left behind) is healed by whichever writer
+// comes first, so a Go RSVP and a TypeScript RSVP each give the free seats to
+// the line before the newcomers they race; and those RSVPs and the cancels that
+// race them never deadlock, leave more going than seats, or leave a seat free
+// while a member who does not hold one waits.
+func TestAGoWriterAndATypeScriptWriterHealAStuckEventWithoutADeadlock(t *testing.T) {
+	f := setup(t)
+	members := f.users(12)
+	const seats = 6
+
+	// Three seated, three seats free, three waiting for them, and the third seated
+	// member also has a place in line that a seat they hold left behind.
+	stuck := func(id string) {
+		f.event(spec{id: id, startsAt: clock.Add(2 * day), seats: seats})
+		for i, who := range members[:3] {
+			f.rsvp(id, who, clock.Add(time.Duration(-9+i)*hour))
+		}
+		f.wait(id, members[2], clock.Add(-8*hour))
+		for i, who := range members[3:6] {
+			f.wait(id, who, clock.Add(time.Duration(-6+i)*hour))
+		}
+	}
+	check := func(id string, wantWaiting int) {
+		t.Helper()
+		var going, waiting int
+		f.scan(`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, []any{id}, &going)
+		f.scan(`SELECT count(*) FROM buzz_event_waitlist w WHERE w."eventId" = $1
+			AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")`, []any{id}, &waiting)
+		switch {
+		case going > seats:
+			t.Fatalf("%s: %d going for %d seats", id, going, seats)
+		case going < seats && waiting > 0:
+			t.Fatalf("%s: %d going for %d seats and %d still waiting", id, going, seats, waiting)
+		case going != seats || waiting != wantWaiting:
+			t.Fatalf("%s: %d going and %d waiting, want %d and %d", id, going, waiting, seats, wantWaiting)
+		}
+		// The seats the line was waiting for are the line's, not a newcomer's.
+		got := f.going(id)
+		for _, who := range members[3:6] {
+			if !slices.Contains(got, who) {
+				t.Fatalf("%s: %s waited for a free seat and does not have it: going = %v", id, who, got)
+			}
+		}
+	}
+
+	// Six newcomers ask at once, all through Go, all through the TypeScript's
+	// statements, and half and half: the three waiting have the free seats, and
+	// the six queue behind them.
+	for _, mode := range []string{"go", "ts", "both"} {
+		for round := range 2 {
+			id := fmt.Sprintf("heal-%s-%d", mode, round)
+			stuck(id)
+			goCall := func(who string) error { _, err := rsvp(f.as(who), id); return err }
+			tsCall := func(ctx context.Context, who string) error { return tsRsvp(ctx, f.pool, id, who) }
+			switch mode {
+			case "go":
+				tsCall = func(_ context.Context, who string) error { return goCall(who) }
+			case "ts":
+				goCall = func(who string) error { return tsCall(t.Context(), who) }
+			}
+			mixed(t, members[6:], goCall, tsCall)
+			check(id, 6)
+		}
+	}
+
+	// Two seated members leave while the six ask, whoever each came through: ten
+	// members are left to share six seats.
+	for round := range 3 {
+		id := fmt.Sprintf("heal-can-%d", round)
+		stuck(id)
+		leaving := map[string]bool{members[0]: true, members[1]: true}
+		mixed(t, slices.Concat(members[:2], members[6:]),
+			func(who string) error {
+				if leaving[who] {
+					_, err := cancelRsvp(f.as(who), id)
+					return err
+				}
+				_, err := rsvp(f.as(who), id)
+				return err
+			},
+			func(ctx context.Context, who string) error {
+				if leaving[who] {
+					return tsCancel(ctx, f.pool, id, who)
+				}
+				return tsRsvp(ctx, f.pool, id, who)
+			})
+		check(id, 4)
 	}
 }
 
