@@ -36,6 +36,27 @@ func electionCopy(phase, title string) (subject, text string, ok bool) {
 // its ends) and the SMTP transport refuses a Subject that does.
 var headerBreaks = regexp.MustCompile(`\r?\n|\r`)
 
+// addressLike is what looks like an email address in a line of text.
+var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
+
+// redactAddresses is s with each address in it replaced: a mail server's reply
+// to a refused recipient echoes the address, and a log is not where a member's
+// address belongs.
+func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
+
+// detached is ctx without its cancellation and with its deadline: the sends
+// outlive the request that started them, because the change they announce has
+// committed, but not the time the caller allowed them. Without the deadline the
+// lookups and the batches would run on after the call that is waiting for them
+// has timed out, and a retry would announce again.
+func detached(ctx context.Context) (context.Context, context.CancelFunc) {
+	d := context.WithoutCancel(ctx)
+	if deadline, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(d, deadline)
+	}
+	return d, func() {}
+}
+
 // sendElection emails one member the message of a phase. It reports whether it
 // went out, and logs why when it did not; with no mail account it did not.
 func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) bool {
@@ -43,7 +64,7 @@ func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) b
 		return false
 	}
 	if err := n.Mail.Send(ctx, to, headerBreaks.ReplaceAllString(subject, " "), text); err != nil {
-		n.log().ErrorContext(ctx, "Election email failed", "err", err)
+		n.log().ErrorContext(ctx, "Election email failed", "err", redactAddresses(err.Error()))
 		return false
 	}
 	return true
@@ -62,8 +83,9 @@ func (n *Notifier) ElectionPhase(ctx context.Context, q *buzz.Queries, title, ph
 		return NoNotice
 	}
 	// The change has committed. A request that is cancelled now must not drop the
-	// messages, so the send outlives the request.
-	ctx = context.WithoutCancel(ctx)
+	// messages, so the send outlives the request, within its deadline.
+	ctx, cancel := detached(ctx)
+	defer cancel()
 
 	posted := make(chan Channel, 1)
 	go func() { posted <- n.PostToChannel(ctx, subject+"\n"+electionLink) }()

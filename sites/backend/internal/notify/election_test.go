@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
@@ -122,15 +123,31 @@ func TestElectionPhase(t *testing.T) {
 		}
 	})
 
-	t.Run("counts the emails that were refused, and logs why without the address", func(t *testing.T) {
+	t.Run("counts the emails that were refused", func(t *testing.T) {
 		r, q, _ := electionRig(t)
 		r.m.rejected["m1@example.com"] = true
 		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(3))
 		if got != (Notice{Sent: 2, Failed: 1, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
-		if log := r.log.String(); !strings.Contains(log, "Election email failed") || strings.Contains(log, "m1@example.com") {
-			t.Errorf("the failure was not logged, or the log names the member: %q", log)
+		if !strings.Contains(r.log.String(), "Election email failed") {
+			t.Errorf("the failure was not logged: %q", r.log.String())
+		}
+	})
+
+	t.Run("logs why an email was refused without the member's address, which the server's reply echoes", func(t *testing.T) {
+		r, q, _ := electionRig(t)
+		r.n.Mail.Transport = echoing{}
+		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(2))
+		if got != (Notice{Failed: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		log := r.log.String()
+		if !strings.Contains(log, "Election email failed") || !strings.Contains(log, "Recipient address rejected") {
+			t.Errorf("the failure was not logged with its reason: %q", log)
+		}
+		if strings.Contains(log, "example.com") || strings.Contains(log, "m0@") || strings.Contains(log, "m1@") {
+			t.Errorf("the log names a member: %q", log)
 		}
 	})
 
@@ -154,6 +171,26 @@ func TestElectionPhase(t *testing.T) {
 		}
 		if r.m.mostIn < 2 || r.m.mostIn > sendBatch {
 			t.Errorf("%d sends overlapped at most, want some, and no more than the batch of %d", r.m.mostIn, sendBatch)
+		}
+	})
+
+	t.Run("keeps the deadline of the request it outlives", func(t *testing.T) {
+		r, q, _ := electionRig(t)
+		parent, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+		defer cancel()
+		want, _ := parent.Deadline()
+		var lookup time.Time
+		got := r.n.ElectionPhase(parent, q, title, "voting", func(ctx context.Context) ([]Recipient, error) {
+			lookup, _ = ctx.Deadline()
+			return members(2)(ctx)
+		})
+		// The lookup, and each send (whose own limit is shorter, 10 s), run within the
+		// time the caller allowed: not unbounded, and not past it.
+		if got.Sent != 2 || !lookup.Equal(want) {
+			t.Errorf("notice %+v, the lookup's deadline %v, want %v", got, lookup, want)
+		}
+		if r.m.deadline.IsZero() || r.m.deadline.After(want) {
+			t.Errorf("a send's deadline is %v, want one no later than %v", r.m.deadline, want)
 		}
 	})
 
@@ -234,4 +271,12 @@ func TestElectionMessagesAreByteIdenticalToTheTypeScripts(t *testing.T) {
 	if told < 6 {
 		t.Errorf("%d cases tell someone: the corpus covers too little", told)
 	}
+}
+
+// echoing is a mail transport whose server answers a refused recipient as Gmail
+// does, with the address in the reply.
+type echoing struct{}
+
+func (echoing) Send(_ context.Context, m mail.Message) error {
+	return fmt.Errorf("550 5.1.1 <%s>: Recipient address rejected: User unknown", m.To)
 }
