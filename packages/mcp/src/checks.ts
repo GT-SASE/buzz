@@ -112,32 +112,48 @@ export function guardTestDatabase(
 
 export type CheckResult = { ok: boolean; output: string };
 
+/** bun's failing test and tsc's error: a failure wherever the line sits. */
+const HARD = /\(fail\)|\berror TS\d+/;
+
 /**
- * Lines a tool prints for a failure: bun's `(fail)` and `error:`, tsc's
- * `error TS`, eslint's `1:2  error`, prettier's `[warn]`, `go test`'s
- * `--- FAIL`, and turbo's non-zero `exited (1)` and `Failed:`. Turbo may put
- * `pkg:task: ` in front.
+ * Other lines a tool prints for a failure: `error:`, `Error:` or
+ * `TypeError:` at the start (after turbo's `pkg:task: `), eslint's
+ * `1:2  error`, prettier's `[warn]`, and `go test`'s `--- FAIL`.
  */
-const FAILURE =
-  /\(fail\)|^(?:\S+: )?error:|\berror TS\d+|\s\d+:\d+\s+error\s|\[warn\]|--- FAIL|\bexited \([1-9]\d*\)|^Failed:/;
+const REAL = /^(?:\S+: )?\s*\w*error:|\s\d+:\d+\s+error\s|\[warn\]|--- FAIL/i;
+
+/** Turbo and bun saying a task failed, which every failure prints. */
+const PLUMBING =
+  /\bexited (?:\(\d+\)|with code \d+)|^Failed:|\bERR_\w+|\brun failed\b/;
 
 /** Any line that merely mentions an error, such as a passing test's name. */
 const MENTION = /\berror\b|\bFAIL\b/i;
 
 /**
  * The lines that say what broke, at most 15, each cut at 160 characters:
- * those matching a failure marker, else those that mention an error, else the
- * last 10 lines. A passing test named "handles an error" is not a failure.
+ * the real failure lines, else the lines that mention an error, then the
+ * turbo and bun lines that say a task failed if there is room. With none of
+ * these, the last 10 lines. A passing test named "handles an error" is not a
+ * failure, and turbo's summary never pushes a real error out.
  * The user and password in a URL (`://user:pass@host`) are replaced with
  * `***` before the cut, so a test that prints a connection string leaks
  * nothing.
  */
 export function failureLines(output: string): string {
   const lines = stripVTControlCharacters(output).split(/\r?\n/).filter(Boolean);
-  const failed = lines.filter((l) => FAILURE.test(l));
-  const mentions = lines.filter((l) => MENTION.test(l));
-  const hits = failed.length > 0 ? failed : mentions;
-  return (hits.length > 0 ? hits.slice(0, 15) : lines.slice(-10))
+  const real: string[] = [];
+  const mention: string[] = [];
+  const plumbing: string[] = [];
+  for (const l of lines) {
+    if (HARD.test(l)) real.push(l);
+    else if (PLUMBING.test(l)) plumbing.push(l);
+    else if (REAL.test(l)) real.push(l);
+    else if (MENTION.test(l)) mention.push(l);
+  }
+  const lead = real.length > 0 ? real : mention;
+  const hits = lead.length > 0 ? [...lead, ...plumbing] : lines.slice(-10);
+  return hits
+    .slice(0, 15)
     .map((l) => l.replace(/(:\/\/)[^\s/@]+@/g, "$1***@").slice(0, 160))
     .join("\n");
 }

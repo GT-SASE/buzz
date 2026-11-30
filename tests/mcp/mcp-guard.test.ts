@@ -249,8 +249,40 @@ describe("failureLines", () => {
     expect(failureLines(out.join("\n"))).toBe(out.slice(1).join("\n"));
   });
 
-  it("falls back to any line that mentions an error, when none is a marker", () => {
-    expect(failureLines("starting\nError: boom\ndone")).toBe("Error: boom");
+  it("puts a Node-style error before turbo's summary lines", () => {
+    const out = [
+      "//:test: Error: boom",
+      "//:test:     at run (a.ts:1:1)",
+      '//:test: error: script "test" exited with code 1',
+      "//#test:  ERROR  command (C:\\repo) bun.exe run test exited (1)",
+      " Tasks:    0 successful, 1 total",
+      "Failed:    //#test",
+      " ERROR  run failed: command  exited (1)",
+    ];
+    const lines = failureLines(out.join("\n")).split("\n");
+    expect(lines[0]).toBe("//:test: Error: boom");
+    expect(lines).toContain("Failed:    //#test");
+    expect(
+      failureLines("TypeError: x is not a function\nFailed:    //#test"),
+    ).toBe("TypeError: x is not a function\nFailed:    //#test");
+  });
+
+  it("drops turbo's summary lines when real errors fill the cap", () => {
+    const out = [
+      ...Array.from({ length: 20 }, (_, i) => `error: case ${i}`),
+      "Failed:    //#test",
+    ].join("\n");
+    const lines = failureLines(out).split("\n");
+    expect(lines).toHaveLength(15);
+    expect(lines.at(-1)).toBe("error: case 14");
+  });
+
+  it("falls back to a line that mentions an error, when none is a marker", () => {
+    expect(failureLines("starting\nthe run hit an error\ndone")).toBe(
+      "the run hit an error",
+    );
+    // With only turbo's summary and no other line, the last lines show.
+    expect(failureLines("a\nFailed:    //#test")).toBe("a\nFailed:    //#test");
   });
 
   it("hides the user and password of a URL, even one the cut would split", () => {
