@@ -200,6 +200,9 @@ describe.skipIf(!process.env.DATABASE_URL)("notifications", () => {
     probe = null;
     stubEnv("GMAIL_USER", "chapter@example.com");
     stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    // The procedure is in GO, so a call goes to Go unless it is forced back. This tests
+    // the TypeScript router, which is what the parity harness compares Go against.
+    stubEnv("BUZZ_FORCE_TS", "*");
   });
 
   afterEach(() => {

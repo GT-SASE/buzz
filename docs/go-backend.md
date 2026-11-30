@@ -142,7 +142,7 @@ Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` ro
 
 ## The facade
 
-`packages/api/src/backend` lets the tRPC procedures hand a call to Go without the web changing. `GO` is empty, so TypeScript serves every call. `SHADOW` lists the queries of the routers that have landed, except those whose answer carries the instant it was asked at (`chapter.*`): Go answers after TypeScript, so a shadow call would differ by design, and their parity cases fix both clocks instead. TypeScript still answers a shadowed query, and a shadow call to a Go that is not configured writes nothing.
+`packages/api/src/backend` lets the tRPC procedures hand a call to Go without the web changing. `GO` holds what has flipped: `notification.mine` and `save`, `resume.mine`, `announcement.get` and `set`, `headshot.mine` and `seats`. TypeScript serves every other call. `resume.remove` and `headshot.remove` wait for the upload routes (`/api/portal/resume`, `/api/portal/headshot`, the officer's resume download), which still use the database and Next's own `takeToken` and call no Go method. When they move, each runs `sameOriginRejection`, then auth, then the service's `Reserve*` call (it takes the limiter token), then sharp, then `Upload` (it takes none), and drops its own `takeToken`; the résumé route checks the 2 MB limit before it calls. `SHADOW` lists the queries of the routers that have landed, except those whose answer carries the instant it was asked at (`chapter.*`): Go answers after TypeScript, so a shadow call would differ by design, and their parity cases fix both clocks instead. TypeScript still answers a shadowed query, and a shadow call to a Go that is not configured writes nothing.
 
 | File | What it does |
 | --- | --- |
