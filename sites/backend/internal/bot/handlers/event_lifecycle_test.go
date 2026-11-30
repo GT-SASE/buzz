@@ -641,9 +641,13 @@ func TestEventDelete(t *testing.T) {
 			before := w.events("TRUE")
 			got := w.runEvent(w.confirmClick(value, officerFields()))
 			// A malformed ID is refused at once, and a well-formed one once the row is read.
-			reply := w.reply()
+			// Which of the two is not known until the reply is read: the first, which has no
+			// edit behind it, is all there is to read.
+			var reply string
 			if data, ok := got.reply["data"].(obj); ok {
 				reply, _ = data["content"].(string)
+			} else {
+				reply = w.reply()
 			}
 			if reply != refusal || len(w.ed.posts()) != 0 {
 				t.Errorf("%s: reply %q", label, reply)

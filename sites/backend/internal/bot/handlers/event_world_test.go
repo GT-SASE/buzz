@@ -87,6 +87,9 @@ type eventDiscord struct {
 	// duringEdit runs once, in the next edit that is allowed, before it is recorded: a
 	// change that lands while the bot draws.
 	duringEdit func()
+	// duringSend runs once, in the next post that is allowed, before it is recorded: a
+	// change that lands between the steps of a reply.
+	duringSend func()
 	// roles, channel and memberRoles are what the access check reads, when set.
 	roles       []discord.GuildRole
 	channel     *discord.GuildChannel
@@ -114,6 +117,12 @@ func (d *eventDiscord) SendMessage(_ context.Context, target client.SendTarget, 
 	thread, ok := target.(client.ThreadTarget)
 	if !ok {
 		d.t.Fatalf("a post to %T, not to a thread", target)
+	}
+	if hook := d.duringSend; hook != nil {
+		d.duringSend = nil
+		d.mu.Unlock()
+		hook()
+		d.mu.Lock()
 	}
 	p := d.decode(body.JSON())
 	p.ThreadID, p.MessageID = thread.ThreadID, testsupport.FakeID()

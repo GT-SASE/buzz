@@ -212,9 +212,7 @@ func assignStep(ctx context.Context, fc *FinishContext, event bot.DiscordBotEven
 	}
 	var hint optionalText
 	if kind == bot.DiscordBotEventStepKindFoodPickup {
-		if hint, err = pickupHint(ctx, fc, event); err != nil {
-			return discord.MessageInput{}, err
-		}
+		hint = pickupHint(ctx, fc, event)
 	}
 	return replyWithNotes(content, told, hint, stepReachWarning(ctx, fc, event, who.value), redraw(ctx, fc, event)), nil
 }
@@ -237,13 +235,19 @@ func tellAssignee(ctx context.Context, fc *FinishContext, event bot.DiscordBotEv
 	return some(join(lit("I couldn't tell "), person, lit(" in the event's post, so let them know yourself."))), nil
 }
 
-// pickupHint says, after a person is put on Food pickup, if the time is still missing.
-func pickupHint(ctx context.Context, fc *FinishContext, event bot.DiscordBotEvent) (optionalText, error) {
+// pickupHint says, after a person is put on Food pickup, if the time is still missing. It is
+// advice after a change that is saved, so a read that fails says nothing and does not turn
+// the reply into a failure.
+func pickupHint(ctx context.Context, fc *FinishContext, event bot.DiscordBotEvent) optionalText {
 	workflow, err := fc.DB.GetEventWorkflow(ctx, event.GuildID, event.ID)
-	if err != nil || workflow == nil || workflow.PickupTime != nil {
-		return optionalText{}, err
+	if err != nil {
+		logWorkflow(fc, "pickup hint", err)
+		return optionalText{}
 	}
-	return some(lit("Set the pickup time with /event pickup.")), nil
+	if workflow == nil || workflow.PickupTime != nil {
+		return optionalText{}
+	}
+	return some(lit("Set the pickup time with /event pickup."))
 }
 
 // stepReachWarning is a warning for the officer when the reminders for this step won't
