@@ -113,11 +113,13 @@ SELECT count(*)::int FROM buzz_event_rsvp WHERE "eventId" = $1;
 
 -- name: EventWaitlistHead :many
 -- Who is next in line, first in line first. Missing before the waitlist
--- migration.
+-- migration. A row of a member who holds a seat already is inert: an RSVP once
+-- left the place in line behind, and such a row is neither counted nor promoted.
 SELECT w."userId" AS id, u.email
 FROM buzz_event_waitlist w
 JOIN buzz_user u ON u.id = w."userId"
 WHERE w."eventId" = @event_id
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 ORDER BY w."createdAt" ASC, w."userId" ASC
 LIMIT @max_rows;
 
@@ -168,3 +170,11 @@ SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = 
 
 -- name: EventWaitlistLeave :exec
 DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2;
+
+-- name: EventWaitlistOthers :one
+-- How many members besides this one are waiting for a seat: a newcomer does not
+-- take a free seat ahead of them. Missing before the waitlist migration. A row of
+-- a member who holds a seat already is not waiting (see EventWaitlistHead).
+SELECT count(*)::int FROM buzz_event_waitlist w
+WHERE w."eventId" = $1 AND w."userId" <> $2
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId");

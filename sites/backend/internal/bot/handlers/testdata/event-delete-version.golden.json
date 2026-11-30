@@ -1,0 +1,83 @@
+[
+  {
+    "label": "no tasks",
+    "name": "Fall Social",
+    "event_date": "2099-01-15",
+    "status": "active",
+    "truncated": false,
+    "tasks": [],
+    "fingerprint": "219de77d50aaf171"
+  },
+  {
+    "label": "two tasks, versions of different lengths",
+    "name": "Spring Gala",
+    "event_date": "2030-03-04",
+    "status": "active",
+    "truncated": false,
+    "tasks": [
+      {
+        "id": "22222222-2222-4222-8222-000000000001",
+        "postgres": "2030-01-10 12:00:00.123456+00"
+      },
+      {
+        "id": "22222222-2222-4222-8222-000000000002",
+        "postgres": "2030-03-04 05:06:07+00"
+      }
+    ],
+    "fingerprint": "7c116c40e0de3708"
+  },
+  {
+    "label": "closed, and the tasks were cut",
+    "name": "Old Mixer",
+    "event_date": "2000-01-01",
+    "status": "closed",
+    "truncated": true,
+    "tasks": [
+      {
+        "id": "33333333-3333-4333-8333-000000000001",
+        "postgres": "2030-12-31 23:59:59.999999+00"
+      },
+      {
+        "id": "33333333-3333-4333-8333-000000000002",
+        "postgres": "2000-01-01 00:00:00.000001+00"
+      },
+      {
+        "id": "33333333-3333-4333-8333-000000000003",
+        "postgres": "2030-03-04 05:06:07.1+00"
+      }
+    ],
+    "fingerprint": "50f00286b38770ba"
+  },
+  {
+    "label": "a name with HTML characters, a quote and a backslash",
+    "name": "Q&A <night> \"late\" \\ shift",
+    "event_date": "2099-06-01",
+    "status": "active",
+    "truncated": false,
+    "tasks": [
+      {
+        "id": "44444444-4444-4444-8444-000000000001",
+        "postgres": "2030-03-04 05:06:07.89012+00"
+      }
+    ],
+    "fingerprint": "d8db62e763e11a43"
+  },
+  {
+    "label": "a name with line separators and control characters",
+    "name": "a b c\td\u0001e\nf",
+    "event_date": "2099-06-02",
+    "status": "active",
+    "truncated": false,
+    "tasks": [],
+    "fingerprint": "732b3bcb8a36b664"
+  },
+  {
+    "label": "a name with accents, a symbol and an emoji",
+    "name": "Café ☕ night 😀",
+    "event_date": "2099-06-03",
+    "status": "closed",
+    "truncated": false,
+    "tasks": [],
+    "fingerprint": "1bd397136be1ad4e"
+  }
+]

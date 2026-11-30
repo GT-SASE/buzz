@@ -58,3 +58,7 @@ func optional[T any](value T, err error) (*T, error) {
 	}
 	return &value, nil
 }
+
+// IsStoredText is isStoredText for a caller that checks text before it goes to a
+// write: non-blank, within limit UTF-16 code units, and storable.
+func IsStoredText(value string, limit int) bool { return isStoredText(value, limit) }

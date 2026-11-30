@@ -47,11 +47,13 @@ WHERE r."eventId" = $1
 ORDER BY r."createdAt" ASC;
 
 -- name: EventWaitlistList :many
--- In line order. Missing before the waitlist migration.
+-- In line order. Missing before the waitlist migration. A row of a member who
+-- holds a seat is inert (see EventWaitlistHead), and they are listed as going.
 SELECT w."userId", u.name, u.email, w."createdAt"
 FROM buzz_event_waitlist w
 JOIN buzz_user u ON u.id = w."userId"
 WHERE w."eventId" = $1
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 ORDER BY w."createdAt" ASC, w."userId" ASC;
 
 -- name: EventTitleByID :one
@@ -133,14 +135,17 @@ GROUP BY "eventId";
 
 -- name: EventMyWaitlist :many
 -- Where the member waits, for the given events. Missing before the waitlist
--- migration.
-SELECT "eventId", "createdAt" FROM buzz_event_waitlist
-WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
+-- migration. Not a place left behind by a seat the member holds.
+SELECT w."eventId", w."createdAt" FROM buzz_event_waitlist w
+WHERE w."userId" = $1 AND w."eventId" = ANY(@event_ids::text[])
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId");
 
 -- name: EventWaitlistAhead :one
--- How many joined at or before a moment: 1 is next in line.
-SELECT count(*)::int FROM buzz_event_waitlist
-WHERE "eventId" = $1 AND "createdAt" <= @joined_at::timestamptz;
+-- How many joined at or before a moment: 1 is next in line. A member who holds
+-- a seat is not in line.
+SELECT count(*)::int FROM buzz_event_waitlist w
+WHERE w."eventId" = $1 AND w."createdAt" <= @joined_at::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId");
 
 -- name: EventByCheckInKey :one
 -- The event a code's key belongs to. Every column the door needs, never sent on.

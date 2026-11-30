@@ -20,7 +20,11 @@
 //  5. the row itself (tasks, event_steps, event_step_assignees), FOR NO KEY UPDATE,
 //     ordered by key. updateRecorded does this for every tracked table.
 //
-// A write that holds a lock on a lower number never asks for one on a higher.
+// A write that holds a lock on a lower number never asks for one on a higher. One
+// family takes number 5 before 4, on purpose: a write on an event's step locks the
+// step FOR UPDATE, then its event (FOR SHARE, or FOR UPDATE for the pickup time), so two
+// writes on one step queue on it. Nothing locks an event's existing steps while it holds
+// the event, so the two orders never meet (event_step_writes.go).
 package bot
 
 import (

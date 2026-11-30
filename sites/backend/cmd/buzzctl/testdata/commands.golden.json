@@ -55,7 +55,6 @@
             "type": 3,
             "name": "date",
             "description": "A new event's date. Leave empty if you choose one",
-            "required": false,
             "max_length": 10
           },
           {

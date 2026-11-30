@@ -352,20 +352,22 @@ func (h *removeForumOnLookup) RoundTrip(r *http.Request) (*http.Response, error)
 // The deployment settings: where the cron is scheduled, and the time the function has.
 func TestBotCronDeploymentSettings(t *testing.T) {
 	const recoveryHour = reminders.SlotStartHourUTC + 2
-	raw, err := os.ReadFile("../../../web/vercel.json")
+	// The repo's vercel.toml lists each cron as a `[[crons]]` table with a path and a
+	// schedule, as the TypeScript test reads it (Bun.TOML.parse). The module has no
+	// TOML parser, and the file's one shape is read here exactly: a cron written any
+	// other way is not found, and the test fails for want of its schedule.
+	raw, err := os.ReadFile("../../../../vercel.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var vercel struct {
-		Crons []struct{ Path, Schedule string } `json:"crons"`
-	}
-	if err := json.Unmarshal(raw, &vercel); err != nil {
-		t.Fatal(err)
+	var crons []struct{ Path, Schedule string }
+	for _, m := range regexp.MustCompile(`(?m)^\[\[crons\]\]\r?\npath = "([^"]+)"\r?\nschedule = "([^"]+)"`).FindAllSubmatch(raw, -1) {
+		crons = append(crons, struct{ Path, Schedule string }{string(m[1]), string(m[2])})
 	}
 
 	t.Run("schedules a morning run and a recovery run of this endpoint", func(t *testing.T) {
 		var got []string
-		for _, c := range vercel.Crons {
+		for _, c := range crons {
 			if c.Path == remindersPath {
 				got = append(got, c.Schedule)
 			}

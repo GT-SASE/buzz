@@ -46,15 +46,19 @@ jobs:
 
       # A single force-pushed commit, so the branch never grows. A push made
       # with the workflow token does not start CI, and the vercel.json stops
-      # Vercel from deploying the branch.
+      # Vercel from deploying the branch. Vercel reads it from the project's
+      # Root Directory, which is the repo root, or sites/web before the P2
+      # cutover and after a rollback (docs/go-backend.md#p2-cutover), so the
+      # file goes in both places.
       - name: Publish
         if: ${{ !cancelled() }}
         run: |
           git switch --orphan uptime-data
           cp "$RUNNER_TEMP/uptime.json" uptime.json
           mkdir -p sites/web
-          echo '{ "git": { "deploymentEnabled": false } }' > sites/web/vercel.json
-          git add uptime.json sites/web/vercel.json
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          cp vercel.json sites/web/vercel.json
+          git add uptime.json vercel.json sites/web/vercel.json
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Record uptime check"
