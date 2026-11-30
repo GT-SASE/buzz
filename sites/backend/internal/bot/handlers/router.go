@@ -114,11 +114,15 @@ func parseFields(kinds []FieldKind, raw []string) (Values, bool) {
 // CommandOption is what Discord allows a command option to say, as sent when
 // registering. Only what the handlers use is here.
 type CommandOption struct {
-	Type        int             `json:"type"`
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Required    bool            `json:"required,omitempty"`
-	Options     []CommandOption `json:"options,omitempty"`
+	Type        int    `json:"type"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Required    bool   `json:"required,omitempty"`
+	// MaxLength is a string option's limit, in characters. Zero is none.
+	MaxLength int `json:"max_length,omitempty"`
+	// Autocomplete says the option offers choices as it is typed.
+	Autocomplete bool            `json:"autocomplete,omitempty"`
+	Options      []CommandOption `json:"options,omitempty"`
 }
 
 // CommandDefinition is what Discord allows a command definition to say, as sent
@@ -419,24 +423,28 @@ type handlerFailure string
 
 func (f handlerFailure) Error() string { return string(f) }
 
-func logFailure(log *slog.Logger, action lib.Action, err error) {
+// failureDetail is what a failure may be logged as: fixed words and numbers, or the
+// error's type.
+func failureDetail(err error) string {
 	var failure handlerFailure
 	var dbFailure *bot.Error
 	var discordFailure *client.Error
-	detail := ""
 	switch {
 	case errors.As(err, &failure):
-		detail = failure.Error()
+		return failure.Error()
 	case errors.As(err, &dbFailure):
-		detail = dbFailure.Error()
+		return dbFailure.Error()
 	case errors.As(err, &discordFailure):
 		// Fixed words and numbers only, with no ID, URL or text from Discord.
-		detail = discordFailure.Error()
+		return discordFailure.Error()
 	default:
 		// The type only: another error could quote request data.
-		detail = fmt.Sprintf("%T", err)
+		return fmt.Sprintf("%T", err)
 	}
-	log.Error("interaction failed", "action", string(action), "detail", detail)
+}
+
+func logFailure(log *slog.Logger, action lib.Action, err error) {
+	log.Error("interaction failed", "action", string(action), "detail", failureDetail(err))
 }
 
 func failureInput(route *Route) discord.MessageInput {

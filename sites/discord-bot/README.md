@@ -276,6 +276,15 @@ The script stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`.
 
 To add a command, write a file in `src/handlers/` that exports `handler`, add one line to `modules.ts`, and map its actions in `src/lib/permissions.ts`. The router refuses to load if a route has no mapped action.
 
+**From the Go service (draft for the cutover).** `buzzctl` registers the commands the Go router answers, from `sites/backend`:
+
+```sh
+go run ./cmd/buzzctl discord register <guild-id>...
+go run ./cmd/buzzctl discord register --print
+```
+
+It reads the same three settings and makes the same checks as the script above, and it sends the same bytes: `cmd/buzzctl/testdata/commands.golden.json` holds the TypeScript bot's commands, a Go test requires each command the router has to match its entry, and `scripts/commands-golden.test.ts` requires the file to be what `src/handlers/registry.ts` gives. After changing a command, regenerate it with `bun cmd/buzzctl/testdata/gen-golden.ts` from `sites/backend`. Registering replaces the server's whole list, so it refuses to run while `/event` and `/task` are missing from the Go router (`handlers.PendingCommands`), because it would take them away. `--print` shows what would be sent, with no settings and no request. Until the cutover, register with `bun run commands:register`.
+
 ## Deployment
 
 [docs/SETUP.md](docs/SETUP.md) has every step, from the Neon project and the migrations to the Vercel project and its settings.
@@ -287,6 +296,8 @@ These settings are easy to break:
 - The interactions handler reads the raw body itself, because the signature covers the exact bytes. Nothing in front of it, such as middleware, may read the body.
 - The crons are in `vercel.toml`. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` checks. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same test.
 - `CRON_SECRET` is shared with buzz's elections cron, because Vercel sends the project's one secret.
+
+**When the Go service answers (draft for the cutover).** Today `GO_ROUTES` is empty and the routes above answer everything. A command listed in `GO_ROUTES` is forwarded to `sites/backend`, which needs, besides the settings above on its own service (`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` and `CRON_SECRET`), the `BACKEND_INTERNAL_SECRET` that both services share (at least 32 characters). The Next side also needs `PRIVATE_API_URL`. Go checks the signature again, and the sealed text that carries the interaction's token to its deferred work is made from `BACKEND_INTERNAL_SECRET`. At the cutover (P30) `/api/discord/interactions` is either rewritten straight to Go, which needs the platform to let a handler keep working after it has sent its reply, or this route stays as the 40-line relay. Either way `/internal/discord/*` must never be in a public rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the details, and [docs/RUNBOOK.md](docs/RUNBOOK.md) says how to move a command and back.
 
 ## Documentation
 

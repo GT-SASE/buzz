@@ -80,6 +80,17 @@ Which of these Discord gives for a removed bot or a deleted server is unconfirme
 
 Check the size on the project's usage page in the Neon console. `discord_bot.row_versions`, `job_runs` and the reminder logs only grow. Do not delete rows by hand: `bot_app` has no `DELETE` or `TRUNCATE` on purpose, and schema changes go through migrations only. If the database is near the plan's limit, take a manual export as in [RECOVERY.md](RECOVERY.md) and move to a paid plan, which is the owner's decision.
 
+## Moving a command to Go, and back (draft for the cutover)
+
+A command is on the Go service when its path, and the custom_id prefixes of its panels, are listed in `GO_ROUTES` (`sites/discord-bot/src/http/go-routes.ts`). Today the list is empty.
+
+- **Move it:** list the command and every prefix its replies carry in one PR, after Go answers all of them (the Go tests of that command, and the staging checklist for it, pass). Deploy the Go service first, then the PR that lists it. Register the commands again if the command's options changed.
+- **Move it back:** remove its lines from `GO_ROUTES` and deploy. Nothing else changes: the TypeScript handlers are still in the tree, and a click on a panel Go drew still works, because both sides read the same database and the same custom_ids. If the Go service is down, a listed command answers the fixed "Something went wrong" reply at once, and nothing falls back to TypeScript. Remove it from the list to bring it back.
+- **Go logs** are JSON lines with an `action` and a `detail` (a database category and code, or a Discord failure's kind and status), never a payload, a token or a sealed text. `interaction failed` is a handler's failure, shown to the member as the fixed reply, and `the bot is off` is a bot that could not start: its routes then answer 503.
+- **A member's reply stays on "thinking"** when the front could not hand the deferred work to Go: Vercel logs say `The Go service answered N to deferred work` or `Deferred work for the Go service failed`. Only Go holds the token that could change the message, so it ends by itself when Discord drops it after 15 minutes. Check that Go is up and that both services hold the same `BACKEND_INTERNAL_SECRET`.
+- **After rotating `BACKEND_INTERNAL_SECRET`** the sealed texts in flight stop opening (five minutes at most), and the members who were waiting on them see "thinking" until Discord drops it.
+- **Reminders** still run from the cron route that `vercel.toml` names, whichever service that route reaches; `job_runs` is the record, as above.
+
 ## Deploy order
 
 **Migrations go first, then code.** A merge to `main` deploys by itself, because the bot runs in the buzz web app and the buzz project deploys every merge. No workflow applies migrations, so nothing keeps the two in step except doing them in this order.
