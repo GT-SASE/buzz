@@ -738,11 +738,11 @@ var File_buzz_v1_audit_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x13buzz/v1/audit.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x15buzz/v1/options.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf7\a\n" +
+	"\x13buzz/v1/audit.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x15buzz/v1/options.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\b\n" +
 	"\x16AuditServiceLogRequest\x12*\n" +
 	"\bactor_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01H\x00R\aactorId\x88\x01\x01\x12\xc1\x05\n" +
-	"\x06action\x18\x02 \x01(\tB\xa3\x05\xbaH\x9f\x05r\x9c\x05R\x0fmember.set_roleR\x1amember.set_graduation_yearR\x14committee.set_statusR\x15event.manual_check_inR\x15event.remove_check_inR\fevent.createR\x13event.create_seriesR\fevent.updateR\x13event.update_seriesR\revent.archiveR\x14event.archive_seriesR\x12event.set_check_inR\x12event.revoke_codesR\x17mentorship.award_pointsR\x1dmentorship.award_group_pointsR\x17kin_group.carry_forwardR\x0felection.createR\x12election.configureR\x12election.set_phaseR\x17election.edit_positionsR\x19election.review_candidateR\x0felection.deleteR\x15export.election_tallyR\x12board.remove_photoR\vpage.createR\fpage.publishR\x0epage.unpublishR\fpage.restoreR\vpage.deleteR\x11page.upload_imageR\rexport.rosterR\x11export.attendanceR\x10export.committeeR\x0fresume.downloadH\x01R\x06action\x88\x01\x01\x123\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01H\x00R\aactorId\x88\x01\x01\x12\xd9\x05\n" +
+	"\x06action\x18\x02 \x01(\tB\xbb\x05\xbaH\xb7\x05r\xb4\x05R\x0fmember.set_roleR\x16member.revoke_sessionsR\x1amember.set_graduation_yearR\x14committee.set_statusR\x15event.manual_check_inR\x15event.remove_check_inR\fevent.createR\x13event.create_seriesR\fevent.updateR\x13event.update_seriesR\revent.archiveR\x14event.archive_seriesR\x12event.set_check_inR\x12event.revoke_codesR\x17mentorship.award_pointsR\x1dmentorship.award_group_pointsR\x17kin_group.carry_forwardR\x0felection.createR\x12election.configureR\x12election.set_phaseR\x17election.edit_positionsR\x19election.review_candidateR\x0felection.deleteR\x15export.election_tallyR\x12board.remove_photoR\vpage.createR\fpage.publishR\x0epage.unpublishR\fpage.restoreR\vpage.deleteR\x11page.upload_imageR\rexport.rosterR\x11export.attendanceR\x10export.committeeR\x0fresume.downloadH\x01R\x06action\x88\x01\x01\x123\n" +
 	"\x04from\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x04from\x88\x01\x01\x12/\n" +
 	"\x02to\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x02to\x88\x01\x01\x12$\n" +
 	"\x05limit\x18\x05 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x04R\x05limit\x88\x01\x01\x12$\n" +

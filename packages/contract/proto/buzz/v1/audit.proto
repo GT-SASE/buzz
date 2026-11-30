@@ -41,6 +41,7 @@ message AuditServiceLogRequest {
   optional string action = 2 [(buf.validate.field).string = {
     in: [
       "member.set_role",
+      "member.revoke_sessions",
       "member.set_graduation_year",
       "committee.set_status",
       "event.manual_check_in",
