@@ -22,7 +22,10 @@ import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
-import { ConnectError } from "@connectrpc/connect";
+import {
+  ConnectError,
+  type Client as ConnectClient,
+} from "@connectrpc/connect";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
 import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
@@ -83,6 +86,29 @@ type Client = Record<
     options: { timeoutMs: number; onHeader?: (headers: Headers) => void },
   ) => Promise<never>
 >;
+
+/** The two services the upload routes call, built for one request. */
+export type RouteClients = {
+  resume: ConnectClient<typeof ResumeService>;
+  headshot: ConnectClient<typeof HeadshotService>;
+};
+
+/**
+ * The clients an upload route calls Go with. Build them per request, from that
+ * request's `Cookie` header: they send the caller's session. Throws the facade's
+ * `SERVICE_UNAVAILABLE` when the address or the secret is not set.
+ */
+export function routeClients(
+  cookie: string | null,
+  target?: Target,
+): RouteClients {
+  const { baseUrl, internalSecret } = target ?? targetFromEnv();
+  const options = { baseUrl, internalSecret, cookie };
+  return {
+    resume: createBackendClient(ResumeService, options),
+    headshot: createBackendClient(HeadshotService, options),
+  };
+}
 
 /** Set by Go, to `election`, on a response whose call left an announcement owed. */
 const DRAIN_HEADER = "x-buzz-drain";

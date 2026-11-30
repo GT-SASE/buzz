@@ -261,7 +261,7 @@ const MESSAGE_FOR_CALLER = new Set<Code>([
 // `Mux.refuseOutsider` in sites/backend/internal/rpc. It means this app and the
 // service disagree about BACKEND_INTERNAL_SECRET, which is a fault here and not
 // something the signed-in member did.
-const SECRET_REFUSED = "Internal secret required.";
+export const SECRET_REFUSED = "Internal secret required.";
 
 type Violation = {
   field?: {
