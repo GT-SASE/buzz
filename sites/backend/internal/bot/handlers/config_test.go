@@ -250,7 +250,7 @@ func TestConfigWhatDiscordSaysAboutAManagedForum(t *testing.T) {
 	})
 
 	t.Run("shows a channel name only as a harmless select label", func(t *testing.T) {
-		name := "@everyone <@&123> [click](https://evil.example) ‮evil"
+		name := "@everyone <@&123> [click](https://evil.example) " + string(rune(0x202e)) + "evil"
 		w := newConfigWorld(t, configured(), defaultForums(), configData(func(d *fakeData) {
 			d.channels = []discord.GuildChannel{privateForum(theForum)}
 			d.channels[0].Name = name

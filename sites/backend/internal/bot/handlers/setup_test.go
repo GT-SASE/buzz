@@ -303,7 +303,9 @@ func TestSetupCommand(t *testing.T) {
 	}
 
 	t.Run("renders a hostile name as inert text that never pings or unfurls", func(t *testing.T) {
-		name := fmt.Sprintf("@everyone <@&%s> [click](https://evil.example) **bold**\n# System ‮x​ discord.gg/abcdef", officerRole)
+		// A right-to-left override and a zero-width space, by code point.
+		rlo, zwsp := string(rune(0x202e)), string(rune(0x200b))
+		name := fmt.Sprintf("@everyone <@&%s> [click](https://evil.example) **bold**\n# System %sx%s discord.gg/abcdef", officerRole, rlo, zwsp)
 		granter := role(testsupport.FakeID(), name, lib.PermAdministrator(), 5, false)
 		w := setupCommandWorld(t, nil, fakeData{roles: roleList(granter)})
 
@@ -322,7 +324,7 @@ func TestSetupCommand(t *testing.T) {
 				i += at + len(token)
 			}
 		}
-		if strings.Contains(edit.Content, "\n#") || strings.Contains(edit.Content, "‮") || strings.Contains(edit.Content, "​") {
+		if strings.Contains(edit.Content, "\n#") || strings.Contains(edit.Content, rlo) || strings.Contains(edit.Content, zwsp) {
 			t.Errorf("content = %q", edit.Content)
 		}
 		requireEqual(t, edit.AllowedMentions, obj{"parse": []any{}, "users": []any{}})
