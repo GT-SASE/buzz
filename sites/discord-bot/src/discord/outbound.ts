@@ -67,7 +67,7 @@ function isEphemeralFirstPayload(payload: unknown): boolean {
 }
 
 /** Reads what will actually be sent, never `kind`. */
-function isDirectPayload(payload: unknown): boolean {
+export function isDirectPayload(payload: unknown): boolean {
   const { type } = payload as { type?: unknown };
   return (
     type === InteractionResponseType.Pong ||

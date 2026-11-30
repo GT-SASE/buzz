@@ -14,6 +14,14 @@ linters:
   settings:
     depguard:
       rules:
+        # rpctest takes the caller from a request header, which is the whole
+        # point of it in a test and a full bypass of access in a server.
+        rpctest-is-for-tests:
+          files:
+            - "!$test"
+          deny:
+            - pkg: github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest
+              desc: rpctest trusts a header for who is calling; import it from _test.go files only
         # The bot's schema has one door: internal/db/bot, which the concurrency suite that
         # runs as bot_app covers. Only the bot's own packages and the wiring in cmd import
         # it, and only cmd and the bot's own packages import internal/bot, so no RPC

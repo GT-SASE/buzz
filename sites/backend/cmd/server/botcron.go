@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/client"
-	"github.com/GT-SASE/buzz/sites/backend/internal/bot/lib"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/reminders"
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
@@ -45,21 +44,4 @@ func mountBotCron(mux *http.ServeMux, store *bot.Store, secret string, httpClien
 		}
 		return reminders.RunDailyJobs(ctx, deps)
 	}))
-}
-
-// openBotStore is the pool of the bot's own database role, or nil when it is not
-// configured or cannot be set up. Like every pool here it dials nothing until the first
-// statement. Nothing of the URL is logged, whose password a driver's error can quote.
-func openBotStore(ctx context.Context) *bot.Store {
-	url, err := lib.GetDatabaseURL()
-	if err != nil {
-		slog.Warn("DISCORD_BOT_DATABASE_URL is not set: the bot's cron route will fail")
-		return nil
-	}
-	store, err := bot.Open(ctx, url)
-	if err != nil {
-		slog.Error("the bot's database pool failed: its cron route will fail")
-		return nil
-	}
-	return store
 }
