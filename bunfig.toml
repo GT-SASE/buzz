@@ -1,6 +1,6 @@
 # Bun auto-loads the repo-root .env, which holds the deployment's DATABASE_URL.
-# next.config.ts, drizzle.config.ts and tests/setup/env.ts already load it
-# explicitly, so nothing needs the implicit load.
+# next.config.ts and drizzle.config.ts already load it explicitly, so nothing
+# needs the implicit load. Tests never load it: tests/setup/env.ts.
 env = false
 
 # Runs every `#!/usr/bin/env node` bin (eslint, tsc, prettier, drizzle-kit,
