@@ -4,7 +4,7 @@ package handlers
 // commands that registering sends to Discord. To add a handler, add its constructor to
 // the list. Nothing else changes.
 func Registry() (*Router, []CommandDefinition, error) {
-	handlers := []Handler{configHandler(), mytasksHandler(), pingHandler(), setupHandler()}
+	handlers := []Handler{configHandler(), mytasksHandler(), pingHandler(), setupHandler(), taskHandler()}
 	router, err := NewRouter(handlers...)
 	if err != nil {
 		return nil, nil, err
