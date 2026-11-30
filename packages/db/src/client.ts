@@ -51,3 +51,13 @@ if (process.env.NODE_ENV !== "production") globalForDb.pool = pool;
 if (process.env.VERCEL) attachDatabasePool(pool);
 
 export const db = drizzle(pool, { schema });
+
+/**
+ * A handle on another database, with a pool of its own, for the parity harness
+ * (tests/parity), which runs procedures on a copy of the database per case.
+ * Nothing in the app calls it.
+ */
+export function createDb(connectionString: string) {
+  const own = new Pool({ connectionString, max: 2 });
+  return { db: drizzle(own, { schema }), close: () => own.end() };
+}

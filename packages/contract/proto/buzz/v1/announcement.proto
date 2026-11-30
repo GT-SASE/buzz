@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// AnnouncementService is the site-wide banner. It has no table of its own: it
+// is the buzz_page row under the reserved slug site-banner. The title is the
+// message, the description the link label, the body the link target, and
+// published says whether the banner is on.
+service AnnouncementService {
+  // Get is the saved banner, or an empty one that is off.
+  rpc Get(AnnouncementServiceGetRequest) returns (AnnouncementServiceGetResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Set saves the banner. Every save, including switching it off and on, is a
+  // new version, so a visitor who dismissed an earlier one sees this one.
+  rpc Set(AnnouncementServiceSetRequest) returns (AnnouncementServiceSetResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+message AnnouncementServiceGetRequest {}
+
+message AnnouncementServiceGetResponse {
+  bool enabled = 1;
+  string message = 2;
+  string link_label = 3;
+  string link_href = 4;
+  // Unset until the banner is first saved.
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// The limits are checked in the handler, not here: they apply to the trimmed
+// text, which protovalidate cannot do, and count code points, as zod does.
+message AnnouncementServiceSetRequest {
+  bool enabled = 1;
+  // 1 to 200 characters once trimmed.
+  string message = 2;
+  // At most 40 characters once trimmed. Empty for no link.
+  string link_label = 3;
+  // At most 500 characters once trimmed: a site path or an https URL. Empty for
+  // no link. A link has both a label and an address, or neither.
+  string link_href = 4;
+}
+
+message AnnouncementServiceSetResponse {
+  // The version of the saved banner.
+  google.protobuf.Timestamp updated_at = 1;
+}

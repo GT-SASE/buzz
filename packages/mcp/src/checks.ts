@@ -56,6 +56,7 @@ export function planChecks(tasks: CheckTask[], force = false): string[][] {
 export type GuardResult = { ok: true } | { ok: false; reason: string };
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const OVERRIDES = ["host", "hostaddr", "dbname", "database", "service"];
 
 /**
  * Refuses to run the test suite against anything but a local scratch database.
@@ -77,10 +78,22 @@ export function guardTestDatabase(
     return { ok: false, reason: `${key} points at neon.tech.` };
   }
   let host: string;
+  let parsed: URL;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    parsed = new URL(url);
+    host = parsed.hostname.toLowerCase();
   } catch {
     return { ok: false, reason: `${key} is not a valid URL.` };
+  }
+  // pgx and libpq let these override the URL's own host and database, so a
+  // local-looking URL could dial anywhere (sites/backend/internal/testdb.Guard).
+  for (const param of OVERRIDES) {
+    if (parsed.searchParams.has(param)) {
+      return {
+        ok: false,
+        reason: `${key} sets ${param} in the query, which overrides the URL.`,
+      };
+    }
   }
   if (!LOCAL_HOSTS.has(host)) {
     return {

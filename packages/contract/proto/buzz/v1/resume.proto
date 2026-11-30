@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "google/protobuf/timestamp.proto";
+import "buzz/v1/options.proto";
+
+// ResumeService stores one PDF per member. The web app parses the multipart
+// form and builds the download headers; the rules about the file are here.
+service ResumeService {
+  // Mine is the caller's resume without its bytes. It is unset when they have
+  // none.
+  rpc Mine(ResumeServiceMineRequest) returns (ResumeServiceMineResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Remove deletes the caller's resume and returns what it was.
+  rpc Remove(ResumeServiceRemoveRequest) returns (ResumeServiceRemoveResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Upload checks the file and stores it in place of the caller's earlier one.
+  rpc Upload(ResumeServiceUploadRequest) returns (ResumeServiceUploadResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Download is the caller's own resume.
+  rpc Download(ResumeServiceDownloadRequest) returns (ResumeServiceDownloadResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // DownloadMember is another member's resume, for an officer. The download is
+  // written to the audit log before the bytes are returned, and one that cannot
+  // be logged is not served.
+  rpc DownloadMember(ResumeServiceDownloadMemberRequest) returns (ResumeServiceDownloadMemberResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+// ResumeInfo is a resume without its bytes.
+message ResumeInfo {
+  string file_name = 1;
+  string mime_type = 2;
+  int32 byte_size = 3;
+  google.protobuf.Timestamp uploaded_at = 4;
+}
+
+message ResumeServiceMineRequest {}
+
+message ResumeServiceMineResponse {
+  option (buzz.v1.legacy_result) = "resume";
+
+  ResumeInfo resume = 1;
+}
+
+message ResumeServiceRemoveRequest {}
+
+message ResumeServiceRemoveResponse {
+  option (buzz.v1.legacy_result) = "resume";
+
+  ResumeInfo resume = 1;
+}
+
+message ResumeServiceUploadRequest {
+  // What the browser called the file, and the type it sent ("" when none).
+  string file_name = 1;
+  string content_type = 2;
+  bytes data = 3;
+}
+
+message ResumeServiceUploadResponse {
+  string file_name = 1;
+  int32 byte_size = 2;
+  google.protobuf.Timestamp uploaded_at = 3;
+}
+
+message ResumeServiceDownloadRequest {}
+
+message ResumeServiceDownloadResponse {
+  string file_name = 1;
+  bytes data = 2;
+}
+
+message ResumeServiceDownloadMemberRequest {
+  string member_id = 1;
+}
+
+message ResumeServiceDownloadMemberResponse {
+  string file_name = 1;
+  bytes data = 2;
+}

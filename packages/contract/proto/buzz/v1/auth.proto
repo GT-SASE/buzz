@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buzz/v1/options.proto";
+import "buzz/v1/role.proto";
+
+service AuthService {
+  // Whoami is the signed-in user, as the database session says right now.
+  rpc Whoami(WhoamiRequest) returns (WhoamiResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+}
+
+message WhoamiRequest {}
+
+message WhoamiResponse {
+  string id = 1;
+  string email = 2;
+  optional string name = 3;
+  Role role = 4;
+}

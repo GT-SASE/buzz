@@ -27,6 +27,12 @@ updates:
           - drizzle-orm
           - drizzle-kit
           - eslint-plugin-drizzle
+      # protoc-gen-es, its runtime and buf move together; the generated code
+      # in packages/contract/src/gen has to be regenerated with them.
+      contract:
+        patterns:
+          - "@bufbuild/*"
+          - "@connectrpc/*"
       radix:
         patterns:
           - radix-ui
@@ -58,14 +64,16 @@ updates:
     cooldown:
       default-days: 7
 
-  # Only the two tools: their own go.mod pins everything below them, so bumping
-  # one of those on its own can break the tool's build.
+  # Only the three tools: their own go.mod pins everything below them, so
+  # bumping one of those on its own can break the tool's build.
   - package-ecosystem: gomod
     directory: /sites/backend/tools
     allow:
       - dependency-name: github.com/golangci/golangci-lint/v2
         dependency-type: all
       - dependency-name: golang.org/x/vuln
+        dependency-type: all
+      - dependency-name: github.com/sqlc-dev/sqlc
         dependency-type: all
     schedule:
       interval: weekly

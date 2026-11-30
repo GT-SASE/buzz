@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Access is the lowest role that may call a method. The server refuses to
+// start when a method leaves it unset (ACCESS_UNSPECIFIED).
+enum Access {
+  ACCESS_UNSPECIFIED = 0;
+  // Any signed-in member.
+  ACCESS_MEMBER = 1;
+  // ADMIN or SUPER_ADMIN.
+  ACCESS_OFFICER = 2;
+  ACCESS_SUPER_ADMIN = 3;
+}
+
+extend google.protobuf.MethodOptions {
+  Access access = 50001;
+}
+
+extend google.protobuf.MessageOptions {
+  // legacy_result names the field of a response message that is the whole
+  // result of the tRPC procedure it replaces. A message cannot be null or a
+  // list, so a procedure that returned `row | null` or an array has a response
+  // with one field, and this option says which: while both backends run, the
+  // facade (packages/api/src/backend/legacy.ts) answers that field's value, null
+  // when it is an unset message or optional field.
+  string legacy_result = 50002;
+}
+
+extend google.protobuf.EnumOptions {
+  // legacy_lowercase marks an enum whose procedure values are lowercase
+  // ("submitted") where the proto names are not (SUBMITTED). The facade
+  // lowercases its bare value names on the way out and uppercases them on the
+  // way in.
+  bool legacy_lowercase = 50003;
+}

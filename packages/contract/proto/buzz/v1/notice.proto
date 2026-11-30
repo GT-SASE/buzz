@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buzz/v1/options.proto";
+
+// Notice is what an officer is told after a change that notified people. A
+// failed send never undoes the change; it is counted here instead.
+message Notice {
+  int32 sent = 1;
+  int32 failed = 2;
+  // Members who switched this kind of email off. Not a failure.
+  int32 skipped = 3;
+  NoticeChannel channel = 4;
+}
+
+// NoticeChannel is how the Discord channel post went.
+enum NoticeChannel {
+  option (buzz.v1.legacy_lowercase) = true;
+
+  NOTICE_CHANNEL_UNSPECIFIED = 0;
+  NOTICE_CHANNEL_POSTED = 1;
+  NOTICE_CHANNEL_FAILED = 2;
+  // No webhook is configured.
+  NOTICE_CHANNEL_OFF = 3;
+}
