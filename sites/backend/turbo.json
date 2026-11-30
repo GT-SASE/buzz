@@ -2,7 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum", "db/**"] },
+    "typecheck": {
+      "inputs": ["**/*.go", "go.mod", "go.sum", "package.json", "db/**"]
+    },
+    // package.json is embedded: the version it holds is what the backend reports.
     // The bot's cron test reads the root vercel.toml, the page service's tests
     // read the route folders of the web app and the TypeScript list of reserved
     // slugs, and the query files' test reads which columns have $onUpdate, which
@@ -14,6 +17,7 @@
         "**/*.go",
         "go.mod",
         "go.sum",
+        "package.json",
         "db/**",
         "internal/rpc/access.golden",
         "internal/bot/**/testdata/**",
@@ -39,6 +43,7 @@
         "**/*.go",
         "go.mod",
         "go.sum",
+        "package.json",
         "db/**",
         "internal/rpc/access.golden",
         "internal/bot/**/testdata/**",
