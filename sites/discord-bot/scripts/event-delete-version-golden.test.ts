@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { isoTimestamp } from "../src/db/parsers.ts";
-import {
-  fingerprintOf,
-  type Case,
-} from "../../backend/internal/bot/handlers/testdata/gen-event-delete-version.ts";
+import { fingerprintOf, type Case } from "./event-delete-version-cases.ts";
 
 // The Go port of /event delete (internal/bot/handlers) is checked against this file: its
 // Confirm button must carry the fingerprint this bot gives the same event and tasks, so a
