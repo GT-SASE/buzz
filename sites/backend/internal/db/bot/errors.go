@@ -24,7 +24,8 @@ const (
 	InvalidInput Category = "invalid_input"
 	// NotFound: no row matched. Absent and forbidden look the same on purpose.
 	NotFound Category = "not_found"
-	// StaleVersion: a config version check failed. Reload and try again.
+	// StaleVersion: a version check failed, of a config or of what a delete was shown.
+	// Reload and try again.
 	StaleVersion Category = "stale_version"
 	// ParentUnavailable: the channel was removed, or the event closed or deleted.
 	ParentUnavailable Category = "parent_unavailable"
