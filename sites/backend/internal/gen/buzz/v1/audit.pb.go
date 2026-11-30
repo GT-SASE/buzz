@@ -457,7 +457,9 @@ func (x *AuditActor) GetEmail() string {
 type AuditServiceLedgerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Matches a member's name or email, case-insensitively. % and _ are
-	// themselves, not wildcards. Blank after trimming means no filter.
+	// themselves, not wildcards. Blank after trimming means no filter. At most
+	// 100 characters once trimmed, which a schema rule cannot say, so the handler
+	// checks it (rpc.Invalid).
 	Search *string `protobuf:"bytes,1,opt,name=search,proto3,oneof" json:"search,omitempty"`
 	// Only rows of this source, a name in POINTS_SOURCES.
 	Source *string `protobuf:"bytes,2,opt,name=source,proto3,oneof" json:"source,omitempty"`
@@ -793,9 +795,9 @@ const file_buzz_v1_audit_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x19\n" +
 	"\x05email\x18\x03 \x01(\tH\x01R\x05email\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
-	"\x06_email\"\xac\x03\n" +
-	"\x19AuditServiceLedgerRequest\x12$\n" +
-	"\x06search\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dH\x00R\x06search\x88\x01\x01\x12|\n" +
+	"\x06_email\"\xa3\x03\n" +
+	"\x19AuditServiceLedgerRequest\x12\x1b\n" +
+	"\x06search\x18\x01 \x01(\tH\x00R\x06search\x88\x01\x01\x12|\n" +
 	"\x06source\x18\x02 \x01(\tB_\xbaH\\rZR\bcheck_inR\x0fmanual_check_inR\x10check_in_removedR\tkin_awardR\x0fkin_group_awardR\x0fopening_balanceH\x01R\x06source\x88\x01\x01\x123\n" +
 	"\x04from\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x04from\x88\x01\x01\x12/\n" +
 	"\x02to\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x02to\x88\x01\x01\x12$\n" +

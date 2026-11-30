@@ -136,8 +136,10 @@ message AuditActor {
 
 message AuditServiceLedgerRequest {
   // Matches a member's name or email, case-insensitively. % and _ are
-  // themselves, not wildcards. Blank after trimming means no filter.
-  optional string search = 1 [(buf.validate.field).string.max_len = 100];
+  // themselves, not wildcards. Blank after trimming means no filter. At most
+  // 100 characters once trimmed, which a schema rule cannot say, so the handler
+  // checks it (rpc.Invalid).
+  optional string search = 1;
   // Only rows of this source, a name in POINTS_SOURCES.
   optional string source = 2 [(buf.validate.field).string = {
     in: [

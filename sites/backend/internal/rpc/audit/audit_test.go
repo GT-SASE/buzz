@@ -277,6 +277,10 @@ func TestLogAndLedgerRefuseWhatZodRefused(t *testing.T) {
 		"ledger: search of 101 emoji": func() error {
 			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("😀", 101))})
 		},
+		// zod trims first and counts what is left.
+		"ledger: search of 101 after the padding": func() error {
+			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str("  " + strings.Repeat("a", 101) + "\u00a0")})
+		},
 		"log: from past year 9999": func() error {
 			return log(c, &buzzv1.AuditServiceLogRequest{From: &timestamppb.Timestamp{Seconds: 253402300800}})
 		},
@@ -311,6 +315,9 @@ func TestLogAndLedgerRefuseWhatZodRefused(t *testing.T) {
 		},
 		"log: actor of 255 emoji": func() error {
 			return log(c, &buzzv1.AuditServiceLogRequest{ActorId: str(strings.Repeat("😀", 255))})
+		},
+		"ledger: search of 100 after the padding": func() error {
+			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str("  " + strings.Repeat("a", 100) + "\u00a0\uFEFF")})
 		},
 		"ledger: search of 100 emoji": func() error {
 			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("😀", 100))})

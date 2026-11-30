@@ -29,6 +29,9 @@ import (
 // defaultLimit is the page size when the request names none.
 const defaultLimit = 50
 
+// searchMax is the longest ledger search, in code points once trimmed.
+const searchMax = 100
+
 // Service is buzz.v1.AuditService.
 type Service struct {
 	pool *pgxpool.Pool
@@ -204,7 +207,12 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func (s *Service) Ledger(ctx context.Context, req *connect.Request[buzzv1.AuditServiceLedgerRequest]) (*connect.Response[buzzv1.AuditServiceLedgerResponse], error) {
 	m := req.Msg
 	var f filter
-	if search := jstext.Trim(m.GetSearch()); search != "" {
+	// zod trims the search, then counts what is left in code points.
+	search := jstext.Trim(m.GetSearch())
+	if jstext.ZodLen(search) > searchMax {
+		return nil, rpc.Invalid(rpc.Violation{Field: "search", Message: "Too big: expected string to have <=100 characters"})
+	}
+	if search != "" {
 		f.add(`(u.name ILIKE ? OR u.email ILIKE ?)`, "%"+likeEscaper.Replace(search)+"%")
 	}
 	if m.Source != nil {

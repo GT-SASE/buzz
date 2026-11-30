@@ -248,6 +248,13 @@ export const AUDIT_CASES: Case[] = [
   query("audit.ledger", "a search of 100 emoji is allowed", {
     input: { search: "😀".repeat(100) },
   }),
+  // zod trims first, then counts: padding does not count toward the 100.
+  query("audit.ledger", "a search of 100 characters and padding is allowed", {
+    input: { search: "  " + "x".repeat(100) + "  " },
+  }),
+  query("audit.ledger", "a search of 101 characters and padding is refused", {
+    input: { search: "  " + "x".repeat(101) + "  " },
+  }),
   query("audit.ledger", "a search of 101 emoji is refused", {
     input: { search: "😀".repeat(101) },
   }),
