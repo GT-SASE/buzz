@@ -3,7 +3,6 @@ package event
 import (
 	"context"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -11,6 +10,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/audit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
@@ -29,7 +29,7 @@ func alreadyCheckedIn() error {
 // codeProblem is z.string().min(4).max(32). zod 4 counts code points, so an
 // emoji is one.
 func codeProblem(code string) error {
-	switch n := utf8.RuneCountInString(code); {
+	switch n := jstext.ZodLen(code); {
 	case n < 4:
 		return rpc.Invalid(rpc.Violation{Field: "code", Message: "Too small: expected string to have >=4 characters"})
 	case n > 32:

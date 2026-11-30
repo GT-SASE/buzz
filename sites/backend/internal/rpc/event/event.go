@@ -30,7 +30,6 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
-	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
@@ -399,12 +398,8 @@ func (s *Service) Peek(ctx context.Context, req *connect.Request[buzzv1.EventSer
 	if err != nil {
 		return nil, err
 	}
-	// z.string().min(4).max(32), which counts code points.
-	switch n := jstext.ZodLen(req.Msg.Code); {
-	case n < 4:
-		return nil, rpc.Invalid(rpc.Violation{Field: "code", Message: "Too small: expected string to have >=4 characters"})
-	case n > 32:
-		return nil, rpc.Invalid(rpc.Violation{Field: "code", Message: "Too big: expected string to have <=32 characters"})
+	if err := codeProblem(req.Msg.Code); err != nil {
+		return nil, err
 	}
 	if err := s.limit.Assert(ctx, "check-in-peek:"+c.ID, ratelimit.CheckIn); err != nil {
 		return nil, err
