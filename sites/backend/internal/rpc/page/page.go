@@ -687,7 +687,9 @@ type draftText struct{ slug, title, description, body string }
 
 // parseText checks the input as the zod `draftInput` did, and returns it as
 // the procedure used it: the title and the description are trimmed. The
-// messages are the slug's own, and plain sentences for the rest.
+// messages are the slug's own, and plain sentences for the rest. The slug is
+// measured as `slug.length`, in UTF-16 units; the title, description and body are
+// zod limits, in code points.
 func parseText(slug, title, description, body string) (draftText, error) {
 	if problem := slugProblem(slug); problem != "" {
 		return draftText{}, rpc.Refuse(connect.CodeInvalidArgument, problem)
@@ -696,11 +698,11 @@ func parseText(slug, title, description, body string) (draftText, error) {
 	switch {
 	case title == "":
 		return draftText{}, rpc.Refuse(connect.CodeInvalidArgument, "Enter a title.")
-	case utf16Len(title) > 200:
+	case jstext.ZodLen(title) > 200:
 		return draftText{}, rpc.Refuse(connect.CodeInvalidArgument, "Keep the title to 200 characters or fewer.")
-	case utf16Len(description) > 300:
+	case jstext.ZodLen(description) > 300:
 		return draftText{}, rpc.Refuse(connect.CodeInvalidArgument, "Keep the description to 300 characters or fewer.")
-	case utf16Len(body) > 100_000:
+	case jstext.ZodLen(body) > 100_000:
 		return draftText{}, rpc.Refuse(connect.CodeInvalidArgument, "Keep the page to 100,000 characters or fewer.")
 	}
 	return draftText{slug: slug, title: title, description: description, body: body}, nil

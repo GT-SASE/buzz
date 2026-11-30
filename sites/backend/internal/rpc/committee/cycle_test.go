@@ -158,7 +158,7 @@ func TestCommitteeApplySchema(t *testing.T) {
 		}
 	})
 
-	t.Run("counts length after trimming, in UTF-16 units", func(t *testing.T) {
+	t.Run("counts length after trimming, in code points", func(t *testing.T) {
 		m := base()
 		// 80 characters plus padding is the limit met, not passed.
 		m.DiscordHandle = spaces(5) + stringOf("h", 80) + spaces(5)
@@ -167,9 +167,23 @@ func TestCommitteeApplySchema(t *testing.T) {
 		}
 		m.DiscordHandle = stringOf("h", 81)
 		wantViolations(t, m, "discord_handle: Too big: expected string to have <=80 characters")
-		// U+1F600 is two UTF-16 units: 41 of them are 82.
-		m.DiscordHandle = stringOf("\U0001F600", 41)
+		// U+1F600 is one code point, though two UTF-16 units: 80 of them are
+		// within the limit and 81 are not.
+		m.DiscordHandle = stringOf("\U0001F600", 80)
+		if _, err := parseApply(m); err != nil {
+			t.Errorf("80 emoji: %v", err)
+		}
+		m.DiscordHandle = stringOf("\U0001F600", 81)
 		wantViolations(t, m, "discord_handle: Too big: expected string to have <=80 characters")
+		// An answer is counted the same way: 2000 emoji, not 1000.
+		m = base()
+		m.TreasuryWhy = str(stringOf("\U0001F600", 2000))
+		if _, err := parseApply(m); err != nil {
+			t.Errorf("2000 emoji in an answer: %v", err)
+		}
+		m.TreasuryWhy = str(stringOf("\U0001F600", 2001))
+		wantViolations(t, m, "treasury_why: Too big: expected string to have <=2000 characters")
+		m = base()
 		m.DiscordHandle = " " + string(rune(0xa0)) + string(rune(0xfeff)) + " "
 		wantViolations(t, m, "discord_handle: Too small: expected string to have >=1 characters")
 	})

@@ -388,7 +388,7 @@ func TestMentorshipExpressInterest(t *testing.T) {
 		}
 	})
 
-	t.Run("limits a note to 400 UTF-16 code units once trimmed, and counts nothing for a refused one", func(t *testing.T) {
+	t.Run("limits a note to 400 code points once trimmed, and counts nothing for a refused one", func(t *testing.T) {
 		r := newRig(t)
 		ada := r.member(t, "ada", "Ada")
 		for _, c := range []struct {
@@ -399,9 +399,9 @@ func TestMentorshipExpressInterest(t *testing.T) {
 			{"400 characters", strings.Repeat("x", 400), true},
 			{"400 characters between spaces", "   " + strings.Repeat("x", 400) + "\n", true},
 			{"401 characters", strings.Repeat("x", 401), false},
-			// 200 emoji are 200 code points and 400 UTF-16 units; 201 are 402.
-			{"200 emoji", strings.Repeat("😀", 200), true},
-			{"201 emoji", strings.Repeat("😀", 201), false},
+			// An emoji is one code point, as zod counts, and two UTF-16 units.
+			{"400 emoji", strings.Repeat("😀", 400), true},
+			{"401 emoji", strings.Repeat("😀", 401), false},
 		} {
 			before := r.count(t, `SELECT coalesce(sum(count), 0) FROM buzz_rate_limit`)
 			_, err := express(t, ada, mentee, proto.String(c.note))

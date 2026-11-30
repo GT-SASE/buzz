@@ -8,7 +8,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +23,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
 
-// noteMax is the longest note, in UTF-16 code units once trimmed: zod's count.
+// noteMax is the longest note, in code points once trimmed: zod's count.
 const noteMax = 400
 
 // Service reads and writes buzz_mentorship_enrollment (a member's signup for a
@@ -33,12 +32,15 @@ type Service struct {
 	pool  *pgxpool.Pool
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
+	// now is the clock the officer's calls read, which a test of the school year
+	// and semester moves.
+	now func() time.Time
 }
 
 // New serves from pool. A nil pool is for tests of the Mux, which refuse every
 // call before a handler runs.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool)}
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), now: time.Now}
 }
 
 // The refusals are built per call: a connect error allocates its headers on
@@ -105,23 +107,34 @@ func (s *Service) ExpressInterest(ctx context.Context, req *connect.Request[buzz
 		return nil, err
 	}
 	year, term := when(time.Now())
-	seated, err := s.q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
-	if err != nil {
-		return nil, err
-	}
-	if seated {
-		return nil, inGroupThisSemester()
-	}
-	row, err := s.q.SaveSignup(ctx, buzz.SaveSignupParams{
-		UserID: c.ID,
-		Year:   year,
-		Role:   strings.ToLower(strings.TrimPrefix(req.Msg.Role.String(), rolePrefix)),
-		Note:   note,
+	var out *buzzv1.MentorshipSignup
+	// The signup is locked before the seat is read, so a join cannot seat the
+	// member between the check and the write.
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		seated, err := q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
+		if err != nil {
+			return err
+		}
+		if seated {
+			return inGroupThisSemester()
+		}
+		row, err := q.SaveSignup(ctx, buzz.SaveSignupParams{
+			UserID: c.ID,
+			Year:   year,
+			Role:   strings.ToLower(strings.TrimPrefix(req.Msg.Role.String(), rolePrefix)),
+			Note:   note,
+		})
+		out = signup(row)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&buzzv1.MentorshipServiceExpressInterestResponse{Signup: signup(row)}), nil
+	return connect.NewResponse(&buzzv1.MentorshipServiceExpressInterestResponse{Signup: out}), nil
 }
 
 // Withdraw marks the caller's signup withdrawn. A member in a group leaves it
@@ -135,21 +148,26 @@ func (s *Service) Withdraw(ctx context.Context, _ *connect.Request[buzzv1.Mentor
 		return nil, err
 	}
 	year, term := when(time.Now())
-	signedUp, err := s.q.HasSignup(ctx, buzz.HasSignupParams{UserID: c.ID, Year: year})
-	if err != nil {
-		return nil, err
-	}
-	if !signedUp {
-		return nil, notFound("Signup")
-	}
-	seated, err := s.q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
-	if err != nil {
-		return nil, err
-	}
-	if seated {
-		return nil, inGroupThisSemester()
-	}
-	out, err := updated(s.q.WithdrawSignup(ctx, buzz.WithdrawSignupParams{UserID: c.ID, Year: year}))
+	var out *buzzv1.MentorshipSignup
+	// The signup is locked before the seat is read, so a join cannot seat the
+	// member between the check and the write.
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); errors.Is(err, pgx.ErrNoRows) {
+			return notFound("Signup")
+		} else if err != nil {
+			return err
+		}
+		seated, err := q.HasSeat(ctx, buzz.HasSeatParams{UserID: c.ID, Semester: term})
+		if err != nil {
+			return err
+		}
+		if seated {
+			return inGroupThisSemester()
+		}
+		out, err = updated(q.WithdrawSignup(ctx, buzz.WithdrawSignupParams{UserID: c.ID, Year: year}))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +347,12 @@ func (s *Service) LeaveGroup(ctx context.Context, _ *connect.Request[buzzv1.Ment
 	var out *buzzv1.MentorshipSignup
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		// The signup first, then the seat, the order of every call that takes both
+		// (see db/queries/buzz/mentorship_officer.sql). A seat with no signup is
+		// left all the same.
+		if _, err := q.LockSignupStatus(ctx, buzz.LockSignupStatusParams{UserID: c.ID, Year: year}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		removed, err := q.UnseatMember(ctx, buzz.UnseatMemberParams{UserID: c.ID, Semester: term})
 		if err != nil {
 			return err
@@ -345,9 +369,9 @@ func (s *Service) LeaveGroup(ctx context.Context, _ *connect.Request[buzzv1.Ment
 	return connect.NewResponse(&buzzv1.MentorshipServiceLeaveGroupResponse{Signup: out}), nil
 }
 
-// parseNote is the note as zod makes it: trimmed, then at most 400 UTF-16 code
-// units. protovalidate counts code points and cannot trim, so the schema does
-// not say it. An unset note stays NULL; one that trims to nothing is stored as
+// parseNote is the note as zod makes it: trimmed, then at most 400 code points.
+// protovalidate counts code points too but cannot trim, so the schema does not
+// say it. An unset note stays NULL; one that trims to nothing is stored as
 // "", as it is today. The problem is written as the violation protovalidate
 // would write (rpc.Invalid), so the facade makes the same ZodError of it.
 func parseNote(note *string) (pgtype.Text, error) {
@@ -355,11 +379,7 @@ func parseNote(note *string) (pgtype.Text, error) {
 		return pgtype.Text{}, nil
 	}
 	trimmed := jstext.Trim(*note)
-	n := 0
-	for _, r := range trimmed {
-		n += utf16.RuneLen(r)
-	}
-	if n > noteMax {
+	if jstext.ZodLen(trimmed) > noteMax {
 		return pgtype.Text{}, rpc.Invalid(rpc.Violation{Field: "note", Message: "Keep the note to 400 characters or fewer."})
 	}
 	return pgtype.Text{String: trimmed, Valid: true}, nil

@@ -279,9 +279,13 @@ func TestPageInputIsChecked(t *testing.T) {
 			&buzzv1.PageServiceCreateRequest{Slug: "ok", Title: long(201)},
 			"Keep the title to 200 characters or fewer.",
 		},
-		"a title of 101 emoji, which JavaScript counts as 202": {
-			&buzzv1.PageServiceCreateRequest{Slug: "ok", Title: strings.Repeat("😀", 101)},
+		"a title of 201 emoji, which zod counts as 201 code points": {
+			&buzzv1.PageServiceCreateRequest{Slug: "ok", Title: strings.Repeat("😀", 201)},
 			"Keep the title to 200 characters or fewer.",
+		},
+		"a description of 301 emoji": {
+			&buzzv1.PageServiceCreateRequest{Slug: "ok", Title: "t", Description: strings.Repeat("😀", 301)},
+			"Keep the description to 300 characters or fewer.",
 		},
 		"a description over 300": {
 			&buzzv1.PageServiceCreateRequest{Slug: "ok", Title: "t", Description: long(301)},
@@ -312,6 +316,29 @@ func TestPageInputIsChecked(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The title, description and body are zod limits, which count code points: an
+// emoji is one, though JavaScript's `.length` says two.
+func TestParseTextCountsCodePoints(t *testing.T) {
+	emoji := func(n int) string { return strings.Repeat("😀", n) }
+	for name, tc := range map[string]struct {
+		title, description, body string
+		ok                       bool
+	}{
+		"200 emoji in a title":       {emoji(200), "", "", true},
+		"201 emoji in a title":       {emoji(201), "", "", false},
+		"200 emoji between spaces":   {" " + emoji(200) + " ", "", "", true},
+		"300 emoji in a description": {"t", emoji(300), "", true},
+		"301 emoji in a description": {"t", emoji(301), "", false},
+		"100000 emoji in a body":     {"t", "", emoji(100_000), true},
+		"100001 emoji in a body":     {"t", "", emoji(100_001), false},
+	} {
+		_, err := parseText("ok", tc.title, tc.description, tc.body)
+		if tc.ok != (err == nil) {
+			t.Errorf("%s: got %v, want ok = %v", name, err, tc.ok)
+		}
+	}
 }
 
 func TestPageBuilder(t *testing.T) {

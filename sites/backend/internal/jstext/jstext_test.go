@@ -80,3 +80,21 @@ func TestPrefixOfAHugeString(t *testing.T) {
 		t.Errorf("%v allocations for one cut, want at most 1", allocs)
 	}
 }
+
+func TestUTF16LenCountsUTF16Units(t *testing.T) {
+	for s, want := range map[string]int{"": 0, "abc": 3, "é": 1, "履": 1, "🚀": 2, "a🚀b": 4} {
+		if got := UTF16Len(s); got != want {
+			t.Errorf("UTF16Len(%q) = %d, want %d", s, got, want)
+		}
+	}
+}
+
+// zod 4 counts a string's min, max and length in code points: an emoji is 1,
+// where `.length` says 2.
+func TestZodLenCountsCodePoints(t *testing.T) {
+	for s, want := range map[string]int{"": 0, "abc": 3, "é": 1, "履": 1, "🚀": 1, "a🚀b": 3, "🚀🚀": 2} {
+		if got := ZodLen(s); got != want {
+			t.Errorf("ZodLen(%q) = %d, want %d", s, got, want)
+		}
+	}
+}
