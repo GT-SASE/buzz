@@ -1,0 +1,84 @@
+{
+  "messages": [
+    {
+      "name": "nominating",
+      "title": "Board 2026",
+      "phase": "nominating",
+      "subject": "Nominations are open: Board 2026",
+      "text": "Nominations are open for Board 2026. Put your name forward for a position in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Nominations are open: Board 2026\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "voting",
+      "title": "Board 2026",
+      "phase": "voting",
+      "subject": "Voting is open: Board 2026",
+      "text": "Voting is open for Board 2026. Members who have checked in to an event this school year can vote in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Voting is open: Board 2026\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "published",
+      "title": "Board 2026",
+      "phase": "published",
+      "subject": "Results are in: Board 2026",
+      "text": "The results of Board 2026 are published.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Results are in: Board 2026\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "closing the polls is not announced",
+      "title": "Board 2026",
+      "phase": "closed",
+      "subject": null,
+      "text": null,
+      "post": null
+    },
+    {
+      "name": "a title that is not ASCII",
+      "title": "Board 🎉 café 技術",
+      "phase": "voting",
+      "subject": "Voting is open: Board 🎉 café 技術",
+      "text": "Voting is open for Board 🎉 café 技術. Members who have checked in to an event this school year can vote in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Voting is open: Board 🎉 café 技術\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "a title with markup, quotes and a template",
+      "title": "Board <2026> & \"friends\" ${year} `x` \\n",
+      "phase": "nominating",
+      "subject": "Nominations are open: Board <2026> & \"friends\" ${year} `x` \\n",
+      "text": "Nominations are open for Board <2026> & \"friends\" ${year} `x` \\n. Put your name forward for a position in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Nominations are open: Board <2026> & \"friends\" ${year} `x` \\n\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "a title that tries to ping everyone",
+      "title": "@everyone free boba",
+      "phase": "published",
+      "subject": "Results are in: @everyone free boba",
+      "text": "The results of @everyone free boba are published.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Results are in: @everyone free boba\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "a title of 120 characters",
+      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "phase": "voting",
+      "subject": "Voting is open: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "Voting is open for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa. Members who have checked in to an event this school year can vote in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Voting is open: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "a title with line breaks inside",
+      "title": "Board\r\n\nBcc: all@example.com\rEnd",
+      "phase": "voting",
+      "subject": "Voting is open: Board\r\n\nBcc: all@example.com\rEnd",
+      "text": "Voting is open for Board\r\n\nBcc: all@example.com\rEnd. Members who have checked in to an event this school year can vote in the portal.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Voting is open: Board\r\n\nBcc: all@example.com\rEnd\nhttps://buzzsase.vercel.app/portal/elections"
+    },
+    {
+      "name": "a title with line breaks, published",
+      "title": "Board\nResults",
+      "phase": "published",
+      "subject": "Results are in: Board\nResults",
+      "text": "The results of Board\nResults are published.\n\nhttps://buzzsase.vercel.app/portal/elections",
+      "post": "Results are in: Board\nResults\nhttps://buzzsase.vercel.app/portal/elections"
+    }
+  ]
+}

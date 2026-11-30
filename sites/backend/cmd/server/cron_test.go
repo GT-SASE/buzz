@@ -1,14 +1,19 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/election/electiontest"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -89,5 +94,60 @@ func TestElectionsCronWithoutADatabaseFailsAfterTheSecret(t *testing.T) {
 		if rec.Code != want || strings.Contains(rec.Body.String(), "DATABASE_URL") {
 			t.Errorf("with %q: %d %q, want %d and no cause in the reply", authorization, rec.Code, rec.Body.String(), want)
 		}
+	}
+}
+
+// sink is the mail transport of a notifier in a test: nothing here can reach a
+// mail server.
+type sink struct {
+	mu   sync.Mutex
+	sent []mail.Message
+}
+
+func (s *sink) Send(_ context.Context, m mail.Message) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sent = append(s.sent, m)
+	return nil
+}
+
+func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
+	pool, _ := testdb.New(t)
+	for _, id := range []string{"runner", "voter"} {
+		rpctest.User(t, pool, id, "MEMBER")
+		electiontest.CheckIn(t, pool, id, 1)
+	}
+	past := time.Now().Add(-time.Minute)
+	electiontest.Elect(t, pool, electiontest.Spec{Title: "Due", OpensAt: &past, Candidates: []string{"runner"}})
+	out := &sink{}
+	n := &notify.Notifier{Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: out}}
+	secret := strings.Repeat("c", 40)
+	mux := http.NewServeMux()
+	mountCron(mux, cronFlow(pool, n), secret)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
+	req.Header.Set("Authorization", "Bearer "+secret)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"flipped":1,"skipped":0}` {
+		t.Fatalf("the cron answered %d %q", rec.Code, rec.Body.String())
+	}
+	var to []string
+	for _, m := range out.sent {
+		to = append(to, m.To)
+		if m.Subject != "Voting is open: Due" {
+			t.Errorf("subject = %q, want the announcement of voting", m.Subject)
+		}
+	}
+	slices.Sort(to)
+	if !slices.Equal(to, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
+		t.Errorf("mailed %v, want the members on the frozen list", to)
+	}
+}
+
+func TestCronFlowWithNoDatabaseIsNone(t *testing.T) {
+	if cronFlow(nil, &notify.Notifier{}) != nil {
+		t.Error("a cron flow with no pool")
 	}
 }

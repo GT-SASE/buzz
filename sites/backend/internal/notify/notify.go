@@ -1,8 +1,8 @@
 // Package notify is every message the chapter sends on its own: an email to an
 // applicant, a calendar invite to the members who RSVPed, a post to the Discord
 // channel. It ports the committee decision, the event change, the waitlist
-// promotion and the channel post of packages/api/src/notify.ts, and
-// calendar-invite.ts. The election messages port with their router.
+// promotion, the election announcement and the channel post of
+// packages/api/src/notify.ts, and calendar-invite.ts.
 //
 // Rules every caller relies on, as in the TypeScript:
 //   - Nothing here fails. A failed send is logged and counted in the Notice the

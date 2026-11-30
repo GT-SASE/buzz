@@ -1,0 +1,248 @@
+// ports: tests/integration/notifications.integration.test.ts (describe "election announcements")
+package election
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
+	"github.com/GT-SASE/buzz/sites/backend/internal/election/electiontest"
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
+)
+
+// outbox is the mail transport and the Discord client of a notifier in these
+// tests: nothing here can reach a mail server or Discord. It records each email
+// with the election's phase as the database had it at the moment of the send.
+type outbox struct {
+	pool  *pgxpool.Pool
+	mu    sync.Mutex
+	mails []sentMail
+	posts []string
+}
+
+type sentMail struct{ To, Subject, Phase string }
+
+func (o *outbox) Send(ctx context.Context, m mail.Message) error {
+	var phase string
+	_ = o.pool.QueryRow(ctx, `SELECT phase FROM buzz_election ORDER BY "createdAt" DESC LIMIT 1`).Scan(&phase)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.mails = append(o.mails, sentMail{m.To, m.Subject, phase})
+	return nil
+}
+
+func (o *outbox) RoundTrip(r *http.Request) (*http.Response, error) {
+	b, _ := io.ReadAll(r.Body)
+	var body struct{ Content string }
+	_ = json.Unmarshal(b, &body)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.posts = append(o.posts, body.Content)
+	return &http.Response{StatusCode: http.StatusNoContent, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+}
+
+func (o *outbox) to() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var out []string
+	for _, m := range o.mails {
+		out = append(out, m.To)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (o *outbox) reset() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.mails, o.posts = nil, nil
+}
+
+// announcing is the service on a fresh database, with the flow announcing through
+// a real notifier, as the server does. mailOn and hookOn say what is configured.
+func announcing(t *testing.T, mailOn, hookOn bool) (rig, *outbox) {
+	t.Helper()
+	pool, _ := testdb.New(t)
+	out := &outbox{pool: pool}
+	n := &notify.Notifier{HTTP: &http.Client{Transport: out}}
+	if mailOn {
+		n.Mail = &mail.Mailer{User: "chapter" + "@example.com", Transport: out}
+	}
+	if hookOn {
+		n.Webhook = strings.Join([]string{"https://discord.com", "api", "webhooks", "1", "x"}, "/")
+	}
+	r := rig{pool: pool, sent: electiontest.NewAnnouncer(pool), later: &electiontest.Later{}}
+	r.flow = flow.New(pool, flow.NewAnnouncer(n, pool))
+	r.srv = rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
+		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow, nil), opts...)
+	})
+	return r, out
+}
+
+// chapter seeds the members of the integration test: a voter and a runner with a
+// counted check-in, a member who switched election emails off, one whose only
+// check-in is at an archived event, and one with none.
+func chapter(t *testing.T, r rig) {
+	t.Helper()
+	for _, id := range []string{"voter", "runner", "quiet"} {
+		rpctest.User(t, r.pool, id, "MEMBER")
+		electiontest.CheckIn(t, r.pool, id, 1)
+	}
+	r.exec(t, `INSERT INTO buzz_notification_preference ("userId", "electionEmails") VALUES ('quiet', false)`)
+	rpctest.User(t, r.pool, "lapsed", "MEMBER")
+	electiontest.CheckIn(t, r.pool, "lapsed", 1)
+	r.exec(t, `UPDATE buzz_event SET "archivedAt" = now() WHERE title LIKE 'GBM lapsed %'`)
+	rpctest.User(t, r.pool, "outsider", "MEMBER")
+}
+
+func TestCreateTellsMembersWithACountedCheckInThatNominationsOpened(t *testing.T) {
+	// ports: notifications.integration "election announcements tell members with a counted check-in this year that nominations opened"
+	r, out := announcing(t, true, false)
+	chapter(t, r)
+	boss := r.officer(t, "boss")
+
+	created := do(t, boss.Create, &buzzv1.ElectionServiceCreateRequest{Title: "Board", Positions: []string{"President"}})
+
+	// The runner and the voter are eligible; the opted-out (counted in skipped), the
+	// lapsed (an archived event only) and the outsider (no check-in) hear nothing.
+	if n := created.Notice; n.Sent != 2 || n.Skipped != 1 || n.Failed != 0 || n.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF {
+		t.Errorf("notice = %v, want 2 sent, 1 skipped, none failed, no channel", n)
+	}
+	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
+		t.Errorf("mailed %v, want the runner and the voter", got)
+	}
+	for _, m := range out.mails {
+		if m.Subject != "Nominations are open: Board" || m.Phase != "nominating" {
+			t.Errorf("mail %+v, want the subject of the announcement, sent once the election was stored", m)
+		}
+	}
+}
+
+func TestSetPhaseAnnouncesVotingAndResultsNotTheClose(t *testing.T) {
+	// ports: notifications.integration "election announcements announce voting and results, not the polls closing or a reopening"
+	r, out := announcing(t, true, false)
+	chapter(t, r)
+	boss := r.officer(t, "boss")
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Board", Candidates: []string{"runner"}})
+	move := func(to buzzv1.ElectionPhase) *buzzv1.Notice {
+		t.Helper()
+		out.reset()
+		return do(t, boss.SetPhase, &buzzv1.ElectionServiceSetPhaseRequest{ElectionId: e.ID, Phase: to}).Notice
+	}
+
+	opened := move(buzzv1.ElectionPhase_ELECTION_PHASE_VOTING)
+	if opened.Sent != 2 || opened.Skipped != 1 {
+		t.Errorf("opening told %v, want 2 sent and the opt-out skipped", opened)
+	}
+	// Each email left only after the phase had committed, to the members on the
+	// frozen list.
+	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
+		t.Errorf("opening mailed %v", got)
+	}
+	for _, m := range out.mails {
+		if m.Subject != "Voting is open: Board" || m.Phase != "voting" {
+			t.Errorf("opening mail %+v", m)
+		}
+	}
+
+	closed := move(buzzv1.ElectionPhase_ELECTION_PHASE_CLOSED)
+	if closed.Sent != 0 || closed.Failed != 0 || closed.Skipped != 0 || closed.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF || len(out.mails) != 0 {
+		t.Errorf("closing told %v and mailed %d, want nobody", closed, len(out.mails))
+	}
+
+	published := move(buzzv1.ElectionPhase_ELECTION_PHASE_PUBLISHED)
+	if published.Sent != 2 {
+		t.Errorf("publishing told %v, want 2 sent", published)
+	}
+	for _, m := range out.mails {
+		if m.Subject != "Results are in: Board" || m.Phase != "published" {
+			t.Errorf("results mail %+v", m)
+		}
+	}
+}
+
+func TestReopeningNominationsIsACorrectionAndIsNotAnnounced(t *testing.T) {
+	// ports: notifications.integration "election announcements do not announce reopening nominations, which is a correction"
+	r, out := announcing(t, true, true)
+	chapter(t, r)
+	boss := r.officer(t, "boss")
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{"runner"}})
+	do(t, boss.SetPhase, &buzzv1.ElectionServiceSetPhaseRequest{ElectionId: e.ID, Phase: buzzv1.ElectionPhase_ELECTION_PHASE_VOTING})
+	out.reset()
+
+	back := do(t, boss.SetPhase, &buzzv1.ElectionServiceSetPhaseRequest{ElectionId: e.ID, Phase: buzzv1.ElectionPhase_ELECTION_PHASE_NOMINATING})
+
+	if back.Notice.Sent != 0 || back.Notice.Failed != 0 || back.Notice.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF || len(out.mails) != 0 || len(out.posts) != 0 {
+		t.Errorf("reopening told %v, mailed %d, posted %d, want nobody", back.Notice, len(out.mails), len(out.posts))
+	}
+}
+
+func TestAPhaseChangeIsKeptWhenMailIsNotConfiguredAndTheOfficerIsTold(t *testing.T) {
+	// ports: notifications.integration "election announcements keep the phase change when email is not configured, and report it"
+	r, out := announcing(t, false, false)
+	chapter(t, r)
+	boss := r.officer(t, "boss")
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{"runner"}})
+
+	res := do(t, boss.SetPhase, &buzzv1.ElectionServiceSetPhaseRequest{ElectionId: e.ID, Phase: buzzv1.ElectionPhase_ELECTION_PHASE_VOTING})
+
+	if res.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_VOTING || res.Notice.Failed < 1 || res.Notice.Sent != 0 || len(out.mails) != 0 {
+		t.Errorf("answered %v, want voting with the emails counted as failed", res)
+	}
+	if got := r.phase(t, e.ID); got != "voting" {
+		t.Errorf("stored phase = %q, want voting", got)
+	}
+}
+
+func TestAnnouncementsPostToTheChannelWhenAWebhookIsConfigured(t *testing.T) {
+	// ports: notifications.integration "election announcements post to the channel when a webhook is configured"
+	r, out := announcing(t, true, true)
+	chapter(t, r)
+	boss := r.officer(t, "boss")
+
+	created := do(t, boss.Create, &buzzv1.ElectionServiceCreateRequest{Title: "Board", Positions: []string{"President"}})
+
+	if created.Notice.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_POSTED {
+		t.Errorf("notice = %v, want the channel posted", created.Notice)
+	}
+	if len(out.posts) != 1 || out.posts[0] != "Nominations are open: Board\nhttps://buzzsase.vercel.app/portal/elections" {
+		t.Errorf("posts = %q", out.posts)
+	}
+}
+
+func TestAFlipARequestStartsIsAnnouncedBeforeItAnswersWithoutADefer(t *testing.T) {
+	// There is no Defer yet, so the announcement of a flip a member's own request
+	// triggers goes out in that request, within the flow's deadline.
+	r, out := announcing(t, true, false)
+	chapter(t, r)
+	member := r.client("voter")
+	past := time.Now().Add(-time.Minute)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Lazy", Candidates: []string{"runner"}, OpensAt: &past})
+
+	if view := electionIn(t, currentOf(t, member), e.ID); view.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_VOTING {
+		t.Fatalf("phase = %v, want the request to have opened voting", view.Phase)
+	}
+	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
+		t.Errorf("mailed %v, want the members on the frozen list", got)
+	}
+	// Once only: the next request finds nothing left to do.
+	currentOf(t, member)
+	if len(out.mails) != 2 {
+		t.Errorf("%d emails after a second request, want still 2", len(out.mails))
+	}
+}
