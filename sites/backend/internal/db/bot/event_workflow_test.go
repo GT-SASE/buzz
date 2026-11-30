@@ -93,16 +93,6 @@ func (w *stepWorld) close(eventID string) {
 	noError(w.t, err)
 }
 
-// datedEvent is an event on a date of its own, with a step of every kind.
-func datedEvent(t testing.TB, b *testdb.Bot, g guild, date string) string {
-	t.Helper()
-	id := query(t, b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by)
-		VALUES ($1, $2, 'Workflow', $3, $4) RETURNING id::text AS id`, g.GuildID, g.ChannelID, date, fakeID())[0]["id"].(string)
-	exec(t, b, `INSERT INTO discord_bot.event_steps (event_id, guild_id, kind)
-		SELECT $1::uuid, $2::discord_bot.discord_id, kind FROM unnest(enum_range(NULL::discord_bot.event_step_kind)) AS kind`, id, g.GuildID)
-	return id
-}
-
 func wantCategory(t testing.TB, err error, category Category) {
 	t.Helper()
 	var got *Error
@@ -500,91 +490,6 @@ func TestEventStepWrites(t *testing.T) {
 			WHERE source_table = 'event_steps' AND row_id = $1`, eventID+":budget_sheet")
 		if len(history) != 1 || history[0]["status"] != "open" || history[0]["completed_by"] != nil {
 			t.Fatalf("history %v", history)
-		}
-	})
-}
-
-// ports: test/db/access-layer.test.ts describe("the event workflow"): lists a member's open steps and upcoming pickups for /mytasks
-func TestListOpenStepsForUser(t *testing.T) {
-	t.Parallel()
-	w := newStepWorld(t)
-	user := fakeID()
-	upcoming := insertEvent(t, w.b, w.g)
-	past := datedEvent(t, w.b, w.g, "2030-01-05")
-	closed := insertEvent(t, w.b, w.g)
-	w.mustAssign(upcoming, budgetSheet, user)
-	w.mustAssign(upcoming, engagePost, user)
-	if done, err := w.complete(upcoming, engagePost, user); err != nil || !done {
-		t.Fatalf("complete %v, %v", done, err)
-	}
-	w.mustComplete(upcoming, budgetApproved)
-	w.mustAssign(upcoming, foodPickup, user)
-	w.mustComplete(past, budgetApproved)
-	w.mustAssign(past, foodPickup, user)
-	w.mustAssign(past, budgetSheet, user)
-	w.mustAssign(closed, budgetSheet, user)
-	w.close(closed)
-
-	list, err := w.s.ListOpenStepsForUser(w.ctx, w.g.GuildID, user, "2030-01-10")
-	noError(t, err)
-	got := make([][3]string, len(list.Rows))
-	for i, row := range list.Rows {
-		got[i] = [3]string{row.EventID, string(row.Kind), string(row.StepStatus)}
-	}
-	want := [][3]string{{upcoming, "budget_sheet", "open"}, {upcoming, "food_pickup", "open"}, {past, "budget_sheet", "open"}}
-	if !slices.Equal(got, want) {
-		t.Fatalf("steps %v, want %v", got, want)
-	}
-	if list.Rows[2].EventName != "Workflow" || list.Rows[2].EventDate != "2030-01-05" || list.Rows[2].AssignmentID == "" {
-		t.Fatalf("past step %+v", list.Rows[2])
-	}
-
-	t.Run("leaves out Slides marked not needed", func(t *testing.T) {
-		eventID, member := insertEvent(t, w.b, w.g), fakeID()
-		w.mustAssign(eventID, slides, member)
-		_, err := w.s.SetSlidesNotNeeded(w.ctx, w.g.GuildID, eventID, true, fakeID())
-		noError(t, err)
-		list, err := w.s.ListOpenStepsForUser(w.ctx, w.g.GuildID, member, "2030-01-10")
-		noError(t, err)
-		if len(list.Rows) != 0 {
-			t.Fatalf("steps %+v", list.Rows)
-		}
-	})
-
-	t.Run("shows the pickup time, and refuses a date it cannot read", func(t *testing.T) {
-		eventID, member := insertEvent(t, w.b, w.g), fakeID()
-		w.mustAssign(eventID, foodPickup, member)
-		_, err := w.s.SetEventPickupTime(w.ctx, w.g.GuildID, eventID, "17:30", member)
-		noError(t, err)
-		list, err := w.s.ListOpenStepsForUser(w.ctx, w.g.GuildID, member, "2030-01-10")
-		noError(t, err)
-		if len(list.Rows) != 1 || list.Rows[0].PickupTime == nil || *list.Rows[0].PickupTime != "17:30" || list.Rows[0].StepStatus != DiscordBotTaskStatusDone {
-			t.Fatalf("steps %+v", list.Rows)
-		}
-		_, err = w.s.ListOpenStepsForUser(w.ctx, w.g.GuildID, member, "soon")
-		wantError(t, err, InvalidInput, "")
-	})
-
-	t.Run("keeps the events from today on when it is capped", func(t *testing.T) {
-		member := fakeID()
-		exec(t, w.b, `INSERT INTO discord_bot.events (guild_id, channel_id, name, event_date, created_by)
-			SELECT $1::text, $2::text, 'Old ' || n, date '2029-01-01' + n, $3::text FROM generate_series(1, 101) AS n`,
-			w.g.GuildID, w.g.ChannelID, fakeID())
-		exec(t, w.b, `INSERT INTO discord_bot.event_steps (event_id, guild_id, kind)
-			SELECT e.id, e.guild_id, 'budget_sheet' FROM discord_bot.events e WHERE e.guild_id = $1 AND e.name LIKE 'Old %'`, w.g.GuildID)
-		exec(t, w.b, `INSERT INTO discord_bot.event_step_assignees (event_id, guild_id, kind, user_id, assigned_by)
-			SELECT e.id, e.guild_id, 'budget_sheet', $2::text, $3::text FROM discord_bot.events e WHERE e.guild_id = $1 AND e.name LIKE 'Old %'`,
-			w.g.GuildID, member, fakeID())
-		coming := insertEvent(t, w.b, w.g)
-		w.mustAssign(coming, budgetSheet, member)
-		list, err := w.s.ListOpenStepsForUser(w.ctx, w.g.GuildID, member, "2030-01-10")
-		noError(t, err)
-		if len(list.Rows) != 100 || !list.Truncated || list.Rows[0].EventID != coming {
-			t.Fatalf("%d rows, truncated %v, first %+v", len(list.Rows), list.Truncated, list.Rows[0])
-		}
-		// The past ones follow the most recent first.
-		if list.Rows[1].EventDate != "2029-04-12" || list.Rows[2].EventDate != "2029-04-11" {
-			t.Fatalf("past steps %s, %s", list.Rows[1].EventDate, list.Rows[2].EventDate)
 		}
 	})
 }

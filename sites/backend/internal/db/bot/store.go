@@ -24,7 +24,7 @@
 // family takes number 5 before 4, on purpose: a write on an event's step locks the
 // step FOR UPDATE, then its event (FOR SHARE, or FOR UPDATE for the pickup time), so two
 // writes on one step queue on it. Nothing locks an event's existing steps while it holds
-// the event, so the two orders never meet (event_steps.go).
+// the event, so the two orders never meet (event_workflow.go).
 package bot
 
 import (

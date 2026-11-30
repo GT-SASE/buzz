@@ -23,8 +23,6 @@ const (
 	MaxAssigneesPerStep = 10
 	// MaxFoodPickupAssignees is enforced by AssignEventStep, for Food pickup alone.
 	MaxFoodPickupAssignees = 15
-	// maxUserSteps is how many steps /mytasks reads.
-	maxUserSteps = 100
 )
 
 var pickupTimePattern = regexp.MustCompile(`^(?:[01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -418,42 +416,4 @@ func (s *Store) GetEventWorkflow(ctx context.Context, guildID, eventID string) (
 			Steps: steps, Assignees: assignees,
 		}, nil
 	})
-}
-
-// UserStep is one of a member's live assignments, for /mytasks.
-type UserStep struct {
-	AssignmentID, EventID, EventName string
-	// EventDate is YYYY-MM-DD.
-	EventDate  string
-	Kind       DiscordBotEventStepKind
-	StepStatus DiscordBotTaskStatus
-	// PickupTime is HH:MM, or nil if not set.
-	PickupTime *string
-}
-
-// ListOpenStepsForUser is a member's open Budget Sheet, Engage post and Slides steps,
-// Slides only while it is needed, and their Food pickups from today on, on live active
-// events in one guild. Events from today on come first, soonest first, then the open steps
-// of events already past, most recent first. Done steps and past pickups are left out by
-// the query, and the cap keeps the events from today on before any that are past, so a
-// member with many old assignments still sees what is coming up.
-func (s *Store) ListOpenStepsForUser(ctx context.Context, guildID, userID, today string) (Capped[UserStep], error) {
-	date, ok := dbDate(today)
-	if !ok {
-		return Capped[UserStep]{}, fail(InvalidInput, "")
-	}
-	rows, err := read(ctx, s, func(ctx context.Context, q *Queries) ([]UserStep, error) {
-		found, err := q.ListOpenStepsForUser(ctx, ListOpenStepsForUserParams{
-			GuildID: guildID, UserID: userID, Today: date, RowLimit: maxUserSteps + 1,
-		})
-		steps := make([]UserStep, len(found))
-		for i, r := range found {
-			steps[i] = UserStep{
-				AssignmentID: r.AssignmentID, EventID: r.EventID, EventName: r.EventName, EventDate: r.EventDate,
-				Kind: r.Kind, StepStatus: r.StepStatus, PickupTime: hoursAndMinutes(r.PickupTime),
-			}
-		}
-		return steps, err
-	})
-	return capped(rows, maxUserSteps), err
 }

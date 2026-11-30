@@ -57,25 +57,3 @@ ORDER BY event_id ASC, kind ASC;
 SELECT * FROM discord_bot.event_step_assignees
 WHERE guild_id = @guild_id AND event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND removed_at IS NULL
 ORDER BY created_at ASC, id ASC;
-
--- name: ListOpenStepsForUser :many
--- A member's open Budget Sheet, Engage post and Slides steps, Slides only while it is
--- needed, and their Food pickups from today on, on live active events in one guild.
--- Events from today on come first, soonest first, then the open steps of events already
--- past, most recent first, so the cap keeps what is coming up before the old.
-SELECT a.id AS assignment_id, a.kind, e.id AS event_id, e.name AS event_name,
-       e.event_date::text AS event_date, e.pickup_time, s.status AS step_status
-FROM discord_bot.event_step_assignees a
-JOIN discord_bot.events e ON e.id = a.event_id AND e.guild_id = a.guild_id
-JOIN discord_bot.event_steps s ON s.event_id = e.id AND s.guild_id = e.guild_id AND s.kind = a.kind
-WHERE a.guild_id = @guild_id
-  AND a.user_id = @user_id
-  AND a.removed_at IS NULL
-  AND e.status = 'active'
-  AND e.deleted_at IS NULL
-  AND (
-    (a.kind = 'food_pickup' AND e.event_date >= sqlc.arg(today)::date)
-    OR (a.kind <> 'food_pickup' AND s.status = 'open' AND s.not_needed_at IS NULL)
-  )
-ORDER BY (e.event_date < sqlc.arg(today)::date), abs(e.event_date - sqlc.arg(today)::date), a.kind, e.id, a.id
-LIMIT @row_limit;
