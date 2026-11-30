@@ -220,7 +220,7 @@ func (s *Store) EditTask(ctx context.Context, in TaskEdit) (Task, error) {
 			}
 		}
 		return changedTask(updateRecorded[taskJSON](ctx, tx, tableTasks, []assign{
-			set("description", in.Description), set("due_date", due.Time), set("assignee_id", in.AssigneeID),
+			set("description", in.Description), set("due_date", due), set("assignee_id", in.AssigneeID),
 		}, "id = $1", in.TaskID))
 	})
 }

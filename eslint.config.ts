@@ -140,6 +140,8 @@ export default tseslint.config(
       // Replays text through the bot's TypeScript to write the Go port's golden file.
       // It sits in no tsconfig, and goes with the TypeScript bot.
       "sites/backend/internal/bot/discord/safetext/testdata/gen-golden.ts",
+      // The same, for the commands that `buzzctl discord register` sends.
+      "sites/backend/cmd/buzzctl/testdata/gen-golden.ts",
     ],
   },
   ...exceptBot(webAndTooling),

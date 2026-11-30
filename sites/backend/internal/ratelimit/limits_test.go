@@ -24,6 +24,7 @@ func TestLimitsAreTheTypeScripts(t *testing.T) {
 	}
 	for name, got := range map[string]Options{
 		"CHECK_IN_LIMIT":           CheckIn,
+		"RSVP_LIMIT":               RSVP,
 		"MANUAL_CHECK_IN_LIMIT":    ManualCheckIn,
 		"REGENERATE_CODE_LIMIT":    RegenerateCode,
 		"EXPORT_ATTENDANCE_LIMIT":  ExportAttendance,

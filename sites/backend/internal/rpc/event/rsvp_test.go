@@ -1,0 +1,771 @@
+// ports: tests/integration/rsvp.integration.test.ts (the RSVP, the calendar
+// emails, the refusals), the "capacity and the waitlist" and "a preview running
+// ahead of migration 0018" cases of tests/integration/events-v2b.integration.test.ts,
+// and "stays in step with event.rsvp and event.cancelRsvp" of
+// rsvp-status.integration.test.ts.
+package event
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
+)
+
+func rsvp(c buzzv1connect.EventServiceClient, eventID string) (*buzzv1.EventServiceRsvpResponse, error) {
+	res, err := c.Rsvp(context.Background(), req(&buzzv1.EventServiceRsvpRequest{EventId: eventID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func cancelRsvp(c buzzv1connect.EventServiceClient, eventID string) (*buzzv1.EventServiceCancelRsvpResponse, error) {
+	res, err := c.CancelRsvp(context.Background(), req(&buzzv1.EventServiceCancelRsvpRequest{EventId: eventID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func mustRsvp(t *testing.T, c buzzv1connect.EventServiceClient, eventID string) *buzzv1.EventServiceRsvpResponse {
+	t.Helper()
+	res, err := rsvp(c, eventID)
+	if err != nil {
+		t.Fatalf("rsvp to %s: %v", eventID, err)
+	}
+	return res
+}
+
+func mustCancel(t *testing.T, c buzzv1connect.EventServiceClient, eventID string) *buzzv1.EventServiceCancelRsvpResponse {
+	t.Helper()
+	res, err := cancelRsvp(c, eventID)
+	if err != nil {
+		t.Fatalf("cancel %s: %v", eventID, err)
+	}
+	return res
+}
+
+// ticking is a clock that moves on 10 ms each time it is read, so members who
+// take a place in a line one after the other are in it in that order. Under one
+// frozen instant they would all join at once.
+func (f *fixture) ticking() {
+	var n atomic.Int64
+	f.svc.clock = func() time.Time { return clock.Add(time.Duration(n.Add(1)) * 10 * time.Millisecond) }
+}
+
+func (m *fakeMail) reset() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sent, m.seen = nil, nil
+}
+
+// holds says whether the member has a seat at the event right now, as the
+// database stands.
+func (f *fixture) holds(eventID, userID string) bool {
+	var n int
+	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
+}
+
+func icsLine(content, prefix string) string {
+	for line := range strings.SplitSeq(content, "\r\n") {
+		if strings.HasPrefix(line, prefix) {
+			return line
+		}
+	}
+	return ""
+}
+
+func upcomingBy(t *testing.T, c buzzv1connect.EventServiceClient, id string) *buzzv1.EventUpcoming {
+	t.Helper()
+	for _, e := range upcoming(t, c) {
+		if e.Id == id {
+			return e
+		}
+	}
+	t.Fatalf("%s is not in the upcoming list", id)
+	return nil
+}
+
+// --------------------------------------------------------------------- rsvp
+
+func TestRsvpRecordsOnceShowsItToTheMemberAndTheOfficerAndCancelsIt(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "future", startsAt: clock.Add(48 * hour)})
+	ada := f.as("ada")
+
+	first := mustRsvp(t, ada, "future")
+	if first.EventId != "future" || !first.Rsvped || first.Waitlisted || first.WaitlistPosition != nil {
+		t.Errorf("answer = %v", first)
+	}
+	mustRsvp(t, ada, "future") // a repeat changes nothing
+
+	if got := f.going("future"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v", got)
+	}
+	if e := upcomingBy(t, ada, "future"); e.RsvpedAt == nil {
+		t.Error("upcoming does not show the RSVP")
+	}
+	var seen bool
+	for _, e := range home(t, ada).Upcoming {
+		seen = seen || (e.Id == "future" && e.RsvpedAt != nil)
+	}
+	if !seen {
+		t.Error("home does not show the RSVP")
+	}
+	if got := getByID(t, f.as("officer"), "future").Rsvps; len(got) != 1 || got[0].UserId != "ada" {
+		t.Errorf("the officer sees %v", got)
+	}
+
+	if res := mustCancel(t, ada, "future"); res.EventId != "future" || res.Rsvped {
+		t.Errorf("cancel answered %v", res)
+	}
+	if e := upcomingBy(t, ada, "future"); e.RsvpedAt != nil {
+		t.Error("upcoming still shows the RSVP after the cancel")
+	}
+}
+
+// ports: rsvp-status "stays in step with event.rsvp and event.cancelRsvp"
+func TestMyRsvpsStaysInStepWithRsvpAndCancelRsvp(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "notGoing", startsAt: clock.Add(day)})
+	ada := f.as("ada")
+	mustRsvp(t, ada, "notGoing")
+	if got := myRsvps(t, ada, "notGoing"); !slices.Equal(got, []string{"notGoing"}) {
+		t.Errorf("after rsvp: %v", got)
+	}
+	mustCancel(t, ada, "notGoing")
+	if got := myRsvps(t, ada, "notGoing"); len(got) != 0 {
+		t.Errorf("after cancel: %v", got)
+	}
+}
+
+func TestRsvpSendsOneInviteAndCancelOneCancellationForTheSameEntry(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "future", title: "GBM 6", startsAt: clock.Add(48 * hour), location: "Klaus 1456", description: "Come, eat"})
+	ada := f.as("ada")
+
+	if res := mustRsvp(t, ada, "future"); !res.Invited || !res.Rsvped {
+		t.Errorf("rsvp answered %v", res)
+	}
+	if res := mustRsvp(t, ada, "future"); res.Invited {
+		t.Error("a repeat RSVP sent a second invite")
+	}
+	if res := mustCancel(t, ada, "future"); !res.Uninvited {
+		t.Errorf("cancel answered %v", res)
+	}
+	if res := mustCancel(t, ada, "future"); res.Uninvited {
+		t.Error("a second cancel sent a second cancellation")
+	}
+
+	sent := f.mail.messages()
+	if len(sent) != 2 {
+		t.Fatalf("sent %d messages, want a REQUEST and a CANCEL: %+v", len(sent), sent)
+	}
+	invite, cancel := sent[0], sent[1]
+	if invite.To != "ada@gatech.edu" || cancel.To != "ada@gatech.edu" {
+		t.Errorf("sent to %s and %s", invite.To, cancel.To)
+	}
+	if invite.Invite.Method != "REQUEST" || invite.Subject != "You're going: GBM 6" || invite.Text != "See you at GBM 6. It's on your calendar." {
+		t.Errorf("the invite: %s %q %q", invite.Invite.Method, invite.Subject, invite.Text)
+	}
+	if cancel.Invite.Method != "CANCEL" || cancel.Subject != "Cancelled: GBM 6" || cancel.Text != "Your RSVP for GBM 6 is cancelled." {
+		t.Errorf("the cancellation: %s %q %q", cancel.Invite.Method, cancel.Subject, cancel.Text)
+	}
+	if uid := icsLine(invite.Invite.Content, "UID:"); uid == "" || uid != icsLine(cancel.Invite.Content, "UID:") {
+		t.Errorf("the entries differ: %q and %q", uid, icsLine(cancel.Invite.Content, "UID:"))
+	}
+	for _, line := range []string{"SUMMARY:GBM 6", "LOCATION:Klaus 1456", `DESCRIPTION:Come\, eat`, "STATUS:CONFIRMED"} {
+		if !strings.Contains(invite.Invite.Content, line) {
+			t.Errorf("the invite lacks %q:\n%s", line, invite.Invite.Content)
+		}
+	}
+	if !strings.Contains(cancel.Invite.Content, "STATUS:CANCELLED") {
+		t.Errorf("the cancellation is not cancelled:\n%s", cancel.Invite.Content)
+	}
+}
+
+func TestRsvpStillSavesTheSeatWhenNoMailAccountIsSet(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "future", startsAt: clock.Add(48 * hour)})
+	f.svc.notify.Mail = nil
+	ada := f.as("ada")
+
+	if res := mustRsvp(t, ada, "future"); !res.Rsvped || res.Invited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("future"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v", got)
+	}
+	if res := mustCancel(t, ada, "future"); res.Uninvited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("future"); len(got) != 0 {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// The shadow stack's service is given no notifier: it holds the zero one, which
+// counts every email as not sent and never panics.
+func TestRsvpAndCancelOnAServiceWithNoNotifierSendNothing(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "future", startsAt: clock.Add(48 * hour), seats: 1})
+	f.svc.notify = &notify.Notifier{}
+	mustRsvp(t, f.as("ada"), "future")
+	mustRsvp(t, f.as("bob"), "future")
+	if res := mustCancel(t, f.as("ada"), "future"); res.Uninvited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("future"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v: the promotion still happens, its notice does not", got)
+	}
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("sent %v", got)
+	}
+}
+
+func TestRsvpRefusesAnEventThatHasStartedIsArchivedOrIsNotThereAndASignedOutCaller(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "future", startsAt: clock.Add(48 * hour)})
+	f.event(spec{id: "started", startsAt: clock.Add(-hour), seats: 1})
+	f.event(spec{id: "archived", startsAt: clock.Add(48 * hour), seats: 1, archived: true})
+	ada := f.as("ada")
+
+	if e := upcomingBy(t, ada, "future"); !e.RsvpOpen {
+		t.Error("an event ahead is not open to RSVPs")
+	}
+	if e := upcomingBy(t, ada, "started"); e.RsvpOpen {
+		t.Error("an event that has started is open to RSVPs")
+	}
+	_, err := rsvp(ada, "started")
+	rpctest.Refused(t, "started", err, connect.CodeInvalidArgument, "This event has already started.")
+	_, err = rsvp(ada, "archived")
+	rpctest.Refused(t, "archived", err, connect.CodeNotFound, "Event not found.")
+	_, err = rsvp(ada, "nonesuch")
+	rpctest.Refused(t, "nonesuch", err, connect.CodeNotFound, "Event not found.")
+	_, err = rsvp(f.anonymous(), "future")
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("a signed-out caller got %v", err)
+	}
+	_, err = rsvp(ada, "")
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("an empty id got %v", err)
+	}
+	// Refused, with or without a waitlist to join.
+	for _, id := range []string{"started", "archived"} {
+		if got := len(f.going(id)) + len(f.waiting(id)); got != 0 {
+			t.Errorf("%s: %d rows written by refused RSVPs", id, got)
+		}
+	}
+}
+
+// RSVPs close at the start, to the millisecond: an event that starts this very
+// millisecond has started.
+func TestRsvpClosesAtTheStartInWholeMilliseconds(t *testing.T) {
+	f := setup(t)
+	f.at(clock.Add(500 * time.Microsecond))
+	f.event(spec{id: "now", startsAt: clock})
+	f.event(spec{id: "next", startsAt: clock.Add(time.Millisecond)})
+	_, err := rsvp(f.as("ada"), "now")
+	failedWith(t, "an event that starts this millisecond", err, connect.CodeInvalidArgument, "This event has already started.")
+	mustRsvp(t, f.as("ada"), "next")
+}
+
+// ----------------------------------------------------- capacity and the waitlist
+
+func TestRsvpSeatsMembersUpToCapacityThenQueuesThemInOrder(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(2)
+	f.event(spec{id: "e", startsAt: clock.Add(2 * day), seats: 2})
+
+	for _, who := range []string{"ada", "bob"} {
+		if res := mustRsvp(t, f.as(who), "e"); !res.Rsvped || res.Waitlisted {
+			t.Errorf("%s: %v", who, res)
+		}
+	}
+	cy := mustRsvp(t, f.as("cy"), "e")
+	if cy.Rsvped || !cy.Waitlisted || cy.GetWaitlistPosition() != 1 || cy.Invited {
+		t.Errorf("cy: %v", cy)
+	}
+	if first := mustRsvp(t, f.as(u[0]), "e"); !first.Waitlisted || first.GetWaitlistPosition() != 2 {
+		t.Errorf("%s: %v", u[0], first)
+	}
+	// Asking again changes nothing and keeps the place.
+	if again := mustRsvp(t, f.as("cy"), "e"); !again.Waitlisted || again.GetWaitlistPosition() != 1 {
+		t.Errorf("cy again: %v", again)
+	}
+	if got := f.going("e"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("e"); !slices.Equal(got, []string{"cy", u[0]}) {
+		t.Errorf("waiting = %v", got)
+	}
+
+	if got := rsvpState(t, f.as("cy"), "e"); len(got.Going) != 0 || len(got.Full) != 0 || len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != 1 {
+		t.Errorf("state of cy: %v", got)
+	}
+	if got := rsvpState(t, f.as(u[1]), "e"); !slices.Equal(got.Full, []string{"e"}) {
+		t.Errorf("state of a member with no place: %v", got)
+	}
+	if got := rsvpState(t, f.as("ada"), "e"); !slices.Equal(got.Going, []string{"e"}) || len(got.Waitlisted) != 0 || len(got.Full) != 0 {
+		t.Errorf("state of ada: %v", got)
+	}
+	if e := upcomingBy(t, f.as("cy"), "e"); e.GetSeatsLeft() != 0 || !e.Full || e.GetWaitlistPosition() != 1 {
+		t.Errorf("upcoming for cy: seats left %v, full %v, place %v", e.SeatsLeft, e.Full, e.WaitlistPosition)
+	}
+	wl := getByID(t, f.as("officer"), "e").Waitlist
+	if got := idsOf(wl, (*buzzv1.EventSignup).GetUserId); !slices.Equal(got, []string{"cy", u[0]}) {
+		t.Errorf("the officer's waitlist = %v", got)
+	}
+}
+
+// ports: events-v2b "promotes the first waiter when a seat is freed, and tells
+// them even if event emails are off"
+func TestCancelPromotesTheFirstWaiterAndTellsThemAfterTheCommitWhateverTheyChose(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	f.event(spec{id: "e", title: "Dinner", startsAt: clock.Add(2 * day), seats: 2})
+	// cy has event emails switched off: a promotion still has to reach them.
+	f.optOut("cy")
+	for _, who := range []string{"ada", "bob", "cy", u[0]} {
+		mustRsvp(t, f.as(who), "e")
+	}
+	f.mail.reset()
+	// At the moment each message goes out the database must already say what the
+	// cancel did: ada has no seat and cy has one. A message sent inside the
+	// transaction would see neither from another connection.
+	f.mail.probe = func() any { return [2]bool{f.holds("e", "ada"), f.holds("e", "cy")} }
+
+	res := mustCancel(t, f.as("ada"), "e")
+	if !res.Uninvited {
+		t.Errorf("answer = %v", res)
+	}
+
+	if got := f.going("e"); !slices.Equal(got, []string{"bob", "cy"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("e"); !slices.Equal(got, []string{u[0]}) {
+		t.Errorf("waiting = %v", got)
+	}
+	var toCy, toWaiter, toAda []string
+	for _, m := range f.mail.messages() {
+		switch m.To {
+		case "cy@gatech.edu":
+			toCy = append(toCy, m.Invite.Method+" "+m.Subject)
+		case u[0] + "@gatech.edu":
+			toWaiter = append(toWaiter, m.Subject)
+		case "ada@gatech.edu":
+			toAda = append(toAda, m.Invite.Method)
+		}
+	}
+	if !slices.Equal(toCy, []string{"REQUEST A seat opened: you're going to Dinner"}) {
+		t.Errorf("sent to cy: %v", toCy)
+	}
+	if len(toWaiter) != 0 {
+		t.Errorf("the member still waiting was mailed %v", toWaiter)
+	}
+	if !slices.Equal(toAda, []string{"CANCEL"}) {
+		t.Errorf("sent to ada: %v", toAda)
+	}
+	if len(f.mail.seen) != 2 {
+		t.Fatalf("%d messages went out, want 2", len(f.mail.seen))
+	}
+	for _, seen := range f.mail.seen {
+		if seen != [2]bool{false, true} {
+			t.Errorf("a message went out while ada held a seat: %v, cy held one: %v", seen.([2]bool)[0], seen.([2]bool)[1])
+		}
+	}
+	// Nothing for the channel: a promotion concerns one member.
+	if len(f.web.posts) != 0 {
+		t.Errorf("posted %v", f.web.posts)
+	}
+
+	// Cancelling again frees nothing and promotes nobody.
+	f.mail.reset()
+	if again := mustCancel(t, f.as("ada"), "e"); again.Uninvited {
+		t.Errorf("a second cancel answered %v", again)
+	}
+	if got := f.going("e"); !slices.Equal(got, []string{"bob", "cy"}) {
+		t.Errorf("going after a second cancel = %v", got)
+	}
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("a second cancel sent %v", got)
+	}
+}
+
+func TestCancelPromotesInLineOrderAndAPromotionDoesNotFailTheCancelWhenItsMailBounces(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "e", startsAt: clock.Add(2 * day), seats: 1})
+	for _, who := range []string{"ada", "bob", "cy"} {
+		mustRsvp(t, f.as(who), "e")
+	}
+	f.mail.rejected["bob@gatech.edu"] = true
+	if res := mustCancel(t, f.as("ada"), "e"); !res.Uninvited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("e"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v, want the first in line, whose mail bounced", got)
+	}
+	if got := f.waiting("e"); !slices.Equal(got, []string{"cy"}) {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// A member can leave the line without freeing or taking a seat.
+func TestCancelLetsAWaitingMemberLeaveTheLineWithoutFreeingASeat(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "e", startsAt: clock.Add(2 * day), seats: 1})
+	for _, who := range []string{"ada", "bob", "cy"} {
+		mustRsvp(t, f.as(who), "e")
+	}
+	f.mail.reset()
+	res := mustCancel(t, f.as("bob"), "e")
+	if res.Uninvited {
+		t.Errorf("a waiting member was sent a cancellation of an entry they never had: %v", res)
+	}
+	if got := f.going("e"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("e"); !slices.Equal(got, []string{"cy"}) {
+		t.Errorf("waiting = %v", got)
+	}
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("sent %v", got)
+	}
+}
+
+// ports: events-v2b "gives two simultaneous cancels two different waiters, none
+// lost or doubled"
+func TestTwoSimultaneousCancelsGiveTwoDifferentWaitersTheirSeatsNoneLostOrDoubled(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(2)
+	for round, id := range []string{"r0", "r1", "r2", "r3", "r4"} {
+		f.event(spec{id: id, startsAt: clock.Add(2 * day), seats: 2})
+		who := []string{"ada", "bob", "cy", u[0], u[1]}
+		for _, w := range who {
+			mustRsvp(t, f.as(w), id)
+		}
+		var wg sync.WaitGroup
+		for _, w := range who[:2] {
+			wg.Go(func() {
+				if _, err := cancelRsvp(f.as(w), id); err != nil {
+					t.Errorf("round %d: %s: %v", round, w, err)
+				}
+			})
+		}
+		wg.Wait()
+		if got := f.going(id); !slices.Equal(got, []string{"cy", u[0]}) {
+			t.Fatalf("round %d: going = %v", round, got)
+		}
+		if got := f.waiting(id); !slices.Equal(got, []string{u[1]}) {
+			t.Fatalf("round %d: waiting = %v", round, got)
+		}
+	}
+}
+
+// ports: events-v2b "settles a cancel racing a new RSVP the same way whichever
+// lands first"
+func TestACancelRacingANewRsvpSettlesTheSameWayWhicheverLandsFirst(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	for round := range 20 {
+		f.exec(`DELETE FROM buzz_rate_limit`) // ada takes two tokens a round, 20 are allowed a minute
+		id := "race" + string(rune('a'+round))
+		f.event(spec{id: id, startsAt: clock.Add(2 * day), seats: 2})
+		for _, who := range []string{"ada", "bob", "cy"} {
+			mustRsvp(t, f.as(who), id)
+		}
+		// cy waits. ada leaves while the newcomer arrives.
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if _, err := cancelRsvp(f.as("ada"), id); err != nil {
+				t.Errorf("round %d: cancel: %v", round, err)
+			}
+		})
+		wg.Go(func() {
+			if _, err := rsvp(f.as(u[0]), id); err != nil {
+				t.Errorf("round %d: rsvp: %v", round, err)
+			}
+		})
+		wg.Wait()
+		if got := f.going(id); !slices.Equal(got, []string{"bob", "cy"}) {
+			t.Fatalf("round %d: going = %v", round, got)
+		}
+		if got := f.waiting(id); !slices.Equal(got, []string{u[0]}) {
+			t.Fatalf("round %d: waiting = %v", round, got)
+		}
+	}
+}
+
+// ports: events-v2b "never oversells the last seats under a rush of RSVPs"
+func TestARushOfRsvpsNeverOversellsTheSeatsAndNumbersTheLineOneToN(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	people := f.users(6)
+	for round, id := range []string{"rush1", "rush2", "rush3"} {
+		f.event(spec{id: id, startsAt: clock.Add(2 * day), seats: 2})
+		results := make([]*buzzv1.EventServiceRsvpResponse, len(people))
+		var wg sync.WaitGroup
+		for i, who := range people {
+			wg.Go(func() { results[i], _ = rsvp(f.as(who), id) })
+		}
+		wg.Wait()
+
+		var seated int
+		var places []int
+		for _, r := range results {
+			if r == nil {
+				t.Fatalf("round %d: a call failed", round)
+			}
+			if r.Rsvped {
+				seated++
+			}
+			if r.Waitlisted {
+				places = append(places, int(r.GetWaitlistPosition()))
+			}
+		}
+		slices.Sort(places)
+		if seated != 2 || !slices.Equal(places, []int{1, 2, 3, 4}) {
+			t.Fatalf("round %d: %d seated, places %v; want 2 seated and 1 to 4 in line", round, seated, places)
+		}
+		if got := len(f.going(id)); got != 2 {
+			t.Fatalf("round %d: %d rows hold a seat", round, got)
+		}
+		if got := len(f.waiting(id)); got != 4 {
+			t.Fatalf("round %d: %d rows wait", round, got)
+		}
+	}
+}
+
+// ports: events-v2b "refuses RSVPs for an archived or started event, waitlist or
+// not"
+func TestRsvpRefusesAnArchivedOrStartedEventWhoseSeatsAreAllTaken(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "closed", startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "begun", startsAt: clock.Add(-hour), seats: 1})
+	f.rsvp("closed", "ada", clock.Add(-hour))
+	f.rsvp("begun", "ada", clock.Add(-2*hour))
+	f.exec(`UPDATE buzz_event SET "archivedAt" = $1 WHERE id = 'closed'`, clock)
+
+	_, err := rsvp(f.as("bob"), "closed")
+	failedWith(t, "archived", err, connect.CodeNotFound, "Event not found.")
+	_, err = rsvp(f.as("bob"), "begun")
+	failedWith(t, "started", err, connect.CodeInvalidArgument, "This event has already started.")
+	for _, id := range []string{"closed", "begun"} {
+		if got := f.waiting(id); len(got) != 0 {
+			t.Errorf("%s: waiting = %v", id, got)
+		}
+	}
+}
+
+// ports: events-v2b "keeps RSVPs, cancels and the officer pages working when the
+// new tables are absent": a preview runs this build before its migration.
+func TestRsvpAndCancelKeepWorkingWhenTheWaitlistTableIsAbsent(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "ahead", startsAt: clock.Add(day), seats: 1})
+	mustRsvp(t, f.as("ada"), "ahead")
+	f.exec(`DROP TABLE buzz_event_waitlist`)
+
+	// Full, and no waitlist to join: the member is seated as before the feature.
+	if res := mustRsvp(t, f.as("bob"), "ahead"); !res.Rsvped || res.Waitlisted {
+		t.Errorf("bob: %v", res)
+	}
+	mustCancel(t, f.as("bob"), "ahead")
+	mustCancel(t, f.as("ada"), "ahead")
+	if got := f.going("ahead"); len(got) != 0 {
+		t.Errorf("going = %v", got)
+	}
+	// The state reads the same way.
+	if got := rsvpState(t, f.as("ada"), "ahead"); len(got.Waitlisted) != 0 {
+		t.Errorf("state = %v", got)
+	}
+}
+
+// ------------------------------------------------------------ the millisecond
+
+// A JavaScript Date holds milliseconds, so the TypeScript's waitlist counts a
+// row stored with microseconds one place short. Every row an RSVP, a waitlist
+// join or a promotion writes is a whole millisecond, the one the call read.
+func TestRsvpWaitlistAndPromotionStoreWholeMilliseconds(t *testing.T) {
+	f := setup(t)
+	at := clock.Add(123456 * time.Nanosecond) // 0.123456 ms past the second
+	f.at(at)
+	f.event(spec{id: "ms", startsAt: clock.Add(day), seats: 1})
+	mustRsvp(t, f.as("ada"), "ms")
+	if res := mustRsvp(t, f.as("bob"), "ms"); !res.Waitlisted || res.GetWaitlistPosition() != 1 {
+		t.Fatalf("bob: %v", res)
+	}
+	whole := func(table, user string) (ok bool, got time.Time) {
+		f.scan(`SELECT "createdAt" = date_trunc('milliseconds', "createdAt"), "createdAt" FROM `+table+` WHERE "eventId" = 'ms' AND "userId" = $1`, []any{user}, &ok, &got)
+		return ok, got
+	}
+	if ok, got := whole("buzz_event_rsvp", "ada"); !ok || !got.Equal(clock) {
+		t.Errorf("the RSVP was stored at %v, want %v exactly", got, clock)
+	}
+	if ok, got := whole("buzz_event_waitlist", "bob"); !ok || !got.Equal(clock) {
+		t.Errorf("the place in line was stored at %v, want %v exactly", got, clock)
+	}
+
+	mustCancel(t, f.as("ada"), "ms")
+	if ok, got := whole("buzz_event_rsvp", "bob"); !ok || !got.Equal(clock) {
+		t.Errorf("the promoted seat was stored at %v, want %v exactly", got, clock)
+	}
+}
+
+// A line made of rows the TypeScript wrote and rows Go wrote is numbered by when
+// each joined, to the millisecond.
+func TestTheWaitlistPlaceCountsRowsOfBothBackendsAlike(t *testing.T) {
+	f := setup(t)
+	f.users(1)
+	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
+	f.rsvp("e", "ada", clock.Add(-hour))
+	// What a TypeScript RSVP stores: a Date, to the millisecond.
+	f.wait("e", "bob", clock.Add(1*time.Millisecond))
+	f.wait("e", "cy", clock.Add(2*time.Millisecond))
+	f.at(clock.Add(10*time.Millisecond + 400*time.Microsecond))
+
+	res := mustRsvp(t, f.as("u1"), "e")
+	if !res.Waitlisted || res.GetWaitlistPosition() != 3 {
+		t.Errorf("u1: %v", res)
+	}
+	for who, want := range map[string]int32{"bob": 1, "cy": 2, "u1": 3} {
+		if got := rsvpState(t, f.as(who), "e"); len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != want {
+			t.Errorf("%s: %v, want place %d", who, got, want)
+		}
+	}
+}
+
+// ---------------------------------------------------------- the edges of a cancel
+
+func TestCancelOfAnEventThatIsNotThereOrAnEventTheMemberIsNotInChangesNothing(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "e", startsAt: clock.Add(day)})
+	f.rsvp("e", "ada", clock)
+	for _, id := range []string{"nonesuch", "e"} {
+		res := mustCancel(t, f.as("bob"), id)
+		if res.EventId != id || res.Rsvped || res.Uninvited {
+			t.Errorf("%s: %v", id, res)
+		}
+	}
+	if got := f.going("e"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v: bob cancelled ada's RSVP", got)
+	}
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("sent %v", got)
+	}
+}
+
+func TestCancelLeavesAnArchivedEventAndTellsTheMember(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "off", startsAt: clock.Add(day), archived: true})
+	f.rsvp("off", "ada", clock)
+	if res := mustCancel(t, f.as("ada"), "off"); !res.Uninvited {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.going("off"); len(got) != 0 {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// Nobody can RSVP to an event that has started, so nobody is moved onto a seat
+// to one.
+func TestCancelPromotesNobodyForAnEventThatHasStarted(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "begun", startsAt: clock.Add(-hour), seats: 1})
+	f.rsvp("begun", "ada", clock.Add(-day))
+	f.wait("begun", "bob", clock.Add(-day))
+	mustCancel(t, f.as("ada"), "begun")
+	if got := f.going("begun"); len(got) != 0 {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("begun"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// With the limit lifted everybody waiting has a seat, so a cancel moves them all.
+func TestCancelOnAnEventWhoseLimitWasLiftedMovesEveryoneWaitingUp(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "free", startsAt: clock.Add(day)})
+	f.rsvp("free", "ada", clock.Add(-3*hour))
+	f.wait("free", "bob", clock.Add(-2*hour))
+	f.wait("free", "cy", clock.Add(-hour))
+	mustCancel(t, f.as("ada"), "free")
+	if got := f.going("free"); !slices.Equal(got, []string{"bob", "cy"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("free"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// ---------------------------------------------------- limits and who is who
+
+// ports: rate-limit keys of rate-limit.ts: rsvp:<id>, 20 a minute, which rsvp and
+// cancelRsvp share.
+func TestRsvpAndCancelShareTheCallersTwentyTokensUnderTheTypeScriptsKey(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "e", startsAt: clock.Add(day)})
+	ada := f.as("ada")
+	for i := range 10 {
+		if _, err := rsvp(ada, "e"); err != nil {
+			t.Fatalf("rsvp %d: %v", i+1, err)
+		}
+		if _, err := cancelRsvp(ada, "e"); err != nil {
+			t.Fatalf("cancel %d: %v", i+1, err)
+		}
+	}
+	_, err := rsvp(ada, "e")
+	rpctest.Refused(t, "the 21st call in a minute", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	_, err = cancelRsvp(ada, "e")
+	rpctest.Refused(t, "the 22nd, a cancel", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	var n int
+	f.scan(`SELECT sum(count) FROM buzz_rate_limit WHERE key = 'rsvp:ada'`, nil, &n)
+	if n != 22 {
+		t.Errorf("the row of rsvp:ada counts %d, want 22", n)
+	}
+	if got := f.count(`SELECT count(*) FROM buzz_rate_limit WHERE key <> 'rsvp:ada'`); got != 0 {
+		t.Errorf("%d rows of other keys", got)
+	}
+	// Another member has tokens of their own.
+	mustRsvp(t, f.as("bob"), "e")
+}
+
+// A member's RSVP is theirs: no request names anyone else, so what the caller
+// does cannot reach another member's seat or place in line.
+func TestRsvpAndCancelActOnTheCallerAlone(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
+	mustRsvp(t, f.as("ada"), "e")
+	mustRsvp(t, f.as("bob"), "e") // waitlisted
+	mustCancel(t, f.as("cy"), "e")
+	if got := f.going("e"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("e"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("waiting = %v", got)
+	}
+	if _, err := cancelRsvp(f.anonymous(), "e"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("a signed-out cancel got %v", err)
+	}
+}
