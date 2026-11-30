@@ -269,6 +269,15 @@ Both sit under `/internal`, outside every prefix the public rewrites send here (
 
 **Deploying it.** The Go service reads `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, never `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS`, besides `BACKEND_INTERNAL_SECRET`. Without `DISCORD_BOT_DATABASE_URL` the routes still mount and only `/ping` answers. A value that does not parse, or routes that cannot be built, turn only the bot off: `/internal/discord/*` answers `401` without the internal secret and a fixed `503` with it, the log names the setting and never its value, and the rest of the server runs. The service does not check at start that the URL logs in as `bot_app`, because that query would come before Discord's 3 second deadline on a cold start: the owner checks it once when setting the variable, with `SELECT current_user` on the URL.
 
+**Registering commands.** `buzzctl discord register <guild-id>...` (from `sites/backend`) replaces each server's command list with the one `handlers.Registry` gives, as `scripts/register-commands.ts` does: only servers in `ALLOWED_GUILD_IDS`, all checked before the first request, the token never printed, a redirect refused. `--print` writes the JSON and sends nothing. The JSON is held to the TypeScript bot's by `cmd/buzzctl/testdata/commands.golden.json` (written by `bun cmd/buzzctl/testdata/gen-golden.ts`, and required to be what `registry.ts` gives by `sites/discord-bot/scripts/commands-golden.test.ts`): each command Go registers must match its entry byte for byte. Registering replaces the whole list, so while `handlers.PendingCommands` is not empty the command refuses to send, rather than take `/task` or `/event` from a server.
+
+**Before the cutover (P30), still to do:**
+
+- [ ] P27 ports `/task`: add its handler to `Registry`, add the option fields its definitions use (`max_length`, `autocomplete`, and so on) to `CommandOption`, drop `"task"` from `pendingCommands`. The golden already holds the TypeScript command.
+- [ ] P28 ports `/event` the same way, and drops `"event"`. When the list is empty, `TestCommandsTheGoRouterDoesNotHaveYetAreTheOnesListedAsPending` and the byte comparison cover every command, and `buzzctl discord register` sends.
+- [ ] After the cutover, remove "draft" from the Go sections of the bot's README, RUNBOOK, SETUP and SECURITY, and make Go's registration the one the SETUP step names. The `commands:register` script goes with the TypeScript bot (P34).
+- [ ] The rewrite of `/api/discord/interactions` (or the relay) and `vercel.toml` belong to P2 and P30, and are not changed here.
+
 ## The bot's database layer
 
 `internal/db/bot` ports `sites/discord-bot/src/db`: every statement the bot sends to the `discord_bot` schema, as the `bot_app` role. Nothing else may name that schema. depguard keeps other packages from importing it (only `internal/bot` and `cmd` may, and it may not import `internal/db/buzz`), and `TestOnlyThisPackageNamesTheBotSchema` fails on any other Go file that writes `discord_bot`.

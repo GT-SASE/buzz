@@ -154,6 +154,16 @@ curl -i https://buzzsase.vercel.app/api/cron/discord-reminders
 
 **Failure looks like:** a Vercel login page. Use the production domain, not a deployment's own URL.
 
+### When the bot runs in Go (draft for the cutover)
+
+Skip this until a command is moved to the Go service. Then set these on the Go service, each for Production only: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` (Secret), `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` (Secret, `bot_app`'s string) and `CRON_SECRET` (Secret), and on both services `BACKEND_INTERNAL_SECRET` (Secret, generated like the cron secret, at least 32 characters). Set `PRIVATE_API_URL` on the buzz web service. Check `bot_app` logs in once, because the service does not check at start, which would cost a query before Discord's 3 second deadline:
+
+```sh
+psql "$DISCORD_BOT_DATABASE_URL" -tA -c "SELECT current_user"
+```
+
+**Expect:** `bot_app`. With the settings in, `curl -i -X POST <Go service>/internal/discord/interactions` answers 401 `internal secret required`, and with the `x-buzz-internal` header 401 `invalid request signature`. A `DISCORD_BOT_DATABASE_URL` that does not parse answers 503 `the bot is unavailable` and logs the setting's name, and the rest of the service runs.
+
 ## 6. Connect Discord
 
 On the app's General Information page, set Interactions Endpoint URL to `https://buzzsase.vercel.app/api/discord/interactions` and save.
@@ -181,6 +191,8 @@ On the app's General Information page, set Interactions Endpoint URL to `https:/
    ```
 
 **Expect:** `Registered N command(s) in server <id>`. Then `/ping` in the test server replies `Pong!`. Register again whenever the commands change.
+
+After the cutover the same step can use the Go tool, from `sites/backend`, with the same three settings in the environment: `go run ./cmd/buzzctl discord register <test-server-id>`. It prints the same line and has the same failures, and refuses to run while `/event` or `/task` is missing from the Go router, because registering replaces the server's whole list. `go run ./cmd/buzzctl discord register --print` shows the commands without sending them.
 
 | Failure                               | Meaning                                 |
 | ------------------------------------- | --------------------------------------- |
