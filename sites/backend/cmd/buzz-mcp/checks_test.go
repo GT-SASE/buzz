@@ -43,6 +43,22 @@ func TestGuardTestDatabase(t *testing.T) {
 		"a space before the scheme": "x postgresql://u@localhost:5544/x",
 		"a second host that is far": "postgresql://u@localhost:5544,db.example.com:5432/x",
 		"a bracketed far host":      "postgresql://u@[2001:db8::1]:5432/x",
+		// libpq ends the user at the first @ before a /, even one in the query; Go's
+		// Query() drops what it cannot read (a ; or more than 10000 parameters).
+		"a host hidden by many ampersands": "postgres://localhost?host=evil.example" + strings.Repeat("&", 10001) + "@localhost/buzz",
+		"a host hidden by a semicolon":     "postgres://localhost/x?a=b;host=evil.example",
+		"a semicolon before a hidden host": "postgres://localhost?a=b;host=evil.example&@localhost/buzz",
+		"an @ in the query":                "postgresql://localhost/x?application_name=a@b",
+		"an override in another case":      "postgresql://localhost/x?HOST=evil.example",
+		"neon.tech escaped":                "postgresql://localhost/x?application_name=neon%2Etech",
+		"neon.tech in the host, escaped":   "postgresql://u@a.neon%2Etech/x",
+		"no host":                          "postgresql:///x",
+		"no host and a user":               "postgres://u@/x",
+		"an empty first host":              "postgresql://,localhost/x",
+		"an empty last host":               "postgresql://localhost,/x",
+		"a trailing newline":               "postgresql://u@localhost:5544/x\n",
+		"a leading space":                  " postgresql://u@localhost:5544/x",
+		"a trailing no-break space":        "postgresql://u@localhost:5544/x\u00a0",
 	} {
 		if guard(url, "") == "" {
 			t.Errorf("%s: %s was accepted", name, url)
@@ -450,5 +466,68 @@ func TestEnvFileValueTakesTheLastDuplicate(t *testing.T) {
 	}
 	if got, err := envFileValue(file, "DATABASE_URL"); err != nil || got != "postgres://u@second/db" {
 		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// A quoted value is what is inside the quotes, with a comment after them; the
+// comment is not part of it.
+func TestEnvFileValueUnquotesBeforeItStripsAComment(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{
+		"K=\"postgres://u@h/db\" # note":      "postgres://u@h/db",
+		"K='postgres://u@h/db'   # note":      "postgres://u@h/db",
+		"K=`postgres://u@h/db` #note":         "postgres://u@h/db",
+		"K=\"postgres://u@h/db\"":             "postgres://u@h/db",
+		"K=\"a # not a comment\" # a comment": "a # not a comment",
+		"K=postgres://u@h/db # note":          "postgres://u@h/db",
+		"K=postgres://u@h/db\t# note":         "postgres://u@h/db",
+		"K=":                                  "",
+		"K= # only a note":                    "",
+		"K=\"\" # empty":                      "",
+	} {
+		file := filepath.Join(t.TempDir(), ".env")
+		if err := os.WriteFile(file, []byte(body+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := envFileValue(file, "K"); err != nil || got != want {
+			t.Errorf("%q: got %q, %v, want %q", body, got, err, want)
+		}
+	}
+}
+
+// A value readers disagree on is not guessed at: the run is refused. Another
+// key's odd value is no concern.
+func TestEnvFileValueRefusesAValueReadersDisagreeOn(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"an unclosed quote":             "K=\"postgres://u@h/db\n",
+		"text after the closing quote":  "K=\"postgres://u@h/db\"x\n",
+		"a second quoted word":          "K=\"a\" \"b\"\n",
+		"a # that touches the text":     "K=postgres://u@h/db#frag\n",
+		"the same on a later duplicate": "K=fine\nK=\"open\n",
+	} {
+		file := filepath.Join(t.TempDir(), ".env")
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := envFileValue(file, "K"); err == nil || !strings.HasPrefix(err.Error(), "K in .env has ") {
+			t.Errorf("%s: got %q, %v", name, got, err)
+		}
+		if got, err := envFileValue(file, "OTHER"); err != nil || got != "" {
+			t.Errorf("%s: another key: got %q, %v", name, got, err)
+		}
+	}
+}
+
+// What hides in a line is gone before the line is redacted, so a zero-width
+// character inside "://" does not keep a password out of reach of the pattern.
+func TestFailureLinesRedactsAfterItCleans(t *testing.T) {
+	t.Parallel()
+	pw := "x/y"
+	for _, mark := range []string{"\u200b", "\u2060", "\ufe0f", "\U000E0041", "\x1b[31m"} {
+		in := "error: connect postgres:" + mark + "//u:" + pw + "@h/db failed"
+		if got, want := failureLines(in), "error: connect postgres://***@h/db failed"; got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
 	}
 }

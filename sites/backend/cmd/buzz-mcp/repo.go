@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -74,14 +75,45 @@ func (r repo) rel(file string) string {
 
 var envLine = regexp.MustCompile(`^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$`)
 
-var trailingComment = regexp.MustCompile(`\s+#.*$`)
+// dotenvValue is the value on the right of KEY=, as dotenv readers take it where
+// they agree: a quoted value (", ' or `) is what is inside the quotes, and only a
+// comment may follow the closing quote; an unquoted one ends at whitespace and #.
+// A value they would read differently is an error: an unclosed quote (Node reads
+// it as literal, others run it on to the next line), text after the closing
+// quote (Node drops it), or a # that touches the text (Node cuts at it, dotenv
+// keeps it). The guard that reads the value must not guess.
+func dotenvValue(raw string) (string, error) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", nil
+	}
+	if q := v[0]; q == '"' || q == '\'' || q == '`' {
+		end := strings.IndexByte(v[1:], q)
+		if end < 0 {
+			return "", errors.New("has a quote that is not closed on its line")
+		}
+		if rest := strings.TrimSpace(v[end+2:]); rest != "" && !strings.HasPrefix(rest, "#") {
+			return "", errors.New("has text after its closing quote")
+		}
+		return v[1 : end+1], nil
+	}
+	if i := strings.IndexByte(v, '#'); i >= 0 {
+		// At 0 the whitespace before it went with the "=" (KEY= # note): a comment.
+		if i > 0 && v[i-1] != ' ' && v[i-1] != '\t' {
+			return "", errors.New("has a # that is not a comment in every reader")
+		}
+		v = strings.TrimSpace(v[:i])
+	}
+	return v, nil
+}
 
 // envFileValue reads one key out of a dotenv file without loading the file into
 // the environment, so the repo's production DATABASE_URL never reaches a child
 // process. It is read for one thing: to refuse a TEST_DATABASE_URL naming the
 // same database. A key set more than once has its last value. A file that is
 // not there, or has no such key, gives "" and no error; one that cannot be read
-// to its end is an error, because the comparison could not be trusted.
+// to its end, or sets the key to a value readers do not agree on (dotenvValue),
+// is an error, because the comparison could not be trusted.
 func envFileValue(file, key string) (string, error) {
 	f, err := os.Open(file) //nolint:gosec // the repo's .env, named by this package
 	if errors.Is(err, fs.ErrNotExist) {
@@ -108,12 +140,11 @@ func envFileValue(file, key string) (string, error) {
 		if m == nil || m[1] != key {
 			continue
 		}
-		value := strings.TrimSpace(m[2])
-		if n := len(value); n > 1 && (value[0] == '"' || value[0] == '\'') && value[n-1] == value[0] {
-			found = value[1 : n-1]
-		} else {
-			found = trailingComment.ReplaceAllString(value, "")
+		value, err := dotenvValue(m[2])
+		if err != nil {
+			return "", fmt.Errorf("%s in %s %w", key, filepath.Base(file), err)
 		}
+		found = value
 		// No break: a key set twice takes its last value, as Node's loadEnvFile,
 		// util.parseEnv and bun read it.
 	}

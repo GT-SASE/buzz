@@ -17,9 +17,11 @@ var ansi = regexp.MustCompile(`\x{1B}\][^\x{7}\x{1B}]*(?:\x{7}|\x{1B}\\)|` +
 // hidden are the characters that reorder, hide or break text without being a
 // control: every format character (bidirectional marks, embeddings and
 // isolates, the zero-width ones, the soft hyphen, the tag characters that carry
-// text no one sees) and the line and paragraph separators.
+// text no one sees), the line and paragraph separators, and the code points
+// Unicode says a renderer ignores by default (variation selectors, the
+// Hangul fillers and the like).
 func hidden(r rune) bool {
-	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
+	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point)
 }
 
 // clean is s as one line an agent can read: escape sequences, control

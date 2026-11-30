@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"os/exec"
 	"sync"
 	"syscall"
@@ -55,7 +56,9 @@ func start(cmd *exec.Cmd) (kill func(), err error) {
 		j.kill()
 		return nil, err
 	}
-	if err := putInJobAndResume(job, uint32(cmd.Process.Pid)); err != nil { //nolint:gosec // a process id is never negative
+	if err := j.adopt(uint32(cmd.Process.Pid)); err != nil { //nolint:gosec // a process id is never negative
+		// The child is still suspended, and in no job: end it now, not at the timeout.
+		_ = cmd.Process.Kill()
 		j.kill()
 		_ = cmd.Wait()
 		return nil, err
@@ -65,15 +68,22 @@ func start(cmd *exec.Cmd) (kill func(), err error) {
 
 var ntResumeProcess = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess")
 
-// putInJobAndResume assigns the suspended process to the job, then resumes it.
-// The process cannot exit, nor its id be reused, while it is suspended.
-func putInJobAndResume(job windows.Handle, pid uint32) error {
+// adopt assigns the suspended process to the job, then resumes it, holding the
+// lock that kill takes, so a cancel cannot end the job between the two and leave
+// the process suspended outside it. It fails when the job was already ended. The
+// process cannot exit, nor its id be reused, while it is suspended.
+func (j *jobTree) adopt(pid uint32) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.job == 0 {
+		return errors.New("the command was cancelled before it started")
+	}
 	h, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME, false, pid)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
-	if err := windows.AssignProcessToJobObject(job, h); err != nil {
+	if err := windows.AssignProcessToJobObject(j.job, h); err != nil {
 		return err
 	}
 	if status, _, _ := ntResumeProcess.Call(uintptr(h)); int32(status) < 0 { //nolint:gosec // an NTSTATUS is signed

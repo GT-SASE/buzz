@@ -172,6 +172,8 @@ func TestClean(t *testing.T) {
 		"a line break and a tab":    {"a\nb\rc\td", 0, "abc d"},
 		"bidi overrides":            {"a\u202eb\u2066c\u2069d\u200fe", 0, "abcde"},
 		"zero width characters":     {"a\u200bb\u2060c\ufeffd", 0, "abcd"},
+		"variation selectors":       {"a\ufe0fb\U000E0101c", 0, "abc"},
+		"default ignorables":        {"a\u034fb\u3164c\uffa0d", 0, "abcd"},
 		"a soft hyphen":             {"a\u00adb", 0, "ab"},
 		"tag characters":            {"a\U000E0041\U000E0062\U000E007Fb", 0, "ab"},
 		"line and paragraph breaks": {"a\u2028b\u2029c", 0, "abc"},

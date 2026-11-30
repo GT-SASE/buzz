@@ -102,11 +102,17 @@ func lookup(env map[string]string, key string) string {
 // local. It is pure: the caller passes the repo .env's DATABASE_URL
 // (production) in, "" when there is none.
 func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (reason string) {
-	raw := strings.TrimSpace(lookup(env, key))
-	if raw == "" {
+	raw := lookup(env, key)
+	if strings.TrimSpace(raw) == "" {
 		return key + " is not set in the MCP server's environment. Create a disposable Postgres (pgx) and start the server with " + key + " pointing at it."
 	}
-	if strings.Contains(strings.ToLower(raw), "neon.tech") {
+	// The string is judged exactly as the child will read it: nothing is trimmed.
+	// Whitespace is what separates the pairs of a key/value string, so a URL that
+	// has it can be read as one by whoever looks at it second.
+	if raw != strings.TrimSpace(raw) || strings.ContainsAny(raw, " \t\n\v\f\r") {
+		return key + " has whitespace in it."
+	}
+	if unescaped, err := url.PathUnescape(raw); strings.Contains(strings.ToLower(raw), "neon.tech") || (err == nil && strings.Contains(strings.ToLower(unescaped), "neon.tech")) {
 		return key + " points at neon.tech."
 	}
 	// The scheme is read as pgconn reads it, which is case-sensitive: it takes a
@@ -115,11 +121,6 @@ func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (r
 	// the parsed URL and be read by pgconn as a key/value string instead.
 	if !strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://") {
 		return key + " is not a postgres:// URL."
-	}
-	// Whitespace is what separates the pairs of a key/value string, so a URL
-	// that has it can be read as one by whoever looks at it second.
-	if strings.ContainsAny(raw, " \t\n\v\f\r") {
-		return key + " has whitespace in it."
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -131,18 +132,31 @@ func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (r
 		return key + " has a # in it."
 	}
 	// A URL may name several hosts, separated by commas; each is checked as the
-	// URL reads it, besides the ones pgconn goes on to report.
+	// URL reads it, besides the ones pgconn goes on to report. An empty one is
+	// refused: the connection would take its host from PGHOST, which a child may
+	// fill from a file.
 	for _, hostport := range strings.Split(u.Host, ",") {
 		if hostport == "" {
-			continue // no host: pgconn's default, which the check below reads
+			return key + " names no host, or an empty one."
 		}
 		if host := hostOf(hostport); !db.IsLocalHost(host) {
 			return key + ` host "` + host + `" is not localhost, 127.0.0.1 or ::1.`
 		}
 	}
-	for _, param := range overrides {
-		if u.Query().Has(param) {
-			return key + " sets " + param + " in the query, which overrides the URL."
+	// libpq ends the user and password at the first @ before a /, even one in the
+	// query, and Go's Query() drops a query it cannot read (a ; in it, more than
+	// 10000 parameters) without a word: either shows a reader a host the other
+	// does not. So the query is read strictly, and holds no @.
+	if strings.Contains(u.RawQuery, "@") {
+		return key + " has an @ in its query."
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return key + " has a query that cannot be read."
+	}
+	for name := range query {
+		if slices.Contains(overrides, strings.ToLower(name)) {
+			return key + " sets " + name + " in the query, which overrides the URL."
 		}
 	}
 	cfg, err := pgconn.ParseConfig(raw)
@@ -277,7 +291,10 @@ func failureLines(output string) string {
 	hits = hits[:min(len(hits), maxFailureLines)]
 	out := make([]string, len(hits))
 	for i, l := range hits {
-		out[i] = clean(urlUser.ReplaceAllString(l, "$1***@"), maxLineRunes)
+		// In this order: what hides in a line (a zero-width character inside "://")
+		// goes first, so redaction sees the line the agent will read, and the cut
+		// comes last, so it cannot split a password from its @.
+		out[i] = clean(urlUser.ReplaceAllString(clean(l, 0), "$1***@"), maxLineRunes)
 	}
 	return strings.Join(out, "\n")
 }
