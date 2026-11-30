@@ -194,6 +194,28 @@ How a service is written, as `audit` and `chapter` do it:
 - **Enums.** The TypeScript names that are not `UPPER_CASE` words (an audit action `member.set_role`, a points source `check_in`, a period `30d`) are `string` fields held to their list by a protovalidate `in` rule, not enums: the facade turns an enum into its name without the prefix (`ROLE_ADMIN` into `"ADMIN"`), so an enum would come back as `MEMBER_SET_ROLE`. `tests/contract/audit-enums.test.ts` fails when a list in the proto differs from `AUDIT_ACTIONS`, `POINTS_SOURCES` or `Period`, so a feature that adds an audit action edits `audit.proto` in the same PR.
 - **Tests.** `internal/rpc/rpctest` serves a service through the real `rpc.Mux` with a role chosen by the client, so a test passes the access check and validation as a call does. Build the service on a nil pool to prove a refused call never reaches a query.
 
+## The MCP server
+
+`cmd/buzz-mcp` is the Go port of `packages/mcp`, on the official `github.com/modelcontextprotocol/go-sdk` (pinned in `go.mod`, in the main module, so the `gomod` entry of `/sites/backend` in `dependabot.yml` bumps it with the 7-day cooldown; the `tools` module holds only golangci-lint, govulncheck and sqlc). It has the same three tools and the one resource, and the same output. It is not registered: `.mcp.json` still runs the TypeScript server, and the switch is one line once the bot's commands are all Go (P30):
+
+```json
+{"mcpServers":{"buzz":{"type":"stdio","command":"go","args":["run","-C","sites/backend","./cmd/buzz-mcp"]}}}
+```
+
+It reads the checkout it runs in (found by walking up to `turbo.json` and `AGENTS.md`, or `BUZZ_ROOT`) and parses no TypeScript:
+
+| Kind | Read from |
+| --- | --- |
+| `rpc` | the generated contract, by reflection: `AuditService.Log` is `audit.log`, with its `access` option and the line of the `.proto` that declares it. There is no query or mutation, because a Connect method has neither |
+| `table` | `db/schema/buzz.sql` and `bot.sql`, the derived dumps, so nothing boots a database |
+| `route` | the folders of `sites/web/src/app` |
+| `cmd` | `handlers.Registry()`, the commands the Go bot registers. A command the TypeScript bot still serves is not listed until it is ported |
+| `migration` | the two Drizzle directories, until goose takes them over (P33) |
+
+`buzz_check` keeps the guards of the TypeScript server: a test task is refused unless `TEST_DATABASE_URL` is a local scratch database (not neon.tech, no `host`, `hostaddr`, `dbname`, `database` or `service` in the query, not equal to the repo `.env`'s `DATABASE_URL`, which is read for that comparison and nothing else); `CONCURRENCY_DATABASE_URL` is held to the same rule; the child never gets `DATABASE_URL` or `DISCORD_BOT_DATABASE_URL`; and the failure lines hide the user and password of a URL. `buzz_status` names the Vercel project that failed.
+
+`TestBudget` reads `packages/mcp/budget.txt`, the file the TypeScript test reads, so one set of byte caps holds while both servers exist. The Go SDK wraps every list in an envelope (`resultType`, `_meta`, `ttlMs`, `cacheScope`) that this server does not write; the budget counts `{"tools":[...]}` and `{"resources":[...]}`, as the TypeScript lists were. `TestServerOverStdio` runs the server as a child, as `tests/mcp/mcp-server.test.ts` does.
+
 ## Run it
 
 From `sites/backend`, or through `bun run --cwd sites/backend <script>`:

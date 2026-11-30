@@ -1,0 +1,105 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// repo is the checkout the server describes. Every path in a response is
+// relative to it, with forward slashes.
+type repo struct{ root string }
+
+// findRoot walks up from dir to the directory that holds turbo.json and
+// AGENTS.md, which is the repo root: `go run -C sites/backend` starts two
+// levels below it.
+func findRoot(dir string) (string, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	for {
+		if exists(filepath.Join(dir, "turbo.json")) && exists(filepath.Join(dir, "AGENTS.md")) {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", errors.New("buzz-mcp: no turbo.json and AGENTS.md above " + dir + "; run it inside the buzz checkout")
+		}
+		dir = parent
+	}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path) //nolint:gosec // a path under the checkout this server describes
+	return err == nil
+}
+
+func (r repo) path(parts ...string) string {
+	return filepath.Join(append([]string{r.root}, parts...)...)
+}
+
+func (r repo) read(parts ...string) (string, error) {
+	b, err := os.ReadFile(r.path(parts...))
+	return string(b), err
+}
+
+// list is the names in a directory, sorted, or none when it is not there.
+func (r repo) list(parts ...string) []string {
+	entries, err := os.ReadDir(r.path(parts...))
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	slices.Sort(names)
+	return names
+}
+
+// rel is file relative to the root, with forward slashes.
+func (r repo) rel(file string) string {
+	rel, err := filepath.Rel(r.root, file)
+	if err != nil {
+		return filepath.ToSlash(file)
+	}
+	return filepath.ToSlash(rel)
+}
+
+var envLine = regexp.MustCompile(`^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$`)
+
+var trailingComment = regexp.MustCompile(`\s+#.*$`)
+
+// envFileValue reads one key out of a dotenv file without loading the file into
+// the environment, so the repo's production DATABASE_URL never reaches a child
+// process. It is read for one thing: to refuse a TEST_DATABASE_URL equal to it.
+func envFileValue(file, key string) (string, bool) {
+	f, err := os.Open(file) //nolint:gosec // the repo's .env, named by this package
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		m := envLine.FindStringSubmatch(line)
+		if m == nil || m[1] != key {
+			continue
+		}
+		value := strings.TrimSpace(m[2])
+		if n := len(value); n > 1 && (value[0] == '"' || value[0] == '\'') && value[n-1] == value[0] {
+			return value[1 : n-1], true
+		}
+		return trailingComment.ReplaceAllString(value, ""), true
+	}
+	return "", false
+}
