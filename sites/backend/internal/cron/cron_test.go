@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // secret is built at run time, so no source file holds a secret-shaped string.
@@ -126,5 +127,39 @@ func TestHandlerGivesTheJobADeadline(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	if !deadlineSet {
 		t.Error("the job was given no deadline")
+	}
+}
+
+func TestARunDoesNotStopWhenTheClientHangsUp(t *testing.T) {
+	// A send that worked must be marked, and a flip that committed announced, whether or not
+	// anyone is left to read the answer: the run is bounded by RunTimeout, not by the client.
+	for name, handler := range map[string]func(run func(context.Context) (any, error), text func(context.Context) bool) http.Handler{
+		"Handler": func(run func(context.Context) (any, error), _ func(context.Context) bool) http.Handler {
+			return Handler("test", secret, run)
+		},
+		"TextHandler": func(_ func(context.Context) (any, error), text func(context.Context) bool) http.Handler {
+			return TextHandler("test", secret, text)
+		},
+	} {
+		var sawErr error
+		var sawDeadline time.Time
+		observe := func(ctx context.Context) {
+			sawErr = ctx.Err()
+			sawDeadline, _ = ctx.Deadline()
+		}
+		h := handler(
+			func(ctx context.Context) (any, error) { observe(ctx); return "ok", nil },
+			func(ctx context.Context) bool { observe(ctx); return true },
+		)
+		hungUp, cancel := context.WithCancel(context.Background())
+		cancel()
+		req := httptest.NewRequestWithContext(hungUp, http.MethodGet, "/", http.NoBody)
+		req.Header.Set("Authorization", "Bearer "+secret)
+
+		h.ServeHTTP(httptest.NewRecorder(), req)
+
+		if sawErr != nil || time.Until(sawDeadline) <= 0 || time.Until(sawDeadline) > RunTimeout {
+			t.Errorf("%s: the run saw error %v and deadline in %v, want a live context that ends within %v", name, sawErr, time.Until(sawDeadline), RunTimeout)
+		}
 	}
 }
