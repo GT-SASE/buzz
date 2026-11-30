@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GT-SASE/buzz/sites/backend"
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
@@ -23,9 +24,11 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// version is the repo version. The build sets it:
-// go build -ldflags "-X main.version=3.0.12" ./cmd/server
-var version = "dev"
+// version is a fuller repo version than package.json has, when a build knows
+// one (the site's footer counts a patch from git history). It is set with
+// go build -ldflags "-X main.version=3.0.12" ./cmd/server and is empty
+// otherwise, so the version is the one in package.json (backend.Version).
+var version string
 
 type build struct {
 	Version string `json:"version"`
@@ -39,7 +42,7 @@ func currentBuild() build {
 	if len(commit) > 7 {
 		commit = commit[:7]
 	}
-	return build{Version: version, Commit: commit}
+	return build{Version: cmp.Or(version, backend.Version()), Commit: commit}
 }
 
 // dbTimeout bounds the readiness probe, so a database that is down or asleep
