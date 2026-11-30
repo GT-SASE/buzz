@@ -100,6 +100,7 @@ type BuzzElectionAnnouncement struct {
 	Title        string
 	CreatedAt    time.Time
 	ClaimedAt    pgtype.Timestamptz
+	ClaimToken   pgtype.UUID
 	LastMemberId pgtype.Text
 	SentAt       pgtype.Timestamptz
 	Sent         int32

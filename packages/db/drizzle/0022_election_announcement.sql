@@ -5,6 +5,7 @@ CREATE TABLE "buzz_election_announcement" (
 	"title" varchar(120) NOT NULL,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"claimedAt" timestamp with time zone,
+	"claimToken" uuid,
 	"lastMemberId" varchar(255),
 	"sentAt" timestamp with time zone,
 	"sent" integer DEFAULT 0 NOT NULL,
@@ -14,4 +15,6 @@ CREATE TABLE "buzz_election_announcement" (
 	CONSTRAINT "buzz_election_announcement_phase_check" CHECK ("buzz_election_announcement"."phase" in ('nominating', 'voting', 'published'))
 );
 --> statement-breakpoint
-ALTER TABLE "buzz_election_announcement" ADD CONSTRAINT "buzz_election_announcement_electionId_buzz_election_id_fk" FOREIGN KEY ("electionId") REFERENCES "public"."buzz_election"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "buzz_election_announcement" ADD CONSTRAINT "buzz_election_announcement_electionId_buzz_election_id_fk" FOREIGN KEY ("electionId") REFERENCES "public"."buzz_election"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "buzz_election_announcement_election_idx" ON "buzz_election_announcement" USING btree ("electionId");--> statement-breakpoint
+CREATE INDEX "buzz_election_announcement_owed_idx" ON "buzz_election_announcement" USING btree ("createdAt") WHERE "buzz_election_announcement"."sentAt" is null;

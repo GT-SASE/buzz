@@ -1,5 +1,5 @@
 {
-  "id": "450d6f02-850a-48c3-ae66-a34089afab3f",
+  "id": "b642c4e6-8f97-4835-8102-e6dc0c504fea",
   "prevId": "83575b70-837c-45de-8cee-8bacfb2f0d4c",
   "version": "7",
   "dialect": "postgresql",
@@ -635,6 +635,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "claimToken": {
+          "name": "claimToken",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "lastMemberId": {
           "name": "lastMemberId",
           "type": "varchar(255)",
@@ -675,7 +681,39 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "buzz_election_announcement_election_idx": {
+          "name": "buzz_election_announcement_election_idx",
+          "columns": [
+            {
+              "expression": "electionId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "buzz_election_announcement_owed_idx": {
+          "name": "buzz_election_announcement_owed_idx",
+          "columns": [
+            {
+              "expression": "createdAt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"buzz_election_announcement\".\"sentAt\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "buzz_election_announcement_electionId_buzz_election_id_fk": {
           "name": "buzz_election_announcement_electionId_buzz_election_id_fk",

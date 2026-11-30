@@ -44,18 +44,13 @@ type Service struct {
 	flow  *flow.Flow
 }
 
-// DrainHeader is set on a response, to "election", when the call left an
-// announcement owed that this call did not send: the facade then asks for a drain
-// (after it has answered the member), which cmd/server serves. It names no
-// election and carries no count.
-const DrainHeader = "x-buzz-drain"
-
-// owed marks res when n announcements wait for a drain.
-func owed[T any](res *connect.Response[T], n int) *connect.Response[T] {
+// owe says that n announcements wait for a drain that this call did not make:
+// the response, or the error, carries rpc.DrainHeader, and the facade then asks
+// for it (after it has answered the member), which cmd/server serves.
+func owe(ctx context.Context, n int) {
 	if n > 0 {
-		res.Header().Set(DrainHeader, "election")
+		rpc.Owe(ctx, "election")
 	}
-	return res
 }
 
 // New serves from pool, with phases changed by f. A nil pool is for tests of the
@@ -132,6 +127,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 	// next cron run. Its announcement is drained after the response, on the
 	// facade's say-so (DrainHeader).
 	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +228,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		}
 		p.Candidates = append(p.Candidates, cand)
 	}
-	return owed(connect.NewResponse(res), run.Queued), nil
+	return connect.NewResponse(res), nil
 }
 
 // Nominate puts the caller forward for a position, as themselves: the body
@@ -329,6 +325,7 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 		return nil, err
 	}
 	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
 	if err != nil {
 		return nil, err
 	}
@@ -381,5 +378,5 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err != nil {
 		return nil, err
 	}
-	return owed(connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: candidateID}), run.Queued), nil
+	return connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: candidateID}), nil
 }

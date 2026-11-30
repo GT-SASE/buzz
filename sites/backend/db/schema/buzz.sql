@@ -141,6 +141,7 @@ CREATE TABLE public.buzz_election_announcement (
     title character varying(120) NOT NULL,
     "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
     "claimedAt" timestamp with time zone,
+    "claimToken" uuid,
     "lastMemberId" character varying(255),
     "sentAt" timestamp with time zone,
     sent integer DEFAULT 0 NOT NULL,
@@ -801,6 +802,18 @@ CREATE INDEX buzz_audit_log_at_idx ON public.buzz_audit_log USING btree (at DESC
 --
 
 CREATE INDEX buzz_committee_app_cycle_status_idx ON public.buzz_committee_application USING btree (cycle, status);
+
+--
+-- Name: buzz_election_announcement_election_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX buzz_election_announcement_election_idx ON public.buzz_election_announcement USING btree ("electionId");
+
+--
+-- Name: buzz_election_announcement_owed_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX buzz_election_announcement_owed_idx ON public.buzz_election_announcement USING btree ("createdAt") WHERE ("sentAt" IS NULL);
 
 --
 -- Name: buzz_election_ballot_candidate_idx; Type: INDEX; Schema: public; Owner: -

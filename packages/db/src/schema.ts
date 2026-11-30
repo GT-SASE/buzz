@@ -998,8 +998,11 @@ export const electionRoll = createTable(
  * flip that has a message (nominating, voting, published), written in the flip's
  * own transaction and drained by the Go backend, which claims it, mails the voter
  * list in batches and saves its place (`lastMemberId`) after each. `claimedAt`
- * is a lease: a drainer that died is resumed after it lapses. Only the Go
- * backend reads or writes it; nothing in TypeScript does.
+ * is a lease, and `claimToken` says whose: every write of a drainer carries the
+ * token it was given, so one whose lease lapsed, or whose row was finished or
+ * deleted, changes nothing. A drainer that died is resumed after the lease
+ * lapses. `channel` is 'pending' from the moment the post is claimed, so it is
+ * made once. Only the Go backend reads or writes it; nothing in TypeScript does.
  */
 export const electionAnnouncements = createTable(
   "election_announcement",
@@ -1017,6 +1020,7 @@ export const electionAnnouncements = createTable(
     title: d.varchar({ length: 120 }).notNull(),
     createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
     claimedAt: d.timestamp({ withTimezone: true }),
+    claimToken: d.uuid(),
     lastMemberId: d.varchar({ length: 255 }),
     sentAt: d.timestamp({ withTimezone: true }),
     sent: d.integer().notNull().default(0),
@@ -1029,6 +1033,10 @@ export const electionAnnouncements = createTable(
       idx("election_announcement_phase_check"),
       sql`${t.phase} in ('nominating', 'voting', 'published')`,
     ),
+    index(idx("election_announcement_election_idx")).on(t.electionId),
+    index(idx("election_announcement_owed_idx"))
+      .on(t.createdAt)
+      .where(sql`${t.sentAt} is null`),
   ],
 );
 

@@ -161,6 +161,7 @@ func (s *Service) Years(ctx context.Context, _ *connect.Request[buzzv1.ElectionS
 // changes that are due, so it is never shadowed.
 func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceListRequest]) (*connect.Response[buzzv1.ElectionServiceListResponse], error) {
 	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +247,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 			e.Stuck = &stuck
 		}
 	}
-	return owed(connect.NewResponse(res), run.Queued), nil
+	return connect.NewResponse(res), nil
 }
 
 // Create opens a new election for this school year, taking nominations, with
@@ -330,12 +331,13 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.Electi
 	// A new election opens for nominations, and that is announced: sent here for as
 	// long as the inline budget allows, and left to a drain beyond it.
 	notice, pending := s.flow.DrainOne(ctx, queued, officerInline)
-	return owed(connect.NewResponse(&buzzv1.ElectionServiceCreateResponse{
+	owe(ctx, pendingN(pending))
+	return connect.NewResponse(&buzzv1.ElectionServiceCreateResponse{
 		Id: created.ID, Year: created.Year, Title: created.Title, Phase: phaseEnum(created.Phase),
 		OpensAt: ts(created.OpensAt), ClosesAt: ts(created.ClosesAt), MinCheckIns: created.MinCheckIns, RollFrozenAt: ts(created.RollFrozenAt),
 		CreatedById: textPtr(created.CreatedById), CreatedAt: ts(pgtype.Timestamptz{Time: created.CreatedAt, Valid: true}), UpdatedAt: ts(created.UpdatedAt),
 		Notice: noticeOf(notice),
-	}), pendingN(pending)), nil
+	}), nil
 }
 
 // textPtr is the optional string of a nullable text column.
@@ -617,11 +619,12 @@ func (s *Service) SetPhase(ctx context.Context, req *connect.Request[buzzv1.Elec
 	if err != nil {
 		return nil, err
 	}
+	owe(ctx, pendingN(res.Pending))
 	// Not scheduled, so it always changes or fails.
 	if !res.Changed {
 		return nil, flow.BadRequest(res.Reason)
 	}
-	return owed(connect.NewResponse(&buzzv1.ElectionServiceSetPhaseResponse{Id: res.ID, Phase: phaseEnum(string(res.Phase)), Notice: noticeOf(res.Notice)}), pendingN(res.Pending)), nil
+	return connect.NewResponse(&buzzv1.ElectionServiceSetPhaseResponse{Id: res.ID, Phase: phaseEnum(string(res.Phase)), Notice: noticeOf(res.Notice)}), nil
 }
 
 // ExportTally is the tally as spreadsheet rows, once voting is closed. Counts

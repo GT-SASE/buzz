@@ -20,6 +20,7 @@ import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
+import { ConnectError } from "@connectrpc/connect";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
 import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
@@ -94,9 +95,10 @@ export type CallOptions = {
   shadow?: boolean;
   target?: Target;
   /**
-   * Called when Go's response says an announcement is owed, so the caller can
-   * ask for a drain after it has answered (`drainAnnouncements`). Never called
-   * for a shadow call: that stack queues and sends nothing.
+   * Called when Go says an announcement is owed, in the headers of its answer or
+   * of its error (a refused call can follow a flip that queued one), so the
+   * caller can ask for a drain after it has answered (`drainAnnouncements`).
+   * Called once, and never for a shadow call: that stack queues and sends nothing.
    */
   onDrain?: () => void;
 };
@@ -114,6 +116,20 @@ export async function callGo(
   const service = SERVICES[router];
   const method = service?.method[procedure];
   if (!service || !method) throw new Error(`No Go method for ${path}.`);
+  // Asked for once, whichever way the answer says it: on a success the header
+  // arrives with the response, on a failure it is in the error's metadata.
+  let asked = false;
+  const owed = (headers: Headers) => {
+    if (
+      onDrain &&
+      !shadow &&
+      !asked &&
+      headers.get(DRAIN_HEADER) === "election"
+    ) {
+      asked = true;
+      onDrain();
+    }
+  };
   try {
     const { baseUrl, internalSecret } = target ?? targetFromEnv();
     const client = createBackendClient(service, {
@@ -126,16 +142,13 @@ export async function callGo(
       fromLegacy(method.input, input),
       {
         timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS,
-        onHeader:
-          onDrain && !shadow
-            ? (headers) => {
-                if (headers.get(DRAIN_HEADER) === "election") onDrain();
-              }
-            : undefined,
+        onHeader: owed,
       },
     );
     return toLegacyResponse(method.output, response);
   } catch (cause) {
+    // A call that failed after a flip committed (a refused vote) still owes it.
+    if (cause instanceof ConnectError) owed(cause.metadata);
     throw toTRPCError(cause);
   }
 }

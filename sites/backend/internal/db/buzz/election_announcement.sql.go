@@ -11,24 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const electionAnnouncementChannel = `-- name: ElectionAnnouncementChannel :exec
-UPDATE buzz_election_announcement SET channel = $1 WHERE id = $2 AND "sentAt" IS NULL
+const electionAnnouncementChannel = `-- name: ElectionAnnouncementChannel :execrows
+UPDATE buzz_election_announcement
+SET channel = $1
+WHERE id = $2 AND "claimToken" = $3 AND "sentAt" IS NULL
 `
 
 type ElectionAnnouncementChannelParams struct {
 	Channel pgtype.Text
 	ID      string
+	Token   pgtype.UUID
 }
 
-// How the post to the channel went. It is made once.
-func (q *Queries) ElectionAnnouncementChannel(ctx context.Context, arg ElectionAnnouncementChannelParams) error {
-	_, err := q.db.Exec(ctx, electionAnnouncementChannel, arg.Channel, arg.ID)
-	return err
+// How the post to the channel went.
+func (q *Queries) ElectionAnnouncementChannel(ctx context.Context, arg ElectionAnnouncementChannelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, electionAnnouncementChannel, arg.Channel, arg.ID, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const electionAnnouncementClaim = `-- name: ElectionAnnouncementClaim :one
 UPDATE buzz_election_announcement a
-SET "claimedAt" = now()
+SET "claimedAt" = now(), "claimToken" = gen_random_uuid()
 WHERE a.id = (
   SELECT c.id
   FROM buzz_election_announcement c
@@ -39,11 +45,12 @@ WHERE a.id = (
   LIMIT 1
   FOR UPDATE SKIP LOCKED
 )
-RETURNING a.id, a."electionId", a.phase, a.title, a."lastMemberId", a.channel
+RETURNING a.id, a."claimToken", a."electionId", a.phase, a.title, a."lastMemberId", a.channel
 `
 
 type ElectionAnnouncementClaimRow struct {
 	ID           string
+	ClaimToken   pgtype.UUID
 	ElectionId   string
 	Phase        string
 	Title        string
@@ -54,12 +61,15 @@ type ElectionAnnouncementClaimRow struct {
 // Takes the oldest announcement nobody holds, or the one named, and holds it for a
 // lease: its holder lapses after two minutes without saving its place, and the
 // next drainer resumes from the place saved. SKIP LOCKED means two drainers never
-// take the same row.
+// take the same row. The token is what every later write of the holder must carry,
+// so a holder whose lease lapsed, or whose row was finished or deleted, changes
+// nothing.
 func (q *Queries) ElectionAnnouncementClaim(ctx context.Context, onlyID pgtype.Text) (ElectionAnnouncementClaimRow, error) {
 	row := q.db.QueryRow(ctx, electionAnnouncementClaim, onlyID)
 	var i ElectionAnnouncementClaimRow
 	err := row.Scan(
 		&i.ID,
+		&i.ClaimToken,
 		&i.ElectionId,
 		&i.Phase,
 		&i.Title,
@@ -67,6 +77,28 @@ func (q *Queries) ElectionAnnouncementClaim(ctx context.Context, onlyID pgtype.T
 		&i.Channel,
 	)
 	return i, err
+}
+
+const electionAnnouncementClaimPost = `-- name: ElectionAnnouncementClaimPost :execrows
+UPDATE buzz_election_announcement
+SET channel = 'pending'
+WHERE id = $1 AND "claimToken" = $2 AND "sentAt" IS NULL AND channel IS NULL
+`
+
+type ElectionAnnouncementClaimPostParams struct {
+	ID    string
+	Token pgtype.UUID
+}
+
+// The right to post to the channel, taken before the post is made: the post goes
+// out once even if the holder dies after it, whose result is then never saved.
+// One row changed means the post is this holder's to make.
+func (q *Queries) ElectionAnnouncementClaimPost(ctx context.Context, arg ElectionAnnouncementClaimPostParams) (int64, error) {
+	result, err := q.db.Exec(ctx, electionAnnouncementClaimPost, arg.ID, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const electionAnnouncementEnqueue = `-- name: ElectionAnnouncementEnqueue :one
@@ -81,7 +113,7 @@ type ElectionAnnouncementEnqueueParams struct {
 	Title      string
 }
 
-// The announcement a phase change owes, written in the change's own transaction.
+// The announcement a phase change owes, written in the transaction of the change.
 func (q *Queries) ElectionAnnouncementEnqueue(ctx context.Context, arg ElectionAnnouncementEnqueueParams) (string, error) {
 	row := q.db.QueryRow(ctx, electionAnnouncementEnqueue, arg.ElectionId, arg.Phase, arg.Title)
 	var id string
@@ -89,52 +121,93 @@ func (q *Queries) ElectionAnnouncementEnqueue(ctx context.Context, arg ElectionA
 	return id, err
 }
 
-const electionAnnouncementFinish = `-- name: ElectionAnnouncementFinish :exec
-UPDATE buzz_election_announcement SET "sentAt" = now(), "claimedAt" = NULL WHERE id = $1
+const electionAnnouncementFinish = `-- name: ElectionAnnouncementFinish :execrows
+UPDATE buzz_election_announcement
+SET "sentAt" = now(), "claimedAt" = NULL, "claimToken" = NULL
+WHERE id = $1 AND "claimToken" = $2 AND "sentAt" IS NULL
 `
 
-func (q *Queries) ElectionAnnouncementFinish(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, electionAnnouncementFinish, id)
-	return err
+type ElectionAnnouncementFinishParams struct {
+	ID    string
+	Token pgtype.UUID
 }
 
-const electionAnnouncementProgress = `-- name: ElectionAnnouncementProgress :exec
+func (q *Queries) ElectionAnnouncementFinish(ctx context.Context, arg ElectionAnnouncementFinishParams) (int64, error) {
+	result, err := q.db.Exec(ctx, electionAnnouncementFinish, arg.ID, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const electionAnnouncementProgress = `-- name: ElectionAnnouncementProgress :execrows
 UPDATE buzz_election_announcement
-SET "lastMemberId" = $1,
+SET "lastMemberId" = $1::text,
     sent = sent + $2,
     failed = failed + $3,
     skipped = skipped + $4,
     "claimedAt" = now()
-WHERE id = $5 AND "sentAt" IS NULL
+WHERE id = $5 AND "claimToken" = $6 AND "sentAt" IS NULL
+  AND ("lastMemberId" IS NULL OR "lastMemberId" COLLATE "C" < $1::text COLLATE "C")
 `
 
 type ElectionAnnouncementProgressParams struct {
-	LastMemberID pgtype.Text
+	LastMemberID string
 	Sent         int32
 	Failed       int32
 	Skipped      int32
 	ID           string
+	Token        pgtype.UUID
 }
 
-// A batch is done: the place reached, what it sent, and the lease renewed.
-func (q *Queries) ElectionAnnouncementProgress(ctx context.Context, arg ElectionAnnouncementProgressParams) error {
-	_, err := q.db.Exec(ctx, electionAnnouncementProgress,
+// A batch is done: the place reached, what it sent, and the lease renewed. The
+// place only moves forward (bytewise, as the recipients are ordered). No row
+// changed means the holder no longer holds the row.
+func (q *Queries) ElectionAnnouncementProgress(ctx context.Context, arg ElectionAnnouncementProgressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, electionAnnouncementProgress,
 		arg.LastMemberID,
 		arg.Sent,
 		arg.Failed,
 		arg.Skipped,
 		arg.ID,
+		arg.Token,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const electionAnnouncementRelease = `-- name: ElectionAnnouncementRelease :exec
-UPDATE buzz_election_announcement SET "claimedAt" = NULL WHERE id = $1 AND "sentAt" IS NULL
+UPDATE buzz_election_announcement
+SET "claimedAt" = NULL, "claimToken" = NULL
+WHERE id = $1 AND "claimToken" = $2 AND "sentAt" IS NULL
 `
 
+type ElectionAnnouncementReleaseParams struct {
+	ID    string
+	Token pgtype.UUID
+}
+
 // Gives the lease up with the place kept, so the next drainer takes it at once.
-func (q *Queries) ElectionAnnouncementRelease(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, electionAnnouncementRelease, id)
+// Only the holder's own: a stale release must not clear a lease taken since.
+func (q *Queries) ElectionAnnouncementRelease(ctx context.Context, arg ElectionAnnouncementReleaseParams) error {
+	_, err := q.db.Exec(ctx, electionAnnouncementRelease, arg.ID, arg.Token)
+	return err
+}
+
+const electionAnnouncementSupersede = `-- name: ElectionAnnouncementSupersede :exec
+UPDATE buzz_election_announcement
+SET "sentAt" = now(), "claimedAt" = NULL, "claimToken" = NULL
+WHERE "electionId" = $1 AND "sentAt" IS NULL
+`
+
+// A new announcement of an election makes the ones before it that nobody has
+// finished stale: what they say is no longer so. Written in the same transaction
+// as the new row, and it cuts off a drainer that is still working on one (its next
+// write, which carries its token, changes nothing).
+func (q *Queries) ElectionAnnouncementSupersede(ctx context.Context, electionid string) error {
+	_, err := q.db.Exec(ctx, electionAnnouncementSupersede, electionid)
 	return err
 }
 

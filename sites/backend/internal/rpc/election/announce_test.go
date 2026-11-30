@@ -4,6 +4,7 @@ package election
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -242,8 +244,8 @@ func TestAFlipARequestStartsIsQueuedAndAnnouncedByTheDrainItAsksFor(t *testing.T
 	if view := electionIn(t, res.Msg, e.ID); view.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_VOTING {
 		t.Fatalf("phase = %v, want the request to have opened voting", view.Phase)
 	}
-	if got := res.Header().Get(DrainHeader); got != "election" {
-		t.Errorf("%s = %q, want election: an announcement is owed", DrainHeader, got)
+	if got := res.Header().Get(rpc.DrainHeader); got != "election" {
+		t.Errorf("%s = %q, want election: an announcement is owed", rpc.DrainHeader, got)
 	}
 	if len(out.mails) != 0 || r.owedRows(t) != 1 {
 		t.Fatalf("mailed %d with %d owed, want the request to send nothing and queue one announcement", len(out.mails), r.owedRows(t))
@@ -257,11 +259,41 @@ func TestAFlipARequestStartsIsQueuedAndAnnouncedByTheDrainItAsksFor(t *testing.T
 	}
 	// Once only: the next request finds nothing left to do, and says so.
 	again, err := member.Current(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceCurrentRequest{}))
-	if err != nil || again.Header().Get(DrainHeader) != "" {
-		t.Errorf("a second request answered %q (%v), want no drain asked for", again.Header().Get(DrainHeader), err)
+	if err != nil || again.Header().Get(rpc.DrainHeader) != "" {
+		t.Errorf("a second request answered %q (%v), want no drain asked for", again.Header().Get(rpc.DrainHeader), err)
 	}
 	if d := r.drain(t); d.Finished != 0 || len(out.mails) != 2 {
 		t.Errorf("a second drain finished %d and %d emails are out, want 0 and still 2", d.Finished, len(out.mails))
+	}
+}
+
+func TestARefusedCallAfterAFlipStillSaysADrainIsOwed(t *testing.T) {
+	// The flip committed and queued its announcement, and the call then failed: a
+	// vote for a candidate who is not on the ballot. The error carries the header,
+	// so the facade asks for the drain all the same.
+	r, out := announcing(t, true, false)
+	chapter(t, r)
+	member := r.client("voter")
+	past := time.Now().Add(-time.Minute)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Lazy", Candidates: []string{"runner"}, OpensAt: &past})
+
+	_, err := member.Vote(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceVoteRequest{PositionId: e.Positions[0], CandidateId: "nobody"}))
+
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("Vote = %v, want the refusal of a candidate who is not on the ballot", err)
+	}
+	if got := ce.Meta().Get(rpc.DrainHeader); got != "election" {
+		t.Errorf("the error carries %s = %q, want election", rpc.DrainHeader, got)
+	}
+	if len(out.mails) != 0 || r.owedRows(t) != 1 {
+		t.Errorf("mailed %d with %d owed, want nothing sent and the announcement queued", len(out.mails), r.owedRows(t))
+	}
+	// A refusal with nothing owed says nothing.
+	r.drain(t)
+	_, err = member.Vote(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceVoteRequest{PositionId: e.Positions[0], CandidateId: "nobody"}))
+	if errors.As(err, &ce); ce.Meta().Get(rpc.DrainHeader) != "" {
+		t.Errorf("a refusal with nothing owed carries %q", ce.Meta().Get(rpc.DrainHeader))
 	}
 }
 

@@ -38,6 +38,8 @@ type Seen = { path: string; secret: string | null; method: string };
 // without the drain header, and the drain route answers what `drain` says.
 let seen: Seen[] = [];
 let drainHeader: string | null = "election";
+// The Connect call is refused (a vote for a candidate who is not on the ballot).
+let refusing = false;
 let drain: () => Response = () => new Response("{}", { status: 200 });
 let server: ReturnType<typeof Bun.serve>;
 let base: string;
@@ -45,6 +47,7 @@ let base: string;
 beforeEach(() => {
   seen = [];
   drainHeader = "election";
+  refusing = false;
   drain = () => new Response("{}", { status: 200 });
   server = Bun.serve({
     port: 0,
@@ -56,6 +59,15 @@ beforeEach(() => {
         method: request.method,
       });
       if (path === DRAIN) return drain();
+      const headers: Record<string, string> = drainHeader
+        ? { "x-buzz-drain": drainHeader }
+        : {};
+      if (refusing) {
+        return Response.json(
+          { code: "invalid_argument", message: "Request failed." },
+          { status: 400, headers },
+        );
+      }
       return Response.json(
         { years: ["2025-2026"] },
         { headers: drainHeader ? { "x-buzz-drain": drainHeader } : {} },
@@ -94,6 +106,27 @@ describe("callGo and the drain header", () => {
   it("never asks for a drain on a shadow call", async () => {
     const onDrain = mock(() => undefined);
     await years({ onDrain, shadow: true });
+    refusing = true;
+    await expect(years({ onDrain, shadow: true })).rejects.toBeDefined();
+    expect(onDrain).not.toHaveBeenCalled();
+  });
+
+  it("asks once when the call fails after a flip, from the error's headers", async () => {
+    // A refused vote: the flip it triggered committed and queued its announcement,
+    // and Go says so on the error.
+    refusing = true;
+    const onDrain = mock(() => undefined);
+    await expect(years({ onDrain })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(onDrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when a failed call owes nothing", async () => {
+    refusing = true;
+    drainHeader = null;
+    const onDrain = mock(() => undefined);
+    await expect(years({ onDrain })).rejects.toBeDefined();
     expect(onDrain).not.toHaveBeenCalled();
   });
 });
@@ -184,6 +217,15 @@ describe("the facade", () => {
     expect(seen.filter((s) => s.path === DRAIN)).toEqual([
       { path: DRAIN, secret: SECRET, method: "POST" },
     ]);
+  });
+
+  it("asks for the drain after a call that failed, too", async () => {
+    refusing = true;
+    const tasks: (() => Promise<unknown>)[] = [];
+    await expect(
+      createCaller(context((task) => tasks.push(task))).election.years(),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(tasks).toHaveLength(1);
   });
 
   it("asks for nothing when Go owes nothing", async () => {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/election"
@@ -131,8 +132,10 @@ func TestADrainThatDiedIsResumedFromItsPlaceOnceTheLeaseHasLapsed(t *testing.T) 
 	r := newRig(t)
 	r.opened(t, 12)
 	// A drainer that took the row and saved its place after the fifth member, then
-	// died. It had posted to the channel, and mailed the first five (counted).
-	r.exec(t, `UPDATE buzz_election_announcement SET "claimedAt" = now() - interval '30 seconds', "lastMemberId" = 'm05', sent = 5, channel = 'posted'`)
+	// died in the loop: the state it leaves is what it saved before the loop, the
+	// post claimed (its result is saved only when the post comes back, which it did
+	// not live to see), and the counts of the batch it finished.
+	r.exec(t, `UPDATE buzz_election_announcement SET "claimedAt" = now() - interval '30 seconds', "claimToken" = gen_random_uuid(), "lastMemberId" = 'm05', sent = 5, channel = 'pending'`)
 
 	// Within the lease nobody else takes it.
 	if out := r.drain(t); out.Finished != 0 || out.Owed != 1 || r.sent.Count() != 0 {
@@ -150,8 +153,8 @@ func TestADrainThatDiedIsResumedFromItsPlaceOnceTheLeaseHasLapsed(t *testing.T) 
 			t.Errorf("%s was mailed %d times, want %d: only those after the saved place", id, r.sent.Mailed(id), want)
 		}
 	}
-	if got := r.row(t); got.Sent != 12 || r.sent.Calls[0].Posted != 0 {
-		t.Errorf("row = %+v with %d posts, want 12 sent in all and no second post", got, r.sent.Calls[0].Posted)
+	if got := r.row(t); got.Sent != 12 || r.sent.Calls[0].Posted != 0 || got.Channel == nil || *got.Channel != "pending" {
+		t.Errorf("row = %+v with %d posts, want 12 sent in all and no second post, whose result nobody saw", got, r.sent.Calls[0].Posted)
 	}
 }
 
@@ -289,6 +292,148 @@ func TestOnlyTheStepsThatHaveAMessageAreQueued(t *testing.T) {
 	}
 	if !slices.Equal(phases, []string{"voting", "published"}) {
 		t.Errorf("queued %v, want voting and the results, not the close", phases)
+	}
+	// The results made the announcement of voting stale, and it was never sent.
+	var finished, owed int
+	if err := r.pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE "sentAt" IS NOT NULL), count(*) FILTER (WHERE "sentAt" IS NULL) FROM buzz_election_announcement`).Scan(&finished, &owed); err != nil {
+		t.Fatal(err)
+	}
+	if finished != 1 || owed != 1 {
+		t.Errorf("%d finished and %d owed, want the older one finished and the results owed", finished, owed)
+	}
+	if r.drain(t).Finished != 1 || r.sent.Count() != 1 || r.sent.Calls[0].Phase != election.Published {
+		t.Errorf("sent %+v, want only the results", r.sent.Calls)
+	}
+}
+
+func TestAnAnnouncementOfAPhaseTheElectionHasLeftIsFinishedUnsent(t *testing.T) {
+	// The message says what is so, so it goes only while the election is in the
+	// phase of the row: closing the polls before the drain makes "Voting is open"
+	// false, and a post of it would mislead.
+	r := newRig(t)
+	id := r.opened(t, 3)
+	r.officerAdvance(t, id, election.Closed)
+
+	if out := r.drain(t); out.Finished != 1 || out.Owed != 0 {
+		t.Fatalf("drain = %+v, want the stale announcement finished", out)
+	}
+	if r.sent.Count() != 0 || r.row(t).Done == nil || r.row(t).Sent != 0 {
+		t.Errorf("%d sent, row %+v; want nothing sent, and the row finished", r.sent.Count(), r.row(t))
+	}
+}
+
+func TestADrainerThatLostItsLeaseStopsAndChangesNothing(t *testing.T) {
+	// A save that stalled past the lease lets a second drainer take the row. The
+	// first, at its next save, finds the row is not its own: it stops (no more
+	// batches), does not move the place back, and its release does not clear the
+	// lease that is the new holder's.
+	r := newRig(t)
+	r.opened(t, 12)
+	var token string
+	r.sent.Each = func(context.Context, []string) {
+		if r.sent.Count() > 0 && token != "" {
+			return
+		}
+		// The first batch is in the air: another drainer takes over.
+		r.exec(t, `UPDATE buzz_election_announcement SET "claimToken" = gen_random_uuid()`)
+		if err := r.pool.QueryRow(t.Context(), `SELECT "claimToken"::text FROM buzz_election_announcement`).Scan(&token); err != nil {
+			t.Error(err)
+		}
+	}
+
+	out, err := r.flow.Drain(t.Context(), time.Now().Add(time.Minute))
+
+	if err != nil || out.Finished != 0 {
+		t.Fatalf("Drain = %+v, %v; want it to stop quietly", out, err)
+	}
+	if n := len(r.sent.Batches); n != 1 {
+		t.Errorf("%d batches were mailed, want the one that was in the air", n)
+	}
+	var held string
+	var last *string
+	var claimed *time.Time
+	if err := r.pool.QueryRow(t.Context(), `SELECT "claimToken"::text, "lastMemberId", "claimedAt" FROM buzz_election_announcement`).Scan(&held, &last, &claimed); err != nil {
+		t.Fatal(err)
+	}
+	if held != token || last != nil || claimed == nil {
+		t.Errorf("row holds %q (want %q), place %v, claimed %v; want the new holder's lease and the place untouched", held, token, last, claimed)
+	}
+}
+
+func TestADeletedElectionStopsADrainThatIsMailingIt(t *testing.T) {
+	r := newRig(t)
+	id := r.opened(t, 12)
+	r.sent.Each = func(context.Context, []string) {
+		if len(r.sent.Batches) == 0 {
+			r.exec(t, `DELETE FROM buzz_election WHERE id = $1`, id)
+		}
+	}
+
+	if _, err := r.flow.Drain(t.Context(), time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := len(r.sent.Batches); n != 1 {
+		t.Errorf("%d batches were mailed after the election was deleted, want only the one in the air", n)
+	}
+}
+
+func TestThePlaceOnlyMovesForward(t *testing.T) {
+	r := newRig(t)
+	r.opened(t, 12)
+	q := buzz.New(r.pool)
+	a, err := q.ElectionAnnouncementClaim(t.Context(), pgtype.Text{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(last string) int64 {
+		n, err := q.ElectionAnnouncementProgress(t.Context(), buzz.ElectionAnnouncementProgressParams{LastMemberID: last, ID: a.ID, Token: a.ClaimToken})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if save("m08") != 1 || save("m05") != 0 || save("m08") != 0 || save("m09") != 1 {
+		t.Error("the place moved backwards or stood still, or would not move on")
+	}
+	if got := r.row(t); got.Last == nil || *got.Last != "m09" {
+		t.Errorf("place = %v, want m09", got.Last)
+	}
+}
+
+func TestThePostIsClaimedBeforeItIsMade(t *testing.T) {
+	// Whatever a drainer does after this point, a successor must not post again.
+	r := newRig(t)
+	r.opened(t, 3)
+	var channel *string
+	r.sent.Each = func(context.Context, []string) {
+		if err := r.pool.QueryRow(t.Context(), `SELECT channel FROM buzz_election_announcement`).Scan(&channel); err != nil {
+			t.Error(err)
+		}
+	}
+
+	r.drain(t)
+
+	if channel == nil {
+		t.Error("the first batch was mailed before the post was claimed")
+	}
+	if got := r.row(t); got.Channel == nil || *got.Channel != "posted" || r.sent.Calls[0].Posted != 1 {
+		t.Errorf("row %+v with %d posts, want the one post, saved", got, r.sent.Calls[0].Posted)
+	}
+}
+
+func TestADrainWhoseRequestEndsWithinABatchStartsNone(t *testing.T) {
+	// A batch ends within its own 6 s, so one may start only that long before the
+	// context does: a slow run of flips cannot push a batch past the function's end.
+	r := newRig(t)
+	r.opened(t, 12)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+
+	out, err := r.flow.Drain(ctx, time.Now().Add(time.Minute))
+
+	if err != nil || out.Finished != 0 || out.Owed != 1 || r.sent.Count() != 0 {
+		t.Errorf("Drain = %+v (%v) with %d sent, want nothing started and the announcement still owed", out, err, r.sent.Count())
 	}
 }
 
