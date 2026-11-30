@@ -1297,9 +1297,10 @@ export const handler: Handler = {
           description: "Make the post you are in the home of an event",
           options: [
             {
-              ...DATE_OPTION,
+              type: STRING,
+              name: "date",
               description: "A new event's date. Leave empty if you choose one",
-              required: false,
+              max_length: MAX_DATE_INPUT_LENGTH,
             },
             {
               ...EVENT_OPTION,
