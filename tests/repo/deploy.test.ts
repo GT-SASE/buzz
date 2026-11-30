@@ -9,12 +9,13 @@ type Service = {
   installCommand?: string;
   buildCommand?: string;
   bindings?: { type: string; service: string; format: string; env: string }[];
+  functions?: Record<string, { maxDuration?: number }>;
 };
 
 type Vercel = {
   bunVersion: string;
   regions: string[];
-  env: { AUTH_REDIRECT_PROXY_URL?: string };
+  env: { AUTH_REDIRECT_PROXY_URL?: string; PRIVATE_API_URL?: string };
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
   rewrites: { source: string; destination: { service: string } }[];
@@ -145,8 +146,45 @@ describe("vercel deploy", () => {
       "/internal",
       "/internal/discord/interactions",
       "/internal/discord/deferred",
+      "/internal/election/announcements/drain",
     ]) {
       expect(serviceFor(path)).toBe("frontend");
+    }
+  });
+
+  it("reaches the backend over the private binding only", () => {
+    // Vercel injects PRIVATE_API_URL at runtime. A value set here would replace
+    // the private address with a public one, and the session cookie and the
+    // internal secret travel in the headers of every call.
+    expect(vercel.env).not.toHaveProperty("PRIVATE_API_URL");
+    expect(frontend.bindings?.map((binding) => binding.env)).toEqual([
+      "PRIVATE_API_URL",
+    ]);
+    expect(
+      readFileSync("vercel.toml", "utf8")
+        .split("\n")
+        .some((line) => /^\s*PRIVATE_API_URL\s*=\s*"https?:/.test(line)),
+    ).toBe(false);
+  });
+
+  it("keeps the 60 s the routes that call the backend have, and gives the backend as much", () => {
+    // maxDuration is set in each route's code, so the move to Services leaves it
+    // where it was. The backend's own limit is Hobby's 300 s while no `functions`
+    // setting names one, and a setting added later must not go under 60.
+    for (const file of [
+      "sites/web/src/app/api/trpc/[trpc]/route.ts",
+      "sites/web/src/app/api/discord/interactions/route.ts",
+      "sites/web/src/app/api/cron/discord-reminders/route.ts",
+      "sites/web/src/app/portal/(member)/elections/page.tsx",
+      "sites/web/src/app/portal/(member)/admin/elections/page.tsx",
+    ]) {
+      expect(readFileSync(file, "utf8")).toContain(
+        "export const maxDuration = 60;",
+      );
+    }
+    const functions = backend.functions ?? {};
+    for (const [pattern, config] of Object.entries(functions)) {
+      expect(config.maxDuration ?? 60, pattern).toBeGreaterThanOrEqual(60);
     }
   });
 
