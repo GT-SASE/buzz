@@ -162,15 +162,29 @@ describe("askGo", () => {
   });
 
   it.each<[string, () => void]>([
-    ["is not configured", () => stubEnv("PRIVATE_API_URL", undefined)],
-    ["has no secret", () => stubEnv("BACKEND_INTERNAL_SECRET", " ")],
+    [
+      "is not configured",
+      () => {
+        stubEnv("PRIVATE_API_URL", undefined);
+      },
+    ],
+    [
+      "has no secret",
+      () => {
+        stubEnv("BACKEND_INTERNAL_SECRET", " ");
+      },
+    ],
     [
       "is at an address that is not http",
-      () => stubEnv("PRIVATE_API_URL", "file:///etc"),
+      () => {
+        stubEnv("PRIVATE_API_URL", "file:///etc");
+      },
     ],
     [
       "is at an address that is not a URL",
-      () => stubEnv("PRIVATE_API_URL", "go"),
+      () => {
+        stubEnv("PRIVATE_API_URL", "go");
+      },
     ],
   ])(
     "answers nothing, and sends nothing, when Go %s",
@@ -264,7 +278,12 @@ describe("relayDeferred", () => {
       "cannot be reached",
       () => send.mockRejectedValue(new TypeError(`${SEALED} ${SECRET}`)),
     ],
-    ["is not configured", () => stubEnv("PRIVATE_API_URL", undefined)],
+    [
+      "is not configured",
+      () => {
+        stubEnv("PRIVATE_API_URL", undefined);
+      },
+    ],
   ])(
     "never rejects when Go %s, and logs neither the sealed text nor what Go said",
     async (_label, arrange) => {
