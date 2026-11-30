@@ -17,7 +17,7 @@ The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are conn
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
 
-`version` is `dev` unless the build sets it with `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`. Nothing sets `version` yet. Vercel's Go preset builds with its own flags, so the deployed service reports `dev`, and smoke compares `commit`. Passing the repo version in needs a build command for the service, which a later PR adds.
+`version` is the repo version in `sites/backend/package.json` (MAJOR.MINOR.0, the line every workspace shares, `tests/repo/versions.test.ts`), which the root package `backend` (`sites/backend/version.go`) embeds, so Vercel's Go build reports it with no flags. The site's footer adds a patch counted from git history; the Go build on Vercel has no copy of that history, so the patch is not in it, and a build that has one can set `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`, which wins. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`, and it names the exact build; smoke compares it.
 
 Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLCHAIN=auto` (the default), any Go 1.21 or later downloads the pinned release. `sites/backend/package.json` holds the repo version and no dependencies, so Bun links the workspace and creates no `node_modules` there.
 
@@ -380,7 +380,7 @@ Everything else is in the PR. At merge the owner changes three settings and chec
 6. On the PR, open the newest preview deployment and choose Redeploy, with the build cache off.
 7. Check the preview. It sits behind Deployment Protection, so use a logged-in browser or the project's bypass secret.
    - The build log shows both services. The backend log fetches go1.27.4 (A1, A8). The frontend install ran from the repo root (A10).
-   - `GET <preview>/api/backend/version` answers `{"version":"dev","commit":"<first 7 of the PR head>"}` (A1, A6).
+   - `GET <preview>/api/backend/version` answers `{"version":"<package.json version>","commit":"<first 7 of the PR head>"}` (A1, A6).
    - `POST <preview>/rpc/buzz.v1.AuthService/Whoami`, `POST <preview>/internal/discord/interactions`, `POST <preview>/internal/election/announcements/drain` and `GET <preview>/healthz` answer Next's 404, not a Go response.
    - `/`, `/events`, `/about` and `/portal/signin` render.
    - The deployment's function list shows the Next routes on the Bun runtime (A7).
