@@ -101,3 +101,34 @@ func TestCachedProbeSharesOneProbeAmongConcurrentCallers(t *testing.T) {
 		t.Fatalf("probe ran %d times for 50 concurrent callers, want 1", got)
 	}
 }
+
+// A caller that read the cache just before a probe finished joins no flight, and must
+// not start a probe of its own: the answer is already there.
+func TestCachedProbeDoesNotProbeAgainForACallerThatMissedTheCacheJustBeforeTheAnswer(t *testing.T) {
+	t.Parallel()
+	var calls, hooked atomic.Int64
+	p := newCachedProbe(func(context.Context) error { calls.Add(1); return nil }, 15*time.Second)
+	missed, resume := make(chan struct{}), make(chan struct{})
+	p.beforeFlight = func() {
+		if hooked.Add(1) == 1 {
+			// The first caller has read an empty cache. It waits here while another probes.
+			missed <- struct{}{}
+			<-resume
+		}
+	}
+
+	late := make(chan error, 1)
+	go func() { late <- p.check(t.Context()) }()
+	<-missed
+	if err := p.check(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	close(resume)
+
+	if err := <-late; err != nil {
+		t.Fatalf("the late caller got %v, want the probe's nil", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("probe ran %d times, want 1", got)
+	}
+}
