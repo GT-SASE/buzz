@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -1613,23 +1614,36 @@ func TestTaskCommandDefinition(t *testing.T) {
 	}
 }
 
-func TestVersionFingerprintMatchesPostgresText(t *testing.T) {
-	// The TypeScript hashed the text Postgres gives a timestamptz in UTC after isoTimestamp
-	// (db/parsers.ts) made it ISO, so a Confirm button shown by one backend and clicked in
-	// the other still matches. The hashes are what the TypeScript's own isoTimestamp and
-	// versionFingerprint give for the same Postgres text.
-	//
-	// ports: shared.ts versionFingerprint, parsers.ts isoTimestamp
-	for _, tc := range []struct {
-		at         time.Time
-		text, hash string
-	}{
-		{time.Date(2030, time.January, 10, 12, 0, 0, 123456000, time.UTC), "2030-01-10T12:00:00.123456+00:00", "359666b74048051f"},
-		{time.Date(2030, time.March, 4, 5, 6, 7, 890120000, time.UTC), "2030-03-04T05:06:07.89012+00:00", "8fc48a827a20c052"},
-		{time.Date(2030, time.March, 4, 5, 6, 7, 0, time.UTC), "2030-03-04T05:06:07+00:00", "51d55e1a7da4e710"},
-	} {
-		requireEqual(t, formatVersion(tc.at), tc.text)
-		requireEqual(t, formatVersion(tc.at.In(time.FixedZone("x", -5*3600))), tc.text)
-		requireEqual(t, versionFingerprint(tc.at), tc.hash)
+// The TypeScript hashes updated_at after isoTimestamp (db/parsers.ts) made Postgres's text
+// ISO, and versionFingerprint hashes that, so a Confirm button shown by one backend and
+// clicked in the other matches only if Go builds the same text and the same hash. The
+// golden file holds what the TypeScript's own functions give for each way Postgres writes
+// a timestamp; sites/discord-bot/scripts/version-fingerprint-golden.test.ts keeps it
+// equal to the bot.
+//
+// ports: shared.ts versionFingerprint, parsers.ts isoTimestamp
+func TestVersionFingerprintMatchesTheTypeScriptBot(t *testing.T) {
+	raw, err := os.ReadFile("testdata/version-fingerprint.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Postgres, ISO, Fingerprint string }
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) < 4 {
+		t.Fatalf("%d cases in the golden file", len(cases))
+	}
+	for _, tc := range cases {
+		t.Run(tc.Postgres, func(t *testing.T) {
+			at, err := time.Parse("2006-01-02 15:04:05.999999999-07", tc.Postgres)
+			if err != nil {
+				t.Fatal(err)
+			}
+			requireEqual(t, formatVersion(at), tc.ISO)
+			// The session's zone does not matter: pgx hands over an instant.
+			requireEqual(t, formatVersion(at.In(time.FixedZone("x", -5*3600))), tc.ISO)
+			requireEqual(t, versionFingerprint(at), tc.Fingerprint)
+		})
 	}
 }
