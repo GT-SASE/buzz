@@ -92,7 +92,7 @@ func (s *Service) seatStates(ctx context.Context, userID string, ids []string) (
 		return states, err
 	}
 	for _, w := range waiting {
-		place, err := s.waitlistPlace(ctx, w.EventId, w.CreatedAt)
+		place, err := waitlistPlace(ctx, s.q, w.EventId, w.CreatedAt)
 		if db.IsUndefinedTable(err) {
 			return states, nil
 		}
@@ -112,8 +112,8 @@ func (s *Service) seatStates(ctx context.Context, userID string, ids []string) (
 // that exists the two number a line alike. A writer that stored microseconds
 // would make the TypeScript miscount (its Date is cut below the row it asks
 // for), so the writes of P19 must store milliseconds until that code is gone.
-func (s *Service) waitlistPlace(ctx context.Context, eventID string, joinedAt time.Time) (int32, error) {
-	n, err := s.q.EventWaitlistAhead(ctx, buzz.EventWaitlistAheadParams{
+func waitlistPlace(ctx context.Context, q *buzz.Queries, eventID string, joinedAt time.Time) (int32, error) {
+	n, err := q.EventWaitlistAhead(ctx, buzz.EventWaitlistAheadParams{
 		EventId:  eventID,
 		JoinedAt: pgtype.Timestamptz{Time: joinedAt, Valid: true},
 	})

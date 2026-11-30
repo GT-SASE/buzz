@@ -3,7 +3,8 @@
 // officer's list, door list and export, and everything a member sees of events.
 // Then the officer's writes (create, update, the door and its code, and the
 // check-ins an officer makes and undoes), which every OFFICER method of this
-// service is. The member's writes (check-in, RSVP) are added to the same Service.
+// service is. Last the member's writes: the door (CheckIn, selfcheckin.go) and
+// the seats (Rsvp and CancelRsvp, rsvp.go), each for the caller alone.
 //
 // Two rules hold for every method. The stored check-in key (buzz_event.checkInCode)
 // is a bearer credential, so no response has a field for it, and only the queries
@@ -29,7 +30,6 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
-	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
@@ -398,12 +398,8 @@ func (s *Service) Peek(ctx context.Context, req *connect.Request[buzzv1.EventSer
 	if err != nil {
 		return nil, err
 	}
-	// z.string().min(4).max(32), which counts code points.
-	switch n := jstext.ZodLen(req.Msg.Code); {
-	case n < 4:
-		return nil, rpc.Invalid(rpc.Violation{Field: "code", Message: "Too small: expected string to have >=4 characters"})
-	case n > 32:
-		return nil, rpc.Invalid(rpc.Violation{Field: "code", Message: "Too big: expected string to have <=32 characters"})
+	if err := codeProblem(req.Msg.Code); err != nil {
+		return nil, err
 	}
 	if err := s.limit.Assert(ctx, "check-in-peek:"+c.ID, ratelimit.CheckIn); err != nil {
 		return nil, err
