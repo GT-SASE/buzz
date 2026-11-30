@@ -87,6 +87,7 @@ export const ROUTE_CALLS = {
   "resume.upload": { type: "mutation", level: "member" },
   "headshot.upload": { type: "mutation", level: "member" },
   "headshot.removeMine": { type: "mutation", level: "member" },
+  "page.uploadImage": { type: "mutation", level: "officer" },
 } as const;
 
 export type RouteCall = keyof typeof ROUTE_CALLS;

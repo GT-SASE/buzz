@@ -34,6 +34,8 @@ export function isoOf(at: Timestamp | undefined): string {
 export type FailureMessages = {
   /** What a caller whose session Go no longer accepts is told. */
   signIn: string;
+  /** The route's own sentence for a limit, where it is not the usual one. */
+  limit?: string;
   /**
    * Go's own sentences for a service that is not ready. Only these are passed on:
    * another `Unavailable` is a network or platform error, whose text is not ours.
@@ -69,7 +71,10 @@ export function goFailure(error: unknown, messages: FailureMessages): Response {
       case Code.NotFound:
         return answer(error.rawMessage, 404);
       case Code.ResourceExhausted:
-        return answer("Too many requests. Try again shortly.", 429);
+        return answer(
+          messages.limit ?? "Too many requests. Try again shortly.",
+          429,
+        );
       case Code.Unavailable:
         if (messages.notReady?.includes(error.rawMessage)) {
           return answer(error.rawMessage, 503);
