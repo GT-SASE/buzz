@@ -551,6 +551,55 @@ func TestCheckInRefusesAnotherEventsCodeAndACodeOfTheRightKeyAndTheWrongMAC(t *t
 	}
 }
 
+// ports: events-v2b "serves the officer screen the same code the door accepts":
+// what PresentCode shows, a member scans.
+func TestCheckInAcceptsTheCodeThePresenterShows(t *testing.T) {
+	f := setup(t)
+	f.door(spec{id: "present", startsAt: clock.Add(time.Hour)})
+	shown, err := f.as("officer").PresentCode(t.Context(), req(&buzzv1.EventServicePresentCodeRequest{Id: "present"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := mustCheckIn(t, f.as("cy"), shown.Msg.Code); res.EventTitle != "Event present" {
+		t.Errorf("answer = %v", res)
+	}
+}
+
+// ports: events-v2b "keeps RSVPs and check-ins per occurrence": an RSVP to one
+// occurrence of a series is not one to the other, and a scan checks in to the
+// occurrence its code names.
+func TestRsvpsAndCheckInsAreKeptPerOccurrenceOfASeries(t *testing.T) {
+	f := setup(t)
+	made := create(t, f.as("officer"), &buzzv1.EventServiceCreateRequest{
+		Title: "Weekly", StartsAt: stamp(clock.Add(time.Hour)), PointsValue: ptr(int32(10)),
+		Repeat: &buzzv1.EventRepeat{Cadence: buzzv1.EventCadence_EVENT_CADENCE_WEEKLY, Count: ptr(int32(2))},
+	})
+	occ := f.occurrences(made.Id)
+	if len(occ) != 2 {
+		t.Fatalf("%d occurrences", len(occ))
+	}
+	first, second := occ[0], occ[1]
+
+	mustRsvp(t, f.as("ada"), second.ID)
+	if got := f.going(first.ID); len(got) != 0 {
+		t.Errorf("going to the first = %v", got)
+	}
+	if got := f.going(second.ID); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going to the second = %v", got)
+	}
+
+	// The first is inside its check-in window: scan it.
+	if res := mustCheckIn(t, f.as("ada"), f.shown(first.ID)); res.EventTitle != first.Title {
+		t.Errorf("answer = %v", res)
+	}
+	if got := f.checkedIn(first.ID); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("checked in to the first = %v", got)
+	}
+	if got := f.checkedIn(second.ID); len(got) != 0 {
+		t.Errorf("checked in to the second = %v", got)
+	}
+}
+
 // ports: events-v2b "revoking kills every code issued so far at once and writes
 // an audit row", from the door's side.
 func TestCheckInRefusesACodeIssuedBeforeTheKeyWasRegenerated(t *testing.T) {
