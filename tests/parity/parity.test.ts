@@ -15,8 +15,27 @@ mock.module(
   () => ({ default: () => ({}) }),
 );
 
-const { normalize, startHarness } = await import("./harness");
+const { blankDrawn, normalize, startHarness } = await import("./harness");
 const { CASES } = await import("./cases");
+
+describe("blankDrawn", () => {
+  const drawn = { "buzz_x.key": /^[A-Z]{4}$/ };
+
+  it("blanks a column of the shape a drawn value has, and keeps one that is not", () => {
+    const tables = {
+      buzz_x: [{ key: "ABCD" }, { key: "abcd" }, { key: null }],
+    };
+    expect(blankDrawn(tables, drawn)).toEqual({
+      buzz_x: [{ key: "<drawn>" }, { key: "abcd" }, { key: null }],
+    });
+  });
+
+  it("leaves the tables alone when a case draws nothing, and the other tables when it does", () => {
+    const tables = { buzz_x: [{ key: "ABCD" }], buzz_y: [{ key: "ABCD" }] };
+    expect(blankDrawn(tables, undefined)).toBe(tables);
+    expect(blankDrawn(tables, drawn).buzz_y).toEqual([{ key: "ABCD" }]);
+  });
+});
 
 describe("normalize", () => {
   const id = (n: number) =>

@@ -22,14 +22,21 @@ const SenderName = "GT SASE"
 // keeps the two apart.
 const sendTimeout = 10 * time.Second
 
-// Message is one plain-text email.
+// Message is one plain-text email, with a calendar entry when Invite is set.
 type Message struct {
 	From    mail.Address
 	ReplyTo string // empty for none
 	To      string
 	Subject string
 	Text    string
+	Invite  *Invite
 }
+
+// Invite is the calendar entry of a message, as nodemailer's icalEvent is: the
+// text of an iCalendar object and the METHOD it was made for (REQUEST or
+// CANCEL), which a mail client reads to put the entry on a calendar or take it
+// off.
+type Invite struct{ Method, Content string }
 
 // Transport delivers a Message. Gmail's is the only one in production; a test
 // passes a fake, and no test ever reaches the network.
@@ -57,6 +64,16 @@ func FromEnv(getenv func(string) string) *Mailer {
 // Send sends one message. The error is the transport's; a caller logs it and
 // counts the message as failed.
 func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
+	return m.send(ctx, to, subject, text, nil)
+}
+
+// SendInvite sends a message that puts an event on the recipient's calendar, or
+// takes it off.
+func (m *Mailer) SendInvite(ctx context.Context, to, subject, text string, invite Invite) error {
+	return m.send(ctx, to, subject, text, &invite)
+}
+
+func (m *Mailer) send(ctx context.Context, to, subject, text string, invite *Invite) error {
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	return m.Transport.Send(ctx, Message{
@@ -65,5 +82,6 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 		To:      to,
 		Subject: subject,
 		Text:    text,
+		Invite:  invite,
 	})
 }

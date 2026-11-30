@@ -11,9 +11,11 @@ package checkincode
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
+	"math/big"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +37,25 @@ const Alphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 // MACLength is how many characters of MAC follow the key.
 const MACLength = 8
+
+// KeyLength is how many characters an event's stored key has.
+const KeyLength = 8
+
+// NewKey draws the stored key of an event: KeyLength characters of Alphabet, each
+// drawn uniformly, as newCheckInCode does with randomInt. A modulo of random
+// bytes would favour the first glyphs.
+func NewKey() (string, error) {
+	var key [KeyLength]byte
+	n := big.NewInt(int64(len(Alphabet)))
+	for i := range key {
+		d, err := rand.Int(rand.Reader, n)
+		if err != nil {
+			return "", err
+		}
+		key[i] = Alphabet[d.Int64()]
+	}
+	return string(key[:]), nil
+}
 
 // ErrNotConfigured is a missing AUTH_SECRET. It fails closed: a constant in its
 // place would make every code forgeable.
