@@ -33,9 +33,11 @@ func (w *world) channelStatus(g guildFx) string {
 	return w.text(`SELECT status::text FROM discord_bot.managed_channels WHERE guild_id = $1`, g.GuildID)
 }
 
-// succeededRun is a finished run of the job this many hours ago.
+// succeededRun is a finished run of the job this many hours ago, by this machine's clock,
+// which is the one a freshness is measured on: the database's may differ by a moment.
 func (w *world) succeededRun(job string, hoursAgo int) {
-	w.exec(`INSERT INTO discord_bot.job_runs (job_name, status, started_at, heartbeat_at, finished_at) VALUES ($1, 'succeeded', now() - make_interval(hours => $2), now() - make_interval(hours => $2), now())`, job, hoursAgo)
+	startedAt := time.Now().Add(-time.Duration(hoursAgo) * time.Hour)
+	w.exec(`INSERT INTO discord_bot.job_runs (job_name, status, started_at, heartbeat_at, finished_at) VALUES ($1, 'succeeded', $2, $2, $2)`, job, startedAt)
 }
 
 func TestTheHealthCheck(t *testing.T) {
