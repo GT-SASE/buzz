@@ -246,3 +246,44 @@ func TestAFlipARequestStartsIsAnnouncedBeforeItAnswersWithoutADefer(t *testing.T
 		t.Errorf("%d emails after a second request, want still 2", len(out.mails))
 	}
 }
+
+func TestOnlyTheRequestThatWinsTheFlipAnnouncesIt(t *testing.T) {
+	// Many requests see the election as due at once: members reading it, an officer
+	// listing it, and the cron's own run. One of them takes the row lock and moves
+	// the phase; the rest find it moved ("already moved") and say nothing. So the
+	// members on the frozen list get one email each, not one per request.
+	r, out := announcing(t, true, true)
+	chapter(t, r)
+	member, boss := r.client("voter"), r.officer(t, "boss")
+	past := time.Now().Add(-time.Minute)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Race", Candidates: []string{"runner"}, OpensAt: &past})
+
+	errs := concurrently(12, func(i int) error {
+		switch i % 3 {
+		case 0:
+			return try(member.Current, &buzzv1.ElectionServiceCurrentRequest{})
+		case 1:
+			return try(boss.List, &buzzv1.ElectionServiceListRequest{})
+		}
+		_, err := r.flow.RunScheduledFlips(context.Background(), time.Now(), nil)
+		return err
+	})
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("caller %d: %v", i, err)
+		}
+	}
+
+	if got := r.phase(t, e.ID); got != "voting" {
+		t.Fatalf("phase = %q, want voting", got)
+	}
+	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
+		t.Errorf("mailed %v, want each member on the list once", got)
+	}
+	if len(out.posts) != 1 {
+		t.Errorf("channel posts = %d, want 1", len(out.posts))
+	}
+	if n := r.count(t, `SELECT count(*) FROM buzz_audit_log WHERE "targetId" = $1 AND action = 'election.set_phase'`, e.ID); n != 1 {
+		t.Errorf("phase audit rows = %d, want 1", n)
+	}
+}
