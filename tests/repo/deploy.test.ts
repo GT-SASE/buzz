@@ -19,6 +19,12 @@ type Vercel = {
   env: { AUTH_REDIRECT_PROXY_URL?: string; PRIVATE_API_URL?: string };
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
+  images?: {
+    sizes: number[];
+    qualities: number[];
+    formats: string[];
+    minimumCacheTTL: number;
+  };
   rewrites: { source: string; destination: { service: string } }[];
 };
 
@@ -225,6 +231,26 @@ describe("vercel deploy", () => {
     for (const [pattern, config] of Object.entries(functions)) {
       expect(config.maxDuration ?? 60, pattern).toBeGreaterThanOrEqual(60);
     }
+  });
+
+  it("turns Vercel's image optimizer on with the sizes next/image asks for", () => {
+    // With services Vercel does not lift the frontend's image config to the
+    // project, and /_next/image is a 404 without a project-level one.
+    const nextConfig = readFileSync("sites/web/next.config.ts", "utf8");
+    const deviceSizes = /deviceSizes:\s*\[([^\]]*)\]/
+      .exec(nextConfig)?.[1]
+      ?.split(",")
+      .map((size) => Number(size.trim()));
+    expect(deviceSizes?.length).toBeGreaterThan(0);
+    const otherKeys = /imageSizes|qualities|formats|minimumCacheTTL/;
+    expect(otherKeys.test(nextConfig)).toBe(false);
+    const nextDefaultImageSizes = [16, 32, 48, 64, 96, 128, 256, 384];
+    expect(vercel.images?.sizes).toEqual(
+      [...nextDefaultImageSizes, ...(deviceSizes ?? [])].sort((a, b) => a - b),
+    );
+    expect(vercel.images?.qualities).toEqual([75]);
+    expect(vercel.images?.formats).toEqual(["image/webp"]);
+    expect(vercel.images?.minimumCacheTTL).toBe(14400);
   });
 
   it("schedules each cron on a route the web app serves", () => {
