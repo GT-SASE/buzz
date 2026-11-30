@@ -29,9 +29,3 @@ export function listRoutes(): Route[] {
     })
     .sort((a, b) => a.url.localeCompare(b.url));
 }
-
-export function formatRoutes(): string {
-  return listRoutes()
-    .map((r) => `${r.url}  [${r.tag}]  ${r.file}`)
-    .join("\n");
-}
