@@ -159,8 +159,9 @@ async function uploadViaGo(req: NextRequest, actorId: string) {
     return jsonError(TOO_LARGE, 413);
   }
 
-  const form = await req.formData();
-  const file = form.get("file");
+  // A body that is not a form, or is cut short, is a request with no file: it counts.
+  const form = await req.formData().catch(() => null);
+  const file = form?.get("file");
   if (!(file instanceof File)) {
     return refusedAfterToken(actorId, "Choose a PDF to upload.");
   }
