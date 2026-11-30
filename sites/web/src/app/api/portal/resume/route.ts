@@ -24,6 +24,12 @@ export const dynamic = "force-dynamic";
 /** The same words as the TypeScript parse below and as Go, for a file over the limit. */
 const TOO_LARGE = "Resumes must be a PDF of 2 MB or less.";
 
+/** What a multipart form adds to the file it carries, with room to spare. */
+const FORM_SLACK_BYTES = 64 * 1024;
+
+/** The limiter key of a member's uploads: the one Go counts under, and this route did. */
+const uploadKey = (userId: string) => `resume-upload:${userId}`;
+
 /** Go's own sentence for a table that is not there yet: the only one passed on. */
 const NOT_READY = "Resume storage is not ready yet.";
 
@@ -77,15 +83,9 @@ export async function POST(req: NextRequest) {
     return jsonError("Sign in to upload a resume.", 401);
   }
 
-  if (servedByGo("resume.upload")) return uploadViaGo(req);
+  if (servedByGo("resume.upload")) return uploadViaGo(req, session.user.id);
 
-  if (
-    !(await takeToken(
-      db,
-      `resume-upload:${session.user.id}`,
-      RESUME_UPLOAD_LIMIT,
-    ))
-  ) {
+  if (!(await takeToken(db, uploadKey(session.user.id), RESUME_UPLOAD_LIMIT))) {
     return jsonError("Too many requests. Try again shortly.", 429);
   }
 
@@ -142,19 +142,30 @@ export async function POST(req: NextRequest) {
 
 /**
  * Go keeps the rules of the file and takes the limiter token itself, before it
- * looks at the file, as this route did. A file over the limit is refused here,
- * before it is read or sent: Connect JSON grows bytes by a third, so a file of
- * about 3.75 MB or more would otherwise meet Go's 5 MB read limit and a
- * different message. That refusal costs no token.
+ * looks at the file, as this route did. What Go never sees is what Next refuses
+ * first, and each of those must cost what it cost, or a member could loop them
+ * without ever being limited:
+ *
+ * - a request whose `Content-Length` is well over the limit is refused before the
+ *   body is read, at no cost, as the body is never read;
+ * - no file, and a file over the limit, take the token Go would have taken, under
+ *   the same key. A file over the limit is refused here and not sent because
+ *   Connect JSON grows bytes by a third, so one of about 3.75 MB would meet Go's
+ *   5 MB read limit and a different message.
  */
-async function uploadViaGo(req: NextRequest) {
+async function uploadViaGo(req: NextRequest, actorId: string) {
+  const length = Number(req.headers.get("content-length"));
+  if (Number.isFinite(length) && length > RESUME_MAX_BYTES + FORM_SLACK_BYTES) {
+    return jsonError(TOO_LARGE, 413);
+  }
+
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) {
-    return jsonError("Choose a PDF to upload.", 400);
+    return refusedAfterToken(actorId, "Choose a PDF to upload.");
   }
   if (file.size > RESUME_MAX_BYTES) {
-    return jsonError(TOO_LARGE, 400);
+    return refusedAfterToken(actorId, TOO_LARGE);
   }
   try {
     const { resume } = await goBackend(req.headers.get("cookie"));
@@ -174,4 +185,12 @@ async function uploadViaGo(req: NextRequest) {
       notReady: [NOT_READY],
     });
   }
+}
+
+/** A refusal Go does not make, for a member who has not used up their uploads. */
+async function refusedAfterToken(actorId: string, message: string) {
+  if (!(await takeToken(db, uploadKey(actorId), RESUME_UPLOAD_LIMIT))) {
+    return jsonError("Too many requests. Try again shortly.", 429);
+  }
+  return jsonError(message, 400);
 }

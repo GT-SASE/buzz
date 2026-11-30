@@ -192,8 +192,10 @@ func TestResumeUpload(t *testing.T) {
 		if n := r.count(t, `SELECT count(*) FROM buzz_resume`); n != 0 {
 			t.Errorf("a refused upload left %d rows", n)
 		}
-		// The route takes its token before it reads the form.
-		if n := r.count(t, `SELECT count FROM buzz_rate_limit WHERE key = 'resume-upload:ada'`); n != 3 {
+		// The route takes its token before it reads the form. The row is per key
+		// and minute, so a minute boundary inside the test splits the three hits
+		// over two rows: they are summed, as the event tests sum theirs.
+		if n := r.count(t, `SELECT coalesce(sum(count), 0) FROM buzz_rate_limit WHERE key = 'resume-upload:ada'`); n != 3 {
 			t.Errorf("resume-upload:ada = %d, want 3", n)
 		}
 	})

@@ -9,7 +9,9 @@
     // The bot's cron test reads the root vercel.toml, the page service's tests
     // read the route folders of the web app and the TypeScript list of reserved
     // slugs, and the query files' test reads which columns have $onUpdate, which
-    // a Go file does not name.
+    // a Go file does not name. The MCP server's tests read what it describes:
+    // AGENTS.md, the workspaces' versions, the byte budget, the proto files and
+    // both sets of Drizzle migrations.
     "test": {
       "inputs": [
         "**/*.go",
@@ -21,6 +23,14 @@
         "internal/bot/**/testdata/**",
         "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/AGENTS.md",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/sites/*/package.json",
+        "$TURBO_ROOT$/packages/mcp/budget.txt",
+        "$TURBO_ROOT$/packages/contract/proto/**",
+        "$TURBO_ROOT$/packages/db/drizzle/*.sql",
+        "$TURBO_ROOT$/sites/discord-bot/db/drizzle/*.sql",
         "$TURBO_ROOT$/packages/api/src/page-slug.ts",
         "$TURBO_ROOT$/packages/db/src/schema.ts",
         "$TURBO_ROOT$/packages/api/src/backend/forward.ts"
@@ -39,6 +49,14 @@
         "internal/bot/**/testdata/**",
         "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/AGENTS.md",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/sites/*/package.json",
+        "$TURBO_ROOT$/packages/mcp/budget.txt",
+        "$TURBO_ROOT$/packages/contract/proto/**",
+        "$TURBO_ROOT$/packages/db/drizzle/*.sql",
+        "$TURBO_ROOT$/sites/discord-bot/db/drizzle/*.sql",
         "$TURBO_ROOT$/packages/api/src/page-slug.ts",
         "$TURBO_ROOT$/packages/api/src/rate-limit.ts",
         "$TURBO_ROOT$/packages/db/src/**",

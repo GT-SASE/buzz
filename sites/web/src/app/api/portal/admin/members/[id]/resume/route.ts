@@ -12,7 +12,7 @@ import {
 } from "@buzz/api";
 import { auth } from "@buzz/auth";
 import { db, isOfficerRole, resumes, users } from "@buzz/db";
-import { jsonError } from "~/app/api/_lib/http";
+import { jsonError, sameOriginRejection } from "~/app/api/_lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +21,10 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // This read writes an audit row, so a link from another site must not make one.
+  const rejected = sameOriginRejection(req);
+  if (rejected) return rejected;
+
   const session = await auth();
   if (!session?.user) {
     return jsonError("Sign in required.", 401);
