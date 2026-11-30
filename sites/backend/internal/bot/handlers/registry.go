@@ -6,7 +6,7 @@ import "slices"
 // commands that registering sends to Discord. To add a handler, add its constructor to
 // the list. Nothing else changes.
 func Registry() (*Router, []CommandDefinition, error) {
-	handlers := []Handler{configHandler(), mytasksHandler(), pingHandler(), setupHandler()}
+	handlers := []Handler{configHandler(), mytasksHandler(), pingHandler(), setupHandler(), taskHandler()}
 	router, err := NewRouter(handlers...)
 	if err != nil {
 		return nil, nil, err
@@ -24,7 +24,7 @@ func Registry() (*Router, []CommandDefinition, error) {
 // when a command moves out of this list without its handler being added to Registry,
 // or the other way round. The command that ports /task removes "task" here, and the one
 // that ports /event removes "event".
-var pendingCommands = []string{"event", "task"}
+var pendingCommands = []string{"event"}
 
 // PendingCommands lists the commands Registry does not have yet, by name.
 func PendingCommands() []string { return slices.Clone(pendingCommands) }
