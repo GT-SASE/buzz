@@ -1,0 +1,681 @@
+import { createHash } from "node:crypto";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import { SQL } from "bun";
+
+import type * as HeadshotRoute from "../../sites/web/src/app/api/portal/headshot/route";
+import type * as MemberRoute from "../../sites/web/src/app/api/portal/admin/members/[id]/resume/route";
+import type * as ResumeRoute from "../../sites/web/src/app/api/portal/resume/route";
+
+import { guardTestDatabase } from "../../packages/mcp/src/checks";
+import {
+  bytesOf,
+  GIF_B64,
+  JPEG_B64,
+  PNG_B64,
+} from "../helpers/headshot-fixtures";
+
+/**
+ * The upload routes (`/api/portal/resume`, `/api/portal/headshot` and the officer's
+ * résumé download) run twice on one database, once on their TypeScript code and once
+ * calling the real Go server, as different members. What each answers, and what it
+ * leaves in the tables, must be the same. Where the order of steps is the point (the
+ * seat before the token, the token before sharp) the cases are built so that a step
+ * out of order shows in the statuses.
+ *
+ * Needs a disposable local Postgres in TEST_DATABASE_URL and the Go toolchain, so it
+ * runs with the parity harness (`bun run parity`).
+ */
+
+mock.module("server-only", () => ({}));
+const refreshed: string[] = [];
+mock.module("next/cache", () => ({
+  revalidatePath: (path: string) => refreshed.push(`path:${path}`),
+  revalidateTag: (tag: string) => refreshed.push(`tag:${tag}`),
+  unstable_cache: <T>(fn: T) => fn,
+}));
+
+type Person = { id: string; email: string; role: string; name: string };
+let signedIn: { user: Person } | null = null;
+mock.module("../../packages/auth/src/index.ts", () => ({
+  auth: () => Promise.resolve(signedIn),
+  handlers: {},
+  signIn: () => Promise.resolve(undefined),
+  signOut: () => Promise.resolve(undefined),
+}));
+
+type Mode = "ts" | "go";
+let mode: Mode = "ts";
+// Which side serves a route is the facade's lists, which this test does not edit:
+// it says which side it wants. `tests/api/backend-routing.test.ts` pins the lists.
+const real = await import("../../packages/api/src/backend/route");
+mock.module("../../packages/api/src/backend/route", () => ({
+  ...real,
+  servedByGo: () => mode === "go",
+}));
+
+const SCHEMA = "sites/backend/db/schema/buzz.sql";
+const SECRET = "u".repeat(40);
+const SLOW = 120_000;
+const INHERITED = [
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "SYSTEMROOT",
+  "SystemRoot",
+  "TEMP",
+  "TMP",
+  "PGPASSWORD",
+];
+
+function onDatabase(url: string, name: string): string {
+  const u = new URL(url);
+  u.pathname = `/${name}`;
+  return u.toString();
+}
+
+/** Bun's client reads a password from the URL only; CI keeps it in PGPASSWORD. */
+function connect(url: string): SQL {
+  return new SQL({
+    url,
+    password: new URL(url).password || process.env.PGPASSWORD,
+  });
+}
+
+async function freePort(): Promise<number> {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const { port } = probe;
+  await probe.stop(true);
+  return port!;
+}
+
+// ---- what the routes are given ----
+
+const PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n");
+
+/** A PDF of exactly this many bytes. */
+function pdfOf(size: number): Uint8Array {
+  const bytes = new Uint8Array(size);
+  bytes.set(PDF.subarray(0, Math.min(PDF.length, size)));
+  return bytes;
+}
+
+const MAX_RESUME = 2 * 1024 * 1024;
+
+type Routes = {
+  resume: typeof ResumeRoute;
+  headshot: typeof HeadshotRoute;
+  member: typeof MemberRoute;
+};
+
+describe.skipIf(!process.env.PARITY)(
+  "the upload routes, as TypeScript and as Go",
+  () => {
+    let sql: SQL;
+    let routes: Routes;
+    let sessionCookieName: () => string;
+    let baseUrl = "";
+    let stop = async (): Promise<void> => undefined;
+    let endPool = async (): Promise<void> => undefined;
+    const tokens = new Map<string, string>();
+    const restore: [string, string | undefined][] = [];
+
+    function setEnv(name: string, value: string) {
+      restore.push([name, process.env[name]]);
+      process.env[name] = value;
+    }
+
+    beforeAll(async () => {
+      const guard = guardTestDatabase(process.env, undefined);
+      if (!guard.ok) throw new Error(guard.reason);
+      const adminUrl = process.env.TEST_DATABASE_URL!;
+      const run = Math.random().toString(36).slice(2, 8);
+      const name = `upload_routes_${run}`;
+      const admin = connect(adminUrl);
+      await admin.unsafe(`create database ${name}`);
+      const workUrl = onDatabase(adminUrl, name);
+      sql = connect(workUrl);
+      await sql.unsafe(readFileSync(SCHEMA, "utf8"));
+
+      // The Go binary, built once. Windows needs the suffix to run it.
+      const binary = join(
+        tmpdir(),
+        `buzz-routes-${run}${process.platform === "win32" ? ".exe" : ""}`,
+      );
+      const build = Bun.spawnSync(
+        ["go", "build", "-o", binary, "./cmd/server"],
+        {
+          cwd: "sites/backend",
+          stderr: "pipe",
+        },
+      );
+      if (!build.success) {
+        throw new Error(`go build failed:\n${build.stderr.toString()}`);
+      }
+      const port = await freePort();
+      const server = Bun.spawn([binary], {
+        env: {
+          ...Object.fromEntries(
+            INHERITED.flatMap((variable) =>
+              process.env[variable] === undefined
+                ? []
+                : [[variable, process.env[variable]]],
+            ),
+          ),
+          DATABASE_URL: workUrl,
+          BACKEND_INTERNAL_SECRET: SECRET,
+          PORT: String(port),
+        },
+        stdout: "ignore",
+        stderr: "pipe",
+      });
+      baseUrl = `http://127.0.0.1:${port}`;
+      stop = async () => {
+        server.kill();
+        await server.exited;
+        rmSync(binary, { force: true });
+        await sql.close();
+        await admin.unsafe(`drop database if exists ${name} with (force)`);
+        await admin.close();
+      };
+      for (let tries = 0; ; tries++) {
+        if (
+          await fetch(`${baseUrl}/healthz`).then(
+            (r) => r.ok,
+            () => false,
+          )
+        )
+          break;
+        if (tries >= 100) {
+          const stderr = await new Response(server.stderr).text();
+          await stop();
+          throw new Error(`the Go server did not start:\n${stderr}`);
+        }
+        await Bun.sleep(100);
+      }
+
+      // The routes read these when they are loaded and when they call.
+      setEnv("DATABASE_URL", workUrl);
+      setEnv("PRIVATE_API_URL", baseUrl);
+      setEnv("BACKEND_INTERNAL_SECRET", SECRET);
+
+      // The routes' own pool, on the database this test drops at the end.
+      const { db } = await import("../../packages/db/src/index");
+      endPool = () =>
+        (db as unknown as { $client: { end(): Promise<void> } }).$client.end();
+      ({ sessionCookieName } =
+        await import("../../packages/contract/src/client"));
+      routes = {
+        resume: await import("../../sites/web/src/app/api/portal/resume/route"),
+        headshot:
+          await import("../../sites/web/src/app/api/portal/headshot/route"),
+        member:
+          await import("../../sites/web/src/app/api/portal/admin/members/[id]/resume/route"),
+      };
+
+      // A published board: one seat for each member who may upload a photo.
+      const seatHolders = ["ts-winner", "ts-burst", "go-winner", "go-burst"];
+      const [election] = await sql<{ id: string }[]>`
+      insert into public.buzz_election (year, title, phase)
+      values ('2999-3000', 'upload routes', 'published') returning id`;
+      for (const label of seatHolders) {
+        const user = await makeUser(label, "MEMBER");
+        const [position] = await sql<{ id: string }[]>`
+        insert into public.buzz_election_position ("electionId", title)
+        values (${election!.id}, ${`Seat ${label}`}) returning id`;
+        const [candidate] = await sql<{ id: string }[]>`
+        insert into public.buzz_election_candidate ("positionId", "userId", statement, status)
+        values (${position!.id}, ${user.id}, 'me', 'approved') returning id`;
+        await sql`
+        insert into public.buzz_election_ballot ("positionId", "candidateId")
+        values (${position!.id}, ${candidate!.id})`;
+      }
+    }, SLOW);
+
+    afterAll(async () => {
+      signedIn = null;
+      for (const [name, value] of restore.toReversed()) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await endPool();
+      await stop();
+    }, SLOW);
+
+    const users = new Map<string, Person>();
+
+    async function makeUser(label: string, role: string): Promise<Person> {
+      const person = {
+        id: `up-${label}`,
+        email: `up-${label}@routes.test`,
+        role,
+        name: `Up ${label}`,
+      };
+      await sql`insert into public.buzz_user (id, name, email, role)
+      values (${person.id}, ${person.name}, ${person.email}, ${role})`;
+      const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+      await sql`insert into public.buzz_session ("sessionToken", "userId", expires)
+      values (${token}, ${person.id}, ${new Date(Date.now() + 86_400_000)})`;
+      users.set(person.id, person);
+      tokens.set(person.id, token);
+      return person;
+    }
+
+    /** The member this side's cases use under a label, made on first use. */
+    async function who(label: string, role = "MEMBER"): Promise<Person> {
+      return (
+        users.get(`up-${mode}-${label}`) ??
+        (await makeUser(`${mode}-${label}`, role))
+      );
+    }
+
+    function request(
+      path: string,
+      method: string,
+      person: Person | null,
+      body?: FormData,
+      headers: Record<string, string> = {},
+    ) {
+      const url = `http://localhost:3000${path}`;
+      const cookie = person
+        ? `${sessionCookieName()}=${tokens.get(person.id)!}`
+        : undefined;
+      const req = new Request(url, {
+        method,
+        body,
+        headers: { ...(cookie ? { cookie } : {}), ...headers },
+      });
+      return Object.assign(req, { nextUrl: new URL(url) }) as never;
+    }
+
+    function form(file: Uint8Array | null, name: string, type: string) {
+      const data = new FormData();
+      if (file) data.set("file", new File([file as BlobPart], name, { type }));
+      return data;
+    }
+
+    /** What a caller sees of a response. */
+    async function seen(response: Response) {
+      const type = response.headers.get("content-type") ?? "";
+      let body: unknown;
+      if (type.includes("json")) {
+        body = await response.json();
+      } else {
+        const bytes = Buffer.from(await response.arrayBuffer());
+        body = {
+          bytes: bytes.byteLength,
+          sha: createHash("sha256").update(bytes).digest("hex"),
+        };
+      }
+      return {
+        status: response.status,
+        type,
+        disposition: response.headers.get("content-disposition"),
+        cache: response.headers.get("cache-control"),
+        body,
+      };
+    }
+
+    /** The same as a string with this side's names and instants made alike. */
+    function alike(value: unknown): unknown {
+      return JSON.parse(
+        JSON.stringify(value)
+          .replaceAll(`up-${mode}-`, "up-<side>-")
+          .replace(
+            /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
+            "<ts>",
+          ),
+      );
+    }
+
+    async function act(
+      person: Person | null,
+      call: () => Promise<Response>,
+    ): Promise<unknown> {
+      signedIn = person ? { user: person } : null;
+      refreshed.length = 0;
+      const answer = await seen(await call());
+      return { ...answer, refreshed: [...refreshed] };
+    }
+
+    // ---- the headshot route ----
+
+    const post = (person: Person | null, file: Uint8Array | null, extra = {}) =>
+      act(person, () =>
+        routes.headshot.POST(
+          request(
+            "/api/portal/headshot",
+            "POST",
+            person,
+            form(file, "me.png", "image/png"),
+            extra,
+          ),
+        ),
+      );
+
+    const remove = (person: Person | null) =>
+      act(person, () =>
+        routes.headshot.DELETE(
+          request("/api/portal/headshot", "DELETE", person),
+        ),
+      );
+
+    const photoRows = async (person: Person) =>
+      sql<
+        Record<string, unknown>[]
+      >`select "contentType", "byteSize", etag from public.buzz_board_photo
+      where "userId" = ${person.id}`;
+
+    async function headshotPlay() {
+      const winner = await who("winner");
+      const stranger = await who("stranger");
+      const out: unknown[] = [];
+      out.push(["anonymous", await post(null, bytesOf(PNG_B64))]);
+      out.push(["stranger", await post(stranger, bytesOf(PNG_B64))]);
+      out.push([
+        "cross-site",
+        await post(winner, bytesOf(PNG_B64), {
+          origin: "https://evil.example",
+        }),
+      ]);
+      out.push(["stranger's rows", await photoRows(stranger)]);
+      out.push(["no file", await post(winner, null)]);
+      out.push(["a gif", await post(winner, bytesOf(GIF_B64))]);
+      out.push(["not an image", await post(winner, PDF)]);
+      out.push(["still no photo", await photoRows(winner)]);
+      out.push(["a jpeg", await post(winner, bytesOf(JPEG_B64))]);
+      out.push(["its row", await photoRows(winner)]);
+      out.push(["a png over it", await post(winner, bytesOf(PNG_B64))]);
+      out.push(["one row", await photoRows(winner)]);
+      out.push(["stranger removes", await remove(stranger)]);
+      out.push(["removes", await remove(winner)]);
+      out.push(["no row", await photoRows(winner)]);
+      out.push(["removes again", await remove(winner)]);
+      out.push(["anonymous removes", await remove(null)]);
+      return out.map(alike);
+    }
+
+    // The seat is checked before the token and the token before the file, and sharp
+    // runs after both: three refusals each cost one of the six a minute, so only three
+    // photos fit after them.
+    async function headshotLimitPlay() {
+      const burst = await who("burst");
+      const out: unknown[] = [];
+      out.push([
+        "no file",
+        ((await post(burst, null)) as { status: number }).status,
+      ]);
+      out.push([
+        "a gif",
+        ((await post(burst, bytesOf(GIF_B64))) as { status: number }).status,
+      ]);
+      out.push([
+        "a pdf",
+        ((await post(burst, PDF)) as { status: number }).status,
+      ]);
+      for (let i = 0; i < 5; i++) {
+        out.push([
+          `jpeg ${i}`,
+          ((await post(burst, bytesOf(JPEG_B64))) as { status: number }).status,
+        ]);
+      }
+      return out.map(alike);
+    }
+
+    // ---- the résumé routes ----
+
+    const upload = (
+      person: Person | null,
+      file: Uint8Array | null,
+      name = "cv.pdf",
+      type = "application/pdf",
+    ) =>
+      act(person, () =>
+        routes.resume.POST(
+          request("/api/portal/resume", "POST", person, form(file, name, type)),
+        ),
+      );
+
+    const download = (person: Person | null) =>
+      act(person, () =>
+        routes.resume.GET(request("/api/portal/resume", "GET", person)),
+      );
+
+    const downloadMember = (person: Person | null, id: string) =>
+      act(person, () =>
+        routes.member.GET(
+          request(`/api/portal/admin/members/${id}/resume`, "GET", person),
+          { params: Promise.resolve({ id }) },
+        ),
+      );
+
+    const resumeRows = async (person: Person) =>
+      sql<
+        Record<string, unknown>[]
+      >`select "fileName", "mimeType", "byteSize", length("fileBytes") as stored
+      from public.buzz_resume where "userId" = ${person.id}`;
+
+    const auditRows = async (target: Person) =>
+      sql<
+        Record<string, unknown>[]
+      >`select action, "targetType", "targetLabel", "actorId", after
+      from public.buzz_audit_log where "targetId" = ${target.id} order by at`;
+
+    async function resumePlay() {
+      const member = await who("member");
+      const out: unknown[] = [];
+      out.push(["anonymous uploads", await upload(null, PDF)]);
+      out.push([
+        "cross-site",
+        await act(member, () =>
+          routes.resume.POST(
+            request(
+              "/api/portal/resume",
+              "POST",
+              member,
+              form(PDF, "cv.pdf", "application/pdf"),
+              { origin: "https://evil.example" },
+            ),
+          ),
+        ),
+      ]);
+      out.push(["none yet", await download(member)]);
+      out.push(["anonymous downloads", await download(null)]);
+      out.push(["no file", await upload(member, null)]);
+      out.push(["empty", await upload(member, new Uint8Array(0))]);
+      out.push(["too large", await upload(member, pdfOf(MAX_RESUME + 1))]);
+      out.push(["a png", await upload(member, bytesOf(PNG_B64), "cv.pdf")]);
+      out.push([
+        "a pdf typed as an image",
+        await upload(member, PDF, "cv.png", "image/png"),
+      ]);
+      out.push(["still nothing", await resumeRows(member)]);
+      out.push([
+        "a pdf with a hostile name",
+        await upload(member, PDF, '..\\x/My: "Résumé"?<1>|.PDF'),
+      ]);
+      out.push(["its row", await resumeRows(member)]);
+      out.push([
+        "exactly the limit",
+        await upload(member, pdfOf(MAX_RESUME), "big.pdf"),
+      ]);
+      out.push(["its row again", await resumeRows(member)]);
+      out.push(["no type is fine", await upload(member, PDF, "plain", "")]);
+      out.push(["downloads", await download(member)]);
+      return out.map(alike);
+    }
+
+    async function memberDownloadPlay() {
+      const member = await who("download-member");
+      const officer = await who("officer", "ADMIN");
+      const nobody = await who("nobody");
+      await upload(member, PDF, "cv.pdf");
+      const out: unknown[] = [];
+      out.push(["anonymous", await downloadMember(null, member.id)]);
+      out.push(["a member", await downloadMember(nobody, member.id)]);
+      out.push(["unknown", await downloadMember(officer, "up-nobody-at-all")]);
+      out.push(["has no resume", await downloadMember(officer, nobody.id)]);
+      out.push(["audit before", await auditRows(member)]);
+      out.push(["the officer", await downloadMember(officer, member.id)]);
+      out.push(["audit after", await auditRows(member)]);
+      return out.map(alike);
+    }
+
+    // Eight a minute. The statuses show where the ninth is refused.
+    async function resumeLimitPlay() {
+      const burst = await who("burst");
+      const out: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        out.push(((await upload(burst, PDF)) as { status: number }).status);
+      }
+      // A refused file still costs one: the limit comes sooner.
+      const refused = await who("refused");
+      const first = (
+        (await upload(refused, bytesOf(PNG_B64))) as { status: number }
+      ).status;
+      const after: number[] = [];
+      for (let i = 0; i < 9; i++) {
+        after.push(((await upload(refused, PDF)) as { status: number }).status);
+      }
+      return alike([out, first, after]);
+    }
+
+    it(
+      "keep the headshot route's answers, rows and cache drops",
+      async () => {
+        mode = "ts";
+        const ts = await headshotPlay();
+        mode = "go";
+        const go = await headshotPlay();
+        expect(go).toEqual(ts);
+        // And it did something: a photo went in and came out.
+        expect(JSON.stringify(ts)).toContain('"status":200');
+      },
+      SLOW,
+    );
+
+    it(
+      "count a headshot upload before sharp runs, as the route always did",
+      async () => {
+        mode = "ts";
+        const ts = await headshotLimitPlay();
+        mode = "go";
+        const go = await headshotLimitPlay();
+        expect(go).toEqual(ts);
+        expect((go as [string, number][]).map(([, status]) => status)).toEqual([
+          400, 400, 400, 200, 200, 200, 429, 429,
+        ]);
+      },
+      SLOW,
+    );
+
+    it(
+      "keep the résumé route's answers and rows",
+      async () => {
+        mode = "ts";
+        const ts = await resumePlay();
+        mode = "go";
+        const go = await resumePlay();
+        expect(go).toEqual(ts);
+        // Hostile characters are gone and one .pdf is left, the same on both sides.
+        expect(JSON.stringify(ts)).toMatch(
+          /"fileName":"My [^":?<>|]*Résumé[^":?<>|]*1.pdf"/,
+        );
+      },
+      SLOW,
+    );
+
+    it(
+      "keep the officer's download and its audit row",
+      async () => {
+        mode = "ts";
+        const ts = await memberDownloadPlay();
+        mode = "go";
+        const go = await memberDownloadPlay();
+        expect(go).toEqual(ts);
+        expect(JSON.stringify(ts)).toContain('"action":"resume.download"');
+      },
+      SLOW,
+    );
+
+    it(
+      "limit résumé uploads at the same place",
+      async () => {
+        mode = "ts";
+        const ts = await resumeLimitPlay();
+        mode = "go";
+        const go = await resumeLimitPlay();
+        expect(go).toEqual(ts);
+        const [burst] = go as [number[], number, number[]];
+        expect(burst).toEqual([
+          200, 200, 200, 200, 200, 200, 200, 200, 429, 429,
+        ]);
+      },
+      SLOW,
+    );
+
+    it(
+      "refuse a file over the limit in Next without spending a token, which TypeScript did spend",
+      async () => {
+        // The one place the two differ: Go takes the token when it is given the file,
+        // and a file over the limit is never sent. A refusal costs the member nothing.
+        const remaining = async () => {
+          const member = await who(
+            `measure-${crypto.randomUUID().slice(0, 6)}`,
+          );
+          const refused = (await upload(member, pdfOf(MAX_RESUME + 1))) as {
+            status: number;
+          };
+          expect(refused.status).toBe(400);
+          let fits = 0;
+          for (let i = 0; i < 9; i++) {
+            if (
+              ((await upload(member, PDF)) as { status: number }).status === 200
+            )
+              fits++;
+          }
+          return fits;
+        };
+        mode = "ts";
+        const ts = await remaining();
+        mode = "go";
+        const go = await remaining();
+        expect([ts, go]).toEqual([7, 8]);
+      },
+      SLOW,
+    );
+
+    it(
+      "say the service is unavailable, and store nothing, when Go cannot be reached",
+      async () => {
+        mode = "go";
+        const winner = await who("winner");
+        const member = await who("member");
+        const before = process.env.PRIVATE_API_URL;
+        const dead = await freePort();
+        process.env.PRIVATE_API_URL = `http://127.0.0.1:${dead}`;
+        try {
+          const photo = (await post(winner, bytesOf(JPEG_B64))) as {
+            status: number;
+            body: { error: string };
+          };
+          const resume = (await upload(member, PDF)) as {
+            status: number;
+            body: { error: string };
+          };
+          for (const answer of [photo, resume]) {
+            expect(answer.status).toBe(503);
+            expect(answer.body.error).toBe(
+              "The service is unavailable. Try again shortly.",
+            );
+          }
+        } finally {
+          process.env.PRIVATE_API_URL = before;
+        }
+      },
+      SLOW,
+    );
+  },
+);

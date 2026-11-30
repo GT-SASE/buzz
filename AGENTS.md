@@ -22,7 +22,7 @@ trusting any list in prose, including this file. This file is the resource `buzz
 packages/api/src/root.ts        appRouter; every router must be added here by hand
 packages/api/src/routers/*.ts   tRPC routers (chapter committee election event member mentorship page resume)
 packages/api/src/trpc.ts        context and procedure builders (protected, admin, superAdmin); `backendMiddleware` runs first on every procedure
-packages/api/src/backend/       the facade to the Go backend: `routing.ts` (the `GO` and `SHADOW` lists and `BUZZ_FORCE_TS`), `forward.ts`, `legacy.ts`, `diff.ts`; shadow mode writes `buzz_parity_diff`; see `docs/go-backend.md`
+packages/api/src/backend/       the facade to the Go backend: `routing.ts` (the `GO` and `SHADOW` lists, `BUZZ_FORCE_TS`, and `ROUTE_CALLS`, what the upload routes ask of Go), `forward.ts`, `route.ts` (what those routes call it with), `legacy.ts`, `diff.ts`; shadow mode writes `buzz_parity_diff`; see `docs/go-backend.md`
 packages/api/src/*.ts           helpers (page-slug, terms, ...) with unit tests; rate-limit.ts is the Postgres rate limiter (`buzz_rate_limit`)
 packages/api/src/check-in-code.ts  rotating check-in codes: stored key + HMAC of a 30 s window, current and previous accepted, secret derived from AUTH_SECRET (no extra env var); tests pass a code from `tests/helpers/check-in-code.ts`, never the stored key
 packages/api/src/waitlist.ts    RSVP capacity (seats = `maxCheckIns`), waitlist promotion; every RSVP/cancel/seat change locks the event row first

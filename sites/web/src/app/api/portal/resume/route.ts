@@ -3,9 +3,14 @@ import type { NextRequest } from "next/server";
 
 import {
   decodeResumeBytes,
+  goBackend,
+  goFailure,
+  isoOf,
   parseResumeUpload,
   resumeDownloadHeaders,
+  RESUME_MAX_BYTES,
   RESUME_UPLOAD_LIMIT,
+  servedByGo,
   takeToken,
   isUndefinedTable,
 } from "@buzz/api";
@@ -16,10 +21,30 @@ import { jsonError, sameOriginRejection } from "~/app/api/_lib/http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/** The same words as the TypeScript parse below and as Go, for a file over the limit. */
+const TOO_LARGE = "Resumes must be a PDF of 2 MB or less.";
+
+/** Go's own sentence for a table that is not there yet: the only one passed on. */
+const NOT_READY = "Resume storage is not ready yet.";
+
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) {
     return jsonError("Sign in to download your resume.", 401);
+  }
+
+  if (servedByGo("resume.download")) {
+    try {
+      const { resume } = await goBackend(req.headers.get("cookie"));
+      const file = await resume.download({});
+      return new Response(new Uint8Array(file.data), {
+        headers: resumeDownloadHeaders(file.fileName),
+      });
+    } catch (error) {
+      return goFailure(error, {
+        signIn: "Sign in to download your resume.",
+      });
+    }
   }
 
   let row;
@@ -51,6 +76,8 @@ export async function POST(req: NextRequest) {
   if (!session?.user) {
     return jsonError("Sign in to upload a resume.", 401);
   }
+
+  if (servedByGo("resume.upload")) return uploadViaGo(req);
 
   if (
     !(await takeToken(
@@ -111,4 +138,40 @@ export async function POST(req: NextRequest) {
     byteSize: parsed.byteSize,
     uploadedAt: now.toISOString(),
   });
+}
+
+/**
+ * Go keeps the rules of the file and takes the limiter token itself, before it
+ * looks at the file, as this route did. A file over the limit is refused here,
+ * before it is read or sent: Connect JSON grows bytes by a third, so a file of
+ * about 3.75 MB or more would otherwise meet Go's 5 MB read limit and a
+ * different message. That refusal costs no token.
+ */
+async function uploadViaGo(req: NextRequest) {
+  const form = await req.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return jsonError("Choose a PDF to upload.", 400);
+  }
+  if (file.size > RESUME_MAX_BYTES) {
+    return jsonError(TOO_LARGE, 400);
+  }
+  try {
+    const { resume } = await goBackend(req.headers.get("cookie"));
+    const saved = await resume.upload({
+      fileName: file.name,
+      contentType: file.type,
+      data: new Uint8Array(await file.arrayBuffer()),
+    });
+    return Response.json({
+      fileName: saved.fileName,
+      byteSize: saved.byteSize,
+      uploadedAt: isoOf(saved.uploadedAt),
+    });
+  } catch (error) {
+    return goFailure(error, {
+      signIn: "Sign in to upload a resume.",
+      notReady: [NOT_READY],
+    });
+  }
 }
