@@ -136,7 +136,7 @@ func (x *AnnouncementServiceGetResponse) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 // The limits are checked in the handler, not here: they apply to the trimmed
-// text and count UTF-16 code units, as zod does, and protovalidate does neither.
+// text, which protovalidate cannot do, and count code points, as zod does.
 type AnnouncementServiceSetRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`

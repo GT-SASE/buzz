@@ -609,7 +609,7 @@ func TestMentorshipKinGroups(t *testing.T) {
 		}
 	})
 
-	t.Run("limits a name to 1 to 80, a description to 600 and a size to 1 to 100, in UTF-16 units once trimmed", func(t *testing.T) {
+	t.Run("limits a name to 1 to 80, a description to 600 and a size to 1 to 100, in code points once trimmed", func(t *testing.T) {
 		r := newRig(t)
 		boss := r.officer(t, "boss")
 		// A request the generated client cannot make mistakes in is sent as JSON, so
@@ -634,8 +634,9 @@ func TestMentorshipKinGroups(t *testing.T) {
 		r.group(t, "g1", "Existing", r.term, nil, true)
 		invalid("a blank name", map[string]any{"name": " 	  "}, "name")
 		invalid("81 characters", map[string]any{"name": strings.Repeat("x", 81)}, "name")
-		invalid("41 emoji are 82 units", map[string]any{"name": strings.Repeat("😀", 41)}, "name")
+		invalid("81 emoji", map[string]any{"name": strings.Repeat("😀", 81)}, "name")
 		invalid("a 601 character description", map[string]any{"name": "x", "description": strings.Repeat("y", 601)}, "description")
+		invalid("601 emoji in a description", map[string]any{"name": "x", "description": strings.Repeat("😀", 601)}, "description")
 		invalid("no seats", map[string]any{"name": "x", "capacity": 0}, "capacity")
 		invalid("101 seats", map[string]any{"name": "x", "capacity": 101}, "capacity")
 		if n := len(r.groupRows(t, r.term)); n != 1 {
@@ -648,8 +649,9 @@ func TestMentorshipKinGroups(t *testing.T) {
 			cap  *int32
 		}{
 			"80 characters":   {strings.Repeat("x", 80), nil, nil},
-			"40 emoji":        {strings.Repeat("😀", 40), nil, nil},
+			"80 emoji":        {strings.Repeat("😀", 80), nil, nil},
 			"600 description": {"d", str(" " + strings.Repeat("y", 600) + " "), i32(100)},
+			"600 emoji":       {"e", str(strings.Repeat("😀", 600)), nil},
 			"one seat":        {"s", nil, i32(1)},
 		} {
 			if _, err := createGroup(t, boss, group.name, group.desc, group.cap, true); err != nil {
