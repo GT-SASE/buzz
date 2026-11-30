@@ -682,7 +682,7 @@ func (r *run) takeTurn(ctx context.Context, turns *guildTurns) bool {
 		return false
 	}
 	cursor.index++
-	complete := r.sendBatch(ctx, turns, cursor, batch.Items)
+	complete := r.sendBatchSafely(ctx, turns, cursor, batch.Items)
 	if !complete {
 		left := 0
 		for _, b := range cursor.batches[cursor.index:] {
@@ -692,6 +692,18 @@ func (r *run) takeTurn(ctx context.Context, turns *guildTurns) bool {
 		turns.current = nil
 	}
 	return true
+}
+
+// sendBatchSafely is sendBatch, with a failure nobody planned for counted and answered as a
+// batch that did not complete, so it ends this event and not the run.
+func (r *run) sendBatchSafely(ctx context.Context, turns *guildTurns, cursor *eventCursor, items []item) (complete bool) {
+	defer func() {
+		if recover() != nil {
+			r.countIncomplete("task_event_errors", 1)
+			complete = false
+		}
+	}()
+	return r.sendBatch(ctx, turns, cursor, items)
 }
 
 func (r *run) renderItems(guild guildPlan, event EventReminders, header safetext.ChunkLine) []item {

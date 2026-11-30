@@ -377,5 +377,3 @@ func (r jobRowFx) count(key string) int {
 	v, _ := r.Results[key].(float64)
 	return int(v)
 }
-
-func ptr(s string) *string { return &s }

@@ -68,11 +68,11 @@ func TestHostileTaskTextIsInert(t *testing.T) {
 		"<@&123456789012345>",
 		"[Portal login required](https://evil.example)",
 		"line one\n# line two\n> line three",
-		"reversed ‮text‬",
+		"reversed \u202etext\u202c",
 	} {
 		rendered := lineOf(t, description).Text.String()
 		active := strings.Replace(withoutEscaped(rendered), "<@"+user+">", "", 1)
-		if regexp.MustCompile("[<>\\[\\]()*_~`|#@\n]").MatchString(active) || strings.Contains(rendered, "‮") {
+		if regexp.MustCompile("[<>\\[\\]()*_~`|#@\n]").MatchString(active) || strings.Contains(rendered, "\u202e") {
 			t.Errorf("%q is live in %q", description, rendered)
 		}
 	}
@@ -115,12 +115,12 @@ func TestAHostileEventNameIsInert(t *testing.T) {
 }
 
 func TestTextWithNothingVisibleStillProducesAReminder(t *testing.T) {
-	rendered := reminder(t, "​​", user)
+	rendered := reminder(t, "\u200b\u200b", user)
 	text := rendered.Line.Text.String()
 	if !rendered.UsedStandIn || !strings.Contains(text, "no readable description") || !strings.Contains(text, "Nov 5, 2026") {
 		t.Errorf("rendered %q (stand-in %v)", text, rendered.UsedStandIn)
 	}
-	if got := RenderEventHeader("​").Text.String(); got != "**Task reminders**" {
+	if got := RenderEventHeader("\u200b").Text.String(); got != "**Task reminders**" {
 		t.Errorf("an unreadable event name gave %q", got)
 	}
 }
@@ -237,7 +237,7 @@ func TestTheMarkDoneButton(t *testing.T) {
 			t.Errorf("%s: label %q is live", c.Label, label)
 		}
 	}
-	if _, label := buttonOf(t, "ㅤ"); label != "✅ Mark done" {
+	if _, label := buttonOf(t, "\u3164"); label != "✅ Mark done" {
 		t.Errorf("invisible text gave %q, want the plain label", label)
 	}
 	if _, err := MarkDoneRow("not-a-uuid", "x"); err == nil {
