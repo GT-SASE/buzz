@@ -1,0 +1,501 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
+)
+
+var fallGBM = InviteEvent{ID: "evt-1", Title: "Fall GBM", StartsAt: time.Date(2026, 10, 20, 22, 0, 0, 0, time.UTC), Location: "Van Leer C456"}
+
+func members(n int) func(context.Context) ([]Recipient, error) {
+	return func(context.Context) ([]Recipient, error) {
+		out := make([]Recipient, n)
+		for i := range out {
+			out[i] = Recipient{ID: "m" + strconv.Itoa(i), Email: fmt.Sprintf("m%d@example.com", i)}
+		}
+		return out, nil
+	}
+}
+
+// methodOf is the METHOD of an invite that was sent.
+func methodOf(m mail.Message) string {
+	if m.Invite == nil {
+		return ""
+	}
+	return m.Invite.Method
+}
+
+func tos(sent []mail.Message) []string {
+	var out []string
+	for _, m := range sent {
+		out = append(out, m.To)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// ports: tests/api/notify.test.ts "notifyEventChange"
+func TestEventChange(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	for i := range 20 {
+		if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_user (id, email) VALUES ($1, $2)`, fmt.Sprintf("m%d", i), fmt.Sprintf("m%d@example.com", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("re-sends the calendar entry as an update to each RSVP", func(t *testing.T) {
+		r := newRig()
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(2), true)
+		if got != (Notice{Sent: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		if len(r.m.sent) != 2 || methodOf(r.m.sent[0]) != "REQUEST" || methodOf(r.m.sent[1]) != "REQUEST" {
+			t.Fatalf("sent %+v", r.m.sent)
+		}
+		if r.m.sent[0].Subject != "Updated: Fall GBM" {
+			t.Errorf("subject = %q", r.m.sent[0].Subject)
+		}
+	})
+
+	t.Run("takes the entry off the calendar on a cancellation", func(t *testing.T) {
+		r := newRig()
+		r.n.EventChange(t.Context(), q, fallGBM, Cancelled, members(1), true)
+		m := r.m.sent[0]
+		if methodOf(m) != "CANCEL" || m.Subject != "Cancelled: Fall GBM" {
+			t.Errorf("method %q, subject %q", methodOf(m), m.Subject)
+		}
+		// The event is cancelled, not the member's RSVP.
+		if m.Text != "Fall GBM is cancelled. It is off your calendar." {
+			t.Errorf("text = %q", m.Text)
+		}
+		if !strings.Contains(m.Invite.Content, "STATUS:CANCELLED") {
+			t.Errorf("the entry is not cancelled:\n%s", m.Invite.Content)
+		}
+	})
+
+	t.Run("puts the entry back on a restore", func(t *testing.T) {
+		r := newRig()
+		r.n.EventChange(t.Context(), q, fallGBM, Restored, members(1), true)
+		m := r.m.sent[0]
+		if methodOf(m) != "REQUEST" || m.Subject != "Back on: Fall GBM" {
+			t.Errorf("method %q, subject %q", methodOf(m), m.Subject)
+		}
+		// Not "updated": nothing about the time or place changed.
+		if !strings.Contains(m.Text, "is back on") || strings.Contains(m.Text, "time or place") {
+			t.Errorf("text = %q", m.Text)
+		}
+	})
+
+	t.Run("sends from the chapter, with the entry's organizer the chapter's address", func(t *testing.T) {
+		r := newRig()
+		r.n.EventChange(t.Context(), q, fallGBM, Moved, members(1), true)
+		m := r.m.sent[0]
+		if m.From.Name != "GT SASE" || m.From.Address != "chapter@example.com" {
+			t.Errorf("from = %v", m.From)
+		}
+		// DTSTAMP and SEQUENCE are the clock's; the rest is the entry the TypeScript
+		// writes (see TestInviteICSIsByteIdenticalToTheTypeScripts).
+		clockless := func(ics string) string {
+			var keep []string
+			for line := range strings.SplitSeq(ics, "\r\n") {
+				if !strings.HasPrefix(line, "DTSTAMP:") && !strings.HasPrefix(line, "SEQUENCE:") {
+					keep = append(keep, line)
+				}
+			}
+			return strings.Join(keep, "\r\n")
+		}
+		if got, want := clockless(m.Invite.Content), clockless(InviteICS(Request, fallGBM, "chapter@example.com", "m0@example.com", time.Time{})); got != want {
+			t.Errorf("entry\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("sends an event whose title has a line break, on one line of the subject", func(t *testing.T) {
+		r := newRig()
+		e := fallGBM
+		e.Title = "Fall\r\nGBM\nBcc: all@example.com"
+		got := r.n.EventChange(t.Context(), q, e, Moved, members(1), true)
+		if got.Sent != 1 || r.m.sent[0].Subject != "Updated: Fall GBM Bcc: all@example.com" {
+			t.Errorf("notice %+v, subject %q", got, r.m.sent[0].Subject)
+		}
+	})
+
+	t.Run("skips members who switched event emails off, and says how many", func(t *testing.T) {
+		if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_notification_preference ("userId", "eventEmails") VALUES ('m1', false)`); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM buzz_notification_preference`) })
+		r := newRig()
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(3), true)
+		if got != (Notice{Sent: 2, Skipped: 1, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		if got := tos(r.m.sent); !slices.Equal(got, []string{"m0@example.com", "m2@example.com"}) {
+			t.Errorf("sent to %v", got)
+		}
+	})
+
+	t.Run("sends in batches rather than all at once", func(t *testing.T) {
+		r := newRig()
+		r.m.delay = 60 * time.Millisecond
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(sendBatch*3+1), true)
+		if got.Sent != sendBatch*3+1 || r.m.mostIn != sendBatch {
+			t.Errorf("sent %d with at most %d at once, want %d with %d", got.Sent, r.m.mostIn, sendBatch*3+1, sendBatch)
+		}
+	})
+
+	t.Run("counts a bounced address and keeps sending to the rest", func(t *testing.T) {
+		r := newRig()
+		r.m.rejected["m1@example.com"] = true
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(3), true)
+		if got != (Notice{Sent: 2, Failed: 1, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		if !strings.Contains(r.log.String(), "Calendar invite failed") {
+			t.Errorf("log = %q", r.log.String())
+		}
+	})
+
+	t.Run("counts an unconfigured mailer as not sent", func(t *testing.T) {
+		r := newRig()
+		r.n.Mail = nil
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(2), true)
+		if got != (Notice{Failed: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+	})
+
+	t.Run("reports a failed lookup as one failure instead of failing", func(t *testing.T) {
+		r := newRig()
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, func(context.Context) ([]Recipient, error) {
+			return nil, errors.New("connection reset")
+		}, true)
+		if got != (Notice{Failed: 1, Channel: ChannelOff}) || len(r.m.sent) != 0 {
+			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
+		}
+	})
+
+	t.Run("reports a failed opt-out lookup as one failure too", func(t *testing.T) {
+		closed, _ := testdb.New(t)
+		closed.Close()
+		r := newRig()
+		got := r.n.EventChange(t.Context(), buzz.New(closed), fallGBM, Moved, members(2), true)
+		if got != (Notice{Failed: 1, Channel: ChannelOff}) || len(r.m.sent) != 0 {
+			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
+		}
+	})
+
+	t.Run("still sends when the request was cancelled", func(t *testing.T) {
+		r := newRig()
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if got := r.n.EventChange(ctx, q, fallGBM, Moved, members(1), true); got.Sent != 1 || r.m.ctxErr != nil {
+			t.Errorf("notice = %+v, the send's context was %v", got, r.m.ctxErr)
+		}
+	})
+
+	t.Run("the Discord channel", func(t *testing.T) {
+		t.Run("posts nothing, and never calls the network, without a webhook", func(t *testing.T) {
+			r := newRig()
+			got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(0), true)
+			if got.Channel != ChannelOff || len(r.web.posts) != 0 {
+				t.Errorf("channel %q, %d posts", got.Channel, len(r.web.posts))
+			}
+		})
+
+		t.Run("posts the change even when nobody RSVPed", func(t *testing.T) {
+			r := newRig()
+			r.n.Webhook = webhook
+			got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(0), true)
+			if got.Channel != ChannelPosted || len(r.web.posts) != 1 || r.web.posts[0].url != webhook {
+				t.Fatalf("channel %q, posts %+v", got.Channel, r.web.posts)
+			}
+			content := r.web.posts[0].body["content"].(string)
+			for _, want := range []string{"Fall GBM", "Van Leer C456", "EDT"} {
+				if !strings.Contains(content, want) {
+					t.Errorf("post %q lacks %q", content, want)
+				}
+			}
+		})
+
+		t.Run("posts only when asked: an edit that moved many occurrences posts once", func(t *testing.T) {
+			r := newRig()
+			r.n.Webhook = webhook
+			got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(1), false)
+			if got.Channel != ChannelOff || len(r.web.posts) != 0 || got.Sent != 1 {
+				t.Errorf("notice = %+v, %d posts", got, len(r.web.posts))
+			}
+		})
+
+		t.Run("cannot be used to ping anyone", func(t *testing.T) {
+			r := newRig()
+			r.n.Webhook = webhook
+			e := fallGBM
+			e.Title = "@everyone free boba"
+			r.n.EventChange(t.Context(), q, e, Cancelled, members(0), true)
+			mentions, _ := r.web.posts[0].body["allowed_mentions"].(map[string]any)
+			if parse, ok := mentions["parse"].([]any); !ok || len(parse) != 0 {
+				t.Errorf("allowed_mentions = %v", r.web.posts[0].body["allowed_mentions"])
+			}
+		})
+
+		t.Run("reports a refused post and never logs the webhook URL", func(t *testing.T) {
+			r := newRig()
+			r.n.Webhook = webhook
+			r.web.status = http.StatusNotFound
+			got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(1), true)
+			if got != (Notice{Sent: 1, Channel: ChannelFailed}) {
+				t.Errorf("notice = %+v", got)
+			}
+			if !strings.Contains(r.log.String(), "404") || strings.Contains(r.log.String(), "secret-token") {
+				t.Errorf("log = %q", r.log.String())
+			}
+		})
+	})
+
+	t.Run("treats a deployment without the preferences table as nobody opted out", func(t *testing.T) {
+		if _, err := pool.Exec(t.Context(), `DROP TABLE buzz_notification_preference`); err != nil {
+			t.Fatal(err)
+		}
+		r := newRig()
+		if got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(2), true); got != (Notice{Sent: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+	})
+}
+
+// ports: events-v2b.integration "promotes the first waiter when a seat is freed,
+// and tells them even if event emails are off"
+func TestWaitlistPromotion(t *testing.T) {
+	two := []Recipient{{ID: "c", Email: "c@example.com"}, {ID: "d", Email: "d@example.com"}}
+
+	t.Run("sends each member the entry for their seat, whatever they chose about event emails", func(t *testing.T) {
+		// It takes no database: there is no opt-out to read.
+		r := newRig()
+		got := r.n.WaitlistPromotion(t.Context(), fallGBM, two[:1])
+		if got != (Notice{Sent: 1, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		m := r.m.sent[0]
+		if m.To != "c@example.com" || methodOf(m) != "REQUEST" || !strings.Contains(m.Subject, "A seat opened") {
+			t.Errorf("sent %+v", m)
+		}
+		if want := "A seat opened: you're going to Fall GBM"; m.Subject != want {
+			t.Errorf("subject = %q, want %q", m.Subject, want)
+		}
+	})
+
+	t.Run("posts nothing to the channel", func(t *testing.T) {
+		r := newRig()
+		r.n.Webhook = webhook
+		r.n.WaitlistPromotion(t.Context(), fallGBM, two)
+		if len(r.web.posts) != 0 {
+			t.Errorf("posted %d times", len(r.web.posts))
+		}
+	})
+
+	t.Run("says nothing when nobody moved", func(t *testing.T) {
+		r := newRig()
+		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, nil); got != NoNotice || len(r.m.sent) != 0 {
+			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
+		}
+	})
+
+	t.Run("counts a bounce and an unconfigured mailer", func(t *testing.T) {
+		r := newRig()
+		r.m.rejected["d@example.com"] = true
+		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, two); got != (Notice{Sent: 1, Failed: 1, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		r.n.Mail = nil
+		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, two); got != (Notice{Failed: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+	})
+}
+
+func TestSumNotices(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		in   []Notice
+		want Notice
+	}{
+		{"none", nil, NoNotice},
+		{"adds the counts", []Notice{{Sent: 2, Failed: 1, Skipped: 3, Channel: ChannelOff}, {Sent: 1, Skipped: 1, Channel: ChannelOff}}, Notice{Sent: 3, Failed: 1, Skipped: 4, Channel: ChannelOff}},
+		{"a post is posted", []Notice{{Channel: ChannelPosted}, {Channel: ChannelOff}}, Notice{Channel: ChannelPosted}},
+		{"a failed post wins over a posted one, in either order", []Notice{{Channel: ChannelPosted}, {Channel: ChannelFailed}, {Channel: ChannelPosted}}, Notice{Channel: ChannelFailed}},
+		{"off when none was made", []Notice{{Channel: ChannelOff}, {Channel: ChannelOff}}, Notice{Channel: ChannelOff}},
+	} {
+		if got := SumNotices(c.in); got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// ports: tests/api/calendar-invite.test.ts
+func TestInviteICS(t *testing.T) {
+	spaceXAI := InviteEvent{
+		ID:          "evt-1",
+		Title:       "SASExSpaceXAI",
+		StartsAt:    time.Date(2026, 10, 20, 22, 0, 0, 0, time.UTC),
+		Location:    "Van Leer C456",
+		Description: "Bring a laptop; we build, then eat, then demo.",
+	}
+	ics := func(method Method, now time.Time) string {
+		return InviteICS(method, spaceXAI, "gt@saseconnect.org", "member@example.com", now)
+	}
+	oct1 := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+
+	t.Run("is a 90-minute UTC event with CRLF lines", func(t *testing.T) {
+		body := ics(Request, oct1)
+		for _, want := range []string{"METHOD:REQUEST\r\n", "DTSTART:20261020T220000Z", "DTEND:20261020T233000Z", "STATUS:CONFIRMED"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("the entry lacks %q:\n%s", want, body)
+			}
+		}
+		if regexp.MustCompile(`[^\r]\n`).MatchString(body) {
+			t.Error("a line ends in a bare line feed")
+		}
+	})
+
+	t.Run("escapes commas and semicolons in text fields", func(t *testing.T) {
+		want := `DESCRIPTION:Bring a laptop\; we build\, then eat\, then demo.`
+		if body := ics(Request, oct1); !strings.Contains(body, want) {
+			t.Errorf("the entry lacks %q:\n%s", want, body)
+		}
+	})
+
+	t.Run("cancels the same entry with a higher sequence", func(t *testing.T) {
+		sent := ics(Request, oct1)
+		cancelled := ics(Cancel, time.Date(2026, 10, 2, 12, 0, 0, 0, time.UTC))
+		uid := func(body string) string { return regexp.MustCompile(`UID:(.*)`).FindStringSubmatch(body)[1] }
+		sequence := func(body string) int {
+			n, _ := strconv.Atoi(regexp.MustCompile(`SEQUENCE:(\d+)`).FindStringSubmatch(body)[1])
+			return n
+		}
+		if uid(cancelled) != uid(sent) {
+			t.Errorf("uid %q, then %q", uid(sent), uid(cancelled))
+		}
+		if sequence(cancelled) <= sequence(sent) {
+			t.Errorf("sequence %d, then %d", sequence(sent), sequence(cancelled))
+		}
+		if !strings.Contains(cancelled, "METHOD:CANCEL") || !strings.Contains(cancelled, "STATUS:CANCELLED") {
+			t.Errorf("the entry is not cancelled:\n%s", cancelled)
+		}
+	})
+
+	t.Run("sending skips quietly when Gmail is not configured", func(t *testing.T) {
+		r := newRig()
+		r.n.Mail = nil
+		if r.n.sendInvite(t.Context(), Request, spaceXAI, "member@example.com", Moved) {
+			t.Error("reported a send")
+		}
+		if r.log.Len() != 0 {
+			t.Errorf("logged %q", r.log.String())
+		}
+	})
+
+	t.Run("sending returns false instead of failing when Gmail rejects the login", func(t *testing.T) {
+		r := newRig()
+		r.m.rejected["member@example.com"] = true
+		if r.n.sendInvite(t.Context(), Cancel, spaceXAI, "member@example.com", Cancelled) {
+			t.Error("reported a send")
+		}
+		if !strings.Contains(r.log.String(), "Calendar invite failed") {
+			t.Errorf("log = %q", r.log.String())
+		}
+	})
+}
+
+type eventJSON struct {
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	StartsAt    string  `json:"startsAt"`
+	Location    *string `json:"location"`
+	Description *string `json:"description"`
+}
+
+func (e eventJSON) event(t *testing.T) InviteEvent {
+	t.Helper()
+	at, err := time.Parse(time.RFC3339Nano, e.StartsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := InviteEvent{ID: e.ID, Title: e.Title, StartsAt: at}
+	if e.Location != nil {
+		out.Location = *e.Location
+	}
+	if e.Description != nil {
+		out.Description = *e.Description
+	}
+	return out
+}
+
+type goldenInvite struct {
+	Name, Method, Organizer, Attendee, Now, ICS string
+	Event                                       eventJSON
+}
+
+type goldenPost struct {
+	Name, Change, Content string
+	Event                 eventJSON
+}
+
+func golden(t *testing.T) ([]goldenInvite, []goldenPost) {
+	t.Helper()
+	b, err := os.ReadFile("testdata/event-golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		Invites []goldenInvite
+		Posts   []goldenPost
+	}
+	if err := json.Unmarshal(b, &g); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Invites) < 10 || len(g.Posts) < 10 {
+		t.Fatalf("the golden file has %d invites and %d posts: it checks nothing", len(g.Invites), len(g.Posts))
+	}
+	return g.Invites, g.Posts
+}
+
+// The calendar entry of every invite is the TypeScript's, byte for byte. The file
+// is what inviteIcs returned for each case (tests/api/event-notice-golden.test.ts
+// writes it and requires it to stay current).
+func TestInviteICSIsByteIdenticalToTheTypeScripts(t *testing.T) {
+	invites, _ := golden(t)
+	for _, c := range invites {
+		now, err := time.Parse(time.RFC3339Nano, c.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := InviteICS(Method(c.Method), c.Event.event(t), c.Organizer, c.Attendee, now); got != c.ICS {
+			t.Errorf("%s:\ngot  %q\nwant %q", c.Name, got, c.ICS)
+		}
+	}
+}
+
+// The post to the channel is the TypeScript's, byte for byte.
+func TestEventChannelPostIsByteIdenticalToTheTypeScripts(t *testing.T) {
+	_, posts := golden(t)
+	for _, c := range posts {
+		if got := eventChannelPost(c.Event.event(t), Change(c.Change)); got != c.Content {
+			t.Errorf("%s:\ngot  %q\nwant %q", c.Name, got, c.Content)
+		}
+	}
+}

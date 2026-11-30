@@ -1,6 +1,9 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
 
-import { toLegacyResponse } from "../../packages/api/src/backend/legacy";
+import {
+  fromLegacy,
+  toLegacyResponse,
+} from "../../packages/api/src/backend/legacy";
 import { createBackendClient } from "../../packages/contract/src/client";
 import { EventService } from "../../packages/contract/src/gen/buzz/v1/event_pb";
 
@@ -245,5 +248,214 @@ describe("EventService through the facade", () => {
         client.exportAttendance({ id: "e1" }),
       ),
     ).toEqual({ rows: [], truncated: true });
+  });
+});
+
+describe("EventService writes through the facade", () => {
+  it("sends the form of a new event, with its repeat, as Go reads it: no null, a date as a timestamp, a cadence as its enum", async () => {
+    reply = {};
+    const input = fromLegacy(EventService.method.create.input, {
+      title: "Dinner",
+      description: undefined,
+      location: "Klaus 1116",
+      startsAt: new Date(STARTS),
+      pointsValue: 10,
+      maxCheckIns: null,
+      repeat: {
+        cadence: "biweekly",
+        until: new Date("2027-01-01T00:00:00Z"),
+      },
+    });
+    await client.create(input as never);
+    expect(bodies["/rpc/buzz.v1.EventService/Create"]).toEqual({
+      title: "Dinner",
+      location: "Klaus 1116",
+      startsAt: STARTS,
+      pointsValue: 10,
+      repeat: {
+        cadence: "EVENT_CADENCE_BIWEEKLY",
+        until: "2027-01-01T00:00:00Z",
+      },
+    });
+  });
+
+  it("sends an edit's scope as its enum, and leaves it out when the procedure's default applies", async () => {
+    reply = {};
+    for (const [scope, sent] of [
+      ["future", "EVENT_SCOPE_FUTURE"],
+      ["one", "EVENT_SCOPE_ONE"],
+      [undefined, undefined],
+    ] as const) {
+      const input = fromLegacy(EventService.method.update.input, {
+        id: "e1",
+        title: "Dinner",
+        startsAt: new Date(STARTS),
+        pointsValue: 10,
+        scope,
+      });
+      await client.update(input as never);
+      expect(
+        (bodies["/rpc/buzz.v1.EventService/Update"] as { scope?: string })
+          .scope,
+      ).toBe(sent);
+    }
+  });
+
+  it("sends the switches of setCheckInEnabled and setArchived, even when they are false", async () => {
+    reply = {};
+    await client.setCheckInEnabled(
+      fromLegacy(EventService.method.setCheckInEnabled.input, {
+        id: "e1",
+        enabled: false,
+      }) as never,
+    );
+    expect(bodies["/rpc/buzz.v1.EventService/SetCheckInEnabled"]).toEqual({
+      id: "e1",
+      enabled: false,
+    });
+    await client.setArchived(
+      fromLegacy(EventService.method.setArchived.input, {
+        id: "e1",
+        archived: false,
+        scope: "future",
+      }) as never,
+    );
+    expect(bodies["/rpc/buzz.v1.EventService/SetArchived"]).toEqual({
+      id: "e1",
+      archived: false,
+      scope: "EVENT_SCOPE_FUTURE",
+    });
+  });
+
+  it("reads a new event as the row of the table, with an unset text as null and how many were made", async () => {
+    reply = {
+      id: "e1",
+      title: "Dinner",
+      startsAt: STARTS,
+      pointsValue: 10,
+      checkInEnabled: true,
+      createdById: "o",
+      createdAt: STARTS,
+      updatedAt: STARTS,
+      occurrences: 4,
+    };
+    expect(
+      await answer("create", () =>
+        client.create({ title: "Dinner", pointsValue: 10 }),
+      ),
+    ).toEqual({
+      id: "e1",
+      title: "Dinner",
+      description: null,
+      location: null,
+      startsAt: new Date(STARTS),
+      pointsValue: 10,
+      checkInEnabled: true,
+      maxCheckIns: null,
+      currentCheckIns: 0,
+      archivedAt: null,
+      createdById: "o",
+      createdAt: new Date(STARTS),
+      updatedAt: new Date(STARTS),
+      occurrences: 4,
+    });
+  });
+
+  it("reads an edit with the notice of what it sent, a channel in lower case, and what moved off the waitlist", async () => {
+    reply = {
+      id: "e1",
+      title: "Dinner",
+      startsAt: STARTS,
+      createdById: "o",
+      invites: { sent: 2, skipped: 1, channel: "NOTICE_CHANNEL_POSTED" },
+      occurrences: 3,
+      promoted: 1,
+    };
+    const edited = (await answer("update", () =>
+      client.update({ id: "e1", title: "Dinner", pointsValue: 10 }),
+    )) as Record<string, unknown>;
+    expect(edited.invites).toEqual({
+      sent: 2,
+      failed: 0,
+      skipped: 1,
+      channel: "posted",
+    });
+    expect(edited.occurrences).toBe(3);
+    expect(edited.promoted).toBe(1);
+    // The stored key is not a field of any answer.
+    expect(edited).not.toHaveProperty("checkInCode");
+
+    // An edit that told nobody has the channel off, which Go writes.
+    reply = {
+      id: "e1",
+      title: "Dinner",
+      startsAt: STARTS,
+      createdById: "o",
+      invites: { channel: "NOTICE_CHANNEL_OFF" },
+      occurrences: 1,
+    };
+    expect(
+      (
+        (await answer("update", () =>
+          client.update({ id: "e1", title: "Dinner", pointsValue: 10 }),
+        )) as { invites: unknown; promoted: number }
+      ).invites,
+    ).toEqual({ sent: 0, failed: 0, skipped: 0, channel: "off" });
+  });
+
+  it("reads setArchived with an unset archive time as null and setCheckInEnabled with its switch", async () => {
+    reply = { id: "e1", occurrences: 2, invites: { sent: 3 } };
+    expect(
+      await answer("setArchived", () =>
+        client.setArchived({ id: "e1", archived: false }),
+      ),
+    ).toEqual({
+      id: "e1",
+      archivedAt: null,
+      occurrences: 2,
+      invites: { sent: 3, failed: 0, skipped: 0, channel: null },
+    });
+    reply = { id: "e1" };
+    expect(
+      await answer("setCheckInEnabled", () =>
+        client.setCheckInEnabled({ id: "e1", enabled: false }),
+      ),
+    ).toEqual({ id: "e1", checkInEnabled: false });
+  });
+
+  it("reads the code to present with its times as numbers, as the screen computes with them", async () => {
+    reply = {
+      code: "ABCD2345BMMFG2N8",
+      windowEndsAt: 1795561230000,
+      windowMs: 30000,
+      serverNow: 1795561200123,
+    };
+    expect(
+      await answer("presentCode", () => client.presentCode({ id: "e1" })),
+    ).toEqual({
+      code: "ABCD2345BMMFG2N8",
+      windowEndsAt: 1795561230000,
+      windowMs: 30000,
+      serverNow: 1795561200123,
+    });
+  });
+
+  it("reads the member of a manual check-in, null for a name nobody has, and removeCheckIn's success", async () => {
+    reply = { email: "bob@gatech.edu" };
+    expect(
+      await answer("manualCheckIn", () =>
+        client.manualCheckIn({ eventId: "e1", email: "bob@gatech.edu" }),
+      ),
+    ).toEqual({ name: null, email: "bob@gatech.edu" });
+    reply = { success: true };
+    expect(
+      await answer("removeCheckIn", () =>
+        client.removeCheckIn({ eventId: "e1", userId: "u1" }),
+      ),
+    ).toEqual({ success: true });
+    reply = { id: "e1" };
+    expect(
+      await answer("regenerateCode", () => client.regenerateCode({ id: "e1" })),
+    ).toEqual({ id: "e1" });
   });
 });

@@ -1,0 +1,606 @@
+package event
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/audit"
+	"github.com/GT-SASE/buzz/sites/backend/internal/checkincode"
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/series"
+)
+
+// The officer's writes. Each runs its change and the audit row in one
+// transaction, and tells the members who RSVPed after it has committed, so a
+// failed email never undoes an edit and a rolled back edit never sends one.
+
+// attempts is how many keys a write draws before it gives up on finding one that
+// is free.
+const attempts = 5
+
+// windowMs is how long a code is on screen, in the milliseconds PresentCode says.
+const windowMs = int32(checkincode.Window / time.Millisecond)
+
+func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
+
+// count is a number of events or members as the contract's int32. Every list it
+// counts is bounded, by 26 events of a series or by the 1000 members a promotion
+// moves, far below what an int32 holds.
+func count(n int) int32 { return int32(n) } //nolint:gosec // G115: see above.
+
+func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
+
+// uniqueViolation is SQLSTATE 23505.
+func uniqueViolation(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505"
+}
+
+// iso is toISOString: "2026-10-20T22:00:00.000Z".
+func iso(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+
+// seatsOf is what an audit row says of an event's seats.
+func seatsOf(row buzz.BuzzEvent) any {
+	if row.MaxCheckIns.Valid {
+		return row.MaxCheckIns.Int32
+	}
+	return "no limit"
+}
+
+func pgText(s *string) pgtype.Text {
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *s, Valid: true}
+}
+
+func pgInt(n *int32) pgtype.Int4 {
+	if n == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: *n, Valid: true}
+}
+
+// inviteEvent is what a message about an event needs of it.
+func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
+	return notify.InviteEvent{ID: row.ID, Title: row.Title, StartsAt: row.StartsAt, Location: row.Location.String, Description: row.Description.String}
+}
+
+// recipients loads who RSVPed to an event: the members told when it changes or is
+// cancelled.
+func (s *Service) recipients(eventID string) func(context.Context) ([]notify.Recipient, error) {
+	return func(ctx context.Context) ([]notify.Recipient, error) {
+		rows, err := s.q.EventRsvpRecipients(ctx, eventID)
+		out := make([]notify.Recipient, len(rows))
+		for i, r := range rows {
+			out[i] = notify.Recipient{ID: r.ID, Email: r.Email}
+		}
+		return out, err
+	}
+}
+
+// insertEvent inserts one event, drawing a fresh key if the one drawn is already
+// taken.
+func (s *Service) insertEvent(ctx context.Context, q *buzz.Queries, f form, startsAt time.Time, createdBy string) (buzz.BuzzEvent, error) {
+	for range attempts {
+		key, err := s.newKey()
+		if err != nil {
+			return buzz.BuzzEvent{}, err
+		}
+		row, err := q.EventInsert(ctx, buzz.EventInsertParams{
+			Title:       f.title,
+			Description: pgText(f.description),
+			Location:    pgText(f.location),
+			StartsAt:    startsAt,
+			PointsValue: f.points,
+			CheckInCode: key,
+			MaxCheckIns: pgInt(f.seats),
+			CreatedById: createdBy,
+		})
+		if noRows(err) {
+			continue
+		}
+		return row, err
+	}
+	return buzz.BuzzEvent{}, rpc.Refuse(connect.CodeInternal, "Could not create that event.")
+}
+
+// Create makes one event, or a series of them: one real event for each occurrence
+// and one audit row for the lot.
+func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventServiceCreateRequest]) (*connect.Response[buzzv1.EventServiceCreateResponse], error) {
+	caller, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
+	rep, repeatProblems := parseRepeat(m.Repeat)
+	if problems = append(problems, repeatProblems...); len(problems) > 0 {
+		return nil, rpc.Invalid(problems...)
+	}
+	starts := []time.Time{f.startsAt}
+	if rep != nil {
+		if starts = series.Starts(f.startsAt, rep.cadence, rep.limit); len(starts) < 2 {
+			return nil, badRequest("That end date leaves only one event. Pick a later date.")
+		}
+	}
+
+	var created []buzz.BuzzEvent
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		created = created[:0]
+		for _, startsAt := range starts {
+			row, err := s.insertEvent(ctx, q, f, startsAt, caller.ID)
+			if err != nil {
+				return err
+			}
+			created = append(created, row)
+		}
+		first, last := created[0], created[len(created)-1]
+		action := "event.create"
+		after := map[string]any{"startsAt": iso(first.StartsAt), "points": first.PointsValue, "seats": seatsOf(first)}
+		if rep != nil {
+			seriesID, err := q.NewSeriesID(ctx)
+			if err != nil {
+				return err
+			}
+			ids := make([]string, len(created))
+			for i, row := range created {
+				ids[i] = row.ID
+			}
+			if err := q.EventSeriesAdd(ctx, buzz.EventSeriesAddParams{SeriesID: seriesID, Cadence: string(rep.cadence), EventIds: ids}); err != nil {
+				return err
+			}
+			action = "event.create_series"
+			after["cadence"], after["occurrences"], after["lastStartsAt"] = string(rep.cadence), len(created), iso(last.StartsAt)
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			ActorID: caller.ID, Action: action, TargetType: "event", TargetID: first.ID, TargetLabel: first.Title, After: after,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	first := created[0]
+	return connect.NewResponse(&buzzv1.EventServiceCreateResponse{
+		Id: first.ID, Title: first.Title, Description: textOf(first.Description), Location: textOf(first.Location),
+		StartsAt: ts(first.StartsAt), PointsValue: first.PointsValue, CheckInEnabled: first.CheckInEnabled,
+		MaxCheckIns: intOf(first.MaxCheckIns), CurrentCheckIns: first.CurrentCheckIns, ArchivedAt: tsOf(first.ArchivedAt),
+		CreatedById: first.CreatedById, CreatedAt: ts(first.CreatedAt), UpdatedAt: tsOf(first.UpdatedAt),
+		Occurrences: count(len(created)),
+	}), nil
+}
+
+// lockOccurrences is the events an edit reaches, locked, in start order. One is
+// the event itself. Future is it plus every later occurrence of its series; an
+// event that is in no series is just itself. The row locks are taken together, in
+// one order, so two officers editing the same series queue rather than deadlock.
+func lockOccurrences(ctx context.Context, q *buzz.Queries, id string, scope buzzv1.EventScope) ([]buzz.BuzzEvent, error) {
+	ids := []string{id}
+	if scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE {
+		member, err := q.EventSeriesOf(ctx, []string{id})
+		if err != nil {
+			return nil, err
+		}
+		if len(member) > 0 {
+			if ids, err = q.EventSeriesIDsFrom(ctx, buzz.EventSeriesIDsFromParams{SeriesID: member[0].SeriesId, Position: member[0].Position}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return q.EventLockMany(ctx, ids)
+}
+
+// edited is which fields of the form an update changed, against the event it was
+// made on. A later occurrence of a series takes only these.
+type edited struct{ title, description, location, startsAt, points, seats bool }
+
+// edit is one event an update wrote: what it was, what it is, and who moved off
+// the waitlist onto the seats it gained.
+type edit struct {
+	before, row buzz.BuzzEvent
+	promoted    []notify.Recipient
+}
+
+// Update edits an event, or this one and the later ones of its series. The event
+// named takes the whole form. A later one takes only what changed, so a location
+// fixed on one week and a title changed for all of them do not undo each other.
+func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventServiceUpdateRequest]) (*connect.Response[buzzv1.EventServiceUpdateResponse], error) {
+	caller, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
+	if len(problems) > 0 {
+		return nil, rpc.Invalid(problems...)
+	}
+	id, scope := m.Id, scopeOf(m.Scope)
+
+	// Everything below runs in one transaction with every affected event locked,
+	// so a check-in between the recount and the write cannot leave the counter
+	// low, and a cancel racing a capacity change cannot leave a seat empty with
+	// someone waiting.
+	var results []edit
+	mine := -1 // where the event named is in results
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		locked, err := lockOccurrences(ctx, q, id, scope)
+		if err != nil {
+			return err
+		}
+		i := indexOf(locked, id)
+		if i < 0 {
+			return notFound()
+		}
+		target := locked[i]
+
+		changed := edited{
+			title:       f.title != target.Title,
+			description: pgText(f.description) != target.Description,
+			location:    pgText(f.location) != target.Location,
+			startsAt:    f.startsAt.UnixMilli() != target.StartsAt.UnixMilli(),
+			points:      f.points != target.PointsValue,
+			seats:       pgInt(f.seats) != target.MaxCheckIns,
+		}
+		for _, current := range locked {
+			next, touched := current, false
+			if current.ID == id {
+				// The edited event takes the whole form.
+				next.Title, next.Description, next.Location = f.title, pgText(f.description), pgText(f.location)
+				next.StartsAt, next.PointsValue, next.MaxCheckIns = f.startsAt, f.points, pgInt(f.seats)
+				touched = true
+			} else {
+				if changed.title {
+					next.Title, touched = f.title, true
+				}
+				if changed.description {
+					next.Description, touched = pgText(f.description), true
+				}
+				if changed.location {
+					next.Location, touched = pgText(f.location), true
+				}
+				if changed.points {
+					next.PointsValue, touched = f.points, true
+				}
+				if changed.seats {
+					next.MaxCheckIns, touched = pgInt(f.seats), true
+				}
+				if changed.startsAt {
+					next.StartsAt, touched = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt), true
+				}
+			}
+			if !touched {
+				continue
+			}
+
+			// Uncapped check-ins skip the counter entirely, because a shared
+			// counter is a row every scanner has to serialise on. So the moment a
+			// capacity is added the counter may be stale, and the gate it feeds
+			// would admit past the limit. Recomputing it from the rows that
+			// actually exist, under the row lock, is what makes the fast path
+			// safe to turn back off.
+			var recount pgtype.Int4
+			if next.MaxCheckIns.Valid {
+				n, err := q.EventRosterCount(ctx, current.ID)
+				if err != nil {
+					return err
+				}
+				recount = pgtype.Int4{Int32: n, Valid: true}
+			}
+			row, err := q.EventEdit(ctx, buzz.EventEditParams{
+				ID: current.ID, Title: next.Title, Description: next.Description, Location: next.Location,
+				StartsAt: next.StartsAt, PointsValue: next.PointsValue, MaxCheckIns: next.MaxCheckIns, CurrentCheckIns: recount,
+			})
+			if err != nil {
+				return err
+			}
+
+			// Seats added: whoever has been waiting longest gets them now.
+			e := edit{before: current, row: row}
+			if current.ID == id {
+				mine = len(results)
+			}
+			if current.MaxCheckIns.Valid && (!row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32) {
+				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
+					return err
+				}
+			}
+			results = append(results, e)
+		}
+
+		return auditUpdate(ctx, q, caller.ID, results[mine], changed, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1, len(results))
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Members who RSVPed have the old time or place on their calendar. Past
+	// events and archived ones are left alone: nobody is planning around them,
+	// and a typo fix there should not email the whole list. One Discord post per
+	// edit, however many occurrences it moved. After the commit. The calendar
+	// invite is the email, so a member is told once, and a failed send never
+	// undoes the edit. Whether an event has started is read now, after the lock
+	// wait and the commit, as the TypeScript's Date.now() is.
+	now := s.now()
+	var notices []notify.Notice
+	for _, r := range results {
+		moved := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
+		if !moved || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
+			continue
+		}
+		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(r.row), notify.Moved, s.recipients(r.row.ID), len(notices) == 0))
+	}
+	var promoted int32
+	for _, r := range results {
+		promoted += count(len(r.promoted))
+		s.notify.WaitlistPromotion(ctx, inviteEvent(r.row), r.promoted)
+	}
+	invites := notify.NoNotice
+	if len(notices) > 0 {
+		invites = notify.SumNotices(notices)
+	}
+
+	row := results[mine].row
+	return connect.NewResponse(&buzzv1.EventServiceUpdateResponse{
+		Id: row.ID, Title: row.Title, Description: textOf(row.Description), Location: textOf(row.Location),
+		StartsAt: ts(row.StartsAt), PointsValue: row.PointsValue, CheckInEnabled: row.CheckInEnabled,
+		MaxCheckIns: intOf(row.MaxCheckIns), CurrentCheckIns: row.CurrentCheckIns, ArchivedAt: tsOf(row.ArchivedAt),
+		CreatedById: row.CreatedById, CreatedAt: ts(row.CreatedAt), UpdatedAt: tsOf(row.UpdatedAt),
+		Invites: invites.Proto(), Occurrences: count(len(results)), Promoted: promoted,
+	}), nil
+}
+
+func indexOf(rows []buzz.BuzzEvent, id string) int {
+	for i, r := range rows {
+		if r.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// auditUpdate writes what an edit changed of the event it was made on, nothing
+// when nothing the log names changed.
+func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, mine edit, changed edited, wholeSeries bool, occurrences int) error {
+	before, after := map[string]any{}, map[string]any{}
+	pair := func(key string, from, to any) { before[key], after[key] = from, to }
+	nullable := func(t pgtype.Text) any {
+		if t.Valid {
+			return t.String
+		}
+		return nil
+	}
+	if changed.title {
+		pair("title", mine.before.Title, mine.row.Title)
+	}
+	if changed.location {
+		pair("location", nullable(mine.before.Location), nullable(mine.row.Location))
+	}
+	if changed.startsAt {
+		pair("startsAt", iso(mine.before.StartsAt), iso(mine.row.StartsAt))
+	}
+	if changed.points {
+		pair("points", mine.before.PointsValue, mine.row.PointsValue)
+	}
+	if changed.seats {
+		pair("seats", seatsOf(mine.before), seatsOf(mine.row))
+	}
+	if changed.description {
+		pair("description", nil, "changed")
+	}
+	if len(before) == 0 {
+		return nil
+	}
+	action := "event.update"
+	if wholeSeries {
+		action = "event.update_series"
+		after["occurrences"] = occurrences
+	}
+	return audit.Record(ctx, q, audit.Entry{
+		ActorID: actor, Action: action, TargetType: "event", TargetID: mine.row.ID, TargetLabel: mine.row.Title,
+		Before: before, After: after,
+	})
+}
+
+// SetCheckInEnabled opens or closes the door. It refuses to open one whose event
+// ended more than a day ago.
+func (s *Service) SetCheckInEnabled(ctx context.Context, req *connect.Request[buzzv1.EventServiceSetCheckInEnabledRequest]) (*connect.Response[buzzv1.EventServiceSetCheckInEnabledResponse], error) {
+	caller, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, enabled := req.Msg.Id, req.Msg.GetEnabled()
+	if enabled {
+		startsAt, err := s.q.EventStartsAt(ctx, id)
+		if noRows(err) {
+			return nil, notFound()
+		}
+		if err != nil {
+			return nil, err
+		}
+		if checkInClosed(startsAt, s.now()) {
+			return nil, badRequest("Check-in closes a day after an event starts. This one has ended.")
+		}
+	}
+
+	var row buzz.EventSetCheckInRow
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if row, err = q.EventSetCheckIn(ctx, buzz.EventSetCheckInParams{ID: id, Enabled: enabled}); noRows(err) {
+			return notFound()
+		} else if err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			ActorID: caller.ID, Action: "event.set_check_in", TargetType: "event", TargetID: row.ID, TargetLabel: row.Title,
+			After: map[string]any{"checkInEnabled": row.CheckInEnabled},
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&buzzv1.EventServiceSetCheckInEnabledResponse{Id: row.ID, CheckInEnabled: row.CheckInEnabled}), nil
+}
+
+// SetArchived cancels an event, or restores it, or this one and the later ones of
+// its series. Archiving an event that has not started is how an officer cancels
+// it, so members who RSVPed are told, and told again if it is restored. A past
+// event, or one already in the state asked for, tells nobody.
+func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.EventServiceSetArchivedRequest]) (*connect.Response[buzzv1.EventServiceSetArchivedResponse], error) {
+	caller, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, archive, scope := req.Msg.Id, req.Msg.GetArchived(), scopeOf(req.Msg.Scope)
+
+	var shown buzz.BuzzEvent
+	var changes []buzz.BuzzEvent
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		locked, err := lockOccurrences(ctx, q, id, scope)
+		if err != nil {
+			return err
+		}
+		i := indexOf(locked, id)
+		if i < 0 {
+			return notFound()
+		}
+		target := locked[i]
+
+		for _, current := range locked {
+			// Already in the state asked for: nothing to write, nobody to tell.
+			if current.ArchivedAt.Valid == archive {
+				continue
+			}
+			// The moment of the archive is read after the lock wait, row by row, as
+			// the TypeScript's new Date() is.
+			var archivedAt pgtype.Timestamptz
+			if archive {
+				archivedAt = pgtype.Timestamptz{Time: s.now(), Valid: true}
+			}
+			row, err := q.EventSetArchivedAt(ctx, buzz.EventSetArchivedAtParams{ID: current.ID, ArchivedAt: archivedAt})
+			if err != nil {
+				return err
+			}
+			changes = append(changes, row)
+		}
+
+		if len(changes) > 0 {
+			action, after := "event.archive", map[string]any{"archived": archive}
+			if scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(changes) > 1 {
+				action, after["occurrences"] = "event.archive_series", len(changes)
+			}
+			if err := audit.Record(ctx, q, audit.Entry{
+				ActorID: caller.ID, Action: action, TargetType: "event", TargetID: target.ID, TargetLabel: target.Title, After: after,
+			}); err != nil {
+				return err
+			}
+		}
+		shown = target
+		if j := indexOf(changes, id); j >= 0 {
+			shown = changes[j]
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	now := s.now()
+	change := notify.Restored
+	if archive {
+		change = notify.Cancelled
+	}
+	var notices []notify.Notice
+	for _, row := range changes {
+		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
+			continue
+		}
+		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID), len(notices) == 0))
+	}
+	invites := notify.NoNotice
+	if len(notices) > 0 {
+		invites = notify.SumNotices(notices)
+	}
+	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
+		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),
+	}), nil
+}
+
+// RegenerateCode is revocation: rotating the stored key kills a photographed
+// poster, and every code made from the old one, at once.
+func (s *Service) RegenerateCode(ctx context.Context, req *connect.Request[buzzv1.EventServiceRegenerateCodeRequest]) (*connect.Response[buzzv1.EventServiceRegenerateCodeResponse], error) {
+	caller, err := rpc.CallerFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.limit.Assert(ctx, "regenerate-code:"+caller.ID, ratelimit.RegenerateCode); err != nil {
+		return nil, err
+	}
+	for range attempts {
+		key, err := s.newKey()
+		if err != nil {
+			return nil, err
+		}
+		var row buzz.EventRekeyRow
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := s.q.WithTx(tx)
+			var err error
+			if row, err = q.EventRekey(ctx, buzz.EventRekeyParams{ID: req.Msg.Id, CheckInCode: key}); noRows(err) {
+				return notFound()
+			} else if err != nil {
+				return err
+			}
+			return audit.Record(ctx, q, audit.Entry{
+				ActorID: caller.ID, Action: "event.revoke_codes", TargetType: "event", TargetID: row.ID, TargetLabel: row.Title,
+			})
+		})
+		switch {
+		case err == nil:
+			return connect.NewResponse(&buzzv1.EventServiceRegenerateCodeResponse{Id: row.ID}), nil
+		case uniqueViolation(err):
+			continue // the key is taken: the transaction rolled back, so draw another
+		default:
+			return nil, err
+		}
+	}
+	return nil, rpc.Refuse(connect.CodeInternal, "Could not revoke that code.")
+}
+
+// PresentCode is the code to show on the projector right now, and when it
+// changes. The screen asks again at window_ends_at; server_now lets it correct
+// for a wrong clock on the laptop driving the projector. Only an officer is sent
+// it, because it admits whoever reads it.
+func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.EventServicePresentCodeRequest]) (*connect.Response[buzzv1.EventServicePresentCodeResponse], error) {
+	ev, err := s.q.EventPresentKey(ctx, req.Msg.Id)
+	if noRows(err) {
+		return nil, notFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	codes, err := checkincode.New(s.authSecret())
+	if err != nil {
+		// Fail closed: a constant in its place would make every code forgeable.
+		return nil, rpc.Refuse(connect.CodeInternal, "Check-in is not configured on this deployment.")
+	}
+	now := s.now()
+	return connect.NewResponse(&buzzv1.EventServicePresentCodeResponse{
+		Code:         codes.For(ev.ID, ev.CheckInCode, now),
+		WindowEndsAt: float64(checkincode.WindowEnd(now).UnixMilli()),
+		WindowMs:     windowMs,
+		ServerNow:    float64(now.UnixMilli()),
+	}), nil
+}

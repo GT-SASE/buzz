@@ -1,0 +1,372 @@
+{
+  "invites": [
+    {
+      "name": "a request",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a cancel of the same entry a day later",
+      "method": "CANCEL",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-02T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790942400\r\nDTSTAMP:20261002T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "no location and no description",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": null,
+        "description": null
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "an empty location and description, which are left out too",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "",
+        "description": ""
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "backslash, semicolon, comma and every kind of line break",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "GBM\\4; food, games, and more",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Klaus 1456,\nroom\r\nB; north \\ wing",
+        "description": "Line one\nline two\r\nline three\rstill three;\\n"
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:GBM\\\\4\\; food\\, games\\, and more\r\nLOCATION:Klaus 1456\\,\\nroom\\nB\\; north \\\\ wing\r\nDESCRIPTION:Line one\\nline two\\nline three\\nstill three\\;\\\\n\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a lone carriage return in every text, which must not start a property",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "GBM\rORGANIZER:mailto:x@evil.test",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Klaus\rATTENDEE:mailto:x@evil.test",
+        "description": "Bring a laptop\r\rSTATUS:CANCELLED\r\nEND:VEVENT"
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:GBM\\nORGANIZER:mailto:x@evil.test\r\nLOCATION:Klaus\\nATTENDEE:mailto:x@evil.test\r\nDESCRIPTION:Bring a laptop\\n\\nSTATUS:CANCELLED\\nEND:VEVENT\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "an attendee whose address needs escaping",
+      "method": "CANCEL",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "o'brien+gbm;x,y@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-o'brien+gbm\\;x\\,y@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:o'brien+gbm;x,y@example.com\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "text that is not ASCII",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "Gala 🎉 café",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Tech Green · 技術",
+        "description": "Bring a friend 😀"
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:Gala 🎉 café\r\nLOCATION:Tech Green · 技術\r\nDESCRIPTION:Bring a friend 😀\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a start and a clock with milliseconds",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.789Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.999Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "an end on the next day, in UTC",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T23:30:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T233000Z\r\nDTEND:20261021T010000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "an end in the next year",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-12-31T23:30:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-12-31T23:59:59.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1798761599\r\nDTSTAMP:20261231T235959Z\r\nDTSTART:20261231T233000Z\r\nDTEND:20270101T010000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "the day the clocks go back",
+      "method": "CANCEL",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-11-01T05:30:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-25T00:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1792886400\r\nDTSTAMP:20261025T000000Z\r\nDTSTART:20261101T053000Z\r\nDTEND:20261101T070000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a clock long ago",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "attendee": "member@example.com",
+      "now": "2000-01-01T00:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:946684800\r\nDTSTAMP:20000101T000000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:Bring a laptop\\; we build\\, then eat\\, then demo.\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a long description",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "x\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\n"
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:SASExSpaceXAI\r\nLOCATION:Van Leer C456\r\nDESCRIPTION:x\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\nx\\n\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    }
+  ],
+  "posts": [
+    {
+      "name": "moved, in the evening in EDT",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Tue, Oct 20, 6:00 PM EDT at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, with no location",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": null,
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Tue, Oct 20, 6:00 PM EDT.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, with an empty location",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Tue, Oct 20, 6:00 PM EDT.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "cancelled",
+      "change": "cancelled",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Cancelled: SASExSpaceXAI (Tue, Oct 20, 6:00 PM EDT)."
+    },
+    {
+      "name": "restored",
+      "change": "restored",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Back on: SASExSpaceXAI, Tue, Oct 20, 6:00 PM EDT at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, in winter in EST",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-12-03T23:05:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Thu, Dec 3, 6:05 PM EST at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, just after midnight",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-12-03T05:05:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Thu, Dec 3, 12:05 AM EST at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "restored, at noon",
+      "change": "restored",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-12-03T17:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Back on: SASExSpaceXAI, Thu, Dec 3, 12:00 PM EST at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "cancelled, at 12:30 am",
+      "change": "cancelled",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-12-04T05:30:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Cancelled: SASExSpaceXAI (Fri, Dec 4, 12:30 AM EST)."
+    },
+    {
+      "name": "moved, on the day the clocks go back",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2026-11-01T05:30:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Sun, Nov 1, 1:30 AM EDT at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, in the last minute of the year",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "SASExSpaceXAI",
+        "startsAt": "2027-01-01T04:59:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: SASExSpaceXAI is now Thu, Dec 31, 11:59 PM EST at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "moved, with a title that tries to ping everyone",
+      "change": "moved",
+      "event": {
+        "id": "evt-1",
+        "title": "@everyone free boba",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Van Leer C456",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Changed: @everyone free boba is now Tue, Oct 20, 6:00 PM EDT at Van Leer C456.\nhttps://buzzsase.vercel.app/events/evt-1"
+    },
+    {
+      "name": "restored, with a title that is not ASCII",
+      "change": "restored",
+      "event": {
+        "id": "evt-1",
+        "title": "Gala 🎉 café",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Tech Green · 技術",
+        "description": "Bring a laptop; we build, then eat, then demo."
+      },
+      "content": "Back on: Gala 🎉 café, Tue, Oct 20, 6:00 PM EDT at Tech Green · 技術.\nhttps://buzzsase.vercel.app/events/evt-1"
+    }
+  ]
+}

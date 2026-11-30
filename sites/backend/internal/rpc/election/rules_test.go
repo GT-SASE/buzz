@@ -120,6 +120,19 @@ func TestNoElectionRequestNamesAMember(t *testing.T) {
 		"Nominate":           {"position_id", "statement"},
 		"WithdrawNomination": {"candidate_id"},
 		"Vote":               {"position_id", "candidate_id"},
+		// An officer's calls name an election, a position or a candidate, never a
+		// member to act as.
+		"Years":              nil,
+		"List":               {"year"},
+		"Create":             {"title", "positions", "opens_at", "closes_at", "min_check_ins"},
+		"Configure":          {"election_id", "opens_at", "clear_opens_at", "closes_at", "clear_closes_at", "min_check_ins"},
+		"AddPosition":        {"election_id", "title"},
+		"RenamePosition":     {"position_id", "title"},
+		"RemovePosition":     {"position_id"},
+		"SetCandidateStatus": {"candidate_id", "status"},
+		"SetPhase":           {"election_id", "phase"},
+		"ExportTally":        {"election_id"},
+		"Delete":             {"election_id"},
 	}
 	methods := buzzv1.File_buzz_v1_election_proto.Services().ByName("ElectionService").Methods()
 	if methods.Len() != len(want) {

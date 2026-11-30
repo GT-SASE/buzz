@@ -38,6 +38,7 @@ export const SHADOW: readonly string[] = [
   "mentorship.mine",
   "mentorship.groups",
   "mentorship.myGroup",
+  "election.years",
   "mentorship.list",
   "mentorship.semesters",
   "event.getById",
