@@ -201,6 +201,17 @@ func (s *Store) SearchOpenEvents(ctx context.Context, guildID, term string) ([]E
 	return s.searchEvents(ctx, SearchEventsParams{GuildID: guildID, OpenOnly: true, Pattern: searchPattern(term), Sort: "date"})
 }
 
+// SearchEvents is autocomplete on an event's name across live events of any status,
+// active ones first and then the latest dates. The term only ever matches literally.
+//
+// ports: events.ts searchEvents.
+func (s *Store) SearchEvents(ctx context.Context, guildID, term string) ([]EventChoice, error) {
+	if !isSearchTerm(term) {
+		return nil, fail(InvalidInput, "")
+	}
+	return s.searchEvents(ctx, SearchEventsParams{GuildID: guildID, Pattern: searchPattern(term), Sort: "status"})
+}
+
 // SearchOpenEventsByIDPrefix is autocomplete by the start of an event's ID, across
 // events that can take tasks.
 func (s *Store) SearchOpenEventsByIDPrefix(ctx context.Context, guildID, prefix string) ([]EventChoice, error) {

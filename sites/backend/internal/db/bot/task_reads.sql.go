@@ -89,7 +89,8 @@ WHERE guild_id = $1
   AND ($3::text IS NULL OR name ILIKE $3::text)
   AND ($4::uuid IS NULL OR (id >= $4::uuid AND id <= $5::uuid))
 ORDER BY
-  CASE WHEN $6::text = 'date' THEN event_date END DESC,
+  CASE WHEN $6::text = 'status' THEN status END ASC,
+  CASE WHEN $6::text IN ('date', 'status') THEN event_date END DESC,
   id ASC
 LIMIT $7::int
 `
@@ -113,7 +114,8 @@ type SearchEventsRow struct {
 
 // Autocomplete over a guild's live events. open_only keeps those a task can still be
 // added to. sort 'id' is by ID, 'date' is the latest date first: nothing closes a past
-// event by itself, so the oldest first would crowd out the current ones.
+// event by itself, so the oldest first would crowd out the current ones. 'status' is
+// active events first (the enum's order), then the latest date.
 func (q *Queries) SearchEvents(ctx context.Context, arg SearchEventsParams) ([]SearchEventsRow, error) {
 	rows, err := q.db.Query(ctx, searchEvents,
 		arg.GuildID,
