@@ -36,14 +36,6 @@ func electionCopy(phase, title string) (subject, text string, ok bool) {
 // its ends) and the SMTP transport refuses a Subject that does.
 var headerBreaks = regexp.MustCompile(`\r?\n|\r`)
 
-// addressLike is what looks like an email address in a line of text.
-var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
-
-// redactAddresses is s with each address in it replaced: a mail server's reply
-// to a refused recipient echoes the address, and a log is not where a member's
-// address belongs.
-func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
-
 // detached is ctx without its cancellation and with its deadline: the sends
 // outlive the request that started them, because the change they announce has
 // committed, but not the time the caller allowed them. Without the deadline the
