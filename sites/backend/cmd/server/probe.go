@@ -20,9 +20,12 @@ type cachedProbe struct {
 	now   func() time.Time
 
 	flight singleflight.Group
-	mu     sync.Mutex
-	at     time.Time // when err was measured; zero before the first probe.
-	err    error
+	// beforeFlight, when set, runs between a caller's read of the cache and its join of
+	// the flight: the moment a probe can finish in. Only a test sets it.
+	beforeFlight func()
+	mu           sync.Mutex
+	at           time.Time // when err was measured; zero before the first probe.
+	err          error
 }
 
 func newCachedProbe(probe func(context.Context) error, ttl time.Duration) *cachedProbe {
@@ -33,7 +36,15 @@ func (c *cachedProbe) check(ctx context.Context) error {
 	if fresh, err := c.cached(); fresh {
 		return err
 	}
+	if c.beforeFlight != nil {
+		c.beforeFlight()
+	}
 	_, err, _ := c.flight.Do("probe", func() (any, error) {
+		// A caller that missed the cache just as another's probe finished comes here as a
+		// flight of its own. It takes that answer, and does not probe again.
+		if fresh, err := c.cached(); fresh {
+			return nil, err
+		}
 		// The caller that starts the probe may hang up while others wait on it.
 		err := c.probe(context.WithoutCancel(ctx))
 		c.mu.Lock()

@@ -154,6 +154,14 @@ func CommandPolicy() map[Action]Tier {
 	return policy
 }
 
+// ScopeOf is the row an action needs, so a router can refuse a gate that does not
+// match it, as the TypeScript types do. It returns false for an Action not in the
+// policy.
+func ScopeOf(action Action) (Scope, bool) {
+	row, ok := commands[action]
+	return row.scope, ok
+}
+
 // IsAction says whether a name from a payload is an Action in the policy.
 func IsAction(name string) bool {
 	_, ok := commands[Action(name)]
