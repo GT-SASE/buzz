@@ -32,7 +32,7 @@ WHERE a.id = (
   LIMIT 1
   FOR UPDATE SKIP LOCKED
 )
-RETURNING a.id, a."claimToken", a."electionId", a.phase, a.title, a."lastMemberId", a.channel;
+RETURNING a.id, a."claimToken", a."electionId", a.phase, a.title, a."createdAt", a."lastMemberId", a.channel;
 
 -- name: ElectionAnnouncementProgress :execrows
 -- A batch is done: the place reached, what it sent, and the lease renewed. The

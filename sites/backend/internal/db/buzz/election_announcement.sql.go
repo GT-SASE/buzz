@@ -7,6 +7,7 @@ package buzz
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -45,7 +46,7 @@ WHERE a.id = (
   LIMIT 1
   FOR UPDATE SKIP LOCKED
 )
-RETURNING a.id, a."claimToken", a."electionId", a.phase, a.title, a."lastMemberId", a.channel
+RETURNING a.id, a."claimToken", a."electionId", a.phase, a.title, a."createdAt", a."lastMemberId", a.channel
 `
 
 type ElectionAnnouncementClaimRow struct {
@@ -54,6 +55,7 @@ type ElectionAnnouncementClaimRow struct {
 	ElectionId   string
 	Phase        string
 	Title        string
+	CreatedAt    time.Time
 	LastMemberId pgtype.Text
 	Channel      pgtype.Text
 }
@@ -73,6 +75,7 @@ func (q *Queries) ElectionAnnouncementClaim(ctx context.Context, onlyID pgtype.T
 		&i.ElectionId,
 		&i.Phase,
 		&i.Title,
+		&i.CreatedAt,
 		&i.LastMemberId,
 		&i.Channel,
 	)

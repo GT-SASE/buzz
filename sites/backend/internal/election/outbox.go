@@ -220,7 +220,7 @@ func (f *Flow) work(ctx context.Context, a buzz.ElectionAnnouncementClaimRow, st
 		// longer so, and a post of it would mislead.
 		return f.finish(ctx, a)
 	}
-	to, err := f.recipients(ctx, e, phase)
+	to, err := f.recipients(ctx, e, phase, a.CreatedAt)
 	if err != nil {
 		return false, err
 	}
@@ -297,11 +297,14 @@ func (f *Flow) work(ctx context.Context, a buzz.ElectionAnnouncementClaimRow, st
 }
 
 // recipients is who an announcement goes to, by id, which is the order its place
-// is kept in. Nominations are told to the members who meet the election's rule now;
-// voting and the results, to the list that was frozen when voting opened.
-func (f *Flow) recipients(ctx context.Context, e buzz.BuzzElection, phase Phase) ([]Recipient, error) {
+// is kept in. Nominations are told to the members who meet the election's rule in
+// the school year the announcement was queued in (queuedAt, as the flip's own
+// clock was before the outbox), not the year it is drained in: a drain after the
+// 1 August rollover must not tell the next year's cohort. Voting and the results
+// go to the list that was frozen when voting opened.
+func (f *Flow) recipients(ctx context.Context, e buzz.BuzzElection, phase Phase, queuedAt time.Time) ([]Recipient, error) {
 	if phase == Nominating {
-		window := terms.SchoolYearWindow(time.Now())
+		window := terms.SchoolYearWindow(queuedAt)
 		rows, err := f.q.ElectionRuleRecipients(ctx, buzz.ElectionRuleRecipientsParams{FromAt: window.From, ToAt: window.To, MinCheckIns: e.MinCheckIns})
 		return recipientsOf(rows), err
 	}

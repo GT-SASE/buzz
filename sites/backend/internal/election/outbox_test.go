@@ -422,6 +422,25 @@ func TestThePostIsClaimedBeforeItIsMade(t *testing.T) {
 	}
 }
 
+func TestNominationsGoToTheCohortOfTheYearTheyWereQueuedIn(t *testing.T) {
+	// A row drained after the 1 August rollover must not tell the next year's
+	// cohort: the members are those who met the rule when the announcement was
+	// queued. The row is queued a year back here, which is a drain a year late.
+	r := newRig(t)
+	r.member(t, "old", 1)
+	r.member(t, "new", 1)
+	then := time.Now().AddDate(-1, 0, 0)
+	r.exec(t, `UPDATE buzz_event_check_in SET "checkedInAt" = $1 WHERE "userId" = 'old'`, then)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Board", Candidates: []string{"new"}})
+	r.exec(t, `INSERT INTO buzz_election_announcement ("electionId", phase, title, "createdAt") VALUES ($1, 'nominating', 'Board', $2)`, e.ID, then)
+
+	r.drain(t)
+
+	if r.sent.Mailed("old") != 1 || r.sent.Mailed("new") != 0 {
+		t.Errorf("old was mailed %d times and new %d, want the cohort of the year it was queued in: old once, new never", r.sent.Mailed("old"), r.sent.Mailed("new"))
+	}
+}
+
 func TestADrainWhoseRequestEndsWithinABatchStartsNone(t *testing.T) {
 	// A batch ends within its own 6 s, so one may start only that long before the
 	// context does: a slow run of flips cannot push a batch past the function's end.
