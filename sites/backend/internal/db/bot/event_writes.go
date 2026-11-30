@@ -3,7 +3,6 @@ package bot
 import (
 	"context"
 	"errors"
-	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,10 +22,6 @@ const (
 	// maxNamedEvents is how many events one name and date can find.
 	maxNamedEvents = 25
 )
-
-var snowflakePattern = regexp.MustCompile(`^[1-9][0-9]{16,19}$`)
-
-func isSnowflake(value string) bool { return snowflakePattern.MatchString(value) }
 
 // eventJSON is an event as a recorded update returns it: the row as to_jsonb makes it.
 type eventJSON struct {
