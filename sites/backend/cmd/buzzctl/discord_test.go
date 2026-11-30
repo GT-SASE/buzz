@@ -245,12 +245,13 @@ func TestRegistrationRefusesARedirect(t *testing.T) {
 	t.Cleanup(redirecting.Close)
 	r := registration{
 		appID: appID, token: token, guildIDs: []string{guildA}, allowed: map[string]struct{}{guildA: {}},
-		commands: registered(t), apiBase: redirecting.URL,
-		httpClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		commands: registered(t), apiBase: redirecting.URL, httpClient: newDiscordClient(),
 	}
-	// The production client refuses outright; this one shows the redirect is not a success.
-	if err := r.register(t.Context(), io.Discard); err == nil || !strings.Contains(err.Error(), "307") {
-		t.Fatalf("error = %v", err)
+
+	err := r.register(t.Context(), io.Discard)
+
+	if err == nil || strings.Contains(describeFailure(err), token) {
+		t.Fatalf("error = %v, want a refusal that prints no token", err)
 	}
 }
 

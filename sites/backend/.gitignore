@@ -1,3 +1,5 @@
-# `go build ./...` writes the binary here while cmd/server is the only package.
+# `go build` of one package writes its binary here, next to go.mod.
 /server
 /server.exe
+/buzzctl
+/buzz-mcp

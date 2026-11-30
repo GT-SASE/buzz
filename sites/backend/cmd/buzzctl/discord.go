@@ -177,9 +177,14 @@ func runDiscord(ctx context.Context, args []string, out io.Writer) error {
 	return registration{
 		appID: appID, token: token, guildIDs: guildIDs, allowed: allowed, commands: commands,
 		pending: handlers.PendingCommands(), apiBase: discordAPI,
-		// A redirect would send the token somewhere else.
-		httpClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("redirects are refused")
-		}},
+		httpClient: newDiscordClient(),
 	}.register(ctx, out)
+}
+
+// newDiscordClient is the client the registration sends with. A redirect would send the
+// token somewhere else, so it follows none.
+func newDiscordClient() *http.Client {
+	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return errors.New("redirects are refused")
+	}}
 }
