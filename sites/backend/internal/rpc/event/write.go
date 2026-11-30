@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -77,13 +78,17 @@ func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
 }
 
 // recipients loads who RSVPed to an event: the members told when it changes or is
-// cancelled.
-func (s *Service) recipients(eventID string) func(context.Context) ([]notify.Recipient, error) {
+// cancelled. Not the members the same call moved off the waitlist, who are told by
+// the notice of their seat: the one calendar entry of an event is not sent them
+// twice.
+func (s *Service) recipients(eventID string, promoted []notify.Recipient) func(context.Context) ([]notify.Recipient, error) {
 	return func(ctx context.Context) ([]notify.Recipient, error) {
 		rows, err := s.q.EventRsvpRecipients(ctx, eventID)
-		out := make([]notify.Recipient, len(rows))
-		for i, r := range rows {
-			out[i] = notify.Recipient{ID: r.ID, Email: r.Email}
+		out := make([]notify.Recipient, 0, len(rows))
+		for _, r := range rows {
+			if !slices.ContainsFunc(promoted, func(m notify.Recipient) bool { return m.ID == r.ID }) {
+				out = append(out, notify.Recipient{ID: r.ID, Email: r.Email})
+			}
 		}
 		return out, err
 	}
@@ -306,20 +311,17 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				return err
 			}
 
-			// Seats added, or an event that had started moved to a time that has not:
-			// whoever has been waiting longest gets the free seats now. Nobody is moved
-			// onto a seat of an event that has started, so seats freed while it was over
-			// wait here until it is not.
+			// Whoever has been waiting longest gets the free seats now: seats added or the
+			// limit lifted, an event that had started moved to a time that has not, or
+			// seats freed while it could not give them away. Nothing moves for an event
+			// that is over or archived, or when no seat is free or nobody waits, so every
+			// edit may ask.
 			e := edit{before: current, row: row}
 			if current.ID == id {
 				mine = len(results)
 			}
-			seatsGrew := !row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32
-			startMoved := current.StartsAt.UnixMilli() != row.StartsAt.UnixMilli()
-			if current.MaxCheckIns.Valid && (seatsGrew || startMoved) {
-				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
-					return err
-				}
+			if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
+				return err
 			}
 			results = append(results, e)
 		}
@@ -344,7 +346,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		if !moved || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(r.row), notify.Moved, s.recipients(r.row.ID), len(notices) == 0))
+		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(r.row), notify.Moved, s.recipients(r.row.ID, r.promoted), len(notices) == 0))
 	}
 	var promoted int32
 	for _, r := range results {
@@ -538,11 +540,11 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		change = notify.Cancelled
 	}
 	var notices []notify.Notice
-	for _, row := range changes {
+	for i, row := range changes {
 		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID), len(notices) == 0))
+		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID, promoted[i]), len(notices) == 0))
 	}
 	for i, row := range changes {
 		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])

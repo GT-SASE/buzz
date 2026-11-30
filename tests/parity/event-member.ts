@@ -35,6 +35,13 @@ const MS = "date_trunc('milliseconds', now())";
  * member and the waiter in line, `r-free` has no limit left but still has a line
  * (its limit was lifted), `r-begun` has started with the member's seat and the
  * nameless member in line, and `r-hidden` is archived with the member's RSVP.
+ *
+ * Seats free while members wait (an event that was cancelled and restored, or
+ * moved, ends up so): `r-gap` has two free seats and two members in line, `r-stuck`
+ * has seats for the line and one more, `r-head` has one seat free for the two in
+ * line, `r-stale` is full, the officer's place in line is left over from a seat
+ * the officer holds and is ahead of the nameless member's, and `r-stale2` has a
+ * free seat and only a left-over place in line, the nameless member's.
  */
 const SEED = `
 insert into public.buzz_user (id, name, email, role) values
@@ -58,7 +65,11 @@ insert into public.buzz_event (id, title, description, location, "startsAt", "po
   ('r-begun', 'Begun', null, null, ${MS} - interval '1 hour', 10, 'RBEG2345', true, 1, 0, null, 'parity-officer'),
   ('r-hidden', 'Cancelled', null, null, ${MS} + interval '2 days', 10, 'RHID2345', true, null, 0, ${MS}, 'parity-officer'),
   ('r-gap', 'A free seat, a line', null, null, ${MS} + interval '2 days', 10, 'RGAP2345', true, 3, 0, null, 'parity-officer'),
-  ('r-self', 'Waiting alone', null, null, ${MS} + interval '2 days', 10, 'RSEL2345', true, 2, 0, null, 'parity-officer');
+  ('r-self', 'Waiting alone', null, null, ${MS} + interval '2 days', 10, 'RSEL2345', true, 2, 0, null, 'parity-officer'),
+  ('r-stuck', 'Seats left for all', null, null, ${MS} + interval '2 days', 10, 'RSTU2345', true, 4, 0, null, 'parity-officer'),
+  ('r-head', 'The head of the line', null, null, ${MS} + interval '2 days', 10, 'RHED2345', true, 2, 0, null, 'parity-officer'),
+  ('r-stale', 'A stale place in line', null, null, ${MS} + interval '2 days', 10, 'RSTA2345', true, 2, 0, null, 'parity-officer'),
+  ('r-stale2', 'Only a stale place', null, null, ${MS} + interval '2 days', 10, 'RSTB2345', true, 3, 0, null, 'parity-officer');
 insert into public.buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "checkedInAt") values
   ('m-full', 'parity-waiter', 'code', 6, ${MS} - interval '5 minutes'),
   ('m-twice', 'parity-member', 'code', 5, ${MS} - interval '1 hour');
@@ -75,10 +86,23 @@ insert into public.buzz_event_rsvp ("eventId", "userId", "createdAt") values
   ('r-begun', 'parity-member', ${MS} - interval '1 day'),
   ('r-hidden', 'parity-member', ${MS} - interval '1 day'),
   ('r-gap', 'parity-waiter', ${MS} - interval '3 hours'),
-  ('r-self', 'parity-waiter', ${MS} - interval '3 hours');
+  ('r-self', 'parity-waiter', ${MS} - interval '3 hours'),
+  ('r-stuck', 'parity-waiter', ${MS} - interval '3 hours'),
+  ('r-head', 'parity-waiter', ${MS} - interval '3 hours'),
+  ('r-stale', 'parity-member', ${MS} - interval '4 hours'),
+  ('r-stale', 'parity-officer', ${MS} - interval '4 hours'),
+  ('r-stale2', 'parity-waiter', ${MS} - interval '3 hours'),
+  ('r-stale2', 'parity-nameless', ${MS} - interval '3 hours');
 insert into public.buzz_event_waitlist ("eventId", "userId", "createdAt") values
   ('r-gap', 'parity-nameless', ${MS} - interval '2 hours'),
   ('r-gap', 'parity-waiter-2', ${MS} - interval '1 hour'),
+  ('r-stuck', 'parity-nameless', ${MS} - interval '2 hours'),
+  ('r-stuck', 'parity-waiter-2', ${MS} - interval '1 hour'),
+  ('r-head', 'parity-nameless', ${MS} - interval '2 hours'),
+  ('r-head', 'parity-waiter-2', ${MS} - interval '1 hour'),
+  ('r-stale', 'parity-officer', ${MS} - interval '3 hours'),
+  ('r-stale', 'parity-nameless', ${MS} - interval '1 hour'),
+  ('r-stale2', 'parity-nameless', ${MS} - interval '2 hours'),
   ('r-self', 'parity-member', ${MS} - interval '1 hour'),
   ('r-full', 'parity-nameless', ${MS} - interval '90 minutes'),
   ('r-line', 'parity-nameless', ${MS} - interval '2 hours'),
@@ -169,9 +193,39 @@ export const CASES: Case[] = [
   seat("rsvp", "asking again keeps the place in line", "nameless", "r-line"),
   seat(
     "rsvp",
-    "a free seat while two members wait: queued behind them",
+    "two free seats while two members wait: the line is moved up, and the member waits behind it",
     "member",
     "r-gap",
+  ),
+  seat(
+    "rsvp",
+    "a seat left after the line has had its share: seated",
+    "member",
+    "r-stuck",
+  ),
+  seat(
+    "rsvp",
+    "the head of the line asks for a free seat: seated, and told once",
+    "nameless",
+    "r-head",
+  ),
+  seat(
+    "rsvp",
+    "a free seat while two members wait for it: the member waits behind the head",
+    "member",
+    "r-head",
+  ),
+  seat(
+    "rsvp",
+    "a place in line left by a member who holds a seat is not waiting: seated",
+    "member",
+    "r-stale2",
+  ),
+  seat(
+    "rsvp",
+    "no limit, a place in line left behind goes with the seat",
+    "nameless",
+    "r-free",
   ),
   seat(
     "rsvp",
@@ -198,6 +252,12 @@ export const CASES: Case[] = [
     "a place in line, which frees no seat",
     "nameless",
     "r-line",
+  ),
+  seat(
+    "cancelRsvp",
+    "a seat, which goes to the member waiting and not to a stale place in line ahead of them",
+    "member",
+    "r-stale",
   ),
   seat("cancelRsvp", "a seat where the limit was lifted", "member", "r-free"),
   seat(

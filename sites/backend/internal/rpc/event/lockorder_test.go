@@ -143,6 +143,9 @@ func TestEveryMemberWriteTakesTheEventRowFirstAndThenItsRowsInTheTypeScriptsOrde
 	f.event(spec{id: "queue", startsAt: clock.Add(day), seats: 1})
 	f.rsvp("queue", "ada", clock.Add(-2*hour))
 	f.wait("queue", "bob", clock.Add(-hour))
+	f.event(spec{id: "stuck", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("stuck", "bob", clock.Add(-2*hour))
+	f.wait("stuck", "cy", clock.Add(-hour))
 	f.event(spec{id: "none", startsAt: clock.Add(day)})
 	f.rsvp("none", "ada", clock.Add(-hour))
 	f.event(spec{id: "gone", startsAt: clock.Add(day)})
@@ -176,7 +179,15 @@ func TestEveryMemberWriteTakesTheEventRowFirstAndThenItsRowsInTheTypeScriptsOrde
 		{
 			"rsvp, no seats limit",
 			func() error { _, err := rsvp(as("ada"), "open"); return err },
-			[]string{"lock buzz_event", "select buzz_event_rsvp", "insert buzz_event_rsvp"},
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "insert buzz_event_rsvp", "delete buzz_event_waitlist"},
+		},
+		{
+			// A seat free while a member waits: the line has it first (promoteWaitlist:
+			// the count, who is next, their row, their seat), then the caller, full
+			// again, joins the line.
+			"rsvp, a seat free while a member waits",
+			func() error { _, err := rsvp(as("ada"), "stuck"); return err },
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "select buzz_event_rsvp", "select buzz_event_waitlist", "select buzz_event_rsvp", "select buzz_event_waitlist", "delete buzz_event_waitlist", "insert buzz_event_rsvp", "insert buzz_event_waitlist", "select buzz_event_waitlist", "select buzz_event_waitlist"},
 		},
 		{
 			// A full event: the line is joined in a savepoint, then the place is read.
@@ -248,7 +259,8 @@ func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) err
 				return err
 			}
 			if taken < *seats {
-				if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" <> $2`, eventID, userID).Scan(&others); err != nil {
+				if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_waitlist w WHERE w."eventId" = $1 AND w."userId" <> $2
+					AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")`, eventID, userID).Scan(&others); err != nil {
 					return err
 				}
 			}
@@ -259,7 +271,7 @@ func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) err
 			}
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, time.Now().Truncate(time.Millisecond))
-		if err != nil || seats == nil || tag.RowsAffected() == 0 {
+		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID)
@@ -297,7 +309,8 @@ func tsCancel(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) e
 			return nil
 		}
 		rows, err := tx.Query(ctx, `SELECT w."userId" FROM buzz_event_waitlist w JOIN buzz_user u ON u.id = w."userId"
-			WHERE w."eventId" = $1 ORDER BY w."createdAt", w."userId" LIMIT $2`, eventID, free)
+			WHERE w."eventId" = $1 AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
+			ORDER BY w."createdAt", w."userId" LIMIT $2`, eventID, free)
 		if err != nil {
 			return err
 		}

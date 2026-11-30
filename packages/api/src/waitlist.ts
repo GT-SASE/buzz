@@ -1,4 +1,14 @@
-import { and, asc, count, eq, inArray, lte, ne } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  lte,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 
 import { isUndefinedTable } from "./pg-errors";
 import {
@@ -72,6 +82,25 @@ export async function rsvpCount(tx: Transaction, eventId: string) {
   return Number(row?.total ?? 0);
 }
 
+/**
+ * A waiting row whose member already holds a seat at the event. An RSVP that
+ * seated a member once left their place in line behind, so such rows exist; they
+ * are inert: nobody is counted as waiting for, or promoted from, one.
+ */
+function unseated(db: Reader) {
+  return notExists(
+    db
+      .select({ one: sql`1` })
+      .from(eventRsvps)
+      .where(
+        and(
+          eq(eventRsvps.eventId, eventWaitlist.eventId),
+          eq(eventRsvps.userId, eventWaitlist.userId),
+        ),
+      ),
+  );
+}
+
 /** How many members besides this one are waiting for a seat. */
 export async function othersWaiting(
   db: Reader,
@@ -82,7 +111,11 @@ export async function othersWaiting(
     .select({ total: count() })
     .from(eventWaitlist)
     .where(
-      and(eq(eventWaitlist.eventId, eventId), ne(eventWaitlist.userId, userId)),
+      and(
+        eq(eventWaitlist.eventId, eventId),
+        ne(eventWaitlist.userId, userId),
+        unseated(db),
+      ),
     );
   return Number(row?.total ?? 0);
 }
@@ -135,7 +168,7 @@ export async function promoteWaitlist(
     .select({ id: eventWaitlist.userId, email: users.email })
     .from(eventWaitlist)
     .innerJoin(users, eq(users.id, eventWaitlist.userId))
-    .where(eq(eventWaitlist.eventId, event.id))
+    .where(and(eq(eventWaitlist.eventId, event.id), unseated(tx)))
     .orderBy(asc(eventWaitlist.createdAt), asc(eventWaitlist.userId))
     .limit(Math.min(free, 1000));
   if (next.length === 0) return [];
