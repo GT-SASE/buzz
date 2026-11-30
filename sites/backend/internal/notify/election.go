@@ -34,14 +34,6 @@ func electionCopy(phase, title string) (subject, text string, ok bool) {
 // its ends) and the SMTP transport refuses a Subject that does.
 var headerBreaks = regexp.MustCompile(`\r?\n|\r`)
 
-// addressLike is what looks like an email address in a line of text.
-var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
-
-// redactAddresses is s with each address in it replaced: a mail server's reply
-// to a refused recipient echoes the address, and a log is not where a member's
-// address belongs.
-func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
-
 // sendElection emails one member the message of a phase. It reports whether it
 // went out, and logs why when it did not; with no mail account it did not.
 func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) bool {

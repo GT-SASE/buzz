@@ -110,6 +110,14 @@ func OptedOutOf(ctx context.Context, q *buzz.Queries, category Category) (map[st
 	return out, nil
 }
 
+// addressLike is what looks like an email address in a line of text.
+var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
+
+// redactAddresses is s with each address in it replaced: a mail server's reply
+// to a refused recipient echoes the address, and a log is not where a member's
+// address belongs.
+func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
+
 // Applicant is who a committee decision is for. Name is empty when the member
 // has none.
 type Applicant struct{ Email, Name string }
@@ -151,7 +159,7 @@ func (n *Notifier) ApplicationDecision(ctx context.Context, applicant Applicant,
 		return Notice{Failed: 1, Channel: ChannelOff}
 	}
 	if err := n.Mail.Send(ctx, applicant.Email, subject, text); err != nil {
-		n.log().ErrorContext(ctx, "Application decision email failed", "err", err)
+		n.log().ErrorContext(ctx, "Application decision email failed", "err", redactAddresses(err.Error()))
 		return Notice{Failed: 1, Channel: ChannelOff}
 	}
 	return Notice{Sent: 1, Channel: ChannelOff}

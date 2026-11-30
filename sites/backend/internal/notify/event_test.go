@@ -124,6 +124,22 @@ func TestEventChange(t *testing.T) {
 		}
 	})
 
+	t.Run("logs why an invite was refused without the member's address, which the server's reply echoes", func(t *testing.T) {
+		r := newRig()
+		r.n.Mail.Transport = echoing{}
+		got := r.n.EventChange(t.Context(), q, fallGBM, Moved, members(2), true)
+		if got != (Notice{Failed: 2, Channel: ChannelOff}) {
+			t.Errorf("notice = %+v", got)
+		}
+		log := r.log.String()
+		if !strings.Contains(log, "Calendar invite failed") || !strings.Contains(log, "Recipient address rejected") {
+			t.Errorf("the failure was not logged with its reason: %q", log)
+		}
+		if strings.Contains(log, "m0@") || strings.Contains(log, "m1@") || strings.Contains(log, "example.com") {
+			t.Errorf("the log names a member: %q", log)
+		}
+	})
+
 	t.Run("sends an event whose title has a line break, on one line of the subject", func(t *testing.T) {
 		r := newRig()
 		e := fallGBM
