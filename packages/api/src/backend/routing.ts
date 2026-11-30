@@ -19,6 +19,14 @@ export const SHADOW: readonly string[] = [
   "committee.cycles",
   "committee.list",
   "committee.mine",
+  "member.byId",
+  "member.graduationYears",
+  "member.leaderboard",
+  "member.leaderboardPreference",
+  "member.list",
+  // Not member.metrics: its `since` instants are the clock, so Go, which answers
+  // after TypeScript, would differ on every call. Its parity case reads it.
+  "member.profile",
   "notification.mine",
   "page.byId",
   "page.list",

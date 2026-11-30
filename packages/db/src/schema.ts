@@ -1107,6 +1107,7 @@ export const parityDiffs = createTable(
  */
 export const AUDIT_ACTIONS = [
   "member.set_role",
+  "member.revoke_sessions",
   "member.set_graduation_year",
   "committee.set_status",
   "event.manual_check_in",

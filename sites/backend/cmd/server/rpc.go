@@ -17,6 +17,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/member"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/mentorship"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
@@ -55,6 +56,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewCommitteeServiceHandler(newCommittee(pool, notifier), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewMemberServiceHandler(member.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewNotificationServiceHandler(notification.New(pool), opts...)
