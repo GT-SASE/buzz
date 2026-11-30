@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -83,7 +82,7 @@ func checkSchedule(opensAt, closesAt pgtype.Timestamptz, at time.Time) error {
 }
 
 // checkTitle is z.string().trim().min(1).max(max) of a title: trimmed, and
-// counted in code points, as zod 4 counts a string (a surrogate pair is one), not
+// counted as zod 4 counts a string (jstext.ZodLen: code points, a surrogate pair is one), not
 // in the UTF-16 units of .length. Every problem with a value is a violation of
 // the field.
 func checkTitle(raw, field, noun string, max int) (string, *rpc.Violation) {
@@ -91,7 +90,7 @@ func checkTitle(raw, field, noun string, max int) (string, *rpc.Violation) {
 	switch {
 	case title == "":
 		return "", &rpc.Violation{Field: field, Message: "Enter " + noun + "."}
-	case utf8.RuneCountInString(title) > max:
+	case jstext.ZodLen(title) > max:
 		return "", &rpc.Violation{Field: field, Message: "Keep the " + noun + " to " + strconv.Itoa(max) + " characters or fewer."}
 	}
 	return title, nil

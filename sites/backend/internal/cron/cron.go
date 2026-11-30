@@ -17,7 +17,6 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-	"unicode/utf16"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 )
@@ -33,7 +32,7 @@ const RunTimeout = 55 * time.Second
 // SecretUsable reports whether a secret authorizes anything. An unset or short
 // one refuses everything, and is worth an operator's notice.
 func SecretUsable(secret string) bool {
-	return len(utf16.Encode([]rune(jstext.Trim(secret)))) >= MinSecretLen
+	return jstext.UTF16Len(jstext.Trim(secret)) >= MinSecretLen
 }
 
 // Authorized reports whether authorization, the request's header ("" when it has
