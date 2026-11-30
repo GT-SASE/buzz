@@ -57,3 +57,6 @@ yarn-error.log*
 .idea
 # gitleaks binary installed by scripts/install-gitleaks.sh
 .tools/
+
+# Go binaries from `go build` of one package, which writes one next to the source
+*.exe
