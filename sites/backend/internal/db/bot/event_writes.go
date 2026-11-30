@@ -258,6 +258,19 @@ func heldOrNothing(err error) (bool, error) {
 // SoftDeleteEvent deletes the event and its tasks, and returns how many tasks went. An
 // event that is not live in this guild is NotFound.
 func (s *Store) SoftDeleteEvent(ctx context.Context, guildID, eventID string) (int, error) {
+	return s.softDeleteEvent(ctx, guildID, eventID, nil)
+}
+
+// SoftDeleteEventAsShown is SoftDeleteEvent for a delete that was asked first: it asks
+// asShown, inside the transaction, once the event is locked and its tasks are locked, with
+// the event and its tasks as they now stand, and deletes nothing, failing as StaleVersion,
+// unless it says they are what was shown. A task added after the check cannot be deleted
+// unseen, since adding one waits for the event's lock.
+func (s *Store) SoftDeleteEventAsShown(ctx context.Context, guildID, eventID string, asShown func(DiscordBotEvent, Capped[DiscordBotTask]) bool) (int, error) {
+	return s.softDeleteEvent(ctx, guildID, eventID, asShown)
+}
+
+func (s *Store) softDeleteEvent(ctx context.Context, guildID, eventID string, asShown func(DiscordBotEvent, Capped[DiscordBotTask]) bool) (int, error) {
 	if !eventKeyValid(guildID, eventID) {
 		return 0, fail(InvalidInput, "")
 	}
@@ -266,6 +279,24 @@ func (s *Store) SoftDeleteEvent(ctx context.Context, guildID, eventID string) (i
 		// event, or a delete and an edit, wait on each other and cannot deadlock.
 		if err := q.LockEventTasks(ctx, LockEventTasksParams{EventID: eventID, GuildID: guildID}); err != nil {
 			return 0, err
+		}
+		if asShown != nil {
+			// Then the event, which a new task has to hold shared to be added, so after this
+			// what is read is all there will be. What was added while this waited is read too.
+			event, err := q.LockLiveEvent(ctx, LockLiveEventParams{ID: eventID, GuildID: guildID})
+			if isNoRows(err) {
+				return 0, fail(NotFound, "")
+			}
+			if err != nil {
+				return 0, err
+			}
+			rows, err := q.ListEventTasks(ctx, ListEventTasksParams{GuildID: guildID, EventID: eventID, RowLimit: maxEventTasks + 1})
+			if err != nil {
+				return 0, err
+			}
+			if !asShown(event, capped(rows, maxEventTasks)) {
+				return 0, fail(StaleVersion, "")
+			}
 		}
 		deleted, err := updateRecorded[struct{}](ctx, tx, tableEvents, []assign{setExpr("deleted_at", "now()")}, liveEvent, eventID, guildID)
 		if err != nil {

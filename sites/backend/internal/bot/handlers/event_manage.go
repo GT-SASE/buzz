@@ -1,11 +1,7 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"strconv"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord"
@@ -214,25 +210,6 @@ func finishClose(ctx context.Context, fc *FinishContext, event bot.DiscordBotEve
 	return withRendered(&r, reply(join(lit("Closed **"), eventTitleOf(closed.Name), lit("**. Its reminders have stopped."), untold, notClosed, noReopen)))
 }
 
-// deleteVersion names what a Confirm was shown. Adding a task does not touch the event's
-// row, so the tasks count as well as the fields of the event that the prompt describes. The
-// hash is of the same JSON the TypeScript made, so a button either backend drew is
-// understood by the other.
-func deleteVersion(event bot.DiscordBotEvent, tasks events.OverviewTasks) string {
-	type taskVersion = [2]string
-	versions := make([]taskVersion, len(tasks.Rows))
-	for i, task := range tasks.Rows {
-		versions[i] = taskVersion{task.ID, formatVersion(task.UpdatedAt)}
-	}
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	// A fixed shape of strings, a bool and pairs of strings cannot fail to encode.
-	_ = encoder.Encode([]any{event.Name, eventDay(event), string(event.Status), tasks.Truncated, versions})
-	sum := sha256.Sum256(bytes.TrimSuffix(out.Bytes(), []byte("\n")))
-	return hex.EncodeToString(sum[:])[:fingerprintLength]
-}
-
 func confirmEventDelete(ctx context.Context, fc *FinishContext, values Values) (discord.MessageInput, error) {
 	event, err := fc.DB.GetEvent(ctx, fc.Actor.GuildID, values.String(0))
 	if isInvalid(err) {
@@ -252,9 +229,18 @@ func confirmEventDelete(ctx context.Context, fc *FinishContext, values Values) (
 	if deleteVersion(*event, events.OverviewTasks{Rows: list.Rows, Truncated: list.Truncated}) != values.String(1) {
 		return reply(eventDeleteChanged), nil
 	}
-	_, err = fc.DB.SoftDeleteEvent(ctx, fc.Actor.GuildID, event.ID)
-	if category, ok := categoryOf(err); ok && category == bot.NotFound {
-		return reply(eventGone), nil
+	// Checked again where nothing can change under it: a task added since the check above
+	// is not deleted unseen.
+	_, err = fc.DB.SoftDeleteEventAsShown(ctx, fc.Actor.GuildID, event.ID, func(now bot.DiscordBotEvent, tasks bot.Capped[bot.DiscordBotTask]) bool {
+		return deleteVersion(now, events.OverviewTasks{Rows: tasks.Rows, Truncated: tasks.Truncated}) == values.String(1)
+	})
+	if category, ok := categoryOf(err); ok {
+		switch category {
+		case bot.NotFound:
+			return reply(eventGone), nil
+		case bot.StaleVersion:
+			return reply(eventDeleteChanged), nil
+		}
 	}
 	if err != nil {
 		return discord.MessageInput{}, err

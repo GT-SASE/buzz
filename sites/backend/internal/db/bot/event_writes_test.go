@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -383,6 +384,105 @@ func TestEventWrites(t *testing.T) {
 			FROM discord_bot.row_versions WHERE source_table = 'events' AND row_id = $1 ORDER BY id`, event.ID)
 		if len(got) != 2 || got[0]["status"] != "active" || got[0]["overview"] != nil || got[1]["status"] != "active" || got[1]["overview"] == nil {
 			t.Fatalf("history %v", got)
+		}
+	})
+}
+
+// A delete that was asked first checks, inside its own transaction, that the event and its
+// tasks are what the officer was shown.
+//
+// ports: sites/discord-bot/test/db-concurrency/bot-writes.test.ts describe("a task and its event, from the bot alone"): a new task and the event's soft delete do not deadlock, and no task is left live under the deleted event
+func TestSoftDeleteEventAsShown(t *testing.T) {
+	t.Parallel()
+	s, b := newStore(t)
+	ctx := context.Background()
+	g := insertGuild(t, s)
+	liveTasks := func(eventID string) int {
+		return int(query(t, b, `SELECT count(*)::int AS n FROM discord_bot.tasks WHERE event_id = $1 AND deleted_at IS NULL`, eventID)[0]["n"].(int32))
+	}
+
+	t.Run("deletes when the check says it is as shown, and sees the event and its tasks as they stand", func(t *testing.T) {
+		t.Parallel()
+		eventID := insertEvent(t, b, g)
+		insertTask(t, b, g, eventID)
+		insertTask(t, b, g, eventID)
+		var seen int
+		deleted, err := s.SoftDeleteEventAsShown(ctx, g.GuildID, eventID, func(event DiscordBotEvent, tasks Capped[DiscordBotTask]) bool {
+			seen = len(tasks.Rows)
+			return event.ID == eventID && !tasks.Truncated
+		})
+		noError(t, err)
+		if deleted != 2 || seen != 2 || liveTasks(eventID) != 0 || !eventRow(t, b, eventID)["deleted"].(bool) {
+			t.Errorf("deleted %d, saw %d, live %d", deleted, seen, liveTasks(eventID))
+		}
+	})
+
+	t.Run("deletes nothing when the check says it is not as shown", func(t *testing.T) {
+		t.Parallel()
+		eventID := insertEvent(t, b, g)
+		insertTask(t, b, g, eventID)
+		_, err := s.SoftDeleteEventAsShown(ctx, g.GuildID, eventID, func(DiscordBotEvent, Capped[DiscordBotTask]) bool { return false })
+		wantError(t, err, StaleVersion, "")
+		if eventRow(t, b, eventID)["deleted"].(bool) || liveTasks(eventID) != 1 {
+			t.Error("something was deleted")
+		}
+	})
+
+	t.Run("does not ask about an event that is not live in this guild", func(t *testing.T) {
+		t.Parallel()
+		asked := false
+		check := func(DiscordBotEvent, Capped[DiscordBotTask]) bool { asked = true; return true }
+		_, err := s.SoftDeleteEventAsShown(ctx, g.GuildID, unknownID, check)
+		wantError(t, err, NotFound, "")
+		_, err = s.SoftDeleteEventAsShown(ctx, insertGuild(t, s).GuildID, insertEvent(t, b, g), check)
+		wantError(t, err, NotFound, "")
+		if asked {
+			t.Error("the check ran for an event that is not there")
+		}
+	})
+
+	t.Run("makes a task wait for the check, then refuses it under the deleted event", func(t *testing.T) {
+		t.Parallel()
+		eventID := insertEvent(t, b, g)
+		insertTask(t, b, g, eventID)
+		inCheck, release := make(chan struct{}), make(chan struct{})
+		type outcome struct {
+			deleted int
+			err     error
+		}
+		deleting := make(chan outcome, 1)
+		go func() {
+			deleted, err := s.SoftDeleteEventAsShown(ctx, g.GuildID, eventID, func(_ DiscordBotEvent, tasks Capped[DiscordBotTask]) bool {
+				close(inCheck)
+				<-release
+				return len(tasks.Rows) == 1
+			})
+			deleting <- outcome{deleted, err}
+		}()
+		<-inCheck
+		creating := make(chan error, 1)
+		go func() {
+			_, err := s.CreateTask(ctx, NewTask{
+				GuildID: g.GuildID, EventID: eventID, AssigneeID: fakeID(), ActorID: fakeID(), Description: "Too late", DueDate: fixtureDueDate,
+			})
+			creating <- err
+		}()
+		// The new task cannot be added while the check holds the event, so nothing the
+		// check did not see can be deleted with the event.
+		select {
+		case err := <-creating:
+			t.Fatalf("a task was added while the delete held the event: %v", err)
+		case <-time.After(500 * time.Millisecond):
+		}
+		close(release)
+		got := <-deleting
+		noError(t, got.err)
+		if got.deleted != 1 {
+			t.Errorf("deleted %d tasks, want the 1 that was checked", got.deleted)
+		}
+		wantError(t, <-creating, ParentUnavailable, "CF410")
+		if liveTasks(eventID) != 0 {
+			t.Error("a task is live under the deleted event")
 		}
 	})
 }

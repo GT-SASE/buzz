@@ -266,3 +266,39 @@ func (q *Queries) LockEventTasks(ctx context.Context, arg LockEventTasksParams) 
 	_, err := q.db.Exec(ctx, lockEventTasks, arg.EventID, arg.GuildID)
 	return err
 }
+
+const lockLiveEvent = `-- name: LockLiveEvent :one
+SELECT id, guild_id, channel_id, name, event_date, thread_id, overview_message_id, status, thread_status, created_by, deleted_at, created_at, updated_at, post_attempt_at, pickup_time FROM discord_bot.events
+WHERE id = $1 AND guild_id = $2 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockLiveEventParams struct {
+	ID      string
+	GuildID string
+}
+
+// A live event as it stands, locked until the transaction ends: nothing can be put under
+// it meanwhile, and what is already being put waits for this to end or is seen.
+func (q *Queries) LockLiveEvent(ctx context.Context, arg LockLiveEventParams) (DiscordBotEvent, error) {
+	row := q.db.QueryRow(ctx, lockLiveEvent, arg.ID, arg.GuildID)
+	var i DiscordBotEvent
+	err := row.Scan(
+		&i.ID,
+		&i.GuildID,
+		&i.ChannelID,
+		&i.Name,
+		&i.EventDate,
+		&i.ThreadID,
+		&i.OverviewMessageID,
+		&i.Status,
+		&i.ThreadStatus,
+		&i.CreatedBy,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PostAttemptAt,
+		&i.PickupTime,
+	)
+	return i, err
+}

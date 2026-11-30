@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,13 +80,13 @@ func eventRow(t testing.TB, change func(*bot.DiscordBotEvent)) bot.DiscordBotEve
 	return event
 }
 
-var nextTask int
+var nextTask atomic.Int64
 
 func taskRow(t testing.TB, change func(*bot.DiscordBotTask)) bot.DiscordBotTask {
 	t.Helper()
-	nextTask++
+	n := nextTask.Add(1)
 	task := bot.DiscordBotTask{
-		ID: fmt.Sprintf("22222222-2222-4222-8222-%012d", nextTask), EventID: eventID, GuildID: guildID, AssigneeID: assignee,
+		ID: fmt.Sprintf("22222222-2222-4222-8222-%012d", n), EventID: eventID, GuildID: guildID, AssigneeID: assignee,
 		Description: "Book the room", DueDate: date(t, "2099-01-10"), Status: bot.DiscordBotTaskStatusOpen, CreatedBy: creator,
 	}
 	if change != nil {

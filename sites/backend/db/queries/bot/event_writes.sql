@@ -47,3 +47,10 @@ SELECT id FROM discord_bot.tasks
 WHERE event_id = @event_id AND guild_id = @guild_id AND deleted_at IS NULL
 ORDER BY id ASC
 FOR NO KEY UPDATE;
+
+-- name: LockLiveEvent :one
+-- A live event as it stands, locked until the transaction ends: nothing can be put under
+-- it meanwhile, and what is already being put waits for this to end or is seen.
+SELECT * FROM discord_bot.events
+WHERE id = @id AND guild_id = @guild_id AND deleted_at IS NULL
+FOR UPDATE;
