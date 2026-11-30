@@ -143,6 +143,11 @@ func main() {
 	announcer := cronFlow(live.pool, notify.FromEnv(os.Getenv))
 	mountCron(mux, announcer, os.Getenv("CRON_SECRET"))
 	mountDrain(mux, announcer, secret)
+	botStore := openBotStore(ctx)
+	if botStore != nil {
+		defer botStore.Close()
+	}
+	mountBotCron(mux, botStore, os.Getenv("CRON_SECRET"), nil)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}

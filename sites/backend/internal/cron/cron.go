@@ -56,12 +56,10 @@ func reply(w http.ResponseWriter, status int, text string) {
 	_, _ = io.WriteString(w, text)
 }
 
-// Handler serves the cron route name. A call without the secret, or one made
-// while the secret is unusable, is 401 and runs nothing. run answers what the
-// route replies with, as JSON; its failure is 500 "internal error" and a log
-// line, with the cause kept out of the reply. Mount it on a GET pattern: the
-// route answers no other method.
-func Handler(name, secret string, run func(context.Context) (any, error)) http.Handler {
+// guarded serves a cron route: a call without the secret, or one made while the
+// secret is unusable, is 401 and runs nothing. A call that has it gets the answer of
+// serve, within RunTimeout, with caching off.
+func guarded(name, secret string, serve func(ctx context.Context, w http.ResponseWriter, r *http.Request)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !SecretUsable(secret) {
@@ -75,6 +73,17 @@ func Handler(name, secret string, run func(context.Context) (any, error)) http.H
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), RunTimeout)
 		defer cancel()
+		serve(ctx, w, r)
+	})
+}
+
+// Handler serves the cron route name. A call without the secret, or one made
+// while the secret is unusable, is 401 and runs nothing. run answers what the
+// route replies with, as JSON; its failure is 500 "internal error" and a log
+// line, with the cause kept out of the reply. Mount it on a GET pattern: the
+// route answers no other method.
+func Handler(name, secret string, run func(context.Context) (any, error)) http.Handler {
+	return guarded(name, secret, func(ctx context.Context, w http.ResponseWriter, r *http.Request) {
 		result, err := run(ctx)
 		var body []byte
 		if err == nil {
@@ -87,5 +96,18 @@ func Handler(name, secret string, run func(context.Context) (any, error)) http.H
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
+	})
+}
+
+// TextHandler is Handler for a job that says nothing about what it found: its reply is
+// the text "ok", or 500 "internal error" when run says it failed. The job logs its own
+// reasons.
+func TextHandler(name, secret string, run func(context.Context) bool) http.Handler {
+	return guarded(name, secret, func(ctx context.Context, w http.ResponseWriter, _ *http.Request) {
+		if run(ctx) {
+			reply(w, http.StatusOK, "ok")
+			return
+		}
+		reply(w, http.StatusInternalServerError, "internal error")
 	})
 }
