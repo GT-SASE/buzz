@@ -5,6 +5,7 @@ import { nextSemester, semester } from "../../packages/api/src/terms";
 import { CASES as announcementHeadshot } from "./announcement-headshot";
 import { CASES as election } from "./election";
 import { CASES as electionOfficer } from "./election-officer";
+import { CASES as eventMember } from "./event-member";
 import { CASES as eventReads } from "./event-reads";
 import { CASES as eventWrites } from "./event-writes";
 import { AUDIT_CASES } from "./cases/audit";
@@ -1184,6 +1185,7 @@ export const CASES: Case[] = [
   ...mentorshipOfficer,
   ...eventReads,
   ...eventWrites,
+  ...eventMember,
   ...AUDIT_CASES,
   ...CHAPTER_CASES,
 ];

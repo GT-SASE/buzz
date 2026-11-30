@@ -29,6 +29,7 @@ import (
 var keyless = []protoreflect.Name{
 	"ListAll", "GetById", "ExportAttendance", "MyEvents", "MyStats", "MyRsvps", "RsvpState", "Upcoming", "Peek", "Home",
 	"Create", "Update", "SetCheckInEnabled", "SetArchived", "RegenerateCode", "ManualCheckIn", "RemoveCheckIn",
+	"CheckIn", "Rsvp", "CancelRsvp",
 }
 
 // No response of such a method has a field that could hold the key: a message
@@ -138,6 +139,23 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	} else {
 		answers = append(answers, res)
 	}
+	// The member's own writes: the door, a seat, and giving one up.
+	bob := f.as("bob")
+	if res, err := checkIn(bob, live(t, "b", "ZQXKEY28", clock)); err != nil {
+		t.Fatal(err)
+	} else {
+		answers = append(answers, res)
+	}
+	if res, err := rsvp(bob, "a"); err != nil {
+		t.Fatal(err)
+	} else {
+		answers = append(answers, res)
+	}
+	if res, err := cancelRsvp(f.as("ada"), "a"); err != nil {
+		t.Fatal(err)
+	} else {
+		answers = append(answers, res)
+	}
 
 	var text []string
 	for _, a := range answers {
@@ -149,7 +167,7 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 		}
 	}
 	text = append(text, f.srv.Log.String())
-	if len(text) < 14 {
+	if len(text) < 17 {
 		t.Fatalf("%d texts checked, so the writes did not all run", len(text))
 	}
 	for i, tx := range text {

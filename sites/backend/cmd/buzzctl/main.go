@@ -1,5 +1,5 @@
-// Command buzzctl is the operator's tool for the backend. Today it has one
-// command, schema dump.
+// Command buzzctl is the operator's tool for the backend: schema dump, and discord
+// register.
 package main
 
 import (
@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: buzzctl schema dump"
+const usage = "usage: buzzctl schema dump | buzzctl discord register <guild-id> [<guild-id>...] | buzzctl discord register --print"
 
 // header marks the dumps as derived. sqlc and the test databases read them.
 const header = "-- Derived by `buzzctl schema dump` from the Drizzle migrations. Do not edit.\n"
@@ -47,6 +47,9 @@ func main() {
 // Postgres 17 container (`docker exec -e PGPASSWORD <id> pg_dump`), and
 // defaults to the one on PATH. Dump with the major version CI uses, 17.
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "discord" {
+		return discord(ctx, args[1:], os.Stdout)
+	}
 	if len(args) != 2 || args[0] != "schema" || args[1] != "dump" {
 		return errors.New(usage)
 	}

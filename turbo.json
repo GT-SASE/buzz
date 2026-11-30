@@ -13,11 +13,13 @@
     },
     "test": {
       // The bot's cron-endpoint test reads the web app's vercel.json and the two
-      // Discord routes it serves the bot from.
+      // Discord routes it serves the bot from, and its commands-golden test reads the
+      // Go port's golden file of commands.
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/sites/web/vercel.json",
-        "$TURBO_ROOT$/sites/web/src/app/api/**/route.ts"
+        "$TURBO_ROOT$/sites/web/src/app/api/**/route.ts",
+        "$TURBO_ROOT$/sites/backend/cmd/buzzctl/testdata/commands.golden.json"
       ],
       "tags": ["ci"]
     },

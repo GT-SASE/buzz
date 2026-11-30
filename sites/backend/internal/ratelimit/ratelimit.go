@@ -99,6 +99,7 @@ var (
 	CheckIn           = Options{Limit: 10, Interval: time.Minute}
 	ManualCheckIn     = Options{Limit: 30, Interval: time.Minute}
 	RegenerateCode    = Options{Limit: 10, Interval: time.Minute}
+	RSVP              = Options{Limit: 20, Interval: time.Minute} // rsvp and cancelRsvp, under one key
 )
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the
