@@ -201,11 +201,19 @@ How a service is written, as `audit` and `chapter` do it:
 
 ## The MCP server
 
-`cmd/buzz-mcp` is the Go port of `packages/mcp`, on the official `github.com/modelcontextprotocol/go-sdk` (pinned in `go.mod`, in the main module, so the `gomod` entry of `/sites/backend` in `dependabot.yml` bumps it with the 7-day cooldown; the `tools` module holds only golangci-lint, govulncheck and sqlc). It has the same three tools and the one resource, and the same output. It is not registered: `.mcp.json` still runs the TypeScript server, and the switch is one line once the bot's commands are all Go (P30):
+`cmd/buzz-mcp` is the Go port of `packages/mcp`, on the official `github.com/modelcontextprotocol/go-sdk` (pinned in `go.mod`, in the main module, so the `gomod` entry of `/sites/backend` in `dependabot.yml` bumps it with the 7-day cooldown; the `tools` module holds only golangci-lint, govulncheck and sqlc). It has the same three tools and the one resource, and the same output. `.mcp.json` runs it:
 
 ```json
 {"mcpServers":{"buzz":{"type":"stdio","command":"go","args":["run","-C","sites/backend","./cmd/buzz-mcp"]}}}
 ```
+
+The TypeScript server stays in the tree for rollback. To go back, put its line in `.mcp.json`:
+
+```json
+{"mcpServers":{"buzz":{"type":"stdio","command":"bun","args":["packages/mcp/src/index.ts"]}}}
+```
+
+`go run` compiles the server on its first start, which takes about a minute on a cold build cache and about 2 s after that (the cache keeps the packages; the link runs each time). An MCP client with a shorter start-up timeout needs the cache warm: run `go build -C sites/backend ./cmd/buzz-mcp` once (the binary lands in `sites/backend`, which ignores it). The server needs `go` on the client's `PATH`, at the `toolchain` of `sites/backend/go.mod`.
 
 It reads the checkout it runs in (found by walking up to `turbo.json` and `AGENTS.md`, or `BUZZ_ROOT`) and parses no TypeScript:
 
@@ -219,7 +227,7 @@ It reads the checkout it runs in (found by walking up to `turbo.json` and `AGENT
 
 `buzz_check` keeps the guards of the TypeScript server, and tightens them. A test task is refused unless `TEST_DATABASE_URL` is a local scratch database, read as `internal/testdb.Guard` reads one and as pgconn does: the string starts with `postgres://` or `postgresql://` in exactly that case (Go lowercases a scheme, pgconn does not, so `POSTGRES://` is a key/value string to it), is judged as given (no whitespace anywhere, so nothing is trimmed) with no `#`, has a query that `url.ParseQuery` reads without error and without an `@` (libpq ends the user at the first `@` before a `/`, even in the query, and Go's `Query()` silently drops a query it cannot read, so each shows a reader a host the other does not), sets no `host`, `hostaddr`, `dbname`, `database` or `service` in it in any case, is not neon.tech (escaped or not), and names a host, none of them empty, every one local: each of a comma list and each fallback pgconn reports. It is also refused when it names the database of the repo `.env`'s `DATABASE_URL` (the last one the file sets, as Node reads it): the same database name on a host and port that either one tries, with `localhost`, `127.0.0.1` and `::1` counted as one host, whatever the user or options. The file is read for that comparison and nothing else, and a file that cannot be read, or sets `DATABASE_URL` to a value dotenv readers disagree on (an unclosed quote, text after the closing quote, a `#` that touches the text), refuses the run. `CONCURRENCY_DATABASE_URL` is held to the same rule. The child gets neither `DATABASE_URL` (or any `DATABASE_URL*`) nor `DISCORD_BOT_DATABASE_URL`, nor a credential: `GH_TOKEN`, `GITHUB_TOKEN`, `VERCEL_*`, `AWS_*`, `POSTGRES_*`, `PGPASSWORD`, `PGSERVICE`, `PGHOSTADDR`, and any name ending `_SECRET`, `_TOKEN`, `_PASSWORD` or `_KEY`, whatever the case of the name, except the scratch URLs and `BOT_APP_PASSWORD` (a test that needs another sets it itself). A command runs in a process group (a job object of its own on Windows, the child created suspended and put in it before it runs) and passes or fails by how its program exits: when it does, everything it started is ended, so a server a test forgot neither outlives the call nor holds it up. The same happens at the 15 minute timeout, with a 30 s bound on the call at the most, and only the last 1 MB of output is kept. Whatever a tool prints reaches the agent without escape sequences, control, format, variation-selector or line-separator characters, and a URL's user and password in a failure line, to its last `@`, are `***` (the line is cleaned first, then redacted, then cut). `buzz_status` names the Vercel project that failed. A handler that panics answers a tool error and the session goes on.
 
-`TestBudget` reads `packages/mcp/budget.txt`, the file the TypeScript test reads, so one set of byte caps holds while both servers exist. The Go SDK wraps every list in an envelope (`resultType`, `_meta`, `ttlMs`, `cacheScope`) that this server does not write; the budget counts `{"tools":[...]}` and `{"resources":[...]}`, as the TypeScript lists were. `TestServerOverStdio` runs the server as a child, as `tests/mcp/mcp-server.test.ts` does.
+`TestBudget` reads `packages/mcp/budget.txt`, the file the TypeScript test reads, so one set of byte caps holds while both servers exist (the TypeScript one stays for rollback). The Go SDK wraps every list in an envelope (`resultType`, `_meta`, `ttlMs`, `cacheScope`) that this server does not write; the budget counts `{"tools":[...]}` and `{"resources":[...]}`, as the TypeScript lists were. `TestServerOverStdio` runs the server as a child, as `tests/mcp/mcp-server.test.ts` does.
 
 ## Run it
 
@@ -228,6 +236,7 @@ From `sites/backend`, or through `bun run --cwd sites/backend <script>`:
 | Script | Runs |
 | --- | --- |
 | `dev` | `go run ./cmd/server` |
+| `mcp` | `go run ./cmd/buzz-mcp`, the MCP server over stdio (`.mcp.json` runs the same from the repo root) |
 | `typecheck` | `go vet ./... && go build ./...` |
 | `lint` | `go tool -modfile=tools/go.mod golangci-lint run` |
 | `test` | `go test -short ./...`, which skips the database tests |

@@ -1,1 +1,1 @@
-{"mcpServers":{"buzz":{"type":"stdio","command":"bun","args":["packages/mcp/src/index.ts"]}}}
+{"mcpServers":{"buzz":{"type":"stdio","command":"go","args":["run","-C","sites/backend","./cmd/buzz-mcp"]}}}
