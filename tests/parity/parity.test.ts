@@ -15,8 +15,69 @@ mock.module(
   () => ({ default: () => ({}) }),
 );
 
-const { blankDrawn, normalize, startHarness } = await import("./harness");
+const { blankDrawn, finerThanMs, normalize, startHarness } =
+  await import("./harness");
 const { CASES } = await import("./cases");
+
+describe("finerThanMs", () => {
+  const row = (createdAt: string, userId = createdAt) => ({
+    eventId: "e",
+    userId,
+    createdAt,
+  });
+
+  it("names a side whose RSVP or waitlist row holds more than a millisecond", () => {
+    expect(
+      finerThanMs("go", {
+        buzz_event_rsvp: [row("2026-11-29T18:00:00.123+00:00")],
+        buzz_event_waitlist: [
+          row("2026-11-29T18:00:00.123+00:00"),
+          row("2026-11-29T18:00:00.123456+00:00"),
+        ],
+      }),
+    ).toEqual([
+      "go:buzz_event_waitlist[].createdAt is finer than a millisecond",
+    ]);
+  });
+
+  it("lets a whole millisecond, a whole second and an empty table through", () => {
+    expect(
+      finerThanMs("ts", {
+        buzz_event_rsvp: [
+          row("2026-11-29T18:00:00+00:00"),
+          row("2026-11-29T18:00:00.5+00:00"),
+          row("2026-11-29T18:00:00.123+00:00"),
+        ],
+        buzz_event_waitlist: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it("leaves a row the case's seed made alone, and still names one the call wrote", () => {
+    const fine = "2026-11-29T18:00:00.123456+00:00";
+    const seeded = { buzz_event_rsvp: [row(fine, "seeded")] };
+    expect(
+      finerThanMs("ts", { buzz_event_rsvp: [row(fine, "seeded")] }, seeded),
+    ).toEqual([]);
+    expect(
+      finerThanMs(
+        "ts",
+        { buzz_event_rsvp: [row(fine, "seeded"), row(fine, "written")] },
+        seeded,
+      ),
+    ).toEqual(["ts:buzz_event_rsvp[].createdAt is finer than a millisecond"]);
+  });
+
+  it("leaves the other tables to the comparison, which masks their instants", () => {
+    expect(
+      finerThanMs("ts", {
+        buzz_event_check_in: [
+          { createdAt: "2026-11-29T18:00:00.123456+00:00" },
+        ],
+      }),
+    ).toEqual([]);
+  });
+});
 
 describe("blankDrawn", () => {
   const drawn = { "buzz_x.key": /^[A-Z]{4}$/ };

@@ -76,6 +76,12 @@ const (
 	// EventServiceRemoveCheckInProcedure is the fully-qualified name of the EventService's
 	// RemoveCheckIn RPC.
 	EventServiceRemoveCheckInProcedure = "/buzz.v1.EventService/RemoveCheckIn"
+	// EventServiceCheckInProcedure is the fully-qualified name of the EventService's CheckIn RPC.
+	EventServiceCheckInProcedure = "/buzz.v1.EventService/CheckIn"
+	// EventServiceRsvpProcedure is the fully-qualified name of the EventService's Rsvp RPC.
+	EventServiceRsvpProcedure = "/buzz.v1.EventService/Rsvp"
+	// EventServiceCancelRsvpProcedure is the fully-qualified name of the EventService's CancelRsvp RPC.
+	EventServiceCancelRsvpProcedure = "/buzz.v1.EventService/CancelRsvp"
 )
 
 // EventServiceClient is a client for the buzz.v1.EventService service.
@@ -143,6 +149,19 @@ type EventServiceClient interface {
 	// RemoveCheckIn undoes one, and takes the points back with a row of its own.
 	// Removing what is not there is not an error.
 	RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error)
+	// CheckIn is the door: the caller admits themselves with the code on the
+	// screen, once per event, and the event's points are stamped on the row. It
+	// takes one of the caller's 10 check-in tokens a minute.
+	CheckIn(context.Context, *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error)
+	// Rsvp says the caller plans to come, before the event starts. A repeat is a
+	// no-op. An event with seats takes RSVPs until they are gone and then a
+	// waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
+	// CancelRsvp shares.
+	Rsvp(context.Context, *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error)
+	// CancelRsvp gives up the caller's seat, or their place in line. A freed seat
+	// goes to the first member on the waitlist in the same transaction, who is
+	// told after it commits.
+	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buzz.v1.EventService service. By default, it
@@ -264,6 +283,24 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("RemoveCheckIn")),
 			connect.WithClientOptions(opts...),
 		),
+		checkIn: connect.NewClient[v1.EventServiceCheckInRequest, v1.EventServiceCheckInResponse](
+			httpClient,
+			baseURL+EventServiceCheckInProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("CheckIn")),
+			connect.WithClientOptions(opts...),
+		),
+		rsvp: connect.NewClient[v1.EventServiceRsvpRequest, v1.EventServiceRsvpResponse](
+			httpClient,
+			baseURL+EventServiceRsvpProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("Rsvp")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelRsvp: connect.NewClient[v1.EventServiceCancelRsvpRequest, v1.EventServiceCancelRsvpResponse](
+			httpClient,
+			baseURL+EventServiceCancelRsvpProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("CancelRsvp")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -287,6 +324,9 @@ type eventServiceClient struct {
 	presentCode       *connect.Client[v1.EventServicePresentCodeRequest, v1.EventServicePresentCodeResponse]
 	manualCheckIn     *connect.Client[v1.EventServiceManualCheckInRequest, v1.EventServiceManualCheckInResponse]
 	removeCheckIn     *connect.Client[v1.EventServiceRemoveCheckInRequest, v1.EventServiceRemoveCheckInResponse]
+	checkIn           *connect.Client[v1.EventServiceCheckInRequest, v1.EventServiceCheckInResponse]
+	rsvp              *connect.Client[v1.EventServiceRsvpRequest, v1.EventServiceRsvpResponse]
+	cancelRsvp        *connect.Client[v1.EventServiceCancelRsvpRequest, v1.EventServiceCancelRsvpResponse]
 }
 
 // ListAll calls buzz.v1.EventService.ListAll.
@@ -379,6 +419,21 @@ func (c *eventServiceClient) RemoveCheckIn(ctx context.Context, req *connect.Req
 	return c.removeCheckIn.CallUnary(ctx, req)
 }
 
+// CheckIn calls buzz.v1.EventService.CheckIn.
+func (c *eventServiceClient) CheckIn(ctx context.Context, req *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error) {
+	return c.checkIn.CallUnary(ctx, req)
+}
+
+// Rsvp calls buzz.v1.EventService.Rsvp.
+func (c *eventServiceClient) Rsvp(ctx context.Context, req *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error) {
+	return c.rsvp.CallUnary(ctx, req)
+}
+
+// CancelRsvp calls buzz.v1.EventService.CancelRsvp.
+func (c *eventServiceClient) CancelRsvp(ctx context.Context, req *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error) {
+	return c.cancelRsvp.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buzz.v1.EventService service.
 type EventServiceHandler interface {
 	// ListAll is every event with its attendance count, newest start first, a
@@ -444,6 +499,19 @@ type EventServiceHandler interface {
 	// RemoveCheckIn undoes one, and takes the points back with a row of its own.
 	// Removing what is not there is not an error.
 	RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error)
+	// CheckIn is the door: the caller admits themselves with the code on the
+	// screen, once per event, and the event's points are stamped on the row. It
+	// takes one of the caller's 10 check-in tokens a minute.
+	CheckIn(context.Context, *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error)
+	// Rsvp says the caller plans to come, before the event starts. A repeat is a
+	// no-op. An event with seats takes RSVPs until they are gone and then a
+	// waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
+	// CancelRsvp shares.
+	Rsvp(context.Context, *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error)
+	// CancelRsvp gives up the caller's seat, or their place in line. A freed seat
+	// goes to the first member on the waitlist in the same transaction, who is
+	// told after it commits.
+	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -561,6 +629,24 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("RemoveCheckIn")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceCheckInHandler := connect.NewUnaryHandler(
+		EventServiceCheckInProcedure,
+		svc.CheckIn,
+		connect.WithSchema(eventServiceMethods.ByName("CheckIn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceRsvpHandler := connect.NewUnaryHandler(
+		EventServiceRsvpProcedure,
+		svc.Rsvp,
+		connect.WithSchema(eventServiceMethods.ByName("Rsvp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceCancelRsvpHandler := connect.NewUnaryHandler(
+		EventServiceCancelRsvpProcedure,
+		svc.CancelRsvp,
+		connect.WithSchema(eventServiceMethods.ByName("CancelRsvp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceListAllProcedure:
@@ -599,6 +685,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceManualCheckInHandler.ServeHTTP(w, r)
 		case EventServiceRemoveCheckInProcedure:
 			eventServiceRemoveCheckInHandler.ServeHTTP(w, r)
+		case EventServiceCheckInProcedure:
+			eventServiceCheckInHandler.ServeHTTP(w, r)
+		case EventServiceRsvpProcedure:
+			eventServiceRsvpHandler.ServeHTTP(w, r)
+		case EventServiceCancelRsvpProcedure:
+			eventServiceCancelRsvpHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -678,4 +770,16 @@ func (UnimplementedEventServiceHandler) ManualCheckIn(context.Context, *connect.
 
 func (UnimplementedEventServiceHandler) RemoveCheckIn(context.Context, *connect.Request[v1.EventServiceRemoveCheckInRequest]) (*connect.Response[v1.EventServiceRemoveCheckInResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.RemoveCheckIn is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) CheckIn(context.Context, *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.CheckIn is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) Rsvp(context.Context, *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.Rsvp is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.CancelRsvp is not implemented"))
 }
