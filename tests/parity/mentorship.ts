@@ -214,6 +214,16 @@ export const CASES: Case[] = [
     note: ` ${"x".repeat(400)} `,
   }),
   interest("a note over the limit", { role: "mentee", note: "x".repeat(401) }),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  interest("a note of 400 emoji, which is 800 UTF-16 units", {
+    role: "mentee",
+    note: `  ${"😀".repeat(400)} `,
+  }),
+  interest("a note of 401 emoji is over the limit", {
+    role: "mentee",
+    note: "😀".repeat(401),
+  }),
   call("mentorship.expressInterest", "anonymous", "no session is refused", {
     input: { role: "mentee" },
   }),

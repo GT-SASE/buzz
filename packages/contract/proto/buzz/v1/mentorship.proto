@@ -212,8 +212,8 @@ message MentorshipServiceExpressInterestRequest {
     defined_only: true
     not_in: [0]
   }];
-  // Up to 400 characters once trimmed. That is zod's count, UTF-16 units, and
-  // protovalidate counts code points and cannot trim, so the handler checks it.
+  // Up to 400 characters once trimmed, counted in code points as zod does.
+  // protovalidate counts the same but cannot trim, so the handler checks it.
   optional string note = 2;
 }
 
@@ -346,8 +346,9 @@ message MentorshipServiceAwardPointsResponse {
 }
 
 message MentorshipServiceCreateGroupRequest {
-  // One to 80 characters once trimmed. That is zod's count, UTF-16 units, so
-  // the handler checks it, as it does the description.
+  // One to 80 characters once trimmed, counted in code points as zod does.
+  // protovalidate cannot trim, so the handler checks it, as it does the
+  // description.
   string name = 1;
   // Up to 600 characters once trimmed; blank is stored as none.
   optional string description = 2;

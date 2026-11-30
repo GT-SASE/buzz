@@ -69,7 +69,7 @@ export const AnnouncementServiceGetResponseSchema: GenMessage<AnnouncementServic
 
 /**
  * The limits are checked in the handler, not here: they apply to the trimmed
- * text and count UTF-16 code units, as zod does, and protovalidate does neither.
+ * text, which protovalidate cannot do, and count code points, as zod does.
  *
  * @generated from message buzz.v1.AnnouncementServiceSetRequest
  */

@@ -345,6 +345,18 @@ export const CASES: Case[] = [
     },
     empty,
   ),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  nominate(
+    "1000 emoji are kept, though they are 2000 UTF-16 units",
+    { positionId: PRESIDENT, statement: ` ${"😀".repeat(1000)} ` },
+    empty,
+  ),
+  nominate(
+    "1001 emoji are refused",
+    { positionId: PRESIDENT, statement: "😀".repeat(1001) },
+    empty,
+  ),
   nominate("no position id", { positionId: "", statement: "Hi" }, empty),
   call("election.nominate", "anonymous", "no session cookie is refused", {
     input: { positionId: PRESIDENT, statement: "Hi" },

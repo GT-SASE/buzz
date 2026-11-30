@@ -4,15 +4,13 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// The limits of ANNOUNCEMENT_*_MAX, in UTF-16 code units: that is how zod
-// counts them.
+// The limits of ANNOUNCEMENT_*_MAX, in code points: that is how zod counts them.
 const (
 	messageMax = 200
 	labelMax   = 40
@@ -35,13 +33,13 @@ func parse(m *buzzv1.AnnouncementServiceSetRequest) (banner, error) {
 	switch {
 	case b.message == "":
 		found = append(found, rpc.Violation{Field: "message", Message: "Enter a message."})
-	case units(b.message) > messageMax:
+	case jstext.ZodLen(b.message) > messageMax:
 		found = append(found, rpc.Violation{Field: "message", Message: "Keep the message to 200 characters or fewer."})
 	}
-	if units(b.linkLabel) > labelMax {
+	if jstext.ZodLen(b.linkLabel) > labelMax {
 		found = append(found, rpc.Violation{Field: "link_label", Message: "Keep the link label to 40 characters or fewer."})
 	}
-	if units(b.linkHref) > hrefMax {
+	if jstext.ZodLen(b.linkHref) > hrefMax {
 		found = append(found, rpc.Violation{Field: "link_href", Message: "Keep the link to 500 characters or fewer."})
 	}
 	if problem := hrefProblem(b.linkHref); problem != "" {
@@ -53,15 +51,6 @@ func parse(m *buzzv1.AnnouncementServiceSetRequest) (banner, error) {
 		return banner{}, rpc.Invalid(found...)
 	}
 	return b, nil
-}
-
-// units is s.length in JavaScript: UTF-16 code units.
-func units(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
 }
 
 // hrefProblem is announcementHrefProblem: a site path or an https URL, and

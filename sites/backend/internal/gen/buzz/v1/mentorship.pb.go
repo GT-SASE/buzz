@@ -697,8 +697,8 @@ func (x *MentorshipServiceMineResponse) GetSignup() *MentorshipSeat {
 type MentorshipServiceExpressInterestRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Role  MentorshipRole         `protobuf:"varint,1,opt,name=role,proto3,enum=buzz.v1.MentorshipRole" json:"role,omitempty"`
-	// Up to 400 characters once trimmed. That is zod's count, UTF-16 units, and
-	// protovalidate counts code points and cannot trim, so the handler checks it.
+	// Up to 400 characters once trimmed, counted in code points as zod does.
+	// protovalidate counts the same but cannot trim, so the handler checks it.
 	Note          *string `protobuf:"bytes,2,opt,name=note,proto3,oneof" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1801,8 +1801,9 @@ func (x *MentorshipServiceAwardPointsResponse) GetSignup() *MentorshipSignup {
 
 type MentorshipServiceCreateGroupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One to 80 characters once trimmed. That is zod's count, UTF-16 units, so
-	// the handler checks it, as it does the description.
+	// One to 80 characters once trimmed, counted in code points as zod does.
+	// protovalidate cannot trim, so the handler checks it, as it does the
+	// description.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// Up to 600 characters once trimmed; blank is stored as none.
 	Description *string `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`

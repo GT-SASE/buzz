@@ -186,10 +186,10 @@ func TestPeekTakesOneOfTheCallersTenTokensAMinuteUnderTheCheckInKey(t *testing.T
 	}
 }
 
-func TestPeekChecksTheLengthInUTF16UnitsBeforeItTakesAToken(t *testing.T) {
+func TestPeekChecksTheLengthInCodePointsBeforeItTakesAToken(t *testing.T) {
 	f := peekDesk(t)
 	ada := f.as("ada")
-	for name, code := range map[string]string{"3 units": "abc", "empty": "", "33 units": strings.Repeat("a", 33), "17 emoji": strings.Repeat("😀", 17)} {
+	for name, code := range map[string]string{"3 characters": "abc", "empty": "", "33 characters": strings.Repeat("a", 33), "33 emoji": strings.Repeat("😀", 33), "3 emoji": strings.Repeat("😀", 3)} {
 		_, err := peek(ada, code)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v, want invalid_argument", name, err)
@@ -198,8 +198,9 @@ func TestPeekChecksTheLengthInUTF16UnitsBeforeItTakesAToken(t *testing.T) {
 	if n := f.count(`SELECT count(*) FROM buzz_rate_limit`); n != 0 {
 		t.Errorf("%d rate limit rows: a refused input must not spend a token", n)
 	}
-	// Two emoji are four UTF-16 units: long enough for zod, and an unset event.
-	for name, code := range map[string]string{"4 units": "abcd", "2 emoji": "😀😀", "32 units": strings.Repeat("a", 32), "16 emoji": strings.Repeat("😀", 16)} {
+	// An emoji is one code point, as zod counts, though two UTF-16 units: four
+	// of them are long enough, and 32 are not too long, and each is an unset event.
+	for name, code := range map[string]string{"4 characters": "abcd", "4 emoji": "😀😀😀😀", "32 characters": strings.Repeat("a", 32), "32 emoji": strings.Repeat("😀", 32)} {
 		if got, err := peek(ada, code); err != nil || got != nil {
 			t.Errorf("%s: peek = %v, %v; want an unset event", name, got, err)
 		}

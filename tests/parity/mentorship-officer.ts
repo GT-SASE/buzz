@@ -286,6 +286,30 @@ export const CASES: Case[] = [
     capacity: null,
     isOpen: true,
   }),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  officerCall("mentorship.createGroup", "a name of 80 emoji", {
+    name: "😀".repeat(80),
+    capacity: null,
+    isOpen: true,
+  }),
+  officerCall("mentorship.createGroup", "a name of 81 emoji", {
+    name: "😀".repeat(81),
+    capacity: null,
+    isOpen: true,
+  }),
+  officerCall("mentorship.createGroup", "a description of 600 emoji", {
+    name: "Honeycomb",
+    description: `  ${"😀".repeat(600)} `,
+    capacity: null,
+    isOpen: true,
+  }),
+  officerCall("mentorship.createGroup", "a description of 601 emoji", {
+    name: "Honeycomb",
+    description: "😀".repeat(601),
+    capacity: null,
+    isOpen: true,
+  }),
   officerCall("mentorship.createGroup", "no seats", {
     name: "Honeycomb",
     capacity: 0,
@@ -375,6 +399,18 @@ export const CASES: Case[] = [
     capacity: null,
     isOpen: true,
   }),
+  officerCall(
+    "mentorship.updateGroup",
+    "a name of 80 emoji",
+    { id: "parity-g1", name: "😀".repeat(80), capacity: null, isOpen: true },
+    { seed: group("parity-g1", "Hive") },
+  ),
+  officerCall(
+    "mentorship.updateGroup",
+    "a name of 81 emoji",
+    { id: "parity-g1", name: "😀".repeat(81), capacity: null, isOpen: true },
+    { seed: group("parity-g1", "Hive") },
+  ),
   ...refused("mentorship.updateGroup", {
     id: "parity-g1",
     name: "Hive 2",
