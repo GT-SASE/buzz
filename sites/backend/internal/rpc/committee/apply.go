@@ -2,7 +2,6 @@ package committee
 
 import (
 	"strconv"
-	"unicode/utf16"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"buf.build/go/protovalidate"
@@ -18,8 +17,8 @@ import (
 type violation struct{ field, message string }
 
 // invalid is the InvalidArgument protovalidate would have answered with, for the
-// rules it cannot say: the web counts these limits after trimming, in UTF-16
-// units, and checks fields against each other. The error carries the same
+// rules it cannot say: the web counts these limits after trimming, and checks
+// fields against each other. The error carries the same
 // buf.validate.Violations detail, so a client reads it the same way.
 func invalid(vs []violation) error {
 	ve := &protovalidate.ValidationError{}
@@ -36,10 +35,6 @@ func invalid(vs []violation) error {
 	return err
 }
 
-// units is string.length in JavaScript: UTF-16 code units, which is what the
-// limits count.
-func units(s string) int { return len(utf16.Encode([]rune(s))) }
-
 func tooBig(field string, max int) violation {
 	return violation{field, "Too big: expected string to have <=" + strconv.Itoa(max) + " characters"}
 }
@@ -51,7 +46,7 @@ func text(field string, s *string, max int, vs *[]violation) *string {
 		return nil
 	}
 	t := jstext.Trim(*s)
-	if units(t) > max {
+	if jstext.ZodLen(t) > max {
 		*vs = append(*vs, tooBig(field, max))
 	}
 	if t == "" {
@@ -80,7 +75,7 @@ func parseApply(m *buzzv1.CommitteeServiceSubmitRequest) (apply, error) {
 	}
 
 	a.handle = jstext.Trim(m.DiscordHandle)
-	switch n := units(a.handle); {
+	switch n := jstext.ZodLen(a.handle); {
 	case n < 1:
 		vs = append(vs, violation{"discord_handle", "Too small: expected string to have >=1 characters"})
 	case n > 80:
