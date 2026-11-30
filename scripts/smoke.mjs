@@ -7,6 +7,11 @@ import { siteUrl } from "./site-url.mjs";
  */
 const base = siteUrl(process.env.SMOKE_URL);
 
+// The Go backend answers /api/backend/version (vercel.toml). The smoke workflow
+// sets SMOKE_COMMIT to the deployed commit, which the backend must report, so a
+// stale backend behind a fresh site fails here.
+const commit = process.env.SMOKE_COMMIT?.slice(0, 7);
+
 /** [path, text the page must contain] */
 const checks = [
   ["/", "Find your people"],
@@ -18,6 +23,7 @@ const checks = [
   ["/manifest.webmanifest", '"icons"'],
   ["/favicon.ico", null],
   ["/sitemap.xml", "<urlset"],
+  ["/api/backend/version", commit ? `"commit":"${commit}"` : '"version"'],
 ];
 
 let failed = 0;

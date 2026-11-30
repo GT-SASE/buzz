@@ -1,4 +1,14 @@
-import { and, asc, count, eq, inArray, lte } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  lte,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 
 import { isUndefinedTable } from "./pg-errors";
 import {
@@ -72,7 +82,48 @@ export async function rsvpCount(tx: Transaction, eventId: string) {
   return Number(row?.total ?? 0);
 }
 
-/** 1 is next in line: how many joined at or before `joinedAt`. */
+/**
+ * A waiting row whose member already holds a seat at the event. An RSVP that
+ * seated a member once left their place in line behind, so such rows exist; they
+ * are inert: nobody is counted as waiting for, or promoted from, one.
+ */
+function unseated(db: Reader) {
+  return notExists(
+    db
+      .select({ one: sql`1` })
+      .from(eventRsvps)
+      .where(
+        and(
+          eq(eventRsvps.eventId, eventWaitlist.eventId),
+          eq(eventRsvps.userId, eventWaitlist.userId),
+        ),
+      ),
+  );
+}
+
+/** How many members besides this one are waiting for a seat. */
+export async function othersWaiting(
+  db: Reader,
+  eventId: string,
+  userId: string,
+) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(eventWaitlist)
+    .where(
+      and(
+        eq(eventWaitlist.eventId, eventId),
+        ne(eventWaitlist.userId, userId),
+        unseated(db),
+      ),
+    );
+  return Number(row?.total ?? 0);
+}
+
+/**
+ * 1 is next in line: how many joined at or before `joinedAt`, not counting a
+ * member who holds a seat.
+ */
 export async function waitlistPlace(
   db: Reader,
   eventId: string,
@@ -85,6 +136,7 @@ export async function waitlistPlace(
       and(
         eq(eventWaitlist.eventId, eventId),
         lte(eventWaitlist.createdAt, joinedAt),
+        unseated(db),
       ),
     );
   return Math.max(Number(ahead?.total ?? 1), 1);
@@ -120,7 +172,7 @@ export async function promoteWaitlist(
     .select({ id: eventWaitlist.userId, email: users.email })
     .from(eventWaitlist)
     .innerJoin(users, eq(users.id, eventWaitlist.userId))
-    .where(eq(eventWaitlist.eventId, event.id))
+    .where(and(eq(eventWaitlist.eventId, event.id), unseated(tx)))
     .orderBy(asc(eventWaitlist.createdAt), asc(eventWaitlist.userId))
     .limit(Math.min(free, 1000));
   if (next.length === 0) return [];
@@ -197,6 +249,7 @@ export async function seatStates(
         and(
           eq(eventWaitlist.userId, userId),
           inArray(eventWaitlist.eventId, ids),
+          unseated(db),
         ),
       );
     await Promise.all(
@@ -212,7 +265,10 @@ export async function seatStates(
   return states;
 }
 
-/** Who is waiting, in line order, for the officer's roster. */
+/**
+ * Who is waiting, in line order, for the officer's roster: not a member who
+ * holds a seat, who is on the list of those going.
+ */
 export async function waitlistFor(db: Reader, eventId: string) {
   try {
     return await db
@@ -224,7 +280,7 @@ export async function waitlistFor(db: Reader, eventId: string) {
       })
       .from(eventWaitlist)
       .innerJoin(users, eq(users.id, eventWaitlist.userId))
-      .where(eq(eventWaitlist.eventId, eventId))
+      .where(and(eq(eventWaitlist.eventId, eventId), unseated(db)))
       .orderBy(asc(eventWaitlist.createdAt), asc(eventWaitlist.userId));
   } catch (error) {
     if (isUndefinedTable(error)) return [];

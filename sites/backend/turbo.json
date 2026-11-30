@@ -3,11 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "typecheck": { "inputs": ["**/*.go", "go.mod", "go.sum", "db/**"] },
-    // The page service's tests read the route folders of the web app and the
-    // TypeScript list of reserved slugs, and the query files' test reads which
-    // columns have $onUpdate, which a Go file does not name. The MCP server's
-    // tests read what it describes: AGENTS.md, the workspaces' versions, the
-    // byte budget, the proto files and both sets of Drizzle migrations.
+    // The bot's cron test reads the root vercel.toml, the page service's tests
+    // read the route folders of the web app and the TypeScript list of reserved
+    // slugs, and the query files' test reads which columns have $onUpdate, which
+    // a Go file does not name. The MCP server's tests read what it describes:
+    // AGENTS.md, the workspaces' versions, the byte budget, the proto files and
+    // both sets of Drizzle migrations.
     "test": {
       "inputs": [
         "**/*.go",
@@ -16,6 +17,7 @@
         "db/**",
         "internal/rpc/access.golden",
         "internal/bot/**/testdata/**",
+        "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/package.json",
@@ -40,6 +42,7 @@
         "db/**",
         "internal/rpc/access.golden",
         "internal/bot/**/testdata/**",
+        "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/package.json",

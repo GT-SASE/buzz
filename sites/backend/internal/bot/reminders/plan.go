@@ -49,7 +49,7 @@ const (
 	// have been refused does not count.
 	MaxAttemptsWithPing = 3
 	// SlotStartHourUTC is when a schedule slot starts: the first discord-reminders cron
-	// in sites/web/vercel.json, which a test checks. BeginJobRun is given the slot's start.
+	// in the root vercel.toml, which a test checks. BeginJobRun is given the slot's start.
 	SlotStartHourUTC = 15
 )
 
