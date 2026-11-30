@@ -66,6 +66,9 @@ func verifiedTLS(host string, c *tls.Config) (*tls.Config, error) {
 	return c, nil
 }
 
+// statementTimeout is the longest a statement may run on a direct connection.
+const statementTimeout = "10s"
+
 // Connect opens the pool without dialling: the first query does, so a missing
 // or wrong database costs nothing until something uses it. The limits are
 // those of packages/db/src/client.ts.
@@ -103,6 +106,14 @@ func open(ctx context.Context, rawURL string, maxConns int32, runtime map[string
 	}
 	for name, value := range runtime {
 		conn.RuntimeParams[name] = value
+	}
+	// No statement runs longer than this, so a few heavy calls cannot hold all
+	// five connections while session lookups queue behind them. A pooler cannot
+	// carry a startup parameter (the reason ConnectReadOnly takes the direct
+	// endpoint), so on one the role carries it instead:
+	// ALTER ROLE <role> SET statement_timeout = '10s'.
+	if !strings.Contains(conn.Host, "-pooler") {
+		conn.RuntimeParams["statement_timeout"] = statementTimeout
 	}
 	cfg.MaxConns = maxConns
 	cfg.MaxConnIdleTime = 10 * time.Second

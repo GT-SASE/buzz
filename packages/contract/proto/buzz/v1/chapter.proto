@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// Chapter-wide numbers for the officer dashboard. Every figure is over live
+// events: archived ones count for nothing.
+//
+// A period is a string, not an enum, because the facade in
+// packages/api/src/backend/legacy.ts maps an enum to its name without the
+// prefix, and the TypeScript names are "30d", "90d", "semester" and "all".
+// "semester" is the school year so far: it opens on the last August 1st in
+// Atlanta, not on the semester's own first day.
+service ChapterService {
+  // Overview is the dashboard's totals and its next event.
+  rpc Overview(ChapterServiceOverviewRequest) returns (ChapterServiceOverviewResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+  // Attendance is past events in a window, newest first. Campus listings (0
+  // points, check-in never opened, nobody came) stay out.
+  rpc Attendance(ChapterServiceAttendanceRequest) returns (ChapterServiceAttendanceResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+  // Turnout is the officer events chart: per past event, check-ins split into
+  // first-timers and returning members, and RSVPs for what is coming up.
+  rpc Turnout(ChapterServiceTurnoutRequest) returns (ChapterServiceTurnoutResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+message ChapterServiceOverviewRequest {}
+
+message ChapterServiceOverviewResponse {
+  message Members {
+    int32 total = 1;
+    int32 with_check_ins = 2;
+  }
+  message CheckIns {
+    int32 total = 1;
+    int32 last_30_days = 2;
+  }
+  message Events {
+    int32 total = 1;
+    int32 past = 2;
+    int32 upcoming = 3;
+    // Check-ins over past events per past event, to one decimal. 0 before any
+    // event has happened.
+    double average_attendance = 4;
+  }
+  // The soonest upcoming event. It carries no check-in code: that is a bearer credential.
+  message NextEvent {
+    string id = 1;
+    string title = 2;
+    google.protobuf.Timestamp starts_at = 3;
+    optional string location = 4;
+    bool check_in_enabled = 5;
+    int32 current_check_ins = 6;
+    optional int32 max_check_ins = 7;
+  }
+  Members members = 1;
+  CheckIns check_ins = 2;
+  Events events = 3;
+  // Unset when nothing is upcoming.
+  NextEvent next_event = 4;
+}
+
+message ChapterServiceAttendanceRequest {
+  // "30d", "90d", "semester" or "all". "semester" when unset.
+  optional string period = 1 [(buf.validate.field).string = {
+    in: ["30d", "90d", "semester", "all"]
+  }];
+}
+
+message ChapterServiceAttendanceResponse {
+  message Event {
+    string id = 1;
+    string title = 2;
+    google.protobuf.Timestamp starts_at = 3;
+    int32 check_ins = 4;
+  }
+  // The period asked for, or "semester".
+  string period = 1;
+  // The window's first instant. Unset for "all".
+  google.protobuf.Timestamp since = 2;
+  // The instant every figure was read at.
+  google.protobuf.Timestamp until = 3;
+  int32 events = 4;
+  int32 check_ins = 5;
+  int32 unique_members = 6;
+  // Check-ins per event, to one decimal. 0 with no events.
+  double average_attendance = 7;
+  // At most 48, newest first.
+  repeated Event series = 8;
+}
+
+message ChapterServiceTurnoutRequest {
+  // "30d", "90d", "semester" or "all". "semester" when unset.
+  optional string period = 1 [(buf.validate.field).string = {
+    in: ["30d", "90d", "semester", "all"]
+  }];
+}
+
+message ChapterServiceTurnoutResponse {
+  message PastEvent {
+    string id = 1;
+    string title = 2;
+    google.protobuf.Timestamp starts_at = 3;
+    int32 check_ins = 4;
+    // Check-ins by members with no earlier check-in at a live event.
+    int32 first_timers = 5;
+    int32 returning = 6;
+  }
+  message UpcomingEvent {
+    string id = 1;
+    string title = 2;
+    google.protobuf.Timestamp starts_at = 3;
+    int32 rsvps = 4;
+  }
+  // At most 48, oldest first: the chart reads left to right in time.
+  repeated PastEvent events = 1;
+  // At most 12, soonest first.
+  repeated UpcomingEvent upcoming = 2;
+}

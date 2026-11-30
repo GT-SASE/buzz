@@ -1,6 +1,6 @@
 # Go backend
 
-`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has its health and version routes, the RPC mount, which answers only the Next app and only a signed-in member (`AuthService.Whoami`, and the notification, resume, committee, page, announcement, headshot, mentorship, election and member services, the first routers ported), the election cron route, and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
+`sites/backend` is a Go service that will replace the TypeScript backend (`packages/api`, `packages/mcp`, the bot) one router at a time. Today it has its health and version routes, the RPC mount, which answers only the Next app and only a signed-in member or officer (`AuthService.Whoami`, and the notification, resume, committee, page, announcement, headshot, mentorship, election, member, event, audit and chapter services, the first routers ported), the election cron route, and the database layer. Vercel does not run it. The deployed project still builds `sites/web` alone.
 
 ## What exists
 
@@ -137,7 +137,7 @@ Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` ro
 
 ## The facade
 
-`packages/api/src/backend` lets the tRPC procedures hand a call to Go without the web changing. Nothing is turned on: `GO` and `SHADOW` are empty, so every call runs as before, and `forward.ts` is not even loaded.
+`packages/api/src/backend` lets the tRPC procedures hand a call to Go without the web changing. `GO` is empty, so TypeScript serves every call. `SHADOW` lists the queries of the routers that have landed, except those whose answer carries the instant it was asked at (`chapter.*`): Go answers after TypeScript, so a shadow call would differ by design, and their parity cases fix both clocks instead. TypeScript still answers a shadowed query, and a shadow call to a Go that is not configured writes nothing.
 
 | File | What it does |
 | --- | --- |
@@ -170,13 +170,29 @@ select path, kind, fields, count, "lastSeenAt" from buzz_parity_diff order by "l
 
 For each case the harness clones `parity_work` from a template that holds `db/schema/buzz.sql` and a few signed-in members, runs the case's `seed`, runs the TypeScript side on the real `appRouter` (with `BUZZ_FORCE_TS=*`, so a path in `GO` is not sent to Go), snapshots the tables, drops the database (`DROP DATABASE ... WITH (FORCE)`), clones it again, seeds it again, starts the Go server on it, calls Go through `callGo` (so the legacy conversion is under test too) and snapshots again. Ids and instants are replaced by placeholders before comparing, because two runs draw different ones; ids are numbered by where they appear, so a reference from one row to another stays a reference. The comparison covers the answer, the error code and message, and every table. That is more than the plan's declared tables, so a write nobody declared shows too.
 
-A case is in `tests/parity/cases.ts`: who calls (`as`), the path, the input, an optional `seed` and an optional `ts` (the procedure on the real router when absent). A procedure in `GO` or `SHADOW` needs one, and `tests/api/backend-routing.test.ts` fails without it. A query in `SHADOW` needs its cases `readOnly`: the harness then checks, for each side, that no table differs from the seeded copy (`writes`), which `rows` cannot show when both sides write the same thing, and calls Go as a shadow call. Go's `-tags parity` fixed clock is not built yet: the harness builds with the tag, and the first procedure that reads the clock adds the files that fix it and freezes the TypeScript side to the same instant.
+A case is in `tests/parity/cases.ts`: who calls (`as`), the path, the input, an optional `seed` and an optional `ts` (the procedure on the real router when absent). A procedure in `GO` or `SHADOW` needs one, and `tests/api/backend-routing.test.ts` fails without it. A query in `SHADOW` needs its cases `readOnly`: the harness then checks, for each side, that no table differs from the seeded copy (`writes`), which `rows` cannot show when both sides write the same thing, and calls Go as a shadow call. The harness builds Go with `-tags parity`, which fixes the clock the services read at `PARITY_NOW` (`clock_parity.go` in `cmd/server`). A case whose figures depend on the time seeds its rows around that instant and runs the procedure with `viaRouterAt` (`tests/parity/cases/clock.ts`), which freezes TypeScript's clock to it; `tests/parity/clock.test.ts` keeps the two instants equal.
 
 The event writes' cases (`tests/parity/event-writes.ts`) all write, so none is `readOnly` or can be in `SHADOW`, and they compare the audit log, the points ledger and the rate-limit rows as well as the answer. TypeScript answers a write with the whole row, key included, so its side drops the key (`withoutKey`), and each side draws its own key, so a case names the column as `drawn` and the harness compares it by its shape. `presentCode`'s code is made from the clock, so only its refusals are cases; the code is pinned by the vectors and by the Go handler's tests.
 
 The committee cases cut their cycles from the real clock, a week either side of now, because both sides run seconds apart; the `-tags parity` fixed clock is still not built. A case that could email (`setStatus`) unsets the mail variables on the TypeScript side, as the Go server has none.
 
 `auth.whoami` has no tRPC procedure, so its TypeScript side is a tiny router in the case: the real `protectedProcedure` over the session as Auth.js hands it to `auth()`.
+
+## The services
+
+| Service | Methods | Access | Port of | Code |
+| --- | --- | --- | --- | --- |
+| `AuthService` | `Whoami` | MEMBER | `trpc.ts` | `internal/auth` |
+| `AuditService` | `Log`, `Actors`, `Ledger` | OFFICER | `routers/audit.ts` | `internal/rpc/audit` |
+| `ChapterService` | `Overview`, `Attendance`, `Turnout` | OFFICER | `routers/chapter.ts` | `internal/rpc/chapter` |
+
+How a service is written, as `audit` and `chapter` do it:
+
+- **Names.** Every message of `buzz.v1` lands in one Go package, so a request or response carries its service's name (`AuditServiceLogRequest`), and a method that returns a list wraps it in a message (`AuditServiceActorsResponse.actors`).
+- **SQL.** A fixed query is a sqlc file in `db/queries/buzz` (`chapter.sql`), its figures cast to `int` in SQL so they scan as `int32` and an overflow is an error. A query whose filters are optional is hand-written pgx: `audit.filter` joins fragments written in `audit.go`, and a value from a request is only ever a `$n` parameter (`TestFilterBindsEveryValue`).
+- **Clock and instants.** A service that reads the clock takes it as a `func() time.Time` (`chapter.New(pool, now)`), reads it once per call and binds that one instant to every query. `internal/jstime` cuts instants to whole milliseconds, which is all a JavaScript `Date` holds: bound to a query, or answered as a `Timestamp`, a finer instant would differ from the TypeScript answer.
+- **Enums.** The TypeScript names that are not `UPPER_CASE` words (an audit action `member.set_role`, a points source `check_in`, a period `30d`) are `string` fields held to their list by a protovalidate `in` rule, not enums: the facade turns an enum into its name without the prefix (`ROLE_ADMIN` into `"ADMIN"`), so an enum would come back as `MEMBER_SET_ROLE`. `tests/contract/audit-enums.test.ts` fails when a list in the proto differs from `AUDIT_ACTIONS`, `POINTS_SOURCES` or `Period`, so a feature that adds an audit action edits `audit.proto` in the same PR.
+- **Tests.** `internal/rpc/rpctest` serves a service through the real `rpc.Mux` with a role chosen by the client, so a test passes the access check and validation as a call does. Build the service on a nil pool to prove a refused call never reaches a query.
 
 ## Run it
 
@@ -201,7 +217,7 @@ Drizzle owns the DDL until the goose cut-over, so the Go side reads a derived co
 | `db/schema/buzz.sql`, `db/schema/bot.sql` | `pg_dump` of a database both Drizzle migrators have run on. Derived: never edit |
 | `cmd/buzzctl` | `buzzctl schema dump` writes those two files from `DATABASE_URL`, with the `pg_dump` in `PG_DUMP` (default `pg_dump`). It strips the dump's version lines and the random `\restrict` key, so the output is stable. It passes the password to `pg_dump` in `PGPASSWORD`, never in its arguments (under `docker exec`, with `-e PGPASSWORD`). Dump with Postgres 17 |
 | `sqlc.yaml`, `db/queries/buzz` | sqlc (pgx/v5) turns the queries into `internal/db/buzz`. Generate with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate` |
-| `internal/db` | `Connect`: a pgxpool of at most 5 connections, idle 10 s, dial 5 s, on the Neon `-pooler` host (`PoolerURL` ports `packages/db/src/pooled-url.ts`). `Check` is `SELECT 1` with a timeout. A remote host is reached only over TLS that verifies the certificate: `sslmode=require` is upgraded (pgx reads it as encrypt without checking, node-postgres as verify-full) and a plaintext mode is refused |
+| `internal/db` | `Connect`: a pgxpool of at most 5 connections, idle 10 s, dial 5 s, on the Neon `-pooler` host (a direct connection also starts with `statement_timeout = 10s`; the pooler refuses a startup parameter, so there the owner sets it on the role: `ALTER ROLE <role> SET statement_timeout = '10s'`) (`PoolerURL` ports `packages/db/src/pooled-url.ts`). `Check` is `SELECT 1` with a timeout. A remote host is reached only over TLS that verifies the certificate: `sslmode=require` is upgraded (pgx reads it as encrypt without checking, node-postgres as verify-full) and a plaintext mode is refused |
 | `internal/testdb` | `New(t)` returns a pool and URL on a database cloned from a template that holds `buzz.sql`, and drops it after the test. `Guard` refuses any `TEST_DATABASE_URL` whose primary or fallback host, as pgx parses it, is not localhost, 127.0.0.1, ::1 or a unix socket, that names neon.tech, or that sets `host`, `hostaddr`, `dbname`, `database` or `service` in its query |
 | `internal/ratelimit` | `buzz_rate_limit`, same keys, windows and sweep as `packages/api/src/rate-limit.ts`. The test runs the TypeScript limiter in a second process against the same database |
 | `internal/terms` | `terms.ts` and `periods.ts`, in Atlanta time with `time/tzdata` embedded |

@@ -7,8 +7,10 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 
 import { createBackendClient } from "@buzz/contract";
-import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
+import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
@@ -42,6 +44,8 @@ export const SERVICES: Record<string, DescService> = {
   headshot: HeadshotService,
   mentorship: MentorshipService,
   event: EventService,
+  audit: AuditService,
+  chapter: ChapterService,
 };
 
 /** Where the service is and the secret that proves a call is ours. */
