@@ -34,7 +34,10 @@ const PARTY = "\u{1F389}";
  * `w-off` has its door switched off, `w-past` was three days ago, `w-hidden` is
  * archived, `w-seats` has one seat (taken by the member, who is checked in, with a
  * waiter in line), `w-soon` and `w-later` are a weekly series with two RSVPs and
- * a waitlist, and `w-far` is in ten days with an RSVP.
+ * a waitlist, and `w-far` is in ten days with an RSVP. `w-back` and `w-back2` are
+ * cancelled with a seat free and a waiter in line (the member goes to the second),
+ * `w-late` has started with a seat free, `w-line` has no limit and a place in line
+ * left from before it was lifted, and `w-recap` has no limit and three going.
  */
 const SEED = `
 insert into public.buzz_user (id, name, email, role) values
@@ -48,7 +51,12 @@ insert into public.buzz_event (id, title, description, location, "startsAt", "po
   ('w-seats', 'One seat', null, null, ${MS} + interval '1 day', 8, 'SEAT2345', true, 1, 1, null, 'parity-officer'),
   ('w-soon', 'Dinner', 'Dinner', 'Tech Green', ${MS} + interval '2 days', 10, 'SOON2345', true, 2, 0, null, 'parity-officer'),
   ('w-later', 'Dinner', 'Dinner', 'Tech Green', ${MS} + interval '9 days', 10, 'LATE2345', true, 2, 0, null, 'parity-officer'),
-  ('w-far', 'Far off', null, null, ${MS} + interval '10 days', 10, 'FARR2345', true, null, 0, null, 'parity-officer');
+  ('w-far', 'Far off', null, null, ${MS} + interval '10 days', 10, 'FARR2345', true, null, 0, null, 'parity-officer'),
+  ('w-back', 'Cancelled, seat free', null, null, ${MS} + interval '2 days', 10, 'BACK2345', true, 1, 0, ${MS} - interval '1 hour', 'parity-officer'),
+  ('w-late', 'Started, seat free', null, null, ${MS} - interval '1 hour', 10, 'STRT2345', true, 2, 0, null, 'parity-officer'),
+  ('w-back2', 'Cancelled, a member going', null, null, ${MS} + interval '2 days', 10, 'WBAK2345', true, 2, 0, ${MS} - interval '1 hour', 'parity-officer'),
+  ('w-line', 'No limit, a place in line', null, null, ${MS} + interval '3 days', 10, 'WGNE2345', true, null, 0, null, 'parity-officer'),
+  ('w-recap', 'No limit, three going', null, null, ${MS} + interval '3 days', 10, 'WRCP2345', true, null, 0, null, 'parity-officer');
 insert into public.buzz_event_series_member ("eventId", "seriesId", cadence, "position") values
   ('w-soon', 'parity-series', 'weekly', 0),
   ('w-later', 'parity-series', 'weekly', 1);
@@ -65,11 +73,21 @@ insert into public.buzz_event_rsvp ("eventId", "userId", "createdAt") values
   ('w-soon', 'parity-member', ${MS} - interval '3 hours'),
   ('w-soon', 'parity-officer', ${MS} - interval '2 hours'),
   ('w-later', 'parity-member', ${MS} - interval '1 hour'),
-  ('w-far', 'parity-member', ${MS} - interval '1 hour');
+  ('w-far', 'parity-member', ${MS} - interval '1 hour'),
+  ('w-late', 'parity-member', ${MS} - interval '1 day'),
+  ('w-back2', 'parity-member', ${MS} - interval '1 day'),
+  ('w-line', 'parity-member', ${MS} - interval '1 day'),
+  ('w-recap', 'parity-member', ${MS} - interval '1 day'),
+  ('w-recap', 'parity-officer', ${MS} - interval '1 day'),
+  ('w-recap', 'parity-nameless', ${MS} - interval '1 day');
 insert into public.buzz_event_waitlist ("eventId", "userId", "createdAt") values
+  ('w-back2', 'parity-waiter', ${MS} - interval '1 hour'),
+  ('w-line', 'parity-nameless', ${MS} - interval '1 hour'),
   ('w-seats', 'parity-waiter', ${MS} - interval '2 hours'),
   ('w-seats', 'parity-waiter-2', ${MS} - interval '1 hour'),
-  ('w-soon', 'parity-nameless', ${MS} - interval '90 minutes');
+  ('w-soon', 'parity-nameless', ${MS} - interval '90 minutes'),
+  ('w-back', 'parity-waiter', ${MS} - interval '1 hour'),
+  ('w-late', 'parity-waiter-2', ${MS} - interval '1 day');
 `;
 
 const seed = async (sql: SQL) => {
@@ -262,6 +280,24 @@ export const CASES: Case[] = [
     ...edit("w-far", "Far off, whole", soon(10)),
     scope: "future",
   }),
+  row(
+    "update",
+    "an event that had started, moved to a later time, gives its free seat to the first in line",
+    "officer",
+    { ...edit("w-late", "Started, seat free", soon(2)), maxCheckIns: 2 },
+  ),
+  row(
+    "update",
+    "a rename of an event with no limit gives a place in line left behind a seat",
+    "officer",
+    edit("w-line", "No limit, renamed", soon(3)),
+  ),
+  row(
+    "update",
+    "a limit below the number going moves nobody up and evicts nobody",
+    "officer",
+    { ...edit("w-recap", "No limit, three going", soon(3)), maxCheckIns: 1 },
+  ),
   row("update", "an event that does not exist", "officer", {
     ...edit("w-nope", "x", soon(1)),
   }),
@@ -315,6 +351,18 @@ export const CASES: Case[] = [
     id: "w-hidden",
     archived: false,
   }),
+  write(
+    "setArchived",
+    "restores an event whose seat was freed while it was cancelled, which gives it to the first in line",
+    "officer",
+    { id: "w-back", archived: false },
+  ),
+  write(
+    "setArchived",
+    "restores an event with a member going and a free seat, which moves up the one in line and tells them once",
+    "officer",
+    { id: "w-back2", archived: false },
+  ),
   write("setArchived", "archives what is already archived", "officer", {
     id: "w-hidden",
     archived: true,

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,33 @@ func TestVersion(t *testing.T) {
 	}
 	if want := (build{Version: "3.0.12", Commit: "abc1234"}); got != want {
 		t.Fatalf("body = %+v, want %+v", got, want)
+	}
+}
+
+// A build with no ldflags (Vercel's Go build is one) reports the repo version
+// from package.json, not "dev"; a build that knows a fuller one reports that.
+func TestCurrentBuildReportsTheRepoVersion(t *testing.T) {
+	t.Setenv("VERCEL_GIT_COMMIT_SHA", "0123456789abcdef")
+	raw, err := os.ReadFile("../../package.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &pkg); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := currentBuild(); got != (build{Version: pkg.Version, Commit: "0123456"}) || got.Version == "dev" {
+		t.Fatalf("currentBuild() = %+v, want version %q and commit 0123456", got, pkg.Version)
+	}
+
+	before := version
+	t.Cleanup(func() { version = before })
+	version = "3.0.12"
+	if got := currentBuild().Version; got != "3.0.12" {
+		t.Fatalf("with -X main.version=3.0.12 the version = %q", got)
 	}
 }
 

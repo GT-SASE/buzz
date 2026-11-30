@@ -6,6 +6,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/safetext"
+	"github.com/GT-SASE/buzz/sites/backend/internal/bot/events"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/lib"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
 )
@@ -41,13 +42,13 @@ func stepLine(r *renderer, step bot.UserStep, today lib.DateOnly, timeZone strin
 	event := join(lit("**"), escapedName(step.EventName, eventNameShown), lit("** on "), r.escape(step.EventDate))
 	if step.Kind != bot.DiscordBotEventStepKindFoodPickup {
 		if lib.DateOnly(step.EventDate) < today {
-			return join(lit("- "), stepName(step.Kind), lit(" for "), event, lit(", still open though the event has passed"))
+			return join(lit("- "), events.StepName(step.Kind), lit(" for "), event, lit(", still open though the event has passed"))
 		}
-		return join(lit("- "), stepName(step.Kind), lit(" for "), event)
+		return join(lit("- "), events.StepName(step.Kind), lit(" for "), event)
 	}
 	when := lit("time not set yet")
 	if step.PickupTime != nil {
-		text, err := pickupTimeText(lib.DateOnly(step.EventDate), *step.PickupTime, timeZone)
+		text, err := events.PickupTimeText(lib.DateOnly(step.EventDate), *step.PickupTime, timeZone)
 		when = join(lit("at "), r.note(text, err))
 	}
 	return join(lit("- Food pickup for "), event, lit(", "), when)

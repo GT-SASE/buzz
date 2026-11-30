@@ -24,10 +24,12 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 	}
 	// The tests of the jobs that run on the bot's tables seed and read rows as the
 	// superuser, which is the one thing a test file of another package may do with the
-	// schema's name. Their non-test code may not.
+	// schema's name. The MCP server's tests name its tables to check it describes them
+	// from the dump. Their non-test code may not.
 	allowedTests := []string{
 		filepath.Join("internal", "bot", "reminders"),
 		filepath.Join("cmd", "server"),
+		filepath.Join("cmd", "buzz-mcp"),
 		filepath.Join("internal", "bot", "handlers"),
 	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

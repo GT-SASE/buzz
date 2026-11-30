@@ -12,15 +12,16 @@
       "tags": ["ci"]
     },
     "test": {
-      // The bot's cron-endpoint test reads the web app's vercel.json and the two
-      // Discord routes it serves the bot from, and its golden tests read the
-      // Go port's golden files of commands and of version fingerprints.
+      // The bot's cron-endpoint test reads the repo's vercel.toml and the two
+      // Discord routes the web app serves the bot from, and its golden tests read
+      // the Go port's golden files of commands and of version fingerprints, a task's and an event's.
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/sites/web/vercel.json",
+        "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/api/**/route.ts",
         "$TURBO_ROOT$/sites/backend/cmd/buzzctl/testdata/commands.golden.json",
-        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/version-fingerprint.golden.json"
+        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/version-fingerprint.golden.json",
+        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/event-delete-version.golden.json"
       ],
       "tags": ["ci"]
     },

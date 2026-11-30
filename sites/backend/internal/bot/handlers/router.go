@@ -121,8 +121,18 @@ type CommandOption struct {
 	// MaxLength is a string option's limit, in characters. Zero is none.
 	MaxLength int `json:"max_length,omitempty"`
 	// Autocomplete says the option offers choices as it is typed.
-	Autocomplete bool            `json:"autocomplete,omitempty"`
+	Autocomplete bool `json:"autocomplete,omitempty"`
+	// Choices are the only values a string option takes, shown as a fixed list.
+	Choices []CommandChoice `json:"choices,omitempty"`
+	// ChannelTypes limits a channel option to these types of channel.
+	ChannelTypes []int           `json:"channel_types,omitempty"`
 	Options      []CommandOption `json:"options,omitempty"`
+}
+
+// CommandChoice is one of the fixed values of a string option.
+type CommandChoice struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // CommandDefinition is what Discord allows a command definition to say, as sent
@@ -160,8 +170,7 @@ type FinishContext struct {
 }
 
 // Posts redraws an event's post in its forum. Re-adding a forum redraws the posts it
-// holds, and each change to a task or step does. The overview and the hand-offs are
-// ported with the event commands, so until then Registry runs with unportedPosts.
+// holds, and each change to a task or step does. The bot runs with eventPosts.
 type Posts interface {
 	// RefreshOverview redraws the event's overview message. It says whether the post
 	// is now right.
@@ -169,15 +178,6 @@ type Posts interface {
 	// RetryHandoffs sends the hand-offs an active event is owed.
 	RetryHandoffs(ctx context.Context, fc *FinishContext, event bot.DiscordBotEvent)
 }
-
-// unportedPosts redraws nothing. Every event post counts as not updated, so a reply
-// says so and does not claim a refresh that did not happen.
-type unportedPosts struct{}
-
-func (unportedPosts) RefreshOverview(context.Context, *FinishContext, bot.DiscordBotEvent) bool {
-	return false
-}
-func (unportedPosts) RetryHandoffs(context.Context, *FinishContext, bot.DiscordBotEvent) {}
 
 // authConfig is the columns of a config row that decide access.
 func authConfig(c *bot.GuildConfig) *lib.AuthorizationConfig {
@@ -350,7 +350,7 @@ type Dependencies struct {
 	// FinishDB is for the work after the acknowledgement, which has longer to run.
 	FinishDB func() (*bot.Store, error)
 	Discord  func() (client.Client, error)
-	// Posts redraws event posts. Nil means unportedPosts.
+	// Posts redraws event posts. Nil means eventPosts.
 	Posts Posts
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
@@ -377,7 +377,7 @@ func (d Dependencies) posts() Posts {
 	if d.Posts != nil {
 		return d.Posts
 	}
-	return unportedPosts{}
+	return eventPosts{}
 }
 
 // Outcome is what Handle answers.

@@ -41,6 +41,7 @@ import { MAX_OCCURRENCES, occurrenceStarts, shiftLike } from "../series";
 import { adminProcedure, createTRPCRouter, protectedProcedure } from "../trpc";
 import {
   lockEvent,
+  othersWaiting,
   promoteWaitlist,
   rsvpCount,
   seatStates,
@@ -149,14 +150,24 @@ const publicEventColumns = {
   maxCheckIns: events.maxCheckIns,
 } as const;
 
-/** Who RSVPed: the members told when an event changes or is cancelled. */
-function rsvpRecipients(db: typeof Db, eventId: string) {
-  return () =>
-    db
-      .select({ id: users.id, email: users.email })
-      .from(eventRsvps)
-      .innerJoin(users, eq(users.id, eventRsvps.userId))
-      .where(eq(eventRsvps.eventId, eventId));
+/**
+ * Who RSVPed: the members told when an event changes or is cancelled. Not the
+ * members the same call moved off the waitlist, who are told by the notice of
+ * their seat: the one calendar entry of an event is not sent them twice.
+ */
+function rsvpRecipients(
+  db: typeof Db,
+  eventId: string,
+  promoted: readonly { id: string }[] = [],
+) {
+  return async () =>
+    (
+      await db
+        .select({ id: users.id, email: users.email })
+        .from(eventRsvps)
+        .innerJoin(users, eq(users.id, eventRsvps.userId))
+        .where(eq(eventRsvps.eventId, eventId))
+    ).filter((member) => !promoted.some((moved) => moved.id === member.id));
 }
 
 /** What a member has attended that still counts, newest first. */
@@ -518,18 +529,17 @@ export const eventRouter = createTRPCRouter({
             .returning();
           if (!row) continue;
 
-          // Seats added: whoever has been waiting longest gets them now.
-          const seatsGrew =
-            current.maxCheckIns !== null &&
-            (row.maxCheckIns === null || row.maxCheckIns > current.maxCheckIns);
+          // Whoever has been waiting longest gets the free seats now: seats
+          // added or the limit lifted, an event that had started moved to a time
+          // that has not, or seats freed while it could not give them away.
+          // Nothing moves for an event that is over or archived, or when no seat
+          // is free or nobody waits, so every edit may ask.
           results.push({
             row,
             before: current,
-            promoted: seatsGrew
-              ? await tolerateMissingWaitlist(tx, [], (sp) =>
-                  promoteWaitlist(sp, row),
-                )
-              : [],
+            promoted: await tolerateMissingWaitlist(tx, [], (sp) =>
+              promoteWaitlist(sp, row),
+            ),
           });
         }
 
@@ -580,7 +590,7 @@ export const eventRouter = createTRPCRouter({
       // One Discord post per edit, however many occurrences it moved.
       const now = Date.now();
       const notices: Notice[] = [];
-      for (const { row, before } of updated) {
+      for (const { row, before, promoted } of updated) {
         const moved =
           before.startsAt.getTime() !== row.startsAt.getTime() ||
           before.location !== row.location;
@@ -598,7 +608,7 @@ export const eventRouter = createTRPCRouter({
             ctx.db,
             row,
             "moved",
-            rsvpRecipients(ctx.db, row.id),
+            rsvpRecipients(ctx.db, row.id, promoted),
             { channel: notices.length === 0 },
           ),
         );
@@ -860,7 +870,7 @@ export const eventRouter = createTRPCRouter({
         const target = locked.find((row) => row.id === input.id);
         if (!target) return null;
 
-        const changes: { row: EventRow }[] = [];
+        const changes: { row: EventRow; promoted: Promoted[] }[] = [];
         for (const current of locked) {
           // Already in the state asked for: nothing to write, nobody to tell.
           if ((current.archivedAt !== null) === input.archived) continue;
@@ -869,7 +879,17 @@ export const eventRouter = createTRPCRouter({
             .set({ archivedAt: input.archived ? new Date() : null })
             .where(eq(events.id, current.id))
             .returning();
-          if (row) changes.push({ row });
+          if (!row) continue;
+          // A cancel while it was archived freed seats it could not give away,
+          // so a restore gives them to whoever has waited longest.
+          changes.push({
+            row,
+            promoted: input.archived
+              ? []
+              : await tolerateMissingWaitlist(tx, [], (sp) =>
+                  promoteWaitlist(sp, row),
+                ),
+          });
         }
 
         if (changes.length > 0) {
@@ -906,10 +926,13 @@ export const eventRouter = createTRPCRouter({
             ctx.db,
             change.row,
             input.archived ? "cancelled" : "restored",
-            rsvpRecipients(ctx.db, change.row.id),
+            rsvpRecipients(ctx.db, change.row.id, change.promoted),
             { channel: notices.length === 0 },
           ),
         );
+      }
+      for (const change of changes) {
+        await notifyWaitlistPromotion(change.row, change.promoted);
       }
       return {
         id: row.id,
@@ -1362,7 +1385,11 @@ export const eventRouter = createTRPCRouter({
       const outcome = await ctx.db.transaction(async (tx) => {
         const [event] = await lockEvent(tx, input.eventId);
         if (!event || event.archivedAt) notFound("Event");
-        if (event.startsAt.getTime() <= Date.now()) {
+        // Read once the lock is held: the start is tested at this moment, and
+        // so is the promotion below, which gives nothing to an event that has
+        // started.
+        const now = Date.now();
+        if (event.startsAt.getTime() <= now) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "This event has already started.",
@@ -1378,18 +1405,45 @@ export const eventRouter = createTRPCRouter({
               eq(eventRsvps.userId, userId),
             ),
           );
-        if (going) return { event, status: "going" as const, added: false };
+        if (going) {
+          return {
+            event,
+            status: "going" as const,
+            added: false,
+            promoted: [] as Promoted[],
+          };
+        }
 
-        if (
-          event.maxCheckIns !== null &&
-          (await rsvpCount(tx, event.id)) >= event.maxCheckIns
-        ) {
+        let promoted: Promoted[] = [];
+        if (event.maxCheckIns !== null) {
+          const max = event.maxCheckIns;
+          const taken = await rsvpCount(tx, event.id);
           // No waitlist table yet (a preview ahead of its migration) means no
           // waitlist: the member is seated as before.
-          const position = await tolerateMissingWaitlist(
+          const line = await tolerateMissingWaitlist(
             tx,
-            null,
+            { promoted, position: null as number | null, self: false },
             async (sp) => {
+              let seats = taken;
+              // A seat can be free while members wait (an event cancelled and
+              // restored, or moved to a later time, after seats were freed). The
+              // line has it before a newcomer does, so it is given out first:
+              // to whoever waited longest, the caller among them if they are.
+              if (
+                seats < max &&
+                (await othersWaiting(sp, event.id, userId)) > 0
+              ) {
+                const moved = await promoteWaitlist(sp, event, now);
+                seats += moved.length;
+                if (moved.some((member) => member.id === userId)) {
+                  return { promoted: moved, position: null, self: true };
+                }
+                promoted = moved;
+              }
+              // A free seat that nobody is waiting for is the caller's.
+              if (seats < max) {
+                return { promoted, position: null, self: false };
+              }
               await sp
                 .insert(eventWaitlist)
                 .values({ eventId: event.id, userId })
@@ -1403,15 +1457,29 @@ export const eventRouter = createTRPCRouter({
                     eq(eventWaitlist.userId, userId),
                   ),
                 );
-              return waitlistPlace(sp, event.id, mine?.joinedAt ?? new Date());
+              return {
+                promoted,
+                position: await waitlistPlace(
+                  sp,
+                  event.id,
+                  mine?.joinedAt ?? new Date(),
+                ),
+                self: false,
+              };
             },
           );
-          if (position !== null) {
+          promoted = line.promoted;
+          // The line was moved up onto the free seats, and the caller was in it.
+          if (line.self) {
+            return { event, status: "going" as const, added: false, promoted };
+          }
+          if (line.position !== null) {
             return {
               event,
               status: "waitlisted" as const,
               added: false,
-              position,
+              position: line.position,
+              promoted,
             };
           }
         }
@@ -1421,8 +1489,37 @@ export const eventRouter = createTRPCRouter({
           .values({ eventId: event.id, userId })
           .onConflictDoNothing()
           .returning({ eventId: eventRsvps.eventId });
-        return { event, status: "going" as const, added: Boolean(added) };
+        // Seated: the member's own place in line goes, or a later promotion
+        // would pick them again and tell them a seat opened.
+        if (added) {
+          await tolerateMissingWaitlist(tx, undefined, (sp) =>
+            sp
+              .delete(eventWaitlist)
+              .where(
+                and(
+                  eq(eventWaitlist.eventId, event.id),
+                  eq(eventWaitlist.userId, userId),
+                ),
+              )
+              .then(() => undefined),
+          );
+        }
+        return {
+          event,
+          status: "going" as const,
+          added: Boolean(added),
+          promoted,
+        };
       });
+
+      // Members the line moved up onto free seats are told once the seats are
+      // theirs for good. The caller, when the line gave them their seat, is told
+      // by the same calendar entry, and the answer says whether it went out.
+      const self = outcome.promoted.find((member) => member.id === userId);
+      await notifyWaitlistPromotion(
+        outcome.event,
+        outcome.promoted.filter((member) => member !== self),
+      );
 
       if (outcome.status === "waitlisted") {
         return {
@@ -1434,8 +1531,11 @@ export const eventRouter = createTRPCRouter({
         };
       }
       const email = ctx.session.user.email;
-      const invited =
-        outcome.added && email
+      const invited = self
+        ? await sendCalendarInvite("REQUEST", outcome.event, self.email, {
+            change: "promoted",
+          })
+        : outcome.added && email
           ? await sendCalendarInvite("REQUEST", outcome.event, email)
           : false;
       return {

@@ -39,3 +39,5 @@ export {
   PAGE_IMAGE_MAX_WIDTH,
   pageImageUrl,
 } from "./page-image";
+export { goBackend, goFailure, isoOf, servedByGo } from "./backend/route";
+export { ROUTE_CALLS, type RouteCall } from "./backend/routing";

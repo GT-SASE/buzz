@@ -12,7 +12,7 @@ them, which is why `sites/web/next.config.ts` lists them under `transpilePackage
 packages/db     @buzz/db     drizzle schema, the client, drizzle-kit config
 packages/auth   @buzz/auth   NextAuth config and the auth() helper
 packages/api    @buzz/api    tRPC context, procedures, routers
-packages/mcp    @buzz/mcp    the MCP server for coding agents (see Agent tooling)
+packages/mcp    @buzz/mcp    the TypeScript MCP server for coding agents, kept for rollback (see Agent tooling)
 packages/contract  @buzz/contract  the Connect API contract: .proto files, generated Go and TypeScript, the client (see docs/go-backend.md)
 sites/web       @buzz/web    the Next.js app
 sites/backend   @buzz/backend   the Go service that will replace the TypeScript backend (not deployed yet, see docs/go-backend.md)
@@ -59,12 +59,16 @@ and CI, enable the Vercel Remote Cache: `bun x turbo login` then `bun x turbo li
 (team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes go through Drizzle Kit (`bun run db:generate` →
 commit SQL → `bun run db:migrate`).
 
-`sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoints at `/api/discord/interactions` and `/api/cron/discord-reminders`, with the crons in `sites/web/vercel.json`. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
+`sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoints at `/api/discord/interactions` and `/api/cron/discord-reminders`, with the crons in `vercel.toml`. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
 
-Deploying the site on Vercel: set **Root Directory** to `sites/web`. Vercel installs from
-the repo root, so the workspace packages resolve normally. `sites/web/vercel.json`
-installs and builds with Bun and sets `bunVersion`, so functions run on the Bun
-runtime.
+Deploying on Vercel: one project, **Root Directory** at the repo root (empty), not
+`sites/web`. `vercel.toml` declares two services, `frontend` (`sites/web`, Next on
+Bun) and `backend` (`sites/backend`, Go), plus the crons and the rewrites: `/api/backend/*`
+goes to Go and everything else to Next. The frontend installs and builds from the repo
+root, so the workspace packages resolve normally, and `bunVersion` keeps its functions
+on the Bun runtime. Go is otherwise private: Next reaches it over the `PRIVATE_API_URL`
+binding. Services are a Vercel beta, so [docs/go-backend.md](docs/go-backend.md#p2-cutover)
+has the Root Directory switch, the checks after a deploy and the rollback.
 
 ## TypeScript
 
@@ -131,7 +135,7 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 
 ## Agent tooling
 
-Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, `packages/mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `bun packages/mcp/src/index.ts`. It reads the source at call time and exposes a search over the tRPC procedures, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`packages/mcp/budget.txt`).
+Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, the Go `sites/backend/cmd/buzz-mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `go run -C sites/backend ./cmd/buzz-mcp` from the repo root. It reads the source at call time and exposes a search over the RPCs, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`packages/mcp/budget.txt`). The first start compiles it, which takes about a minute on a cold build cache. The TypeScript server it replaces stays in `packages/mcp` for rollback (`bun packages/mcp/src/index.ts`); `docs/go-backend.md` has the `.mcp.json` line for either.
 
 ## Setup
 
@@ -202,7 +206,7 @@ DATABASE_URL         the same Postgres, or a separate one for previews
 AUTH_SECRET          same value on Production and Preview (the Google proxy signs with it)
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
-AUTH_REDIRECT_PROXY_URL  https://buzzsase.vercel.app/api/auth  (also set in vercel.json)
+AUTH_REDIRECT_PROXY_URL  https://buzzsase.vercel.app/api/auth  (also set in vercel.toml)
 ```
 
 The Discord bot runs in this project too. In Production only, it also reads

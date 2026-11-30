@@ -21,7 +21,15 @@ const { SERVICES } = await import("../../packages/api/src/backend/forward");
 const { appRouter, createCaller } = await import("../../packages/api/src/root");
 const { CASES } = await import("../parity/cases");
 
-const { GO, SHADOW, NEVER_SHADOW, routeFor, matches, currentLists } = routing;
+const {
+  GO,
+  SHADOW,
+  NEVER_SHADOW,
+  ROUTE_CALLS,
+  routeFor,
+  matches,
+  currentLists,
+} = routing;
 
 afterEach(unstubAllEnvs);
 
@@ -40,9 +48,18 @@ const procedures = appRouter._def.procedures as unknown as Record<
   { _def: { type: string } }
 >;
 const paths = Object.keys(procedures);
-const typeOf = (path: string) => procedures[path]?._def.type;
+// What the upload routes ask of Go has no procedure: `routing.ts` names those calls.
+const routeCalls = Object.keys(ROUTE_CALLS);
+const routeCall = (path: string) =>
+  (ROUTE_CALLS as Record<string, { type: string; level: string } | undefined>)[
+    path
+  ];
+const typeOf = (path: string) =>
+  procedures[path]?._def.type ?? routeCall(path)?.type;
 const expand = (patterns: readonly string[]) =>
-  paths.filter((path) => patterns.some((pattern) => matches(pattern, path)));
+  [...paths, ...routeCalls].filter((path) =>
+    patterns.some((pattern) => matches(pattern, path)),
+  );
 
 const none = { go: [], shadow: [], forceTs: [] };
 
@@ -174,6 +191,8 @@ async function problems(
   const go = expand(lists.go);
   const shadow = expand(lists.shadow);
   for (const path of shadow) {
+    if (routeCall(path))
+      found.push(`${path} is a route call, which is never shadowed`);
     if (typeOf(path) !== "query")
       found.push(`${path} is shadowed but is not a query`);
     if (NEVER_SHADOW.includes(path))
@@ -183,7 +202,9 @@ async function problems(
       found.push(`${path} is shadowed, so its parity cases must be readOnly`);
   }
   for (const path of [...go, ...shadow]) {
-    if (!facts.cases.some((c) => c.path === path))
+    // A route call has no procedure to run on the TypeScript side of a case:
+    // tests/integration/upload-routes.integration.test.ts runs the route as each.
+    if (!routeCall(path) && !facts.cases.some((c) => c.path === path))
       found.push(`${path} has no parity case`);
     const goLevel = facts.goLevels[path];
     if (!goLevel) {
@@ -192,7 +213,7 @@ async function problems(
     }
     // Go is the only gate once a call goes there: the session check and the
     // role check of the procedure's TypeScript builder are skipped.
-    const required = await tsLevel(path);
+    const required = routeCall(path)?.level ?? (await tsLevel(path));
     if (goLevel !== required)
       found.push(
         `${path}: Go requires ${goLevel} but TypeScript requires ${required}`,
@@ -256,6 +277,31 @@ describe("the routing lists in git", () => {
     ).toEqual([
       "member.setRole: Go requires officer but TypeScript requires superAdmin",
     ]);
+    expect(await some(["resume.download"])).toContain(
+      "resume.download is a route call, which is never shadowed",
+    );
+    expect(await some([], ["resume.upload"])).toEqual([
+      "resume.upload has no Go method",
+    ]);
+    expect(
+      await some([], ["resume.upload"], {
+        goLevels: { "resume.upload": "member" },
+      }),
+    ).toEqual([]);
+    expect(
+      await some([], ["resume.*"], {
+        cases: [{ path: "resume.mine" }, { path: "resume.remove" }],
+        goLevels: {
+          "resume.mine": "member",
+          "resume.remove": "member",
+          "resume.upload": "officer",
+          "resume.download": "member",
+          "resume.downloadMember": "officer",
+        },
+      }),
+    ).toEqual([
+      "resume.upload: Go requires officer but TypeScript requires member",
+    ]);
     expect(
       await some(["event.myStats"], ["member.list"], {
         cases: [
@@ -277,6 +323,45 @@ describe("the routing lists in git", () => {
     // `auth.whoami` is the one method with no procedure: its cases run the harness.
     expect(goLevels["auth.whoami"]).toBe("member");
     expect(casePaths).toContain("auth.whoami");
+  });
+});
+
+describe("the calls the upload routes make", () => {
+  it("are no procedure, and each has a Go method at the level the route checks", () => {
+    for (const [path, { level }] of Object.entries(ROUTE_CALLS)) {
+      expect(paths).not.toContain(path);
+      expect(goLevels[path]).toBe(level);
+    }
+  });
+
+  it("go to Go when listed, by path, router or `*`, and the rollback sends them back", () => {
+    for (const go of [["resume.upload"], ["resume.*"], ["*"]]) {
+      expect(routeFor("resume.upload", "mutation", { ...none, go })).toBe("go");
+      expect(
+        routeFor("resume.upload", "mutation", {
+          ...none,
+          go,
+          forceTs: ["resume.*"],
+        }),
+      ).toBe("ts");
+    }
+    expect(routeFor("resume.upload", "mutation", none)).toBe("ts");
+  });
+
+  it("are not served by Go through another call's path", () => {
+    const lists = { ...none, go: ["resume.remove", "headshot.mine"] };
+    for (const path of Object.keys(ROUTE_CALLS)) {
+      const type = ROUTE_CALLS[path as keyof typeof ROUTE_CALLS].type;
+      expect(routeFor(path, type, lists)).toBe("ts");
+    }
+  });
+
+  it("are never shadowed", () => {
+    const lists = { ...none, shadow: ["resume.*", "headshot.*"] };
+    for (const path of Object.keys(ROUTE_CALLS)) {
+      const type = ROUTE_CALLS[path as keyof typeof ROUTE_CALLS].type;
+      expect(routeFor(path, type, lists)).not.toBe("go");
+    }
   });
 });
 

@@ -267,8 +267,9 @@ func (q *Queries) EventListPage(ctx context.Context, arg EventListPageParams) ([
 }
 
 const eventMyWaitlist = `-- name: EventMyWaitlist :many
-SELECT "eventId", "createdAt" FROM buzz_event_waitlist
-WHERE "userId" = $1 AND "eventId" = ANY($2::text[])
+SELECT w."eventId", w."createdAt" FROM buzz_event_waitlist w
+WHERE w."userId" = $1 AND w."eventId" = ANY($2::text[])
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 `
 
 type EventMyWaitlistParams struct {
@@ -282,7 +283,7 @@ type EventMyWaitlistRow struct {
 }
 
 // Where the member waits, for the given events. Missing before the waitlist
-// migration.
+// migration. Not a place left behind by a seat the member holds.
 func (q *Queries) EventMyWaitlist(ctx context.Context, arg EventMyWaitlistParams) ([]EventMyWaitlistRow, error) {
 	rows, err := q.db.Query(ctx, eventMyWaitlist, arg.UserId, arg.EventIds)
 	if err != nil {
@@ -670,8 +671,9 @@ func (q *Queries) EventUpcomingFor(ctx context.Context, arg EventUpcomingForPara
 }
 
 const eventWaitlistAhead = `-- name: EventWaitlistAhead :one
-SELECT count(*)::int FROM buzz_event_waitlist
-WHERE "eventId" = $1 AND "createdAt" <= $2::timestamptz
+SELECT count(*)::int FROM buzz_event_waitlist w
+WHERE w."eventId" = $1 AND w."createdAt" <= $2::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 `
 
 type EventWaitlistAheadParams struct {
@@ -679,7 +681,8 @@ type EventWaitlistAheadParams struct {
 	JoinedAt pgtype.Timestamptz
 }
 
-// How many joined at or before a moment: 1 is next in line.
+// How many joined at or before a moment: 1 is next in line. A member who holds
+// a seat is not in line.
 func (q *Queries) EventWaitlistAhead(ctx context.Context, arg EventWaitlistAheadParams) (int32, error) {
 	row := q.db.QueryRow(ctx, eventWaitlistAhead, arg.EventId, arg.JoinedAt)
 	var column_1 int32
@@ -692,6 +695,7 @@ SELECT w."userId", u.name, u.email, w."createdAt"
 FROM buzz_event_waitlist w
 JOIN buzz_user u ON u.id = w."userId"
 WHERE w."eventId" = $1
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
 ORDER BY w."createdAt" ASC, w."userId" ASC
 `
 
@@ -702,7 +706,8 @@ type EventWaitlistListRow struct {
 	CreatedAt time.Time
 }
 
-// In line order. Missing before the waitlist migration.
+// In line order. Missing before the waitlist migration. A row of a member who
+// holds a seat is inert (see EventWaitlistHead), and they are listed as going.
 func (q *Queries) EventWaitlistList(ctx context.Context, eventid string) ([]EventWaitlistListRow, error) {
 	rows, err := q.db.Query(ctx, eventWaitlistList, eventid)
 	if err != nil {

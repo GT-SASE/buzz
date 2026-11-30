@@ -13,9 +13,9 @@ import (
 
 // remindersPath is the cron route of the Discord bot's daily jobs, the path of
 // sites/web/src/app/api/cron/discord-reminders/route.ts. Vercel Cron calls it at 15:00
-// and 17:00 UTC, from the schedule in sites/web/vercel.json, and the public rewrite that
-// sends it here comes with the project's move onto Services (P2): until then the Next
-// route answers it and this one is reached by nobody.
+// and 17:00 UTC, from the schedule in the root vercel.toml. Its rewrites send the path to
+// the Next route, which answers it; a rewrite to this one comes with the switch of the
+// cron, and until then this one is reached by nobody.
 const remindersPath = "/api/cron/discord-reminders"
 
 // mountBotCron serves the bot's cron route on mux, which is the live mux: the shadow

@@ -6,7 +6,7 @@ Behaviour stated here was read from the code or run in tests with Discord mocked
 
 ## When it runs
 
-- The daily job runs from two Vercel Cron schedules in `sites/web/vercel.json`: the morning run at 15:00 UTC, which is 10 AM Eastern in winter and 11 AM in summer, and the recovery run at 17:00 UTC. Each can fire any time in its hour. The recovery run does nothing after a good morning run, and carries on after a failed one.
+- The daily job runs from two Vercel Cron schedules in `vercel.toml`: the morning run at 15:00 UTC, which is 10 AM Eastern in winter and 11 AM in summer, and the recovery run at 17:00 UTC. Each can fire any time in its hour. The recovery run does nothing after a good morning run, and carries on after a failed one.
 - A Discord failure that is not about one event's post, such as an outage, a rate limit or a refused token, stops the run, and the recovery run carries on. If both runs of a day stop, that day's remaining reminders are skipped, and the next day's go out as usual.
 - A locked or inaccessible post makes the reminder run fail until someone fixes the post or closes the event. Logs say `Thread refused the bot for event <id>`, and the other events' reminders still go out.
 
@@ -89,7 +89,7 @@ A command is on the Go service when its path, and the custom_id prefixes of its 
 - **Go logs** are JSON lines with an `action` and a `detail` (a database category and code, or a Discord failure's kind and status), never a payload, a token or a sealed text. `interaction failed` is a handler's failure, shown to the member as the fixed reply, and `the bot is off` is a bot that could not start: its routes then answer 503.
 - **A member's reply stays on "thinking"** when the front could not hand the deferred work to Go: Vercel logs say `The Go service answered N to deferred work` or `Deferred work for the Go service failed`. Only Go holds the token that could change the message, so it ends by itself when Discord drops it after 15 minutes. Check that Go is up and that both services hold the same `BACKEND_INTERNAL_SECRET`.
 - **After rotating `BACKEND_INTERNAL_SECRET`** the sealed texts in flight stop opening (five minutes at most), and the members who were waiting on them see "thinking" until Discord drops it.
-- **Reminders** still run from the cron route that `sites/web/vercel.json` names, whichever service that route reaches; `job_runs` is the record, as above.
+- **Reminders** still run from the cron route that `vercel.toml` names, whichever service that route reaches; `job_runs` is the record, as above.
 
 ## Deploy order
 
