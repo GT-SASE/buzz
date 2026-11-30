@@ -195,6 +195,17 @@ describe("status line", () => {
     );
     expect(formatMain(sha, "s", [], "CI: success")).toContain("vercel none");
   });
+
+  it("shows a status with no description as its bare state", () => {
+    const sha = "a".repeat(40);
+    // GitHub sends null for a pending status that has no description yet.
+    const pending = [
+      { context: "Vercel", state: "pending", description: null },
+    ];
+    expect(formatMain(sha, "s", pending, "CI: success")).toBe(
+      "main aaaaaaa s; vercel pending; CI: success",
+    );
+  });
 });
 
 describe("failureLines", () => {
@@ -213,6 +224,33 @@ describe("failureLines", () => {
         "apps/x.ts(3,1): error TS2322: bad type",
       ].join("\n"),
     );
+  });
+
+  it("is not filled by passing tests whose names mention an error", () => {
+    const out = [
+      ...Array.from(
+        { length: 20 },
+        (_, i) => `(pass) suite > fails on an error ${i}`,
+      ),
+      "(fail) suite > rejects a bad slug [1.2ms]",
+    ].join("\n");
+    expect(failureLines(out)).toBe("(fail) suite > rejects a bad slug [1.2ms]");
+  });
+
+  it("reads lint, format, go and turbo failure lines", () => {
+    const out = [
+      "//:test: (pass) handles an error 1",
+      "@buzz/api:lint:   12:5  error  Unexpected any  no-explicit-any",
+      "//:format:check: [warn] src/a.ts",
+      "backend:test: --- FAIL: TestX (0.00s)",
+      "//#test:  ERROR  command exited (1)",
+      "Failed:    //#test",
+    ];
+    expect(failureLines(out.join("\n"))).toBe(out.slice(1).join("\n"));
+  });
+
+  it("falls back to any line that mentions an error, when none is a marker", () => {
+    expect(failureLines("starting\nError: boom\ndone")).toBe("Error: boom");
   });
 
   it("hides the user and password of a URL, even one the cut would split", () => {

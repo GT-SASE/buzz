@@ -58,7 +58,8 @@ const REPO = "GT-SASE/buzz";
 export type CommitStatus = {
   context: string;
   state: string;
-  description: string;
+  /** GitHub sends null for a status with no description. */
+  description: string | null;
 };
 
 /** GitHub lists statuses newest first and keeps history: keep one per context. */
@@ -125,11 +126,11 @@ export function formatMain(
   ci: string,
 ): string {
   const vercel = latestVercelStatuses(statuses)
-    .map((s) =>
-      s.state === "success"
-        ? "ok"
-        : `${s.state} (${s.description.slice(0, 80)})`,
-    )
+    .map((s) => {
+      if (s.state === "success") return "ok";
+      const why = s.description?.slice(0, 80);
+      return why ? `${s.state} (${why})` : s.state;
+    })
     .join(", ");
   return `main ${sha.slice(0, 7)} ${subject}; vercel ${vercel || "none"}; ${ci}`;
 }
