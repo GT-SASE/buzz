@@ -156,14 +156,3 @@ export function listProcedures(): Procedure[] {
   }
   return out;
 }
-
-export function formatProcedures(filter?: string): string {
-  const all = listProcedures();
-  const f = filter?.trim().toLowerCase();
-  const rows = f ? all.filter((p) => p.path.toLowerCase().includes(f)) : all;
-  return [
-    `builders (packages/api/src/trpc.ts): ${procedureBuilders().join(", ")}`,
-    `${rows.length}/${all.length} procedures`,
-    ...rows.map((p) => `${p.path}  ${p.access} ${p.kind}  ${p.file}:${p.line}`),
-  ].join("\n");
-}

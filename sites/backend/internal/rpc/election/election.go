@@ -1,7 +1,8 @@
-// Package election is buzz.v1.ElectionService, a port of the member side of
-// packages/api/src/routers/election.ts. Phases change in internal/election,
-// which every call that reads or votes in an election runs first, so a time that
-// has passed takes effect on the request and not at the next cron run.
+// Package election is buzz.v1.ElectionService, a port of
+// packages/api/src/routers/election.ts: the member's calls here, and the
+// officer's in officer.go. Phases change in internal/election, which every call
+// that reads or votes in an election runs first, so a time that has passed takes
+// effect on the request and not at the next cron run.
 //
 // The ballot is secret. buzz_election_voter says who voted and
 // buzz_election_ballot says what was chosen. The ballot has no voter, no time
@@ -16,7 +17,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -42,15 +42,21 @@ type Service struct {
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
 	flow  *flow.Flow
-	after flow.Defer
 }
 
-// New serves from pool, with phases changed by f. after sends the notices of a
-// flip a request triggered once its response is out; nil sends them in place. A
-// nil pool is for tests of the Mux, which refuse every call before a handler
-// runs.
-func New(pool *pgxpool.Pool, f *flow.Flow, after flow.Defer) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f, after: after}
+// owe says that n announcements wait for a drain that this call did not make:
+// the response, or the error, carries rpc.DrainHeader, and the facade then asks
+// for it (after it has answered the member), which cmd/server serves.
+func owe(ctx context.Context, n int) {
+	if n > 0 {
+		rpc.Owe(ctx, "election")
+	}
+}
+
+// New serves from pool, with phases changed by f. A nil pool is for tests of the
+// Mux, which refuse every call before a handler runs.
+func New(pool *pgxpool.Pool, f *flow.Flow) *Service {
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f}
 }
 
 // ts is an instant as the TypeScript read it from the driver: whole
@@ -70,24 +76,33 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
 
-func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
-
 // whileNominating runs write while the election is still nominating, under a
 // shared lock on its row. The flow takes the same row FOR UPDATE, so a phase
-// flip waits for the write or the write sees the new phase: no nomination or
-// withdrawal lands in an election after voting opened. Vote does the same for
-// ballots.
-func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries) error) error {
+// flip waits for the write or the write sees the new phase: no nomination,
+// withdrawal, approval or position edit lands in an election after voting
+// opened. Vote does the same for ballots. write is given the election's title,
+// which an officer's audit row names.
+func (s *Service) whileNominating(ctx context.Context, electionID, closedMessage string, write func(q *buzz.Queries, title string) error) error {
+	return s.holdNominating(ctx, closedMessage, func(q *buzz.Queries) (phase, title string, err error) {
+		locked, err := q.ElectionLockShared(ctx, electionID)
+		return locked.Phase, locked.Title, err
+	}, write)
+}
+
+// holdNominating runs write in a transaction after lock has taken its lock on the
+// election's row and answered the phase and title it saw. An election that is
+// not found or not nominating is closedMessage.
+func (s *Service) holdNominating(ctx context.Context, closedMessage string, lock func(q *buzz.Queries) (phase, title string, err error), write func(q *buzz.Queries, title string) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := q.ElectionLockShared(ctx, electionID)
+		phase, title, err := lock(q)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if err != nil || flow.Phase(locked.Phase) != flow.Nominating {
+		if err != nil || flow.Phase(phase) != flow.Nominating {
 			return flow.BadRequest(closedMessage)
 		}
-		return write(q)
+		return write(q, title)
 	})
 }
 
@@ -109,8 +124,11 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		return nil, err
 	}
 	// A scheduled time that has passed takes effect on this request, not at the
-	// next cron run. Notices go out after the response.
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	// next cron run. Its announcement is drained after the response, on the
+	// facade's say-so (DrainHeader).
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
+	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -214,7 +232,8 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 }
 
 // Nominate puts the caller forward for a position, as themselves: the body
-// names no member. A statement is one to 1000 characters once trimmed, which
+// names no member. A statement is one to 1000 characters once trimmed, counted
+// in code points as zod counts them (z.string().trim().min(1).max(1000)), which
 // the schema cannot say, so it is checked here.
 func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceNominateRequest]) (*connect.Response[buzzv1.ElectionServiceNominateResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
@@ -225,7 +244,7 @@ func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.Elec
 	switch {
 	case statement == "":
 		return nil, rpc.Invalid(rpc.Violation{Field: "statement", Message: "Enter a statement."})
-	case utf16Len(statement) > 1000:
+	case jstext.ZodLen(statement) > 1000:
 		return nil, rpc.Invalid(rpc.Violation{Field: "statement", Message: "Keep the statement to 1000 characters or fewer."})
 	}
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
@@ -239,7 +258,7 @@ func (s *Service) Nominate(ctx context.Context, req *connect.Request[buzzv1.Elec
 		return nil, err
 	}
 	var created buzz.ElectionInsertCandidateRow
-	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed for this election.", func(q *buzz.Queries) (err error) {
+	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed for this election.", func(q *buzz.Queries, _ string) (err error) {
 		created, err = q.ElectionInsertCandidate(ctx, buzz.ElectionInsertCandidateParams{
 			PositionId: req.Msg.PositionId, UserId: c.ID, Statement: statement,
 		})
@@ -278,7 +297,7 @@ func (s *Service) WithdrawNomination(ctx context.Context, req *connect.Request[b
 	if err != nil {
 		return nil, err
 	}
-	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed. Ask an officer.", func(q *buzz.Queries) error {
+	err = s.whileNominating(ctx, position.ElectionId, "Nominations are closed. Ask an officer.", func(q *buzz.Queries, _ string) error {
 		return q.ElectionDeleteCandidate(ctx, candidate.ID)
 	})
 	if err != nil {
@@ -305,7 +324,9 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
 		return nil, err
 	}
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	owe(ctx, run.Queued)
+	if err != nil {
 		return nil, err
 	}
 	notOpen := func() error { return flow.BadRequest("Voting is not open for this election.") }

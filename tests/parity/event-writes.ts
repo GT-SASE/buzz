@@ -27,6 +27,7 @@ const MS = "date_trunc('milliseconds', now())";
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const soon = (days: number) => new Date(Date.now() + days * DAY);
+const PARTY = "\u{1F389}";
 
 /**
  * Events and who is at them. `w-open` started an hour ago with its door on,
@@ -160,6 +161,30 @@ export const CASES: Case[] = [
   row("create", "refuses a title of 201 characters", "officer", {
     ...form,
     title: "a".repeat(201),
+  }),
+  // zod 4 counts code points, so an emoji is one where `.length` says two.
+  row(
+    "create",
+    "a title, a text and a place of emoji at the limit",
+    "officer",
+    {
+      ...form,
+      title: PARTY.repeat(200),
+      description: PARTY.repeat(1000),
+      location: PARTY.repeat(200),
+    },
+  ),
+  row("create", "refuses a title of 201 emoji", "officer", {
+    ...form,
+    title: PARTY.repeat(201),
+  }),
+  row("create", "refuses a text of 1001 emoji", "officer", {
+    ...form,
+    description: PARTY.repeat(1001),
+  }),
+  row("update", "a title of 200 emoji", "officer", {
+    ...edit("w-far", PARTY.repeat(200), soon(10)),
+    location: PARTY.repeat(200),
   }),
   row("create", "refuses points over 100", "officer", {
     ...form,

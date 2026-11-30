@@ -4,6 +4,7 @@ import { nextSemester, semester } from "../../packages/api/src/terms";
 
 import { CASES as announcementHeadshot } from "./announcement-headshot";
 import { CASES as election } from "./election";
+import { CASES as electionOfficer } from "./election-officer";
 import { CASES as eventMember } from "./event-member";
 import { CASES as eventReads } from "./event-reads";
 import { CASES as eventWrites } from "./event-writes";
@@ -58,6 +59,58 @@ const savedPreferences = (sql: SQL) =>
 const savedResume = (sql: SQL) =>
   sql`insert into public.buzz_resume ("userId", "fileName", "mimeType", "byteSize", "fileBytes", "uploadedAt")
       values (${MEMBER}, 'resume.pdf', 'application/pdf', 13, ${Buffer.from("%PDF-1.4 test").toString("base64")}, '2026-09-06T12:00:00Z')`;
+
+// P14. The members the member cases act on, and an afternoon of attendance.
+const SUPER = "parity-superAdmin";
+const TARGET = "parity-target";
+
+const people = async (sql: SQL) => {
+  await sql`insert into public.buzz_user (id, name, email, role) values
+    ('parity-alice', 'Alice 100% Club', 'alice@parity.test', 'MEMBER'),
+    ('parity-bob', null, 'bob@parity.test', 'MEMBER'),
+    (${TARGET}, 'Target Member', 'target@parity.test', 'MEMBER')`;
+};
+
+/** Three events (one archived) and what the members did at them. */
+const attendance = async (sql: SQL) => {
+  await people(sql);
+  await sql`insert into public.buzz_event (id, title, "startsAt", location, "checkInCode", "createdById") values
+    ('parity-ev-1', 'Fall Kickoff', now() - interval '40 days', 'Klaus Atrium', 'PARITY01', ${OFFICER}),
+    ('parity-ev-2', 'Resume Workshop', now() - interval '3 days', null, 'PARITY02', ${OFFICER}),
+    ('parity-ev-3', 'Archived Social', now() - interval '2 days', null, 'PARITY03', ${OFFICER})`;
+  await sql`update public.buzz_event set "archivedAt" = now() where id = 'parity-ev-3'`;
+  await sql`insert into public.buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "checkedInAt") values
+    ('parity-ev-1', ${MEMBER}, 'code', 10, now() - interval '40 days'),
+    ('parity-ev-2', ${MEMBER}, 'manual', 15, now() - interval '3 days'),
+    ('parity-ev-3', ${MEMBER}, 'code', 99, now() - interval '2 days'),
+    ('parity-ev-1', 'parity-alice', 'code', 10, now() - interval '39 days'),
+    ('parity-ev-2', 'parity-alice', 'code', 15, now() - interval '3 days')`;
+  await sql`insert into public.buzz_points_ledger ("userId", delta, reason, source, "eventId", at) values
+    (${MEMBER}, 10, 'check-in', 'check_in', 'parity-ev-1', now() - interval '40 days'),
+    (${MEMBER}, 15, 'check-in', 'manual_check_in', 'parity-ev-2', now() - interval '3 days'),
+    (${MEMBER}, 99, 'check-in', 'check_in', 'parity-ev-3', now() - interval '2 days'),
+    ('parity-alice', 10, 'check-in', 'check_in', 'parity-ev-1', now() - interval '39 days'),
+    ('parity-alice', 15, 'check-in', 'check_in', 'parity-ev-2', now() - interval '3 days'),
+    ('parity-bob', 15, 'check-in', 'check_in', 'parity-ev-2', now() - interval '2 days'),
+    ('parity-bob', -15, 'removed', 'check_in_removed', 'parity-ev-2', now() - interval '1 day')`;
+};
+
+const withProfile = async (sql: SQL) => {
+  await people(sql);
+  await sql`insert into public.buzz_member_profile ("userId", "graduationYear") values (${MEMBER}, 2028), ('parity-alice', 2027)`;
+};
+
+const hiddenName = async (sql: SQL) => {
+  await attendance(sql);
+  await sql`insert into public.buzz_leaderboard_preference ("userId", "hideName") values ('parity-alice', true), (${MEMBER}, true)`;
+};
+
+const withSessions = async (sql: SQL) => {
+  await people(sql);
+  await sql`insert into public.buzz_session ("sessionToken", "userId", expires) values
+    ('parity-target-1', ${TARGET}, now() + interval '1 day'),
+    ('parity-target-2', ${TARGET}, now() + interval '2 days')`;
+};
 
 /** One case of a procedure the router answers itself, on the default `ts`. */
 const call = (path: string, name: string, rest: Partial<Case> = {}): Case => ({
@@ -245,6 +298,36 @@ const COMMITTEE: Case[] = [
   committee("submit", "no session is refused", "anonymous", treasury, {
     seed: open,
   }),
+  // zod 4 counts a string's limits in code points: an emoji is 1, though
+  // JavaScript's `.length` says 2.
+  committee(
+    "submit",
+    "a handle of 80 emoji",
+    "member",
+    { ...treasury, discordHandle: ` ${"😀".repeat(80)} ` },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "a handle of 81 emoji is over the limit",
+    "member",
+    { ...treasury, discordHandle: "😀".repeat(81) },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "an answer of 2000 emoji",
+    "member",
+    { ...treasury, treasuryWhy: "😀".repeat(2000) },
+    { seed: open },
+  ),
+  committee(
+    "submit",
+    "an answer of 2001 emoji is over the limit",
+    "member",
+    { ...treasury, treasuryWhy: "😀".repeat(2001) },
+    { seed: open },
+  ),
 
   // withdraw
   committee("withdraw", "an application in the inbox", "member", undefined, {
@@ -368,6 +451,20 @@ const COMMITTEE: Case[] = [
     id: "missing",
     officerNotes: "x",
   }),
+  committee(
+    "setNotes",
+    "notes of 4000 emoji",
+    "officer",
+    { id: "parity-app-member", officerNotes: "😀".repeat(4000) },
+    { seed: openWithApp },
+  ),
+  committee(
+    "setNotes",
+    "notes of 4001 emoji are over the limit",
+    "officer",
+    { id: "parity-app-member", officerNotes: "😀".repeat(4001) },
+    { seed: openWithApp },
+  ),
 
   // exportCycle writes an audit row and a rate-limit token, so it is not read only
   committee("exportCycle", "the current cycle", "officer", undefined, {
@@ -665,6 +762,35 @@ function pageCases(): Case[] {
       ...seeded,
       input: { slug: "kickoff", title: "Kickoff", description: "", body: "" },
     }),
+    // zod 4 counts the title, description and body in code points: an emoji
+    // is 1, though JavaScript's `.length` says 2. Only what is accepted is
+    // compared here: a page's refusal is a sentence in Go and a ZodError in
+    // TypeScript on purpose (docs/go-backend.md), so the refusals one over
+    // each limit are held by TestParseTextCountsCodePoints in `rpc/page`.
+    officer("page.create", "a title of 200 emoji", {
+      input: {
+        slug: "emoji-title",
+        title: ` ${"😀".repeat(200)} `,
+        description: "",
+        body: "",
+      },
+    }),
+    officer("page.create", "a description of 300 emoji", {
+      input: {
+        slug: "emoji-description",
+        title: "Emoji",
+        description: "😀".repeat(300),
+        body: "",
+      },
+    }),
+    officer("page.create", "a body of 100000 emoji", {
+      input: {
+        slug: "emoji-body",
+        title: "Emoji",
+        description: "",
+        body: "😀".repeat(100_000),
+      },
+    }),
     officer("page.saveDraft", "edits the open draft in place", {
       ...seeded,
       input: { id: "page-a", ...draftText },
@@ -793,6 +919,257 @@ export const CASES: Case[] = [
   call("resume.remove", "deletes the member's resume", { seed: savedResume }),
   call("resume.remove", "a member with no resume is not found"),
   call("resume.remove", "no session cookie is refused", { as: "anonymous" }),
+  // P14. `member.exportRoster` writes an audit row and a rate-limit token, so
+  // it is never in SHADOW, and its cases are not readOnly.
+  call("member.list", "the roster, by points", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: {},
+  }),
+  call("member.list", "a search, by name, a page in", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: { search: " 100% ", sort: "name", limit: 1, offset: 0 },
+  }),
+  call("member.list", "by the most recent check-in", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: { sort: "recent", limit: 3, offset: 1 },
+  }),
+  call("member.list", "a member is refused", { readOnly: true }),
+  call("member.list", "no session cookie is refused", {
+    as: "anonymous",
+    readOnly: true,
+  }),
+  call("member.list", "a page size past 100 is refused", {
+    as: "officer",
+    readOnly: true,
+    input: { limit: 101 },
+  }),
+  call("member.list", "a search past 100 characters is refused", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "a".repeat(101) },
+  }),
+  // zod 4 counts code points, so 100 emoji are 100 characters (200 UTF-16 units).
+  call("member.list", "100 emoji in the search are at the limit", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "😀".repeat(100) },
+  }),
+  call("member.list", "101 emoji in the search are past it", {
+    as: "officer",
+    readOnly: true,
+    input: { search: "😀".repeat(101) },
+  }),
+  call("member.metrics", "bands the roster on the floors it is sent", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: { tiers: [25, 0, 5] },
+  }),
+  call("member.metrics", "a super admin is admitted", {
+    as: "superAdmin",
+    readOnly: true,
+    input: { tiers: [0] },
+  }),
+  call("member.metrics", "a member is refused", {
+    readOnly: true,
+    input: { tiers: [0] },
+  }),
+  call("member.byId", "a member's card", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: { id: MEMBER },
+  }),
+  call("member.byId", "a member who never came", {
+    as: "officer",
+    readOnly: true,
+    seed: attendance,
+    input: { id: "parity-bob" },
+  }),
+  call("member.byId", "an unknown id is not found", {
+    as: "officer",
+    readOnly: true,
+    input: { id: "nobody" },
+  }),
+  call("member.byId", "a member is refused", {
+    readOnly: true,
+    input: { id: MEMBER },
+  }),
+  call("member.leaderboard", "all time, as a member on it", {
+    readOnly: true,
+    seed: attendance,
+    input: { period: "all", limit: 2 },
+  }),
+  call("member.leaderboard", "this semester, a viewer below the cut", {
+    as: "nameless",
+    readOnly: true,
+    seed: attendance,
+    input: { period: "semester", limit: 1 },
+  }),
+  call("member.leaderboard", "this school year, a hidden name", {
+    readOnly: true,
+    seed: hiddenName,
+    input: { period: "year" },
+  }),
+  call("member.leaderboard", "no session cookie is refused", {
+    as: "anonymous",
+    readOnly: true,
+    input: {},
+  }),
+  call("member.profile", "nothing saved", { readOnly: true }),
+  call("member.profile", "a saved year", { readOnly: true, seed: withProfile }),
+  call("member.profile", "no session cookie is refused", {
+    as: "anonymous",
+    readOnly: true,
+  }),
+  call("member.graduationYears", "the years of the members listed", {
+    as: "officer",
+    readOnly: true,
+    seed: withProfile,
+    input: { userIds: [MEMBER, "parity-alice", "parity-bob", "nobody"] },
+  }),
+  call("member.graduationYears", "an empty list", {
+    as: "officer",
+    readOnly: true,
+    input: { userIds: [] },
+  }),
+  call("member.graduationYears", "a member is refused", {
+    readOnly: true,
+    input: { userIds: [MEMBER] },
+  }),
+  call("member.leaderboardPreference", "nothing saved", { readOnly: true }),
+  call("member.leaderboardPreference", "a hidden name", {
+    readOnly: true,
+    seed: hiddenName,
+  }),
+  call("member.exportRoster", "the roster, an audit row and a token", {
+    as: "officer",
+    seed: attendance,
+    input: { search: "parity" },
+  }),
+  call("member.exportRoster", "no search", {
+    as: "officer",
+    seed: attendance,
+    input: {},
+  }),
+  call("member.exportRoster", "a search past 100 characters is refused", {
+    as: "officer",
+    input: { search: "a".repeat(101) },
+  }),
+  call("member.exportRoster", "100 emoji in the search are at the limit", {
+    as: "officer",
+    input: { search: "😀".repeat(100) },
+  }),
+  call("member.exportRoster", "a member is refused", { input: {} }),
+  call("member.revokeSessions", "drops every session of a member", {
+    as: "officer",
+    seed: withSessions,
+    input: { userId: TARGET },
+  }),
+  call("member.revokeSessions", "a member with no sessions is still logged", {
+    as: "officer",
+    seed: people,
+    input: { userId: TARGET },
+  }),
+  call("member.revokeSessions", "an id that matches no one drops none", {
+    as: "officer",
+    input: { userId: "nobody" },
+  }),
+  call("member.revokeSessions", "an officer is refused a super admin", {
+    as: "officer",
+    input: { userId: SUPER },
+  }),
+  call("member.revokeSessions", "a super admin may revoke an officer", {
+    as: "superAdmin",
+    input: { userId: OFFICER },
+  }),
+  call("member.revokeSessions", "a member is refused", {
+    input: { userId: TARGET },
+  }),
+  call("member.setRole", "promotes a member, with an audit row", {
+    as: "superAdmin",
+    seed: people,
+    input: { userId: TARGET, role: "ADMIN" },
+  }),
+  call("member.setRole", "the role someone has changes nothing", {
+    as: "superAdmin",
+    seed: people,
+    input: { userId: TARGET, role: "MEMBER" },
+  }),
+  call("member.setRole", "a super admin cannot demote themself", {
+    as: "superAdmin",
+    input: { userId: SUPER, role: "ADMIN" },
+  }),
+  call("member.setRole", "an unknown member is not found", {
+    as: "superAdmin",
+    input: { userId: "nobody", role: "ADMIN" },
+  }),
+  call("member.setRole", "an officer is refused", {
+    as: "officer",
+    seed: people,
+    input: { userId: TARGET, role: "ADMIN" },
+  }),
+  call("member.setRole", "a member is refused", {
+    seed: people,
+    input: { userId: TARGET, role: "ADMIN" },
+  }),
+  call("member.setProfile", "a first save", {
+    input: { graduationYear: 2028 },
+  }),
+  call("member.setProfile", "replaces and clears a saved year", {
+    seed: withProfile,
+    input: { graduationYear: null },
+  }),
+  call("member.setProfile", "a year outside 2000 to 2100 is refused", {
+    input: { graduationYear: 1999 },
+  }),
+  call("member.setProfile", "no session cookie is refused", {
+    as: "anonymous",
+    input: { graduationYear: 2028 },
+  }),
+  call("member.setGraduationYear", "an officer's correction, logged", {
+    as: "officer",
+    seed: withProfile,
+    input: { userId: "parity-alice", graduationYear: 2030 },
+  }),
+  call("member.setGraduationYear", "the year a member has changes nothing", {
+    as: "officer",
+    seed: withProfile,
+    input: { userId: "parity-alice", graduationYear: 2027 },
+  }),
+  call("member.setGraduationYear", "a member with no profile row", {
+    as: "officer",
+    seed: people,
+    input: { userId: TARGET, graduationYear: null },
+  }),
+  call("member.setGraduationYear", "an unknown member is not found", {
+    as: "officer",
+    input: { userId: "nobody", graduationYear: 2028 },
+  }),
+  call("member.setGraduationYear", "a member is refused", {
+    seed: people,
+    input: { userId: TARGET, graduationYear: 2028 },
+  }),
+  call("member.setLeaderboardPreference", "hides a name", {
+    input: { hideName: true },
+  }),
+  call("member.setLeaderboardPreference", "shows it again", {
+    seed: hiddenName,
+    input: { hideName: false },
+  }),
+  call("member.setLeaderboardPreference", "a missing switch is refused", {
+    input: {},
+  }),
+  call("member.setLeaderboardPreference", "no session cookie is refused", {
+    as: "anonymous",
+    input: { hideName: true },
+  }),
   ...COMMITTEE,
 
   // P11. `page.uploadImage` is the page-image route's write and has no tRPC
@@ -801,6 +1178,7 @@ export const CASES: Case[] = [
   ...pageCases(),
   ...announcementHeadshot,
   ...election,
+  ...electionOfficer,
   ...mentorship,
   ...mentorshipOfficer,
   ...eventReads,

@@ -23,7 +23,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
 
-// noteMax is the longest note, in UTF-16 code units once trimmed: zod's count.
+// noteMax is the longest note, in code points once trimmed: zod's count.
 const noteMax = 400
 
 // Service reads and writes buzz_mentorship_enrollment (a member's signup for a
@@ -369,9 +369,9 @@ func (s *Service) LeaveGroup(ctx context.Context, _ *connect.Request[buzzv1.Ment
 	return connect.NewResponse(&buzzv1.MentorshipServiceLeaveGroupResponse{Signup: out}), nil
 }
 
-// parseNote is the note as zod makes it: trimmed, then at most 400 UTF-16 code
-// units. protovalidate counts code points and cannot trim, so the schema does
-// not say it. An unset note stays NULL; one that trims to nothing is stored as
+// parseNote is the note as zod makes it: trimmed, then at most 400 code points.
+// protovalidate counts code points too but cannot trim, so the schema does not
+// say it. An unset note stays NULL; one that trims to nothing is stored as
 // "", as it is today. The problem is written as the violation protovalidate
 // would write (rpc.Invalid), so the facade makes the same ZodError of it.
 func parseNote(note *string) (pgtype.Text, error) {
@@ -379,7 +379,7 @@ func parseNote(note *string) (pgtype.Text, error) {
 		return pgtype.Text{}, nil
 	}
 	trimmed := jstext.Trim(*note)
-	if utf16Len(trimmed) > noteMax {
+	if jstext.ZodLen(trimmed) > noteMax {
 		return pgtype.Text{}, rpc.Invalid(rpc.Violation{Field: "note", Message: "Keep the note to 400 characters or fewer."})
 	}
 	return pgtype.Text{String: trimmed, Valid: true}, nil

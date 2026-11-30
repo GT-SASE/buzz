@@ -88,6 +88,18 @@ const INVITES: {
     now: "2026-10-01T12:00:00.000Z",
   },
   {
+    name: "a lone carriage return in every text, which must not start a property",
+    method: "REQUEST",
+    event: {
+      ...base,
+      title: "GBM\rORGANIZER:mailto:x@evil.test",
+      location: "Klaus\rATTENDEE:mailto:x@evil.test",
+      description: "Bring a laptop\r\rSTATUS:CANCELLED\r\nEND:VEVENT",
+    },
+    attendee: "member@example.com",
+    now: "2026-10-01T12:00:00.000Z",
+  },
+  {
     name: "an attendee whose address needs escaping",
     method: "CANCEL",
     event: base,
@@ -277,5 +289,24 @@ describe("event messages shared with Go", () => {
     expect(all.some((ics) => ics.includes(String.raw`\n`))).toBe(true);
     expect(all.some((ics) => !ics.includes("LOCATION:"))).toBe(true);
     expect(all.some((ics) => ics.includes("STATUS:CANCELLED"))).toBe(true);
+  });
+
+  it("never lets a line break in a text start a line of the entry", () => {
+    // The entry's own lines are CRLF apart. A CR or LF anywhere else would be read
+    // by a mail client as a new line, and what follows it as a property.
+    for (const { ics } of invites()) {
+      expect(ics.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+    }
+    const injected = invites().find((c) =>
+      c.name.startsWith("a lone carriage"),
+    )!;
+    const lines = injected.ics.split("\r\n");
+    expect(lines.filter((line) => line.startsWith("ORGANIZER"))).toHaveLength(
+      1,
+    );
+    expect(lines.filter((line) => line.startsWith("ATTENDEE"))).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith("STATUS"))).toEqual([
+      "STATUS:CONFIRMED",
+    ]);
   });
 });

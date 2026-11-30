@@ -120,6 +120,19 @@ func TestNoElectionRequestNamesAMember(t *testing.T) {
 		"Nominate":           {"position_id", "statement"},
 		"WithdrawNomination": {"candidate_id"},
 		"Vote":               {"position_id", "candidate_id"},
+		// An officer's calls name an election, a position or a candidate, never a
+		// member to act as.
+		"Years":              nil,
+		"List":               {"year"},
+		"Create":             {"title", "positions", "opens_at", "closes_at", "min_check_ins"},
+		"Configure":          {"election_id", "opens_at", "clear_opens_at", "closes_at", "clear_closes_at", "min_check_ins"},
+		"AddPosition":        {"election_id", "title"},
+		"RenamePosition":     {"position_id", "title"},
+		"RemovePosition":     {"position_id"},
+		"SetCandidateStatus": {"candidate_id", "status"},
+		"SetPhase":           {"election_id", "phase"},
+		"ExportTally":        {"election_id"},
+		"Delete":             {"election_id"},
 	}
 	methods := buzzv1.File_buzz_v1_election_proto.Services().ByName("ElectionService").Methods()
 	if methods.Len() != len(want) {
@@ -160,7 +173,7 @@ func TestNominationStatement(t *testing.T) {
 		srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 			// No pool: a call that reached the database would panic, and the
 			// failure interceptor would answer internal, not invalid_argument.
-			return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil), nil), opts...)
+			return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil)), opts...)
 		})
 		member := buzzv1connect.NewElectionServiceClient(http.DefaultClient, srv.URL, rpctest.As("member-1", "MEMBER"))
 		for _, statement := range []string{"", "   ", string([]rune{10, 9, 0xa0, 0xfeff})} {
@@ -193,15 +206,15 @@ func TestNominationStatement(t *testing.T) {
 			{"m1", "  Vote for me.\n", true},
 			{"m2", strings.Repeat("a", 1000), true},
 			{"m3", strings.Repeat("a", 1001), false},
-			// An emoji is two UTF-16 units, as zod counts them.
-			{"m4", strings.Repeat("\U0001F600", 500), true},
-			{"m5", strings.Repeat("\U0001F600", 501), false},
+			// An emoji is one code point, as zod counts them, though two UTF-16 units.
+			{"m4", strings.Repeat("\U0001F600", 1000), true},
+			{"m5", strings.Repeat("\U0001F600", 1001), false},
 			{"m6", "  " + strings.Repeat("a", 1000) + "  ", true},
 		}
 		for _, tc := range cases {
 			err := nominate(r.member(t, tc.who, 0), e.Positions[0], tc.statement)
 			if tc.ok != (err == nil) || (!tc.ok && code(err) != connect.CodeInvalidArgument) {
-				t.Errorf("%s: %d units answered %v, want ok = %v", tc.who, len(tc.statement), err, tc.ok)
+				t.Errorf("%s: %d bytes answered %v, want ok = %v", tc.who, len(tc.statement), err, tc.ok)
 			}
 		}
 		var stored string
@@ -292,18 +305,18 @@ func TestCurrentOpensADueElectionAndAnnouncesAfterTheResponse(t *testing.T) {
 		t.Errorf("phase audit rows = %d, want 1", n)
 	}
 	// Nothing was sent inside either request; exactly one notice is queued.
-	if r.sent.Count() != 0 || r.later.Pending() != 1 {
-		t.Fatalf("announced %d, deferred %d; want 0 and 1", r.sent.Count(), r.later.Pending())
+	if r.sent.Count() != 0 || r.owedRows(t) != 1 {
+		t.Fatalf("announced %d, queued %d; want 0 and 1", r.sent.Count(), r.owedRows(t))
 	}
-	r.later.Run()
+	r.drain(t)
 	if r.sent.Count() != 1 || r.sent.Calls[0].Stored != "voting" {
 		t.Errorf("announcements = %+v, want one, with the voting phase stored", r.sent.Calls)
 	}
 
 	// A later request finds nothing left to do.
 	currentOf(t, first)
-	if r.later.Pending() != 0 {
-		t.Error("a later request deferred another notice")
+	if n := r.count(t, `SELECT count(*) FROM buzz_election_announcement`); n != 1 || r.owedRows(t) != 0 {
+		t.Errorf("announcement rows = %d with %d owed, want the one, sent", n, r.owedRows(t))
 	}
 }
 

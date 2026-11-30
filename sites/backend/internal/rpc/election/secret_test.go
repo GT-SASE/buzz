@@ -169,7 +169,7 @@ func TestAVoteWritesVoterAndBallotWithNoValueInCommon(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewElectionServiceHandler(New(pool, f, nil), opts...)
+		return buzzv1connect.NewElectionServiceHandler(New(pool, f), opts...)
 	})
 	voter := buzzv1connect.NewElectionServiceClient(http.DefaultClient, srv.URL, rpctest.As("voter", "MEMBER"))
 	tr.take()

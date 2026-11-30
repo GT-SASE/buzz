@@ -73,7 +73,22 @@
       "attendee": "member@example.com",
       "now": "2026-10-01T12:00:00.000Z",
       "organizer": "gt@saseconnect.org",
-      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:GBM\\\\4\\; food\\, games\\, and more\r\nLOCATION:Klaus 1456\\,\\nroom\\nB\\; north \\\\ wing\r\nDESCRIPTION:Line one\\nline two\\nline three\rstill three\\;\\\\n\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:GBM\\\\4\\; food\\, games\\, and more\r\nLOCATION:Klaus 1456\\,\\nroom\\nB\\; north \\\\ wing\r\nDESCRIPTION:Line one\\nline two\\nline three\\nstill three\\;\\\\n\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
+    },
+    {
+      "name": "a lone carriage return in every text, which must not start a property",
+      "method": "REQUEST",
+      "event": {
+        "id": "evt-1",
+        "title": "GBM\rORGANIZER:mailto:x@evil.test",
+        "startsAt": "2026-10-20T22:00:00.000Z",
+        "location": "Klaus\rATTENDEE:mailto:x@evil.test",
+        "description": "Bring a laptop\r\rSTATUS:CANCELLED\r\nEND:VEVENT"
+      },
+      "attendee": "member@example.com",
+      "now": "2026-10-01T12:00:00.000Z",
+      "organizer": "gt@saseconnect.org",
+      "ics": "BEGIN:VCALENDAR\r\nPRODID:-//GT SASE//Buzz//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:rsvp-evt-1-member@example.com@buzz\r\nSEQUENCE:1790856000\r\nDTSTAMP:20261001T120000Z\r\nDTSTART:20261020T220000Z\r\nDTEND:20261020T233000Z\r\nSUMMARY:GBM\\nORGANIZER:mailto:x@evil.test\r\nLOCATION:Klaus\\nATTENDEE:mailto:x@evil.test\r\nDESCRIPTION:Bring a laptop\\n\\nSTATUS:CANCELLED\\nEND:VEVENT\r\nORGANIZER;CN=GT SASE:mailto:gt@saseconnect.org\r\nATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:member@example.com\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR"
     },
     {
       "name": "an attendee whose address needs escaping",

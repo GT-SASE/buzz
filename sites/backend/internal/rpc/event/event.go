@@ -399,8 +399,8 @@ func (s *Service) Peek(ctx context.Context, req *connect.Request[buzzv1.EventSer
 	if err != nil {
 		return nil, err
 	}
-	// z.string().min(4).max(32), which counts UTF-16 code units.
-	switch n := jstext.Len(req.Msg.Code); {
+	// z.string().min(4).max(32), which counts code points.
+	switch n := jstext.ZodLen(req.Msg.Code); {
 	case n < 4:
 		return nil, rpc.Invalid(rpc.Violation{Field: "code", Message: "Too small: expected string to have >=4 characters"})
 	case n > 32:

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/committee"
@@ -23,6 +24,13 @@ func TestOnlyTheLiveStackIsGivenANotifier(t *testing.T) {
 	t.Setenv("NOTIFY_DISCORD_WEBHOOK_URL", strings.Join([]string{"https://discord.com", "api", "webhooks", "1", "x"}, "/"))
 
 	var committees, events []*notify.Notifier
+	var senders []flow.Sender
+	realFlow := newFlow
+	newFlow = func(db flow.DB, send flow.Sender) *flow.Flow {
+		senders = append(senders, send)
+		return realFlow(db, send)
+	}
+	t.Cleanup(func() { newFlow = realFlow })
 	realCommittee, realEvent := newCommittee, newEvent
 	newCommittee = func(pool *pgxpool.Pool, n *notify.Notifier) *committee.Service {
 		committees = append(committees, n)
@@ -50,5 +58,18 @@ func TestOnlyTheLiveStackIsGivenANotifier(t *testing.T) {
 		if given[1] != nil {
 			t.Errorf("%s: the shadow stack was given %+v, want none", name, given[1])
 		}
+	}
+
+	// The election flow sends with the stack's notifier: the live stack's flips
+	// are announced, and the shadow stack's are not (nor queued: a flow with no
+	// sender writes no announcement).
+	if len(senders) != 2 {
+		t.Fatalf("the election flow was built %d times, want once for each stack", len(senders))
+	}
+	if senders[0] == nil {
+		t.Error("the live stack's election flow sends nothing")
+	}
+	if senders[1] != nil {
+		t.Errorf("the shadow stack's election flow was given %+v, want no sender", senders[1])
 	}
 }

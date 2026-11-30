@@ -359,6 +359,43 @@ func TestUpdateSeatsAPromotedMemberAtAWholeMillisecond(t *testing.T) {
 	}
 }
 
+// Whether an event has started is read when the edit has the row, not when it
+// arrived: an event that starts while the edit waits for another officer's lock is
+// over by the time the seats are made, and the TypeScript's Date.now() says so.
+func TestUpdateReadsTheClockAfterTheLockWaitAndAfterTheCommit(t *testing.T) {
+	f := setup(t)
+	u := f.users(3)
+	start := clock.Add(10 * time.Minute)
+	f.event(spec{id: "late", startsAt: start, seats: 1})
+	f.rsvp("late", u[0], clock.Add(-hour))
+	f.rsvp("late", u[2], clock.Add(-hour))
+	f.wait("late", u[1], clock.Add(-hour))
+	f.svc.notify.Webhook = webhook
+
+	var res *buzzv1.EventServiceUpdateResponse
+	f.whileLocked("late", clock.Add(20*time.Minute), func() {
+		// The form is read at the call's own time, when the event had 10 minutes to
+		// go and the new place was a fair one to announce.
+		got, err := f.as("officer").Update(t.Context(), req(&buzzv1.EventServiceUpdateRequest{
+			Id: "late", Title: "Event late", Location: ptr("Elsewhere"), StartsAt: stamp(start), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(3)),
+		}))
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		res = got.Msg
+	}) // released 20 minutes on, after the event began
+	if res == nil {
+		t.FailNow()
+	}
+	if res.Promoted != 0 || !slices.Equal(f.waiting("late"), []string{u[1]}) {
+		t.Errorf("promoted %d, waiting %v: a seat was given for an event that had started by the time the edit had the row", res.Promoted, f.waiting("late"))
+	}
+	if res.Invites.Sent != 0 || res.Invites.Failed != 0 || len(f.web.posts) != 0 {
+		t.Errorf("invites %v, posts %q: a place changed on an event that is already over", res.Invites, f.web.posts)
+	}
+}
+
 func TestUpdateMovesNobodyOntoASeatOfAnEventThatIsOverOrArchived(t *testing.T) {
 	f := setup(t)
 	u := f.users(2)

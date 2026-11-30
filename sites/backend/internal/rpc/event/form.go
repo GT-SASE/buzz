@@ -39,14 +39,14 @@ type form struct {
 }
 
 // parseForm is eventInput, for the rules protovalidate cannot say: zod trims a
-// text before it counts it, in UTF-16 units, and the start has to be within two
-// years of now. Every problem is reported, in the order zod reports them.
+// text before it counts it, in code points (zod 4 counts those, so an emoji is one
+// where `.length` says two), and the start has to be within two years of now. Every problem is reported, in the order zod reports them.
 func parseForm(now time.Time, title string, description, location *string, startsAt *timestamppb.Timestamp, points int32, seats *int32) (form, []rpc.Violation) {
 	var vs []rpc.Violation
 	f := form{points: points, seats: seats}
 
 	f.title = jstext.Trim(title)
-	switch n := jstext.Len(f.title); {
+	switch n := jstext.ZodLen(f.title); {
 	case n < 1:
 		vs = append(vs, rpc.Violation{Field: "title", Message: tooSmall(1)})
 	case n > 200:
@@ -68,7 +68,7 @@ func trimmed(s *string, max int, field string, vs *[]rpc.Violation) *string {
 		return nil
 	}
 	t := jstext.Trim(*s)
-	if jstext.Len(t) > max {
+	if jstext.ZodLen(t) > max {
 		*vs = append(*vs, rpc.Violation{Field: field, Message: tooBig(max)})
 	}
 	return &t

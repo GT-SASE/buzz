@@ -501,8 +501,12 @@ describe("event.removeCheckIn", () => {
 
 function revokeSessionsDb(
   deleted: { sessionToken: string }[],
-  target: { role: "MEMBER" | "ADMIN" | "SUPER_ADMIN" } | null = {
+  target: {
+    role: "MEMBER" | "ADMIN" | "SUPER_ADMIN";
+    email: string;
+  } | null = {
     role: "MEMBER",
+    email: "member@gatech.edu",
   },
 ) {
   const db = {
@@ -560,12 +564,119 @@ describe("member.revokeSessions", () => {
     expect(result).toEqual({ success: true, revoked: 1 });
   });
 
+  it("logs the revoke with how many sessions it dropped", async () => {
+    const { db } = revokeSessionsDb([
+      { sessionToken: "a" },
+      { sessionToken: "b" },
+    ]);
+    await createCaller(adminCtx(db)).member.revokeSessions({
+      userId: "member-1",
+    });
+
+    expect(auditRows).toEqual([
+      {
+        actorId: "officer-1",
+        action: "member.revoke_sessions",
+        targetType: "member",
+        targetId: "member-1",
+        targetLabel: "member@gatech.edu",
+        before: null,
+        after: { sessions: 2 },
+      },
+    ]);
+  });
+
+  it("logs a revoke that dropped nothing from a member, and nothing for an id that matches no one", async () => {
+    const { db } = revokeSessionsDb([]);
+    await createCaller(adminCtx(db)).member.revokeSessions({
+      userId: "member-1",
+    });
+    expect(auditRows).toMatchObject([
+      { action: "member.revoke_sessions", after: { sessions: 0 } },
+    ]);
+
+    resetWrites();
+    const { db: nobody } = revokeSessionsDb([], null);
+    const result = await createCaller(adminCtx(nobody)).member.revokeSessions({
+      userId: "nobody",
+    });
+    expect(result).toEqual({ success: true, revoked: 0 });
+    expect(auditRows).toEqual([]);
+  });
+
+  it("logs nothing for a refused revoke", async () => {
+    const { db } = revokeSessionsDb([{ sessionToken: "a" }], {
+      role: "SUPER_ADMIN",
+      email: "super@gatech.edu",
+    });
+    await rejection(
+      createCaller(adminCtx(db)).member.revokeSessions({ userId: "super-1" }),
+    );
+    await rejection(
+      createCaller(memberCtx(unreachableDb)).member.revokeSessions({
+        userId: "member-2",
+      }),
+    );
+    expect(auditRows).toEqual([]);
+  });
+
+  it("drops no session when the audit row cannot be written", async () => {
+    const dropped: string[] = [];
+    const tx = {
+      query: {
+        users: {
+          findFirst: () =>
+            Promise.resolve({ role: "MEMBER", email: "member@gatech.edu" }),
+        },
+      },
+      delete: () => ({
+        where: () => ({
+          returning: () => {
+            dropped.push("a");
+            return Promise.resolve([{ sessionToken: "a" }]);
+          },
+        }),
+      }),
+      insert: () => ({
+        values: () => Promise.reject(new Error("audit failed")),
+      }),
+    };
+    const db = {
+      // A transaction that rolls back when its callback throws, like the real
+      // one: what the callback did is undone with the audit row it could not
+      // write.
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+        try {
+          return await fn(tx);
+        } catch (error) {
+          dropped.length = 0;
+          throw error;
+        }
+      },
+    };
+
+    const error = await rejection(
+      createCaller({
+        db: withMemoryLimiter(db),
+        session: {
+          user: { id: "officer-1", role: "ADMIN", email: "officer@gatech.edu" },
+          expires: "2099-01-01T00:00:00.000Z",
+        },
+        headers: new Headers(),
+      } as unknown as Ctx).member.revokeSessions({ userId: "member-1" }),
+    );
+
+    expect(error.message).toContain("audit failed");
+    expect(dropped).toEqual([]);
+  });
+
   it("refuses an officer who tries to edit a super admin", async () => {
     let deleted = false;
     const db = {
       query: {
         users: {
-          findFirst: () => Promise.resolve({ role: "SUPER_ADMIN" }),
+          findFirst: () =>
+            Promise.resolve({ role: "SUPER_ADMIN", email: "super@gatech.edu" }),
         },
       },
       delete: () => {
@@ -587,6 +698,7 @@ describe("member.revokeSessions", () => {
   it("lets a super admin revoke another super admin", async () => {
     const { db } = revokeSessionsDb([{ sessionToken: "a" }], {
       role: "SUPER_ADMIN",
+      email: "super-2@gatech.edu",
     });
     const result = await createCaller(superAdminCtx(db)).member.revokeSessions({
       userId: "super-2",
@@ -598,20 +710,42 @@ describe("member.revokeSessions", () => {
 
 type Role = "MEMBER" | "ADMIN" | "SUPER_ADMIN";
 
+/**
+ * What the transaction's one locking read answers: the caller's row and, when
+ * `before` is set, the target's. `calls` records how the read was asked for.
+ */
 function setRoleDb(
   returned: { id: string; role: Role }[],
-  before: { role: Role; email: string } | undefined = {
-    role: "MEMBER",
-    email: "member@gatech.edu",
-  },
+  {
+    before = { role: "MEMBER", email: "member@gatech.edu" },
+    target = "member-1",
+    caller = "SUPER_ADMIN",
+  }: {
+    before?: { role: Role; email: string } | null;
+    target?: string;
+    caller?: Role | null;
+  } = {},
 ) {
   const sets: unknown[] = [];
+  const calls: string[] = [];
   const db = {
     select: () => {
       const chain = {
         from: () => chain,
         where: () => chain,
-        for: () => Promise.resolve(before ? [before] : []),
+        orderBy: () => {
+          calls.push("orderBy");
+          return chain;
+        },
+        for: (strength: string) => {
+          calls.push(`for ${strength}`);
+          return Promise.resolve([
+            ...(caller
+              ? [{ id: "super-1", role: caller, email: "super@gatech.edu" }]
+              : []),
+            ...(before ? [{ id: target, ...before }] : []),
+          ]);
+        },
       };
       return chain;
     },
@@ -624,7 +758,7 @@ function setRoleDb(
       },
     }),
   };
-  return { db, sets };
+  return { db, sets, calls };
 }
 
 describe("member.setRole", () => {
@@ -641,8 +775,7 @@ describe("member.setRole", () => {
 
   it("logs the change with the role it replaced", async () => {
     const { db } = setRoleDb([{ id: "member-1", role: "ADMIN" }], {
-      role: "MEMBER",
-      email: "member@gatech.edu",
+      before: { role: "MEMBER", email: "member@gatech.edu" },
     });
     await createCaller(superAdminCtx(db)).member.setRole({
       userId: "member-1",
@@ -664,8 +797,7 @@ describe("member.setRole", () => {
 
   it("logs nothing when the role does not change", async () => {
     const { db } = setRoleDb([{ id: "member-1", role: "ADMIN" }], {
-      role: "ADMIN",
-      email: "member@gatech.edu",
+      before: { role: "ADMIN", email: "member@gatech.edu" },
     });
     await createCaller(superAdminCtx(db)).member.setRole({
       userId: "member-1",
@@ -676,7 +808,9 @@ describe("member.setRole", () => {
   });
 
   it("demotes an officer to MEMBER", async () => {
-    const { db, sets } = setRoleDb([{ id: "officer-2", role: "MEMBER" }]);
+    const { db, sets } = setRoleDb([{ id: "officer-2", role: "MEMBER" }], {
+      target: "officer-2",
+    });
     const result = await createCaller(superAdminCtx(db)).member.setRole({
       userId: "officer-2",
       role: "MEMBER",
@@ -687,7 +821,9 @@ describe("member.setRole", () => {
   });
 
   it("can assign SUPER_ADMIN", async () => {
-    const { db, sets } = setRoleDb([{ id: "officer-2", role: "SUPER_ADMIN" }]);
+    const { db, sets } = setRoleDb([{ id: "officer-2", role: "SUPER_ADMIN" }], {
+      target: "officer-2",
+    });
     const result = await createCaller(superAdminCtx(db)).member.setRole({
       userId: "officer-2",
       role: "SUPER_ADMIN",
@@ -709,7 +845,7 @@ describe("member.setRole", () => {
   });
 
   it("404s when the user row is missing", async () => {
-    const { db } = setRoleDb([], undefined);
+    const { db } = setRoleDb([], { before: null, target: "missing" });
     const error = await rejection(
       createCaller(superAdminCtx(db)).member.setRole({
         userId: "missing",
@@ -719,6 +855,50 @@ describe("member.setRole", () => {
 
     expect(error.code).toBe("NOT_FOUND");
     expect(auditRows).toEqual([]);
+  });
+
+  it("locks the caller and the target in one read, in id order", async () => {
+    const { db, calls } = setRoleDb([{ id: "member-1", role: "ADMIN" }]);
+    await createCaller(superAdminCtx(db)).member.setRole({
+      userId: "member-1",
+      role: "ADMIN",
+    });
+
+    expect(calls).toEqual(["orderBy", "for update"]);
+  });
+
+  // The procedure builder read the caller's role before the transaction, so a
+  // super admin who was demoted in between is refused here, before any write.
+  it("refuses a caller who is no longer a super admin when the write comes", async () => {
+    const { db, sets } = setRoleDb([{ id: "member-1", role: "ADMIN" }], {
+      caller: "ADMIN",
+    });
+    const error = await rejection(
+      createCaller(superAdminCtx(db)).member.setRole({
+        userId: "member-1",
+        role: "ADMIN",
+      }),
+    );
+
+    expect(error.code).toBe("FORBIDDEN");
+    expect(error.message).toBe("Super admin access required.");
+    expect(sets).toEqual([]);
+    expect(auditRows).toEqual([]);
+  });
+
+  it("refuses a caller whose row is gone", async () => {
+    const { db, sets } = setRoleDb([{ id: "member-1", role: "ADMIN" }], {
+      caller: null,
+    });
+    const error = await rejection(
+      createCaller(superAdminCtx(db)).member.setRole({
+        userId: "member-1",
+        role: "ADMIN",
+      }),
+    );
+
+    expect(error.code).toBe("FORBIDDEN");
+    expect(sets).toEqual([]);
   });
 
   it("refuses an ADMIN before writing", async () => {

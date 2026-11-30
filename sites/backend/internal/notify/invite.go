@@ -33,9 +33,12 @@ const (
 // stamp is "2026-10-20T22:00:00.000Z" as "20261020T220000Z".
 func stamp(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
 
-// icsText is RFC 5545 text: backslash, semicolon, comma and newline are escaped.
-// One pass, so an escape is never escaped again. A lone carriage return stays.
-var icsText = strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, "\r\n", `\n`, "\n", `\n`)
+// icsText is RFC 5545 text: backslash, semicolon, comma and every kind of line
+// break (CRLF, a lone CR, a lone LF) are escaped. One pass, so an escape is never
+// escaped again, and "\r\n" comes before "\r" so a CRLF is one break. A lone CR
+// must go too: the quoted-printable writer turns it into a real line break on the
+// wire, and what follows would then start a property of its own.
+var icsText = strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, "\r\n", `\n`, "\r", `\n`, "\n", `\n`)
 
 // InviteICS is calendar-invite.ts inviteIcs, byte for byte. One invite per
 // member per event: the UID is stable so a cancel replaces the same entry, and
