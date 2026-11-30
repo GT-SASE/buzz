@@ -358,3 +358,19 @@ func TestFindGroupsHitsByKindAndReportsNone(t *testing.T) {
 		t.Errorf("an unknown kind: %q", out)
 	}
 }
+
+// A table written on one line has no columns to read, and is no reason to stop.
+func TestParseDumpSurvivesATableOnOneLine(t *testing.T) {
+	t.Parallel()
+	objs := parseDump(strings.Join([]string{
+		"CREATE TABLE public.one_line (id text);",
+		"CREATE TABLE public.empty (",
+		");",
+		"CREATE TABLE public.two (",
+		"    id text NOT NULL",
+		");",
+	}, "\n"))
+	if len(objs.tables) != 3 || len(objs.tables[0].cols) != 0 || len(objs.tables[1].cols) != 0 || len(objs.tables[2].cols) != 1 {
+		t.Errorf("tables = %+v", objs.tables)
+	}
+}

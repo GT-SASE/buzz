@@ -97,7 +97,9 @@ func (o *dbObjects) add(stmt []string, line int, byName map[string]*dbTable) {
 	case reCreateTable.MatchString(flat):
 		schema, name := splitName(reCreateTable.FindStringSubmatch(flat)[1])
 		t := &dbTable{schema: schema, name: name, line: line}
-		for _, body := range stmt[1 : len(stmt)-1] {
+		// A dump writes one column a line between the first line and `);`. A table
+		// on one line has no columns that can be read.
+		for _, body := range stmt[1:max(1, len(stmt)-1)] {
 			body = strings.TrimSuffix(strings.TrimSpace(body), ",")
 			if rest, ok := strings.CutPrefix(body, "CONSTRAINT "); ok {
 				cname, def, _ := strings.Cut(rest, " ")
