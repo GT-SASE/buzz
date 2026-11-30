@@ -470,6 +470,32 @@ func TestReopeningVotingBeforeTheDrainLeavesNothingToSay(t *testing.T) {
 	}
 }
 
+func TestReopeningAndOpeningVotingAgainAnnouncesItOnce(t *testing.T) {
+	// Voting opened, put back to nominations, and opened again before any drain:
+	// the second opening makes the first announcement stale, so each member is
+	// told once, not twice.
+	r := newRig(t)
+	id := r.opened(t, 6)
+	r.officerAdvance(t, id, election.Nominating)
+	r.officerAdvance(t, id, election.Voting)
+
+	var finished, owed int
+	if err := r.pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE "sentAt" IS NOT NULL), count(*) FILTER (WHERE "sentAt" IS NULL) FROM buzz_election_announcement`).Scan(&finished, &owed); err != nil {
+		t.Fatal(err)
+	}
+	if finished != 1 || owed != 1 {
+		t.Fatalf("%d finished and %d owed, want the first opening finished unsent and the second owed", finished, owed)
+	}
+
+	r.drain(t)
+
+	for i := 1; i <= 6; i++ {
+		if id := fmt.Sprintf("m%02d", i); r.sent.Mailed(id) != 1 {
+			t.Errorf("%s was mailed %d times, want once", id, r.sent.Mailed(id))
+		}
+	}
+}
+
 func TestADeletedElectionTakesItsAnnouncementWithIt(t *testing.T) {
 	r := newRig(t)
 	id := r.opened(t, 3)
