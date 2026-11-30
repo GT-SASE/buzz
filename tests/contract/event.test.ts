@@ -440,6 +440,76 @@ describe("EventService writes through the facade", () => {
     });
   });
 
+  it("sends the code of a check-in and the event of an RSVP or a cancel, and no member", async () => {
+    reply = {};
+    await client.checkIn({ code: "ABCD2345BMMFG2N8" });
+    expect(bodies["/rpc/buzz.v1.EventService/CheckIn"]).toEqual({
+      code: "ABCD2345BMMFG2N8",
+    });
+    await client.rsvp({ eventId: "e1" });
+    expect(bodies["/rpc/buzz.v1.EventService/Rsvp"]).toEqual({
+      eventId: "e1",
+    });
+    await client.cancelRsvp({ eventId: "e1" });
+    expect(bodies["/rpc/buzz.v1.EventService/CancelRsvp"]).toEqual({
+      eventId: "e1",
+    });
+  });
+
+  it("reads a check-in with its points and totals as numbers, 0 where Go leaves them out", async () => {
+    reply = {
+      eventTitle: "GBM 4",
+      pointsEarned: 10,
+      totalPoints: 30,
+      totalEvents: 3,
+    };
+    expect(
+      await answer("checkIn", () => client.checkIn({ code: "ABCD" })),
+    ).toEqual({
+      eventTitle: "GBM 4",
+      pointsEarned: 10,
+      totalPoints: 30,
+      totalEvents: 3,
+    });
+    // An event worth nothing, and a first check-in worth nothing.
+    reply = { eventTitle: "Social", totalEvents: 1 };
+    expect(
+      await answer("checkIn", () => client.checkIn({ code: "ABCD" })),
+    ).toEqual({
+      eventTitle: "Social",
+      pointsEarned: 0,
+      totalPoints: 0,
+      totalEvents: 1,
+    });
+  });
+
+  it("reads an RSVP with a seat as no place in line, one in line with its place, and a cancel with its flags", async () => {
+    reply = { eventId: "e1", rsvped: true, invited: true };
+    expect(await answer("rsvp", () => client.rsvp({ eventId: "e1" }))).toEqual({
+      eventId: "e1",
+      rsvped: true,
+      waitlisted: false,
+      waitlistPosition: null,
+      invited: true,
+    });
+    reply = { eventId: "e1", waitlisted: true, waitlistPosition: 2 };
+    expect(await answer("rsvp", () => client.rsvp({ eventId: "e1" }))).toEqual({
+      eventId: "e1",
+      rsvped: false,
+      waitlisted: true,
+      waitlistPosition: 2,
+      invited: false,
+    });
+    reply = { eventId: "e1", uninvited: true };
+    expect(
+      await answer("cancelRsvp", () => client.cancelRsvp({ eventId: "e1" })),
+    ).toEqual({ eventId: "e1", rsvped: false, uninvited: true });
+    reply = { eventId: "e1" };
+    expect(
+      await answer("cancelRsvp", () => client.cancelRsvp({ eventId: "e1" })),
+    ).toEqual({ eventId: "e1", rsvped: false, uninvited: false });
+  });
+
   it("reads the member of a manual check-in, null for a name nobody has, and removeCheckIn's success", async () => {
     reply = { email: "bob@gatech.edu" };
     expect(

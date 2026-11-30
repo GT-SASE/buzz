@@ -23,14 +23,22 @@ import (
 // check-in writer takes them, the event row first and then the attendance row.
 // Taking them the other way deadlocks under load.
 func lockEvent(ctx context.Context, q *buzz.Queries, id string) (buzz.BuzzEvent, error) {
+	e, ok, err := lockedEvent(ctx, q, id)
+	if err == nil && !ok {
+		err = notFound()
+	}
+	return e, err
+}
+
+// lockedEvent is lockEvent for a caller that has its own answer for no event:
+// the row, locked FOR UPDATE, and false when there is none. The row holds the
+// stored check-in key, which no handler copies out of it.
+func lockedEvent(ctx context.Context, q *buzz.Queries, id string) (e buzz.BuzzEvent, ok bool, err error) {
 	rows, err := q.EventLockMany(ctx, []string{id})
-	if err != nil {
-		return buzz.BuzzEvent{}, err
+	if err != nil || len(rows) == 0 {
+		return e, false, err
 	}
-	if len(rows) == 0 {
-		return buzz.BuzzEvent{}, notFound()
-	}
-	return rows[0], nil
+	return rows[0], true, nil
 }
 
 // ManualCheckIn is for the member whose phone died. Same snapshot rule as the

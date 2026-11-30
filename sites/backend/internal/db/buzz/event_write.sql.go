@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const eventAddCodeCheckIn = `-- name: EventAddCodeCheckIn :exec
+INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned")
+VALUES ($1, $2, 'code', $3)
+`
+
+type EventAddCodeCheckInParams struct {
+	EventID      string
+	UserID       string
+	PointsEarned int32
+}
+
+// The points are the event's at this moment and are never recomputed. A unique
+// violation is a member who is already checked in.
+func (q *Queries) EventAddCodeCheckIn(ctx context.Context, arg EventAddCodeCheckInParams) error {
+	_, err := q.db.Exec(ctx, eventAddCodeCheckIn, arg.EventID, arg.UserID, arg.PointsEarned)
+	return err
+}
+
 const eventAddManualCheckIn = `-- name: EventAddManualCheckIn :exec
 INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "actedByUserId")
 VALUES ($1, $2, 'manual', $3, $4)
@@ -33,6 +51,22 @@ func (q *Queries) EventAddManualCheckIn(ctx context.Context, arg EventAddManualC
 		arg.ActedByUserID,
 	)
 	return err
+}
+
+const eventCheckInExists = `-- name: EventCheckInExists :one
+SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2)
+`
+
+type EventCheckInExistsParams struct {
+	EventId string
+	UserId  string
+}
+
+func (q *Queries) EventCheckInExists(ctx context.Context, arg EventCheckInExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, eventCheckInExists, arg.EventId, arg.UserId)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const eventDropCheckIn = `-- name: EventDropCheckIn :one
@@ -141,6 +175,11 @@ type EventInsertParams struct {
 // The officer's writes of packages/api/src/routers/event.ts, and the waitlist
 // promotion of waitlist.ts that an edit can cause. Every UPDATE sets
 // "updatedAt", as Drizzle's $onUpdate did.
+//
+// The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
+// the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
+// checkIn do, and only then the rows that hang off it, so a TypeScript writer and
+// a Go one queue on the same row in the same order.
 //
 // The check-in key (checkInCode) is a bearer credential. The queries that write
 // or return it are named in security_test.go: EventInsert and EventLockMany
@@ -266,7 +305,7 @@ func (q *Queries) EventRekey(ctx context.Context, arg EventRekeyParams) (EventRe
 	return i, err
 }
 
-const eventRsvpAdd = `-- name: EventRsvpAdd :exec
+const eventRsvpAdd = `-- name: EventRsvpAdd :execrows
 INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
 SELECT $1::text, u, $2::timestamptz FROM unnest($3::text[]) AS u
 ON CONFLICT DO NOTHING
@@ -278,12 +317,49 @@ type EventRsvpAddParams struct {
 	UserIds []string
 }
 
-// Seats for members moved off the waitlist, all joined at one moment. The caller
-// cuts it to the millisecond, as a JavaScript Date is, so the waitlist place of
-// a TypeScript row counts it the same.
-func (q *Queries) EventRsvpAdd(ctx context.Context, arg EventRsvpAddParams) error {
-	_, err := q.db.Exec(ctx, eventRsvpAdd, arg.EventID, arg.At, arg.UserIds)
-	return err
+// Seats for members, all joined at one moment: the ones moved off the waitlist,
+// and the member who RSVPs, who is the one the count says was added. The caller
+// cuts the moment to the millisecond, as a JavaScript Date is, so the waitlist
+// place of a TypeScript row counts it the same.
+func (q *Queries) EventRsvpAdd(ctx context.Context, arg EventRsvpAddParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eventRsvpAdd, arg.EventID, arg.At, arg.UserIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eventRsvpDrop = `-- name: EventRsvpDrop :execrows
+DELETE FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2
+`
+
+type EventRsvpDropParams struct {
+	EventID string
+	UserID  string
+}
+
+func (q *Queries) EventRsvpDrop(ctx context.Context, arg EventRsvpDropParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eventRsvpDrop, arg.EventID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eventRsvpExists = `-- name: EventRsvpExists :one
+SELECT EXISTS (SELECT 1 FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2)
+`
+
+type EventRsvpExistsParams struct {
+	EventId string
+	UserId  string
+}
+
+func (q *Queries) EventRsvpExists(ctx context.Context, arg EventRsvpExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, eventRsvpExists, arg.EventId, arg.UserId)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const eventRsvpRecipients = `-- name: EventRsvpRecipients :many
@@ -548,6 +624,55 @@ func (q *Queries) EventWaitlistHead(ctx context.Context, arg EventWaitlistHeadPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const eventWaitlistJoin = `-- name: EventWaitlistJoin :exec
+INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt")
+VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING
+`
+
+type EventWaitlistJoinParams struct {
+	EventID string
+	UserID  string
+	At      time.Time
+}
+
+// The place in line, at the millisecond a JavaScript Date holds, so the place the
+// TypeScript counts for this row is the one Go counts.
+func (q *Queries) EventWaitlistJoin(ctx context.Context, arg EventWaitlistJoinParams) error {
+	_, err := q.db.Exec(ctx, eventWaitlistJoin, arg.EventID, arg.UserID, arg.At)
+	return err
+}
+
+const eventWaitlistJoinedAt = `-- name: EventWaitlistJoinedAt :one
+SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2
+`
+
+type EventWaitlistJoinedAtParams struct {
+	EventId string
+	UserId  string
+}
+
+func (q *Queries) EventWaitlistJoinedAt(ctx context.Context, arg EventWaitlistJoinedAtParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, eventWaitlistJoinedAt, arg.EventId, arg.UserId)
+	var createdAt time.Time
+	err := row.Scan(&createdAt)
+	return createdAt, err
+}
+
+const eventWaitlistLeave = `-- name: EventWaitlistLeave :exec
+DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2
+`
+
+type EventWaitlistLeaveParams struct {
+	EventId string
+	UserId  string
+}
+
+func (q *Queries) EventWaitlistLeave(ctx context.Context, arg EventWaitlistLeaveParams) error {
+	_, err := q.db.Exec(ctx, eventWaitlistLeave, arg.EventId, arg.UserId)
+	return err
 }
 
 const newSeriesID = `-- name: NewSeriesID :one
