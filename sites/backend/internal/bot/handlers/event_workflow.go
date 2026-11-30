@@ -179,8 +179,11 @@ func assignStep(ctx context.Context, fc *FinishContext, event bot.DiscordBotEven
 	ref := bot.StepRef{GuildID: fc.Actor.GuildID, EventID: event.ID, Kind: kind}
 	result, err := fc.DB.AssignEventStep(ctx, ref, who.value, fc.Actor.UserID)
 	if category, isCategory := categoryOf(err); isCategory && category == bot.StepAssigneeLimit {
-		text, err := capText(kind)
-		return reply(text), err
+		text, textErr := capText(kind)
+		if textErr != nil {
+			return discord.MessageInput{}, textErr
+		}
+		return reply(text), nil
 	}
 	if err != nil {
 		return stepRefusal(err)
