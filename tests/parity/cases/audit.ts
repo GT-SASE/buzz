@@ -43,7 +43,7 @@ async function seedAudit(sql: SQL) {
   await sql.unsafe(`
     insert into public.buzz_user (id, name, email, role) values
       ('ada', 'Ada Lovelace', 'ada@parity.test', 'MEMBER'),
-      ('nameless', null, 'nameless@parity.test', 'MEMBER');
+      ('noname', null, 'noname@parity.test', 'MEMBER');
     insert into public.buzz_audit_log (id, "actorId", action, "targetType", "targetId", "targetLabel", before, after, at) values
       ${[
         audit(
@@ -62,8 +62,8 @@ async function seedAudit(sql: SQL) {
           BOSS,
           "member.set_role",
           "member",
-          "nameless",
-          "nameless@parity.test",
+          "noname",
+          "noname@parity.test",
           9 * DAY,
           '{"role":"ADMIN"}',
           '{"role":"MEMBER"}',
@@ -131,7 +131,7 @@ async function seedLedger(sql: SQL) {
   await sql.unsafe(`
     insert into public.buzz_user (id, name, email, role) values
       ('ada', 'Ada Lovelace', 'ada@parity.test', 'MEMBER'),
-      ('nameless', null, 'nameless@parity.test', 'MEMBER'),
+      ('noname', null, 'noname@parity.test', 'MEMBER'),
       ('pct', '100% sure', 'pct@parity.test', 'MEMBER'),
       ('under', 'a_b', 'weird@parity.test', 'MEMBER');
     insert into public.buzz_event (id, title, "startsAt", "checkInCode", "createdById")
@@ -158,7 +158,7 @@ async function seedLedger(sql: SQL) {
           "an-event",
           OFFICER,
         ),
-        ledger("l4", "nameless", 25, "opening_balance", 17 * DAY),
+        ledger("l4", "noname", 25, "opening_balance", 17 * DAY),
         ledger(
           "l5",
           "parity-member",
@@ -231,7 +231,7 @@ export const AUDIT_CASES: Case[] = [
   ledgerCase("every row, newest first", {}),
   ledgerCase("a member by name", { search: "ada" }),
   ledgerCase("a member by email, in another case", { search: "WEIRD@" }),
-  ledgerCase("a member with no name, by email", { search: "nameless" }),
+  ledgerCase("a member with no name, by email", { search: "noname" }),
   ledgerCase("% is a percent sign", { search: "%" }),
   ledgerCase("_ is an underscore", { search: "_" }),
   ledgerCase("a search is trimmed", { search: "  ada  " }),
