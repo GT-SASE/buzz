@@ -4,9 +4,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,12 +34,21 @@ func refuseEverything(t *testing.T) env {
 // in-memory pair.
 func connect(t *testing.T, e env) (*mcp.ClientSession, repo) {
 	t.Helper()
+	return connectWith(t, e, nil)
+}
+
+// connectWith is connect for a server the test may add to first.
+func connectWith(t *testing.T, e env, add func(*mcp.Server)) (*mcp.ClientSession, repo) {
+	t.Helper()
 	root, err := findRoot(".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := repo{root}
 	server := newServer(r, e, "0.0.0")
+	if add != nil {
+		add(server)
+	}
 	st, ct := mcp.NewInMemoryTransports()
 	ss, err := server.Connect(t.Context(), st, nil)
 	if err != nil {
@@ -197,5 +209,54 @@ func TestCapCutsAtALineBreak(t *testing.T) {
 	}
 	if capText("short") != "short" {
 		t.Error("a short answer was cut")
+	}
+}
+
+// A page number is a page number before it is a count of hits: the largest does not overflow.
+func TestFindAnswersAHugePage(t *testing.T) {
+	cs, _ := connect(t, refuseEverything(t))
+	for _, page := range []int64{math.MaxInt64, math.MaxInt64/50 + 1, 1 << 40, 1000} {
+		out, isErr := call(t, cs, "buzz_find", map[string]any{"in": "route", "page": page})
+		if isErr || !strings.HasPrefix(out, "no page "+strconv.FormatInt(page, 10)+"; ") {
+			t.Errorf("page %d: %q, error %v", page, out, isErr)
+		}
+	}
+	// Below the first page is the first page.
+	for _, page := range []int{0, -1, math.MinInt32} {
+		first, _ := call(t, cs, "buzz_find", map[string]any{"in": "route", "page": page})
+		again, _ := call(t, cs, "buzz_find", map[string]any{"in": "route"})
+		if first != again {
+			t.Errorf("page %d is not the first page", page)
+		}
+	}
+	// A number that is not an int is a refused call, not a crash.
+	out, isErr := call(t, cs, "buzz_find", map[string]any{"page": 1e30})
+	if !isErr || !strings.HasPrefix(out, "Error: bad arguments") {
+		t.Errorf("1e30: %q, error %v", out, isErr)
+	}
+}
+
+// One bad call must not end the session: a panic in a handler is an error the
+// agent reads, and the next call works.
+func TestAPanicIsAToolErrorAndTheSessionGoesOn(t *testing.T) {
+	cs, _ := connectWith(t, refuseEverything(t), func(s *mcp.Server) {
+		s.AddTool(&mcp.Tool{Name: "boom", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				panic("the handler broke " + string(rune(27)) + "[31m")
+			})
+		s.AddResource(&mcp.Resource{URI: "buzz://boom", Name: "boom"},
+			func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				panic("the resource broke")
+			})
+	})
+	out, isErr := call(t, cs, "boom", nil)
+	if !isErr || out != "Error: internal error: the handler broke " {
+		t.Errorf("boom: %q, error %v", out, isErr)
+	}
+	if _, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "buzz://boom"}); err == nil || !strings.Contains(err.Error(), "internal error") {
+		t.Errorf("a resource that panics: %v", err)
+	}
+	if out, isErr := call(t, cs, "buzz_find", map[string]any{"q": "audit.log", "in": "rpc"}); isErr || !strings.HasPrefix(out, "audit.log") {
+		t.Errorf("the session after a panic: %q, error %v", out, isErr)
 	}
 }

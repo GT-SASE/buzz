@@ -26,8 +26,14 @@ func TestGuardTestDatabase(t *testing.T) {
 		"neon.tech":        "postgresql://u@localhost/x?host=a.neon.tech",
 		"a non-local host": "postgresql://u@db.example.com:5432/x",
 		"not a URL":        "just some text",
-		"no host":          "postgresql:///x",
 		"two hosts":        "postgresql://u@localhost,db.example.com:5432/x",
+		"a fallback host":  "postgresql://u@localhost:5544,127.0.0.1:5545,db.example.com/x",
+		"another scheme":   "mysql://u@localhost:3306/x",
+		// A string the review found: a scheme of its own, and a host in a value that has a space.
+		"a key/value string behind a scheme": "x://localhost/?a=b host=db.example.com",
+		"a host in the fragment":             "postgresql://u@localhost/x#?host=db.example.com",
+		"a fragment":                         "postgresql://u@localhost/x#frag",
+		"a key/value string":                 "host=db.example.com dbname=x",
 	} {
 		if guard(url, "") == "" {
 			t.Errorf("%s: %s was accepted", name, url)
@@ -49,6 +55,63 @@ func TestGuardTestDatabase(t *testing.T) {
 		if why := guard("postgresql://u:p@"+host+":5544/scratch", prod); why != "" {
 			t.Errorf("%s refused: %s", host, why)
 		}
+	}
+	// The scheme may be either.
+	for _, url := range []string{"postgres://u@localhost:5544/x", "postgresql://u@localhost:5544/x"} {
+		if why := guard(url, prod); why != "" {
+			t.Errorf("%s refused: %s", url, why)
+		}
+	}
+	// A variable's name is read as Windows reads it.
+	if why := guardTestDatabase(map[string]string{"Test_Database_Url": "postgresql://u@db.example.com/x"}, "", "TEST_DATABASE_URL"); why == "" {
+		t.Error("a variable of another case was not read")
+	}
+}
+
+// The repo's .env names a database by its host, port and name: the same database
+// with another user, password or option is the same database.
+func TestSameDatabase(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		a, b string
+		want bool
+	}{
+		"equal":                    {prod, prod, true},
+		"another user and options": {"postgresql://other:pw@localhost:5432/prod?sslmode=disable", prod, true},
+		"the host in another case": {"postgresql://u@LOCALHOST:5432/prod", prod, true},
+		"another database":         {"postgresql://u@localhost:5432/scratch", prod, false},
+		"another port":             {"postgresql://u@localhost:5544/prod", prod, false},
+		"no .env URL":              {prod, "", false},
+		"a .env that is no URL":    {prod, "not a url at all", false},
+	} {
+		if got := sameDatabase(tc.a, tc.b); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	if why := guard("postgresql://other:pw@localhost:5432/prod?sslmode=disable", prod); why != "TEST_DATABASE_URL equals DATABASE_URL in the repo .env." {
+		t.Errorf("the same database by another URL: %q", why)
+	}
+}
+
+func TestRunChecksRefusesAnUnknownTask(t *testing.T) {
+	t.Parallel()
+	res := repo{t.TempDir()}.runChecks(t.Context(), []string{"lint", "deploy"}, false, refusedRunner(t))
+	if res.ok || !strings.HasPrefix(res.output, `Refused: task "deploy" is not one of lint, typecheck`) {
+		t.Errorf("res = %+v", res)
+	}
+}
+
+// A .env that cannot be read to its end cannot be compared with, so the run is refused.
+func TestRunChecksRefusesWhenTheEnvFileCannotBeRead(t *testing.T) {
+	root := t.TempDir()
+	// A directory where the file should be: it opens, and reading it fails.
+	if err := os.Mkdir(filepath.Join(root, ".env"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_DATABASE_URL", "postgresql://u@localhost:5544/x")
+	res := repo{root}.runChecks(t.Context(), []string{"test"}, false, refusedRunner(t))
+	if res.ok || !strings.HasPrefix(res.output, "Refused: the repo .env cannot be read") {
+		t.Errorf("res = %+v", res)
 	}
 }
 
@@ -133,6 +196,11 @@ func TestRunChecksKeepsProductionCredentialsFromTheChild(t *testing.T) {
 	}
 	t.Setenv("DATABASE_URL", "postgresql://prod.example.com/x")
 	t.Setenv("DISCORD_BOT_DATABASE_URL", "postgresql://bot.example.com/x")
+	t.Setenv("GH_TOKEN", "gh-secret")
+	t.Setenv("PGPASSWORD", "pg-secret")
+	t.Setenv("VERCEL_ORG_ID", "org")
+	t.Setenv("AWS_ACCESS_KEY_ID", "aws")
+	t.Setenv("CRON_SECRET", "cron-secret")
 	t.Setenv("TEST_DATABASE_URL", "postgresql://u:p@127.0.0.1:5544/scratch")
 	var gotEnv map[string]string
 	var gotDir string
@@ -149,7 +217,7 @@ func TestRunChecksKeepsProductionCredentialsFromTheChild(t *testing.T) {
 	if gotDir != root {
 		t.Errorf("ran in %q, want the root %q", gotDir, root)
 	}
-	for _, key := range []string{"DATABASE_URL", "DISCORD_BOT_DATABASE_URL", "SECRET_FROM_ENV_FILE"} {
+	for _, key := range []string{"DATABASE_URL", "DISCORD_BOT_DATABASE_URL", "SECRET_FROM_ENV_FILE", "GH_TOKEN", "PGPASSWORD", "VERCEL_ORG_ID", "AWS_ACCESS_KEY_ID", "CRON_SECRET"} {
 		if v, ok := gotEnv[key]; ok {
 			t.Errorf("the child has %s=%s", key, v)
 		}
@@ -289,16 +357,37 @@ func TestEnvFileValue(t *testing.T) {
 	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"DATABASE_URL": "postgres://u@h/db", "QUOTED": "a b", "BARE": "value"} {
-		if got, ok := envFileValue(file, key); !ok || got != want {
-			t.Errorf("%s = %q, %v, want %q", key, got, ok, want)
+	for key, want := range map[string]string{"DATABASE_URL": "postgres://u@h/db", "QUOTED": "a b", "BARE": "value", "MISSING": ""} {
+		if got, err := envFileValue(file, key); err != nil || got != want {
+			t.Errorf("%s = %q, %v, want %q", key, got, err, want)
 		}
 	}
-	if _, ok := envFileValue(file, "MISSING"); ok {
-		t.Error("a missing key was found")
+	if got, err := envFileValue(filepath.Join(t.TempDir(), "none"), "X"); err != nil || got != "" {
+		t.Errorf("a missing file: %q, %v", got, err)
 	}
-	if _, ok := envFileValue(filepath.Join(t.TempDir(), "none"), "X"); ok {
-		t.Error("a missing file had a key")
+}
+
+// A file saved with a byte order mark names its first key as every other.
+func TestEnvFileValueReadsPastAByteOrderMark(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(file, []byte("\xef\xbb\xbfDATABASE_URL=postgres://u@h/db\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := envFileValue(file, "DATABASE_URL"); err != nil || got != "postgres://u@h/db" {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// A file that fails while it is read is an error, not a file with no such key.
+func TestEnvFileValueReportsAReadError(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), ".env")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := envFileValue(dir, "DATABASE_URL"); err == nil {
+		t.Errorf("a directory read as a file: %q", got)
 	}
 }
 

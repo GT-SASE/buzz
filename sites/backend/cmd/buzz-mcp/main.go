@@ -22,11 +22,12 @@ func main() {
 }
 
 func run() error {
-	start := os.Getenv("BUZZ_ROOT")
-	if start == "" {
-		start = "."
+	containDescendants()
+	from := os.Getenv("BUZZ_ROOT")
+	if from == "" {
+		from = "."
 	}
-	root, err := findRoot(start)
+	root, err := findRoot(from)
 	if err != nil {
 		return err
 	}

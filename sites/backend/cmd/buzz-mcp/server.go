@@ -65,6 +65,7 @@ type env struct {
 // newServer is the buzz MCP server on r: three tools and the AGENTS.md resource.
 func newServer(r repo, e env, version string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "buzz", Version: version}, nil)
+	s.AddReceivingMiddleware(recovering)
 
 	s.AddResource(&mcp.Resource{URI: "buzz://AGENTS.md", Name: "agents-guide", MIMEType: "text/markdown"},
 		func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
@@ -132,6 +133,25 @@ func newServer(r repo, e env, version string) *mcp.Server {
 		return text(r.status(ctx, e.git, e.gh, e.live), false), nil
 	})
 	return s
+}
+
+// recovering turns a panic in any handler into an error the agent reads, which is
+// what the TypeScript server's `guarded` did: one bad call must not end the
+// session, because the server runs for as long as the agent does.
+func recovering(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
+		defer func() {
+			if v := recover(); v != nil {
+				msg := "internal error: " + clean(fmt.Sprint(v), 200)
+				if method == "tools/call" {
+					res, err = text("Error: "+msg, true), nil
+				} else {
+					res, err = nil, errors.New(msg)
+				}
+			}
+		}()
+		return next(ctx, method, req)
+	}
 }
 
 // arguments reads a call's arguments into dst. A call with none is fine.

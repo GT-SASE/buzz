@@ -82,11 +82,12 @@ func (r repo) find(q, kind string, page int) (string, error) {
 		return strings.Join(details, "\n\n"), nil
 	}
 
+	// Compared as a page number before it is multiplied: a huge one must not overflow.
 	page = max(page, 1)
-	start := (page - 1) * pageSize
-	if start >= len(all) {
+	if page > (len(all)-1)/pageSize+1 {
 		return fmt.Sprintf("no page %d; %d hits", page, len(all)), nil
 	}
+	start := (page - 1) * pageSize
 	shown := all[start:min(start+pageSize, len(all))]
 	var lines []string
 	last := ""

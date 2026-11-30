@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,6 +11,10 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 )
 
 // checkTasks are the tasks buzz_check takes, in the order its schema lists them.
@@ -73,11 +77,28 @@ func planChecks(tasks []string, force bool) [][]string {
 // database, so a local-looking URL could dial anywhere.
 var overrides = []string{"host", "hostaddr", "dbname", "database", "service"}
 
+// lookup is an environment variable by name. Windows does not tell Path from
+// PATH, so neither does this.
+func lookup(env map[string]string, key string) string {
+	if v, ok := env[key]; ok {
+		return v
+	}
+	for k, v := range env {
+		if strings.EqualFold(k, key) {
+			return v
+		}
+	}
+	return ""
+}
+
 // guardTestDatabase refuses to run the test suite against anything but a local
-// scratch database, and returns why. It is pure: the caller passes the repo
-// .env's DATABASE_URL (production) in, "" when there is none.
+// scratch database, and returns why. It reads the URL as pgx does, as
+// internal/testdb.Guard does for the Go tests: a postgres scheme, no query key
+// that overrides the host, and every host pgx would dial, the fallbacks too,
+// local. It is pure: the caller passes the repo .env's DATABASE_URL
+// (production) in, "" when there is none.
 func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (reason string) {
-	raw := strings.TrimSpace(env[key])
+	raw := strings.TrimSpace(lookup(env, key))
 	if raw == "" {
 		return key + " is not set in the MCP server's environment. Create a disposable Postgres (pgx) and start the server with " + key + " pointing at it."
 	}
@@ -85,23 +106,58 @@ func guardTestDatabase(env map[string]string, repoEnvDatabaseURL, key string) (r
 		return key + " points at neon.tech."
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Host == "" {
+	if err != nil {
 		return key + " is not a valid URL."
+	}
+	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
+		return key + " is not a postgres:// URL."
+	}
+	// A fragment is no part of the connection, and the libraries that read it
+	// as part of the query disagree with those that drop it.
+	if strings.Contains(raw, "#") {
+		return key + " has a # in it."
 	}
 	for _, param := range overrides {
 		if u.Query().Has(param) {
 			return key + " sets " + param + " in the query, which overrides the URL."
 		}
 	}
-	switch host := strings.ToLower(u.Hostname()); host {
-	case "localhost", "127.0.0.1", "::1":
-	default:
-		return key + ` host "` + host + `" is not localhost, 127.0.0.1 or ::1.`
+	cfg, err := pgconn.ParseConfig(raw)
+	if err != nil {
+		return key + " is not a valid connection string."
 	}
-	if prod := strings.TrimSpace(repoEnvDatabaseURL); prod != "" && raw == prod {
+	hosts := []string{cfg.Host}
+	for _, fb := range cfg.Fallbacks {
+		hosts = append(hosts, fb.Host)
+	}
+	for _, host := range hosts {
+		if !db.IsLocalHost(host) {
+			return key + ` host "` + host + `" is not localhost, 127.0.0.1 or ::1.`
+		}
+	}
+	if sameDatabase(raw, repoEnvDatabaseURL) {
 		return key + " equals DATABASE_URL in the repo .env."
 	}
 	return ""
+}
+
+// sameDatabase reports whether two URLs name the same database: the same host,
+// port and database name, whatever the user, the password or the options. Text
+// that is not a connection string is the same only when it is equal.
+func sameDatabase(a, b string) bool {
+	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
+	if b == "" {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	ca, errA := pgconn.ParseConfig(a)
+	cb, errB := pgconn.ParseConfig(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return strings.EqualFold(ca.Host, cb.Host) && ca.Port == cb.Port && ca.Database == cb.Database
 }
 
 // checkResult is what a run says: whether it passed, and the text to show.
@@ -123,8 +179,6 @@ var (
 	mentionLine = regexp.MustCompile(`(?i)\berror\b|\bFAIL\b`)
 	// The user and password of a URL: ://user:pass@host.
 	urlUser = regexp.MustCompile(`(://)[^\s/@]+@`)
-	// Terminal control sequences: colours and cursor moves, then OSC strings.
-	controlSeq = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
 )
 
 const (
@@ -139,10 +193,11 @@ const (
 // these, the last 10 lines. A passing test named "handles an error" is not a
 // failure, and turbo's summary never pushes a real error out. The user and
 // password in a URL are replaced with `***` before the cut, so a test that
-// prints a connection string leaks nothing.
+// prints a connection string leaks nothing, and a line carries no escape
+// sequence or control character.
 func failureLines(output string) string {
 	var lines, real, mention, plumbing []string
-	for l := range strings.SplitSeq(controlSeq.ReplaceAllString(output, ""), "\n") {
+	for l := range strings.SplitSeq(ansi.ReplaceAllString(output, ""), "\n") {
 		if l = strings.TrimSuffix(l, "\r"); l != "" {
 			lines = append(lines, l)
 		}
@@ -170,14 +225,11 @@ func failureLines(output string) string {
 		hits = lines[max(0, len(lines)-tailLines):]
 	}
 	hits = hits[:min(len(hits), maxFailureLines)]
+	out := make([]string, len(hits))
 	for i, l := range hits {
-		l = urlUser.ReplaceAllString(l, "$1***@")
-		if r := []rune(l); len(r) > maxLineRunes {
-			l = string(r[:maxLineRunes])
-		}
-		hits[i] = l
+		out[i] = clean(urlUser.ReplaceAllString(l, "$1***@"), maxLineRunes)
 	}
-	return strings.Join(hits, "\n")
+	return strings.Join(out, "\n")
 }
 
 func passText(tasks []string, secs float64) string {
@@ -188,18 +240,58 @@ func failText(tasks []string, output string) string {
 	return "FAIL " + strings.Join(tasks, ",") + "\n" + failureLines(output)
 }
 
-// runTimeout bounds one bun command.
-const runTimeout = 15 * time.Minute
+// The longest a bun command runs, and how long its pipes get to drain after it
+// is killed. A grandchild that outlives its parent keeps the pipes open, so the
+// wait would otherwise never end.
+const (
+	runTimeout = 15 * time.Minute
+	waitDelay  = 30 * time.Second
+	// maxOutput is how much of a command's output is kept: the last of it.
+	maxOutput = 1 << 20
+	// outputLines is how many of those lines a failure is read from.
+	outputLines = 300
+)
+
+// secretKeep are the variables a test needs whatever their names look like.
+var secretKeep = []string{"TEST_DATABASE_URL", "CONCURRENCY_DATABASE_URL", "BOT_APP_PASSWORD"}
+
+// scrubSecrets removes from env what a test run must not inherit: the
+// production database URLs, the credentials of GitHub, Vercel and AWS, Postgres'
+// password and where-to-connect variables, and anything named like a secret or a
+// token. Tests that need a credential set it themselves. No allowlist: that would
+// break a test that reads a variable nobody listed.
+func scrubSecrets(env map[string]string) {
+	for key := range env {
+		name := strings.ToUpper(key)
+		if slices.Contains(secretKeep, name) {
+			continue
+		}
+		switch {
+		case slices.Contains([]string{"DATABASE_URL", "DISCORD_BOT_DATABASE_URL", "GH_TOKEN", "GITHUB_TOKEN", "PGPASSWORD", "PGSERVICE", "PGHOSTADDR"}, name),
+			strings.HasPrefix(name, "VERCEL_"), strings.HasPrefix(name, "AWS_"),
+			strings.HasSuffix(name, "_SECRET"), strings.HasSuffix(name, "_TOKEN"):
+			delete(env, key)
+		}
+	}
+}
 
 // runChecks runs the tasks through turbo. The bot's database tasks, and test,
 // are refused unless TEST_DATABASE_URL (and CONCURRENCY_DATABASE_URL for the
 // concurrency suite) pass guardTestDatabase. The child never gets the
-// production DATABASE_URL or the bot's: a test reads its database from
-// TEST_DATABASE_URL, which tests/setup/env.ts copies over.
+// production DATABASE_URL or the bot's, or a credential (scrubSecrets): a test
+// reads its database from TEST_DATABASE_URL, which tests/setup/env.ts copies over.
 func (r repo) runChecks(ctx context.Context, tasks []string, force bool, run runner) checkResult {
+	for _, t := range tasks {
+		if _, ok := turboTasks[t]; !ok {
+			return checkResult{false, fmt.Sprintf("Refused: task %q is not one of %s", t, strings.Join(checkTasks, ", "))}
+		}
+	}
 	env := environ(os.Environ())
 	if slices.ContainsFunc(tasks, func(t string) bool { return slices.Contains(needsTestDatabase, t) }) {
-		prod, _ := envFileValue(r.path(".env"), "DATABASE_URL")
+		prod, err := envFileValue(r.path(".env"), "DATABASE_URL")
+		if err != nil {
+			return checkResult{false, "Refused: the repo .env cannot be read, so it cannot be compared with TEST_DATABASE_URL: " + clean(err.Error(), maxLineRunes)}
+		}
 		keys := []string{"TEST_DATABASE_URL"}
 		if slices.Contains(tasks, "bot:test:db:concurrency") {
 			// The concurrency suite connects through its own URL, so that one is checked too.
@@ -211,8 +303,7 @@ func (r repo) runChecks(ctx context.Context, tasks []string, force bool, run run
 			}
 		}
 	}
-	delete(env, "DATABASE_URL")
-	delete(env, "DISCORD_BOT_DATABASE_URL")
+	scrubSecrets(env)
 	env["SKIP_ENV_VALIDATION"] = "1"
 	env["MSYS_NO_PATHCONV"] = "1"
 
@@ -226,8 +317,7 @@ func (r repo) runChecks(ctx context.Context, tasks []string, force bool, run run
 	return checkResult{true, passText(tasks, secs)}
 }
 
-// environ is a process environment as a map. On Windows a key keeps the case it
-// was set with, and a duplicate is not expected.
+// environ is a process environment as a map.
 func environ(pairs []string) map[string]string {
 	env := make(map[string]string, len(pairs))
 	for _, p := range pairs {
@@ -242,19 +332,53 @@ func environ(pairs []string) map[string]string {
 type runner func(ctx context.Context, dir string, args []string, env map[string]string) (output string, ok bool)
 
 func runBun(ctx context.Context, dir string, args []string, env map[string]string) (output string, ok bool) {
-	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	return runCommand(ctx, dir, "bun", args, env, runTimeout, waitDelay)
+}
+
+// tail keeps the last max bytes written to it, so a command that prints without
+// end costs a bounded amount of memory.
+type tail struct {
+	max int
+	buf []byte
+}
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.buf = append(t.buf, p...)
+	if len(t.buf) > 2*t.max {
+		t.buf = append(t.buf[:0], t.buf[len(t.buf)-t.max:]...)
+	}
+	return len(p), nil
+}
+
+func (t *tail) String() string {
+	return string(t.buf[max(0, len(t.buf)-t.max):])
+}
+
+// runCommand runs name in its own process tree and returns the last of its
+// output, which is what a failure is read from. It ends the whole tree when the
+// timeout passes or the context ends, and returns within waitDelay after that
+// even when a process that outlived the command holds the output open.
+func runCommand(ctx context.Context, dir, name string, args []string, env map[string]string, timeout, delay time.Duration) (output string, ok bool) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "bun", args...) //nolint:gosec // the program is fixed; the arguments are from planChecks, which takes enum tasks
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the program is fixed by the caller; the arguments are from planChecks, which takes enum tasks
 	cmd.Dir = dir
+	cmd.WaitDelay = delay
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Start(); err != nil {
+	out := &tail{max: maxOutput}
+	cmd.Stdout, cmd.Stderr = out, out
+	kill, err := start(cmd)
+	if err != nil {
 		return "Failed to start: " + err.Error(), false
 	}
-	err := cmd.Wait()
+	defer kill()
+	err = cmd.Wait()
 	lines := strings.Split(strings.TrimRight(out.String(), " \t\r\n"), "\n")
-	return strings.Join(lines[max(0, len(lines)-300):], "\n"), err == nil
+	text := strings.Join(lines[max(0, len(lines)-outputLines):], "\n")
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		text += "\nerror: timed out after " + timeout.String()
+	}
+	return text, err == nil
 }

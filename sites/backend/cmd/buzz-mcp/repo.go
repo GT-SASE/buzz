@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -77,17 +78,29 @@ var trailingComment = regexp.MustCompile(`\s+#.*$`)
 
 // envFileValue reads one key out of a dotenv file without loading the file into
 // the environment, so the repo's production DATABASE_URL never reaches a child
-// process. It is read for one thing: to refuse a TEST_DATABASE_URL equal to it.
-func envFileValue(file, key string) (string, bool) {
+// process. It is read for one thing: to refuse a TEST_DATABASE_URL naming the
+// same database. A file that is not there, or has no such key, gives "" and no
+// error; one that cannot be read to its end is an error, because the comparison
+// could not be trusted.
+func envFileValue(file, key string) (string, error) {
 	f, err := os.Open(file) //nolint:gosec // the repo's .env, named by this package
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
 	if err != nil {
-		return "", false
+		return "", err
 	}
 	defer func() { _ = f.Close() }()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	first := true
+	found := ""
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+		text := sc.Text()
+		if first {
+			text, first = strings.TrimPrefix(text, string(rune(0xFEFF))), false
+		}
+		line := strings.TrimSpace(text)
 		if strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -97,9 +110,14 @@ func envFileValue(file, key string) (string, bool) {
 		}
 		value := strings.TrimSpace(m[2])
 		if n := len(value); n > 1 && (value[0] == '"' || value[0] == '\'') && value[n-1] == value[0] {
-			return value[1 : n-1], true
+			found = value[1 : n-1]
+		} else {
+			found = trailingComment.ReplaceAllString(value, "")
 		}
-		return trailingComment.ReplaceAllString(value, ""), true
+		break
 	}
-	return "", false
+	if err := sc.Err(); err != nil {
+		return "", err
+	}
+	return found, nil
 }
