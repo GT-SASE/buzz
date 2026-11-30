@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, count, eq, inArray, lte, ne } from "drizzle-orm";
 
 import { isUndefinedTable } from "./pg-errors";
 import {
@@ -69,6 +69,21 @@ export async function rsvpCount(tx: Transaction, eventId: string) {
     .select({ total: count() })
     .from(eventRsvps)
     .where(eq(eventRsvps.eventId, eventId));
+  return Number(row?.total ?? 0);
+}
+
+/** How many members besides this one are waiting for a seat. */
+export async function othersWaiting(
+  db: Reader,
+  eventId: string,
+  userId: string,
+) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(eventWaitlist)
+    .where(
+      and(eq(eventWaitlist.eventId, eventId), ne(eventWaitlist.userId, userId)),
+    );
   return Number(row?.total ?? 0);
 }
 

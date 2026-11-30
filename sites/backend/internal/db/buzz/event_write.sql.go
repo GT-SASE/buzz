@@ -675,6 +675,24 @@ func (q *Queries) EventWaitlistLeave(ctx context.Context, arg EventWaitlistLeave
 	return err
 }
 
+const eventWaitlistOthers = `-- name: EventWaitlistOthers :one
+SELECT count(*)::int FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" <> $2
+`
+
+type EventWaitlistOthersParams struct {
+	EventId string
+	UserId  string
+}
+
+// How many members besides this one are waiting for a seat: a newcomer does not
+// take a free seat ahead of them. Missing before the waitlist migration.
+func (q *Queries) EventWaitlistOthers(ctx context.Context, arg EventWaitlistOthersParams) (int32, error) {
+	row := q.db.QueryRow(ctx, eventWaitlistOthers, arg.EventId, arg.UserId)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const newSeriesID = `-- name: NewSeriesID :one
 SELECT gen_random_uuid()::text
 `

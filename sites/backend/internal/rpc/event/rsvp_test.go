@@ -769,3 +769,146 @@ func TestRsvpAndCancelActOnTheCallerAlone(t *testing.T) {
 		t.Errorf("a signed-out cancel got %v", err)
 	}
 }
+
+// ------------------------------------------- a free seat while members wait
+
+// A seat can be free while members wait: an event is cancelled, a member leaves
+// it, and it is restored; or it is moved to a later time after it started.
+// Nobody takes such a seat ahead of the line.
+func TestRsvpQueuesANewcomerBehindMembersWaitingForASeatThatIsFree(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(1)
+	f.event(spec{id: "gap", startsAt: clock.Add(day), seats: 3})
+	f.rsvp("gap", "ada", clock.Add(-3*hour))
+	f.wait("gap", "bob", clock.Add(-2*hour))
+	f.wait("gap", "cy", clock.Add(-hour))
+
+	res := mustRsvp(t, f.as(u[0]), "gap")
+	if res.Rsvped || !res.Waitlisted || res.GetWaitlistPosition() != 3 {
+		t.Errorf("a newcomer behind two waiting members: %v", res)
+	}
+	if got := f.going("gap"); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("gap"); !slices.Equal(got, []string{"bob", "cy", u[0]}) {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// With nobody else waiting a free seat is the newcomer's, as before.
+func TestRsvpSeatsAMemberWhenASeatIsFreeAndNobodyElseWaits(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "free", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("free", "ada", clock.Add(-hour))
+	if res := mustRsvp(t, f.as("bob"), "free"); !res.Rsvped || res.Waitlisted {
+		t.Errorf("answer = %v", res)
+	}
+}
+
+// A member who waits alone while a seat is free is seated, and their place in line
+// goes: left behind, a later promotion would pick them again and tell them a seat
+// opened.
+func TestRsvpClearsTheMembersOwnPlaceInLineWhenItSeatsThem(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "alone", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("alone", "ada", clock.Add(-2*hour))
+	f.wait("alone", "bob", clock.Add(-hour))
+
+	if res := mustRsvp(t, f.as("bob"), "alone"); !res.Rsvped || res.Waitlisted {
+		t.Fatalf("answer = %v", res)
+	}
+	if got := f.waiting("alone"); len(got) != 0 {
+		t.Errorf("waiting = %v, want nobody: bob has a seat", got)
+	}
+	f.mail.reset()
+	mustCancel(t, f.as("ada"), "alone")
+	for _, m := range f.mail.messages() {
+		if strings.Contains(m.Subject, "A seat opened") {
+			t.Errorf("a seated member was told a seat opened: %q to %s", m.Subject, m.To)
+		}
+	}
+	if got := f.going("alone"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v", got)
+	}
+}
+
+// A member who is first in line and asks again while others wait behind them keeps
+// their place: the answer is the place, not a seat taken out of turn.
+func TestRsvpAgainKeepsAPlaceInLine(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "line", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("line", "ada", clock.Add(-3*hour))
+	f.wait("line", "bob", clock.Add(-2*hour))
+	f.wait("line", "cy", clock.Add(-hour))
+	if res := mustRsvp(t, f.as("cy"), "line"); !res.Waitlisted || res.GetWaitlistPosition() != 2 {
+		t.Errorf("cy asking again with bob ahead: %v", res)
+	}
+}
+
+// ports: events-v2b "promotes the first waiter when a seat is freed", for the case
+// an archive makes: a seat given up while the event is cancelled cannot be given
+// away, and a restore gives it to the first in line.
+func TestRestoreMovesTheWaitlistOntoSeatsFreedWhileTheEventWasCancelled(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "back", title: "Dinner", startsAt: clock.Add(2 * day), seats: 1})
+	mustRsvp(t, f.as("ada"), "back")
+	mustRsvp(t, f.as("bob"), "back") // waitlisted
+	setArchived(t, f.as("officer"), "back", true, 0)
+	mustCancel(t, f.as("ada"), "back") // the seat is free, and nobody can have it
+	if got := f.waiting("back"); !slices.Equal(got, []string{"bob"}) {
+		t.Fatalf("waiting while cancelled = %v", got)
+	}
+	f.mail.reset()
+
+	setArchived(t, f.as("officer"), "back", false, 0)
+
+	if got := f.going("back"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going after the restore = %v", got)
+	}
+	if got := f.waiting("back"); len(got) != 0 {
+		t.Errorf("waiting after the restore = %v", got)
+	}
+	var told []string
+	for _, m := range f.mail.messages() {
+		told = append(told, m.To+" "+m.Subject)
+	}
+	if !slices.Contains(told, "bob@gatech.edu A seat opened: you're going to Dinner") {
+		t.Errorf("bob was not told he has a seat: %v", told)
+	}
+}
+
+// A restore of an event with no waitlist, or none free, moves nobody.
+func TestRestoreMovesNobodyWhenNoSeatIsFree(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1, archived: true})
+	f.rsvp("full", "ada", clock.Add(-2*hour))
+	f.wait("full", "bob", clock.Add(-hour))
+	setArchived(t, f.as("officer"), "full", false, 0)
+	if got := f.waiting("full"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("waiting = %v", got)
+	}
+}
+
+// ports: events-v2b "promotes from the waitlist when an officer raises the seats",
+// for an event that had started and is moved to a time that has not.
+func TestMovingAStartedEventToTheFuturePromotesTheWaitlist(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "late", title: "Social", startsAt: clock.Add(-hour), seats: 2})
+	f.rsvp("late", "ada", clock.Add(-day))
+	f.wait("late", "bob", clock.Add(-day))
+	f.mail.reset()
+
+	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "late", Title: "Social", StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(2))})
+
+	if res.Promoted != 1 {
+		t.Errorf("promoted %d, want 1", res.Promoted)
+	}
+	if got := f.going("late"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("late"); len(got) != 0 {
+		t.Errorf("waiting = %v", got)
+	}
+}

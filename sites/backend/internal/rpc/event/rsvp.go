@@ -24,14 +24,24 @@ import (
 // seats queue behind each other, whichever backend each came through, and a seat
 // is never given to two members or left empty with someone waiting.
 
-// joinWaitlist puts the member in line for a full event and says their place,
-// counted at the millisecond they were stored. It runs in a savepoint and answers
-// nil when the waitlist table does not exist yet (a preview ahead of its
-// migration), so the caller seats the member as before the feature.
-func (s *Service) joinWaitlist(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, userID string, now time.Time) (*int32, error) {
+// joinWaitlist puts the member in line and says their place, counted at the
+// millisecond they were stored, when the event is full or other members are
+// already waiting: a seat can be free while members wait (an event cancelled and
+// restored, or moved to a later time, after seats were freed), and a newcomer does
+// not take it ahead of them. Otherwise it answers nil and the caller seats the
+// member. It runs in a savepoint and answers nil too when the waitlist table does
+// not exist yet (a preview ahead of its migration), so the member is seated as
+// before the feature.
+func (s *Service) joinWaitlist(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, userID string, full bool, now time.Time) (*int32, error) {
 	var place *int32
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
 		q := s.q.WithTx(sp)
+		if !full {
+			others, err := q.EventWaitlistOthers(ctx, buzz.EventWaitlistOthersParams{EventId: e.ID, UserId: userID})
+			if err != nil || others == 0 {
+				return err
+			}
+		}
 		if err := q.EventWaitlistJoin(ctx, buzz.EventWaitlistJoinParams{EventID: e.ID, UserID: userID, At: now}); err != nil {
 			return err
 		}
@@ -98,16 +108,21 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 			if err != nil {
 				return err
 			}
-			if taken >= event.MaxCheckIns.Int32 {
-				// No waitlist table yet means no waitlist: the member is seated as before.
-				if position, err = s.joinWaitlist(ctx, tx, event, c.ID, now); err != nil || position != nil {
-					return err
-				}
+			if position, err = s.joinWaitlist(ctx, tx, event, c.ID, taken >= event.MaxCheckIns.Int32, now); err != nil || position != nil {
+				return err
 			}
 		}
 		n, err := q.EventRsvpAdd(ctx, buzz.EventRsvpAddParams{EventID: event.ID, UserIds: []string{c.ID}, At: pgtype.Timestamptz{Time: now, Valid: true}})
+		if err != nil {
+			return err
+		}
 		added = n > 0
-		return err
+		// Seated: the member's own place in line goes, or a later promotion would pick
+		// them again and tell them a seat opened.
+		if added && event.MaxCheckIns.Valid {
+			return s.leaveLine(ctx, tx, event.ID, c.ID)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -125,6 +140,18 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email)
 	}
 	return connect.NewResponse(res), nil
+}
+
+// leaveLine takes the member off the waitlist, in a savepoint that tolerates a
+// table that does not exist yet.
+func (s *Service) leaveLine(ctx context.Context, tx pgx.Tx, eventID, userID string) error {
+	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+		return s.q.WithTx(sp).EventWaitlistLeave(ctx, buzz.EventWaitlistLeaveParams{EventId: eventID, UserId: userID})
+	})
+	if db.IsUndefinedTable(err) {
+		return nil
+	}
+	return err
 }
 
 // leaveSeat takes the member off the waitlist and, when they gave up a seat,

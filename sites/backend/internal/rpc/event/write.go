@@ -306,12 +306,17 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				return err
 			}
 
-			// Seats added: whoever has been waiting longest gets them now.
+			// Seats added, or an event that had started moved to a time that has not:
+			// whoever has been waiting longest gets the free seats now. Nobody is moved
+			// onto a seat of an event that has started, so seats freed while it was over
+			// wait here until it is not.
 			e := edit{before: current, row: row}
 			if current.ID == id {
 				mine = len(results)
 			}
-			if current.MaxCheckIns.Valid && (!row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32) {
+			seatsGrew := !row.MaxCheckIns.Valid || row.MaxCheckIns.Int32 > current.MaxCheckIns.Int32
+			startMoved := current.StartsAt.UnixMilli() != row.StartsAt.UnixMilli()
+			if current.MaxCheckIns.Valid && (seatsGrew || startMoved) {
 				if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
 					return err
 				}
@@ -467,6 +472,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 
 	var shown buzz.BuzzEvent
 	var changes []buzz.BuzzEvent
+	var promoted [][]notify.Recipient // who a restore moved onto seats, for each of changes
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := lockOccurrences(ctx, q, id, scope)
@@ -494,7 +500,15 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 			if err != nil {
 				return err
 			}
-			changes = append(changes, row)
+			// A cancel while it was archived freed seats it could not give away, so a
+			// restore gives them to whoever has waited longest.
+			var moved []notify.Recipient
+			if !archive {
+				if moved, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
+					return err
+				}
+			}
+			changes, promoted = append(changes, row), append(promoted, moved)
 		}
 
 		if len(changes) > 0 {
@@ -529,6 +543,9 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 			continue
 		}
 		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID), len(notices) == 0))
+	}
+	for i, row := range changes {
+		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])
 	}
 	invites := notify.NoNotice
 	if len(notices) > 0 {

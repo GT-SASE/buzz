@@ -168,3 +168,8 @@ SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = 
 
 -- name: EventWaitlistLeave :exec
 DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2;
+
+-- name: EventWaitlistOthers :one
+-- How many members besides this one are waiting for a seat: a newcomer does not
+-- take a free seat ahead of them. Missing before the waitlist migration.
+SELECT count(*)::int FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" <> $2;

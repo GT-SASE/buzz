@@ -844,6 +844,123 @@ describe.skipIf(!process.env.DATABASE_URL)("events v2b", () => {
       },
       SLOW,
     );
+
+    /**
+     * A seat can be free while members wait: an event is cancelled, a member
+     * leaves it, and it is restored; or it starts, a member leaves, and it is
+     * moved to a later time. Nobody takes such a seat ahead of the line.
+     */
+    it(
+      "queues a newcomer behind members who wait for a seat that is free",
+      async () => {
+        const id = await seatedEvent(3, "gap");
+        const [a, b, c, d] = await Promise.all(
+          ["g1", "g2", "g3", "g4"].map((tag) => makeUser(tag)),
+        );
+        await callerFor(a!).event.rsvp({ eventId: id });
+        await db.insert(eventWaitlist).values([
+          {
+            eventId: id,
+            userId: b!.id,
+            createdAt: new Date(Date.now() - 2 * HOUR_MS),
+          },
+          {
+            eventId: id,
+            userId: c!.id,
+            createdAt: new Date(Date.now() - HOUR_MS),
+          },
+        ]);
+
+        expect(await callerFor(d!).event.rsvp({ eventId: id })).toMatchObject({
+          rsvped: false,
+          waitlisted: true,
+          waitlistPosition: 3,
+        });
+        expect(await going(id)).toEqual([a!.id]);
+        expect(await waiting(id)).toEqual([b!.id, c!.id, d!.id]);
+      },
+      SLOW,
+    );
+
+    it(
+      "seats a member who waits alone, and takes their place in line away",
+      async () => {
+        const id = await seatedEvent(2, "alone");
+        const [a, b] = await Promise.all(
+          ["h1", "h2"].map((tag) => makeUser(tag)),
+        );
+        await callerFor(a!).event.rsvp({ eventId: id });
+        await db.insert(eventWaitlist).values({ eventId: id, userId: b!.id });
+
+        expect(await callerFor(b!).event.rsvp({ eventId: id })).toMatchObject({
+          rsvped: true,
+          waitlisted: false,
+        });
+        expect(await going(id)).toEqual([a!.id, b!.id].sort());
+        expect(await waiting(id)).toEqual([]);
+      },
+      SLOW,
+    );
+
+    it(
+      "gives seats freed while the event was cancelled to the first in line when it is restored",
+      async () => {
+        const id = await seatedEvent(1, "back");
+        const [a, b] = await Promise.all(
+          ["i1", "i2"].map((tag) => makeUser(tag)),
+        );
+        await callerFor(a!).event.rsvp({ eventId: id });
+        await callerFor(b!).event.rsvp({ eventId: id });
+        await callerFor(admin).event.setArchived({ id, archived: true });
+        await callerFor(a!).event.cancelRsvp({ eventId: id });
+        expect(await waiting(id)).toEqual([b!.id]);
+
+        await callerFor(admin).event.setArchived({ id, archived: false });
+
+        expect(await going(id)).toEqual([b!.id]);
+        expect(await waiting(id)).toEqual([]);
+      },
+      SLOW,
+    );
+
+    it(
+      "gives free seats to the first in line when an event that had started is moved to a later time",
+      async () => {
+        const [late] = await db
+          .insert(events)
+          .values({
+            title: `late ${suffix}`,
+            startsAt: new Date(Date.now() - HOUR_MS),
+            checkInCode: crypto.randomUUID().slice(0, 8).toUpperCase(),
+            maxCheckIns: 2,
+            createdById: admin.id,
+          })
+          .returning();
+        eventIds.push(late!.id);
+        const [a, b] = await Promise.all(
+          ["j1", "j2"].map((tag) => makeUser(tag)),
+        );
+        await db
+          .insert(eventRsvps)
+          .values({ eventId: late!.id, userId: a!.id });
+        await db
+          .insert(eventWaitlist)
+          .values({ eventId: late!.id, userId: b!.id });
+
+        const moved = await callerFor(admin).event.update({
+          id: late!.id,
+          title: late!.title,
+          startsAt: new Date(Date.now() + 2 * DAY_MS),
+          pointsValue: late!.pointsValue,
+          maxCheckIns: 2,
+        });
+
+        expect(moved.promoted).toBe(1);
+        expect(await going(late!.id)).toEqual([a!.id, b!.id].sort());
+        expect(await waiting(late!.id)).toEqual([]);
+      },
+      SLOW,
+    );
   });
 
   // ------------------------------------------------- before the migration

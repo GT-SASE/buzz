@@ -166,10 +166,12 @@ func TestEveryMemberWriteTakesTheEventRowFirstAndThenItsRowsInTheTypeScriptsOrde
 			[]string{"select buzz_event", "lock buzz_event", "insert buzz_event_check_in", "insert buzz_points_ledger", "select buzz_event_check_in"},
 		},
 		{
-			// rsvp: lockEvent, the member's own row, the count, the insert.
+			// rsvp: lockEvent, the member's own row, the count, who else waits (a seat
+			// is free, so a newcomer must not pass them), the insert, and the
+			// member's own place in line going.
 			"rsvp, a seat left",
 			func() error { _, err := rsvp(as("ada"), "seats"); return err },
-			[]string{"lock buzz_event", "select buzz_event_rsvp", "select buzz_event_rsvp", "insert buzz_event_rsvp"},
+			[]string{"lock buzz_event", "select buzz_event_rsvp", "select buzz_event_rsvp", "select buzz_event_waitlist", "insert buzz_event_rsvp", "delete buzz_event_waitlist"},
 		},
 		{
 			"rsvp, no seats limit",
@@ -241,17 +243,26 @@ func tsRsvp(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) err
 			return err
 		}
 		if seats != nil {
-			var taken int32
+			var taken, others int32
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = $1`, eventID).Scan(&taken); err != nil {
 				return err
 			}
-			if taken >= *seats {
+			if taken < *seats {
+				if err := tx.QueryRow(ctx, `SELECT count(*) FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" <> $2`, eventID, userID).Scan(&others); err != nil {
+					return err
+				}
+			}
+			if taken >= *seats || others > 0 {
 				at := time.Now().Truncate(time.Millisecond)
 				_, err := tx.Exec(ctx, `INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, at)
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, time.Now().Truncate(time.Millisecond))
+		tag, err := tx.Exec(ctx, `INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, eventID, userID, time.Now().Truncate(time.Millisecond))
+		if err != nil || seats == nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2`, eventID, userID)
 		return err
 	})
 }

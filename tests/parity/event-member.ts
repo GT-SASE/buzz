@@ -56,7 +56,9 @@ insert into public.buzz_event (id, title, description, location, "startsAt", "po
   ('r-line', 'A line', null, null, ${MS} + interval '2 days', 10, 'RLIN2345', true, 1, 0, null, 'parity-officer'),
   ('r-free', 'Limit lifted', null, null, ${MS} + interval '2 days', 10, 'RFRE2345', true, null, 0, null, 'parity-officer'),
   ('r-begun', 'Begun', null, null, ${MS} - interval '1 hour', 10, 'RBEG2345', true, 1, 0, null, 'parity-officer'),
-  ('r-hidden', 'Cancelled', null, null, ${MS} + interval '2 days', 10, 'RHID2345', true, null, 0, ${MS}, 'parity-officer');
+  ('r-hidden', 'Cancelled', null, null, ${MS} + interval '2 days', 10, 'RHID2345', true, null, 0, ${MS}, 'parity-officer'),
+  ('r-gap', 'A free seat, a line', null, null, ${MS} + interval '2 days', 10, 'RGAP2345', true, 3, 0, null, 'parity-officer'),
+  ('r-self', 'Waiting alone', null, null, ${MS} + interval '2 days', 10, 'RSEL2345', true, 2, 0, null, 'parity-officer');
 insert into public.buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "checkedInAt") values
   ('m-full', 'parity-waiter', 'code', 6, ${MS} - interval '5 minutes'),
   ('m-twice', 'parity-member', 'code', 5, ${MS} - interval '1 hour');
@@ -71,8 +73,13 @@ insert into public.buzz_event_rsvp ("eventId", "userId", "createdAt") values
   ('r-line', 'parity-member', ${MS} - interval '4 hours'),
   ('r-free', 'parity-member', ${MS} - interval '4 hours'),
   ('r-begun', 'parity-member', ${MS} - interval '1 day'),
-  ('r-hidden', 'parity-member', ${MS} - interval '1 day');
+  ('r-hidden', 'parity-member', ${MS} - interval '1 day'),
+  ('r-gap', 'parity-waiter', ${MS} - interval '3 hours'),
+  ('r-self', 'parity-waiter', ${MS} - interval '3 hours');
 insert into public.buzz_event_waitlist ("eventId", "userId", "createdAt") values
+  ('r-gap', 'parity-nameless', ${MS} - interval '2 hours'),
+  ('r-gap', 'parity-waiter-2', ${MS} - interval '1 hour'),
+  ('r-self', 'parity-member', ${MS} - interval '1 hour'),
   ('r-full', 'parity-nameless', ${MS} - interval '90 minutes'),
   ('r-line', 'parity-nameless', ${MS} - interval '2 hours'),
   ('r-line', 'parity-waiter', ${MS} - interval '1 hour'),
@@ -160,6 +167,18 @@ export const CASES: Case[] = [
   seat("rsvp", "a full event: place two in line", "member", "r-full"),
   seat("rsvp", "a full event: place three in line", "officer", "r-line"),
   seat("rsvp", "asking again keeps the place in line", "nameless", "r-line"),
+  seat(
+    "rsvp",
+    "a free seat while two members wait: queued behind them",
+    "member",
+    "r-gap",
+  ),
+  seat(
+    "rsvp",
+    "a member who waits alone and a seat is free: seated, and their place in line goes",
+    "member",
+    "r-self",
+  ),
   seat("rsvp", "an event that has started", "member", "r-begun"),
   seat("rsvp", "an archived event", "officer", "r-hidden"),
   seat("rsvp", "an event that does not exist", "member", "r-nope"),
