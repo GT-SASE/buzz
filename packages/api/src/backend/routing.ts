@@ -14,6 +14,10 @@
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
 export const GO: readonly string[] = [];
+// `chapter.*` is not here on purpose: its answers carry the instant they were
+// asked at (the past and upcoming split, the 30-day window, `until`), and Go
+// answers after TypeScript, so a shadow call would differ by design. Its parity
+// cases fix both clocks instead. Leave out any query that reads the clock.
 export const SHADOW: readonly string[] = [
   "committee.byId",
   "committee.cycles",
@@ -49,6 +53,9 @@ export const SHADOW: readonly string[] = [
   "event.myStats",
   "event.rsvpState",
   "event.upcoming",
+  "audit.actors",
+  "audit.log",
+  "audit.ledger",
 ];
 
 /**
