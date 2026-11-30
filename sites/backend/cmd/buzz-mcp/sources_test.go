@@ -4,6 +4,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -121,6 +122,31 @@ func TestParseDump(t *testing.T) {
 	}
 	if d := objs.domains[0]; d.schema != "discord_bot" || d.name != "discord_id" || d.typ != "text" {
 		t.Errorf("domain = %+v", d)
+	}
+}
+
+// A table hit names its file from the repo root, as every other kind does, so
+// the path can be opened as given and the line is the table's CREATE.
+func TestATableNamesItsFileFromTheRepoRoot(t *testing.T) {
+	t.Parallel()
+	r := thisRepo(t)
+	tables, err := r.tables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _, _ := strings.Cut(detail(t, tables, "buzz_page"), "\n")
+	m := regexp.MustCompile(`^buzz_page {2}\((sites/backend/db/schema/buzz\.sql):(\d+)\)$`).FindStringSubmatch(first)
+	if m == nil {
+		t.Fatalf("first line = %q", first)
+	}
+	text, err := r.read(strings.Split(m[1], "/")...)
+	if err != nil {
+		t.Fatalf("the named file cannot be opened from the root: %v", err)
+	}
+	n, _ := strconv.Atoi(m[2])
+	lines := strings.Split(text, "\n")
+	if n < 1 || n > len(lines) || !strings.HasPrefix(lines[n-1], "CREATE TABLE public.buzz_page ") {
+		t.Errorf("line %d of %s is not the table's CREATE", n, m[1])
 	}
 }
 

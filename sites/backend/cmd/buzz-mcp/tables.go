@@ -296,7 +296,7 @@ func (r repo) tables() ([]entry, error) {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
 	for _, t := range parseDump(buzz).tables {
-		out = append(out, entry{t.name, t.name, t.buzzDetail(strings.TrimPrefix(buzzSchemaFile, "sites/backend/"))})
+		out = append(out, entry{t.name, t.name, t.buzzDetail(buzzSchemaFile)})
 	}
 	slices.SortFunc(out, func(a, b entry) int { return strings.Compare(a.name, b.name) })
 
