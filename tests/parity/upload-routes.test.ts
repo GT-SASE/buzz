@@ -689,6 +689,35 @@ describe.skipIf(!process.env.PARITY)(
     );
 
     it(
+      "count a résumé body that is not a form as an upload, and answer it with a refusal",
+      async () => {
+        mode = "go";
+        const member = await who("not-a-form");
+        const statuses: number[] = [];
+        for (let i = 0; i < 10; i++) {
+          signedIn = { user: member };
+          const url = "http://localhost:3000/api/portal/resume";
+          const req = Object.assign(
+            new Request(url, {
+              method: "POST",
+              body: "not a form",
+              headers: {
+                "content-type": "text/plain",
+                cookie: `${sessionCookieName()}=${tokens.get(member.id)!}`,
+              },
+            }),
+            { nextUrl: new URL(url) },
+          ) as never;
+          statuses.push((await routes.resume.POST(req)).status);
+        }
+        expect(statuses).toEqual([
+          400, 400, 400, 400, 400, 400, 400, 400, 429, 429,
+        ]);
+      },
+      SLOW,
+    );
+
+    it(
       "refuse a body whose length says it is over the limit before reading it",
       async () => {
         mode = "go";
