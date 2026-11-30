@@ -25,12 +25,18 @@ schedule = "0 17 * * *"
 [services.frontend]
 root = "sites/web/"
 framework = "nextjs"
-# Vercel runs this install with its default Bun (1.3.x) before it reads
-# bunVersion, and that Bun cannot read bun.lock (lockfileVersion 3). So the
-# install runs the Bun that wrote the lockfile, the packageManager one; a test
-# keeps the two the same.
-installCommand = "cd ../.. && bun x bun@1.4.5 install --frozen-lockfile"
+# Vercel runs a plain `bun install` of its own first, while it compiles this file,
+# with its default Bun (1.3.x) and before it has read bunVersion. That Bun cannot
+# read bun.lock (lockfileVersion 3), resolves from scratch and saves a different
+# lockfile over it. So this install first puts the committed bun.lock back, then
+# runs the Bun that wrote it, the packageManager one. A test keeps the two the
+# same.
+installCommand = "cd ../.. && git checkout -- bun.lock && bun x bun@1.4.5 install --frozen-lockfile"
 buildCommand = "cd ../.. && bun run vercel-build"
+# Dependabot's branches would each build a preview and use up the 100 deployments
+# a day. Exit 0 skips the build; exit 1 builds, as every other branch and
+# production do. Both services carry it, the same command.
+ignoreCommand = 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; *) exit 1;; esac'
 
 # The backend's private address, injected at runtime only.
 [[services.frontend.bindings]]
@@ -43,6 +49,7 @@ env = "PRIVATE_API_URL"
 [services.backend]
 root = "sites/backend/"
 framework = "go"
+ignoreCommand = 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; *) exit 1;; esac'
 
 # The first match wins, and a request routed into a service is never retried on
 # another. Only /api/backend reaches the backend: /rpc and /internal are for the

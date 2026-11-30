@@ -8,6 +8,7 @@ type Service = {
   framework: string;
   installCommand?: string;
   buildCommand?: string;
+  ignoreCommand?: string;
   bindings?: { type: string; service: string; format: string; env: string }[];
   functions?: Record<string, { maxDuration?: number }>;
 };
@@ -50,6 +51,33 @@ describe("vercel deploy", () => {
     expect(example).toContain(`AUTH_REDIRECT_PROXY_URL="${proxy}"`);
   });
 
+  // Vercel skips a build when this exits 0 and builds when it exits 1.
+  it.skipIf(!Bun.which("sh"))(
+    "skips the build of a Dependabot branch and never of main",
+    () => {
+      expect(backend.ignoreCommand).toBe(frontend.ignoreCommand);
+      const exitCodeFor = (ref: string | undefined) => {
+        const env: Record<string, string | undefined> = {
+          ...process.env,
+          VERCEL_GIT_COMMIT_REF: ref,
+        };
+        if (ref === undefined) delete env.VERCEL_GIT_COMMIT_REF;
+        return Bun.spawnSync(["sh", "-c", frontend.ignoreCommand!], { env })
+          .exitCode;
+      };
+
+      expect(exitCodeFor("dependabot/bun/zod-4.2.0")).toBe(0);
+      expect(exitCodeFor("dependabot/github_actions/actions/checkout-7")).toBe(
+        0,
+      );
+      for (const ref of ["main", "fix/x", "feat/dependabot/x", "dependabot"]) {
+        expect(exitCodeFor(ref)).toBe(1);
+      }
+      expect(exitCodeFor("")).toBe(1);
+      expect(exitCodeFor(undefined)).toBe(1);
+    },
+  );
+
   it("applies committed migrations before the Next build", () => {
     expect(frontend.buildCommand).toContain("bun run vercel-build");
     expect(frontend.installCommand).toContain("frozen-lockfile");
@@ -60,13 +88,15 @@ describe("vercel deploy", () => {
       scripts: Record<string, string>;
     };
 
-    // Vercel installs with its default Bun (1.3.x) before it reads bunVersion,
-    // and that Bun fails on bun.lock ("Unknown lockfile version"). The install
-    // runs the Bun that wrote the lockfile, which is packageManager's.
+    // Vercel first runs a plain `bun install` of its own, with its default Bun
+    // (1.3.x) before it reads bunVersion. That Bun fails on bun.lock ("Unknown
+    // lockfile version"), resolves from scratch and saves another lockfile over
+    // it. So the install puts the committed bun.lock back and runs the Bun that
+    // wrote it, which is packageManager's.
     const bun = pkg.packageManager.replace(/^bun@/, "");
     expect(bun).toMatch(/^1\.4\.\d+$/);
     expect(frontend.installCommand).toBe(
-      `cd ../.. && bun x bun@${bun} install --frozen-lockfile`,
+      `cd ../.. && git checkout -- bun.lock && bun x bun@${bun} install --frozen-lockfile`,
     );
     expect(pkg.scripts["vercel-build"]).toBe("bun scripts/vercel-build.mjs");
 
