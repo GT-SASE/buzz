@@ -7,6 +7,7 @@
     "lint": "go tool -modfile=tools/go.mod golangci-lint run",
     "test": "go test -short ./...",
     "test:db": "go test -count=1 ./...",
-    "dev": "go run ./cmd/server"
+    "dev": "go run ./cmd/server",
+    "mcp": "go run ./cmd/buzz-mcp"
   }
 }
