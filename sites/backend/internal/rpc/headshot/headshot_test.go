@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -281,9 +280,7 @@ func TestReserveUploadLimitsAMemberToSixAMinute(t *testing.T) {
 	pool := seeded(t)
 	srv := serve(t, pool)
 	winner := as(srv, "winner", "MEMBER")
-	if time.Now().Second() >= 57 { // keep the seven calls inside one window
-		time.Sleep(4 * time.Second)
-	}
+	rpctest.FreshMinute(t)
 
 	for i := range 6 {
 		if err := reserve(winner); err != nil {

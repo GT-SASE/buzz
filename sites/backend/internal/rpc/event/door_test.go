@@ -433,6 +433,7 @@ func TestRegenerateCodeDrawsAFreshKeyOfTheAlphabetEveryTime(t *testing.T) {
 
 func TestRegenerateCodeTakesTheOfficersTokensUnderTheTypeScriptsKey(t *testing.T) {
 	f := setup(t)
+	rpctest.FreshMinute(t)
 	f.event(spec{id: "e", startsAt: clock.Add(day)})
 	officer := f.as("officer")
 	call := func() error {

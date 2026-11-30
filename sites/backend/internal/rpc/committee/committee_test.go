@@ -411,7 +411,7 @@ func TestSubmit(t *testing.T) {
 	t.Run("limits an applicant to 10 a minute on the key the TypeScript uses", func(t *testing.T) {
 		tt = t
 		r := newRig(t)
-		awayFromMinuteEnd()
+		rpctest.FreshMinute(t)
 		r.cycle("fall-2026", closes)
 		for i := range 10 {
 			if _, err := submit(r, treasury()); err != nil {
@@ -679,7 +679,7 @@ func TestExportCycle(t *testing.T) {
 	t.Run("takes the default cycle and limits an officer to 5 a minute", func(t *testing.T) {
 		tt = t
 		r := newRig(t)
-		awayFromMinuteEnd()
+		rpctest.FreshMinute(t)
 		r.cycle("fall-2026", closes)
 		r.application("member-1", "submitted")
 		for i := range 5 {
@@ -986,15 +986,6 @@ func TestOpenCycleCommittees(t *testing.T) {
 			}
 		}
 	})
-}
-
-// awayFromMinuteEnd waits out the last seconds of a minute: the limiter counts
-// in fixed windows, and a window that ended mid-test would reset the count the
-// test is counting.
-func awayFromMinuteEnd() {
-	if sec := time.Now().Second(); sec >= 50 {
-		time.Sleep(time.Duration(61-sec) * time.Second)
-	}
 }
 
 // ports: pg-errors.ts isUndefinedTable, as committee.ts uses it: a deployment
