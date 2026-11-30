@@ -155,20 +155,11 @@ jobs:
         working-directory: .
       - run: go vet ./...
       - run: go build ./...
-      - run: go test -race ./...
-      - run: go tool -modfile=tools/go.mod golangci-lint run
-      - run: go tool -modfile=tools/go.mod govulncheck ./...
-      # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
-      # skips compiling libpg_query.
-      - name: sqlc output is fresh
-        run: |
-          go tool -modfile=tools/go.mod sqlc generate
-          git add --intent-to-add -- internal/db
-          git diff --exit-code -- internal/db
-        env:
-          CGO_ENABLED: "0"
       # Both Drizzle migrators on a fresh database as the owner (as in
-      # discord-bot-db.yml), then the dump from the service's own pg_dump 17.
+      # discord-bot-db.yml), then the dump from the service's own pg_dump 17. This
+      # runs before the tests on purpose: they make migration_owner and bot_app
+      # themselves when the server has none, and the migration must be the one to
+      # make bot_app, because only its creator may change its settings.
       - name: Schema dumps are fresh
         run: |
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -v owner_password="${OWNER_PASSWORD}" <<'SQL'
@@ -184,6 +175,18 @@ jobs:
         env:
           OWNER_PASSWORD: ci-owner
           PG_DUMP: docker exec -e PGPASSWORD ${{ job.services.postgres.id }} pg_dump
+      - run: go test -race ./...
+      - run: go tool -modfile=tools/go.mod golangci-lint run
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
+      # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
+      # skips compiling libpg_query.
+      - name: sqlc output is fresh
+        run: |
+          go tool -modfile=tools/go.mod sqlc generate
+          git add --intent-to-add -- internal/db
+          git diff --exit-code -- internal/db
+        env:
+          CGO_ENABLED: "0"
 
   # The parity harness (tests/parity): each procedure Go serves, answered by
   # TypeScript and by the real Go server on copies of one seeded database, with

@@ -270,6 +270,13 @@ func TestLogAndLedgerRefuseWhatZodRefused(t *testing.T) {
 		"ledger: search of 101": func() error {
 			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("a", 101))})
 		},
+		// zod counts code points, as protovalidate does: an emoji is one.
+		"log: actor of 256 emoji": func() error {
+			return log(c, &buzzv1.AuditServiceLogRequest{ActorId: str(strings.Repeat("😀", 256))})
+		},
+		"ledger: search of 101 emoji": func() error {
+			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("😀", 101))})
+		},
 		"log: from past year 9999": func() error {
 			return log(c, &buzzv1.AuditServiceLogRequest{From: &timestamppb.Timestamp{Seconds: 253402300800}})
 		},
@@ -301,6 +308,12 @@ func TestLogAndLedgerRefuseWhatZodRefused(t *testing.T) {
 		"ledger: a source": func() error { return ledger(c, &buzzv1.AuditServiceLedgerRequest{Source: str("kin_group_award")}) },
 		"ledger: search of 100": func() error {
 			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("a", 100))})
+		},
+		"log: actor of 255 emoji": func() error {
+			return log(c, &buzzv1.AuditServiceLogRequest{ActorId: str(strings.Repeat("😀", 255))})
+		},
+		"ledger: search of 100 emoji": func() error {
+			return ledger(c, &buzzv1.AuditServiceLedgerRequest{Search: str(strings.Repeat("😀", 100))})
 		},
 	} {
 		if err := call(); err != nil {
@@ -545,22 +558,5 @@ func TestObject(t *testing.T) {
 	}
 	if _, err := object([]byte(`[1]`)); err == nil {
 		t.Error("an array was read as an object")
-	}
-}
-
-func TestTrimJS(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string]string{
-		" a ":             "a",
-		"\t\r\n a \u00a0": "a",
-		"\uFEFFa\uFEFF":   "a",
-		"\u2028a\u3000":   "a",
-		"\u0085a":         "\u0085a", // JavaScript's trim keeps U+0085, which Go's TrimSpace drops
-		"a b":             "a b",
-		"":                "",
-	} {
-		if got := trimJS(in); got != want {
-			t.Errorf("trimJS(%q) = %q, want %q", in, got, want)
-		}
 	}
 }

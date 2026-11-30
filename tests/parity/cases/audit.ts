@@ -4,10 +4,9 @@ import type { Case } from "../harness";
 import { at, DAY, HOUR } from "./clock";
 
 /**
- * `audit.log` and `audit.ledger` from P8. `audit.actors` joins them once the
- * `legacy_result` option lands, because TypeScript returns its list bare. Every
- * procedure is a query: all of them are `readOnly`. The rows carry explicit
- * instants, so neither side reads the clock.
+ * `audit.log`, `audit.actors` and `audit.ledger` from P8. Every procedure is a
+ * query: all of them are `readOnly`. The rows carry explicit instants, so
+ * neither side reads the clock.
  */
 
 // The fixed callers are users "parity-<who>" (see harness.ts).
@@ -210,9 +209,23 @@ export const AUDIT_CASES: Case[] = [
   log("no match", { actorId: "nobody" }),
   ...refused("audit.log"),
   query("audit.log", "a limit over 100 is refused", { input: { limit: 101 } }),
+  // zod counts code points, so 255 emoji (510 UTF-16 units) fit and 256 do not.
+  query("audit.log", "an actor of 255 emoji is allowed", {
+    input: { actorId: "😀".repeat(255) },
+  }),
+  query("audit.log", "an actor of 256 emoji is refused", {
+    input: { actorId: "😀".repeat(256) },
+  }),
   query("audit.log", "an unknown action is refused", {
     input: { action: "member.teleport" },
   }),
+
+  query("audit.actors", "an empty log"),
+  query("audit.actors", "everyone who appears, by name, email or id", {
+    seed: seedAudit,
+  }),
+  query("audit.actors", "a member is refused", { as: "member" }),
+  query("audit.actors", "no session cookie is refused", { as: "anonymous" }),
 
   query("audit.ledger", "an empty ledger", { input: {} }),
   ledgerCase("every row, newest first", {}),
@@ -232,6 +245,12 @@ export const AUDIT_CASES: Case[] = [
   ledgerCase("a page", { limit: 2, offset: 1 }),
   ledgerCase("no match", { search: "nobody by this name" }),
   ...refused("audit.ledger"),
+  query("audit.ledger", "a search of 100 emoji is allowed", {
+    input: { search: "😀".repeat(100) },
+  }),
+  query("audit.ledger", "a search of 101 emoji is refused", {
+    input: { search: "😀".repeat(101) },
+  }),
   query("audit.ledger", "a search over 100 characters is refused", {
     input: { search: "x".repeat(101) },
   }),

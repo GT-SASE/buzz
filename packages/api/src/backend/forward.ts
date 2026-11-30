@@ -10,11 +10,18 @@ import { createBackendClient } from "@buzz/contract";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { AuthService } from "@buzz/contract/gen/buzz/v1/auth_pb";
 import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
+import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
+import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { parityDiffs, type db } from "@buzz/db";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Defer } from "../trpc";
 import { compare, outcomeOf, type Diff, type Outcome } from "./diff";
-import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
+import { fromLegacy, toLegacyResponse, toTRPCError } from "./legacy";
 
 /**
  * The Go service behind each tRPC router. A router's PR adds its line.
@@ -23,6 +30,13 @@ import { fromLegacy, toLegacy, toTRPCError } from "./legacy";
  */
 export const SERVICES: Record<string, DescService> = {
   auth: AuthService,
+  committee: CommitteeService,
+  notification: NotificationService,
+  page: PageService,
+  resume: ResumeService,
+  announcement: AnnouncementService,
+  headshot: HeadshotService,
+  mentorship: MentorshipService,
   audit: AuditService,
   chapter: ChapterService,
 };
@@ -93,7 +107,7 @@ export async function callGo(
       fromLegacy(method.input, input),
       { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
     );
-    return toLegacy(method.output, response);
+    return toLegacyResponse(method.output, response);
   } catch (cause) {
     throw toTRPCError(cause);
   }

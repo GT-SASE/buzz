@@ -7,17 +7,36 @@
  *   the same thing and any difference lands in `buzz_parity_diff`.
  *
  * Entries are a procedure path (`event.getById`), a router (`event.*`) or `*`.
- * Both lists are empty until a router's Go service lands and its parity cases
- * pass; nothing is served or shadowed before that.
+ * A router's queries join `SHADOW` when its Go service and parity cases land,
+ * and a mutation stays off until its flip; `GO` is empty until a flip.
  *
  * `BUZZ_FORCE_TS` is the rollback: the same kind of list, comma separated,
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
 export const GO: readonly string[] = [];
+// `chapter.*` is not here on purpose: its answers carry the instant they were
+// asked at (the past and upcoming split, the 30-day window, `until`), and Go
+// answers after TypeScript, so a shadow call would differ by design. Its parity
+// cases fix both clocks instead. Leave out any query that reads the clock.
 export const SHADOW: readonly string[] = [
+  "committee.byId",
+  "committee.cycles",
+  "committee.list",
+  "committee.mine",
+  "notification.mine",
+  "page.byId",
+  "page.list",
+  "page.versions",
+  "resume.mine",
+  "announcement.get",
+  "headshot.mine",
+  "headshot.seats",
+  "mentorship.mine",
+  "mentorship.groups",
+  "mentorship.myGroup",
+  "audit.actors",
   "audit.log",
   "audit.ledger",
-  "chapter.*",
 ];
 
 /**

@@ -13,11 +13,22 @@
  * It walks the message descriptors, so a new service needs nothing here. The
  * facade is short-lived: it goes when the web calls Connect directly.
  */
-import type { DescEnum, DescField, DescMessage } from "@bufbuild/protobuf";
+import {
+  getOption,
+  hasOption,
+  type DescEnum,
+  type DescField,
+  type DescMessage,
+} from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { TRPCError } from "@trpc/server";
 import { ZodRealError, type ZodError } from "zod";
+
+import {
+  legacy_lowercase,
+  legacy_result,
+} from "@buzz/contract/gen/buzz/v1/options_pb";
 
 const TIMESTAMP = "google.protobuf.Timestamp";
 
@@ -43,17 +54,29 @@ function kindOf(f: DescField) {
   return f.fieldKind;
 }
 
+/**
+ * Whether the enum is marked `legacy_lowercase`: its procedure values are
+ * lowercase (`"submitted"`) where the proto names are not. The facade
+ * lowercases its bare value names on the way out and uppercases them on the way
+ * in.
+ */
+function lowercase(e: DescEnum): boolean {
+  return hasOption(e, legacy_lowercase) && getOption(e, legacy_lowercase);
+}
+
 function enumToLegacy(e: DescEnum, number: number): string | null {
   const value = e.values.find((v) => v.number === number);
   if (!value) throw new Error(`${e.typeName} has no value ${number}`);
   if (number === 0 && value.name.endsWith("_UNSPECIFIED")) return null;
-  return value.name.startsWith(prefix(e))
+  const bare = value.name.startsWith(prefix(e))
     ? value.name.slice(prefix(e).length)
     : value.name;
+  return lowercase(e) ? bare.toLowerCase() : bare;
 }
 
 function enumFromLegacy(e: DescEnum, name: unknown): number {
-  const value = e.values.find((v) => v.name === `${prefix(e)}${String(name)}`);
+  const bare = lowercase(e) ? String(name).toUpperCase() : String(name);
+  const value = e.values.find((v) => v.name === `${prefix(e)}${bare}`);
   if (!value) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid input." });
   }
@@ -93,6 +116,36 @@ export function toLegacy(desc: DescMessage, msg: Fields): unknown {
   return out;
 }
 
+/**
+ * The field a message names with `legacy_result`, if it does. The option names
+ * a field of the message itself, so a name that is not one is a mistake in the
+ * .proto, and it throws rather than answer something else.
+ */
+export function legacyResultField(desc: DescMessage): DescField | undefined {
+  if (!hasOption(desc, legacy_result)) return undefined;
+  const name = getOption(desc, legacy_result);
+  const field = desc.fields.find((f) => f.name === name);
+  if (!field) {
+    throw new Error(
+      `${desc.typeName}: legacy_result names "${name}", which is not a field of it`,
+    );
+  }
+  return field;
+}
+
+/**
+ * A procedure's response. A message cannot be null or a list, so a procedure
+ * that returned `row | null` or an array has a response whose `legacy_result`
+ * option names the field that is the whole answer: a repeated field is the
+ * array, a message or optional field that is not set is `null`. Only the
+ * response itself is read this way, never a message nested in it.
+ */
+export function toLegacyResponse(desc: DescMessage, msg: Fields): unknown {
+  const answer = toLegacy(desc, msg) as Fields;
+  const field = legacyResultField(desc);
+  return field ? answer[field.localName] : answer;
+}
+
 function valueFromLegacy(f: DescField, v: unknown): unknown {
   switch (kindOf(f)) {
     case "enum":
@@ -104,10 +157,19 @@ function valueFromLegacy(f: DescField, v: unknown): unknown {
   }
 }
 
-/** A procedure's input as the request message's init object. */
+/**
+ * A procedure's input as the request message's init object. A message whose
+ * only field is a list is what an array is in a request (`CommitteeIdList`):
+ * a list that is sent and empty then differs from one left out, which only a
+ * message can say.
+ */
 export function fromLegacy(desc: DescMessage, value: unknown): unknown {
   if (desc.typeName === TIMESTAMP) return timestampFromDate(value as Date);
   if (JSON_VALUES.has(desc.typeName)) return value;
+  const [only, ...rest] = desc.fields;
+  if (Array.isArray(value) && only?.fieldKind === "list" && rest.length === 0) {
+    return { [only.localName]: value.map((x) => valueFromLegacy(only, x)) };
+  }
   const src = (value ?? {}) as Fields;
   const init: Fields = {};
   for (const f of desc.fields) {

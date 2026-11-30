@@ -783,9 +783,10 @@ const file_buzz_v1_audit_proto_rawDesc = "" +
 	"\r_target_labelB\x0e\n" +
 	"\f_target_nameB\x0f\n" +
 	"\r_target_email\"\x1b\n" +
-	"\x19AuditServiceActorsRequest\"I\n" +
+	"\x19AuditServiceActorsRequest\"U\n" +
 	"\x1aAuditServiceActorsResponse\x12+\n" +
-	"\x06actors\x18\x01 \x03(\v2\x13.buzz.v1.AuditActorR\x06actors\"c\n" +
+	"\x06actors\x18\x01 \x03(\v2\x13.buzz.v1.AuditActorR\x06actors:\n" +
+	"\x92\xb5\x18\x06actors\"c\n" +
 	"\n" +
 	"AuditActor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +

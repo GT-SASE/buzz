@@ -120,6 +120,9 @@ message AuditEntry {
 message AuditServiceActorsRequest {}
 
 message AuditServiceActorsResponse {
+  // The procedure returned an array, so the facade answers with this list.
+  option (buzz.v1.legacy_result) = "actors";
+
   // At most 200, by name, or email, or id when neither is known.
   repeated AuditActor actors = 1;
 }

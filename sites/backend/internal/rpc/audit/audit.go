@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,6 +21,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstime"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
@@ -199,21 +199,12 @@ LEFT JOIN buzz_user actor ON actor.id = l."actedByUserId"`
 // escapeLikePattern in packages/api/src/routers/member.ts.
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// trimJS is String.prototype.trim: it drops the white space and line
-// terminators of ECMAScript, which differ from Go's by U+FEFF (JavaScript only)
-// and U+0085 (Go only).
-func trimJS(s string) string {
-	return strings.TrimFunc(s, func(r rune) bool {
-		return r == '\uFEFF' || (r != '\u0085' && unicode.IsSpace(r))
-	})
-}
-
 // Ledger is the points ledger, newest first. net is the sum of every row the
 // filters match, not of the page.
 func (s *Service) Ledger(ctx context.Context, req *connect.Request[buzzv1.AuditServiceLedgerRequest]) (*connect.Response[buzzv1.AuditServiceLedgerResponse], error) {
 	m := req.Msg
 	var f filter
-	if search := trimJS(m.GetSearch()); search != "" {
+	if search := jstext.Trim(m.GetSearch()); search != "" {
 		f.add(`(u.name ILIKE ? OR u.email ILIKE ?)`, "%"+likeEscaper.Replace(search)+"%")
 	}
 	if m.Source != nil {
