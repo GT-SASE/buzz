@@ -1,13 +1,9 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-
 /**
- * Tests read TEST_DATABASE_URL only. DATABASE_URL is cleared so nothing can
- * fall back to the deployment's database; unset means the DB suites skip.
+ * Tests read TEST_DATABASE_URL only, from the shell that started them. The
+ * repo-root .env holds the deployment's secrets and is never loaded here, so
+ * no test can see them. DATABASE_URL is cleared so nothing can fall back to
+ * the deployment's database; unset means the DB suites skip.
  */
-const envFile = resolve(import.meta.dirname, "../../.env");
-if (existsSync(envFile)) process.loadEnvFile(envFile);
-
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 if (testDatabaseUrl) {
   process.env.DATABASE_URL = testDatabaseUrl;

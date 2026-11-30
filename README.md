@@ -173,11 +173,12 @@ is fine against a scratch database and not fine against the one serving members
 Point it at a throwaway Postgres, which is what `./scripts/start-database.sh` gives you:
 
 ```
-TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/buzz
+export TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/buzz
 ```
 
-Put it in `.env` at the repo root alongside the others. CI sets it to its own
-`postgres:16` service container.
+Export it in the shell that runs the tests. The suite never loads the repo-root
+`.env`, which holds the deployment's secrets, so a value written there is
+ignored. CI sets it to its own `postgres:16` service container.
 
 ### Google OAuth redirect URIs
 
