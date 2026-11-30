@@ -144,6 +144,8 @@ export default tseslint.config(
       "sites/backend/cmd/buzzctl/testdata/gen-golden.ts",
       // The same, for the fingerprints of /task delete's Confirm button.
       "sites/backend/internal/bot/handlers/testdata/gen-version-fingerprint.ts",
+      // And for the fingerprints of /event delete's Confirm button.
+      "sites/backend/internal/bot/handlers/testdata/gen-event-delete-version.ts",
     ],
   },
   ...exceptBot(webAndTooling),
