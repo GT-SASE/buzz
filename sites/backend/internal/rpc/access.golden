@@ -1,6 +1,12 @@
 buzz.v1.AnnouncementService/Get OFFICER
 buzz.v1.AnnouncementService/Set OFFICER
+buzz.v1.AuditService/Actors OFFICER
+buzz.v1.AuditService/Ledger OFFICER
+buzz.v1.AuditService/Log OFFICER
 buzz.v1.AuthService/Whoami MEMBER
+buzz.v1.ChapterService/Attendance OFFICER
+buzz.v1.ChapterService/Overview OFFICER
+buzz.v1.ChapterService/Turnout OFFICER
 buzz.v1.CommitteeService/ById OFFICER
 buzz.v1.CommitteeService/Cycles OFFICER
 buzz.v1.CommitteeService/ExportCycle OFFICER

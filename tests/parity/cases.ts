@@ -7,6 +7,8 @@ import { CASES as election } from "./election";
 import { CASES as electionOfficer } from "./election-officer";
 import { CASES as eventReads } from "./event-reads";
 import { CASES as eventWrites } from "./event-writes";
+import { AUDIT_CASES } from "./cases/audit";
+import { CHAPTER_CASES } from "./cases/chapter";
 import type { Case, TsCall, Who } from "./harness";
 import { CASES as mentorship } from "./mentorship";
 import { CASES as mentorshipOfficer } from "./mentorship-officer";
@@ -1182,4 +1184,6 @@ export const CASES: Case[] = [
   ...mentorshipOfficer,
   ...eventReads,
   ...eventWrites,
+  ...AUDIT_CASES,
+  ...CHAPTER_CASES,
 ];
