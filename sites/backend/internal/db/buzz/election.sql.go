@@ -556,6 +556,7 @@ SELECT u.id, u.email
 FROM buzz_election_roll r
 JOIN buzz_user u ON u.id = r."userId"
 WHERE r."electionId" = $1
+ORDER BY u.id COLLATE "C"
 `
 
 type ElectionRollRecipientsRow struct {
@@ -563,7 +564,8 @@ type ElectionRollRecipientsRow struct {
 	Email string
 }
 
-// Who an announcement goes to once the voter list is frozen.
+// Who an announcement goes to once the voter list is frozen, in bytewise id order:
+// the order an announcement's place is kept in, which a collation would change.
 func (q *Queries) ElectionRollRecipients(ctx context.Context, electionid string) ([]ElectionRollRecipientsRow, error) {
 	rows, err := q.db.Query(ctx, electionRollRecipients, electionid)
 	if err != nil {
@@ -666,6 +668,7 @@ FROM (
   HAVING count(*) >= $3::int
 ) q
 JOIN buzz_user u ON u.id = q."userId"
+ORDER BY u.id COLLATE "C"
 `
 
 type ElectionRuleRecipientsParams struct {
@@ -679,7 +682,8 @@ type ElectionRuleRecipientsRow struct {
 	Email string
 }
 
-// Who an announcement goes to before that: the members who meet the rule now.
+// Who an announcement goes to before that: the members who meet the rule now, in
+// bytewise id order.
 func (q *Queries) ElectionRuleRecipients(ctx context.Context, arg ElectionRuleRecipientsParams) ([]ElectionRuleRecipientsRow, error) {
 	rows, err := q.db.Query(ctx, electionRuleRecipients, arg.FromAt, arg.ToAt, arg.MinCheckIns)
 	if err != nil {

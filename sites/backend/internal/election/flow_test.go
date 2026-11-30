@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,13 +27,13 @@ import (
 type rig struct {
 	pool *pgxpool.Pool
 	flow *election.Flow
-	sent *electiontest.Announcer
+	sent *electiontest.Sender
 }
 
 func newRig(t *testing.T) rig {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	sent := electiontest.NewAnnouncer(pool)
+	sent := electiontest.NewSender(pool)
 	return rig{pool: pool, flow: election.New(pool, sent), sent: sent}
 }
 
@@ -196,7 +197,7 @@ func TestScheduledFlips(t *testing.T) {
 	notDue := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Not due", Candidates: []string{runner}, OpensAt: &future})
 	manual := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Manual", Candidates: []string{runner}})
 
-	first, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	first, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +214,12 @@ func TestScheduledFlips(t *testing.T) {
 		t.Errorf("roll = %v, want it to hold %s", roll, voter)
 	}
 
-	// The notice is the same as a manual flip, sent after the phase committed.
+	// The notice is the same as a manual flip, sent after the phase committed: the
+	// flip queued it, and the drain the cron runs next sends it.
+	if first.Queued != 1 || r.sent.Count() != 0 {
+		t.Fatalf("queued %d and sent %d, want the flip to queue one announcement and send none", first.Queued, r.sent.Count())
+	}
+	r.drain(t)
 	if len(r.sent.Calls) != 1 {
 		t.Fatalf("announcements = %d, want 1", len(r.sent.Calls))
 	}
@@ -234,14 +240,14 @@ func TestScheduledFlips(t *testing.T) {
 	}
 
 	// A second run does nothing until the closing time passes.
-	again, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	again, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil || len(again.Flipped) != 0 {
 		t.Errorf("second run flipped %v (%v), want nothing", again.Flipped, err)
 	}
 	if _, err := r.pool.Exec(t.Context(), `UPDATE buzz_election SET "closesAt" = now() - interval '1 second' WHERE id = $1`, due.ID); err != nil {
 		t.Fatal(err)
 	}
-	second, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	second, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil || !slices.Contains(second.Flipped, election.Flip{ID: due.ID, Phase: election.Closed}) {
 		t.Errorf("run after the closing time flipped %v (%v), want it closed", second.Flipped, err)
 	}
@@ -269,7 +275,7 @@ func TestNobodyApprovedIsLeftAlone(t *testing.T) {
 	past := time.Now().Add(-time.Minute)
 	e := electiontest.Elect(t, r.pool, electiontest.Spec{OpensAt: &past})
 
-	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +300,7 @@ func TestManualFlipOnAScheduledElection(t *testing.T) {
 		t.Errorf("phase = %q, want voting", got)
 	}
 	// The cron has nothing to do for it now.
-	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil || len(run.Flipped) != 0 {
 		t.Errorf("run flipped %v (%v), want nothing", run.Flipped, err)
 	}
@@ -323,7 +329,7 @@ func TestElectionThatCannotOpenTakesNoLock(t *testing.T) {
 	flow := election.New(pool, nil)
 
 	for range 3 {
-		run, err := flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+		run, err := flow.RunScheduledFlips(t.Context(), time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -344,27 +350,29 @@ func TestElectionThatCannotOpenTakesNoLock(t *testing.T) {
 	if _, err := r.pool.Exec(t.Context(), `INSERT INTO buzz_election_candidate ("positionId", "userId", statement, status) VALUES ($1, $2, 'Ready.', 'approved')`, e.Positions[0], runner); err != nil {
 		t.Fatal(err)
 	}
-	run, err := flow.RunScheduledFlips(t.Context(), time.Now(), nil)
+	run, err := flow.RunScheduledFlips(t.Context(), time.Now())
 	if err != nil || !slices.Contains(run.Flipped, election.Flip{ID: e.ID, Phase: election.Voting}) {
 		t.Errorf("run flipped %v (%v), want it opened", run.Flipped, err)
 	}
 }
 
-func TestLazyFlipAnnouncesAfterTheResponseAndOnce(t *testing.T) {
+func TestLazyFlipQueuesTheAnnouncementOnceAndADrainSendsIt(t *testing.T) {
 	// ports: elections-v2 "the lazy flip opens a due election on the first request, sends the notice only after the response, and once"
 	r := newRig(t)
 	runner, first, second := r.member(t, "runner", 1), r.member(t, "first", 1), r.member(t, "second", 1)
 	past := time.Now().Add(-time.Minute)
 	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Lazy", Candidates: []string{runner}, OpensAt: &past})
-	var later electiontest.Later
 
 	// Two requests arrive together; neither is the cron.
+	var queued atomic.Int64
 	var wg sync.WaitGroup
 	for range 2 {
 		wg.Go(func() {
-			if _, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), later.Defer); err != nil {
+			run, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
+			if err != nil {
 				t.Error(err)
 			}
+			queued.Add(int64(run.Queued))
 		})
 	}
 	wg.Wait()
@@ -376,14 +384,17 @@ func TestLazyFlipAnnouncesAfterTheResponseAndOnce(t *testing.T) {
 	if err := r.pool.QueryRow(t.Context(), `SELECT count(*) FROM buzz_audit_log WHERE "targetId" = $1 AND action = 'election.set_phase'`, e.ID).Scan(&audits); err != nil || audits != 1 {
 		t.Errorf("phase audit rows = %d (%v), want 1", audits, err)
 	}
-	// Nothing was sent inside either request; exactly one notice is queued.
-	if r.sent.Count() != 0 || later.Pending() != 1 {
-		t.Fatalf("announced %d, deferred %d; want 0 and 1", r.sent.Count(), later.Pending())
+	// Nothing was sent inside either request, and one of them, not both, owes the
+	// announcement: it is the one that is told to ask for a drain.
+	if r.sent.Count() != 0 || queued.Load() != 1 || r.owedRows(t) != 1 {
+		t.Fatalf("announced %d, queued by %d requests, %d rows owed; want 0, 1 and 1", r.sent.Count(), queued.Load(), r.owedRows(t))
 	}
 
-	later.Run()
+	if out := r.drain(t); out.Finished != 1 || out.Owed != 0 {
+		t.Fatalf("drain = %+v, want the one announcement finished", out)
+	}
 	if r.sent.Count() != 1 {
-		t.Fatalf("announcements after the response = %d, want 1", r.sent.Count())
+		t.Fatalf("announcements after the drain = %d, want 1", r.sent.Count())
 	}
 	call := r.sent.Calls[0]
 	if call.Stored != "voting" || len(call.Recipients) != 3 {
@@ -391,10 +402,9 @@ func TestLazyFlipAnnouncesAfterTheResponseAndOnce(t *testing.T) {
 	}
 
 	// A later request, or the cron, finds nothing left to do.
-	var again electiontest.Later
-	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now(), again.Defer)
-	if err != nil || len(run.Flipped) != 0 || again.Pending() != 0 {
-		t.Errorf("later run flipped %v and deferred %d (%v), want nothing", run.Flipped, again.Pending(), err)
+	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
+	if err != nil || len(run.Flipped) != 0 || run.Queued != 0 || r.drain(t).Finished != 0 {
+		t.Errorf("later run flipped %v and queued %d (%v), want nothing", run.Flipped, run.Queued, err)
 	}
 }
 
@@ -474,23 +484,6 @@ func TestBallotShuffleAtClose(t *testing.T) {
 	}
 }
 
-// failing is an announcer whose every send fails. It records, as it is called,
-// whether its context had ended and when it would, and the phase stored.
-type failing struct {
-	pool     *pgxpool.Pool
-	called   bool
-	ended    error
-	deadline time.Time
-	stored   string
-}
-
-func (f *failing) Phase(ctx context.Context, title string, _ election.Phase, _ func(context.Context) ([]election.Recipient, error)) election.Notice {
-	f.called, f.ended = true, ctx.Err()
-	f.deadline, _ = ctx.Deadline()
-	_ = f.pool.QueryRow(ctx, `SELECT phase FROM buzz_election WHERE title = $1`, title).Scan(&f.stored)
-	return election.Notice{Failed: 3, Channel: "failed"}
-}
-
 func TestAFailedNoticeNeverFailsTheCall(t *testing.T) {
 	// A flip has committed by the time anyone is told, so a send that fails is
 	// counted in the notice and nothing more: the call succeeds, the phase stays.
@@ -498,51 +491,44 @@ func TestAFailedNoticeNeverFailsTheCall(t *testing.T) {
 		r := newRig(t)
 		runner := r.member(t, "runner", 1)
 		e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{runner}})
-		announcer := &failing{pool: r.pool}
+		r.sent.Failed, r.sent.Channel = true, "failed"
 
-		res, err := election.New(r.pool, announcer).Advance(t.Context(), election.Options{ElectionID: e.ID, To: election.Voting, ActorID: "officer"})
+		res, err := r.flow.Advance(t.Context(), election.Options{ElectionID: e.ID, To: election.Voting, ActorID: "officer", Inline: 5 * time.Second})
 
 		if err != nil || !res.Changed || res.Phase != election.Voting {
 			t.Fatalf("Advance = %+v, %v; want the flip, with no error", res, err)
 		}
-		if res.Notice.Failed != 3 || res.Notice.Channel != "failed" {
-			t.Errorf("notice = %+v, want the failure counted", res.Notice)
+		if res.Notice.Failed != 1 || res.Notice.Channel != "failed" || res.Pending {
+			t.Errorf("notice = %+v (pending %v), want the one failure counted and nothing left owed", res.Notice, res.Pending)
 		}
-		if announcer.stored != "voting" || r.phase(t, e.ID) != "voting" {
-			t.Errorf("the announcement saw %q and the phase is %q, want voting, committed before the announcement", announcer.stored, r.phase(t, e.ID))
+		if r.sent.Calls[0].Stored != "voting" || r.phase(t, e.ID) != "voting" {
+			t.Errorf("the announcement saw %q and the phase is %q, want voting, committed before the announcement", r.sent.Calls[0].Stored, r.phase(t, e.ID))
 		}
 	})
 
-	t.Run("deferred past the end of the request", func(t *testing.T) {
+	t.Run("after the request has ended", func(t *testing.T) {
 		r := newRig(t)
-		runner := r.member(t, "runner", 1)
-		past := time.Now().Add(-time.Minute)
-		electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{runner}, OpensAt: &past})
-		announcer := &failing{pool: r.pool}
-		var later electiontest.Later
+		r.opened(t, 12)
+		r.sent.Failed = true
 		request, endRequest := context.WithCancel(t.Context())
+		// The response has gone out, and the request with it, after the first batch.
+		r.sent.Each = func(context.Context, []string) { endRequest() }
 
-		run, err := election.New(r.pool, announcer).RunScheduledFlips(request, time.Now(), later.Defer)
+		out, err := r.flow.Drain(request, time.Now().Add(time.Minute))
 
-		if err != nil || len(run.Flipped) != 1 {
-			t.Fatalf("RunScheduledFlips = %+v, %v; want the flip, with no error", run, err)
+		if err != nil || out.Finished != 1 {
+			t.Fatalf("Drain = %+v, %v; want the announcement finished, with no error", out, err)
 		}
-		if announcer.called || later.Pending() != 1 {
-			t.Fatalf("the announcement ran inside the request: called %v, pending %d", announcer.called, later.Pending())
+		if r.sent.Ended != nil {
+			t.Errorf("a batch began on a context that had ended with the request: %v", r.sent.Ended)
 		}
-		endRequest() // the response has gone out, and the request with it
-		later.Run()
-		if !announcer.called {
-			t.Fatal("the deferred announcement never ran")
+		for _, left := range r.sent.Deadlines {
+			if left <= 0 || left > 6*time.Second {
+				t.Errorf("a batch had %v to run, want a deadline within 6 s", left)
+			}
 		}
-		if announcer.ended != nil {
-			t.Errorf("the announcement's context had ended with the request: %v", announcer.ended)
-		}
-		if announcer.deadline.IsZero() || time.Until(announcer.deadline) > 10*time.Second {
-			t.Errorf("deadline %v, want one within 10 s", announcer.deadline)
-		}
-		if announcer.stored != "voting" {
-			t.Errorf("the announcement saw phase %q, want voting, committed before it", announcer.stored)
+		if got := r.row(t); got.Failed != 12 || got.Sent != 0 {
+			t.Errorf("row = %+v, want every email counted as failed", got)
 		}
 	})
 }

@@ -4,6 +4,7 @@ package election
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -86,10 +88,10 @@ func announcing(t *testing.T, mailOn, hookOn bool) (rig, *outbox) {
 	if hookOn {
 		n.Webhook = strings.Join([]string{"https://discord.com", "api", "webhooks", "1", "x"}, "/")
 	}
-	r := rig{pool: pool, sent: electiontest.NewAnnouncer(pool), later: &electiontest.Later{}}
-	r.flow = flow.New(pool, flow.NewAnnouncer(n, pool))
+	r := rig{pool: pool, sent: electiontest.NewSender(pool)}
+	r.flow = flow.New(pool, flow.NewSender(n, pool))
 	r.srv = rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow, nil), opts...)
+		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow), opts...)
 	})
 	return r, out
 }
@@ -225,25 +227,73 @@ func TestAnnouncementsPostToTheChannelWhenAWebhookIsConfigured(t *testing.T) {
 	}
 }
 
-func TestAFlipARequestStartsIsAnnouncedBeforeItAnswersWithoutADefer(t *testing.T) {
-	// There is no Defer yet, so the announcement of a flip a member's own request
-	// triggers goes out in that request, within the flow's deadline.
+func TestAFlipARequestStartsIsQueuedAndAnnouncedByTheDrainItAsksFor(t *testing.T) {
+	// The request that flips answers without sending anything: it queues the
+	// announcement with the flip and says so in a response header, and the facade
+	// then asks the Go service to drain, after the member has their answer.
 	r, out := announcing(t, true, false)
 	chapter(t, r)
 	member := r.client("voter")
 	past := time.Now().Add(-time.Minute)
 	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Lazy", Candidates: []string{"runner"}, OpensAt: &past})
 
-	if view := electionIn(t, currentOf(t, member), e.ID); view.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_VOTING {
+	res, err := member.Current(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceCurrentRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view := electionIn(t, res.Msg, e.ID); view.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_VOTING {
 		t.Fatalf("phase = %v, want the request to have opened voting", view.Phase)
+	}
+	if got := res.Header().Get(rpc.DrainHeader); got != "election" {
+		t.Errorf("%s = %q, want election: an announcement is owed", rpc.DrainHeader, got)
+	}
+	if len(out.mails) != 0 || r.owedRows(t) != 1 {
+		t.Fatalf("mailed %d with %d owed, want the request to send nothing and queue one announcement", len(out.mails), r.owedRows(t))
+	}
+
+	if d := r.drain(t); d.Finished != 1 || d.Owed != 0 {
+		t.Errorf("drain = %+v, want it to finish the one announcement", d)
 	}
 	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
 		t.Errorf("mailed %v, want the members on the frozen list", got)
 	}
-	// Once only: the next request finds nothing left to do.
-	currentOf(t, member)
-	if len(out.mails) != 2 {
-		t.Errorf("%d emails after a second request, want still 2", len(out.mails))
+	// Once only: the next request finds nothing left to do, and says so.
+	again, err := member.Current(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceCurrentRequest{}))
+	if err != nil || again.Header().Get(rpc.DrainHeader) != "" {
+		t.Errorf("a second request answered %q (%v), want no drain asked for", again.Header().Get(rpc.DrainHeader), err)
+	}
+	if d := r.drain(t); d.Finished != 0 || len(out.mails) != 2 {
+		t.Errorf("a second drain finished %d and %d emails are out, want 0 and still 2", d.Finished, len(out.mails))
+	}
+}
+
+func TestARefusedCallAfterAFlipStillSaysADrainIsOwed(t *testing.T) {
+	// The flip committed and queued its announcement, and the call then failed: a
+	// vote for a candidate who is not on the ballot. The error carries the header,
+	// so the facade asks for the drain all the same.
+	r, out := announcing(t, true, false)
+	chapter(t, r)
+	member := r.client("voter")
+	past := time.Now().Add(-time.Minute)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Lazy", Candidates: []string{"runner"}, OpensAt: &past})
+
+	_, err := member.Vote(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceVoteRequest{PositionId: e.Positions[0], CandidateId: "nobody"}))
+
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("Vote = %v, want the refusal of a candidate who is not on the ballot", err)
+	}
+	if got := ce.Meta().Get(rpc.DrainHeader); got != "election" {
+		t.Errorf("the error carries %s = %q, want election", rpc.DrainHeader, got)
+	}
+	if len(out.mails) != 0 || r.owedRows(t) != 1 {
+		t.Errorf("mailed %d with %d owed, want nothing sent and the announcement queued", len(out.mails), r.owedRows(t))
+	}
+	// A refusal with nothing owed says nothing.
+	r.drain(t)
+	_, err = member.Vote(t.Context(), connect.NewRequest(&buzzv1.ElectionServiceVoteRequest{PositionId: e.Positions[0], CandidateId: "nobody"}))
+	if errors.As(err, &ce); ce.Meta().Get(rpc.DrainHeader) != "" {
+		t.Errorf("a refusal with nothing owed carries %q", ce.Meta().Get(rpc.DrainHeader))
 	}
 }
 
@@ -265,7 +315,7 @@ func TestOnlyTheRequestThatWinsTheFlipAnnouncesIt(t *testing.T) {
 		case 1:
 			return try(boss.List, &buzzv1.ElectionServiceListRequest{})
 		}
-		_, err := r.flow.RunScheduledFlips(context.Background(), time.Now(), nil)
+		_, err := r.flow.RunScheduledFlips(context.Background(), time.Now())
 		return err
 	})
 	for i, err := range errs {
@@ -276,6 +326,18 @@ func TestOnlyTheRequestThatWinsTheFlipAnnouncesIt(t *testing.T) {
 
 	if got := r.phase(t, e.ID); got != "voting" {
 		t.Fatalf("phase = %q, want voting", got)
+	}
+	if n := r.owedRows(t); n != 1 {
+		t.Fatalf("announcements queued = %d, want 1: one request won the flip", n)
+	}
+	// The drains race as the facade's calls and the cron's would: one sends it.
+	for i, err := range concurrently(4, func(int) error {
+		_, err := r.flow.Drain(context.Background(), time.Now().Add(time.Minute))
+		return err
+	}) {
+		if err != nil {
+			t.Errorf("drain %d: %v", i, err)
+		}
 	}
 	if got := out.to(); !slices.Equal(got, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
 		t.Errorf("mailed %v, want each member on the list once", got)

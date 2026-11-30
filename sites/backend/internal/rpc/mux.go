@@ -68,8 +68,9 @@ type Mux struct {
 	log      io.Writer
 }
 
-// NewMux returns an empty Mux. The interceptors run in this order: failures
-// (outermost, so it sees every error), access, then protovalidate.
+// NewMux returns an empty Mux. The interceptors run in this order: owing
+// (outermost, so it marks the error the client sees), failures (so it sees every
+// error), access, then protovalidate.
 func NewMux(cfg Config) *Mux {
 	return &Mux{
 		mux:      http.NewServeMux(),
@@ -84,6 +85,7 @@ func NewMux(cfg Config) *Mux {
 			// cost gigabytes of CPU before any interceptor runs.
 			connect.WithCompression("gzip", nil, nil),
 			connect.WithInterceptors(
+				owing(),
 				failures(cfg.Log),
 				requireAccess(cfg.Authenticate),
 				validate.NewInterceptor(),

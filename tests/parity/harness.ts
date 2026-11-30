@@ -217,12 +217,21 @@ function connect(url: string): SQL {
   });
 }
 
+/**
+ * Tables only the Go backend reads or writes. TypeScript has no counterpart (it
+ * sends an announcement in place and never queues it), so a row Go leaves in one
+ * is not a difference between them. What the announcement did is compared in the
+ * output, as the notice counts.
+ */
+const GO_ONLY_TABLES = new Set(["buzz_election_announcement"]);
+
 async function snapshot(sql: SQL): Promise<Tables> {
   const names = await sql<{ table_name: string }[]>`
     select table_name from information_schema.tables
     where table_schema = 'public' and table_name like 'buzz\\_%' order by 1`;
   const tables: Tables = {};
   for (const { table_name } of names) {
+    if (GO_ONLY_TABLES.has(table_name)) continue;
     const rows = await sql.unsafe<{ row: unknown }[]>(
       `select to_jsonb(t) as row from public."${table_name}" t`,
     );

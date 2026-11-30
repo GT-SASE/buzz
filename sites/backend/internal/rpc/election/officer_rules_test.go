@@ -542,9 +542,9 @@ func TestListSaysWhyAnElectionIsStuckAndOpensADueOne(t *testing.T) {
 	if w := byID[waiting.ID]; w.Stuck != nil || w.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_NOMINATING {
 		t.Errorf("an election that is not due = %v, want it left alone and not stuck", w)
 	}
-	// The notice of the flip is deferred, and the list answered without it.
-	if r.sent.Count() != 0 || r.later.Pending() != 1 {
-		t.Errorf("announced %d, deferred %d; want 0 and 1", r.sent.Count(), r.later.Pending())
+	// The notice of the flip is queued with it, and the list answered without it.
+	if r.sent.Count() != 0 || r.owedRows(t) != 1 {
+		t.Errorf("announced %d, queued %d; want 0 and 1", r.sent.Count(), r.owedRows(t))
 	}
 
 	// Approving someone clears it, and the next read opens it.

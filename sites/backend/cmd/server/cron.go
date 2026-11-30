@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -36,21 +37,27 @@ func mountCron(mux *http.ServeMux, flows *flow.Flow, secret string) {
 		if flows == nil {
 			return nil, errors.New("DATABASE_URL is not set")
 		}
-		// No Defer: there is no response to wait for, so a notice goes in place.
-		run, err := flows.RunScheduledFlips(ctx, time.Now(), nil)
+		run, err := flows.RunScheduledFlips(ctx, time.Now())
 		if err != nil {
 			return nil, err
+		}
+		// The announcements the flips owe, and any a request left behind (the 09:00
+		// backstop of the facade's drain). The run waits for the sends, so they
+		// never depend on a goroutine outliving a response. A failure is logged and
+		// the next run, or a drain, resumes it: the flips stand.
+		if _, err := flows.Drain(ctx, time.Now().Add(drainWindow)); err != nil {
+			slog.ErrorContext(ctx, "election announcement drain failed", "err", err)
 		}
 		return electionsRun{Flipped: len(run.Flipped), Skipped: len(run.Skipped)}, nil
 	}))
 }
 
-// cronFlow is the flow the cron runs: on the live pool, and with the live
-// notifier, so what it opens and publishes is announced as an officer's click is.
-// It is nil with no database.
+// cronFlow is the flow the cron and the drain route run: on the live pool, and
+// with the live notifier, so what it opens and publishes is announced as an
+// officer's click is. It is nil with no database.
 func cronFlow(pool *pgxpool.Pool, n *notify.Notifier) *flow.Flow {
 	if pool == nil {
 		return nil
 	}
-	return newFlow(pool, flow.NewAnnouncer(n, pool))
+	return newFlow(pool, flow.NewSender(n, pool))
 }

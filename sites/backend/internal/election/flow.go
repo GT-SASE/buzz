@@ -5,8 +5,9 @@
 // The election row is locked FOR UPDATE, so a ballot (FOR SHARE) either lands
 // before the flip or sees the new phase. Opening voting freezes the voter list
 // in the same transaction, and closing it shuffles the ballots in it. The audit
-// row commits with the change. The announcement goes out after the commit, so a
-// failed send never undoes a flip.
+// row commits with the change, and so does the announcement the flip owes (an
+// outbox row, see outbox.go). It is sent after the commit, so a failed send never
+// undoes a flip and a flip never loses its announcement.
 package election
 
 import (
@@ -48,13 +49,6 @@ const NotReady = "Approve at least one candidate before opening voting."
 // cronActor is who the audit log names for a flip no officer clicked.
 const cronActor = "system:cron"
 
-// announceDeadline bounds an announcement. It is made after the flip has
-// committed, in the request that started it unless a Defer says otherwise, so a
-// slow mail server must not hold that request open, and it stays under the 15 s
-// the facade waits for Go (GO_TIMEOUT_MS in packages/api/src/backend/forward.ts):
-// a call that has committed must not time out on its email.
-const announceDeadline = 10 * time.Second
-
 // BadRequest is the refusal of a rule of the flow, the TRPCError BAD_REQUEST of
 // the TypeScript.
 func BadRequest(message string) error {
@@ -76,20 +70,6 @@ type Notice struct {
 	Channel               string
 }
 
-// Announcer tells members about a phase after the change that made it has
-// committed: an email to each of the recipients who has not switched election
-// emails off, and a post to the chapter's channel. It never fails, and it is
-// never called inside a transaction. recipients is the flow's own rule for who
-// may take part, so who is told and who may vote cannot drift apart.
-type Announcer interface {
-	Phase(ctx context.Context, title string, phase Phase, recipients func(context.Context) ([]Recipient, error)) Notice
-}
-
-// Defer runs task after the response has gone out, so the member whose request
-// happened to trigger a flip never waits on mail. A nil Defer runs the task in
-// place.
-type Defer func(task func())
-
 // DB is the pool: reads on it, and a transaction from Begin.
 type DB interface {
 	buzz.DBTX
@@ -98,14 +78,15 @@ type DB interface {
 
 // Flow changes the phases of elections.
 type Flow struct {
-	db       DB
-	q        *buzz.Queries
-	announce Announcer
+	db   DB
+	q    *buzz.Queries
+	send Sender
 }
 
-// New runs the flow on db. A nil announcer tells nobody.
-func New(db DB, announce Announcer) *Flow {
-	return &Flow{db: db, q: buzz.New(db), announce: announce}
+// New runs the flow on db. A nil sender tells nobody, and a flow that tells
+// nobody writes no announcement either: the shadow stack's is one.
+func New(db DB, send Sender) *Flow {
+	return &Flow{db: db, q: buzz.New(db), send: send}
 }
 
 // Options says which election moves where, and who asked.
@@ -118,8 +99,10 @@ type Options struct {
 	Scheduled bool
 	// Now is the clock the schedule and the voter list are read at. Zero is now.
 	Now time.Time
-	// Defer sends the announcement after the response. Nil sends it in place.
-	Defer Defer
+	// Inline is how long, after the commit, this call sends the announcement
+	// itself, so an officer reads the counts of a list that fits. Zero leaves it to
+	// a drain, which the Pending of the Result says is owed.
+	Inline time.Duration
 }
 
 // Result is what Advance did. Reason says why nothing changed.
@@ -127,7 +110,11 @@ type Result struct {
 	Changed bool
 	ID      string
 	Phase   Phase
-	Notice  Notice
+	// Notice is what the announcement had sent when this call returned: nothing,
+	// with no Inline time.
+	Notice Notice
+	// Pending is set when an announcement is still owed, to be drained.
+	Pending bool
 	Reason  string
 }
 
@@ -143,7 +130,7 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 	var moved struct {
 		election buzz.ElectionLockRow
 		changed  bool
-		announce bool
+		queued   string // the announcement this flip owes, if it owes one
 		reason   string
 	}
 	err := pgx.BeginFunc(ctx, f.db, func(tx pgx.Tx) error {
@@ -242,7 +229,12 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 			}
 		}
 		e.RollFrozenAt = frozenAt
-		moved.election, moved.changed, moved.announce = e, true, isForward
+		if isForward {
+			if moved.queued, err = f.Queue(ctx, q, e.ID, e.Title, o.To); err != nil {
+				return err
+			}
+		}
+		moved.election, moved.changed = e, true
 		return nil
 	})
 	if err != nil {
@@ -252,45 +244,14 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 		return Result{Reason: moved.reason}, nil
 	}
 
-	// After the commit: a failed send never undoes the phase change, and never
-	// fails the call.
 	res := Result{Changed: true, ID: moved.election.ID, Phase: o.To, Notice: Notice{Channel: "off"}}
-	if !moved.announce {
+	if moved.queued == "" {
 		return res, nil
 	}
-	if o.Defer != nil {
-		o.Defer(func() { f.Announce(ctx, moved.election, o.To, now) })
-	} else {
-		res.Notice = f.Announce(ctx, moved.election, o.To, now)
-	}
+	// After the commit: a failed send never undoes the phase change, and never
+	// fails the call.
+	res.Notice, res.Pending = f.DrainOne(ctx, moved.queued, o.Inline)
 	return res, nil
-}
-
-// Announce tells the members who may take part that the election is in phase,
-// after the change that put it there has committed. It never fails and never
-// runs in a transaction. The send outlives the request that started it, within
-// announceDeadline. With no Announcer it tells nobody.
-func (f *Flow) Announce(ctx context.Context, e buzz.ElectionLockRow, phase Phase, now time.Time) Notice {
-	if f.announce == nil {
-		return Notice{Channel: "off"}
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), announceDeadline)
-	defer cancel()
-	return f.announce.Phase(ctx, e.Title, phase, func(ctx context.Context) ([]Recipient, error) {
-		return f.recipients(ctx, e, now)
-	})
-}
-
-// recipients is who an announcement goes to: the frozen voter list once there
-// is one, else the members who meet the election's rule now.
-func (f *Flow) recipients(ctx context.Context, e buzz.ElectionLockRow, now time.Time) ([]Recipient, error) {
-	if e.RollFrozenAt.Valid {
-		rows, err := f.q.ElectionRollRecipients(ctx, e.ID)
-		return recipientsOf(rows), err
-	}
-	window := terms.SchoolYearWindow(now)
-	rows, err := f.q.ElectionRuleRecipients(ctx, buzz.ElectionRuleRecipientsParams{FromAt: window.From, ToAt: window.To, MinCheckIns: e.MinCheckIns})
-	return recipientsOf(rows), err
 }
 
 // recipientsOf is the id and email of each row of a recipients query.
@@ -342,14 +303,17 @@ type Skip struct{ ID, Reason string }
 type ScheduledRun struct {
 	Flipped []Flip
 	Skipped []Skip
+	// Queued is how many announcements the flips owe: a drain is due.
+	Queued int
 }
 
 // RunScheduledFlips is what the cron does, and what every request that reads
 // elections does first: each election whose open or close time has passed moves
 // one step, up to two (an outage can leave both times behind). An election that
 // cannot open, say with nobody approved, is skipped and tried again on the next
-// run.
-func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time, d Defer) (ScheduledRun, error) {
+// run. A flip owes its announcement, which a drain sends (Drain): a request that
+// flips tells its caller so through Queued.
+func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time) (ScheduledRun, error) {
 	var run ScheduledRun
 	due, err := f.q.ElectionsDue(ctx, pgtype.Timestamptz{Time: now, Valid: true})
 	if err != nil {
@@ -393,7 +357,7 @@ func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time, d Defer) (S
 			if to != Voting && to != Closed {
 				break
 			}
-			res, err := f.Advance(ctx, Options{ElectionID: row.ID, To: to, Scheduled: true, Now: now, Defer: d})
+			res, err := f.Advance(ctx, Options{ElectionID: row.ID, To: to, Scheduled: true, Now: now})
 			if connect.CodeOf(err) == connect.CodeInvalidArgument {
 				var ce *connect.Error
 				errors.As(err, &ce)
@@ -410,6 +374,9 @@ func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time, d Defer) (S
 				break
 			}
 			run.Flipped = append(run.Flipped, Flip{ID: row.ID, Phase: res.Phase})
+			if res.Pending {
+				run.Queued++
+			}
 		}
 	}
 	return run, nil

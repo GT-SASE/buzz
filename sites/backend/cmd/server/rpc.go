@@ -80,12 +80,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			return buzzv1connect.NewMentorshipServiceHandler(mentorship.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			// The flow announces a phase with the stack's notifier, so the shadow
-			// stack, which is given none, announces nothing. There is no Defer yet
-			// (TODO: the deploy that proves a response can go out before the work
-			// ends), so a flip a member's own request starts is announced in place,
-			// within the flow's deadline.
-			return buzzv1connect.NewElectionServiceHandler(election.New(pool, newFlow(pool, flow.NewAnnouncer(notifier, pool)), nil), opts...)
+			// The flow sends a phase with the stack's notifier, so the shadow stack,
+			// which is given none, announces and queues nothing.
+			return buzzv1connect.NewElectionServiceHandler(election.New(pool, newFlow(pool, flow.NewSender(notifier, pool))), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewEventServiceHandler(newEvent(pool, notifier), opts...)

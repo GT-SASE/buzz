@@ -3,40 +3,26 @@ package notify
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
-	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
-// electionRig is a notifier on a database of twelve members, m0 to m11.
-func electionRig(t *testing.T) (*rig, *buzz.Queries, func(ids ...string)) {
-	t.Helper()
-	pool, _ := testdb.New(t)
-	for i := range 12 {
-		if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_user (id, email) VALUES ($1, $2)`, fmt.Sprintf("m%d", i), fmt.Sprintf("m%d@example.com", i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	optOut := func(ids ...string) {
-		t.Helper()
-		for _, id := range ids {
-			if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_notification_preference ("userId", "electionEmails") VALUES ($1, false)`, id); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return newRig(), buzz.New(pool), optOut
+// told is what the election flow's drain does for one batch of a phase: the emails
+// and the channel post. Who is told, the opt-outs and the place kept between
+// batches are the flow's (internal/election), and tested there.
+func (r *rig) told(ctx context.Context, title, phase string, n int) Notice {
+	members, _ := members(n)(ctx)
+	sent, failed := r.n.ElectionEmails(ctx, title, phase, members)
+	return Notice{Sent: sent, Failed: failed, Channel: r.n.ElectionPost(ctx, title, phase)}
 }
 
 // ports: tests/api/notify.test.ts "notifyElectionPhase"
-func TestElectionPhase(t *testing.T) {
+func TestElectionMessages(t *testing.T) {
 	const title = "Board 2026"
 
 	t.Run("announces nominating, voting and published", func(t *testing.T) {
@@ -45,8 +31,8 @@ func TestElectionPhase(t *testing.T) {
 			"voting":     "Voting is open: Board 2026",
 			"published":  "Results are in: Board 2026",
 		} {
-			r, q, _ := electionRig(t)
-			got := r.n.ElectionPhase(t.Context(), q, title, phase, members(2))
+			r := newRig()
+			got := r.told(t.Context(), title, phase, 2)
 			if got != (Notice{Sent: 2, Channel: ChannelOff}) {
 				t.Errorf("%s: notice = %+v", phase, got)
 			}
@@ -62,39 +48,20 @@ func TestElectionPhase(t *testing.T) {
 		}
 	})
 
-	t.Run("does not announce the polls closing, nor load who to tell", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+	t.Run("does not announce the polls closing, nor a phase that is not one", func(t *testing.T) {
+		r := newRig()
 		r.n.Webhook = webhook
-		loaded := false
-		got := r.n.ElectionPhase(t.Context(), q, title, "closed", func(context.Context) ([]Recipient, error) {
-			loaded = true
-			return members(2)(t.Context())
-		})
-		if got != NoNotice || loaded || len(r.m.sent) != 0 || len(r.web.posts) != 0 {
-			t.Errorf("notice %+v, loaded %v, sent %d, posts %d; want nothing at all", got, loaded, len(r.m.sent), len(r.web.posts))
-		}
-		// Nor a phase that is not one.
-		if got := r.n.ElectionPhase(t.Context(), q, title, "", members(1)); got != NoNotice || len(r.m.sent) != 0 {
-			t.Errorf("an unknown phase told %+v, sent %d", got, len(r.m.sent))
-		}
-	})
-
-	t.Run("skips members who switched election emails off, and says how many", func(t *testing.T) {
-		r, q, optOut := electionRig(t)
-		optOut("m0", "m1")
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(3))
-		if got != (Notice{Sent: 1, Skipped: 2, Channel: ChannelOff}) {
-			t.Errorf("notice = %+v", got)
-		}
-		if to := tos(r.m.sent); len(to) != 1 || to[0] != "m2@example.com" {
-			t.Errorf("sent to %v, want only m2", to)
+		for _, phase := range []string{"closed", ""} {
+			if got := r.told(t.Context(), title, phase, 2); got != NoNotice || len(r.m.sent) != 0 || len(r.web.posts) != 0 {
+				t.Errorf("%q: notice %+v, sent %d, posts %d; want nothing at all", phase, got, len(r.m.sent), len(r.web.posts))
+			}
 		}
 	})
 
 	t.Run("posts to the channel as well as emailing", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.n.Webhook = webhook
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(1))
+		got := r.told(t.Context(), title, "voting", 1)
 		if got != (Notice{Sent: 1, Channel: ChannelPosted}) {
 			t.Errorf("notice = %+v", got)
 		}
@@ -104,29 +71,28 @@ func TestElectionPhase(t *testing.T) {
 	})
 
 	t.Run("posts to the channel even when nobody is to be emailed", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.n.Webhook = webhook
-		got := r.n.ElectionPhase(t.Context(), q, title, "published", members(0))
+		got := r.told(t.Context(), title, "published", 0)
 		if got != (Notice{Channel: ChannelPosted}) || len(r.m.sent) != 0 {
 			t.Errorf("notice %+v, sent %d", got, len(r.m.sent))
 		}
 	})
 
-	t.Run("counts every email as failed, and keeps going, when mail is not configured", func(t *testing.T) {
-		r, q, optOut := electionRig(t)
-		optOut("m0")
+	t.Run("counts every email as failed, and still posts, when mail is not configured", func(t *testing.T) {
+		r := newRig()
 		r.n.Mail = nil
 		r.n.Webhook = webhook
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(3))
-		if got != (Notice{Failed: 2, Skipped: 1, Channel: ChannelPosted}) {
+		got := r.told(t.Context(), title, "voting", 2)
+		if got != (Notice{Failed: 2, Channel: ChannelPosted}) {
 			t.Errorf("notice = %+v", got)
 		}
 	})
 
 	t.Run("counts the emails that were refused", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.m.rejected["m1@example.com"] = true
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(3))
+		got := r.told(t.Context(), title, "voting", 3)
 		if got != (Notice{Sent: 2, Failed: 1, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
@@ -136,9 +102,9 @@ func TestElectionPhase(t *testing.T) {
 	})
 
 	t.Run("logs why an email was refused without the member's address, which the server's reply echoes", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.n.Mail.Transport = echoing{}
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(2))
+		got := r.told(t.Context(), title, "voting", 2)
 		if got != (Notice{Failed: 2, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
@@ -151,21 +117,10 @@ func TestElectionPhase(t *testing.T) {
 		}
 	})
 
-	t.Run("counts a failed lookup as one failure, and still posts", func(t *testing.T) {
-		r, q, _ := electionRig(t)
-		r.n.Webhook = webhook
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", func(context.Context) ([]Recipient, error) {
-			return nil, errors.New("connection reset")
-		})
-		if got != (Notice{Failed: 1, Channel: ChannelPosted}) || len(r.m.sent) != 0 {
-			t.Errorf("notice %+v, sent %d", got, len(r.m.sent))
-		}
-	})
-
 	t.Run("sends in batches of five", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.m.delay = 20 * time.Millisecond
-		got := r.n.ElectionPhase(t.Context(), q, title, "voting", members(12))
+		got := r.told(t.Context(), title, "voting", 12)
 		if got.Sent != 12 {
 			t.Fatalf("notice = %+v", got)
 		}
@@ -174,40 +129,11 @@ func TestElectionPhase(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the deadline of the request it outlives", func(t *testing.T) {
-		r, q, _ := electionRig(t)
-		parent, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-		defer cancel()
-		want, _ := parent.Deadline()
-		var lookup time.Time
-		got := r.n.ElectionPhase(parent, q, title, "voting", func(ctx context.Context) ([]Recipient, error) {
-			lookup, _ = ctx.Deadline()
-			return members(2)(ctx)
-		})
-		// The lookup, and each send (whose own limit is shorter, 10 s), run within the
-		// time the caller allowed: not unbounded, and not past it.
-		if got.Sent != 2 || !lookup.Equal(want) {
-			t.Errorf("notice %+v, the lookup's deadline %v, want %v", got, lookup, want)
-		}
-		if r.m.deadline.IsZero() || r.m.deadline.After(want) {
-			t.Errorf("a send's deadline is %v, want one no later than %v", r.m.deadline, want)
-		}
-	})
-
-	t.Run("sends after the request that started it is cancelled", func(t *testing.T) {
-		r, q, _ := electionRig(t)
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		if got := r.n.ElectionPhase(ctx, q, title, "voting", members(1)); got.Sent != 1 || r.m.ctxErr != nil {
-			t.Errorf("notice %+v, send context error %v", got, r.m.ctxErr)
-		}
-	})
-
 	t.Run("puts a title with a line break on one line of the subject, as nodemailer does", func(t *testing.T) {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.n.Webhook = webhook
 		const odd = "Board\r\n\nBcc: all@example.com\rEnd"
-		got := r.n.ElectionPhase(t.Context(), q, odd, "voting", members(1))
+		got := r.told(t.Context(), odd, "voting", 1)
 		if got.Sent != 1 || r.m.sent[0].Subject != "Voting is open: Board  Bcc: all@example.com End" {
 			t.Errorf("notice %+v, subject %q", got, r.m.sent[0].Subject)
 		}
@@ -244,9 +170,9 @@ func TestElectionMessagesAreByteIdenticalToTheTypeScripts(t *testing.T) {
 	}
 	told := 0
 	for _, c := range golden.Messages {
-		r, q, _ := electionRig(t)
+		r := newRig()
 		r.n.Webhook = webhook
-		got := r.n.ElectionPhase(t.Context(), q, c.Title, c.Phase, members(1))
+		got := r.told(t.Context(), c.Title, c.Phase, 1)
 		if c.Subject == nil {
 			if got != NoNotice || len(r.m.sent) != 0 || len(r.web.posts) != 0 {
 				t.Errorf("%s: told someone: %+v", c.Name, got)
