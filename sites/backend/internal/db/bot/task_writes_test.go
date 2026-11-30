@@ -712,28 +712,31 @@ func TestEditTaskKeepsTheDateInAnyTimeZone(t *testing.T) {
 	s, b := newStore(t)
 	ctx := context.Background()
 	g := insertGuild(t, s)
-	eventID := insertEvent(t, b, g)
-	task := mustCreate(t, s, fixtureTask(g, eventID))
 
-	// A session 14 hours ahead of UTC, so a date that went through a timestamp would
-	// land on another day. Postgres takes the time zone from the connection's options.
-	cfg, err := pgxpool.ParseConfig(b.BotURL)
-	noError(t, err)
-	cfg.ConnConfig.RuntimeParams["timezone"] = "Pacific/Kiritimati"
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	noError(t, err)
-	t.Cleanup(pool.Close)
-	ahead := NewStore(pool)
+	// A date that went through a timestamp at UTC midnight would land on the day before in
+	// a zone west of UTC, and on the same day east of it. Postgres takes the session's
+	// time zone from the connection's parameters.
+	for _, zone := range []string{"America/Los_Angeles", "Pacific/Pago_Pago", "Pacific/Kiritimati"} {
+		t.Run(zone, func(t *testing.T) {
+			task := mustCreate(t, s, fixtureTask(g, insertEvent(t, b, g)))
+			cfg, err := pgxpool.ParseConfig(b.BotURL)
+			noError(t, err)
+			cfg.ConnConfig.RuntimeParams["timezone"] = zone
+			pool, err := pgxpool.NewWithConfig(ctx, cfg)
+			noError(t, err)
+			t.Cleanup(pool.Close)
 
-	saved, err := ahead.EditTask(ctx, TaskEdit{
-		GuildID: g.GuildID, TaskID: task.ID, ExpectedUpdatedAt: task.UpdatedAt,
-		Description: task.Description, DueDate: "2040-06-15", AssigneeID: task.AssigneeID, ActorID: fakeID(),
-	})
-	noError(t, err)
-	if saved.DueDate != "2040-06-15" {
-		t.Errorf("the edit returned %q, want 2040-06-15", saved.DueDate)
-	}
-	if got := column(t, b, "SELECT due_date::text FROM discord_bot.tasks WHERE id = $1", task.ID); got != "2040-06-15" {
-		t.Errorf("stored %v, want 2040-06-15", got)
+			saved, err := NewStore(pool).EditTask(ctx, TaskEdit{
+				GuildID: g.GuildID, TaskID: task.ID, ExpectedUpdatedAt: task.UpdatedAt,
+				Description: task.Description, DueDate: "2040-06-15", AssigneeID: task.AssigneeID, ActorID: fakeID(),
+			})
+			noError(t, err)
+			if saved.DueDate != "2040-06-15" {
+				t.Errorf("the edit returned %q, want 2040-06-15", saved.DueDate)
+			}
+			if got := column(t, b, "SELECT due_date::text FROM discord_bot.tasks WHERE id = $1", task.ID); got != "2040-06-15" {
+				t.Errorf("stored %v, want 2040-06-15", got)
+			}
+		})
 	}
 }
