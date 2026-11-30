@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,16 +20,28 @@ import (
 // fakeMail is the transport behind every Mailer in these tests: nothing here
 // can reach a mail server. Messages are kept as handed over.
 type fakeMail struct {
+	mu       sync.Mutex // a fan-out sends from several goroutines
 	sent     []mail.Message
 	rejected map[string]bool
 	// What the last send's context was like at the moment of the send.
 	ctxErr   error
 	deadline time.Time
+	// delay holds each send open, so a test can see how many overlap.
+	delay            time.Duration
+	inFlight, mostIn int
 }
 
 func (f *fakeMail) Send(ctx context.Context, m mail.Message) error {
+	f.mu.Lock()
 	f.ctxErr = ctx.Err()
 	f.deadline, _ = ctx.Deadline()
+	f.inFlight++
+	f.mostIn = max(f.mostIn, f.inFlight)
+	f.mu.Unlock()
+	time.Sleep(f.delay)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inFlight--
 	if f.rejected[m.To] {
 		return errors.New("550 mailbox unavailable")
 	}

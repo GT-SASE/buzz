@@ -94,6 +94,8 @@ var (
 	ElectionAction    = Options{Limit: 20, Interval: time.Minute}
 	ExportAttendance  = Options{Limit: 5, Interval: time.Minute}
 	CheckIn           = Options{Limit: 10, Interval: time.Minute}
+	ManualCheckIn     = Options{Limit: 30, Interval: time.Minute}
+	RegenerateCode    = Options{Limit: 10, Interval: time.Minute}
 )
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the

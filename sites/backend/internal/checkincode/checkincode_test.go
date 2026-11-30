@@ -138,6 +138,48 @@ func TestFailsClosedWithoutASecret(t *testing.T) {
 	}
 }
 
+// ports: event-router.test.ts "check-in code generation (through
+// event.regenerateCode)", which draws 3000 codes.
+func TestNewKeyIsAFixedLengthCodeOfTheAlphabetThatNeverRepeats(t *testing.T) {
+	const samples = 3000
+	seen := map[string]bool{}
+	glyphs := map[rune]bool{}
+	for range samples {
+		key, err := NewKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(key) != KeyLength {
+			t.Fatalf("key %q has %d characters, want %d", key, len(key), KeyLength)
+		}
+		seen[key] = true
+		for _, r := range key {
+			glyphs[r] = true
+		}
+	}
+	// Members read the code off a projector and type it on a phone: I, 1, L, O, 0
+	// and U are the glyphs that get mistyped.
+	for _, r := range "ILOU01" {
+		if glyphs[r] {
+			t.Errorf("a key holds the ambiguous glyph %q", r)
+		}
+	}
+	// Both ways round: a glyph quietly dropped shrinks the keyspace. 24000
+	// drawn characters over 30 glyphs leave none out by chance.
+	for _, r := range Alphabet {
+		if !glyphs[r] {
+			t.Errorf("no key holds %q", r)
+		}
+	}
+	if len(glyphs) != len(Alphabet) {
+		t.Errorf("keys hold %d glyphs, the alphabet has %d", len(glyphs), len(Alphabet))
+	}
+	// Rotation is a revocation, so it has to rotate.
+	if len(seen) != samples {
+		t.Errorf("%d distinct keys of %d draws", len(seen), samples)
+	}
+}
+
 // Peek calls Normalize from many requests at once. A shared cases.Caser keeps
 // state between calls, so under -race this fails if Normalize holds one.
 func TestNormalizeIsSafeForConcurrentUse(t *testing.T) {
