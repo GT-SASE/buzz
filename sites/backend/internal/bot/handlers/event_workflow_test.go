@@ -923,7 +923,7 @@ func TestWorkflowRegistration(t *testing.T) {
 			names = append(names, option.Name)
 		}
 	}
-	requireEqual(t, names, []string{"assign", "unassign", "pickup", "undo"})
+	requireEqual(t, names, []string{"create", "link", "status", "list", "close", "delete", "assign", "unassign", "pickup", "undo"})
 
 	prefixes := []string{
 		events.StepButtonBudgetSheet, events.StepButtonEngagePost, events.StepButtonEngagePicture,

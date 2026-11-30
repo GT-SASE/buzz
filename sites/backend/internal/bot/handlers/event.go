@@ -22,19 +22,20 @@ import (
 // ports: sites/discord-bot/src/handlers/event.ts.
 
 func eventHandler() Handler {
-	workflowRoutes, workflowPickers := workflowRoutes()
-	if len(workflowSubcommands()) == 0 {
-		// Until a subcommand exists there is no command to register.
-		return Handler{}
-	}
+	manage, managePickers := manageRoutes()
+	steps, stepPickers := workflowRoutes()
 	return Handler{
 		Commands: []CommandDefinition{{
 			Name:        "event",
 			Description: "Create and look after events and their forum posts",
-			Options:     slices.Concat(workflowSubcommands()),
+			Options: slices.Concat(
+				[]CommandOption{createSubcommand(), linkSubcommand()},
+				manageSubcommands(),
+				workflowSubcommands(),
+			),
 		}},
-		Routes:        slices.Concat(workflowRoutes),
-		Autocompletes: slices.Concat(workflowPickers),
+		Routes:        slices.Concat(manage, steps),
+		Autocompletes: slices.Concat(managePickers, stepPickers),
 	}
 }
 
