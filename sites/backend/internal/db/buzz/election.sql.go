@@ -51,6 +51,27 @@ func (q *Queries) ElectionCandidate(ctx context.Context, id string) (ElectionCan
 	return i, err
 }
 
+const electionCandidateReview = `-- name: ElectionCandidateReview :one
+SELECT c.status, u.name, u.email
+FROM buzz_election_candidate c
+JOIN buzz_user u ON u.id = c."userId"
+WHERE c.id = $1
+`
+
+type ElectionCandidateReviewRow struct {
+	Status string
+	Name   pgtype.Text
+	Email  string
+}
+
+// The candidate's status and who they are, for the audit row of a review.
+func (q *Queries) ElectionCandidateReview(ctx context.Context, id string) (ElectionCandidateReviewRow, error) {
+	row := q.db.QueryRow(ctx, electionCandidateReview, id)
+	var i ElectionCandidateReviewRow
+	err := row.Scan(&i.Status, &i.Name, &i.Email)
+	return i, err
+}
+
 const electionCheckIns = `-- name: ElectionCheckIns :one
 SELECT count(*)::int AS n
 FROM buzz_event_check_in ci
@@ -75,6 +96,56 @@ func (q *Queries) ElectionCheckIns(ctx context.Context, arg ElectionCheckInsPara
 	return n, err
 }
 
+const electionConfigure = `-- name: ElectionConfigure :one
+UPDATE buzz_election
+SET "opensAt" = $1::timestamptz,
+    "closesAt" = $2::timestamptz,
+    "minCheckIns" = $3,
+    "updatedAt" = now()
+WHERE id = $4
+RETURNING id, "opensAt", "closesAt", "minCheckIns"
+`
+
+type ElectionConfigureParams struct {
+	OpensAt     pgtype.Timestamptz
+	ClosesAt    pgtype.Timestamptz
+	MinCheckIns int32
+	ID          string
+}
+
+type ElectionConfigureRow struct {
+	ID          string
+	OpensAt     pgtype.Timestamptz
+	ClosesAt    pgtype.Timestamptz
+	MinCheckIns int32
+}
+
+func (q *Queries) ElectionConfigure(ctx context.Context, arg ElectionConfigureParams) (ElectionConfigureRow, error) {
+	row := q.db.QueryRow(ctx, electionConfigure,
+		arg.OpensAt,
+		arg.ClosesAt,
+		arg.MinCheckIns,
+		arg.ID,
+	)
+	var i ElectionConfigureRow
+	err := row.Scan(
+		&i.ID,
+		&i.OpensAt,
+		&i.ClosesAt,
+		&i.MinCheckIns,
+	)
+	return i, err
+}
+
+const electionDelete = `-- name: ElectionDelete :exec
+DELETE FROM buzz_election WHERE id = $1
+`
+
+func (q *Queries) ElectionDelete(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, electionDelete, id)
+	return err
+}
+
 const electionDeleteCandidate = `-- name: ElectionDeleteCandidate :exec
 DELETE FROM buzz_election_candidate WHERE id = $1
 `
@@ -82,6 +153,17 @@ DELETE FROM buzz_election_candidate WHERE id = $1
 func (q *Queries) ElectionDeleteCandidate(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, electionDeleteCandidate, id)
 	return err
+}
+
+const electionDeletePosition = `-- name: ElectionDeletePosition :one
+DELETE FROM buzz_election_position WHERE id = $1 RETURNING title
+`
+
+func (q *Queries) ElectionDeletePosition(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, electionDeletePosition, id)
+	var title string
+	err := row.Scan(&title)
+	return title, err
 }
 
 const electionDeleteRoll = `-- name: ElectionDeleteRoll :exec
@@ -128,6 +210,72 @@ func (q *Queries) ElectionFreezeRoll(ctx context.Context, arg ElectionFreezeRoll
 	return result.RowsAffected(), nil
 }
 
+const electionGet = `-- name: ElectionGet :one
+SELECT id, year, title, phase, "createdById", "createdAt", "updatedAt", "opensAt", "closesAt", "minCheckIns", "rollFrozenAt" FROM buzz_election WHERE id = $1
+`
+
+func (q *Queries) ElectionGet(ctx context.Context, id string) (BuzzElection, error) {
+	row := q.db.QueryRow(ctx, electionGet, id)
+	var i BuzzElection
+	err := row.Scan(
+		&i.ID,
+		&i.Year,
+		&i.Title,
+		&i.Phase,
+		&i.CreatedById,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.OpensAt,
+		&i.ClosesAt,
+		&i.MinCheckIns,
+		&i.RollFrozenAt,
+	)
+	return i, err
+}
+
+const electionInsert = `-- name: ElectionInsert :one
+INSERT INTO buzz_election (year, title, "opensAt", "closesAt", "minCheckIns", "createdById", "updatedAt")
+VALUES ($1, $2, $3::timestamptz, $4::timestamptz, COALESCE($5::int, 1), $6, now())
+RETURNING id, year, title, phase, "createdById", "createdAt", "updatedAt", "opensAt", "closesAt", "minCheckIns", "rollFrozenAt"
+`
+
+type ElectionInsertParams struct {
+	Year        string
+	Title       string
+	OpensAt     pgtype.Timestamptz
+	ClosesAt    pgtype.Timestamptz
+	MinCheckIns pgtype.Int4
+	CreatedByID pgtype.Text
+}
+
+// A new election, taking nominations. A minimum of check-ins left out is the
+// column's default, 1; updatedAt is set on insert as Drizzle's $onUpdate does.
+func (q *Queries) ElectionInsert(ctx context.Context, arg ElectionInsertParams) (BuzzElection, error) {
+	row := q.db.QueryRow(ctx, electionInsert,
+		arg.Year,
+		arg.Title,
+		arg.OpensAt,
+		arg.ClosesAt,
+		arg.MinCheckIns,
+		arg.CreatedByID,
+	)
+	var i BuzzElection
+	err := row.Scan(
+		&i.ID,
+		&i.Year,
+		&i.Title,
+		&i.Phase,
+		&i.CreatedById,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.OpensAt,
+		&i.ClosesAt,
+		&i.MinCheckIns,
+		&i.RollFrozenAt,
+	)
+	return i, err
+}
+
 const electionInsertBallot = `-- name: ElectionInsertBallot :exec
 INSERT INTO buzz_election_ballot ("positionId", "candidateId")
 VALUES ($1, $2)
@@ -166,6 +314,47 @@ func (q *Queries) ElectionInsertCandidate(ctx context.Context, arg ElectionInser
 	var i ElectionInsertCandidateRow
 	err := row.Scan(&i.ID, &i.Status)
 	return i, err
+}
+
+const electionInsertPosition = `-- name: ElectionInsertPosition :one
+INSERT INTO buzz_election_position ("electionId", title, "sortOrder")
+VALUES ($1, $2, $3)
+RETURNING id, title
+`
+
+type ElectionInsertPositionParams struct {
+	ElectionId string
+	Title      string
+	SortOrder  int32
+}
+
+type ElectionInsertPositionRow struct {
+	ID    string
+	Title string
+}
+
+func (q *Queries) ElectionInsertPosition(ctx context.Context, arg ElectionInsertPositionParams) (ElectionInsertPositionRow, error) {
+	row := q.db.QueryRow(ctx, electionInsertPosition, arg.ElectionId, arg.Title, arg.SortOrder)
+	var i ElectionInsertPositionRow
+	err := row.Scan(&i.ID, &i.Title)
+	return i, err
+}
+
+const electionInsertPositions = `-- name: ElectionInsertPositions :exec
+INSERT INTO buzz_election_position ("electionId", title, "sortOrder")
+SELECT $1::text, unnest($2::text[]), unnest($3::int[])
+`
+
+type ElectionInsertPositionsParams struct {
+	ElectionID string
+	Titles     []string
+	SortOrders []int32
+}
+
+// The titles as positions, numbered from 0 in the order given.
+func (q *Queries) ElectionInsertPositions(ctx context.Context, arg ElectionInsertPositionsParams) error {
+	_, err := q.db.Exec(ctx, electionInsertPositions, arg.ElectionID, arg.Titles, arg.SortOrders)
+	return err
 }
 
 const electionInsertVoter = `-- name: ElectionInsertVoter :exec
@@ -271,6 +460,47 @@ func (q *Queries) ElectionPhase(ctx context.Context, id string) (string, error) 
 	return phase, err
 }
 
+const electionPositionCount = `-- name: ElectionPositionCount :one
+SELECT count(*)::int AS n FROM buzz_election_position WHERE "electionId" = $1
+`
+
+func (q *Queries) ElectionPositionCount(ctx context.Context, electionid string) (int32, error) {
+	row := q.db.QueryRow(ctx, electionPositionCount, electionid)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const electionPositionStats = `-- name: ElectionPositionStats :one
+SELECT COALESCE(max("sortOrder"), -1)::int AS top, count(*)::int AS n
+FROM buzz_election_position
+WHERE "electionId" = $1
+`
+
+type ElectionPositionStatsRow struct {
+	Top int32
+	N   int32
+}
+
+// The highest sortOrder (-1 with no positions) and how many there are.
+func (q *Queries) ElectionPositionStats(ctx context.Context, electionid string) (ElectionPositionStatsRow, error) {
+	row := q.db.QueryRow(ctx, electionPositionStats, electionid)
+	var i ElectionPositionStatsRow
+	err := row.Scan(&i.Top, &i.N)
+	return i, err
+}
+
+const electionPositionTitle = `-- name: ElectionPositionTitle :one
+SELECT title FROM buzz_election_position WHERE id = $1
+`
+
+func (q *Queries) ElectionPositionTitle(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, electionPositionTitle, id)
+	var title string
+	err := row.Scan(&title)
+	return title, err
+}
+
 const electionPositionWithElection = `-- name: ElectionPositionWithElection :one
 SELECT p.id AS "positionId", e.id AS "electionId", e.phase
 FROM buzz_election_position p
@@ -307,6 +537,20 @@ func (q *Queries) ElectionPutBallots(ctx context.Context, arg ElectionPutBallots
 	return err
 }
 
+const electionRenamePosition = `-- name: ElectionRenamePosition :exec
+UPDATE buzz_election_position SET title = $2 WHERE id = $1
+`
+
+type ElectionRenamePositionParams struct {
+	ID    string
+	Title string
+}
+
+func (q *Queries) ElectionRenamePosition(ctx context.Context, arg ElectionRenamePositionParams) error {
+	_, err := q.db.Exec(ctx, electionRenamePosition, arg.ID, arg.Title)
+	return err
+}
+
 const electionRollRecipients = `-- name: ElectionRollRecipients :many
 SELECT u.id, u.email
 FROM buzz_election_roll r
@@ -330,6 +574,51 @@ func (q *Queries) ElectionRollRecipients(ctx context.Context, electionid string)
 	for rows.Next() {
 		var i ElectionRollRecipientsRow
 		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionRollSize = `-- name: ElectionRollSize :one
+SELECT count(*)::int AS n FROM buzz_election_roll WHERE "electionId" = $1
+`
+
+func (q *Queries) ElectionRollSize(ctx context.Context, electionid string) (int32, error) {
+	row := q.db.QueryRow(ctx, electionRollSize, electionid)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const electionRollSizes = `-- name: ElectionRollSizes :many
+SELECT r."electionId", count(*)::int AS n
+FROM buzz_election_roll r
+JOIN buzz_election e ON e.id = r."electionId"
+WHERE e.year = $1
+GROUP BY r."electionId"
+`
+
+type ElectionRollSizesRow struct {
+	ElectionId string
+	N          int32
+}
+
+// How many members each election's frozen voter list holds, for one school year.
+func (q *Queries) ElectionRollSizes(ctx context.Context, year string) ([]ElectionRollSizesRow, error) {
+	rows, err := q.db.Query(ctx, electionRollSizes, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionRollSizesRow
+	for rows.Next() {
+		var i ElectionRollSizesRow
+		if err := rows.Scan(&i.ElectionId, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -411,6 +700,27 @@ func (q *Queries) ElectionRuleRecipients(ctx context.Context, arg ElectionRuleRe
 	return items, nil
 }
 
+const electionSetCandidateStatus = `-- name: ElectionSetCandidateStatus :one
+UPDATE buzz_election_candidate SET status = $2 WHERE id = $1 RETURNING id, status
+`
+
+type ElectionSetCandidateStatusParams struct {
+	ID     string
+	Status string
+}
+
+type ElectionSetCandidateStatusRow struct {
+	ID     string
+	Status string
+}
+
+func (q *Queries) ElectionSetCandidateStatus(ctx context.Context, arg ElectionSetCandidateStatusParams) (ElectionSetCandidateStatusRow, error) {
+	row := q.db.QueryRow(ctx, electionSetCandidateStatus, arg.ID, arg.Status)
+	var i ElectionSetCandidateStatusRow
+	err := row.Scan(&i.ID, &i.Status)
+	return i, err
+}
+
 const electionSetPhase = `-- name: ElectionSetPhase :exec
 UPDATE buzz_election
 SET phase = $1,
@@ -462,6 +772,144 @@ func (q *Queries) ElectionTakeBallots(ctx context.Context, electionid string) ([
 	return items, nil
 }
 
+const electionTallyBallots = `-- name: ElectionTallyBallots :many
+SELECT b."candidateId", count(*)::int AS votes
+FROM buzz_election_ballot b
+JOIN buzz_election_position p ON p.id = b."positionId"
+WHERE p."electionId" = $1
+GROUP BY b."candidateId"
+`
+
+type ElectionTallyBallotsRow struct {
+	CandidateId string
+	Votes       int32
+}
+
+// Ballots for each candidate of an election.
+func (q *Queries) ElectionTallyBallots(ctx context.Context, electionid string) ([]ElectionTallyBallotsRow, error) {
+	rows, err := q.db.Query(ctx, electionTallyBallots, electionid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionTallyBallotsRow
+	for rows.Next() {
+		var i ElectionTallyBallotsRow
+		if err := rows.Scan(&i.CandidateId, &i.Votes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionTallyCandidates = `-- name: ElectionTallyCandidates :many
+SELECT c.id, c."positionId", u.name, u.email
+FROM buzz_election_candidate c
+JOIN buzz_election_position p ON p.id = c."positionId"
+JOIN buzz_user u ON u.id = c."userId"
+WHERE p."electionId" = $1 AND c.status = 'approved'
+ORDER BY u.name, c.id
+`
+
+type ElectionTallyCandidatesRow struct {
+	ID         string
+	PositionId string
+	Name       pgtype.Text
+	Email      string
+}
+
+// The approved candidates of an election, by name.
+func (q *Queries) ElectionTallyCandidates(ctx context.Context, electionid string) ([]ElectionTallyCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, electionTallyCandidates, electionid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionTallyCandidatesRow
+	for rows.Next() {
+		var i ElectionTallyCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PositionId,
+			&i.Name,
+			&i.Email,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionTallyPositions = `-- name: ElectionTallyPositions :many
+SELECT id, title FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder"
+`
+
+type ElectionTallyPositionsRow struct {
+	ID    string
+	Title string
+}
+
+func (q *Queries) ElectionTallyPositions(ctx context.Context, electionid string) ([]ElectionTallyPositionsRow, error) {
+	rows, err := q.db.Query(ctx, electionTallyPositions, electionid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionTallyPositionsRow
+	for rows.Next() {
+		var i ElectionTallyPositionsRow
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionTallyTurnout = `-- name: ElectionTallyTurnout :many
+SELECT "positionId", count(*)::int AS voters
+FROM buzz_election_voter
+WHERE "electionId" = $1
+GROUP BY "positionId"
+`
+
+type ElectionTallyTurnoutRow struct {
+	PositionId string
+	Voters     int32
+}
+
+// How many members voted on each position. Never who.
+func (q *Queries) ElectionTallyTurnout(ctx context.Context, electionid string) ([]ElectionTallyTurnoutRow, error) {
+	rows, err := q.db.Query(ctx, electionTallyTurnout, electionid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionTallyTurnoutRow
+	for rows.Next() {
+		var i ElectionTallyTurnoutRow
+		if err := rows.Scan(&i.PositionId, &i.Voters); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const electionTree = `-- name: ElectionTree :many
 SELECT
   e.id AS "electionId",
@@ -477,7 +925,8 @@ SELECT
   c."userId" AS "candidateUserId",
   c.statement,
   c.status,
-  u.name
+  u.name,
+  u.email
 FROM buzz_election e
 LEFT JOIN buzz_election_position p ON p."electionId" = e.id
 LEFT JOIN buzz_election_candidate c ON c."positionId" = p.id
@@ -501,6 +950,7 @@ type ElectionTreeRow struct {
 	Statement       pgtype.Text
 	Status          pgtype.Text
 	Name            pgtype.Text
+	Email           pgtype.Text
 }
 
 // One year's elections, positions and candidates in a single statement: one
@@ -530,6 +980,7 @@ func (q *Queries) ElectionTree(ctx context.Context, year string) ([]ElectionTree
 			&i.Statement,
 			&i.Status,
 			&i.Name,
+			&i.Email,
 		); err != nil {
 			return nil, err
 		}
@@ -623,6 +1074,31 @@ func (q *Queries) ElectionYearTally(ctx context.Context, year string) ([]Electio
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionYears = `-- name: ElectionYears :many
+SELECT DISTINCT year FROM buzz_election
+`
+
+// Every school year that has an election.
+func (q *Queries) ElectionYears(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, electionYears)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var year string
+		if err := rows.Scan(&year); err != nil {
+			return nil, err
+		}
+		items = append(items, year)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

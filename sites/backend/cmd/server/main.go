@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
+	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
@@ -137,6 +139,16 @@ func main() {
 	if err := mountRPC(mux, live, shadow); err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
+	}
+	var flows *flow.Flow
+	if live.pool != nil {
+		// TODO: no Announcer yet, so a flip the cron makes tells nobody; see
+		// registerServices. The route's rewrite waits for it.
+		flows = flow.New(live.pool, nil)
+	}
+	mountCron(mux, flows, os.Getenv("CRON_SECRET"))
+	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
+		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, mux); err != nil {

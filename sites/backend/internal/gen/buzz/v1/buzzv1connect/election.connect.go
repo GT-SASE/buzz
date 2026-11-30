@@ -43,6 +43,35 @@ const (
 	ElectionServiceWithdrawNominationProcedure = "/buzz.v1.ElectionService/WithdrawNomination"
 	// ElectionServiceVoteProcedure is the fully-qualified name of the ElectionService's Vote RPC.
 	ElectionServiceVoteProcedure = "/buzz.v1.ElectionService/Vote"
+	// ElectionServiceYearsProcedure is the fully-qualified name of the ElectionService's Years RPC.
+	ElectionServiceYearsProcedure = "/buzz.v1.ElectionService/Years"
+	// ElectionServiceListProcedure is the fully-qualified name of the ElectionService's List RPC.
+	ElectionServiceListProcedure = "/buzz.v1.ElectionService/List"
+	// ElectionServiceCreateProcedure is the fully-qualified name of the ElectionService's Create RPC.
+	ElectionServiceCreateProcedure = "/buzz.v1.ElectionService/Create"
+	// ElectionServiceConfigureProcedure is the fully-qualified name of the ElectionService's Configure
+	// RPC.
+	ElectionServiceConfigureProcedure = "/buzz.v1.ElectionService/Configure"
+	// ElectionServiceAddPositionProcedure is the fully-qualified name of the ElectionService's
+	// AddPosition RPC.
+	ElectionServiceAddPositionProcedure = "/buzz.v1.ElectionService/AddPosition"
+	// ElectionServiceRenamePositionProcedure is the fully-qualified name of the ElectionService's
+	// RenamePosition RPC.
+	ElectionServiceRenamePositionProcedure = "/buzz.v1.ElectionService/RenamePosition"
+	// ElectionServiceRemovePositionProcedure is the fully-qualified name of the ElectionService's
+	// RemovePosition RPC.
+	ElectionServiceRemovePositionProcedure = "/buzz.v1.ElectionService/RemovePosition"
+	// ElectionServiceSetCandidateStatusProcedure is the fully-qualified name of the ElectionService's
+	// SetCandidateStatus RPC.
+	ElectionServiceSetCandidateStatusProcedure = "/buzz.v1.ElectionService/SetCandidateStatus"
+	// ElectionServiceSetPhaseProcedure is the fully-qualified name of the ElectionService's SetPhase
+	// RPC.
+	ElectionServiceSetPhaseProcedure = "/buzz.v1.ElectionService/SetPhase"
+	// ElectionServiceExportTallyProcedure is the fully-qualified name of the ElectionService's
+	// ExportTally RPC.
+	ElectionServiceExportTallyProcedure = "/buzz.v1.ElectionService/ExportTally"
+	// ElectionServiceDeleteProcedure is the fully-qualified name of the ElectionService's Delete RPC.
+	ElectionServiceDeleteProcedure = "/buzz.v1.ElectionService/Delete"
 )
 
 // ElectionServiceClient is a client for the buzz.v1.ElectionService service.
@@ -61,6 +90,43 @@ type ElectionServiceClient interface {
 	// Vote casts the caller's one ballot for a position. It is final, and it
 	// returns no tally.
 	Vote(context.Context, *connect.Request[v1.ElectionServiceVoteRequest]) (*connect.Response[v1.ElectionServiceVoteResponse], error)
+	// Years is every school year that has an election, and this one, newest
+	// first.
+	Years(context.Context, *connect.Request[v1.ElectionServiceYearsRequest]) (*connect.Response[v1.ElectionServiceYearsResponse], error)
+	// List is one school year's elections as an officer sees them. Counts per
+	// candidate show only once voting is closed, so nobody running the election
+	// watches the race; turnout shows throughout. Like Current it starts the
+	// phase changes that are due.
+	List(context.Context, *connect.Request[v1.ElectionServiceListRequest]) (*connect.Response[v1.ElectionServiceListResponse], error)
+	// Create opens a new election for this school year, taking nominations. The
+	// members who may take part are told after it commits.
+	Create(context.Context, *connect.Request[v1.ElectionServiceCreateRequest]) (*connect.Response[v1.ElectionServiceCreateResponse], error)
+	// Configure changes the schedule and the eligibility rule. While nominating
+	// all three can change; once voting is open only the closing time can, since
+	// the voter list is frozen. Nothing after that.
+	Configure(context.Context, *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error)
+	// AddPosition adds a position while the election is taking nominations.
+	AddPosition(context.Context, *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error)
+	// RenamePosition renames a position while the election is taking
+	// nominations.
+	RenamePosition(context.Context, *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error)
+	// RemovePosition removes a position, and its candidates, while the election
+	// is taking nominations. An election keeps at least one.
+	RemovePosition(context.Context, *connect.Request[v1.ElectionServiceRemovePositionRequest]) (*connect.Response[v1.ElectionServiceRemovePositionResponse], error)
+	// SetCandidateStatus approves, rejects or returns a candidate to pending.
+	// The ballot is fixed once voting opens, so review happens while nominating.
+	SetCandidateStatus(context.Context, *connect.Request[v1.ElectionServiceSetCandidateStatusRequest]) (*connect.Response[v1.ElectionServiceSetCandidateStatusResponse], error)
+	// SetPhase moves the election one step forward, or voting back to
+	// nominating while nobody has voted. Opening voting freezes the voter list
+	// and closing it shuffles the ballots. The members who may take part are told
+	// after it commits.
+	SetPhase(context.Context, *connect.Request[v1.ElectionServiceSetPhaseRequest]) (*connect.Response[v1.ElectionServiceSetPhaseResponse], error)
+	// ExportTally is the tally as spreadsheet rows, once voting is closed.
+	// Counts only: there is no voter anywhere in it. It writes an audit row
+	// before it hands the rows over.
+	ExportTally(context.Context, *connect.Request[v1.ElectionServiceExportTallyRequest]) (*connect.Response[v1.ElectionServiceExportTallyResponse], error)
+	// Delete removes an election that is still taking nominations.
+	Delete(context.Context, *connect.Request[v1.ElectionServiceDeleteRequest]) (*connect.Response[v1.ElectionServiceDeleteResponse], error)
 }
 
 // NewElectionServiceClient constructs a client for the buzz.v1.ElectionService service. By default,
@@ -98,6 +164,72 @@ func NewElectionServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(electionServiceMethods.ByName("Vote")),
 			connect.WithClientOptions(opts...),
 		),
+		years: connect.NewClient[v1.ElectionServiceYearsRequest, v1.ElectionServiceYearsResponse](
+			httpClient,
+			baseURL+ElectionServiceYearsProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("Years")),
+			connect.WithClientOptions(opts...),
+		),
+		list: connect.NewClient[v1.ElectionServiceListRequest, v1.ElectionServiceListResponse](
+			httpClient,
+			baseURL+ElectionServiceListProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("List")),
+			connect.WithClientOptions(opts...),
+		),
+		create: connect.NewClient[v1.ElectionServiceCreateRequest, v1.ElectionServiceCreateResponse](
+			httpClient,
+			baseURL+ElectionServiceCreateProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("Create")),
+			connect.WithClientOptions(opts...),
+		),
+		configure: connect.NewClient[v1.ElectionServiceConfigureRequest, v1.ElectionServiceConfigureResponse](
+			httpClient,
+			baseURL+ElectionServiceConfigureProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("Configure")),
+			connect.WithClientOptions(opts...),
+		),
+		addPosition: connect.NewClient[v1.ElectionServiceAddPositionRequest, v1.ElectionServiceAddPositionResponse](
+			httpClient,
+			baseURL+ElectionServiceAddPositionProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("AddPosition")),
+			connect.WithClientOptions(opts...),
+		),
+		renamePosition: connect.NewClient[v1.ElectionServiceRenamePositionRequest, v1.ElectionServiceRenamePositionResponse](
+			httpClient,
+			baseURL+ElectionServiceRenamePositionProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("RenamePosition")),
+			connect.WithClientOptions(opts...),
+		),
+		removePosition: connect.NewClient[v1.ElectionServiceRemovePositionRequest, v1.ElectionServiceRemovePositionResponse](
+			httpClient,
+			baseURL+ElectionServiceRemovePositionProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("RemovePosition")),
+			connect.WithClientOptions(opts...),
+		),
+		setCandidateStatus: connect.NewClient[v1.ElectionServiceSetCandidateStatusRequest, v1.ElectionServiceSetCandidateStatusResponse](
+			httpClient,
+			baseURL+ElectionServiceSetCandidateStatusProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("SetCandidateStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		setPhase: connect.NewClient[v1.ElectionServiceSetPhaseRequest, v1.ElectionServiceSetPhaseResponse](
+			httpClient,
+			baseURL+ElectionServiceSetPhaseProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("SetPhase")),
+			connect.WithClientOptions(opts...),
+		),
+		exportTally: connect.NewClient[v1.ElectionServiceExportTallyRequest, v1.ElectionServiceExportTallyResponse](
+			httpClient,
+			baseURL+ElectionServiceExportTallyProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("ExportTally")),
+			connect.WithClientOptions(opts...),
+		),
+		delete: connect.NewClient[v1.ElectionServiceDeleteRequest, v1.ElectionServiceDeleteResponse](
+			httpClient,
+			baseURL+ElectionServiceDeleteProcedure,
+			connect.WithSchema(electionServiceMethods.ByName("Delete")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -107,6 +239,17 @@ type electionServiceClient struct {
 	nominate           *connect.Client[v1.ElectionServiceNominateRequest, v1.ElectionServiceNominateResponse]
 	withdrawNomination *connect.Client[v1.ElectionServiceWithdrawNominationRequest, v1.ElectionServiceWithdrawNominationResponse]
 	vote               *connect.Client[v1.ElectionServiceVoteRequest, v1.ElectionServiceVoteResponse]
+	years              *connect.Client[v1.ElectionServiceYearsRequest, v1.ElectionServiceYearsResponse]
+	list               *connect.Client[v1.ElectionServiceListRequest, v1.ElectionServiceListResponse]
+	create             *connect.Client[v1.ElectionServiceCreateRequest, v1.ElectionServiceCreateResponse]
+	configure          *connect.Client[v1.ElectionServiceConfigureRequest, v1.ElectionServiceConfigureResponse]
+	addPosition        *connect.Client[v1.ElectionServiceAddPositionRequest, v1.ElectionServiceAddPositionResponse]
+	renamePosition     *connect.Client[v1.ElectionServiceRenamePositionRequest, v1.ElectionServiceRenamePositionResponse]
+	removePosition     *connect.Client[v1.ElectionServiceRemovePositionRequest, v1.ElectionServiceRemovePositionResponse]
+	setCandidateStatus *connect.Client[v1.ElectionServiceSetCandidateStatusRequest, v1.ElectionServiceSetCandidateStatusResponse]
+	setPhase           *connect.Client[v1.ElectionServiceSetPhaseRequest, v1.ElectionServiceSetPhaseResponse]
+	exportTally        *connect.Client[v1.ElectionServiceExportTallyRequest, v1.ElectionServiceExportTallyResponse]
+	delete             *connect.Client[v1.ElectionServiceDeleteRequest, v1.ElectionServiceDeleteResponse]
 }
 
 // Current calls buzz.v1.ElectionService.Current.
@@ -129,6 +272,61 @@ func (c *electionServiceClient) Vote(ctx context.Context, req *connect.Request[v
 	return c.vote.CallUnary(ctx, req)
 }
 
+// Years calls buzz.v1.ElectionService.Years.
+func (c *electionServiceClient) Years(ctx context.Context, req *connect.Request[v1.ElectionServiceYearsRequest]) (*connect.Response[v1.ElectionServiceYearsResponse], error) {
+	return c.years.CallUnary(ctx, req)
+}
+
+// List calls buzz.v1.ElectionService.List.
+func (c *electionServiceClient) List(ctx context.Context, req *connect.Request[v1.ElectionServiceListRequest]) (*connect.Response[v1.ElectionServiceListResponse], error) {
+	return c.list.CallUnary(ctx, req)
+}
+
+// Create calls buzz.v1.ElectionService.Create.
+func (c *electionServiceClient) Create(ctx context.Context, req *connect.Request[v1.ElectionServiceCreateRequest]) (*connect.Response[v1.ElectionServiceCreateResponse], error) {
+	return c.create.CallUnary(ctx, req)
+}
+
+// Configure calls buzz.v1.ElectionService.Configure.
+func (c *electionServiceClient) Configure(ctx context.Context, req *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error) {
+	return c.configure.CallUnary(ctx, req)
+}
+
+// AddPosition calls buzz.v1.ElectionService.AddPosition.
+func (c *electionServiceClient) AddPosition(ctx context.Context, req *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error) {
+	return c.addPosition.CallUnary(ctx, req)
+}
+
+// RenamePosition calls buzz.v1.ElectionService.RenamePosition.
+func (c *electionServiceClient) RenamePosition(ctx context.Context, req *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error) {
+	return c.renamePosition.CallUnary(ctx, req)
+}
+
+// RemovePosition calls buzz.v1.ElectionService.RemovePosition.
+func (c *electionServiceClient) RemovePosition(ctx context.Context, req *connect.Request[v1.ElectionServiceRemovePositionRequest]) (*connect.Response[v1.ElectionServiceRemovePositionResponse], error) {
+	return c.removePosition.CallUnary(ctx, req)
+}
+
+// SetCandidateStatus calls buzz.v1.ElectionService.SetCandidateStatus.
+func (c *electionServiceClient) SetCandidateStatus(ctx context.Context, req *connect.Request[v1.ElectionServiceSetCandidateStatusRequest]) (*connect.Response[v1.ElectionServiceSetCandidateStatusResponse], error) {
+	return c.setCandidateStatus.CallUnary(ctx, req)
+}
+
+// SetPhase calls buzz.v1.ElectionService.SetPhase.
+func (c *electionServiceClient) SetPhase(ctx context.Context, req *connect.Request[v1.ElectionServiceSetPhaseRequest]) (*connect.Response[v1.ElectionServiceSetPhaseResponse], error) {
+	return c.setPhase.CallUnary(ctx, req)
+}
+
+// ExportTally calls buzz.v1.ElectionService.ExportTally.
+func (c *electionServiceClient) ExportTally(ctx context.Context, req *connect.Request[v1.ElectionServiceExportTallyRequest]) (*connect.Response[v1.ElectionServiceExportTallyResponse], error) {
+	return c.exportTally.CallUnary(ctx, req)
+}
+
+// Delete calls buzz.v1.ElectionService.Delete.
+func (c *electionServiceClient) Delete(ctx context.Context, req *connect.Request[v1.ElectionServiceDeleteRequest]) (*connect.Response[v1.ElectionServiceDeleteResponse], error) {
+	return c.delete.CallUnary(ctx, req)
+}
+
 // ElectionServiceHandler is an implementation of the buzz.v1.ElectionService service.
 type ElectionServiceHandler interface {
 	// Current is this school year's elections. It shows approved candidates
@@ -145,6 +343,43 @@ type ElectionServiceHandler interface {
 	// Vote casts the caller's one ballot for a position. It is final, and it
 	// returns no tally.
 	Vote(context.Context, *connect.Request[v1.ElectionServiceVoteRequest]) (*connect.Response[v1.ElectionServiceVoteResponse], error)
+	// Years is every school year that has an election, and this one, newest
+	// first.
+	Years(context.Context, *connect.Request[v1.ElectionServiceYearsRequest]) (*connect.Response[v1.ElectionServiceYearsResponse], error)
+	// List is one school year's elections as an officer sees them. Counts per
+	// candidate show only once voting is closed, so nobody running the election
+	// watches the race; turnout shows throughout. Like Current it starts the
+	// phase changes that are due.
+	List(context.Context, *connect.Request[v1.ElectionServiceListRequest]) (*connect.Response[v1.ElectionServiceListResponse], error)
+	// Create opens a new election for this school year, taking nominations. The
+	// members who may take part are told after it commits.
+	Create(context.Context, *connect.Request[v1.ElectionServiceCreateRequest]) (*connect.Response[v1.ElectionServiceCreateResponse], error)
+	// Configure changes the schedule and the eligibility rule. While nominating
+	// all three can change; once voting is open only the closing time can, since
+	// the voter list is frozen. Nothing after that.
+	Configure(context.Context, *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error)
+	// AddPosition adds a position while the election is taking nominations.
+	AddPosition(context.Context, *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error)
+	// RenamePosition renames a position while the election is taking
+	// nominations.
+	RenamePosition(context.Context, *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error)
+	// RemovePosition removes a position, and its candidates, while the election
+	// is taking nominations. An election keeps at least one.
+	RemovePosition(context.Context, *connect.Request[v1.ElectionServiceRemovePositionRequest]) (*connect.Response[v1.ElectionServiceRemovePositionResponse], error)
+	// SetCandidateStatus approves, rejects or returns a candidate to pending.
+	// The ballot is fixed once voting opens, so review happens while nominating.
+	SetCandidateStatus(context.Context, *connect.Request[v1.ElectionServiceSetCandidateStatusRequest]) (*connect.Response[v1.ElectionServiceSetCandidateStatusResponse], error)
+	// SetPhase moves the election one step forward, or voting back to
+	// nominating while nobody has voted. Opening voting freezes the voter list
+	// and closing it shuffles the ballots. The members who may take part are told
+	// after it commits.
+	SetPhase(context.Context, *connect.Request[v1.ElectionServiceSetPhaseRequest]) (*connect.Response[v1.ElectionServiceSetPhaseResponse], error)
+	// ExportTally is the tally as spreadsheet rows, once voting is closed.
+	// Counts only: there is no voter anywhere in it. It writes an audit row
+	// before it hands the rows over.
+	ExportTally(context.Context, *connect.Request[v1.ElectionServiceExportTallyRequest]) (*connect.Response[v1.ElectionServiceExportTallyResponse], error)
+	// Delete removes an election that is still taking nominations.
+	Delete(context.Context, *connect.Request[v1.ElectionServiceDeleteRequest]) (*connect.Response[v1.ElectionServiceDeleteResponse], error)
 }
 
 // NewElectionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -178,6 +413,72 @@ func NewElectionServiceHandler(svc ElectionServiceHandler, opts ...connect.Handl
 		connect.WithSchema(electionServiceMethods.ByName("Vote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	electionServiceYearsHandler := connect.NewUnaryHandler(
+		ElectionServiceYearsProcedure,
+		svc.Years,
+		connect.WithSchema(electionServiceMethods.ByName("Years")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceListHandler := connect.NewUnaryHandler(
+		ElectionServiceListProcedure,
+		svc.List,
+		connect.WithSchema(electionServiceMethods.ByName("List")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceCreateHandler := connect.NewUnaryHandler(
+		ElectionServiceCreateProcedure,
+		svc.Create,
+		connect.WithSchema(electionServiceMethods.ByName("Create")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceConfigureHandler := connect.NewUnaryHandler(
+		ElectionServiceConfigureProcedure,
+		svc.Configure,
+		connect.WithSchema(electionServiceMethods.ByName("Configure")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceAddPositionHandler := connect.NewUnaryHandler(
+		ElectionServiceAddPositionProcedure,
+		svc.AddPosition,
+		connect.WithSchema(electionServiceMethods.ByName("AddPosition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceRenamePositionHandler := connect.NewUnaryHandler(
+		ElectionServiceRenamePositionProcedure,
+		svc.RenamePosition,
+		connect.WithSchema(electionServiceMethods.ByName("RenamePosition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceRemovePositionHandler := connect.NewUnaryHandler(
+		ElectionServiceRemovePositionProcedure,
+		svc.RemovePosition,
+		connect.WithSchema(electionServiceMethods.ByName("RemovePosition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceSetCandidateStatusHandler := connect.NewUnaryHandler(
+		ElectionServiceSetCandidateStatusProcedure,
+		svc.SetCandidateStatus,
+		connect.WithSchema(electionServiceMethods.ByName("SetCandidateStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceSetPhaseHandler := connect.NewUnaryHandler(
+		ElectionServiceSetPhaseProcedure,
+		svc.SetPhase,
+		connect.WithSchema(electionServiceMethods.ByName("SetPhase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceExportTallyHandler := connect.NewUnaryHandler(
+		ElectionServiceExportTallyProcedure,
+		svc.ExportTally,
+		connect.WithSchema(electionServiceMethods.ByName("ExportTally")),
+		connect.WithHandlerOptions(opts...),
+	)
+	electionServiceDeleteHandler := connect.NewUnaryHandler(
+		ElectionServiceDeleteProcedure,
+		svc.Delete,
+		connect.WithSchema(electionServiceMethods.ByName("Delete")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.ElectionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ElectionServiceCurrentProcedure:
@@ -188,6 +489,28 @@ func NewElectionServiceHandler(svc ElectionServiceHandler, opts ...connect.Handl
 			electionServiceWithdrawNominationHandler.ServeHTTP(w, r)
 		case ElectionServiceVoteProcedure:
 			electionServiceVoteHandler.ServeHTTP(w, r)
+		case ElectionServiceYearsProcedure:
+			electionServiceYearsHandler.ServeHTTP(w, r)
+		case ElectionServiceListProcedure:
+			electionServiceListHandler.ServeHTTP(w, r)
+		case ElectionServiceCreateProcedure:
+			electionServiceCreateHandler.ServeHTTP(w, r)
+		case ElectionServiceConfigureProcedure:
+			electionServiceConfigureHandler.ServeHTTP(w, r)
+		case ElectionServiceAddPositionProcedure:
+			electionServiceAddPositionHandler.ServeHTTP(w, r)
+		case ElectionServiceRenamePositionProcedure:
+			electionServiceRenamePositionHandler.ServeHTTP(w, r)
+		case ElectionServiceRemovePositionProcedure:
+			electionServiceRemovePositionHandler.ServeHTTP(w, r)
+		case ElectionServiceSetCandidateStatusProcedure:
+			electionServiceSetCandidateStatusHandler.ServeHTTP(w, r)
+		case ElectionServiceSetPhaseProcedure:
+			electionServiceSetPhaseHandler.ServeHTTP(w, r)
+		case ElectionServiceExportTallyProcedure:
+			electionServiceExportTallyHandler.ServeHTTP(w, r)
+		case ElectionServiceDeleteProcedure:
+			electionServiceDeleteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -211,4 +534,48 @@ func (UnimplementedElectionServiceHandler) WithdrawNomination(context.Context, *
 
 func (UnimplementedElectionServiceHandler) Vote(context.Context, *connect.Request[v1.ElectionServiceVoteRequest]) (*connect.Response[v1.ElectionServiceVoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.Vote is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) Years(context.Context, *connect.Request[v1.ElectionServiceYearsRequest]) (*connect.Response[v1.ElectionServiceYearsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.Years is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) List(context.Context, *connect.Request[v1.ElectionServiceListRequest]) (*connect.Response[v1.ElectionServiceListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.List is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) Create(context.Context, *connect.Request[v1.ElectionServiceCreateRequest]) (*connect.Response[v1.ElectionServiceCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.Create is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) Configure(context.Context, *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.Configure is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) AddPosition(context.Context, *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.AddPosition is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) RenamePosition(context.Context, *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.RenamePosition is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) RemovePosition(context.Context, *connect.Request[v1.ElectionServiceRemovePositionRequest]) (*connect.Response[v1.ElectionServiceRemovePositionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.RemovePosition is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) SetCandidateStatus(context.Context, *connect.Request[v1.ElectionServiceSetCandidateStatusRequest]) (*connect.Response[v1.ElectionServiceSetCandidateStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.SetCandidateStatus is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) SetPhase(context.Context, *connect.Request[v1.ElectionServiceSetPhaseRequest]) (*connect.Response[v1.ElectionServiceSetPhaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.SetPhase is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) ExportTally(context.Context, *connect.Request[v1.ElectionServiceExportTallyRequest]) (*connect.Response[v1.ElectionServiceExportTallyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.ExportTally is not implemented"))
+}
+
+func (UnimplementedElectionServiceHandler) Delete(context.Context, *connect.Request[v1.ElectionServiceDeleteRequest]) (*connect.Response[v1.ElectionServiceDeleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.ElectionService.Delete is not implemented"))
 }
