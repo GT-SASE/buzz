@@ -17,7 +17,7 @@ The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are conn
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
 
-`version` is `dev` unless the build sets it with `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`. Nothing sets `version` yet. Vercel's Go preset builds with its own flags, so the deployed service reports `dev`, and smoke compares `commit`. Passing the repo version in needs a build command for the service, which a later PR adds.
+`version` is the repo version in `sites/backend/package.json` (MAJOR.MINOR.0, the line every workspace shares, `tests/repo/versions.test.ts`), which the root package `backend` (`sites/backend/version.go`) embeds, so Vercel's Go build reports it with no flags. The site's footer adds a patch counted from git history; the Go build on Vercel has no copy of that history, so the patch is not in it, and a build that has one can set `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`, which wins. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`, and it names the exact build; smoke compares it.
 
 Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLCHAIN=auto` (the default), any Go 1.21 or later downloads the pinned release. `sites/backend/package.json` holds the repo version and no dependencies, so Bun links the workspace and creates no `node_modules` there.
 
@@ -347,6 +347,10 @@ Vercel's published schema (`https://openapi.vercel.sh/vercel.json`) lets a servi
 
 The rewrites run in order and the first match wins. `/api/backend/(.*)` goes to the backend, which sees the original path and serves `/api/backend/version` itself. Everything else goes to the frontend, including the three cron paths, `/api/discord/interactions` and `/api/trpc`, so none of those moves in P2. The backend has no other public path. `/healthz` and the Connect services under `/rpc` answer a caller on the private binding only, because the catch-all sends `/rpc/...` and `/internal/...` to Next, which answers 404. `tests/repo/deploy.test.ts` fails if a rewrite sends either prefix to the backend. A later PR that gives Go another public path (the crons, the Discord endpoint) adds a rewrite above the catch-all and extends that test.
 
+In services mode Vercel first runs a plain `bun install` of its own, while it compiles `vercel.toml`, with its default Bun (1.3.x) and before it has read `bunVersion`. That Bun cannot read `bun.lock` (`lockfileVersion` 3 is Bun 1.4's: "Unknown lockfile version"), so it resolves from scratch and saves a different lockfile over the committed one. The frontend's install command then ran `bun install --frozen-lockfile` against that file and failed ("lockfile had changes, but lockfile is frozen"), which failed the first production deploy of P2. So the install command puts the committed lockfile back with `git checkout -- bun.lock` and then runs the Bun that wrote it, `bun x bun@1.4.5 install --frozen-lockfile`, the version of `packageManager` in the root `package.json`. `tests/repo/deploy.test.ts` keeps the two the same, so bumping Bun means changing both. `bunVersion = "1.4.x"` stays for the functions' runtime and the build. This refutes A7 in part: `bunVersion` is not applied to that first install, and whether it governs the build and the runtime is still open.
+
+Both services carry an `ignoreCommand` that exits 0 when `VERCEL_GIT_COMMIT_REF` starts with `dependabot/` and 1 otherwise, so Vercel does not build a preview for each Dependabot branch (Hobby allows 100 deployments a day). Production on `main` is never skipped; the test runs the command for `main`, a feature branch and a Dependabot branch.
+
 `vercel.toml` is the project's only config file. `uptime.yml` publishes the `uptime-data` branch with a `vercel.json` of `{ "git": { "deploymentEnabled": false } }` at the repo root and under `sites/web`, so the branch stays undeployed whichever Root Directory the project has. Ten-minute pushes would otherwise use up Hobby's 100 deployments a day.
 
 The docs suggest both services share the project's environment variables (A6, unproven). If so, the Go service can see `DATABASE_URL`, `AUTH_SECRET` and the Discord secrets. It reads none of them yet. It uses `PORT` and `VERCEL_GIT_COMMIT_SHA`, which is the `commit` in `/api/backend/version`.
@@ -378,7 +382,7 @@ Everything else is in the PR. At merge the owner changes three settings and chec
 6. On the PR, open the newest preview deployment and choose Redeploy, with the build cache off.
 7. Check the preview. It sits behind Deployment Protection, so use a logged-in browser or the project's bypass secret.
    - The build log shows both services. The backend log fetches go1.27.4 (A1, A8). The frontend install ran from the repo root (A10).
-   - `GET <preview>/api/backend/version` answers `{"version":"dev","commit":"<first 7 of the PR head>"}` (A1, A6).
+   - `GET <preview>/api/backend/version` answers `{"version":"<package.json version>","commit":"<first 7 of the PR head>"}` (A1, A6).
    - `POST <preview>/rpc/buzz.v1.AuthService/Whoami`, `POST <preview>/internal/discord/interactions`, `POST <preview>/internal/election/announcements/drain` and `GET <preview>/healthz` answer Next's 404, not a Go response.
    - `/`, `/events`, `/about` and `/portal/signin` render.
    - The deployment's function list shows the Next routes on the Bun runtime (A7).
