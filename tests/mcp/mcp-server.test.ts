@@ -62,57 +62,42 @@ describe("buzz mcp server over stdio", () => {
 
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual([
-        "buzz_bot_commands",
-        "buzz_db_schema",
-        "buzz_deploy_status",
-        "buzz_guide",
-        "buzz_migrations",
-        "buzz_routes",
-        "buzz_run_checks",
-        "buzz_trpc_procedures",
-        "buzz_version",
+        "buzz_check",
+        "buzz_find",
+        "buzz_status",
       ]);
-
-      const procs = await client.callTool({
-        name: "buzz_trpc_procedures",
-        arguments: { filter: "page" },
-      });
-      expect(procs.isError).toBeFalsy();
-      expect(JSON.stringify(procs.content)).toContain("page.create");
-
-      const mig = await client.callTool({
-        name: "buzz_migrations",
-        arguments: {},
-      });
-      expect(mig.isError).toBeFalsy();
-      expect(JSON.stringify(mig.content)).toContain("0011_page.sql");
-      expect(JSON.stringify(mig.content)).toContain(
-        "sites/discord-bot/db/drizzle/0000_baseline.sql",
-      );
 
       const text = async (name: string, args: Record<string, unknown> = {}) => {
         const r = await client.callTool({ name, arguments: args });
         expect(r.isError).toBeFalsy();
         return JSON.stringify(r.content);
       };
-      expect(await text("buzz_guide")).toContain("buzz_bot_commands");
-      expect(await text("buzz_db_schema", { database: "bot" })).toContain(
-        "table discord_bot.events",
+      expect(await text("buzz_find", { q: "page.create" })).toContain(
+        "packages/api/src/routers/page.ts:",
+      );
+      expect(await text("buzz_find", { q: "0011", in: "migration" })).toContain(
+        "0011_page.sql",
       );
       expect(
-        await text("buzz_db_schema", { table: "page", database: "buzz" }),
-      ).toContain("buzz_page");
-      expect(await text("buzz_routes")).toContain(
-        "/api/cron/discord-reminders  [api]",
+        await text("buzz_find", { q: "discord_bot.events", in: "table" }),
+      ).toContain("table discord_bot.events");
+      expect(
+        await text("buzz_find", { q: "buzz_page", in: "table" }),
+      ).toContain("slug  varchar(60)");
+      expect(
+        await text("buzz_find", { q: "cron/discord", in: "route" }),
+      ).toContain("/api/cron/discord-reminders  api");
+      expect(await text("buzz_find", { q: "/event", in: "cmd" })).toContain(
+        "(subcommand)",
       );
-      expect(await text("buzz_bot_commands", { filter: "event" })).toContain(
-        "/event",
-      );
-      expect(await text("buzz_version")).toContain("@buzz/discord-bot");
+
+      // AGENTS.md is a resource now, not a tool.
+      const guide = await client.readResource({ uri: "buzz://AGENTS.md" });
+      expect(JSON.stringify(guide.contents)).toContain("## MCP server");
 
       // The bot tasks are guarded: without a scratch DB the call is refused.
       const refused = await client.callTool({
-        name: "buzz_run_checks",
+        name: "buzz_check",
         arguments: { tasks: ["bot:test:db:concurrency"] },
       });
       expect(refused.isError).toBe(true);

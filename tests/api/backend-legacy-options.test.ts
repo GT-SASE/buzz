@@ -3,6 +3,7 @@ import { create, createFileRegistry, setExtension } from "@bufbuild/protobuf";
 import type { DescFile, DescMessage } from "@bufbuild/protobuf";
 import {
   EnumOptionsSchema,
+  FieldOptionsSchema,
   FieldDescriptorProto_Label as Label,
   FieldDescriptorProto_Type as Type,
   FileDescriptorProtoSchema,
@@ -15,11 +16,13 @@ import { TRPCError } from "@trpc/server";
 import {
   fromLegacy,
   legacyResultField,
+  nullClearsTarget,
   toLegacy,
   toLegacyResponse,
 } from "../../packages/api/src/backend/legacy";
 import {
   legacy_lowercase,
+  legacy_null_clears,
   legacy_result,
 } from "../../packages/contract/src/gen/buzz/v1/options_pb";
 import {
@@ -28,11 +31,16 @@ import {
 } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
 
 /**
- * The two options a router's .proto uses to keep a procedure's old shape:
- * `legacy_result` on a response message and `legacy_lowercase` on an enum. They
- * are set on descriptors built here, so the test does not wait for a router to
- * have one of each.
+ * The options a router's .proto uses to keep a procedure's old shape:
+ * `legacy_result` on a response message, `legacy_lowercase` on an enum and
+ * `legacy_null_clears` on a request's bool. They are set on descriptors built
+ * here, so the test does not wait for a router to have one of each.
  */
+const clearsNull = (target: string) => {
+  const options = create(FieldOptionsSchema);
+  setExtension(options, legacy_null_clears, target);
+  return options;
+};
 const resultOf = (field: string) => {
   const options = create(MessageOptionsSchema);
   setExtension(options, legacy_result, field);
@@ -121,6 +129,43 @@ const registry = createFileRegistry(
             field: [
               field("channel", 1, Type.ENUM, { typeName: ".t.Channel" }),
               field("phase", 2, Type.ENUM, { typeName: ".t.Phase" }),
+            ],
+          },
+          {
+            name: "Clearing",
+            field: [
+              field("note", 1, Type.STRING),
+              field("clear_note", 2, Type.BOOL, {
+                options: clearsNull("note"),
+              }),
+              field("count", 3, Type.INT32),
+              field("clear_count", 4, Type.BOOL, {
+                options: clearsNull("count"),
+              }),
+            ],
+          },
+          {
+            name: "Misspelled",
+            field: [
+              field("note", 1, Type.STRING),
+              field("clear_note", 2, Type.BOOL, {
+                options: clearsNull("nope"),
+              }),
+            ],
+          },
+          {
+            name: "NotABool",
+            field: [
+              field("note", 1, Type.STRING),
+              field("clear_note", 2, Type.STRING, {
+                options: clearsNull("note"),
+              }),
+            ],
+          },
+          {
+            name: "Itself",
+            field: [
+              field("flag", 1, Type.BOOL, { options: clearsNull("flag") }),
             ],
           },
         ],
@@ -264,5 +309,83 @@ describe("legacy_lowercase", () => {
       TRPCError,
     );
     expect(() => fromLegacy(Tagged, { channel: "nope" })).toThrow(TRPCError);
+  });
+});
+
+describe("legacy_null_clears", () => {
+  const Clearing = () => message("Clearing");
+
+  it("sets the switch for a key that is null, and only then", () => {
+    expect(fromLegacy(Clearing(), { note: null })).toEqual({
+      clearNote: true,
+    });
+    expect(fromLegacy(Clearing(), { note: null, count: null })).toEqual({
+      clearNote: true,
+      clearCount: true,
+    });
+    // Left out keeps it, and a value is the value: no switch either way.
+    expect(fromLegacy(Clearing(), {})).toEqual({});
+    expect(fromLegacy(Clearing(), { note: undefined })).toEqual({});
+    expect(fromLegacy(Clearing(), { note: "hi", count: 0 })).toEqual({
+      note: "hi",
+      count: 0,
+    });
+    expect(fromLegacy(Clearing(), { note: "hi", count: null })).toEqual({
+      note: "hi",
+      clearCount: true,
+    });
+  });
+
+  it("is not an input key: the switch is never read from the input", () => {
+    expect(
+      fromLegacy(Clearing(), { clearNote: true, clear_note: true }),
+    ).toEqual({});
+  });
+
+  it("skips a null that has no switch, as before", () => {
+    const Plain = message("Plain");
+    expect(fromLegacy(Plain, { item: null })).toEqual({});
+  });
+
+  it("fails on an option that names a field the message does not have, or is not a bool", () => {
+    const [, misspelled] = message("Misspelled").fields;
+    expect(() => nullClearsTarget(misspelled!)).toThrow(
+      /legacy_null_clears names "nope"/,
+    );
+    expect(() => fromLegacy(message("Misspelled"), {})).toThrow(/nope/);
+    const [, notABool] = message("NotABool").fields;
+    expect(() => nullClearsTarget(notABool!)).toThrow(/is for a bool/);
+    // A switch that names itself clears nothing.
+    expect(() => nullClearsTarget(message("Itself").fields[0]!)).toThrow(
+      /another field/,
+    );
+  });
+
+  // The rule that keeps a typo in a .proto from shipping: every switch in the
+  // contract names a field of its own message.
+  it("names a field of its own on every switch of the contract", async () => {
+    const dir = "packages/contract/src/gen/buzz/v1";
+    const files: DescFile[] = [];
+    for (const name of new Bun.Glob("*_pb.ts").scanSync(dir)) {
+      const exports = (await import(`../../${dir}/${name}`)) as Record<
+        string,
+        unknown
+      >;
+      for (const value of Object.values(exports)) {
+        if ((value as DescFile | undefined)?.kind === "file") {
+          files.push(value as DescFile);
+        }
+      }
+    }
+    const all = (messages: readonly DescMessage[]): DescMessage[] =>
+      messages.flatMap((m) => [m, ...all(m.nestedMessages)]);
+    const switches = all(files.flatMap((f) => f.messages))
+      .flatMap((m) => m.fields)
+      .filter((f) => nullClearsTarget(f) !== undefined)
+      .map((f) => `${f.parent.typeName}.${f.name}`);
+    expect(switches.toSorted()).toEqual([
+      "buzz.v1.ElectionServiceConfigureRequest.clear_closes_at",
+      "buzz.v1.ElectionServiceConfigureRequest.clear_opens_at",
+    ]);
   });
 });

@@ -96,6 +96,14 @@ var file_buzz_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		Filename:      "buzz/v1/options.proto",
 	},
 	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*string)(nil),
+		Field:         50004,
+		Name:          "buzz.v1.legacy_null_clears",
+		Tag:           "bytes,50004,opt,name=legacy_null_clears",
+		Filename:      "buzz/v1/options.proto",
+	},
+	{
 		ExtendedType:  (*descriptorpb.EnumOptions)(nil),
 		ExtensionType: (*bool)(nil),
 		Field:         50003,
@@ -124,6 +132,21 @@ var (
 	E_LegacyResult = &file_buzz_v1_options_proto_extTypes[1]
 )
 
+// Extension fields to descriptorpb.FieldOptions.
+var (
+	// legacy_null_clears marks a bool of a request that stands for a null: it
+	// names the field of the same message that the tRPC input set to null to
+	// clear it. A message cannot tell null from left out, so a procedure that
+	// clears a value on null and keeps it when left out (`election.configure`'s
+	// `opensAt`) gets a switch beside the field. While both backends run, the
+	// facade sets the bool when the input has that key and its value is null. The
+	// bool is not an input key itself. A name that is not a field of the message
+	// is a mistake in the .proto, and the facade throws.
+	//
+	// optional string legacy_null_clears = 50004;
+	E_LegacyNullClears = &file_buzz_v1_options_proto_extTypes[2]
+)
+
 // Extension fields to descriptorpb.EnumOptions.
 var (
 	// legacy_lowercase marks an enum whose procedure values are lowercase
@@ -132,7 +155,7 @@ var (
 	// way in.
 	//
 	// optional bool legacy_lowercase = 50003;
-	E_LegacyLowercase = &file_buzz_v1_options_proto_extTypes[2]
+	E_LegacyLowercase = &file_buzz_v1_options_proto_extTypes[3]
 )
 
 var File_buzz_v1_options_proto protoreflect.FileDescriptor
@@ -146,7 +169,8 @@ const file_buzz_v1_options_proto_rawDesc = "" +
 	"\x0eACCESS_OFFICER\x10\x02\x12\x16\n" +
 	"\x12ACCESS_SUPER_ADMIN\x10\x03:I\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x0f.buzz.v1.AccessR\x06access:F\n" +
-	"\rlegacy_result\x12\x1f.google.protobuf.MessageOptions\x18҆\x03 \x01(\tR\flegacyResult:I\n" +
+	"\rlegacy_result\x12\x1f.google.protobuf.MessageOptions\x18҆\x03 \x01(\tR\flegacyResult:M\n" +
+	"\x12legacy_null_clears\x12\x1d.google.protobuf.FieldOptions\x18Ԇ\x03 \x01(\tR\x10legacyNullClears:I\n" +
 	"\x10legacy_lowercase\x12\x1c.google.protobuf.EnumOptions\x18ӆ\x03 \x01(\bR\x0flegacyLowercaseB\x9b\x01\n" +
 	"\vcom.buzz.v1B\fOptionsProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
@@ -167,17 +191,19 @@ var file_buzz_v1_options_proto_goTypes = []any{
 	(Access)(0),                         // 0: buzz.v1.Access
 	(*descriptorpb.MethodOptions)(nil),  // 1: google.protobuf.MethodOptions
 	(*descriptorpb.MessageOptions)(nil), // 2: google.protobuf.MessageOptions
-	(*descriptorpb.EnumOptions)(nil),    // 3: google.protobuf.EnumOptions
+	(*descriptorpb.FieldOptions)(nil),   // 3: google.protobuf.FieldOptions
+	(*descriptorpb.EnumOptions)(nil),    // 4: google.protobuf.EnumOptions
 }
 var file_buzz_v1_options_proto_depIdxs = []int32{
 	1, // 0: buzz.v1.access:extendee -> google.protobuf.MethodOptions
 	2, // 1: buzz.v1.legacy_result:extendee -> google.protobuf.MessageOptions
-	3, // 2: buzz.v1.legacy_lowercase:extendee -> google.protobuf.EnumOptions
-	0, // 3: buzz.v1.access:type_name -> buzz.v1.Access
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	3, // [3:4] is the sub-list for extension type_name
-	0, // [0:3] is the sub-list for extension extendee
+	3, // 2: buzz.v1.legacy_null_clears:extendee -> google.protobuf.FieldOptions
+	4, // 3: buzz.v1.legacy_lowercase:extendee -> google.protobuf.EnumOptions
+	0, // 4: buzz.v1.access:type_name -> buzz.v1.Access
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	4, // [4:5] is the sub-list for extension type_name
+	0, // [0:4] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -193,7 +219,7 @@ func file_buzz_v1_options_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_options_proto_rawDesc), len(file_buzz_v1_options_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   0,
-			NumExtensions: 3,
+			NumExtensions: 4,
 			NumServices:   0,
 		},
 		GoTypes:           file_buzz_v1_options_proto_goTypes,

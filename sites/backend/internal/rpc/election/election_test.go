@@ -48,22 +48,38 @@ func code(err error) connect.Code { return connect.CodeOf(err) }
 
 // rig is the service on a fresh database.
 type rig struct {
-	pool  *pgxpool.Pool
-	srv   *rpctest.Server
-	flow  *flow.Flow
-	sent  *electiontest.Announcer
-	later *electiontest.Later
+	pool *pgxpool.Pool
+	srv  *rpctest.Server
+	flow *flow.Flow
+	sent *electiontest.Sender
 }
 
 func newRig(t *testing.T) rig {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	r := rig{pool: pool, sent: electiontest.NewAnnouncer(pool), later: &electiontest.Later{}}
+	r := rig{pool: pool, sent: electiontest.NewSender(pool)}
 	r.flow = flow.New(pool, r.sent)
 	r.srv = rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow, r.later.Defer), opts...)
+		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow), opts...)
 	})
 	return r
+}
+
+// drain is the facade asking, after a response, for the announcements to be sent:
+// a drain with a minute to start batches in.
+func (r rig) drain(t *testing.T) flow.Drained {
+	t.Helper()
+	out, err := r.flow.Drain(t.Context(), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// owedRows is how many announcements are queued and not finished.
+func (r rig) owedRows(t *testing.T) int {
+	t.Helper()
+	return r.count(t, `SELECT count(*) FROM buzz_election_announcement WHERE "sentAt" IS NULL`)
 }
 
 // member is a signed-in member with n counted check-ins, and the client that

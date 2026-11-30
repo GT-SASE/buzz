@@ -25,6 +25,9 @@ var atlanta = func() *time.Location {
 	return loc
 }()
 
+// Atlanta is the chapter's time zone, for a package that writes a time in it.
+func Atlanta() *time.Location { return atlanta }
+
 var (
 	// SchoolYearPattern matches ids such as 2026-2027.
 	SchoolYearPattern = regexp.MustCompile(`^\d{4}-\d{4}$`)
