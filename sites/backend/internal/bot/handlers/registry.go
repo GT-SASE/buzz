@@ -22,9 +22,8 @@ func Registry() (*Router, []CommandDefinition, error) {
 // not yet. Registering replaces a server's whole command list, so `buzzctl discord
 // register` refuses to run while any are left, and a test of the registered JSON fails
 // when a command moves out of this list without its handler being added to Registry,
-// or the other way round. The command that ports /task removes "task" here, and the one
-// that ports /event removes "event".
-var pendingCommands = []string{"event"}
+// or the other way round. /task and /event are ported, so nothing is pending.
+var pendingCommands = []string{}
 
 // PendingCommands lists the commands Registry does not have yet, by name.
 func PendingCommands() []string { return slices.Clone(pendingCommands) }
