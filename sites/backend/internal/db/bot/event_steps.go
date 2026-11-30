@@ -3,10 +3,7 @@ package bot
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // maxUserSteps is how many assignments a list reads before it says there are more.
@@ -22,16 +19,6 @@ type UserStep struct {
 	Kind         DiscordBotEventStepKind
 	StepStatus   DiscordBotTaskStatus
 	PickupTime   *string
-}
-
-// hoursAndMinutes is a time of day as HH:MM.
-func hoursAndMinutes(t pgtype.Time) *string {
-	if !t.Valid {
-		return nil
-	}
-	minutes := t.Microseconds / 60_000_000
-	text := fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
-	return &text
 }
 
 // stepKindOrder is the order of the kinds that can be assigned.

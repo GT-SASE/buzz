@@ -10,21 +10,6 @@ import (
 // maxTasks is how many tasks a list reads before it says there are more.
 const maxTasks = 100
 
-// minDBDate and maxDBDate bound the dates the date columns accept.
-var (
-	minDBDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-	maxDBDate = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
-)
-
-// dbDate reads a strict YYYY-MM-DD date inside the range the date columns accept.
-func dbDate(value string) (pgtype.Date, bool) {
-	t, err := time.Parse(time.DateOnly, value)
-	if err != nil || t.Format(time.DateOnly) != value || t.Before(minDBDate) || t.After(maxDBDate) {
-		return pgtype.Date{}, false
-	}
-	return pgtype.Date{Time: t, Valid: true}, true
-}
-
 // dateText is a date column as YYYY-MM-DD.
 func dateText(d pgtype.Date) string { return d.Time.Format(time.DateOnly) }
 

@@ -65,31 +65,30 @@ func mountBotOff(mux *http.ServeMux, secret string) {
 	})
 }
 
-// startBot opens the bot's database and mounts its routes, and returns what closes the
-// database. Whatever is wrong with the bot, the rest of the server runs: its routes
-// answer 503 instead, and the log names the setting and never its value, because a
-// connection error can quote the connection string.
-func startBot(ctx context.Context, mux *http.ServeMux, secret string) (stop func()) {
+// startBot opens the bot's database and mounts its routes. It returns the store, which
+// the bot's cron route shares and which is nil when there is no database to use, and
+// what closes it. Whatever is wrong with the bot, the rest of the server runs: its
+// routes answer 503 instead, and the log names the setting and never its value, because
+// a connection error can quote the connection string.
+func startBot(ctx context.Context, mux *http.ServeMux, secret string) (store *bot.Store, stop func()) {
 	return startBotWith(ctx, mux, secret, mountBot)
 }
 
-func startBotWith(ctx context.Context, mux *http.ServeMux, secret string, mount func(*http.ServeMux, *bot.Store, string) error) (stop func()) {
+func startBotWith(ctx context.Context, mux *http.ServeMux, secret string, mount func(*http.ServeMux, *bot.Store, string) error) (store *bot.Store, stop func()) {
 	store, err := openBot(ctx)
 	if err != nil {
-		slog.Error("the bot is off: DISCORD_BOT_DATABASE_URL is not usable", "setting", "DISCORD_BOT_DATABASE_URL")
+		slog.Error("the bot is off, and so is its cron route: DISCORD_BOT_DATABASE_URL is not usable", "setting", "DISCORD_BOT_DATABASE_URL")
 		mountBotOff(mux, secret)
-		return func() {}
+		return nil, func() {}
 	}
-	closeStore := func() {
+	stop = func() {
 		if store != nil {
 			store.Close()
 		}
 	}
 	if err := mount(mux, store, secret); err != nil {
 		slog.Error("the bot is off: its routes could not be set up", "detail", fmt.Sprintf("%T", err))
-		closeStore()
 		mountBotOff(mux, secret)
-		return func() {}
 	}
-	return closeStore
+	return store, stop
 }

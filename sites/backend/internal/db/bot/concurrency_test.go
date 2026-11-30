@@ -508,6 +508,57 @@ func TestConcurrencyReminderRuns(t *testing.T) {
 	})
 }
 
+// Two claims of one reminder at once: whoever inserts first holds it.
+//
+// ports: test/db-concurrency/reminder-runs.test.ts describe("two overlapping reminder runs")
+func TestConcurrencyReminderClaims(t *testing.T) {
+	t.Parallel()
+	s, b := newStore(t)
+	ctx := context.Background()
+
+	// ports: test/db-concurrency/reminder-runs.test.ts two overlapping reminder runs: only one of two claims on a task reminder gets a token
+	t.Run("only one of two claims on a task reminder gets a token", func(t *testing.T) {
+		_, taskID := openTask(t, s, b)
+		r := newRacers(t, b)
+		token, err := race(t, r, []stmt{{"INSERT INTO discord_bot.reminder_log (task_id, kind, due_date) VALUES ($1, 'one_day', $2)", []any{taskID, fixtureDueDate}}},
+			func(ctx context.Context) (string, error) {
+				return s.ClaimReminder(ctx, ReminderKey{TaskID: taskID, Kind: "one_day", DueDate: fixtureDueDate}, nil)
+			}, "COMMIT")
+		noError(t, err)
+		if token != "" {
+			t.Fatalf("the second claim got token %s, want none", token)
+		}
+		rows := query(t, b, "SELECT attempts, state::text AS state FROM discord_bot.reminder_log WHERE task_id = $1", taskID)
+		if len(rows) != 1 || rows[0]["attempts"] != int32(1) || rows[0]["state"] != "claimed" {
+			t.Errorf("log = %v", rows)
+		}
+	})
+
+	// ports: test/db-concurrency/reminder-runs.test.ts two overlapping reminder runs: only one of two claims on an event's step reminder gets a token
+	t.Run("only one of two claims on an event's step reminder gets a token", func(t *testing.T) {
+		g, _ := openTask(t, s, b)
+		var eventID string
+		noError(t, b.Admin.QueryRow(ctx, "SELECT id FROM discord_bot.events WHERE guild_id = $1", g.GuildID).Scan(&eventID))
+		// A step reminder can be claimed only for today or yesterday in the guild's zone.
+		zone, err := time.LoadLocation("America/New_York")
+		noError(t, err)
+		today := time.Now().In(zone).Format(time.DateOnly)
+
+		r := newRacers(t, b)
+		token, err := race(t, r, []stmt{{"INSERT INTO discord_bot.event_reminder_log (event_id, kind, reminder_date) VALUES ($1, 'daily_steps', $2)", []any{eventID, today}}},
+			func(ctx context.Context) (string, error) {
+				return s.ClaimEventReminder(ctx, EventReminderKey{EventID: eventID, Kind: "daily_steps", ReminderDate: today})
+			}, "COMMIT")
+		noError(t, err)
+		if token != "" {
+			t.Fatalf("the second claim got token %s, want none", token)
+		}
+		if n := countOf(t, b, "SELECT count(*)::int FROM discord_bot.event_reminder_log WHERE event_id = $1", eventID); n != 1 {
+			t.Errorf("%d log rows, want 1", n)
+		}
+	})
+}
+
 // The job lock against its other users. A wrong lock order shows up as a deadlock or
 // a wait that never ends, not as a wrong answer. Each test names its own job.
 //

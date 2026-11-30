@@ -100,7 +100,7 @@ func TestABotThatCannotStartTurnsOnlyItselfOff(t *testing.T) {
 			t.Setenv("DISCORD_BOT_DATABASE_URL", tt.url)
 			mux := newMux(build{Version: "3.0.12"}, nil)
 
-			stop := startBotWith(t.Context(), mux, testSecret, tt.mount)
+			_, stop := startBotWith(t.Context(), mux, testSecret, tt.mount)
 			stop()
 
 			do := func(method, path, secret string) *httptest.ResponseRecorder {

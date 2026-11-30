@@ -22,10 +22,14 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 		filepath.Join("db", "schema"),
 		filepath.Join("cmd", "buzzctl"),
 	}
-	// The tests of the handlers set up a guild and read back what a command wrote, as
-	// the superuser, which only the schema's own name can do. Their test files only:
-	// the handlers' own code still has no way round this package.
-	testsOnly := []string{filepath.Join("internal", "bot", "handlers")}
+	// The tests of the jobs that run on the bot's tables seed and read rows as the
+	// superuser, which is the one thing a test file of another package may do with the
+	// schema's name. Their non-test code may not.
+	allowedTests := []string{
+		filepath.Join("internal", "bot", "reminders"),
+		filepath.Join("cmd", "server"),
+		filepath.Join("internal", "bot", "handlers"),
+	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
@@ -39,8 +43,8 @@ func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 				return nil
 			}
 		}
-		if strings.HasSuffix(path, "_test.go") {
-			for _, dir := range testsOnly {
+		if strings.HasSuffix(rel, "_test.go") {
+			for _, dir := range allowedTests {
 				if strings.HasPrefix(rel, dir+string(filepath.Separator)) {
 					return nil
 				}
