@@ -131,6 +131,26 @@ CREATE TABLE public.buzz_election (
 );
 
 --
+-- Name: buzz_election_announcement; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.buzz_election_announcement (
+    id character varying(255) DEFAULT (gen_random_uuid())::text NOT NULL,
+    "electionId" character varying(255) NOT NULL,
+    phase character varying(16) NOT NULL,
+    title character varying(120) NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "claimedAt" timestamp with time zone,
+    "lastMemberId" character varying(255),
+    "sentAt" timestamp with time zone,
+    sent integer DEFAULT 0 NOT NULL,
+    failed integer DEFAULT 0 NOT NULL,
+    skipped integer DEFAULT 0 NOT NULL,
+    channel character varying(8),
+    CONSTRAINT buzz_election_announcement_phase_check CHECK (((phase)::text = ANY ((ARRAY['nominating'::character varying, 'voting'::character varying, 'published'::character varying])::text[])))
+);
+
+--
 -- Name: buzz_election_ballot; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -534,6 +554,13 @@ ALTER TABLE ONLY public.buzz_committee_application
 
 ALTER TABLE ONLY public.buzz_committee_cycle
     ADD CONSTRAINT buzz_committee_cycle_pkey PRIMARY KEY (id);
+
+--
+-- Name: buzz_election_announcement buzz_election_announcement_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.buzz_election_announcement
+    ADD CONSTRAINT buzz_election_announcement_pkey PRIMARY KEY (id);
 
 --
 -- Name: buzz_election_ballot buzz_election_ballot_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -988,6 +1015,13 @@ ALTER TABLE ONLY public.buzz_committee_application
 
 ALTER TABLE ONLY public.buzz_committee_cycle
     ADD CONSTRAINT "buzz_committee_cycle_createdById_buzz_user_id_fk" FOREIGN KEY ("createdById") REFERENCES public.buzz_user(id) ON DELETE SET NULL;
+
+--
+-- Name: buzz_election_announcement buzz_election_announcement_electionId_buzz_election_id_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.buzz_election_announcement
+    ADD CONSTRAINT "buzz_election_announcement_electionId_buzz_election_id_fk" FOREIGN KEY ("electionId") REFERENCES public.buzz_election(id) ON DELETE CASCADE;
 
 --
 -- Name: buzz_election_ballot buzz_election_ballot_candidateId_buzz_election_candidate_id_fk; Type: FK CONSTRAINT; Schema: public; Owner: -

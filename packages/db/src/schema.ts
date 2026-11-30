@@ -994,6 +994,45 @@ export const electionRoll = createTable(
 );
 
 /**
+ * The announcement a phase change owes the members: one row for each committed
+ * flip that has a message (nominating, voting, published), written in the flip's
+ * own transaction and drained by the Go backend, which claims it, mails the voter
+ * list in batches and saves its place (`lastMemberId`) after each. `claimedAt`
+ * is a lease: a drainer that died is resumed after it lapses. Only the Go
+ * backend reads or writes it; nothing in TypeScript does.
+ */
+export const electionAnnouncements = createTable(
+  "election_announcement",
+  (d) => ({
+    id: d
+      .varchar({ length: 255 })
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID())
+      .default(randomId),
+    electionId: d
+      .varchar({ length: 255 })
+      .notNull()
+      .references(() => elections.id, { onDelete: "cascade" }),
+    phase: d.varchar({ length: 16 }).$type<ElectionPhase>().notNull(),
+    title: d.varchar({ length: 120 }).notNull(),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    claimedAt: d.timestamp({ withTimezone: true }),
+    lastMemberId: d.varchar({ length: 255 }),
+    sentAt: d.timestamp({ withTimezone: true }),
+    sent: d.integer().notNull().default(0),
+    failed: d.integer().notNull().default(0),
+    skipped: d.integer().notNull().default(0),
+    channel: d.varchar({ length: 8 }),
+  }),
+  (t) => [
+    check(
+      idx("election_announcement_phase_check"),
+      sql`${t.phase} in ('nominating', 'voting', 'published')`,
+    ),
+  ],
+);
+
+/**
  * Who has voted on which position, and nothing about what they chose. The
  * primary key is what refuses a second vote. Written in the same transaction
  * as the ballot, but shares no column with `electionBallots` except the

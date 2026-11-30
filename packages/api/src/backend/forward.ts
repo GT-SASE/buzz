@@ -73,8 +73,19 @@ function targetFromEnv(): Target {
 
 type Client = Record<
   string,
-  (request: unknown, options: { timeoutMs: number }) => Promise<never>
+  (
+    request: unknown,
+    options: { timeoutMs: number; onHeader?: (headers: Headers) => void },
+  ) => Promise<never>
 >;
+
+/** Set by Go, to `election`, on a response whose call left an announcement owed. */
+const DRAIN_HEADER = "x-buzz-drain";
+const DRAIN_PATH = "/internal/election/announcements/drain";
+// Under the 60 s `maxDuration` of the routes that call Go. Go sends inside this
+// request, so what it has not sent when the function ends is left to the next
+// drain or the 09:00 cron.
+const DRAIN_TIMEOUT_MS = 55_000;
 
 export type CallOptions = {
   /** The caller's `Cookie` header. */
@@ -82,6 +93,12 @@ export type CallOptions = {
   /** A call made only to compare: Go serves it from a read-only pool. */
   shadow?: boolean;
   target?: Target;
+  /**
+   * Called when Go's response says an announcement is owed, so the caller can
+   * ask for a drain after it has answered (`drainAnnouncements`). Never called
+   * for a shadow call: that stack queues and sends nothing.
+   */
+  onDrain?: () => void;
 };
 
 /**
@@ -91,7 +108,7 @@ export type CallOptions = {
 export async function callGo(
   path: string,
   input: unknown,
-  { cookie, shadow = false, target }: CallOptions,
+  { cookie, shadow = false, target, onDrain }: CallOptions,
 ): Promise<unknown> {
   const [router = "", procedure = ""] = path.split(".");
   const service = SERVICES[router];
@@ -107,11 +124,57 @@ export async function callGo(
     }) as unknown as Client;
     const response = await client[method.localName]!(
       fromLegacy(method.input, input),
-      { timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS },
+      {
+        timeoutMs: shadow ? SHADOW_TIMEOUT_MS : GO_TIMEOUT_MS,
+        onHeader:
+          onDrain && !shadow
+            ? (headers) => {
+                if (headers.get(DRAIN_HEADER) === "election") onDrain();
+              }
+            : undefined,
+      },
     );
     return toLegacyResponse(method.output, response);
   } catch (cause) {
     throw toTRPCError(cause);
+  }
+}
+
+/**
+ * Asks Go to send the election announcements that are owed. Run it in Next's
+ * `after()`: Go sends inside this request, so the sends never depend on a
+ * goroutine outliving a response. Nothing here throws, and nothing it logs holds
+ * the secret or the address: a status or an error name only. A deployment with
+ * no `BACKEND_INTERNAL_SECRET` is refused by Go (401) and the announcement waits
+ * for the 09:00 cron.
+ */
+export async function drainAnnouncements(target?: Target): Promise<void> {
+  try {
+    const { baseUrl, internalSecret } = target ?? targetFromEnv();
+    const response = await fetch(baseUrl.replace(/\/+$/, "") + DRAIN_PATH, {
+      method: "POST",
+      headers: { "x-buzz-internal": internalSecret.trim() },
+      // The secret rides on this request: never follow it to another address.
+      redirect: "error",
+      signal: AbortSignal.timeout(DRAIN_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "election.drain",
+          status: response.status,
+        }),
+      );
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "election.drain",
+        error: error instanceof Error ? error.name : "unknown",
+      }),
+    );
   }
 }
 

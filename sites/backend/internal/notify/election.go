@@ -3,8 +3,6 @@ package notify
 import (
 	"context"
 	"regexp"
-
-	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 )
 
 // electionLink is where every election message points, and the second line of the
@@ -44,19 +42,6 @@ var addressLike = regexp.MustCompile(`[^\s<>"'(),;:\[\]]+@[^\s<>"'(),;:\[\]]+`)
 // address belongs.
 func redactAddresses(s string) string { return addressLike.ReplaceAllString(s, "<address>") }
 
-// detached is ctx without its cancellation and with its deadline: the sends
-// outlive the request that started them, because the change they announce has
-// committed, but not the time the caller allowed them. Without the deadline the
-// lookups and the batches would run on after the call that is waiting for them
-// has timed out, and a retry would announce again.
-func detached(ctx context.Context) (context.Context, context.CancelFunc) {
-	d := context.WithoutCancel(ctx)
-	if deadline, ok := ctx.Deadline(); ok {
-		return context.WithDeadline(d, deadline)
-	}
-	return d, func() {}
-}
-
 // sendElection emails one member the message of a phase. It reports whether it
 // went out, and logs why when it did not; with no mail account it did not.
 func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) bool {
@@ -70,28 +55,24 @@ func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) b
 	return true
 }
 
-// ElectionPhase tells the members who can take part that an election is
-// nominating, voting or published (notifyElectionPhase): an email to each of
-// recipients who has not switched election emails off, in batches, and a post to
-// the chapter's channel, which go out together. recipients is the flow's own rule
-// for who may take part, so who is told and who may vote cannot drift apart; it is
-// not called for a phase nobody is told about. Call it after the change has
-// committed, never inside its transaction.
-func (n *Notifier) ElectionPhase(ctx context.Context, q *buzz.Queries, title, phase string, recipients func(context.Context) ([]Recipient, error)) Notice {
+// ElectionEmails emails each of to the message of phase (notifyElectionPhase's
+// send), at most five at a time, and counts what went out and what did not. Who is
+// told, the opt-outs, and the place kept between batches are the caller's: the
+// election flow's drain. Nothing here runs inside a transaction.
+func (n *Notifier) ElectionEmails(ctx context.Context, title, phase string, to []Recipient) (sent, failed int32) {
 	subject, text, ok := electionCopy(phase, title)
 	if !ok {
-		return NoNotice
+		return 0, 0
 	}
-	// The change has committed. A request that is cancelled now must not drop the
-	// messages, so the send outlives the request, within its deadline.
-	ctx, cancel := detached(ctx)
-	defer cancel()
+	return inBatches(to, func(r Recipient) bool { return n.sendElection(ctx, r.Email, subject, text) })
+}
 
-	posted := make(chan Channel, 1)
-	go func() { posted <- n.PostToChannel(ctx, subject+"\n"+electionLink) }()
-	notice := n.toMembers(ctx, q, CategoryElection, recipients, func(to string) bool {
-		return n.sendElection(ctx, to, subject, text)
-	})
-	notice.Channel = <-posted
-	return notice
+// ElectionPost posts the announcement of phase to the chapter's channel: the
+// subject, a line break and the link to the portal.
+func (n *Notifier) ElectionPost(ctx context.Context, title, phase string) Channel {
+	subject, _, ok := electionCopy(phase, title)
+	if !ok {
+		return ChannelOff
+	}
+	return n.PostToChannel(ctx, subject+"\n"+electionLink)
 }

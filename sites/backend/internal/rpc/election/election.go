@@ -42,15 +42,26 @@ type Service struct {
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
 	flow  *flow.Flow
-	after flow.Defer
 }
 
-// New serves from pool, with phases changed by f. after sends the notices of a
-// flip a request triggered once its response is out; nil sends them in place. A
-// nil pool is for tests of the Mux, which refuse every call before a handler
-// runs.
-func New(pool *pgxpool.Pool, f *flow.Flow, after flow.Defer) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f, after: after}
+// DrainHeader is set on a response, to "election", when the call left an
+// announcement owed that this call did not send: the facade then asks for a drain
+// (after it has answered the member), which cmd/server serves. It names no
+// election and carries no count.
+const DrainHeader = "x-buzz-drain"
+
+// owed marks res when n announcements wait for a drain.
+func owed[T any](res *connect.Response[T], n int) *connect.Response[T] {
+	if n > 0 {
+		res.Header().Set(DrainHeader, "election")
+	}
+	return res
+}
+
+// New serves from pool, with phases changed by f. A nil pool is for tests of the
+// Mux, which refuse every call before a handler runs.
+func New(pool *pgxpool.Pool, f *flow.Flow) *Service {
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), flow: f}
 }
 
 // ts is an instant as the TypeScript read it from the driver: whole
@@ -118,8 +129,10 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		return nil, err
 	}
 	// A scheduled time that has passed takes effect on this request, not at the
-	// next cron run. Notices go out after the response.
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	// next cron run. Its announcement is drained after the response, on the
+	// facade's say-so (DrainHeader).
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -219,7 +232,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		}
 		p.Candidates = append(p.Candidates, cand)
 	}
-	return connect.NewResponse(res), nil
+	return owed(connect.NewResponse(res), run.Queued), nil
 }
 
 // Nominate puts the caller forward for a position, as themselves: the body
@@ -315,7 +328,8 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
 		return nil, err
 	}
-	if _, err := s.flow.RunScheduledFlips(ctx, time.Now(), s.after); err != nil {
+	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
+	if err != nil {
 		return nil, err
 	}
 	notOpen := func() error { return flow.BadRequest("Voting is not open for this election.") }
@@ -367,5 +381,5 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: candidateID}), nil
+	return owed(connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: candidateID}), run.Queued), nil
 }

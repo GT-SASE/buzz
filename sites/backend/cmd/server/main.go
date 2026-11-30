@@ -103,7 +103,7 @@ func main() {
 	live := stack{cfg: rpc.Config{Log: os.Stdout, Internal: auth.Internal(secret)}}
 	var shadow *stack
 	if !auth.SecretUsable(secret) {
-		slog.Warn("BACKEND_INTERNAL_SECRET is unset or too short: every /rpc call will be refused", "minLength", auth.MinSecretLen)
+		slog.Warn("BACKEND_INTERNAL_SECRET is unset or too short: every /rpc call and the election announcement drain will be refused", "minLength", auth.MinSecretLen)
 	}
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pool, err := db.Connect(ctx, url)
@@ -140,7 +140,9 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
-	mountCron(mux, cronFlow(live.pool, notify.FromEnv(os.Getenv)), os.Getenv("CRON_SECRET"))
+	announcer := cronFlow(live.pool, notify.FromEnv(os.Getenv))
+	mountCron(mux, announcer, os.Getenv("CRON_SECRET"))
+	mountDrain(mux, announcer, secret)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}

@@ -173,7 +173,7 @@ func TestNominationStatement(t *testing.T) {
 		srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 			// No pool: a call that reached the database would panic, and the
 			// failure interceptor would answer internal, not invalid_argument.
-			return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil), nil), opts...)
+			return buzzv1connect.NewElectionServiceHandler(New(nil, flow.New(nil, nil)), opts...)
 		})
 		member := buzzv1connect.NewElectionServiceClient(http.DefaultClient, srv.URL, rpctest.As("member-1", "MEMBER"))
 		for _, statement := range []string{"", "   ", string([]rune{10, 9, 0xa0, 0xfeff})} {
@@ -305,18 +305,18 @@ func TestCurrentOpensADueElectionAndAnnouncesAfterTheResponse(t *testing.T) {
 		t.Errorf("phase audit rows = %d, want 1", n)
 	}
 	// Nothing was sent inside either request; exactly one notice is queued.
-	if r.sent.Count() != 0 || r.later.Pending() != 1 {
-		t.Fatalf("announced %d, deferred %d; want 0 and 1", r.sent.Count(), r.later.Pending())
+	if r.sent.Count() != 0 || r.owedRows(t) != 1 {
+		t.Fatalf("announced %d, queued %d; want 0 and 1", r.sent.Count(), r.owedRows(t))
 	}
-	r.later.Run()
+	r.drain(t)
 	if r.sent.Count() != 1 || r.sent.Calls[0].Stored != "voting" {
 		t.Errorf("announcements = %+v, want one, with the voting phase stored", r.sent.Calls)
 	}
 
 	// A later request finds nothing left to do.
 	currentOf(t, first)
-	if r.later.Pending() != 0 {
-		t.Error("a later request deferred another notice")
+	if n := r.count(t, `SELECT count(*) FROM buzz_election_announcement`); n != 1 || r.owedRows(t) != 0 {
+		t.Errorf("announcement rows = %d with %d owed, want the one, sent", n, r.owedRows(t))
 	}
 }
 
