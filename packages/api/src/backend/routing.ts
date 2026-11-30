@@ -16,15 +16,15 @@
 export const GO: readonly string[] = [
   "notification.mine",
   "notification.save",
-  "resume.mine",
-  // resume.remove and headshot.remove wait for the upload routes. Those routes
-  // (resume, headshot, the officer's resume download) still use the database and
-  // their own tokens directly, and move to Go with their own flip; the two follow
-  // it. See "Board photos" and "Stored bytes" in docs/go-backend.md.
   "announcement.get",
   "announcement.set",
-  "headshot.mine",
-  "headshot.seats",
+  // The whole routers: the procedures, and what the upload routes ask of Go
+  // (`ROUTE_CALLS`): resume.upload, resume.download, resume.downloadMember,
+  // headshot.upload and headshot.removeMine.
+  "resume.*",
+  "headshot.*",
+  // Only this route call of the page router: its other procedures stay on TypeScript.
+  "page.uploadImage",
 ];
 // `chapter.*` is not here on purpose: its answers carry the instant they were
 // asked at (the past and upcoming split, the 30-day window, `until`), and Go
