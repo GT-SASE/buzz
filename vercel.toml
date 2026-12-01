@@ -6,6 +6,18 @@
 bunVersion = "1.4.x"
 regions = ["cle1"]
 
+# With services, Vercel does not lift the frontend's next/image config up to the
+# project, and turns its image optimizer on only when the project declares one,
+# so without this every /_next/image request is a 404. These mirror
+# sites/web/next.config.ts: deviceSizes plus Next's default imageSizes, Next's
+# default quality, format and cache time. tests/repo/deploy.test.ts keeps them
+# in step.
+[images]
+sizes = [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920]
+qualities = [75]
+formats = ["image/webp"]
+minimumCacheTTL = 14400
+
 [env]
 AUTH_REDIRECT_PROXY_URL = "https://buzzsase.vercel.app/api/auth"
 
@@ -45,10 +57,17 @@ service = "backend"
 format = "url"
 env = "PRIVATE_API_URL"
 
-# The Go preset finds go.mod here and cmd/server/main.go as the entrypoint.
+# The Go preset finds go.mod here and cmd/server/main.go as the entrypoint. A
+# buildCommand replaces the preset's `go build`, so this one builds the server
+# itself. Production applies the buzz migrations first (goose owns them since P33):
+# a failed migration or a missing DATABASE_URL fails the build, so the old
+# deployment keeps serving. DATABASE_URL is the pooled host here; buzzctl maps it
+# to the direct one, which the migration's session lock needs. Previews share the production database and never
+# migrate. The bot's migrations are the owner's, by hand (docs/SETUP.md).
 [services.backend]
 root = "sites/backend/"
 framework = "go"
+buildCommand = 'if [ "$VERCEL_ENV" = production ]; then go run ./cmd/buzzctl migrate up buzz; fi && go build -o "${VERCEL_OUTPUT_FILE:-bin/server}" ./cmd/server'
 ignoreCommand = 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; *) exit 1;; esac'
 
 # The first match wins, and a request routed into a service is never retried on

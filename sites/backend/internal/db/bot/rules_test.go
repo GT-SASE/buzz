@@ -23,8 +23,8 @@ import (
 //   - "queryAs keeps its role while the bot's runner shares the connection" guards
 //     PGlite's one session, which queryAs and the bot's runner shared. Here each call
 //     takes its own pooled connection, and queryAs's SET LOCAL ends with its transaction.
-//   - The migration ledger (drizzle_migrations) is not in the derived dump, so the
-//     grants cases over LEDGER_TABLES have no table to run on.
+//   - The migration ledger (goose's) is checked by TestBotAppHasNoPrivilegeOnTheMigrationLedger, so the
+//     grants cases over LEDGER_TABLES are not run here.
 
 const (
 	insufficientPrivilege = "42501"

@@ -143,8 +143,8 @@ flowchart LR
 
 ## Database
 
-Postgres through Drizzle. Every table is prefixed `buzz_`; migrations live in
-`packages/db/drizzle`.
+Postgres, read through Drizzle. Every table is prefixed `buzz_`; the goose
+migrations live in `sites/backend/db/migrations`.
 
 ```mermaid
 flowchart LR

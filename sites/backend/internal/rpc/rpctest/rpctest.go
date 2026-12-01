@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -135,4 +136,34 @@ func Refused(t *testing.T, what string, err error, code connect.Code, message st
 	if !errors.As(err, &ce) || ce.Code() != code || ce.Message() != message {
 		t.Errorf("%s: got %v, want %s %q", what, err, code, message)
 	}
+}
+
+// freshMinuteMargin is how much of the current minute a test that counts
+// rate-limit hits needs left. The longest such test runs a few seconds on a
+// loaded machine.
+const freshMinuteMargin = 15 * time.Second
+
+// FreshMinute makes the rest of the test run inside one rate-limit window. The
+// limiter counts in fixed windows that start on a multiple of the interval, a
+// minute for every limit here, and keeps one row per key and window, so a test
+// that makes enough calls to reach a limit, or reads the count of a key, sees
+// its hits split over two rows when a minute boundary falls in the middle. When
+// less than freshMinuteMargin of the minute is left, FreshMinute waits for the
+// next one; otherwise it returns at once. Call it before the first hit.
+func FreshMinute(t testing.TB) {
+	t.Helper()
+	select {
+	case <-time.After(untilFreshMinute(time.Now())):
+	case <-t.Context().Done():
+	}
+}
+
+// untilFreshMinute is how long FreshMinute waits at now: nothing while the
+// minute has freshMinuteMargin or more left, else the rest of it and a moment.
+func untilFreshMinute(now time.Time) time.Duration {
+	left := now.Truncate(time.Minute).Add(time.Minute).Sub(now)
+	if left >= freshMinuteMargin {
+		return 0
+	}
+	return left + 50*time.Millisecond
 }

@@ -204,6 +204,7 @@ func TestPreferences(t *testing.T) {
 // Go only: what the router does around the row.
 func TestSaveSpendsTheTypeScriptKeyAndRefusesTheTwentyFirst(t *testing.T) {
 	r := newRig(t)
+	rpctest.FreshMinute(t)
 	ada, grace := r.as(t, "ada"), r.as(t, "grace")
 
 	if _, err := ada.Save(t.Context(), connect.NewRequest(bools(true, true))); err != nil {

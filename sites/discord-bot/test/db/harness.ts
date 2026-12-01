@@ -9,8 +9,6 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import type pg from "pg";
 
 export { fakeId } from "../support/ids.ts";
@@ -40,13 +38,16 @@ export function pgConnection(client: pg.Client): Connection {
   };
 }
 
-/** What the bot is built from: the Drizzle migrations. */
-export const MIGRATIONS_DIR = join(
+/** What the bot is built from: the goose migrations, which the Go backend owns. */
+const MIGRATIONS_DIR = join(
   import.meta.dirname,
   "..",
   "..",
+  "..",
+  "backend",
   "db",
-  "drizzle",
+  "migrations",
+  "bot",
 );
 
 /**
@@ -72,6 +73,7 @@ export const INSUFFICIENT_PRIVILEGE = "42501";
  * may create roles, and owns the database and its public schema, as on Neon, plus the
  * empty discord_bot schema docs/SETUP.md has the owner make before the first migration
  * (the migration tool keeps its ledger there). Safe to run more than once in a cluster.
+ * The ledger itself is not made here, so a test database has none.
  */
 const SERVER_SETUP = `
   DO $$
@@ -89,25 +91,35 @@ const SERVER_SETUP = `
   CREATE SCHEMA IF NOT EXISTS discord_bot AUTHORIZATION ${MIGRATION_OWNER};
 `;
 
-/** Applies every migration as the owner, as `bun run db:migrate` does on Neon. */
-async function migrateAsOwner(
-  db: PGlite,
-  folder: string = MIGRATIONS_DIR,
-): Promise<void> {
+/** The migration files, oldest first: goose runs them in the order of their names. */
+function migrationNames(): string[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+}
+
+/**
+ * The Up section of a goose file: all of it to the line that starts Down, or to the
+ * end. goose's directives are SQL comments, so it runs as plain SQL on any connection.
+ */
+function upSection(file: string): string {
+  const down = file.indexOf("\n-- +goose Down");
+  return down === -1 ? file : `${file.slice(0, down)}\n`;
+}
+
+/** Applies every migration as the owner, as `buzzctl migrate` does on Neon, less the ledger. */
+async function migrateAsOwner(db: PGlite): Promise<void> {
   await db.exec(`SET ROLE ${MIGRATION_OWNER}`);
   try {
-    await migrate(drizzle(db), {
-      migrationsFolder: folder,
-      migrationsSchema: "discord_bot",
-      migrationsTable: "drizzle_migrations",
-    });
+    for (const name of migrationNames()) {
+      await db.exec(
+        upSection(readFileSync(join(MIGRATIONS_DIR, name), "utf8")),
+      );
+    }
   } finally {
     await db.exec("RESET ROLE");
   }
 }
-
-/** Applies the Drizzle migrations to a database, as the owner, as `db:migrate` does. */
-export const migrateWithDrizzle = migrateAsOwner;
 
 /** What stands in for the trigger that made a new event's steps, for rows put in by hand. */
 const SEED_STEPS = `
@@ -121,14 +133,6 @@ const SEED_STEPS = `
   CREATE TRIGGER test_seed_steps AFTER INSERT ON discord_bot.events
     FOR EACH ROW EXECUTE FUNCTION discord_bot.test_seed_steps();
 `;
-
-/** A server as a Neon project starts: an owner, an empty `discord_bot` schema, nothing else. */
-export async function newServer(): Promise<PGlite> {
-  const db = new PGlite();
-  await db.waitReady;
-  await db.exec(SERVER_SETUP);
-  return db;
-}
 
 /** A fresh server with every migration applied, built from nothing. */
 async function buildMigratedDb(
@@ -174,12 +178,9 @@ function dumpPath(): string {
   const hash = createHash("sha256")
     .update(readFileSync(import.meta.filename))
     .update(readFileSync(pglite));
-  for (const name of readdirSync(MIGRATIONS_DIR).sort()) {
-    if (name.endsWith(".sql")) {
-      hash.update(name).update(readFileSync(join(MIGRATIONS_DIR, name)));
-    }
+  for (const name of migrationNames()) {
+    hash.update(name).update(readFileSync(join(MIGRATIONS_DIR, name)));
   }
-  hash.update(readFileSync(join(MIGRATIONS_DIR, "meta", "_journal.json")));
   return join(DUMP_DIR, `${hash.digest("hex").slice(0, 20)}.tar`);
 }
 

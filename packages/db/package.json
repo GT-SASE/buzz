@@ -10,10 +10,6 @@
     "./schema": "./src/schema.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio",
     "db:seed": "bun scripts/seed.ts",
     "db:seed:calendar": "bun scripts/seed-fall-2026.ts",
     "typecheck": "tsrs --noEmit --fast",
@@ -26,9 +22,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.11",
     "postgres": "^4.0.0",
     "tsrs": "0.20.1-ts7.1.0-beta",
     "typescript-7": "npm:typescript@^7.0.0"

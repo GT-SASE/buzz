@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/GT-SASE/buzz/sites/backend/db/schema"
+	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 )
 
 var (
@@ -28,7 +28,7 @@ var (
 )
 
 // onUpdateTables are the tables whose Drizzle "updatedAt" has $onUpdate. Not
-// every updatedAt does (buzz_page_version's is set by hand), and buzz.sql, which
+// every updatedAt does (buzz_page_version's is set by hand), and the migrations, which
 // says nothing of it, cannot tell them apart.
 func onUpdateTables(t *testing.T) map[string]bool {
 	t.Helper()
@@ -61,10 +61,10 @@ func onUpdateTables(t *testing.T) map[string]bool {
 	return tables
 }
 
-// updatedAtOf is the line of "updatedAt" in the table of buzz.sql, or "" when
+// updatedAtOf is the line of "updatedAt" in the table of the buzz migrations, or "" when
 // the table has none.
 func updatedAtOf(table string) string {
-	_, rest, ok := strings.Cut(schema.Buzz, "CREATE TABLE public."+table+" (")
+	_, rest, ok := strings.Cut(migrations.BuzzSQL, "CREATE TABLE public."+table+" (")
 	if !ok {
 		return ""
 	}

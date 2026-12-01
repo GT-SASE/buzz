@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
@@ -11,6 +11,7 @@ import type * as ResumeRoute from "../../sites/web/src/app/api/portal/resume/rou
 import type * as PageImageRoute from "../../sites/web/src/app/api/admin/page-image/route";
 
 import { guardTestDatabase } from "../../packages/mcp/src/checks";
+import { buzzSchemaSql } from "../helpers/buzz-schema";
 import {
   bytesOf,
   GIF_B64,
@@ -57,7 +58,6 @@ mock.module("../../packages/api/src/backend/route", () => ({
   servedByGo: () => mode === "go",
 }));
 
-const SCHEMA = "sites/backend/db/schema/buzz.sql";
 const SECRET = "u".repeat(40);
 const SLOW = 120_000;
 const INHERITED = [
@@ -139,7 +139,7 @@ describe.skipIf(!process.env.PARITY)(
       await admin.unsafe(`create database ${name}`);
       const workUrl = onDatabase(adminUrl, name);
       sql = connect(workUrl);
-      await sql.unsafe(readFileSync(SCHEMA, "utf8"));
+      await sql.unsafe(buzzSchemaSql());
 
       // The Go binary, built once. Windows needs the suffix to run it.
       const binary = join(
@@ -220,7 +220,13 @@ describe.skipIf(!process.env.PARITY)(
       };
 
       // A published board: one seat for each member who may upload a photo.
-      const seatHolders = ["ts-winner", "ts-burst", "go-winner", "go-burst"];
+      const seatHolders = [
+        "ts-winner",
+        "ts-burst",
+        "go-winner",
+        "go-burst",
+        "go-nonform",
+      ];
       const [election] = await sql<{ id: string }[]>`
       insert into public.buzz_election (year, title, phase)
       values ('2999-3000', 'upload routes', 'published') returning id`;
@@ -323,6 +329,16 @@ describe.skipIf(!process.env.PARITY)(
     }
 
     /** The same as a string with this side's names and instants made alike. */
+    /**
+     * The limits are fixed windows that start on the minute, in each side's own clock.
+     * A run that counts uploads must not straddle two of them, or the second window
+     * forgets what the first counted: start it with room to finish in one.
+     */
+    async function withinOneWindow() {
+      const left = 60_000 - (Date.now() % 60_000);
+      if (left < 25_000) await Bun.sleep(left + 250);
+    }
+
     function alike(value: unknown): unknown {
       return JSON.parse(
         JSON.stringify(value)
@@ -409,6 +425,7 @@ describe.skipIf(!process.env.PARITY)(
     // runs after both: three refusals each cost one of the six a minute, so only three
     // photos fit after them.
     async function headshotLimitPlay() {
+      await withinOneWindow();
       const burst = await who("burst");
       const out: unknown[] = [];
       out.push([
@@ -557,6 +574,7 @@ describe.skipIf(!process.env.PARITY)(
 
     // Eight a minute. The statuses show where the ninth is refused.
     async function resumeLimitPlay() {
+      await withinOneWindow();
       const burst = await who("burst");
       const out: number[] = [];
       for (let i = 0; i < 10; i++) {
@@ -632,6 +650,7 @@ describe.skipIf(!process.env.PARITY)(
 
     // Twelve a minute, and a refused file counts: three refusals leave nine uploads.
     async function pageImageLimitPlay() {
+      await withinOneWindow();
       const burst = await who("page-burst", "ADMIN");
       const statuses: number[] = [];
       let last: unknown;
@@ -765,6 +784,7 @@ describe.skipIf(!process.env.PARITY)(
     // Eight a minute, and a request Next refuses before Go sees it still counts: the
     // ninth is limited whatever the first eight were.
     async function refusedLimitPlay() {
+      await withinOneWindow();
       const out: unknown[] = [];
       for (const [label, file] of [
         ["no file", null],
@@ -799,31 +819,77 @@ describe.skipIf(!process.env.PARITY)(
       SLOW,
     );
 
-    it(
-      "count a résumé body that is not a form as an upload, and answer it with a refusal",
-      async () => {
+    /** A POST whose body is not a form, from a member, signed in. */
+    function notAForm(path: string, person: Person) {
+      signedIn = { user: person };
+      const url = `http://localhost:3000${path}`;
+      return Object.assign(
+        new Request(url, {
+          method: "POST",
+          body: "not a form",
+          headers: {
+            "content-type": "text/plain",
+            cookie: `${sessionCookieName()}=${tokens.get(person.id)!}`,
+          },
+        }),
+        { nextUrl: new URL(url) },
+      ) as never;
+    }
+
+    // Each of these reads the body after Go has counted or will count the upload, and
+    // a body that is not a form is a request with no file: it counts, and is refused.
+    it.each([
+      {
+        name: "résumé",
+        label: "not-a-form",
+        role: "MEMBER",
+        path: "/api/portal/resume",
+        send: (req: never) => routes.resume.POST(req),
+        // Eight a minute.
+        refused: 8,
+        message: "Choose a PDF to upload.",
+      },
+      {
+        name: "headshot",
+        label: "nonform",
+        role: "MEMBER",
+        path: "/api/portal/headshot",
+        send: (req: never) => routes.headshot.POST(req),
+        // Six a minute.
+        refused: 6,
+        message: "Choose an image to upload.",
+      },
+      {
+        name: "page image",
+        label: "page-nonform",
+        role: "ADMIN",
+        path: "/api/admin/page-image",
+        send: (req: never) => routes.pageImage.POST(req),
+        // Twelve a minute.
+        refused: 12,
+        message: "Choose an image to upload.",
+      },
+    ])(
+      "count a $name body that is not a form as an upload, and answer it with a refusal",
+      async ({ label, role, path, send, refused, message }) => {
         mode = "go";
-        const member = await who("not-a-form");
-        const statuses: number[] = [];
-        for (let i = 0; i < 10; i++) {
-          signedIn = { user: member };
-          const url = "http://localhost:3000/api/portal/resume";
-          const req = Object.assign(
-            new Request(url, {
-              method: "POST",
-              body: "not a form",
-              headers: {
-                "content-type": "text/plain",
-                cookie: `${sessionCookieName()}=${tokens.get(member.id)!}`,
-              },
-            }),
-            { nextUrl: new URL(url) },
-          ) as never;
-          statuses.push((await routes.resume.POST(req)).status);
+        await withinOneWindow();
+        const member = await who(label, role);
+        const answers: { status: number; error: string }[] = [];
+        for (let i = 0; i < refused + 2; i++) {
+          const response = await send(notAForm(path, member));
+          answers.push({
+            status: response.status,
+            error: ((await response.json()) as { error: string }).error,
+          });
         }
+        const statuses = answers.map((answer) => answer.status);
         expect(statuses).toEqual([
-          400, 400, 400, 400, 400, 400, 400, 400, 429, 429,
+          ...Array<number>(refused).fill(400),
+          429,
+          429,
         ]);
+        expect(answers[0]!.error).toBe(message);
       },
       SLOW,
     );

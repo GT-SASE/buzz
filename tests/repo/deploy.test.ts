@@ -19,6 +19,12 @@ type Vercel = {
   env: { AUTH_REDIRECT_PROXY_URL?: string; PRIVATE_API_URL?: string };
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
+  images?: {
+    sizes: number[];
+    qualities: number[];
+    formats: string[];
+    minimumCacheTTL: number;
+  };
   rewrites: { source: string; destination: { service: string } }[];
 };
 
@@ -78,7 +84,7 @@ describe("vercel deploy", () => {
     },
   );
 
-  it("applies committed migrations before the Next build", () => {
+  it("builds the Next app, and migrates in the backend's production build", () => {
     expect(frontend.buildCommand).toContain("bun run vercel-build");
     expect(frontend.installCommand).toContain("frozen-lockfile");
     expect(vercel.bunVersion).toBe("1.4.x");
@@ -100,17 +106,33 @@ describe("vercel deploy", () => {
     );
     expect(pkg.scripts["vercel-build"]).toBe("bun scripts/vercel-build.mjs");
 
+    // goose owns the migrations (P33), so the Next build no longer applies any.
     const script = readFileSync("scripts/vercel-build.mjs", "utf8");
-    expect(script).toContain("bun run db:migrate");
+    expect(script).not.toContain("db:migrate");
+    expect(script).toContain("turbo run build --filter=@buzz/web");
+
+    // The backend's own build replaces the Go preset's, so it migrates in
+    // production only (a preview shares the production database), before it
+    // builds the server, and a failed migration stops the build.
+    const migrate = "go run ./cmd/buzzctl migrate up buzz";
+    const build = "go build";
+    expect(backend.buildCommand).toContain('if [ "$VERCEL_ENV" = production ]');
+    expect(backend.buildCommand).toContain(migrate + "; fi && " + build);
+    expect(backend.buildCommand).toContain("./cmd/server");
+    expect(backend.buildCommand).toContain("VERCEL_OUTPUT_FILE");
+    expect(frontend.buildCommand).not.toContain("migrate");
 
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
     expect(ci).toContain("bun run vercel-build");
 
-    const journal = readFileSync(
-      "packages/db/drizzle/meta/_journal.json",
-      "utf8",
-    );
-    expect(journal).toContain("0002_wandering_queen_noir");
+    // The baselines are what a fresh database is built from.
+    for (const set of ["buzz", "bot"]) {
+      expect(
+        existsSync(`sites/backend/db/migrations/${set}/00001_baseline.sql`),
+      ).toBe(true);
+    }
+    expect(existsSync("packages/db/drizzle")).toBe(false);
+    expect(existsSync("sites/discord-bot/db/drizzle")).toBe(false);
   });
 
   it("builds the web app and the Go backend as two services in cle1", () => {
@@ -162,6 +184,7 @@ describe("vercel deploy", () => {
       "/",
       "/portal/signin",
       "/api/trpc/event.upcoming",
+      "/api/rpc/buzz.v1.EventService/GetById",
       "/api/discord/interactions",
       "/api/cron/elections",
       "/healthz",
@@ -212,6 +235,7 @@ describe("vercel deploy", () => {
     // setting names one, and a setting added later must not go under 60.
     for (const file of [
       "sites/web/src/app/api/trpc/[trpc]/route.ts",
+      "sites/web/src/app/api/rpc/[...path]/route.ts",
       "sites/web/src/app/api/discord/interactions/route.ts",
       "sites/web/src/app/api/cron/discord-reminders/route.ts",
       "sites/web/src/app/portal/(member)/elections/page.tsx",
@@ -225,6 +249,26 @@ describe("vercel deploy", () => {
     for (const [pattern, config] of Object.entries(functions)) {
       expect(config.maxDuration ?? 60, pattern).toBeGreaterThanOrEqual(60);
     }
+  });
+
+  it("turns Vercel's image optimizer on with the sizes next/image asks for", () => {
+    // With services Vercel does not lift the frontend's image config to the
+    // project, and /_next/image is a 404 without a project-level one.
+    const nextConfig = readFileSync("sites/web/next.config.ts", "utf8");
+    const deviceSizes = /deviceSizes:\s*\[([^\]]*)\]/
+      .exec(nextConfig)?.[1]
+      ?.split(",")
+      .map((size) => Number(size.trim()));
+    expect(deviceSizes?.length).toBeGreaterThan(0);
+    const otherKeys = /imageSizes|qualities|formats|minimumCacheTTL/;
+    expect(otherKeys.test(nextConfig)).toBe(false);
+    const nextDefaultImageSizes = [16, 32, 48, 64, 96, 128, 256, 384];
+    expect(vercel.images?.sizes).toEqual(
+      [...nextDefaultImageSizes, ...(deviceSizes ?? [])].sort((a, b) => a - b),
+    );
+    expect(vercel.images?.qualities).toEqual([75]);
+    expect(vercel.images?.formats).toEqual(["image/webp"]);
+    expect(vercel.images?.minimumCacheTTL).toBe(14400);
   });
 
   it("schedules each cron on a route the web app serves", () => {

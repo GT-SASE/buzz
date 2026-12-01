@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { repoPath } from "./repo";
 
 const BOT_DIR = "sites/discord-bot";
-export const BOT_MIGRATIONS_DIR = `${BOT_DIR}/db/drizzle`;
+export const BOT_MIGRATIONS_DIR = "sites/backend/db/migrations/bot";
 
 /** Loads a bot module by file URL so the MCP typecheck does not follow it. */
 async function importBot<T>(file: string): Promise<T> {

@@ -11,7 +11,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 declare const process: { env: { NODE_ENV?: string } };
 
 /** Where the Go service mounts its RPCs: `Prefix` in sites/backend/internal/rpc. */
-const RPC_PREFIX = "/rpc";
+export const RPC_PREFIX = "/rpc";
 
 export type BackendOptions = {
   /** The service's origin, such as the `PRIVATE_API_URL` binding. */
@@ -60,6 +60,29 @@ function sessionToken(cookie: string | null | undefined): string | undefined {
 }
 
 /**
+ * The headers a call to the service carries to prove who is calling: the
+ * internal secret, the caller's session if the cookie holds one, and the shadow
+ * mark. Every caller, a typed client or the browser proxy, builds them here.
+ */
+export function backendHeaders({
+  internalSecret,
+  cookie,
+  shadow,
+}: Pick<BackendOptions, "internalSecret" | "cookie" | "shadow">): Record<
+  string,
+  string
+> {
+  const token = sessionToken(cookie);
+  return {
+    // fetch drops the whitespace around a header value, and the service drops it
+    // from the variable too, so a secret saved with a trailing newline still matches.
+    "x-buzz-internal": internalSecret.trim(),
+    ...(token ? { "x-buzz-session": token } : {}),
+    ...(shadow ? { "x-buzz-shadow": "1" } : {}),
+  };
+}
+
+/**
  * A Connect client for one generated service, over fetch so it runs wherever
  * the Next app does (Bun included). Requests are plain JSON over POST.
  *
@@ -68,15 +91,11 @@ function sessionToken(cookie: string | null | undefined): string | undefined {
  */
 export function createBackendClient<S extends DescService>(
   service: S,
-  { baseUrl, internalSecret, cookie, shadow, timeoutMs }: BackendOptions,
+  { baseUrl, timeoutMs, ...caller }: BackendOptions,
 ): Client<S> {
-  const token = sessionToken(cookie);
+  const headers = Object.entries(backendHeaders(caller));
   const addHeaders: Interceptor = (next) => (req) => {
-    // fetch drops the whitespace around a header value, and the service drops it
-    // from the variable too, so a secret saved with a trailing newline still matches.
-    req.header.set("x-buzz-internal", internalSecret.trim());
-    if (token) req.header.set("x-buzz-session", token);
-    if (shadow) req.header.set("x-buzz-shadow", "1");
+    for (const [name, value] of headers) req.header.set(name, value);
     return next(req);
   };
   return createClient(

@@ -40,7 +40,7 @@ import {
 
 /**
  * `row_versions` as an insert writes it: the columns that are given, the rest left to
- * their defaults (`id`, `changed_at` and `xid`). Not part of the schema drizzle-kit reads;
+ * their defaults (`id`, `changed_at` and `xid`). Not part of the schema in `schema.ts`;
  * it is only the shape Drizzle needs for an insert-select.
  */
 const newVersion = botSchema.table("row_versions", {

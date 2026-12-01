@@ -1,5 +1,5 @@
 // Package testdb gives each Go test its own Postgres database, cloned from a
-// template that holds db/schema/buzz.sql. Tests use TEST_DATABASE_URL only,
+// template that the buzz goose migrations built. Tests use TEST_DATABASE_URL only,
 // which must point at a disposable local server: the guard is the one in
 // packages/mcp/src/checks.ts (guardTestDatabase), minus its comparison with
 // the repo .env, which Go never reads.
@@ -22,8 +22,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/GT-SASE/buzz/sites/backend/db/schema"
+	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/migrate"
 )
 
 const envKey = "TEST_DATABASE_URL"
@@ -112,12 +113,12 @@ func New(t testing.TB) (pool *pgxpool.Pool, dbURL string) {
 	return pool, dbURL
 }
 
-// ensureTemplate builds the template database for the current buzz.sql, named
+// ensureTemplate builds the template database for the current migrations, named
 // by a hash of it, once per server: concurrent test binaries queue on an
 // advisory lock. A template counts as built when it is marked IS_TEMPLATE,
 // which is the last step, so a build that died halfway is rebuilt.
 func ensureTemplate(ctx context.Context, admin *pgx.Conn, base string) (string, error) {
-	sum := sha256.Sum256([]byte(schema.Buzz))
+	sum := sha256.Sum256([]byte(migrations.BuzzSQL))
 	name := "buzz_tpl_" + hex.EncodeToString(sum[:6])
 
 	if _, err := admin.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", name); err != nil {
@@ -138,16 +139,8 @@ func ensureTemplate(ctx context.Context, admin *pgx.Conn, base string) (string, 
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+quote(name)); err != nil {
 		return "", err
 	}
-	conn, err := pgx.Connect(ctx, withDatabase(base, name))
-	if err != nil {
-		return "", err
-	}
-	// With no arguments Exec uses the simple protocol, which takes the whole
-	// dump as one multi-statement string.
-	_, err = conn.Exec(ctx, schema.Buzz)
-	_ = conn.Close(context.WithoutCancel(ctx))
-	if err != nil {
-		return "", fmt.Errorf("apply db/schema/buzz.sql: %w", err)
+	if err := migrateUp(ctx, withDatabase(base, name), "", migrate.Buzz); err != nil {
+		return "", fmt.Errorf("apply the buzz migrations: %w", err)
 	}
 	_, err = admin.Exec(ctx, "ALTER DATABASE "+quote(name)+" IS_TEMPLATE true")
 	return name, err
@@ -184,4 +177,16 @@ func withDatabase(rawURL, name string) string {
 	}
 	u.Path = "/" + name
 	return u.String()
+}
+
+// migrateUp runs the set's migrations on the database at rawURL, as role when
+// that is not empty.
+func migrateUp(ctx context.Context, rawURL, role string, set migrate.Set) error {
+	conn, err := migrate.Open(rawURL, role)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	_, err = migrate.Up(ctx, conn, set)
+	return err
 }

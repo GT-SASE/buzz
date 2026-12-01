@@ -983,6 +983,7 @@ func TestMentorshipLeaveGroup(t *testing.T) {
 func TestMentorshipRateLimit(t *testing.T) {
 	t.Run("signup, withdraw, join and leave share one limit of 10 a minute per member, under the TypeScript key", func(t *testing.T) {
 		r := newRig(t)
+		rpctest.FreshMinute(t)
 		ada := r.member(t, "ada", "Ada")
 		bea := r.member(t, "bea", "Bea")
 		calls := map[string]func() error{

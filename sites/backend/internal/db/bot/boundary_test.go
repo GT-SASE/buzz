@@ -14,13 +14,13 @@ import (
 func TestOnlyThisPackageNamesTheBotSchema(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "..") // sites/backend
-	// Where the schema's name belongs: this package, the test databases and dump that
-	// build it, and buzzctl, which dumps it.
+	// Where the schema's name belongs: this package, the test databases and migrations
+	// that build it, and the migrate package, which applies and adopts them.
 	allowed := []string{
 		filepath.Join("internal", "db", "bot"),
 		filepath.Join("internal", "testdb"),
-		filepath.Join("db", "schema"),
-		filepath.Join("cmd", "buzzctl"),
+		filepath.Join("db", "migrations"),
+		filepath.Join("internal", "migrate"),
 	}
 	// The tests of the jobs that run on the bot's tables seed and read rows as the
 	// superuser, which is the one thing a test file of another package may do with the

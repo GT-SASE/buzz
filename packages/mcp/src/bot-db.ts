@@ -9,19 +9,20 @@ type Row = Record<string, string | boolean | null>;
 /** One database object: `name` is schema-qualified, `detail` its description. */
 export type DbObject = { name: string; detail: string };
 
-/** Each Drizzle migration's SQL, in the order drizzle-kit runs them. */
+/**
+ * The Up section of each goose migration, in file order: the text to the line that
+ * starts Down, or all of it. goose's directives are SQL comments, so it runs as it is.
+ */
 function migrationsUp(): { name: string; sql: string }[] {
   const dir = repoPath(BOT_MIGRATIONS_DIR);
   return readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort()
-    .map((name) => ({
-      name,
-      sql: readFileSync(path.join(dir, name), "utf8").replaceAll(
-        "--> statement-breakpoint",
-        "",
-      ),
-    }));
+    .map((name) => {
+      const file = readFileSync(path.join(dir, name), "utf8");
+      const down = file.indexOf("\n-- +goose Down");
+      return { name, sql: down === -1 ? file : file.slice(0, down) };
+    });
 }
 
 const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;

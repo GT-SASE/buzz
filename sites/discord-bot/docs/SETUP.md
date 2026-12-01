@@ -65,25 +65,28 @@ This needs Postgres 17 or newer, which buzz's project already is. You need the o
 
 ### Make the schema and `bot_app`
 
-In Neon's SQL editor, signed in as the owner, run this. Make the password first with `openssl rand -hex 32` and save it in the password manager. The schema has to exist before the first migration, because the migration tool keeps its record of applied migrations in `discord_bot.drizzle_migrations`.
+In Neon's SQL editor, signed in as the owner, run this. Make the password first with `openssl rand -hex 32` and save it in the password manager. The schema has to exist before the first migration, because the migration tool (goose) keeps its record of applied migrations in `discord_bot.goose_db_version`.
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS discord_bot;
 CREATE ROLE bot_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '<password>';
 ```
 
-If `bot_app` already exists (a second run), use `ALTER ROLE bot_app PASSWORD '<password>';` instead. The migrations give `bot_app` its grants on `discord_bot` and set its timeouts. They create nothing in `public` and change nothing there, including its grants and the owner's default privileges.
+If `bot_app` already exists (a second run), use `ALTER ROLE bot_app PASSWORD '<password>';` instead. The migrations give `bot_app` its grants on `discord_bot`. The first one also makes the role, with its timeouts, when it is missing (a database test server has none), but never sets a password. A role made as above is checked: one with superuser, bypassrls, inherit or createrole is refused, and its timeouts are set either way, which takes the owner who made it. They create nothing in `public` and change nothing there, including its grants and the owner's default privileges.
 
 ### Run the migrations
 
-From `sites/discord-bot`, with the owner's string. `db/migrate.ts` applies the files in `db/drizzle` and keeps its record in `discord_bot.drizzle_migrations`.
+From `sites/backend`, with the owner's string. `buzzctl migrate up bot` applies the files in `db/migrations/bot` and keeps its record in `discord_bot.goose_db_version`.
 
 ```sh
 read -rs OWNER_URL
-DATABASE_URL="$OWNER_URL" bun run db:migrate
+cd sites/backend
+DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate up bot
 ```
 
-**Expect:** `Migrations applied.` Run it again and it prints the same and changes nothing; two at once take turns.
+**Expect:** `OK    up 00001_baseline.sql`. Run it again and it prints `bot: no pending migrations` and changes nothing; two at once take turns.
+
+**A database the old Drizzle migrator already migrated** (production) has every table, so `up` stops with `built by Drizzle`. Run `DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate adopt bot` once instead, with a `pg_dump` of the server's major version on the PATH (or in `PG_DUMP`). It checks that the schema is the one the Drizzle migrations left, with a read-only dump, records the baseline as applied, and changes nothing else; on a difference it prints the lines and records nothing.
 
 **Failure looks like:** `permission denied`. Use the project's owner role, never `bot_app`. `schema "discord_bot" does not exist` means the SQL above was not run.
 

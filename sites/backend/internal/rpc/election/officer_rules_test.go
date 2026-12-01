@@ -587,6 +587,7 @@ func TestListAndYears(t *testing.T) {
 func TestExportTallyHoldsCountsAndNoVoter(t *testing.T) {
 	// ports: elections-v2 "the tally export is for officers, waits for the close, and holds counts but no voter"
 	r := newRig(t)
+	rpctest.FreshMinute(t)
 	boss := r.officer(t, "boss")
 	runner := r.member(t, "csv-runner", 1)
 	r.member(t, "csv-rival", 1)

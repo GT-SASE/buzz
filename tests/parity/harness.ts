@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SQL } from "bun";
@@ -16,6 +16,7 @@ import { authConfig } from "../../packages/auth/src/config";
 import { sessionCookieName } from "../../packages/contract/src/client";
 import { createDb } from "../../packages/db/src/index";
 import { guardTestDatabase } from "../../packages/mcp/src/checks";
+import { buzzSchemaSql } from "../helpers/buzz-schema";
 
 /**
  * Runs one procedure twice, once as TypeScript and once as Go, each on its own
@@ -108,7 +109,6 @@ const INHERITED = [
   "PGPASSWORD",
 ];
 
-const SCHEMA = "sites/backend/db/schema/buzz.sql";
 const DAY = 86_400_000;
 const SECRET = "p".repeat(40);
 
@@ -355,7 +355,7 @@ export async function startHarness(): Promise<Harness> {
   try {
     await admin.unsafe(`create database ${template}`);
     const seed = connect(templateUrl);
-    await seed.unsafe(readFileSync(SCHEMA, "utf8"));
+    await seed.unsafe(buzzSchemaSql());
     for (const [who, f] of Object.entries(FIXTURES) as [
       keyof typeof FIXTURES,
       (typeof FIXTURES)[keyof typeof FIXTURES],

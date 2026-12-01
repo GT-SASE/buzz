@@ -38,6 +38,119 @@ describe("guardTestDatabase", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("refuses a fragment, which parsers read differently", () => {
+    for (const url of [
+      "postgresql://u@db.example.com#@localhost/x",
+      "postgresql://u@localhost:5544/x#sslmode=disable",
+    ]) {
+      const r = guardTestDatabase({ TEST_DATABASE_URL: url }, undefined);
+      expect(r).toEqual({
+        ok: false,
+        reason: "TEST_DATABASE_URL has a # in it.",
+      });
+    }
+  });
+
+  it("judges the string as the child reads it: no whitespace, no trimming", () => {
+    for (const url of [
+      " postgresql://u@localhost:5544/x",
+      "postgresql://u@localhost:5544/x\n",
+      "postgresql://u@localhost:5544/x host=db.example.com",
+      " ",
+    ]) {
+      const r = guardTestDatabase({ TEST_DATABASE_URL: url }, undefined);
+      expect(r).toEqual({
+        ok: false,
+        reason: "TEST_DATABASE_URL has whitespace in it.",
+      });
+    }
+  });
+
+  it("reads the scheme case-sensitively, as pgconn does", () => {
+    for (const url of [
+      "POSTGRES://u@localhost:5544/x",
+      "Postgresql://u@localhost:5544/x",
+    ]) {
+      const r = guardTestDatabase({ TEST_DATABASE_URL: url }, undefined);
+      expect(r).toEqual({
+        ok: false,
+        reason: "TEST_DATABASE_URL is not a postgres:// URL.",
+      });
+    }
+  });
+
+  it("refuses an empty host and a list of hosts", () => {
+    expect(
+      guardTestDatabase({ TEST_DATABASE_URL: "postgresql:///x" }, undefined),
+    ).toEqual({
+      ok: false,
+      reason: "TEST_DATABASE_URL names no host, or an empty one.",
+    });
+    for (const url of [
+      "postgresql://localhost,db.example.com/x",
+      "postgresql://db.example.com,localhost/x",
+      "postgresql://localhost:5544,db.example.com:5432/x",
+    ]) {
+      const r = guardTestDatabase({ TEST_DATABASE_URL: url }, undefined);
+      expect(r.ok).toBe(false);
+    }
+  });
+
+  it("refuses neon.tech however it is escaped", () => {
+    const r = guardTestDatabase(
+      {
+        TEST_DATABASE_URL:
+          "postgresql://u@localhost/x?application_name=%6Eeon.tech",
+      },
+      undefined,
+    );
+    expect(r).toEqual({
+      ok: false,
+      reason: "TEST_DATABASE_URL points at neon.tech.",
+    });
+  });
+
+  it("refuses a query it cannot read strictly, and an @ in it", () => {
+    for (const [query, reason] of [
+      ["a=1;host=db.example.com", "has a query that cannot be read."],
+      ["a=%zz", "has a query that cannot be read."],
+      ["a=u@db.example.com", "has an @ in its query."],
+    ] as const) {
+      const r = guardTestDatabase(
+        { TEST_DATABASE_URL: `postgresql://u@localhost:5544/x?${query}` },
+        undefined,
+      );
+      expect(r).toEqual({ ok: false, reason: `TEST_DATABASE_URL ${reason}` });
+    }
+  });
+
+  it("refuses an override whatever its case or escaping", () => {
+    for (const name of ["HOST", "Host", "%68ost", "d%62name"]) {
+      const r = guardTestDatabase(
+        { TEST_DATABASE_URL: `postgresql://u@localhost:5544/x?${name}=y` },
+        undefined,
+      );
+      expect(r.ok).toBe(false);
+    }
+  });
+
+  it("refuses anything but a postgres URL", () => {
+    for (const url of ["mysql://u@localhost/x", "http://localhost/x"]) {
+      const r = guardTestDatabase({ TEST_DATABASE_URL: url }, undefined);
+      expect(r).toEqual({
+        ok: false,
+        reason: "TEST_DATABASE_URL is not a postgres:// URL.",
+      });
+    }
+    for (const scheme of ["postgres", "postgresql"]) {
+      const r = guardTestDatabase(
+        { TEST_DATABASE_URL: `${scheme}://u@localhost:5544/x` },
+        undefined,
+      );
+      expect(r.ok).toBe(true);
+    }
+  });
+
   it("refuses a query that overrides the host or the database", () => {
     // pgx and libpq read these over the URL, so a local-looking URL can dial anywhere.
     for (const param of [
@@ -312,11 +425,11 @@ describe("failureLines", () => {
 describe("workspace versions and migrations", () => {
   it("finds no workspace off the site version and lists both migration sets", async () => {
     expect(versionMismatches()).toEqual([]);
-    expect(await find("0011", "migration")).toBe(
-      "packages/db/drizzle/0011_page.sql",
+    expect(await find("00001_baseline.sql", "migration")).toBe(
+      "sites/backend/db/migrations/buzz/00001_baseline.sql",
     );
-    expect(await find("0000_baseline", "migration")).toBe(
-      "sites/discord-bot/db/drizzle/0000_baseline.sql",
+    expect(await find("bot/00001_baseline.sql", "migration")).toBe(
+      "sites/backend/db/migrations/bot/00001_baseline.sql",
     );
   });
 });

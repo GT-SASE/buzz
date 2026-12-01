@@ -136,8 +136,9 @@ async function uploadViaGo(req: NextRequest) {
     const { headshot } = await goBackend(req.headers.get("cookie"));
     await headshot.reserveUpload({});
 
-    const form = await req.formData();
-    const file = form.get("file");
+    // A body that is not a form, or is cut short, is a request with no file.
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
     if (!(file instanceof File)) {
       return jsonError("Choose an image to upload.", 400);
     }

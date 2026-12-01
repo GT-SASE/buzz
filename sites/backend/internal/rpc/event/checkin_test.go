@@ -212,6 +212,7 @@ func TestManualCheckInOfAFreeEventStillWritesItsLedgerRow(t *testing.T) {
 
 func TestManualCheckInTakesTheOfficersTokensUnderTheTypeScriptsKey(t *testing.T) {
 	f := setup(t)
+	rpctest.FreshMinute(t)
 	f.event(spec{id: "gbm", startsAt: clock})
 	officer := f.as("officer")
 	// The token is taken before anything is looked up, so a refused call counts too.

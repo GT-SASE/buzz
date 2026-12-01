@@ -24,7 +24,7 @@ import (
 )
 
 // The tests here run the real router over a real Postgres, built from
-// db/schema/bot.sql and reached as bot_app, as the bot reaches it. Discord is a fake:
+// the bot's migrations and reached as bot_app, as the bot reaches it. Discord is a fake:
 // it records the edits to the original reply, refuses every other way of posting, and
 // fails the reads a test tells it to. Each test skips without TEST_DATABASE_URL.
 //

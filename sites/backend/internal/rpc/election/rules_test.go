@@ -234,6 +234,7 @@ func TestUnknownRowsAreNotFound(t *testing.T) {
 func TestElectionActionsAreRateLimited(t *testing.T) {
 	// Twenty a minute, counted under the key the TypeScript used so both backends share it.
 	r := newRig(t)
+	rpctest.FreshMinute(t)
 	m := r.member(t, "m", 1)
 	for i := range 20 {
 		err := try(m.WithdrawNomination, &buzzv1.ElectionServiceWithdrawNominationRequest{CandidateId: "nope"})

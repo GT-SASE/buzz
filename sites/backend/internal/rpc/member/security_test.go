@@ -139,6 +139,7 @@ func TestOfficerMethodsRefuseMembersAndTheSignedOut(t *testing.T) {
 // user from the session, whatever the body names.
 func TestAMemberNeverReadsOrWritesAnother(t *testing.T) {
 	r := boardRig(t)
+	rpctest.FreshMinute(t)
 	r.user(t, "ada", ptr("Ada"), "MEMBER")
 	r.user(t, "bea", ptr("Bea"), "MEMBER")
 	r.event(t, "e1", at("2031-10-01T18:00:00Z"), false)
