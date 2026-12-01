@@ -8,12 +8,24 @@
  *
  * Entries are a procedure path (`event.getById`), a router (`event.*`) or `*`.
  * A router's queries join `SHADOW` when its Go service and parity cases land,
- * and a mutation stays off until its flip; `GO` is empty until a flip.
+ * and a mutation stays off until its flip; `GO` holds what has flipped.
  *
  * `BUZZ_FORCE_TS` is the rollback: the same kind of list, comma separated,
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
-export const GO: readonly string[] = [];
+export const GO: readonly string[] = [
+  "notification.mine",
+  "notification.save",
+  "announcement.get",
+  "announcement.set",
+  // The whole routers: the procedures, and what the upload routes ask of Go
+  // (`ROUTE_CALLS`): resume.upload, resume.download, resume.downloadMember,
+  // headshot.upload and headshot.removeMine.
+  "resume.*",
+  "headshot.*",
+  // Only this route call of the page router: its other procedures stay on TypeScript.
+  "page.uploadImage",
+];
 // `chapter.*` is not here on purpose: its answers carry the instant they were
 // asked at (the past and upcoming split, the 30-day window, `until`), and Go
 // answers after TypeScript, so a shadow call would differ by design. Its parity
@@ -31,14 +43,9 @@ export const SHADOW: readonly string[] = [
   // Not member.metrics: its `since` instants are the clock, so Go, which answers
   // after TypeScript, would differ on every call. Its parity case reads it.
   "member.profile",
-  "notification.mine",
   "page.byId",
   "page.list",
   "page.versions",
-  "resume.mine",
-  "announcement.get",
-  "headshot.mine",
-  "headshot.seats",
   "mentorship.mine",
   "mentorship.groups",
   "mentorship.myGroup",

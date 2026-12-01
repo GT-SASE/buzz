@@ -1,5 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 
+import { stubEnv } from "../helpers/env";
+
 import {
   HREF_MAX,
   LABEL_MAX,
@@ -14,6 +16,9 @@ mock.module("../../packages/auth/src/index.ts", () => ({
 }));
 
 const { createCaller } = await import("../../packages/api/src/root");
+// The procedure is in GO, so a call goes to Go unless it is forced back. This tests the
+// TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const {
   ANNOUNCEMENT_HREF_MAX,
   ANNOUNCEMENT_LABEL_MAX,

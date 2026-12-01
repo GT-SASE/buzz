@@ -21,6 +21,14 @@ const { GO } = await import("../../packages/api/src/backend/routing");
 const openGo = (...paths: string[]) =>
   (GO as string[]).splice(0, GO.length, ...paths);
 
+// No service is open in git either (`LIVE`); these tests open the one they call.
+const { LIVE } = await import("../../sites/web/src/rpc/services");
+const openLive = (...services: string[]) => {
+  const live = LIVE as Set<string>;
+  live.clear();
+  for (const service of services) live.add(service);
+};
+
 const route = await import("../../sites/web/src/app/api/rpc/[...path]/route");
 
 const SECRET = "s".repeat(40);
@@ -46,6 +54,7 @@ function request(headers: Record<string, string> = {}): Req {
 let fetched: { url: string; headers: Record<string, string> }[];
 beforeEach(() => {
   openGo("announcement.get");
+  openLive("buzz.v1.AnnouncementService");
   afters.length = 0;
   fetched = [];
   stubEnv("PRIVATE_API_URL", "http://backend.internal:8080");
@@ -120,8 +129,18 @@ describe("/api/rpc", () => {
     expect(fetched).toEqual([]);
   });
 
-  it("answers 404 for every call while GO is empty, which is how it ships", async () => {
+  it("answers 404 for every call while GO is empty", async () => {
     openGo();
+    const response = await route.POST(
+      request({ "sec-fetch-site": "same-origin" }),
+      BANNER,
+    );
+    expect(response.status).toBe(404);
+    expect(fetched).toEqual([]);
+  });
+
+  it("answers 404 for a service whose pages are not on Connect, though GO lists it", async () => {
+    openLive();
     const response = await route.POST(
       request({ "sec-fetch-site": "same-origin" }),
       BANNER,

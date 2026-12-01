@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 
+import { stubEnv } from "../helpers/env";
+
 mock.module("../../packages/auth/src/index.ts", () => ({
   auth: async () => null,
   handlers: {},
@@ -18,6 +20,9 @@ mock.module("next/cache", () => ({
 
 const { db, pages, users } = await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// The procedure is in GO, so a call goes to Go unless it is forced back. This tests the
+// TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { ANNOUNCEMENT_SLUG } = await import("../../packages/api/src/page-slug");
 const { getAnnouncement } =
   await import("../../sites/web/src/data/announcement");
