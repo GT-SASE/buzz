@@ -2,6 +2,7 @@
 package db
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -171,4 +172,82 @@ func TestConnectVerifiesRemoteTLS(t *testing.T) {
 			t.Error("a local sslmode=disable connection got TLS")
 		}
 	})
+}
+
+func TestDirectURL(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, in, want, wantErr string }{
+		{
+			name: "takes -pooler off a Neon pooled host",
+			in:   "postgresql://u@ep-cool-rain-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require",
+			want: "postgresql://u@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb?sslmode=require",
+		},
+		{
+			name: "keeps the port",
+			in:   "postgresql://u@ep-cool-rain-123456-pooler.us-east-2.aws.neon.tech:5432/neondb",
+			want: "postgresql://u@ep-cool-rain-123456.us-east-2.aws.neon.tech:5432/neondb",
+		},
+		{
+			name: "leaves a Neon direct host alone",
+			in:   "postgresql://u@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb",
+			want: "postgresql://u@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb",
+		},
+		{
+			name: "leaves local Postgres alone",
+			in:   "postgresql://postgres@localhost:5432/buzz",
+			want: "postgresql://postgres@localhost:5432/buzz",
+		},
+		{
+			name:    "refuses a pooler it cannot map",
+			in:      "postgresql://u@db-pooler.example.com/buzz",
+			wantErr: "DATABASE_URL_UNPOOLED",
+		},
+		{
+			name: "leaves a host that only has pooler in a label",
+			in:   "postgresql://u@ep-cool-rain-123456.pooler-eu-1.neon.tech/neondb",
+			want: "postgresql://u@ep-cool-rain-123456.pooler-eu-1.neon.tech/neondb",
+		},
+		{
+			name:    "refuses -pooler in the domain of a Neon host",
+			in:      "postgresql://u@ep-cool-rain-123456-pooler.x-pooler.neon.tech/neondb",
+			wantErr: "DATABASE_URL_UNPOOLED",
+		},
+		{name: "returns what it cannot parse", in: "postgres://u@%zz/db", want: "postgres://u@%zz/db"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := DirectURL(c.in)
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Errorf("DirectURL(%q) = %q, %v, want an error naming %s", c.in, got, err, c.wantErr)
+				}
+				return
+			}
+			if err != nil || got != c.want {
+				t.Errorf("DirectURL(%q) = %q, %v, want %q", c.in, got, err, c.want)
+			}
+		})
+	}
+}
+
+// Whatever PoolerURL makes, DirectURL undoes.
+func TestDirectURLUndoesPoolerURL(t *testing.T) {
+	t.Parallel()
+	direct := "postgresql://u@ep-cool-rain-123456.us-east-2.aws.neon.tech:5432/neondb?sslmode=require"
+	got, err := DirectURL(PoolerURL(direct))
+	if err != nil || got != direct {
+		t.Errorf("DirectURL(PoolerURL(x)) = %q, %v, want %q", got, err, direct)
+	}
+}
+
+func TestMigrationConfigRefusesAPooler(t *testing.T) {
+	t.Parallel()
+	_, err := MigrationConfig("postgres://u@ep-quiet-sun-123456-pooler.us-east-2.aws.neon.tech/buzz?sslmode=require")
+	if err == nil || !strings.Contains(err.Error(), "-pooler") {
+		t.Errorf("MigrationConfig on a pooler = %v, want a refusal naming -pooler", err)
+	}
+	cfg, err := MigrationConfig("postgres://u@localhost:5432/buzz")
+	if err != nil || cfg.Host != "localhost" {
+		t.Errorf("MigrationConfig on local Postgres = %v, %v, want it accepted", cfg, err)
+	}
 }

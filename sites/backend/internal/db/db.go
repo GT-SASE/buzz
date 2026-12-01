@@ -163,3 +163,32 @@ func MigrationConfig(rawURL string) (*pgx.ConnConfig, error) {
 	}
 	return cfg, nil
 }
+
+// DirectURL is rawURL pointed at the direct endpoint, which a migration needs: it
+// takes a session-level advisory lock, and a pooler (PgBouncer in transaction
+// mode) would hand the lock to another session. It is the inverse of PoolerURL: a
+// Neon pooled host, `ep-…-pooler.….neon.tech`, loses the `-pooler` of its first
+// label. Any other host is returned as given, local Postgres included, except a
+// non-Neon host that names a pooler, which cannot be mapped and is refused.
+func DirectURL(rawURL string) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		// pgx reports the unreadable URL later, with the password masked.
+		return rawURL, nil //nolint:nilerr // See above.
+	}
+	host := u.Hostname()
+	if !strings.Contains(host, "-pooler") {
+		return rawURL, nil
+	}
+	endpoint, domain, _ := strings.Cut(host, ".")
+	direct, isPooled := strings.CutSuffix(endpoint, "-pooler")
+	if !strings.HasSuffix(host, ".neon.tech") || !isPooled || strings.Contains(domain, "-pooler") {
+		return "", fmt.Errorf("db: %q is a pooler host this cannot map to a direct one: set DATABASE_URL_UNPOOLED to the direct connection string", host)
+	}
+	port := u.Port()
+	u.Host = direct + "." + domain
+	if port != "" {
+		u.Host += ":" + port
+	}
+	return u.String(), nil
+}

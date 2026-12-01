@@ -61,7 +61,8 @@ env = "PRIVATE_API_URL"
 # buildCommand replaces the preset's `go build`, so this one builds the server
 # itself. Production applies the buzz migrations first (goose owns them since P33):
 # a failed migration or a missing DATABASE_URL fails the build, so the old
-# deployment keeps serving. Previews share the production database and never
+# deployment keeps serving. DATABASE_URL is the pooled host here; buzzctl maps it
+# to the direct one, which the migration's session lock needs. Previews share the production database and never
 # migrate. The bot's migrations are the owner's, by hand (docs/SETUP.md).
 [services.backend]
 root = "sites/backend/"

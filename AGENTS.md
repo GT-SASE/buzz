@@ -57,7 +57,7 @@ Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from th
 - `bun run test` = `test:node` (`--isolate`, ignores `*.tsx`) then `test:dom` (`.test.tsx`, happy-dom preload in `tests/setup/dom.ts`)
 - `bun run typecheck` (tsrs, fast) and `bun run typecheck:tsc` (tsc, the deciding check)
 - `bun run format:write`, `bun run lint:fix`
-- `bun run db:migrate` (`buzzctl migrate up buzz` on `DATABASE_URL`, a disposable DB only; needs the Go toolchain) and `db:seed | db:seed:calendar`. The bot's schema: `go run ./cmd/buzzctl migrate up bot` from `sites/backend`, as the owner, with the `discord_bot` schema made first
+- `bun run db:migrate` (`buzzctl migrate up buzz` on `DATABASE_URL_UNPOOLED` or `DATABASE_URL`, a disposable DB only; a Neon pooled host is mapped to its direct one; needs the Go toolchain) and `db:seed | db:seed:calendar`. The bot's schema: `go run ./cmd/buzzctl migrate up bot` from `sites/backend`, as the owner, with the `discord_bot` schema made first
 - `bun run smoke` = `bun scripts/smoke.mjs` against the live site
 - Discord bot (`sites/discord-bot`, `bun run --cwd sites/discord-bot <script>`): `test`, `test:db`, `test:db:concurrency` (needs `CONCURRENCY_DATABASE_URL` and `BOT_APP_PASSWORD`, see its README), `commands:register <guild-id>...` (replaces those servers' slash commands; needs the Discord env vars, never run it in a test)
 - `bun run parity`: the TypeScript-against-Go parity harness (`tests/parity`; needs the Go toolchain and `TEST_DATABASE_URL`, CI job `parity`)

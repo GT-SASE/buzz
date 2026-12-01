@@ -301,3 +301,31 @@ func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 		})
 	}
 }
+
+// The owner's role carries the request path's 10 s statement_timeout on Neon, which
+// would cancel a slow migration halfway. Open's connections run with their own.
+func TestOpenOverridesTheDatabasesStatementTimeout(t *testing.T) {
+	dbURL := emptyDatabase(t, migrate.Buzz)
+	execSQL(t, dbURL, `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET statement_timeout = ''10s''', current_database()); END $$`)
+	show := func(row interface{ Scan(...any) error }) string {
+		var got string
+		if err := row.Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	plain, err := pgx.Connect(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = plain.Close(context.WithoutCancel(t.Context())) }()
+	if got := show(plain.QueryRow(t.Context(), "SHOW statement_timeout")); got != "10s" {
+		t.Fatalf("a plain connection has statement_timeout %q, want the database's 10s: the setup did not take", got)
+	}
+
+	conn := open(t, dbURL)
+	if got := show(conn.QueryRowContext(t.Context(), "SHOW statement_timeout")); got != "10min" {
+		t.Errorf("a migration connection has statement_timeout %q, want 10min", got)
+	}
+}

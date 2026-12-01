@@ -82,23 +82,31 @@ func Lookup(name string) (Set, bool) {
 	return Set{}, false
 }
 
+// statementTimeout is the longest a statement of a migration may run. The owner's
+// role carries the request path's 10 s (`ALTER ROLE ... SET statement_timeout`), which
+// would cancel a slow index build or backfill halfway; a finite value, not none, so a
+// statement stuck behind another session's lock fails the build rather than holds it.
+const statementTimeout = "10min"
+
 // Open is a handle on the database for migrating it. A migration holds a
-// session-level lock, so rawURL is the direct endpoint, never a pooler. A
-// non-empty role is taken on for every connection, as the owner of a database
-// does that has no login of its own.
+// session-level lock, so rawURL is the direct endpoint, never a pooler. Every
+// connection runs with statementTimeout instead of the role's, and with a non-empty
+// role taken on, as the owner of a database does that has no login of its own.
 func Open(rawURL, role string) (*sql.DB, error) {
 	cfg, err := db.MigrationConfig(rawURL)
 	if err != nil {
 		return nil, err
 	}
-	var opts []stdlib.OptionOpenDB
-	if role != "" {
-		opts = append(opts, stdlib.OptionAfterConnect(func(ctx context.Context, c *pgx.Conn) error {
-			_, err := c.Exec(ctx, "SET ROLE "+pgx.Identifier{role}.Sanitize())
+	return stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(func(ctx context.Context, c *pgx.Conn) error {
+		if _, err := c.Exec(ctx, "SET statement_timeout = '"+statementTimeout+"'"); err != nil {
 			return err
-		}))
-	}
-	return stdlib.OpenDB(*cfg, opts...), nil
+		}
+		if role == "" {
+			return nil
+		}
+		_, err := c.Exec(ctx, "SET ROLE "+pgx.Identifier{role}.Sanitize())
+		return err
+	})), nil
 }
 
 // ErrUnadopted is Up's refusal of a database that Drizzle built.
