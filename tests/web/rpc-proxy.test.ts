@@ -1,23 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 
 import { backendHeaders } from "../../packages/contract/src/client";
-import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/announcement_pb";
-import { HeadshotService } from "../../packages/contract/src/gen/buzz/v1/headshot_pb";
-import { PageService } from "../../packages/contract/src/gen/buzz/v1/page_pb";
-import { ResumeService } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
 import { backendTarget, type Target } from "~/rpc/backend";
 import { MAX_BODY_BYTES, proxyRpc as forward } from "~/rpc/proxy";
-import { allowlist, ROUTE_ONLY } from "~/rpc/services";
+import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
-// What a page's PR will have opened: these services stand in for `LIVE`.
-const ALLOWED = allowlist([
-  AnnouncementService,
-  HeadshotService,
-  PageService,
-  ResumeService,
-]);
+// `GO` lists every router, the widest a flip could be; the shipped list is empty.
+const everything = { go: ["*"], shadow: [], forceTs: [] };
 const proxyRpc = (...[req, segments, deps]: Parameters<typeof forward>) =>
-  forward(req, segments, { allowed: ALLOWED, ...deps });
+  forward(req, segments, { lists: everything, ...deps });
 
 const noop = () => undefined;
 const SECRET = "s".repeat(40);
@@ -75,24 +66,73 @@ afterEach(() => {
 });
 
 describe("which calls go to Go", () => {
-  it("forwards nothing while no service has been opened, which is how it ships", async () => {
+  it("forwards nothing while GO is empty, which is how it ships", async () => {
+    const { sent, send } = backend();
+    for (const [service, methods] of ALLOWED) {
+      for (const method of methods.keys()) {
+        const response = await forward(browser(), [service, method], {
+          target: TARGET,
+          onDrain: noop,
+          fetch: send,
+        });
+        expect(response.status).toBe(404);
+      }
+    }
+    expect(ALLOWED.size).toBeGreaterThan(10);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["a method", ["announcement.get"], ["Get"]],
+    ["a router", ["announcement.*"], ["Get", "Set"]],
+    ["every router", ["*"], ["Get", "Set"]],
+    ["another router", ["event.*"], []],
+    ["another method", ["announcement.set"], ["Set"]],
+  ])("forwards what GO lists: %s", async (_, go, opened) => {
+    const { sent, send } = backend();
+    for (const method of ["Get", "Set"]) {
+      const response = await forward(
+        browser(),
+        ["buzz.v1.AnnouncementService", method],
+        {
+          target: TARGET,
+          onDrain: noop,
+          fetch: send,
+          lists: { go, shadow: [], forceTs: [] },
+        },
+      );
+      expect(response.status).toBe(opened.includes(method) ? 200 : 404);
+    }
+    expect(sent).toHaveLength(opened.length);
+  });
+
+  it("forwards nothing that BUZZ_FORCE_TS names, whatever GO lists", async () => {
     const { sent, send } = backend();
     const response = await forward(browser(), GET_BANNER, {
       target: TARGET,
       onDrain: noop,
       fetch: send,
+      lists: { go: ["*"], shadow: [], forceTs: ["announcement.get"] },
     });
     expect(response.status).toBe(404);
     expect(sent).toEqual([]);
   });
 
-  it("lists the unary methods of an opened service, less the ones only the upload routes call", () => {
+  it("lists the unary methods of the services, with the tRPC path of each, less the ones only the upload routes call", () => {
     expect(ALLOWED.get("buzz.v1.AnnouncementService")).toEqual(
-      new Set(["Get", "Set"]),
+      new Map([
+        ["Get", "announcement.get"],
+        ["Set", "announcement.set"],
+      ]),
     );
     expect(ALLOWED.get("buzz.v1.HeadshotService")).toEqual(
-      new Set(["Mine", "Seats", "Remove"]),
+      new Map([
+        ["Mine", "headshot.mine"],
+        ["Seats", "headshot.seats"],
+        ["Remove", "headshot.remove"],
+      ]),
     );
+    expect(ALLOWED.has("buzz.v1.AuthService")).toBe(false);
   });
 
   it("forwards an allowed call to the same path under /rpc on the private address", async () => {

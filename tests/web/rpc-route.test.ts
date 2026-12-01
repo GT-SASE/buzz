@@ -15,14 +15,11 @@ mock.module("next/server", () => ({
   after: (task: () => unknown) => afters.push(task),
 }));
 
-// What a page's PR will have opened: the shipped list is empty.
-const services = await import("../../sites/web/src/rpc/services");
-const { AnnouncementService } =
-  await import("../../packages/contract/src/gen/buzz/v1/announcement_pb");
-mock.module("../../sites/web/src/rpc/services", () => ({
-  ...services,
-  ALLOWED: services.allowlist([AnnouncementService]),
-}));
+// The lists in git are empty. Like the facade's tests, each test puts the
+// procedures it needs on `GO` (the file runs isolated, so nothing leaks).
+const { GO } = await import("../../packages/api/src/backend/routing");
+const openGo = (...paths: string[]) =>
+  (GO as string[]).splice(0, GO.length, ...paths);
 
 const route = await import("../../sites/web/src/app/api/rpc/[...path]/route");
 
@@ -48,6 +45,7 @@ function request(headers: Record<string, string> = {}): Req {
 
 let fetched: { url: string; headers: Record<string, string> }[];
 beforeEach(() => {
+  openGo("announcement.get");
   afters.length = 0;
   fetched = [];
   stubEnv("PRIVATE_API_URL", "http://backend.internal:8080");
@@ -119,6 +117,28 @@ describe("/api/rpc", () => {
       },
     );
     expect(response.status).toBe(404);
+    expect(fetched).toEqual([]);
+  });
+
+  it("answers 404 for every call while GO is empty, which is how it ships", async () => {
+    openGo();
+    const response = await route.POST(
+      request({ "sec-fetch-site": "same-origin" }),
+      BANNER,
+    );
+    expect(response.status).toBe(404);
+    expect(fetched).toEqual([]);
+  });
+
+  it("answers 404 for a method that is not in GO, or that BUZZ_FORCE_TS names", async () => {
+    const set = {
+      params: Promise.resolve({ path: ["buzz.v1.AnnouncementService", "Set"] }),
+    };
+    const same = { "sec-fetch-site": "same-origin" };
+    expect((await route.POST(request(same), set)).status).toBe(404);
+
+    stubEnv("BUZZ_FORCE_TS", "announcement.*");
+    expect((await route.POST(request(same), BANNER)).status).toBe(404);
     expect(fetched).toEqual([]);
   });
 
