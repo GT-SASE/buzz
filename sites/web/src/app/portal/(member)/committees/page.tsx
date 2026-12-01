@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { CommitteeApplyForm } from "./committee-apply-form";
 
@@ -22,7 +23,7 @@ export default function CommitteeApplyPage() {
 
 async function CommitteeApplyBody() {
   await requireSession("/portal/committees");
-  await api.committee.mine.prefetch();
+  void prefetch(CommitteeService.method.mine, {});
 
   return (
     <HydrateClient>

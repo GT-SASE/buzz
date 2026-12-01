@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 
-import { orNotFound } from "~/app/portal/_lib/missing";
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { requireOfficer } from "~/app/portal/_lib/session";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { orMissing } from "~/rpc/missing-b";
+import { load } from "~/rpc/server";
 import { PageBreadcrumb } from "../page-breadcrumb";
 import { PageEditor } from "../page-editor";
 
 const pageForEditor = cache((id: string) =>
-  hydrated(["page", "byId"], { id }, () => api.page.byId({ id })),
+  load(PageService.method.byId, { id }),
 );
 
 export async function generateMetadata({
@@ -22,7 +23,7 @@ export async function generateMetadata({
 
   try {
     const page = await pageForEditor(id);
-    return { title: page.draft.title };
+    return { title: page.draft?.title };
   } catch {
     return { title: "Page" };
   }
@@ -35,12 +36,12 @@ export default async function EditPagePage({
 }) {
   const { id } = await params;
   await requireOfficer(`/portal/admin/pages/${id}`);
-  const page = await orNotFound(pageForEditor(id));
+  const page = await orMissing(pageForEditor(id));
 
   return (
     <HydrateClient>
       <Section size="sm">
-        <PageBreadcrumb current={page.draft.title} />
+        <PageBreadcrumb current={page.draft?.title ?? "Page"} />
         <PageEditor pageId={id} />
       </Section>
     </HydrateClient>

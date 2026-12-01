@@ -1,14 +1,16 @@
 "use client";
 
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api, type RouterOutputs } from "~/trpc/react";
-
-type Group = RouterOutputs["mentorship"]["groups"][number];
+import { rpcMessage } from "~/rpc/common-b";
+import { useInvalidate } from "~/rpc/invalidate-b";
+import { toGroups, toMyGroup, type Group } from "~/rpc/mentorship";
 
 export function seatsLabel(group: Group) {
   if (group.capacity === null) return `${group.memberCount} in group`;
@@ -22,30 +24,38 @@ export function KinGroups({
   signedUp: boolean;
   term: string;
 }) {
-  const utils = api.useUtils();
-  const groups = api.mentorship.groups.useQuery();
-  const myGroup = api.mentorship.myGroup.useQuery();
+  const invalidate = useInvalidate();
+  const groups = useQuery(
+    MentorshipService.method.groups,
+    {},
+    { select: toGroups },
+  );
+  const myGroup = useQuery(
+    MentorshipService.method.myGroup,
+    {},
+    { select: toMyGroup },
+  );
 
   const refresh = () =>
-    Promise.all([
-      utils.mentorship.mine.invalidate(),
-      utils.mentorship.groups.invalidate(),
-      utils.mentorship.myGroup.invalidate(),
-    ]);
+    invalidate(
+      MentorshipService.method.mine,
+      MentorshipService.method.groups,
+      MentorshipService.method.myGroup,
+    );
 
-  const join = api.mentorship.joinGroup.useMutation({
+  const join = useMutation(MentorshipService.method.joinGroup, {
     onSuccess: async () => {
       toast.success("Welcome to your kin group.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
-  const leave = api.mentorship.leaveGroup.useMutation({
+  const leave = useMutation(MentorshipService.method.leaveGroup, {
     onSuccess: async () => {
       toast.success("You left the group.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
 
   if (groups.isPending || myGroup.isPending) {
@@ -61,7 +71,7 @@ export function KinGroups({
   if (groups.error || myGroup.error) {
     return (
       <p className="text-destructive mt-12">
-        {(groups.error ?? myGroup.error)?.message}
+        {rpcMessage(groups.error ?? myGroup.error)}
       </p>
     );
   }
@@ -122,7 +132,7 @@ export function KinGroups({
             body="Your seat opens up for someone else, so you may not get it back if the group fills."
             action="Leave group"
             danger
-            onConfirm={() => leave.mutate()}
+            onConfirm={() => leave.mutate({})}
           >
             <Button
               type="button"

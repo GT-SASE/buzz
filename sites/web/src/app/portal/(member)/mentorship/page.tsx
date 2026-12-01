@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { semester, semesterLabel } from "@buzz/api";
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { MentorshipSignup } from "./mentorship-signup";
 
@@ -23,11 +24,9 @@ export default function MentorshipPage() {
 
 async function MentorshipBody() {
   const session = await requireSession("/portal/mentorship");
-  await Promise.all([
-    api.mentorship.mine.prefetch(),
-    api.mentorship.groups.prefetch(),
-    api.mentorship.myGroup.prefetch(),
-  ]);
+  void prefetch(MentorshipService.method.mine, {});
+  void prefetch(MentorshipService.method.groups, {});
+  void prefetch(MentorshipService.method.myGroup, {});
 
   return (
     <HydrateClient>

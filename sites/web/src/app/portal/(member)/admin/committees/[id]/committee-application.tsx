@@ -1,5 +1,7 @@
 "use client";
 
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
 
@@ -18,9 +20,15 @@ import {
   committees,
   selectedCommitteeIds,
 } from "~/data/committees";
-import { api, type RouterOutputs } from "~/trpc/react";
+import {
+  committeeStatus,
+  toApplicationRow,
+  type ApplicationRow,
+} from "~/rpc/committee";
+import { rpcMessage, toNotice } from "~/rpc/common-b";
+import { useInvalidate } from "~/rpc/invalidate-b";
 
-type Row = RouterOutputs["committee"]["byId"];
+type Row = ApplicationRow;
 
 const statuses = [
   "submitted",
@@ -47,30 +55,34 @@ export function CommitteeApplication({
 }: {
   applicationId: string;
 }) {
-  const utils = api.useUtils();
-  const query = api.committee.byId.useQuery({ id: applicationId });
-  const setStatus = api.committee.setStatus.useMutation({
+  const invalidate = useInvalidate();
+  const query = useQuery(
+    CommitteeService.method.byId,
+    { id: applicationId },
+    { select: toApplicationRow },
+  );
+  const setStatus = useMutation(CommitteeService.method.setStatus, {
     onSuccess: async ({ notice }) => {
-      const { kind, message } = noticeToast(notice, {
+      const { kind, message } = noticeToast(toNotice(notice), {
         done: "Status updated.",
         unit: "email",
         audience: "the applicant",
         followUp: "Tell them the decision yourself.",
       });
       toast[kind](message);
-      await Promise.all([
-        utils.committee.byId.invalidate({ id: applicationId }),
-        utils.committee.list.invalidate(),
-      ]);
+      await invalidate(
+        CommitteeService.method.byId,
+        CommitteeService.method.list,
+      );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
-  const setNotes = api.committee.setNotes.useMutation({
+  const setNotes = useMutation(CommitteeService.method.setNotes, {
     onSuccess: async () => {
       toast.success("Notes saved.");
-      await utils.committee.byId.invalidate({ id: applicationId });
+      await invalidate(CommitteeService.method.byId);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
 
   if (query.isPending) {
@@ -83,7 +95,7 @@ export function CommitteeApplication({
   }
 
   if (query.error) {
-    return <p className="text-destructive">{query.error.message}</p>;
+    return <p className="text-destructive">{rpcMessage(query.error)}</p>;
   }
 
   const row = query.data;
@@ -92,7 +104,9 @@ export function CommitteeApplication({
       row={row}
       notesPending={setNotes.isPending}
       statusPending={setStatus.isPending}
-      onStatus={(status) => setStatus.mutate({ id: row.id, status })}
+      onStatus={(status) =>
+        setStatus.mutate({ id: row.id, status: committeeStatus.value(status) })
+      }
       onNotes={(officerNotes) => setNotes.mutate({ id: row.id, officerNotes })}
     />
   );

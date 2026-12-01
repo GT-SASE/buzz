@@ -1,5 +1,7 @@
 "use client";
 
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,12 +22,14 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate, formatDeadline } from "~/app/portal/_lib/format";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { rpcMessage, violations } from "~/rpc/common-b";
+import { toMine } from "~/rpc/committee";
+import { useInvalidate } from "~/rpc/invalidate-b";
 
-type Mine = RouterOutputs["committee"]["mine"];
+type Mine = ReturnType<typeof toMine>;
 
 export function CommitteeApplyForm() {
-  const mine = api.committee.mine.useQuery();
+  const mine = useQuery(CommitteeService.method.mine, {}, { select: toMine });
 
   if (mine.isPending) {
     return (
@@ -46,7 +50,7 @@ export function CommitteeApplyForm() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {mine.error.message}
+        {rpcMessage(mine.error)}
       </p>
     );
   }
@@ -55,7 +59,7 @@ export function CommitteeApplyForm() {
 }
 
 function CommitteeApplyFields({ data }: { data: Mine }) {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const preselect = useSearchParams().get("committee");
   const row = data.application;
   const locked =
@@ -98,18 +102,18 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
     website: [wantsWebsite, setWantsWebsite],
   };
 
-  const apply = api.committee.submit.useMutation({
+  const apply = useMutation(CommitteeService.method.submit, {
     onSuccess: async () => {
       toast.success("Application saved.");
-      await utils.committee.mine.invalidate();
+      await invalidate(CommitteeService.method.mine);
     },
   });
-  const withdraw = api.committee.withdraw.useMutation({
+  const withdraw = useMutation(CommitteeService.method.withdraw, {
     onSuccess: async () => {
       toast.success("Application withdrawn.");
-      await utils.committee.mine.invalidate();
+      await invalidate(CommitteeService.method.mine);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
 
   const canEdit = data.open && !locked;
@@ -480,7 +484,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
           body="Officers will no longer review it. You can submit again while applications are open."
           action="Withdraw"
           danger
-          onConfirm={() => withdraw.mutate()}
+          onConfirm={() => withdraw.mutate({})}
         >
           <Button
             type="button"
@@ -493,11 +497,27 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
         </ConfirmDialog>
       )}
 
-      {apply.error && (
-        <Alert variant="destructive" className="border-hairline mt-6">
-          <AlertDescription>{apply.error.message}</AlertDescription>
-        </Alert>
-      )}
+      {apply.error && <ApplyProblems error={apply.error} />}
     </div>
+  );
+}
+
+/** Every rule the application broke, in the order the form asks for them. */
+function ApplyProblems({ error }: { error: Error }) {
+  const broken = violations(error);
+  return (
+    <Alert variant="destructive" className="border-hairline mt-6">
+      <AlertDescription>
+        {broken.length > 1 ? (
+          <ul className="grid gap-1">
+            {broken.map(({ field, message }) => (
+              <li key={field + message}>{message}</li>
+            ))}
+          </ul>
+        ) : (
+          rpcMessage(error)
+        )}
+      </AlertDescription>
+    </Alert>
   );
 }

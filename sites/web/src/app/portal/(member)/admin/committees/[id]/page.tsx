@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
-import { orNotFound } from "~/app/portal/_lib/missing";
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { Section } from "~/components/site";
 import {
   Breadcrumb,
@@ -12,12 +12,13 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { orMissing } from "~/rpc/missing-b";
+import { HydrateClient } from "~/rpc/hydrate";
+import { load } from "~/rpc/server";
 import { CommitteeApplication } from "./committee-application";
 
 const applicationForPage = cache((id: string) =>
-  hydrated(["committee", "byId"], { id }, () => api.committee.byId({ id })),
+  load(CommitteeService.method.byId, { id }),
 );
 
 export async function generateMetadata({
@@ -41,7 +42,7 @@ export default async function AdminCommitteeApplicationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  await orNotFound(applicationForPage(id));
+  await orMissing(applicationForPage(id));
 
   return (
     <HydrateClient>

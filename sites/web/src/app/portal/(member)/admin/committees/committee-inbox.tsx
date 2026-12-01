@@ -1,5 +1,7 @@
 "use client";
 
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,9 +22,14 @@ import {
 } from "~/components/ui/table";
 import { committees, selectedCommitteeIds } from "~/data/committees";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { rpcMessage } from "~/rpc/common-b";
+import {
+  toApplicationRows,
+  toExport,
+  type ApplicationRow,
+} from "~/rpc/committee";
 
-type Row = RouterOutputs["committee"]["list"][number];
+type Row = ApplicationRow;
 
 function committeePhrase(row: {
   wantsEvents: boolean;
@@ -54,10 +61,14 @@ function StatusBadge({ status }: { status: Row["status"] }) {
 }
 
 export function CommitteeInbox({ cycle }: { cycle: string }) {
-  const listing = api.committee.list.useQuery({ cycle });
+  const listing = useQuery(
+    CommitteeService.method.list,
+    { cycle },
+    { select: toApplicationRows },
+  );
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState("");
-  const utils = api.useUtils();
+  const exportRows = useMutation(CommitteeService.method.exportCycle);
 
   if (listing.isPending) {
     return (
@@ -69,7 +80,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{listing.error.message}</p>;
+    return <p className="text-destructive">{rpcMessage(listing.error)}</p>;
   }
 
   const rows = listing.data ?? [];
@@ -78,8 +89,9 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
     setExporting(true);
     setExportStatus("Preparing the export...");
     try {
-      const { rows: exported, truncated } =
-        await utils.committee.exportCycle.fetch({ cycle }, { staleTime: 0 });
+      const { rows: exported, truncated } = toExport(
+        await exportRows.mutateAsync({ cycle }),
+      );
 
       downloadCsv(
         `sase-committee-applications-${cycle}.csv`,
@@ -129,7 +141,9 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
           : `Exported ${exported.length} application${exported.length === 1 ? "" : "s"}.`,
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not export.");
+      toast.error(
+        error instanceof Error ? rpcMessage(error) : "Could not export.",
+      );
       setExportStatus("");
     } finally {
       setExporting(false);
