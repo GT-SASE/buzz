@@ -177,7 +177,7 @@ type Facts = {
 
 /**
  * The rules a change to `GO` or `SHADOW` must keep. They are a function so they
- * can be shown to fail: the lists in git are empty until a router flips.
+ * can be shown to fail: with `SHADOW` empty a rule about it only runs in a test.
  */
 async function problems(
   lists: { go: readonly string[]; shadow: readonly string[] },
@@ -229,6 +229,17 @@ describe("the routing lists in git", () => {
     expect(
       await problems({ go: GO, shadow: SHADOW }, { cases: CASES, goLevels }),
     ).toEqual([]);
+  });
+
+  it("serve every router from Go, one entry each, and shadow nothing", () => {
+    // A new router is a deliberate edit to `GO`: this fails until it is listed.
+    const routers = new Set(
+      [...paths, ...routeCalls].map((path) => path.split(".")[0]),
+    );
+    expect([...GO].toSorted()).toEqual(
+      [...routers].toSorted().map((router) => `${router}.*`),
+    );
+    expect(SHADOW).toEqual([]);
   });
 
   it("are checked by rules that can fail", async () => {

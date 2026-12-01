@@ -14,56 +14,27 @@
  * that sends matching procedures back to TypeScript. It needs a redeploy.
  */
 export const GO: readonly string[] = [
-  "notification.mine",
-  "notification.save",
-  "announcement.get",
-  "announcement.set",
-  // The whole routers: the procedures, and what the upload routes ask of Go
-  // (`ROUTE_CALLS`): resume.upload, resume.download, resume.downloadMember,
-  // headshot.upload and headshot.removeMine.
-  "resume.*",
+  "announcement.*",
+  "audit.*",
+  "chapter.*",
+  "committee.*",
+  "election.*",
+  "event.*",
   "headshot.*",
-  // Only this route call of the page router: its other procedures stay on TypeScript.
-  "page.uploadImage",
+  "member.*",
+  "mentorship.*",
+  "notification.*",
+  "page.*",
+  // One entry per router, never `*`, so a new router is a deliberate edit here:
+  // until it is listed the browser proxy refuses it. `headshot.*`, `page.*` and
+  // `resume.*` also cover what the upload routes ask of Go (`ROUTE_CALLS`):
+  // resume.upload, resume.download, resume.downloadMember, headshot.upload,
+  // headshot.removeMine and page.uploadImage.
+  "resume.*",
 ];
-// `chapter.*` is not here on purpose: its answers carry the instant they were
-// asked at (the past and upcoming split, the 30-day window, `until`), and Go
-// answers after TypeScript, so a shadow call would differ by design. Its parity
-// cases fix both clocks instead. Leave out any query that reads the clock.
-export const SHADOW: readonly string[] = [
-  "committee.byId",
-  "committee.cycles",
-  "committee.list",
-  "committee.mine",
-  "member.byId",
-  "member.graduationYears",
-  "member.leaderboard",
-  "member.leaderboardPreference",
-  "member.list",
-  // Not member.metrics: its `since` instants are the clock, so Go, which answers
-  // after TypeScript, would differ on every call. Its parity case reads it.
-  "member.profile",
-  "page.byId",
-  "page.list",
-  "page.versions",
-  "mentorship.mine",
-  "mentorship.groups",
-  "mentorship.myGroup",
-  "election.years",
-  "mentorship.list",
-  "mentorship.semesters",
-  "event.getById",
-  "event.home",
-  "event.listAll",
-  "event.myEvents",
-  "event.myRsvps",
-  "event.myStats",
-  "event.rsvpState",
-  "event.upcoming",
-  "audit.actors",
-  "audit.log",
-  "audit.ledger",
-];
+// Nothing is shadowed: every router has flipped. The rule stays for a router
+// the next change adds.
+export const SHADOW: readonly string[] = [];
 
 /**
  * Queries that write something, so a second implementation answering them

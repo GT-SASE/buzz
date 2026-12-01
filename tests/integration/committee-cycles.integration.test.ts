@@ -7,6 +7,7 @@ import {
   mock,
   setSystemTime,
 } from "bun:test";
+import { stubEnv } from "../helpers/env";
 
 mock.module("../../packages/auth/src/index.ts", () => ({
   auth: async () => null,
@@ -18,6 +19,9 @@ mock.module("../../packages/auth/src/index.ts", () => ({
 const { db, committeeApplications, committeeCycles, users } =
   await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { eq, inArray } = await import("drizzle-orm");
 
 type TestUser = { id: string; email: string; role: "MEMBER" | "ADMIN" };

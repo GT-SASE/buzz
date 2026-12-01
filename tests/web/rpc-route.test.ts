@@ -15,13 +15,13 @@ mock.module("next/server", () => ({
   after: (task: () => unknown) => afters.push(task),
 }));
 
-// The lists in git are empty. Like the facade's tests, each test puts the
+// The lists in git flip every router. Like the facade's tests, each test puts the
 // procedures it needs on `GO` (the file runs isolated, so nothing leaks).
 const { GO } = await import("../../packages/api/src/backend/routing");
 const openGo = (...paths: string[]) =>
   (GO as string[]).splice(0, GO.length, ...paths);
 
-// No service is open in git either (`LIVE`); these tests open the one they call.
+// Every service is open in git (`LIVE`); these tests open only the one they call.
 const { LIVE } = await import("../../sites/web/src/rpc/services");
 const openLive = (...services: string[]) => {
   const live = LIVE as Set<string>;

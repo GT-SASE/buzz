@@ -52,6 +52,9 @@ const {
   users,
 } = await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { boardFromResults } = await import("../../packages/api/src/board");
 const { runScheduledFlips } =
   await import("../../packages/api/src/election-flow");

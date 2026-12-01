@@ -39,6 +39,9 @@ const { createCaller } = await import("../../packages/api/src/root");
 const { escapeLikePattern } =
   await import("../../packages/api/src/routers/member");
 unstubAllEnvs();
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 
 type Ctx = Parameters<typeof createCaller>[0];
 
