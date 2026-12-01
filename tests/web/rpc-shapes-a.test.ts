@@ -28,8 +28,11 @@ mock.module("next/navigation", () => ({
   },
 }));
 
-const { errorText, isNotFound } =
-  await import("../../sites/web/src/rpc/errors");
+const {
+  errorText,
+  isNotFound,
+  violations: violationMessages,
+} = await import("../../sites/web/src/rpc/errors");
 const {
   chapterOverview,
   leaderboardData,
@@ -411,7 +414,7 @@ describe("the sentence a member reads for a failed call", () => {
     expect(errorText(caught)).toBe("Officer access required.");
   });
 
-  it("is the violation that names no field, before one that does", async () => {
+  it("is the first violation Go wrote, and violations lists them all in order", async () => {
     const caught = await failure(
       violations(
         {
@@ -422,8 +425,15 @@ describe("the sentence a member reads for a failed call", () => {
       ),
     );
     expect(errorText(caught)).toBe(
-      "Give the link both a label and an address, or neither.",
+      "Keep the link label to 40 characters or fewer.",
     );
+    expect(violationMessages(caught)).toEqual([
+      "Keep the link label to 40 characters or fewer.",
+      "Give the link both a label and an address, or neither.",
+    ]);
+    expect(
+      violationMessages(await failure(new ConnectError("no", Code.NotFound))),
+    ).toEqual([]);
   });
 
   it("is the first violation when every one names a field", async () => {
