@@ -120,7 +120,7 @@ describe("/api/rpc", () => {
     expect(fetched).toEqual([]);
   });
 
-  it("answers 404 for every call while GO is empty, which is how it ships", async () => {
+  it("answers 404 for every call while GO is empty", async () => {
     openGo();
     const response = await route.POST(
       request({ "sec-fetch-site": "same-origin" }),

@@ -5,7 +5,7 @@ import { backendTarget, type Target } from "~/rpc/backend";
 import { MAX_BODY_BYTES, proxyRpc as forward } from "~/rpc/proxy";
 import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
-// `GO` lists every router, the widest a flip could be; the shipped list is empty.
+// `GO` lists every router, the widest a flip could be.
 const everything = { go: ["*"], shadow: [], forceTs: [] };
 const proxyRpc = (...[req, segments, deps]: Parameters<typeof forward>) =>
   forward(req, segments, { lists: everything, ...deps });
@@ -66,7 +66,8 @@ afterEach(() => {
 });
 
 describe("which calls go to Go", () => {
-  it("forwards nothing while GO is empty, which is how it ships", async () => {
+  it("forwards nothing while GO is empty", async () => {
+    const empty = { go: [], shadow: [], forceTs: [] };
     const { sent, send } = backend();
     for (const [service, methods] of ALLOWED) {
       for (const method of methods.keys()) {
@@ -74,6 +75,7 @@ describe("which calls go to Go", () => {
           target: TARGET,
           onDrain: noop,
           fetch: send,
+          lists: empty,
         });
         expect(response.status).toBe(404);
       }
