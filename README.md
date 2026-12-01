@@ -224,9 +224,10 @@ that URI and bounces back after Google returns. `@buzz/auth` falls back to
 this same value if the variable is missing. `AUTH_SECRET` must be the same on
 the machine that starts sign-in and on production, or the bounce-back fails.
 
-Production Vercel builds run `bun run db:migrate` when `DATABASE_URL` is set,
-then the Next build. A preview with no database skips migrate so the public
-site still prerenders. `AUTH_SECRET` must be at least 32 characters on
+The backend service's production build applies the goose migrations
+(`buzzctl migrate up buzz`) before it builds the Go server; the Next build does
+not migrate, and a preview never does, because previews share the production
+database. `AUTH_SECRET` must be at least 32 characters on
 production. A missing portal variable there fails the build rather than
 shipping a broken sign-in.
 
