@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./trpc": "./src/trpc.ts",
+    "./backend/routing": "./src/backend/routing.ts",
     "./terms": "./src/terms.ts",
     "./page-slug": "./src/page-slug.ts",
     "./page-redirect": "./src/page-redirect.ts",
