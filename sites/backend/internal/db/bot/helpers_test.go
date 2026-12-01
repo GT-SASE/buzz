@@ -15,7 +15,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
-// The tests in this package run against a database built from db/schema/bot.sql,
+// The tests in this package run against a database built from the bot's migrations,
 // as the owner builds it, and talk to it as bot_app, which is how the bot does.
 // Each test file gets its own database from testdb.NewBot, which skips without
 // TEST_DATABASE_URL. Ports of the TypeScript suites under sites/discord-bot/test:

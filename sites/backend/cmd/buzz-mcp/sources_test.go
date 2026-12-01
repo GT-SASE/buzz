@@ -88,9 +88,9 @@ func TestParseDump(t *testing.T) {
 	if len(objs.tables) != 2 || len(objs.enums) != 1 || len(objs.domains) != 1 {
 		t.Fatalf("tables %d, enums %d, domains %d", len(objs.tables), len(objs.enums), len(objs.domains))
 	}
-	buzz := objs.tables[0].buzzDetail("db/schema/buzz.sql")
+	buzz := objs.tables[0].buzzDetail("db/migrations/buzz/00001_baseline.sql")
 	for _, want := range []string{
-		"buzz_thing  (db/schema/buzz.sql:",
+		"buzz_thing  (db/migrations/buzz/00001_baseline.sql:",
 		"\n  id  varchar(255)  primary notNull default\n",
 		"\n  ownerId  varchar(255)  notNull\n",
 		"\n  note  text\n",
@@ -135,7 +135,7 @@ func TestATableNamesItsFileFromTheRepoRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, _, _ := strings.Cut(detail(t, tables, "buzz_page"), "\n")
-	m := regexp.MustCompile(`^buzz_page {2}\((sites/backend/db/schema/buzz\.sql):(\d+)\)$`).FindStringSubmatch(first)
+	m := regexp.MustCompile(`^buzz_page {2}\((sites/backend/db/migrations/buzz/00001_baseline.sql):(\d+)\)$`).FindStringSubmatch(first)
 	if m == nil {
 		t.Fatalf("first line = %q", first)
 	}
@@ -207,8 +207,8 @@ func TestTablesListsEveryTableOfBothDumps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buzz, _ := r.read("sites", "backend", "db", "schema", "buzz.sql")
-	bot, _ := r.read("sites", "backend", "db", "schema", "bot.sql")
+	buzz, _ := r.read("sites", "backend", "db", "migrations", "buzz", "00001_baseline.sql")
+	bot, _ := r.read("sites", "backend", "db", "migrations", "bot", "00001_baseline.sql")
 	want := strings.Count(buzz, "\nCREATE TABLE ") + strings.Count(bot, "\nCREATE TABLE ") +
 		strings.Count(bot, "\nCREATE TYPE ") + strings.Count(bot, "\nCREATE DOMAIN ")
 	if len(tables) != want {
@@ -290,13 +290,13 @@ func TestRoutesStripGroupsAndSlots(t *testing.T) {
 func TestMigrationsListBothSets(t *testing.T) {
 	t.Parallel()
 	r := thisRepo(t)
-	out, err := r.find("0011", "migration", 1)
-	if err != nil || out != "packages/db/drizzle/0011_page.sql" {
-		t.Errorf("0011: %q, %v", out, err)
+	out, err := r.find("00001_baseline.sql", "migration", 1)
+	if err != nil || out != "sites/backend/db/migrations/buzz/00001_baseline.sql" {
+		t.Errorf("buzz baseline: %q, %v", out, err)
 	}
-	out, err = r.find("0000_baseline", "migration", 1)
-	if err != nil || out != "sites/discord-bot/db/drizzle/0000_baseline.sql" {
-		t.Errorf("0000_baseline: %q, %v", out, err)
+	out, err = r.find("bot/00001_baseline.sql", "migration", 1)
+	if err != nil || out != "sites/backend/db/migrations/bot/00001_baseline.sql" {
+		t.Errorf("bot baseline: %q, %v", out, err)
 	}
 }
 

@@ -110,7 +110,7 @@ func TestFindAnswersFromTheCheckout(t *testing.T) {
 		want string
 	}{
 		"an rpc, its level and its proto line": {map[string]any{"q": "audit.log"}, "audit.log  OFFICER  packages/contract/proto/buzz/v1/audit.proto:"},
-		"a migration":                          {map[string]any{"q": "0011", "in": "migration"}, "0011_page.sql"},
+		"a migration":                          {map[string]any{"q": "00001_baseline.sql", "in": "migration"}, "db/migrations/buzz/00001_baseline.sql"},
 		"a bot table":                          {map[string]any{"q": "discord_bot.events", "in": "table"}, "table discord_bot.events"},
 		"a buzz table":                         {map[string]any{"q": "buzz_page", "in": "table"}, "slug  varchar(60)"},
 		"a route":                              {map[string]any{"q": "cron/discord", "in": "route"}, "/api/cron/discord-reminders  api"},

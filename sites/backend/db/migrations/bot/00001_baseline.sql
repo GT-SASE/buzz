@@ -1,25 +1,39 @@
--- Derived by `buzzctl schema dump` from the Drizzle migrations. Do not edit.
+-- +goose Up
+--
+-- The bot's schema as the bot's Drizzle migrations 0000 to 0005 left it, grants
+-- and row policies included: the discord_bot schema, taken from a pg_dump of a
+-- database those migrations built, less the session settings the dump begins
+-- with. A database that Drizzle built already has all of this: `buzzctl migrate
+-- adopt bot` checks that and records this migration as applied without running
+-- it.
+--
+-- The role comes first. It is made only when it is missing, with no password,
+-- which the operator sets once with ALTER ROLE (docs/SETUP.md), so no credential
+-- is ever in this repository. Its bounds on whatever the bot starts are set only
+-- then too, because only the creator of a role may change its settings.
+
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app') THEN
+    CREATE ROLE bot_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    ALTER ROLE bot_app SET statement_timeout = '10s';
+    ALTER ROLE bot_app SET idle_in_transaction_session_timeout = '15s';
+    ALTER ROLE bot_app SET timezone = 'UTC';
+  END IF;
+END;
+$$;
+-- +goose StatementEnd
+
 --
 -- PostgreSQL database dump
 --
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
 
 --
 -- Name: discord_bot; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA discord_bot;
+CREATE SCHEMA IF NOT EXISTS discord_bot;
 
 --
 -- Name: discord_id; Type: DOMAIN; Schema: discord_bot; Owner: -
@@ -132,8 +146,6 @@ CREATE TYPE discord_bot.thread_status AS ENUM (
     'active',
     'missing'
 );
-
-SET default_table_access_method = heap;
 
 --
 -- Name: config_audit; Type: TABLE; Schema: discord_bot; Owner: -

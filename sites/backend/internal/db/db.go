@@ -139,3 +139,27 @@ func Check(ctx context.Context, pool *pgxpool.Pool, timeout time.Duration) error
 	_, err := pool.Exec(ctx, "SELECT 1")
 	return err
 }
+
+// MigrationConfig is the connection a migration runs on: the URL as written,
+// with the same TLS rules as Connect, and nothing else added. A migration takes
+// a session-level advisory lock, so it needs the direct endpoint: a -pooler host
+// (PgBouncer in transaction mode) would hand the lock to another session.
+func MigrationConfig(rawURL string) (*pgx.ConnConfig, error) {
+	cfg, err := pgx.ParseConfig(rawURL)
+	if err != nil {
+		// pgx masks the password in this error.
+		return nil, fmt.Errorf("db: parse connection string: %w", err)
+	}
+	if strings.Contains(cfg.Host, "-pooler") {
+		return nil, errors.New("db: a migration needs the direct endpoint, not -pooler")
+	}
+	if cfg.TLSConfig, err = verifiedTLS(cfg.Host, cfg.TLSConfig); err != nil {
+		return nil, err
+	}
+	for _, fb := range cfg.Fallbacks {
+		if fb.TLSConfig, err = verifiedTLS(fb.Host, fb.TLSConfig); err != nil {
+			return nil, err
+		}
+	}
+	return cfg, nil
+}

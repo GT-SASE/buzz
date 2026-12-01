@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/GT-SASE/buzz/sites/backend/db/schema"
+	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -19,8 +19,8 @@ import (
 // stand-in for buzz's tables in public, apply the bot's schema as its owner does, then
 // check that public is as it was, that every bot object is in discord_bot, that bot_app
 // can reach nothing in public, and that PUBLIC reaches nothing in discord_bot. Ports of
-// test/db/schema-isolation.test.ts. The derived dump has no migration ledger, so the
-// ledger assertion of the third case is not ported.
+// test/db/schema-isolation.test.ts. The apply here is the plain SQL of the migrations,
+// which makes no ledger, so the ledger assertion of the third case is not ported.
 
 // publicSnapshot is what applying the bot's schema must not change: everything in
 // public, and the owner's default privileges.
@@ -107,8 +107,8 @@ func buzzBeside(t *testing.T, b *testdb.Bot) (*testdb.Bot, []map[string]any) {
 		}
 	}
 	publicBefore := snapshotPublic(t, conn)
-	if _, err := conn.Exec(ctx, schema.Bot); err != nil {
-		t.Fatalf("apply db/schema/bot.sql: %v", err)
+	if _, err := conn.Exec(ctx, migrations.BotSQL); err != nil {
+		t.Fatalf("apply the bot migrations: %v", err)
 	}
 
 	if iso.Admin, err = db.Connect(ctx, iso.AdminURL); err != nil {
@@ -276,4 +276,29 @@ func TestSchemaIsolation(t *testing.T) {
 			t.Errorf("discord_bot is owned by %v, want %s", got, testdb.MigrationOwner)
 		}
 	})
+}
+
+// The bot's migrations keep their ledger in discord_bot, as goose's table, which the
+// owner made with the schema. The bot has no use for it, and a role that could write
+// it could make the owner skip or repeat a migration.
+// ports: test/db/db-rules.test.ts the grants cases over LEDGER_TABLES
+func TestBotAppHasNoPrivilegeOnTheMigrationLedger(t *testing.T) {
+	t.Parallel()
+	b := testdb.NewBot(t)
+	for _, privilege := range []string{"SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES"} {
+		var held bool
+		err := b.Admin.QueryRow(t.Context(), `SELECT has_table_privilege($1::text, 'discord_bot.goose_db_version', $2)`, testdb.BotApp, privilege).Scan(&held)
+		noError(t, err)
+		if held {
+			t.Errorf("bot_app holds %s on discord_bot.goose_db_version", privilege)
+		}
+	}
+	var usage bool
+	err := b.Admin.QueryRow(t.Context(), `SELECT has_sequence_privilege($1::text, 'discord_bot.goose_db_version_id_seq', 'USAGE')`, testdb.BotApp).Scan(&usage)
+	noError(t, err)
+	if usage {
+		t.Error("bot_app holds USAGE on the ledger's sequence")
+	}
+	refused(t, b, testdb.BotApp, "SELECT * FROM discord_bot.goose_db_version")
+	refused(t, b, testdb.BotApp, "DELETE FROM discord_bot.goose_db_version")
 }

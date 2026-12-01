@@ -13,8 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/GT-SASE/buzz/sites/backend/db/schema"
+	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/migrate"
 )
 
 // The roles of a Neon project that holds the bot, by the names the bot's
@@ -29,10 +30,10 @@ const (
 	OtherRole = "other_role"
 )
 
-// botRoles is what a server has before the first migration, and what the
-// baseline migration (0001) makes of bot_app: an owner that is not a superuser
-// but may create roles, and the bot's login with its bounds on anything it starts. Safe to
-// run again.
+// botRoles is what a server has before the first migration: an owner that is not a
+// superuser but may create roles, and a role with no grants. The baseline migration
+// makes bot_app itself, with its bounds on anything it starts, when the server has none.
+// Safe to run again.
 const botRoles = `
 DO $$
 BEGIN
@@ -42,17 +43,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'other_role') THEN
     CREATE ROLE other_role NOLOGIN;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app') THEN
-    CREATE ROLE bot_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
-  END IF;
 END;
 $$;
-ALTER ROLE bot_app SET statement_timeout = '10s';
-ALTER ROLE bot_app SET idle_in_transaction_session_timeout = '15s';
-ALTER ROLE bot_app SET timezone = 'UTC';
 `
 
-// Bot is a database made as the bot's is on Neon: built from db/schema/bot.sql by the
+// Bot is a database made as the bot's is on Neon: built from the bot's migrations by the
 // migration owner, which owns it, with the bot's role logging in to it.
 type Bot struct {
 	// Admin is the superuser of TEST_DATABASE_URL, for setting up rows bot_app
@@ -66,8 +61,8 @@ type Bot struct {
 	BotPassword string
 }
 
-// NewBot returns a fresh bot database, cloned from a template that holds
-// db/schema/bot.sql, and drops it when the test ends. It skips under -short and
+// NewBot returns a fresh bot database, cloned from a template that the bot's
+// goose migrations built, and drops it when the test ends. It skips under -short and
 // without TEST_DATABASE_URL, as New does. The roles are cluster-wide: it makes
 // migration_owner, bot_app and other_role if the server has none, and gives bot_app
 // BOT_APP_PASSWORD, or a fixed one for a throwaway server.
@@ -137,11 +132,11 @@ func NewBot(t testing.TB) *Bot {
 }
 
 // ensureBotTemplate makes the roles and the template database for the current
-// bot.sql, named by a hash of it, once per server: concurrent test binaries queue on
+// bot migrations, named by a hash of it, once per server: concurrent test binaries queue on
 // an advisory lock. The password is set every time, because another suite on a shared
 // server may have changed it.
 func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password string) (string, error) {
-	sum := sha256.Sum256([]byte(schema.Bot + botRoles))
+	sum := sha256.Sum256([]byte(migrations.BotSQL + botRoles))
 	name := "bot_tpl_" + hex.EncodeToString(sum[:6])
 
 	if _, err := admin.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", "bot_roles"); err != nil {
@@ -154,40 +149,50 @@ func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password stri
 	if _, err := admin.Exec(ctx, botRoles); err != nil {
 		return "", fmt.Errorf("make the roles: %w", err)
 	}
-	// ALTER ROLE takes no parameter, so the server quotes the literal.
+	var built bool
+	err := admin.QueryRow(ctx, "SELECT coalesce((SELECT datistemplate FROM pg_database WHERE datname = $1), false)", name).Scan(&built)
+	if err != nil {
+		return "", err
+	}
+	if !built {
+		if err := buildBotTemplate(ctx, admin, base, name); err != nil {
+			return "", err
+		}
+	}
+	// ALTER ROLE takes no parameter, so the server quotes the literal. bot_app is there
+	// by now: the baseline migration made it, or an earlier suite did.
 	var alter string
 	if err := admin.QueryRow(ctx, "SELECT format('ALTER ROLE "+BotApp+" PASSWORD %L', $1::text)", password).Scan(&alter); err != nil {
 		return "", err
 	}
-	if _, err := admin.Exec(ctx, alter); err != nil {
-		return "", err
-	}
+	_, err = admin.Exec(ctx, alter)
+	return name, err
+}
 
-	var built bool
-	err := admin.QueryRow(ctx, "SELECT coalesce((SELECT datistemplate FROM pg_database WHERE datname = $1), false)", name).Scan(&built)
-	if err != nil || built {
-		return name, err
-	}
+// buildBotTemplate makes the database name, owned by the migration owner, and runs the
+// bot's migrations in it as that owner, in a database it owns, which is as docs/SETUP.md
+// has it run. The owner makes the schema first, because the migration ledger lives in it.
+// A template counts as built when it is marked IS_TEMPLATE, the last step, so a build
+// that died halfway is rebuilt.
+func buildBotTemplate(ctx context.Context, admin *pgx.Conn, base, name string) error {
 	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+quote(name)+" WITH (FORCE)"); err != nil {
-		return "", err
+		return err
 	}
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+quote(name)+" OWNER "+MigrationOwner); err != nil {
-		return "", err
+		return err
 	}
 	conn, err := pgx.Connect(ctx, withDatabase(base, name))
 	if err != nil {
-		return "", err
+		return err
 	}
-	// The dump makes the schema itself, so the owner makes it here too: as the owner, in
-	// a database it owns, which is as docs/SETUP.md has it run.
-	_, err = conn.Exec(ctx, "SET ROLE "+MigrationOwner)
-	if err == nil {
-		_, err = conn.Exec(ctx, schema.Bot)
-	}
+	_, err = conn.Exec(ctx, "CREATE SCHEMA discord_bot AUTHORIZATION "+MigrationOwner)
 	_ = conn.Close(context.WithoutCancel(ctx))
 	if err != nil {
-		return "", fmt.Errorf("apply db/schema/bot.sql: %w", err)
+		return fmt.Errorf("make the schema: %w", err)
+	}
+	if err := migrateUp(ctx, withDatabase(base, name), MigrationOwner, migrate.Bot); err != nil {
+		return fmt.Errorf("apply the bot migrations: %w", err)
 	}
 	_, err = admin.Exec(ctx, "ALTER DATABASE "+quote(name)+" IS_TEMPLATE true")
-	return name, err
+	return err
 }
