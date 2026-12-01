@@ -9,7 +9,7 @@ Bun workspaces. Packages ship raw TypeScript and are compiled by whoever imports
 them, which is why `sites/web/next.config.ts` lists them under `transpilePackages`.
 
 ```
-packages/db     @buzz/db     drizzle schema, the client, drizzle-kit config
+packages/db     @buzz/db     drizzle schema, the client (the migrations are goose's, in sites/backend/db/migrations)
 packages/auth   @buzz/auth   NextAuth config and the auth() helper
 packages/api    @buzz/api    tRPC context, procedures, routers
 packages/mcp    @buzz/mcp    the TypeScript MCP server for coding agents, kept for rollback (see Agent tooling)
@@ -52,12 +52,12 @@ it. Spell out `bun run`: bare `bun test` and `bun build` are Bun's own test
 runner and bundler, not these scripts (bare `bun test` skips the DOM setup the
 `.tsx` suites need, so use `bun run test`). Bun installs dependencies and runs
 the scripts, the tests and every tool (eslint, prettier, the TypeScript CLIs,
-Drizzle Kit, Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
+Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
 through Turborepo, which caches each task by its inputs: a second run with no
 changes replays the logs instead of re-running. To share results across machines
 and CI, enable the Vercel Remote Cache: `bun x turbo login` then `bun x turbo link`
-(team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes go through Drizzle Kit (`bun run db:generate` →
-commit SQL → `bun run db:migrate`).
+(team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes are goose migrations (a new numbered SQL file in
+`sites/backend/db/migrations/buzz`, then `bun run db:migrate`).
 
 `sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoints at `/api/discord/interactions` and `/api/cron/discord-reminders`, with the crons in `vercel.toml`. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
 
@@ -145,8 +145,8 @@ Everything below is what turns the **portal** on.
 
 1. Copy `.env.example` to `.env` at the repo root and fill it in. Next.js does
    not auto-read a parent `.env`, so `sites/web/next.config.ts` loads this file;
-   drizzle-kit and the test runner point at the same path so the credentials
-   exist in exactly one place.
+   the test runner points at the same path so the credentials exist in exactly
+   one place.
    - `DATABASE_URL` — the connection string for the database below.
    - `AUTH_SECRET` — `bunx auth secret`. Same value as Vercel if you sign in
      from localhost through the Google redirect proxy.
@@ -157,9 +157,9 @@ Everything below is what turns the **portal** on.
      Google's callback to the one registered URI.
 2. Start Postgres — `./scripts/start-database.sh` runs one in Docker. It reads the file
    from step 1, so that order matters.
-3. `bun run db:migrate` to apply the committed SQL under `packages/db/drizzle`.
-   Use `bun run db:push` only for throwaway local experiments — production and CI
-   run migrations.
+3. `bun run db:migrate` to apply the goose migrations under
+   `sites/backend/db/migrations/buzz` (it runs `buzzctl migrate up buzz`, so it
+   needs the Go toolchain). Production and CI run the same migrations.
 4. `bun run dev`.
 
 ### Running the tests
@@ -224,9 +224,10 @@ that URI and bounces back after Google returns. `@buzz/auth` falls back to
 this same value if the variable is missing. `AUTH_SECRET` must be the same on
 the machine that starts sign-in and on production, or the bounce-back fails.
 
-Production Vercel builds run `bun run db:migrate` when `DATABASE_URL` is set,
-then the Next build. A preview with no database skips migrate so the public
-site still prerenders. `AUTH_SECRET` must be at least 32 characters on
+The backend service's production build applies the goose migrations
+(`buzzctl migrate up buzz`) before it builds the Go server; the Next build does
+not migrate, and a preview never does, because previews share the production
+database. `AUTH_SECRET` must be at least 32 characters on
 production. A missing portal variable there fails the build rather than
 shipping a broken sign-in.
 
@@ -269,7 +270,7 @@ A super admin promotes or demotes anyone from their page under
 `/portal/admin/members`. An officer cannot change roles. The role rides on the
 database session, so a change takes effect on their next request.
 
-The first super admin on a fresh database is a `role` edit in `bun run db:studio`
+The first super admin on a fresh database is a `role` edit in SQL (`psql` on the database)
 (or the seed script locally). After that, the roster is the only way. You cannot
 change your own role, so another super admin has to step you down.
 

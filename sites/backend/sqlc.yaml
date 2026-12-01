@@ -1,7 +1,7 @@
 version: "2"
 sql:
   - engine: postgresql
-    schema: db/schema/buzz.sql
+    schema: db/migrations/buzz
     queries: db/queries/buzz
     gen:
       go:
@@ -12,7 +12,7 @@ sql:
           - db_type: pg_catalog.timestamptz
             go_type: time.Time
   - engine: postgresql
-    schema: db/schema/bot.sql
+    schema: db/migrations/bot
     queries: db/queries/bot
     gen:
       go:

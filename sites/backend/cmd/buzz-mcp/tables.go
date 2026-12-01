@@ -7,11 +7,12 @@ import (
 	"strings"
 )
 
-// The tables come from the derived pg_dump files in db/schema, which Drizzle's
-// migrations produce and CI keeps fresh, so nothing here boots a database.
+// The tables come from the baseline migrations, which are a pg_dump of what the
+// Drizzle migrations made, so nothing here boots a database. A later migration that
+// changes a table has to be read here too.
 const (
-	buzzSchemaFile = "sites/backend/db/schema/buzz.sql"
-	botSchemaFile  = "sites/backend/db/schema/bot.sql"
+	buzzSchemaFile = "sites/backend/db/migrations/buzz/00001_baseline.sql"
+	botSchemaFile  = "sites/backend/db/migrations/bot/00001_baseline.sql"
 )
 
 type dbColumn struct {
@@ -288,7 +289,7 @@ func (t *dbTable) botDetail() string {
 }
 
 // tables is the buzz database's tables, then the bot's tables, enums and
-// domains, from the schema dumps.
+// domains, from the baseline migrations.
 func (r repo) tables() ([]entry, error) {
 	var out []entry
 	buzz, err := r.read(strings.Split(buzzSchemaFile, "/")...)

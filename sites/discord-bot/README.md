@@ -104,7 +104,7 @@ The commands are moving to the Go service in `sites/backend` one at a time. `GO_
 | `src/reminders/` | The daily run, its plan and the health check               |
 | `src/db/`        | All database access                                        |
 | `src/lib/`       | Settings, permissions and dates                            |
-| `db/drizzle/`    | The schema (Drizzle), and the role and grants              |
+| `src/db/schema.ts` | The schema as Drizzle reads it; goose makes it, in `sites/backend/db/migrations/bot` |
 | `scripts/`       | Migrations, command registration and the repo's checks     |
 | `docs/adr/`      | Records of the design decisions and their costs            |
 
@@ -239,8 +239,7 @@ There is no local bot. Discord needs a public HTTPS URL, so tests stand in for i
 | `bun run test`                | Unit tests                                                                                                                                                                              | Nothing                                                                       |
 | `bun run test:db`             | Migrations, grants and access layer on PGlite, logged in as `bot_app`                                                                                                                   | Nothing                                                                       |
 | `bun run test:db:concurrency` | Races: double Done clicks, retried interactions, overlapping reminder runs, deletes against inserts, config saves and first setup, task quotas at their limit, task changes, lock order | `CONCURRENCY_DATABASE_URL` to a Postgres 17 superuser, and `BOT_APP_PASSWORD` |
-| `bun run db:migrate`          | Applies new files in `db/drizzle` with drizzle-kit's migrator, in order, one run at a time                                                                                              | `DATABASE_URL` for the database's owner role, never `bot_app`                 |
-| `bun run db:generate`         | Makes a migration from a change to `src/db/schema.ts`. Add `--custom` for one written by hand, such as a trigger or a grant                                                             | Nothing                                                                       |
+| `go run ./cmd/buzzctl migrate up bot` (in `sites/backend`) | Applies new goose files in `sites/backend/db/migrations/bot`, in order, one run at a time                                                                                              | `DATABASE_URL` for the database's owner role, never `bot_app`                 |
 
 Tests use `bun:test`. Unit tests sit next to the code as `src/**/*.test.ts` and `scripts/*.test.ts`, the PGlite tests are in `test/db/`, the race tests in `test/db-concurrency/`, and shared helpers in `test/support/`. Every run preloads `test/support/setup.ts`, which pins the time zone, undoes stubs after each test, and checks every body sent to Discord for live mentions and masked links. To run one file, give a path starting with `./`, since a bare word only filters file names:
 
@@ -249,7 +248,7 @@ bun test --isolate ./src/lib/dates.test.ts
 bun test ./test/db/db-rules.test.ts
 ```
 
-`bun run test:db` runs the migration files on PGlite and the tests run the bot's own writes against it as `bot_app`. `test/db/migrations.test.ts` migrates a database that already holds history in two steps and checks it comes out as a fresh one. The concurrency tests need real Postgres 17. CI's database workflow runs one as a service, makes an owner, a database and the `discord_bot` schema, runs `bun run db:migrate` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests through `pg`, logged in as `bot_app`, on the migrated database. Point `CONCURRENCY_DATABASE_URL` at the migrated database.
+`bun run test:db` runs the goose migration files (`sites/backend/db/migrations/bot`) on PGlite and the tests run the bot's own writes against it as `bot_app`. `test/db/migrations.test.ts` checks what the baseline leaves behind. The Go suite in `sites/backend` tests the migrations themselves (`buzzctl migrate up` and `adopt`). The concurrency tests need real Postgres 17. CI's database workflow runs one as a service, makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests through `pg`, logged in as `bot_app`, on the migrated database. Point `CONCURRENCY_DATABASE_URL` at the migrated database.
 
 Gitleaks scans every commit on every ref, as CI does. You need a full clone.
 

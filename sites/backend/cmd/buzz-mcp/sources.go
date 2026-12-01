@@ -21,8 +21,8 @@ import (
 const (
 	protoDir      = "packages/contract/proto"
 	webAppDir     = "sites/web/src/app"
-	migrationsDir = "packages/db/drizzle"
-	botMigrations = "sites/discord-bot/db/drizzle"
+	migrationsDir = "sites/backend/db/migrations/buzz"
+	botMigrations = "sites/backend/db/migrations/bot"
 )
 
 // lowerFirst is s with its first letter lower-cased: Overview is overview.
@@ -109,7 +109,7 @@ func (r repo) routes() ([]entry, error) {
 	return out, nil
 }
 
-// migrations is the two sets of Drizzle migrations.
+// migrations is the two sets of goose migrations.
 func (r repo) migrations() []entry {
 	var out []entry
 	for _, set := range []struct{ dir, prefix string }{{migrationsDir, ""}, {botMigrations, "bot/"}} {
