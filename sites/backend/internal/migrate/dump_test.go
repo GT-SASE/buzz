@@ -102,3 +102,55 @@ func TestDumpCommandWithoutAPasswordSetsNoEnvironment(t *testing.T) {
 		t.Errorf("Env = %v, want the parent's (nil)", cmd.Env)
 	}
 }
+
+// libpq reads sslmode=require as encrypt without checking the certificate, where the
+// pgx connection to the same host checks it. pg_dump must not be the weaker of the two.
+func TestDumpCommandChecksTheCertificateOfARemoteHost(t *testing.T) {
+	t.Parallel()
+	dbname := func(rawURL string) string {
+		t.Helper()
+		cmd, err := dumpCommand(t.Context(), []string{"pg_dump"}, rawURL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, arg := range cmd.Args {
+			if rest, ok := strings.CutPrefix(arg, "--dbname="); ok {
+				return rest
+			}
+		}
+		t.Fatalf("no --dbname in %q", cmd.Args)
+		return ""
+	}
+	const host = "ep-quiet-sun-123456.us-east-2.aws.neon.tech"
+	for _, c := range []struct{ name, in, want string }{
+		{
+			"require becomes verify-full against the system roots",
+			"postgresql://owner@" + host + "/buzz?sslmode=require&channel_binding=require",
+			"postgresql://owner@" + host + "/buzz?channel_binding=require&sslmode=verify-full&sslrootcert=system",
+		},
+		{
+			"keeps verify-full",
+			"postgresql://owner@" + host + "/buzz?sslmode=verify-full",
+			"postgresql://owner@" + host + "/buzz?sslmode=verify-full&sslrootcert=system",
+		},
+		{
+			"keeps verify-ca and a root certificate it was given",
+			"postgresql://owner@" + host + "/buzz?sslmode=verify-ca&sslrootcert=%2Fetc%2Fca.pem",
+			"postgresql://owner@" + host + "/buzz?sslmode=verify-ca&sslrootcert=%2Fetc%2Fca.pem",
+		},
+		{
+			"asks for verification when the URL says nothing",
+			"postgresql://owner@" + host + "/buzz",
+			"postgresql://owner@" + host + "/buzz?sslmode=verify-full&sslrootcert=system",
+		},
+		{
+			"leaves local Postgres alone",
+			"postgresql://postgres@localhost:5432/buzz?sslmode=disable",
+			"postgresql://postgres@localhost:5432/buzz?sslmode=disable",
+		},
+	} {
+		if got := dbname(c.in); got != c.want {
+			t.Errorf("%s: --dbname=%s, want %s", c.name, got, c.want)
+		}
+	}
+}

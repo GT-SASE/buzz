@@ -88,10 +88,17 @@ func Lookup(name string) (Set, bool) {
 // statement stuck behind another session's lock fails the build rather than holds it.
 const statementTimeout = "10min"
 
+// lockTimeout is the longest a migration waits for a lock another session holds, so
+// a change to a table the app is using gives up and says so (55P03) rather than
+// queue behind its transactions and make every later one queue behind it; run it
+// again at a quieter moment. docs/RUNBOOK.md of the bot promises the same.
+const lockTimeout = "3s"
+
 // Open is a handle on the database for migrating it. A migration holds a
 // session-level lock, so rawURL is the direct endpoint, never a pooler. Every
-// connection runs with statementTimeout instead of the role's, and with a non-empty
-// role taken on, as the owner of a database does that has no login of its own.
+// connection runs with statementTimeout instead of the role's, with lockTimeout, and
+// with a non-empty role taken on, as the owner of a database does that has no login
+// of its own.
 func Open(rawURL, role string) (*sql.DB, error) {
 	cfg, err := db.MigrationConfig(rawURL)
 	if err != nil {
@@ -99,6 +106,9 @@ func Open(rawURL, role string) (*sql.DB, error) {
 	}
 	return stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(func(ctx context.Context, c *pgx.Conn) error {
 		if _, err := c.Exec(ctx, "SET statement_timeout = '"+statementTimeout+"'"); err != nil {
+			return err
+		}
+		if _, err := c.Exec(ctx, "SET lock_timeout = '"+lockTimeout+"'"); err != nil {
 			return err
 		}
 		if role == "" {

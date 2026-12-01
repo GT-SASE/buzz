@@ -72,7 +72,7 @@ CREATE SCHEMA IF NOT EXISTS discord_bot;
 CREATE ROLE bot_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '<password>';
 ```
 
-If `bot_app` already exists (a second run), use `ALTER ROLE bot_app PASSWORD '<password>';` instead. The migrations give `bot_app` its grants on `discord_bot`. The first one also makes the role, with its timeouts, when it is missing (a database test server has none), but never sets a password. They create nothing in `public` and change nothing there, including its grants and the owner's default privileges.
+If `bot_app` already exists (a second run), use `ALTER ROLE bot_app PASSWORD '<password>';` instead. The migrations give `bot_app` its grants on `discord_bot`. The first one also makes the role, with its timeouts, when it is missing (a database test server has none), but never sets a password. A role made as above is checked: one with superuser, bypassrls, inherit or createrole is refused, and its timeouts are set either way, which takes the owner who made it. They create nothing in `public` and change nothing there, including its grants and the owner's default privileges.
 
 ### Run the migrations
 

@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 	"github.com/GT-SASE/buzz/sites/backend/internal/migrate"
@@ -303,10 +304,12 @@ func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 }
 
 // The owner's role carries the request path's 10 s statement_timeout on Neon, which
-// would cancel a slow migration halfway. Open's connections run with their own.
-func TestOpenOverridesTheDatabasesStatementTimeout(t *testing.T) {
+// would cancel a slow migration halfway, and waits on a lock without end. Open's
+// connections run with their own: a long statement, a short wait for a lock.
+func TestOpenOverridesTheDatabasesTimeouts(t *testing.T) {
 	dbURL := emptyDatabase(t, migrate.Buzz)
 	execSQL(t, dbURL, `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET statement_timeout = ''10s''', current_database()); END $$`)
+	execSQL(t, dbURL, `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET lock_timeout = ''1min''', current_database()); END $$`)
 	show := func(row interface{ Scan(...any) error }) string {
 		var got string
 		if err := row.Scan(&got); err != nil {
@@ -323,9 +326,127 @@ func TestOpenOverridesTheDatabasesStatementTimeout(t *testing.T) {
 	if got := show(plain.QueryRow(t.Context(), "SHOW statement_timeout")); got != "10s" {
 		t.Fatalf("a plain connection has statement_timeout %q, want the database's 10s: the setup did not take", got)
 	}
+	if got := show(plain.QueryRow(t.Context(), "SHOW lock_timeout")); got != "1min" {
+		t.Fatalf("a plain connection has lock_timeout %q, want the database's 1min: the setup did not take", got)
+	}
 
 	conn := open(t, dbURL)
 	if got := show(conn.QueryRowContext(t.Context(), "SHOW statement_timeout")); got != "10min" {
 		t.Errorf("a migration connection has statement_timeout %q, want 10min", got)
+	}
+	if got := show(conn.QueryRowContext(t.Context(), "SHOW lock_timeout")); got != "3s" {
+		t.Errorf("a migration connection has lock_timeout %q, want 3s", got)
+	}
+}
+
+// roleBlock is the bot baseline's statement block that makes the role, with the
+// role's name swapped for one of the test's own: bot_app is shared by every test of
+// the server, so a test may not drop or change it.
+func roleBlock(t *testing.T, role string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(migrations.BotSQL, "-- +goose StatementBegin\n")
+	if !ok {
+		t.Fatal("the bot baseline has no statement block")
+	}
+	block, _, ok := strings.Cut(rest, "\n-- +goose StatementEnd")
+	if !ok {
+		t.Fatal("the bot baseline's statement block does not end")
+	}
+	if !strings.Contains(block, "bot_app") {
+		t.Fatal("the statement block does not name bot_app")
+	}
+	return strings.ReplaceAll(block, "bot_app", role)
+}
+
+// The role the bot logs in as, however it came to be: made by the baseline, or made
+// first by the owner as docs/SETUP.md has it. Either way it ends with the bot's
+// bounds on what it starts, and a role with more power than the bot may is refused
+// rather than trusted. Run as the owner, a role that may create roles and is no
+// superuser, which is who runs it on Neon.
+func TestBotRoleBlock(t *testing.T) {
+	dbURL := emptyDatabase(t, migrate.Bot) // Makes migration_owner too.
+	const asSetupDoc = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"
+	for _, tc := range []struct {
+		name string
+		// make runs as the owner (own) or as the superuser (super), before the block.
+		own, super string
+		wantErr    bool
+	}{
+		{name: "the role is missing"},
+		{name: "the owner made it as SETUP.md says", own: asSetupDoc},
+		{name: "it can create roles", super: "LOGIN NOINHERIT CREATEROLE", wantErr: true},
+		{name: "it inherits", super: "LOGIN INHERIT", wantErr: true},
+		{name: "it bypasses row security", super: "LOGIN NOINHERIT BYPASSRLS", wantErr: true},
+		{name: "it is a superuser", super: "LOGIN NOINHERIT SUPERUSER", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix := make([]byte, 5)
+			if _, err := rand.Read(suffix); err != nil {
+				t.Fatal(err)
+			}
+			role := "bot_app_t_" + hex.EncodeToString(suffix)
+			ctx := t.Context()
+			conn, err := pgx.Connect(ctx, dbURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				_, _ = conn.Exec(context.WithoutCancel(ctx), "RESET ROLE")
+				_, _ = conn.Exec(context.WithoutCancel(ctx), "DROP ROLE IF EXISTS "+role)
+				_ = conn.Close(context.WithoutCancel(ctx))
+			})
+			run := func(sql string) error { _, err := conn.Exec(ctx, sql); return err }
+
+			if tc.super != "" {
+				if err := run("CREATE ROLE " + role + " " + tc.super); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := run("SET ROLE migration_owner"); err != nil {
+				t.Fatal(err)
+			}
+			if tc.own != "" {
+				if err := run("CREATE ROLE " + role + " " + tc.own); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err = run(roleBlock(t, role))
+
+			if tc.wantErr {
+				var pgErr *pgconn.PgError
+				if !errors.As(err, &pgErr) || pgErr.Code != "42501" || !strings.Contains(pgErr.Message, "more power than the bot may") {
+					t.Fatalf("the block = %v, want the refusal 42501 that says the role has more power than the bot may", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := run("RESET ROLE"); err != nil {
+				t.Fatal(err)
+			}
+			var settings []string
+			err = conn.QueryRow(ctx, "SELECT coalesce((SELECT setconfig FROM pg_db_role_setting WHERE setrole = $1::regrole AND setdatabase = 0), '{}')", role).Scan(&settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The server stores a setting under its canonical name (TimeZone).
+			for i := range settings {
+				settings[i] = strings.ToLower(settings[i])
+			}
+			slices.Sort(settings)
+			want := []string{"idle_in_transaction_session_timeout=15s", "statement_timeout=10s", "timezone=utc"}
+			if !slices.Equal(settings, want) {
+				t.Errorf("the role's settings = %v, want %v", settings, want)
+			}
+			var super, inherit, createRole, bypass, login bool
+			err = conn.QueryRow(ctx, "SELECT rolsuper, rolinherit, rolcreaterole, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = $1", role).Scan(&super, &inherit, &createRole, &bypass, &login)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if super || inherit || createRole || bypass || !login {
+				t.Errorf("the role is super %v, inherit %v, createrole %v, bypassrls %v, login %v; want only login", super, inherit, createRole, bypass, login)
+			}
+		})
 	}
 }

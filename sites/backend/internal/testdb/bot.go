@@ -32,8 +32,10 @@ const (
 
 // botRoles is what a server has before the first migration: an owner that is not a
 // superuser but may create roles, and a role with no grants. The baseline migration
-// makes bot_app itself, with its bounds on anything it starts, when the server has none.
-// Safe to run again.
+// makes bot_app itself, with its bounds on anything it starts, when the server has none,
+// and sets those bounds on one it finds, which takes the owner's admin option on it. A
+// server whose bot_app an older run of these tests made, as the superuser, gets that
+// option here. Safe to run again.
 const botRoles = `
 DO $$
 BEGIN
@@ -42,6 +44,11 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'other_role') THEN
     CREATE ROLE other_role NOLOGIN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app')
+     AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+                     WHERE m.roleid = 'bot_app'::regrole AND m.member = 'migration_owner'::regrole AND m.admin_option) THEN
+    GRANT bot_app TO migration_owner WITH ADMIN OPTION;
   END IF;
 END;
 $$;

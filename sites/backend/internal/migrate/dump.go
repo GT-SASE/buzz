@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 )
 
 // Dumper reads the schema of a database as a pg_dump would write it, narrowed by
@@ -52,7 +54,10 @@ func (d PgDump) Schema(ctx context.Context, args []string) ([]byte, error) {
 
 // dumpCommand is pg_dump for one dump. The password never reaches an argument
 // list, which any local user can read in the process table: it moves from the
-// URL to PGPASSWORD in the command's environment.
+// URL to PGPASSWORD in the command's environment. A remote host is reached over TLS
+// that checks the certificate, as the pgx connection to it is (db.MigrationConfig):
+// libpq reads `sslmode=require` as encrypt without checking, so that becomes
+// verify-full against the system roots, and verify-ca and verify-full stay as given.
 func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []string) (*exec.Cmd, error) {
 	u, err := neturl.Parse(rawURL)
 	if err != nil {
@@ -62,6 +67,16 @@ func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []str
 	if u.User != nil {
 		password, hasPassword = u.User.Password()
 		u.User = neturl.User(u.User.Username())
+	}
+	if !db.IsLocalHost(u.Hostname()) {
+		q := u.Query()
+		if mode := q.Get("sslmode"); mode != "verify-ca" && mode != "verify-full" {
+			q.Set("sslmode", "verify-full")
+		}
+		if !q.Has("sslrootcert") {
+			q.Set("sslrootcert", "system")
+		}
+		u.RawQuery = q.Encode()
 	}
 	argv := slices.Concat(pgDump[1:], []string{"--schema-only", "--no-owner", "--no-tablespaces"}, args, []string{"--dbname=" + u.String()})
 	cmd := exec.CommandContext(ctx, pgDump[0], argv...) //nolint:gosec // G204: the operator chooses the pg_dump command.

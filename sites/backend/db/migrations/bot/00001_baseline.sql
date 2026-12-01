@@ -3,24 +3,34 @@
 -- The bot's schema as the bot's Drizzle migrations 0000 to 0005 left it, grants
 -- and row policies included: the discord_bot schema, taken from a pg_dump of a
 -- database those migrations built (kept whole in ../drizzle-dump/bot.sql), less the
--- session settings the dump begins with. A database that Drizzle built already has all of this: `buzzctl migrate
--- adopt bot` checks that and records this migration as applied without running
--- it.
+-- session settings the dump begins with. A database that Drizzle built already has
+-- all of this: `buzzctl migrate adopt bot` checks that and records this migration as
+-- applied without running it.
 --
--- The role comes first. It is made only when it is missing, with no password,
--- which the operator sets once with ALTER ROLE (docs/SETUP.md), so no credential
--- is ever in this repository. Its bounds on whatever the bot starts are set only
--- then too, because only the creator of a role may change its settings.
+-- The role comes first. It is made when it is missing, with no password, which the
+-- operator sets once with ALTER ROLE (docs/SETUP.md), so no credential is ever in this
+-- repository. The operator may have made it first, as SETUP.md has it: then it is
+-- checked, not trusted, and refused if it has more power than the bot may (the login
+-- the grants below are written for owns nothing and bypasses nothing). Its bounds on
+-- whatever the bot starts are set either way; that takes the role's creator, which
+-- the owner running this is.
 
 -- +goose StatementBegin
 DO $$
+DECLARE
+  too_much boolean;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app') THEN
+  SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreaterole INTO too_much
+    FROM pg_catalog.pg_roles WHERE rolname = 'bot_app';
+  IF NOT FOUND THEN
     CREATE ROLE bot_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
-    ALTER ROLE bot_app SET statement_timeout = '10s';
-    ALTER ROLE bot_app SET idle_in_transaction_session_timeout = '15s';
-    ALTER ROLE bot_app SET timezone = 'UTC';
+  ELSIF too_much THEN
+    RAISE EXCEPTION 'role bot_app has more power than the bot may (superuser, bypassrls, inherit or createrole): make it as docs/SETUP.md does, or drop it'
+      USING ERRCODE = '42501';
   END IF;
+  ALTER ROLE bot_app SET statement_timeout = '10s';
+  ALTER ROLE bot_app SET idle_in_transaction_session_timeout = '15s';
+  ALTER ROLE bot_app SET timezone = 'UTC';
 END;
 $$;
 -- +goose StatementEnd
@@ -1221,3 +1231,11 @@ GRANT SELECT,INSERT,UPDATE ON TABLE discord_bot.tasks TO bot_app;
 --
 -- PostgreSQL database dump complete
 --
+
+-- Nothing here is open to PUBLIC. A new table, sequence or function would start open
+-- or have to be checked, and the Drizzle migration this replaces said so too, so a
+-- later migration that adds an object repeats these REVOKEs for it.
+REVOKE ALL ON SCHEMA discord_bot FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA discord_bot FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA discord_bot FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA discord_bot FROM PUBLIC;
