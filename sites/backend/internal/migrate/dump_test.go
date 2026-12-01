@@ -106,7 +106,6 @@ func TestDumpCommandWithoutAPasswordSetsNoEnvironment(t *testing.T) {
 // libpq reads sslmode=require as encrypt without checking the certificate, where the
 // pgx connection to the same host checks it. pg_dump must not be the weaker of the two.
 func TestDumpCommandChecksTheCertificateOfARemoteHost(t *testing.T) {
-	t.Parallel()
 	dbname := func(rawURL string) string {
 		t.Helper()
 		cmd, err := dumpCommand(t.Context(), []string{"pg_dump"}, rawURL, nil)
@@ -121,6 +120,7 @@ func TestDumpCommandChecksTheCertificateOfARemoteHost(t *testing.T) {
 		t.Fatalf("no --dbname in %q", cmd.Args)
 		return ""
 	}
+	t.Setenv("PGSSLROOTCERT", "")
 	const host = "ep-quiet-sun-123456.us-east-2.aws.neon.tech"
 	for _, c := range []struct{ name, in, want string }{
 		{
@@ -152,5 +152,10 @@ func TestDumpCommandChecksTheCertificateOfARemoteHost(t *testing.T) {
 		if got := dbname(c.in); got != c.want {
 			t.Errorf("%s: --dbname=%s, want %s", c.name, got, c.want)
 		}
+	}
+
+	t.Setenv("PGSSLROOTCERT", "/etc/ca.pem")
+	if got, want := dbname("postgresql://owner@"+host+"/buzz?sslmode=require"), "postgresql://owner@"+host+"/buzz?sslmode=verify-full"; got != want {
+		t.Errorf("with PGSSLROOTCERT set: --dbname=%s, want %s (libpq reads the variable)", got, want)
 	}
 }

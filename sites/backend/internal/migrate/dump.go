@@ -58,6 +58,8 @@ func (d PgDump) Schema(ctx context.Context, args []string) ([]byte, error) {
 // that checks the certificate, as the pgx connection to it is (db.MigrationConfig):
 // libpq reads `sslmode=require` as encrypt without checking, so that becomes
 // verify-full against the system roots, and verify-ca and verify-full stay as given.
+// A root certificate named in the URL or in PGSSLROOTCERT is used instead of the
+// system roots, which libpq builds for Windows do not find.
 func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []string) (*exec.Cmd, error) {
 	u, err := neturl.Parse(rawURL)
 	if err != nil {
@@ -73,7 +75,7 @@ func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []str
 		if mode := q.Get("sslmode"); mode != "verify-ca" && mode != "verify-full" {
 			q.Set("sslmode", "verify-full")
 		}
-		if !q.Has("sslrootcert") {
+		if !q.Has("sslrootcert") && os.Getenv("PGSSLROOTCERT") == "" {
 			q.Set("sslrootcert", "system")
 		}
 		u.RawQuery = q.Encode()
