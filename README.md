@@ -1,6 +1,6 @@
 # SASE at Georgia Tech
 
-The chapter site, plus the member portal. Next.js 16, NextAuth, Drizzle, tRPC,
+The chapter site, plus the member portal. Next.js 16, NextAuth, Drizzle, a Go backend over Connect,
 Tailwind v4, and [Watermelon UI](https://ui.watermelon.sh) for components.
 
 ## Layout
@@ -11,7 +11,7 @@ them, which is why `sites/web/next.config.ts` lists them under `transpilePackage
 ```
 packages/db     @buzz/db     drizzle schema, the client (the migrations are goose's, in sites/backend/db/migrations)
 packages/auth   @buzz/auth   NextAuth config and the auth() helper
-packages/api    @buzz/api    tRPC context, procedures, routers
+packages/api    @buzz/api    the TypeScript tRPC routers, kept until P34 deletes them (no page calls them any more)
 packages/mcp    @buzz/mcp    the TypeScript MCP server for coding agents, kept for rollback (see Agent tooling)
 packages/contract  @buzz/contract  the Connect API contract: .proto files, generated Go and TypeScript, the client (see docs/go-backend.md)
 sites/web       @buzz/web    the Next.js app
@@ -95,10 +95,10 @@ The public site (`/`, `/about`, `/programs`, `/events`, `/join`, `/board`, `/spo
 `/contact`, `/discord`) never reads the session. `/` and `/events` read the event calendar
 from the database through a cached query (`src/data/chapter-events.ts`) and render an empty
 calendar when `DATABASE_URL` is unset. The root layout mounts no client providers, so those
-pages ship no React Query and no tRPC client.
+pages ship no React Query and no Connect client.
 
 The member portal (`/portal/**`) is the dynamic half. It reads the session and the database
-on every request, mounts the tRPC client in its own layout, and is excluded from search
+on every request, mounts the Connect client in each page that reads Go, and is excluded from search
 indexing in two places (`robots.ts` and the portal layout's metadata).
 
 ```mermaid
@@ -247,12 +247,12 @@ prerendered and served from the CDN. Don't add `/api/health`, the home
 page or `/events`, which would. A failed probe fails the workflow run, which
 GitHub emails to the repo's watchers.
 
-Everything a tRPC procedure throws is logged as one JSON line on stdout, which
-means Vercel → the deployment → **Runtime Logs**. Filter on `"event":"trpc.error"`.
+Everything a failed call to the Go backend throws is logged as one JSON line on stdout, which
+means Vercel → the deployment → **Runtime Logs**. Filter on `"event":"rpc.error"`.
 A `"level":"warn"` line is the API refusing something on purpose — a member
 hitting an officer procedure, an expired check-in code, a rate limit. A
 `"level":"error"` line carries a stack and is a real fault. Each line names the
-procedure `path` and the `userId` that called it, so an officer reporting "the
+method `path` (`buzz.v1.EventService/CheckIn`) and the `userId` that called it, so an officer reporting "the
 scanner did nothing" is findable without reproducing it.
 
 The Go service (`sites/backend`, not deployed yet) logs its Connect calls the same
