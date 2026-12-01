@@ -1,0 +1,306 @@
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { ViolationsSchema } from "../../packages/contract/src/gen/buf/validate/validate_pb";
+import {
+  CommitteeId,
+  CommitteeService,
+  CommitteeStatus,
+  type CommitteeServiceOpenCycleRequest,
+  type CommitteeServiceSubmitRequest,
+} from "../../packages/contract/src/gen/buzz/v1/committee_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  vi,
+} from "bun:test";
+
+import { renderWithRpc } from "../helpers/rpc-b";
+
+const toast = { success: vi.fn(), error: vi.fn() };
+mock.module("sonner", () => ({ toast }));
+const revalidate = vi.fn(() => Promise.resolve());
+mock.module(
+  "../../sites/web/src/app/portal/(member)/admin/committees/revalidate-recruiting",
+  () => ({ revalidateCommitteeRecruiting: revalidate }),
+);
+
+const { CommitteeApplyForm } =
+  await import("../../sites/web/src/app/portal/(member)/committees/committee-apply-form");
+const { CommitteeAdmin } =
+  await import("../../sites/web/src/app/portal/(member)/admin/committees/committee-admin");
+const { rpcMessage, violations } =
+  await import("../../sites/web/src/rpc/common-b");
+const { committeeId, committeeStatus, toCycles, toMine } =
+  await import("../../sites/web/src/rpc/committee");
+
+const SEEN = timestampFromDate(new Date("2026-11-30T17:00:00Z"));
+const CLOSES = timestampFromDate(new Date("2099-01-01T17:00:00Z"));
+
+const answer = (status: CommitteeStatus) => ({
+  id: "a1",
+  userId: "u1",
+  cycle: "fall-2026",
+  wantsEvents: true,
+  discordHandle: "ada#0001",
+  eventsWhy: "I run socials.",
+  status,
+  submittedAt: SEEN,
+  createdAt: SEEN,
+});
+
+const mine = (status: CommitteeStatus) => ({
+  application: answer(status),
+  cycle: "fall-2026",
+  label: "Fall 2026",
+  closesAt: CLOSES,
+  committees: [CommitteeId.EVENTS, CommitteeId.WEBSITE],
+  open: true,
+});
+
+function broken(...problems: [field: string, message: string][]) {
+  return new ConnectError("validation error", Code.InvalidArgument, undefined, [
+    {
+      desc: ViolationsSchema,
+      value: {
+        violations: problems.map(([field, message]) => ({
+          field: { elements: [{ fieldName: field }] },
+          message,
+        })),
+      },
+    },
+  ]);
+}
+
+let submitted: CommitteeServiceSubmitRequest[];
+let reads: number;
+let rejection: ConnectError | undefined;
+
+const goes =
+  (status: CommitteeStatus) =>
+  (router: Parameters<Parameters<typeof renderWithRpc>[1]>[0]) =>
+    router.service(CommitteeService, {
+      mine: () => {
+        reads += 1;
+        return mine(status);
+      },
+      submit: (request) => {
+        submitted.push(request);
+        if (rejection) throw rejection;
+        return answer(status);
+      },
+    });
+
+beforeEach(() => {
+  submitted = [];
+  reads = 0;
+  rejection = undefined;
+  toast.success.mockClear();
+  toast.error.mockClear();
+});
+afterEach(cleanup);
+
+describe("the committee application form on Go", () => {
+  it("shows the application Go holds, and locks it once an officer has it", async () => {
+    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.INTERVIEWING));
+
+    expect(await screen.findByText("Interviewing")).toBeTruthy();
+    expect(screen.getByText(/Saved Nov 30, 2026/)).toBeTruthy();
+    expect(screen.getByText(/Closes .*2099/)).toBeTruthy();
+    const handle = screen.getByLabelText<HTMLInputElement>("Discord handle");
+    expect(handle.value).toBe("ada#0001");
+    expect(handle.disabled).toBe(true);
+    expect(screen.getByText(/An officer has this in review/)).toBeTruthy();
+  });
+
+  it("sends the answers as they are typed, then reads the application again", async () => {
+    const user = userEvent.setup();
+    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Update application" }),
+    );
+
+    await waitFor(() => expect(submitted).toHaveLength(1));
+    expect(submitted[0]).toMatchObject({
+      discordHandle: "ada#0001",
+      wantsEvents: true,
+      wantsMarketing: false,
+      eventsWhy: "I run socials.",
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    expect(toast.success).toHaveBeenCalledWith("Application saved.");
+  });
+
+  it("lists every rule the application broke, in the order Go reports them", async () => {
+    const user = userEvent.setup();
+    rejection = broken(
+      ["discord_handle", "Too big: expected string to have <=80 characters"],
+      ["events_why", "Tell us why you want Events, and what you would run."],
+    );
+    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Update application" }),
+    );
+
+    const items = await screen.findAllByRole("listitem");
+    expect(
+      items
+        .map((item) => item.textContent)
+        .filter(
+          (text) => text?.includes("Tell us") || text?.includes("Too big"),
+        ),
+    ).toEqual([
+      "Too big: expected string to have <=80 characters",
+      "Tell us why you want Events, and what you would run.",
+    ]);
+  });
+
+  it("says a single broken rule in a sentence, not a list", async () => {
+    const user = userEvent.setup();
+    rejection = broken(["wants_events", "Pick at least one committee."]);
+    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Update application" }),
+    );
+
+    expect(
+      await screen.findByText("Pick at least one committee."),
+    ).toBeTruthy();
+  });
+});
+
+describe("the officer's committee page on Go", () => {
+  it("opens a cycle with the close date as an instant and the picked committees as a list", async () => {
+    const user = userEvent.setup();
+    const opened: CommitteeServiceOpenCycleRequest[] = [];
+    let cycles = 0;
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        cycles: () => {
+          cycles += 1;
+          return {
+            current: "fall-2026",
+            currentLabel: "Fall 2026",
+            openable: [{ id: "fall-2026", label: "Fall 2026" }],
+            cycles: [],
+          };
+        },
+        openCycle: (request) => {
+          opened.push(request);
+          return { id: "fall-2026", closesAt: request.closesAt };
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Open Fall 2026 applications",
+      }),
+    );
+
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(opened[0]?.semester).toBe("fall-2026");
+    expect(opened[0]?.committees?.ids).toEqual([
+      CommitteeId.EVENTS,
+      CommitteeId.MARKETING,
+      CommitteeId.TREASURY,
+      CommitteeId.WEBSITE,
+    ]);
+    expect(Number(opened[0]?.closesAt?.seconds)).toBeGreaterThan(
+      Date.now() / 1000,
+    );
+    // The page asks for the cycles again, and the public pages drop their cache.
+    await waitFor(() => expect(cycles).toBe(2));
+    expect(revalidate).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith(
+      "Fall 2026 applications are open.",
+    );
+  });
+});
+
+describe("what a failed call says", () => {
+  it("is the rules the input broke, else Go's own sentence", () => {
+    // As a client receives it: the detail's type and its JSON under `debug`.
+    const two = new ConnectError("validation error", Code.InvalidArgument);
+    two.details.push({
+      type: "buf.validate.Violations",
+      value: new Uint8Array(),
+      debug: {
+        violations: [
+          { field: { elements: [{ fieldName: "a_b" }] }, message: "First." },
+          { field: { elements: [{ fieldName: "c" }] }, message: "Second." },
+        ],
+      },
+    });
+    expect(violations(two)).toEqual([
+      { field: "aB", message: "First." },
+      { field: "c", message: "Second." },
+    ]);
+    expect(rpcMessage(two)).toBe("First. Second.");
+    expect(
+      rpcMessage(new ConnectError("Application not found.", Code.NotFound)),
+    ).toBe("Application not found.");
+  });
+});
+
+describe("Go's answers as the committee pages read them", () => {
+  it("names each committee and status the way the data does, both ways", () => {
+    expect(committeeId.name(CommitteeId.WEBSITE)).toBe("website");
+    expect(committeeId.value("treasury")).toBe(CommitteeId.TREASURY);
+    expect(committeeStatus.name(CommitteeStatus.WITHDRAWN)).toBe("withdrawn");
+    expect(() => committeeStatus.name(CommitteeStatus.UNSPECIFIED)).toThrow();
+  });
+
+  it("reads a cycle nobody has opened as no cycle", () => {
+    const none = toMine({
+      $typeName: "buzz.v1.CommitteeServiceMineResponse",
+      label: "Spring 2027",
+      committees: [],
+      open: false,
+    });
+    expect(none).toEqual({
+      application: null,
+      cycle: null,
+      label: "Spring 2027",
+      closesAt: null,
+      committees: [],
+      open: false,
+    });
+  });
+
+  it("turns a cycle's instants into dates and its committees into names", () => {
+    const cycles = toCycles({
+      $typeName: "buzz.v1.CommitteeServiceCyclesResponse",
+      current: "fall-2026",
+      currentLabel: "Fall 2026",
+      openable: [],
+      cycles: [
+        {
+          $typeName: "buzz.v1.CommitteeCycleSummary",
+          id: "fall-2026",
+          label: "Fall 2026",
+          closesAt: CLOSES,
+          committees: [CommitteeId.EVENTS],
+          open: true,
+          applications: 3,
+        },
+      ],
+    });
+    expect(cycles.cycles[0]).toEqual({
+      id: "fall-2026",
+      label: "Fall 2026",
+      closesAt: new Date("2099-01-01T17:00:00Z"),
+      committees: ["events"],
+      open: true,
+      applications: 3,
+    });
+  });
+});
