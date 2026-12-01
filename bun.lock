@@ -167,9 +167,6 @@
         "@radix-ui/react-slot": "^1.5.0",
         "@t3-oss/env-nextjs": "^0.13.11",
         "@tanstack/react-query": "^5.108.2",
-        "@trpc/client": "^11.32.2",
-        "@trpc/react-query": "^11.35.1",
-        "@trpc/server": "^11.32.2",
         "@ui-sdk/core": "0.1.0-beta.16",
         "@ui-sdk/react": "0.1.0-beta.16",
         "@vercel/analytics": "^2.0.1",
@@ -664,10 +661,6 @@
     "@testing-library/react": ["@testing-library/react@16.3.3", "", { "dependencies": { "@babel/runtime": "7.29.7" }, "peerDependencies": { "@testing-library/dom": "^10.0.0", "@types/react": "^18.0.0 || ^19.0.0", "@types/react-dom": "^18.0.0 || ^19.0.0", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg=="],
 
     "@testing-library/user-event": ["@testing-library/user-event@14.6.13", "", { "peerDependencies": { "@testing-library/dom": ">=7.21.4" } }, "sha512-2LVZGptuB5un1Cu/u31o9adkCwbsUTMp4B4p04xupI7uobvTIpgKidSdShqZiReo/mQmvR9xjgdgTgge4oAbYA=="],
-
-    "@trpc/client": ["@trpc/client@11.35.1", "", { "peerDependencies": { "@trpc/server": "11.35.1", "typescript": ">=5.7.2" } }, "sha512-acjxYgsPTkUwpaP0mIsoIKREUmJxz6gRQncTOVd54xFXzF1vdGZ5DwzFhCSSZirz+XEw0UqNsg1vkBo3FJWz3Q=="],
-
-    "@trpc/react-query": ["@trpc/react-query@11.35.1", "", { "peerDependencies": { "@tanstack/react-query": "^5.80.3", "@trpc/client": "11.35.1", "@trpc/server": "11.35.1", "react": ">=18.2.0", "typescript": ">=5.7.2" } }, "sha512-qt/ZgEnOWzromWpn0GT7VLLPY84qRnQncvFO6XLJlMF/eLVkbJkqwrm7DU7zPdz9Qj8nKMfKhO0Buz7taiyP0A=="],
 
     "@trpc/server": ["@trpc/server@11.35.1", "", { "peerDependencies": { "@types/aws-lambda": "*", "@types/express": "*", "@types/ws": "*", "fastify": "*", "next": "*", "typescript": ">=5.7.2" }, "optionalPeers": ["@types/aws-lambda", "@types/express", "@types/ws", "fastify", "next"] }, "sha512-WCxNeb1PNkBV4Gg6ylK9jCVric2m34ov04V0c5Hh1z3UOAVQ0GM2/LmRT35eRXvVXl61wjBycuUO24crUEg6IA=="],
 

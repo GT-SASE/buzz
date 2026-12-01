@@ -189,7 +189,6 @@ describe("vercel deploy", () => {
     for (const path of [
       "/",
       "/portal/signin",
-      "/api/trpc/event.upcoming",
       "/api/rpc/buzz.v1.EventService/GetById",
       "/api/discord/interactions",
       "/api/cron/discord-reminders",
@@ -241,7 +240,6 @@ describe("vercel deploy", () => {
     // where it was. The backend's own limit is Hobby's 300 s while no `functions`
     // setting names one, and a setting added later must not go under 60.
     for (const file of [
-      "sites/web/src/app/api/trpc/[trpc]/route.ts",
       "sites/web/src/app/api/rpc/[...path]/route.ts",
       "sites/web/src/app/api/discord/interactions/route.ts",
       "sites/web/src/app/api/cron/discord-reminders/route.ts",

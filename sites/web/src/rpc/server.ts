@@ -16,7 +16,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache } from "react";
 
-import { createQueryClient } from "~/trpc/query-client";
+import { createQueryClient } from "./query-client";
 import { backendTarget, drainAnnouncements, owesDrain } from "./backend";
 import { CALL_TIMEOUT_MS, TRANSPORT_KEY } from "./shared";
 
