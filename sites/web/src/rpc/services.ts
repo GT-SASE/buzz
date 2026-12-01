@@ -1,51 +1,57 @@
 import type { DescService } from "@bufbuild/protobuf";
-import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
-import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
-import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
-import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
-import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
-import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
-import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
-import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
-import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
-import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
-import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
-import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 
 /**
- * The services a browser may call through `/api/rpc`: every service in the
- * contract but `AuthService`, whose one method (`Whoami`) is kept for the parity
- * harness; the browser has Auth.js's session for the same facts. A new service
- * is added here by hand, and `tests/web/rpc-services.test.ts` fails until it is
- * (or until it is named there as left out).
+ * The methods only the Next upload routes call (`ROUTE_CALLS` in
+ * `packages/api/src/backend/routing.ts`, and the two `Reserve*` calls that come
+ * before an image upload). The routes check the file before Go sees it: sharp
+ * re-encodes an image and Go's own check reads only the first bytes, and the
+ * route takes the limiter token. A browser that called them here would skip all
+ * of that, so the proxy never forwards them.
  */
-const PROXIED_SERVICES: readonly DescService[] = [
-  AnnouncementService,
-  AuditService,
-  ChapterService,
-  CommitteeService,
-  ElectionService,
-  EventService,
-  HeadshotService,
-  MemberService,
-  MentorshipService,
-  NotificationService,
-  PageService,
-  ResumeService,
-];
+export const ROUTE_ONLY: ReadonlySet<string> = new Set([
+  "buzz.v1.HeadshotService/ReserveUpload",
+  "buzz.v1.HeadshotService/Upload",
+  "buzz.v1.HeadshotService/RemoveMine",
+  "buzz.v1.PageService/ReserveImageUpload",
+  "buzz.v1.PageService/UploadImage",
+  "buzz.v1.ResumeService/Upload",
+  "buzz.v1.ResumeService/Download",
+  "buzz.v1.ResumeService/DownloadMember",
+]);
 
 /**
  * Service name (`buzz.v1.EventService`) to the unary methods a browser may call
- * on it (`GetById`). A Map and a Set, so a path segment such as `__proto__` is
- * only ever a missing key. The proxy forwards what this holds and nothing else.
+ * on it (`GetById`), for these services. A Map and a Set, so a path segment such
+ * as `__proto__` is only ever a missing key. The proxy forwards what this holds
+ * and nothing else.
  */
-export const ALLOWED: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  PROXIED_SERVICES.map((service) => [
-    service.typeName,
-    new Set(
-      service.methods
-        .filter((method) => method.methodKind === "unary")
-        .map((method) => method.name),
-    ),
-  ]),
-);
+export function allowlist(
+  services: readonly DescService[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  return new Map(
+    services.map((service) => [
+      service.typeName,
+      new Set(
+        service.methods
+          .filter(
+            (method) =>
+              method.methodKind === "unary" &&
+              !ROUTE_ONLY.has(`${service.typeName}/${method.name}`),
+          )
+          .map((method) => method.name),
+      ),
+    ]),
+  );
+}
+
+/**
+ * The services whose pages call Go in Connect. None yet, so `/api/rpc` forwards
+ * nothing: Go's handlers are live on the deployed service (they write to the
+ * real database), and until a router is in `GO` (`routing.ts`), has soaked and
+ * is flipped, no member may reach it from the browser. The PR that moves a
+ * router's pages adds its service here, after its flip. `AuthService` is not
+ * for the browser: its one method, `Whoami`, is kept for the parity harness.
+ */
+const LIVE: readonly DescService[] = [];
+
+export const ALLOWED = allowlist(LIVE);

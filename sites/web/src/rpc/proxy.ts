@@ -36,10 +36,25 @@ function refuse(status: number, code: string, message: string): Response {
 
 const unavailable = () => refuse(503, "unavailable", "Backend unavailable.");
 
-/** The body, or undefined when it holds more than `max` bytes. */
+/** What `work` answers, or the reason `signal` aborted, whichever comes first. */
+function before<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason as Error);
+    signal.addEventListener("abort", () => reject(signal.reason as Error), {
+      once: true,
+    });
+    work.then(resolve, reject);
+  });
+}
+
+/**
+ * The body, or undefined when it holds more than `max` bytes. A body that is
+ * slow to arrive ends with `signal`, as the call does.
+ */
 async function readCapped(
   req: Request,
   max: number,
+  signal: AbortSignal,
 ): Promise<Blob | undefined> {
   const declared = req.headers.get("content-length");
   if (declared !== null && Number(declared) > max) return undefined;
@@ -47,15 +62,19 @@ async function readCapped(
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = req.body?.getReader();
-  for (;;) {
-    const next = await reader?.read();
-    if (!next || next.done) break;
-    size += next.value.byteLength;
-    if (size > max) {
-      await reader?.cancel();
-      return undefined;
+  try {
+    for (;;) {
+      const next = await before(
+        reader?.read() ?? Promise.resolve(undefined),
+        signal,
+      );
+      if (!next || next.done) break;
+      size += next.value.byteLength;
+      if (size > max) return undefined;
+      chunks.push(next.value);
     }
-    chunks.push(next.value);
+  } finally {
+    await reader?.cancel().catch(() => undefined);
   }
   return new Blob(chunks as BlobPart[]);
 }
@@ -67,6 +86,8 @@ type ProxyDeps = {
   onDrain: () => void;
   /** Replaces fetch in tests. */
   fetch?: typeof fetch;
+  /** Replaces the services a call may name in tests. */
+  allowed?: typeof ALLOWED;
 };
 
 /**
@@ -82,10 +103,10 @@ type ProxyDeps = {
 export async function proxyRpc(
   req: Request,
   segments: readonly string[],
-  { target, onDrain, fetch: send = fetch }: ProxyDeps,
+  { target, onDrain, fetch: send = fetch, allowed = ALLOWED }: ProxyDeps,
 ): Promise<Response> {
   const [service = "", method = ""] = segments;
-  if (segments.length !== 2 || !ALLOWED.get(service)?.has(method)) {
+  if (segments.length !== 2 || !allowed.get(service)?.has(method)) {
     return refuse(404, "not_found", "Not found.");
   }
   if (!JSON_TYPE.test(req.headers.get("content-type") ?? "")) {
@@ -93,11 +114,17 @@ export async function proxyRpc(
   }
   if (!target) return unavailable();
 
-  const body = await readCapped(req, MAX_BODY_BYTES);
-  if (!body) return refuse(413, "resource_exhausted", "Request too large.");
-
+  // One deadline for the whole call, the body's arrival included, and a browser
+  // that goes away ends it too.
+  const deadline = AbortSignal.any([
+    req.signal,
+    AbortSignal.timeout(CALL_TIMEOUT_MS),
+  ]);
   let upstream: Response;
   try {
+    const body = await readCapped(req, MAX_BODY_BYTES, deadline);
+    if (!body) return refuse(413, "resource_exhausted", "Request too large.");
+
     upstream = await send(
       `${target.baseUrl}${RPC_PREFIX}/${service}/${method}`,
       {
@@ -115,11 +142,7 @@ export async function proxyRpc(
         // The secret rides on this request: never follow it to another address.
         redirect: "error",
         cache: "no-store",
-        // A browser that goes away ends the call too.
-        signal: AbortSignal.any([
-          req.signal,
-          AbortSignal.timeout(CALL_TIMEOUT_MS),
-        ]),
+        signal: deadline,
       },
     );
   } catch (error) {

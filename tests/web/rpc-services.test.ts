@@ -1,53 +1,53 @@
 import { describe, expect, it } from "bun:test";
 import type { DescService } from "@bufbuild/protobuf";
 
-import { ALLOWED } from "~/rpc/services";
-
-// The one service the browser has no way to: `Whoami` is kept for the parity
-// harness, and Auth.js's session answers the same question in the browser.
-const LEFT_OUT = new Set(["buzz.v1.AuthService"]);
+import { allowlist, ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
 const generated = [
   ...new Bun.Glob("*_pb.ts").scanSync("packages/contract/src/gen/buzz/v1"),
 ];
 
-describe("the services the browser may call", () => {
-  it("are every service in the contract, less the ones named as left out", async () => {
-    const services: DescService[] = [];
-    for (const file of generated) {
-      const exports = (await import(
-        `../../packages/contract/src/gen/buzz/v1/${file}`
-      )) as Record<string, { kind?: string } | undefined>;
-      for (const value of Object.values(exports)) {
-        if (value?.kind === "service") services.push(value as DescService);
-      }
+async function contract(): Promise<DescService[]> {
+  const services: DescService[] = [];
+  for (const file of generated) {
+    const exports = (await import(
+      `../../packages/contract/src/gen/buzz/v1/${file}`
+    )) as Record<string, { kind?: string } | undefined>;
+    for (const value of Object.values(exports)) {
+      if (value?.kind === "service") services.push(value as DescService);
     }
-    expect(services.length).toBeGreaterThan(10);
+  }
+  return services;
+}
 
-    const wanted = services
-      .map((service) => service.typeName)
-      .filter((name) => !LEFT_OUT.has(name))
-      .sort();
-    expect([...ALLOWED.keys()].sort()).toEqual(wanted);
+describe("the services the browser may call", () => {
+  it("are none until a page's PR opens one", () => {
+    // Go's handlers are live on the deployed service and write to the real
+    // database. Opening a service here is the deliberate step that follows its
+    // router's flip to `GO`: change this line in that PR, and say so.
+    expect(ALLOWED.size).toBe(0);
   });
 
-  it("have a method each, none of them streaming", async () => {
-    for (const methods of ALLOWED.values()) {
-      expect(methods.size).toBeGreaterThan(0);
+  it("hold the unary methods of a service, and never one only an upload route calls", async () => {
+    const services = await contract();
+    expect(services.length).toBeGreaterThan(10);
+
+    const everything = allowlist(services);
+    for (const service of services) {
+      const unary = service.methods.filter((m) => m.methodKind === "unary");
+      const wanted = unary
+        .map((m) => m.name)
+        .filter((name) => !ROUTE_ONLY.has(`${service.typeName}/${name}`));
+      expect(everything.get(service.typeName)).toEqual(new Set(wanted));
     }
-    for (const file of generated) {
-      const exports = (await import(
-        `../../packages/contract/src/gen/buzz/v1/${file}`
-      )) as Record<string, DescService | undefined>;
-      for (const service of Object.values(exports)) {
-        if (service?.kind !== "service" || !ALLOWED.has(service.typeName))
-          continue;
-        const unary = service.methods.filter((m) => m.methodKind === "unary");
-        expect(unary.length).toBe(service.methods.length);
-        expect(ALLOWED.get(service.typeName)).toEqual(
-          new Set(unary.map((m) => m.name)),
-        );
-      }
-    }
+  });
+
+  it("name only methods that exist, so a rename cannot leave one forwardable", async () => {
+    const methods = new Set(
+      (await contract()).flatMap((service) =>
+        service.methods.map((method) => `${service.typeName}/${method.name}`),
+      ),
+    );
+    for (const path of ROUTE_ONLY) expect(methods.has(path)).toBe(true);
   });
 });

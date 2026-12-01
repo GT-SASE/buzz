@@ -15,6 +15,15 @@ mock.module("next/server", () => ({
   after: (task: () => unknown) => afters.push(task),
 }));
 
+// What a page's PR will have opened: the shipped list is empty.
+const services = await import("../../sites/web/src/rpc/services");
+const { AnnouncementService } =
+  await import("../../packages/contract/src/gen/buzz/v1/announcement_pb");
+mock.module("../../sites/web/src/rpc/services", () => ({
+  ...services,
+  ALLOWED: services.allowlist([AnnouncementService]),
+}));
+
 const route = await import("../../sites/web/src/app/api/rpc/[...path]/route");
 
 const SECRET = "s".repeat(40);

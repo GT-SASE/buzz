@@ -1,9 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 
 import { backendHeaders } from "../../packages/contract/src/client";
+import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/announcement_pb";
+import { HeadshotService } from "../../packages/contract/src/gen/buzz/v1/headshot_pb";
+import { PageService } from "../../packages/contract/src/gen/buzz/v1/page_pb";
+import { ResumeService } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
 import { backendTarget, type Target } from "~/rpc/backend";
-import { MAX_BODY_BYTES, proxyRpc } from "~/rpc/proxy";
-import { ALLOWED } from "~/rpc/services";
+import { MAX_BODY_BYTES, proxyRpc as forward } from "~/rpc/proxy";
+import { allowlist, ROUTE_ONLY } from "~/rpc/services";
+
+// What a page's PR will have opened: these services stand in for `LIVE`.
+const ALLOWED = allowlist([
+  AnnouncementService,
+  HeadshotService,
+  PageService,
+  ResumeService,
+]);
+const proxyRpc = (...[req, segments, deps]: Parameters<typeof forward>) =>
+  forward(req, segments, { allowed: ALLOWED, ...deps });
 
 const noop = () => undefined;
 const SECRET = "s".repeat(40);
@@ -61,12 +75,24 @@ afterEach(() => {
 });
 
 describe("which calls go to Go", () => {
-  it("lists the unary methods of the services in the contract, and not AuthService", () => {
+  it("forwards nothing while no service has been opened, which is how it ships", async () => {
+    const { sent, send } = backend();
+    const response = await forward(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: send,
+    });
+    expect(response.status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+
+  it("lists the unary methods of an opened service, less the ones only the upload routes call", () => {
     expect(ALLOWED.get("buzz.v1.AnnouncementService")).toEqual(
       new Set(["Get", "Set"]),
     );
-    expect(ALLOWED.has("buzz.v1.AuthService")).toBe(false);
-    expect(ALLOWED.size).toBeGreaterThan(10);
+    expect(ALLOWED.get("buzz.v1.HeadshotService")).toEqual(
+      new Set(["Mine", "Seats", "Remove"]),
+    );
   });
 
   it("forwards an allowed call to the same path under /rpc on the private address", async () => {
@@ -86,9 +112,23 @@ describe("which calls go to Go", () => {
     expect(await new Response(sent[0]?.init.body).text()).toBe('{"a":1}');
   });
 
+  it.each([...ROUTE_ONLY].map((path) => [path, path.split("/")]))(
+    "answers 404 and calls nothing for %s, which only an upload route may call",
+    async (_, segments) => {
+      const { sent, send } = backend();
+      const response = await proxyRpc(browser(), segments, {
+        target: TARGET,
+        onDrain: noop,
+        fetch: send,
+      });
+      expect(response.status).toBe(404);
+      expect(sent).toEqual([]);
+    },
+  );
+
   it.each([
     [
-      "a service the contract has no proxy for",
+      "a service that is not opened (AuthService)",
       ["buzz.v1.AuthService", "Whoami"],
     ],
     ["a service that is not there", ["buzz.v1.NopeService", "Get"]],
@@ -429,6 +469,30 @@ describe("the request it accepts", () => {
     );
     expect(response.status).toBe(413);
     expect(pulls).toBeLessThan(5);
+    expect(sent).toEqual([]);
+  });
+
+  it("gives up on a body that does not arrive in time, as on a call that does not answer", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(20));
+    const { sent, send } = backend();
+    const dripping = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{"));
+      },
+    });
+    const response = await proxyRpc(
+      new Request("https://buzz.test/api/rpc/x", {
+        method: "POST",
+        body: dripping,
+        duplex: "half",
+        headers: { "content-type": "application/json" },
+      } as RequestInit),
+      GET_BANNER,
+      { target: TARGET, onDrain: noop, fetch: send },
+    );
+    spyOn(AbortSignal, "timeout").mockRestore();
+    expect(response.status).toBe(504);
     expect(sent).toEqual([]);
   });
 
