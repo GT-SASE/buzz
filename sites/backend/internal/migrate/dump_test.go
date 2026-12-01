@@ -48,6 +48,21 @@ func TestCanonIgnoresNeonsAttver(t *testing.T) {
 	}
 }
 
+// A table whose columns sit in another order, as one a column was added to again
+// does, has the same schema; a column of another type does not.
+func TestCanonReadsATablesColumnsAsASet(t *testing.T) {
+	t.Parallel()
+	a := canon("CREATE TABLE public.t (\n    id integer NOT NULL,\n    at timestamp with time zone,\n    note text,\n    CONSTRAINT c CHECK ((id > 0))\n);\n")
+	b := canon("CREATE TABLE public.t (\n    id integer NOT NULL,\n    note text,\n    at timestamp with time zone,\n    CONSTRAINT c CHECK ((id > 0))\n);\n")
+	if !slices.Equal(a, b) {
+		t.Errorf("the same columns in another order differ:\n%s", diff(a, b, 10))
+	}
+	c := canon("CREATE TABLE public.t (\n    id integer NOT NULL,\n    note varchar,\n    at timestamp with time zone,\n    CONSTRAINT c CHECK ((id > 0))\n);\n")
+	if slices.Equal(a, c) {
+		t.Error("a column of another type compares equal")
+	}
+}
+
 // A column that is not in both is a difference, whatever else matches.
 func TestCanonSeesAColumn(t *testing.T) {
 	t.Parallel()

@@ -101,17 +101,30 @@ var reNeonAttver = regexp.MustCompile(`^ALTER TABLE ONLY [^ ]+ ALTER COLUMN (?:"
 // canon is the schema a dump makes, one statement line a string, so that two
 // dumps of databases with the same schema compare equal. It drops what says
 // nothing about the schema: comments, blank lines, the dump's session settings and
-// `\restrict` keys, and the extensions the server has installed.
+// `\restrict` keys, the extensions the server has installed, and Neon's pg_attver.
+// The columns and constraints of a CREATE TABLE are compared as a set, without
+// their trailing commas: a column added again sits last in a table that has lived
+// longer, and its place says nothing a query here reads, as sqlc names every column.
 func canon(dump string) []string {
 	var out []string
+	body := -1 // where the open CREATE TABLE's lines start in out, or -1
 	for line := range strings.SplitSeq(strings.ReplaceAll(dump, "\r\n", "\n"), "\n") {
 		line = strings.TrimRight(line, " \t")
 		switch {
 		case strings.TrimSpace(line) == "", strings.HasPrefix(strings.TrimSpace(line), "--"),
 			strings.HasPrefix(line, `\restrict `), strings.HasPrefix(line, `\unrestrict `),
 			reSetting.MatchString(line), reNeonAttver.MatchString(line):
+		case body >= 0 && strings.HasPrefix(line, ")"):
+			slices.Sort(out[body:])
+			out = append(out, line)
+			body = -1
+		case body >= 0:
+			out = append(out, strings.TrimSuffix(line, ","))
 		default:
 			out = append(out, line)
+			if strings.HasPrefix(line, "CREATE TABLE ") && strings.HasSuffix(line, " (") {
+				body = len(out)
+			}
 		}
 	}
 	return out
