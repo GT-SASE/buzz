@@ -4,7 +4,9 @@
 // goose keeps one ledger per schema: public.goose_db_version for buzz and
 // discord_bot.goose_db_version for the bot. Drizzle's own ledgers
 // (drizzle.__drizzle_migrations, discord_bot.drizzle_migrations) are left as
-// they are, and no dump of either schema holds them.
+// they are, and no dump of either schema holds them; nor does it hold
+// discord_bot.schema_migrations, the ledger of the bot's migrator before Drizzle,
+// which production still has.
 package migrate
 
 import (
@@ -68,7 +70,7 @@ var (
 		Baseline: 1,
 		Drizzle:  migrations.DrizzleBot,
 		Marker:   "discord_bot.events",
-		DumpArgs: []string{"--schema=discord_bot", "--exclude-table=discord_bot.drizzle_migrations*", "--exclude-table=discord_bot.goose_db_version*"},
+		DumpArgs: []string{"--schema=discord_bot", "--exclude-table=discord_bot.drizzle_migrations*", "--exclude-table=discord_bot.schema_migrations*", "--exclude-table=discord_bot.goose_db_version*"},
 	}
 )
 
