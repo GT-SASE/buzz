@@ -1,23 +1,15 @@
 "use client";
 
-import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
-import { useQuery } from "@connectrpc/connect-query";
-import { keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import {
-  attendanceFigures,
-  turnoutFigures,
-  type AttendanceFigures,
-  type TurnoutFigures,
-} from "~/rpc/events";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { Legend, RsvpBars, TurnoutChart, TurnoutTable } from "./turnout-charts";
 
-type Attendance = AttendanceFigures;
-type Turnout = TurnoutFigures;
-type Period = "30d" | "90d" | "semester" | "all";
+type Attendance = RouterOutputs["chapter"]["attendance"];
+type Turnout = RouterOutputs["chapter"]["turnout"];
+type Period = Attendance["period"];
 
 const periods: { id: Period; label: string }[] = [
   { id: "30d", label: "Last 30 days" },
@@ -169,15 +161,13 @@ function AttendanceSkeleton() {
 /** Attendance over a chosen window. Sits under the chapter figures. */
 export function Attendance() {
   const [period, setPeriod] = useState<Period>("semester");
-  const attendance = useQuery(
-    ChapterService.method.attendance,
+  const attendance = api.chapter.attendance.useQuery(
     { period },
-    { placeholderData: keepPreviousData, select: attendanceFigures },
+    { placeholderData: (previous) => previous },
   );
-  const turnout = useQuery(
-    ChapterService.method.turnout,
+  const turnout = api.chapter.turnout.useQuery(
     { period },
-    { placeholderData: keepPreviousData, select: turnoutFigures },
+    { placeholderData: (previous) => previous },
   );
 
   return (

@@ -4,10 +4,6 @@ import {
   timestampFromDate,
   type Timestamp,
 } from "@bufbuild/protobuf/wkt";
-import type {
-  ChapterServiceAttendanceResponse,
-  ChapterServiceTurnoutResponse,
-} from "@buzz/contract/gen/buzz/v1/chapter_pb";
 import {
   EventCadence,
   EventCheckInMethod,
@@ -276,44 +272,3 @@ export function peekedEvent(answer: { event?: EventPeek }) {
       }
     : null;
 }
-
-/** The chapter's attendance figures. `period` is one of the four the request names. */
-export function attendanceFigures(answer: ChapterServiceAttendanceResponse) {
-  return {
-    period: answer.period,
-    since: dateOrNull(answer.since),
-    until: dateOf(answer.until),
-    events: answer.events,
-    checkIns: answer.checkIns,
-    uniqueMembers: answer.uniqueMembers,
-    averageAttendance: answer.averageAttendance,
-    series: answer.series.map((event) => ({
-      id: event.id,
-      title: event.title,
-      startsAt: dateOf(event.startsAt),
-      checkIns: event.checkIns,
-    })),
-  };
-}
-export type AttendanceFigures = ReturnType<typeof attendanceFigures>;
-
-/** The events chart: past events split by first-timers, and RSVPs for upcoming ones. */
-export function turnoutFigures(answer: ChapterServiceTurnoutResponse) {
-  return {
-    events: answer.events.map((event) => ({
-      id: event.id,
-      title: event.title,
-      startsAt: dateOf(event.startsAt),
-      checkIns: event.checkIns,
-      firstTimers: event.firstTimers,
-      returning: event.returning,
-    })),
-    upcoming: answer.upcoming.map((event) => ({
-      id: event.id,
-      title: event.title,
-      startsAt: dateOf(event.startsAt),
-      rsvps: event.rsvps,
-    })),
-  };
-}
-export type TurnoutFigures = ReturnType<typeof turnoutFigures>;
