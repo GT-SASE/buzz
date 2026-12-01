@@ -17,7 +17,7 @@ import {
   vi,
 } from "bun:test";
 
-import { renderWithRpc } from "../helpers/rpc-b";
+import { renderWithRpc } from "../helpers/rpc";
 
 const toast = { success: vi.fn(), error: vi.fn() };
 mock.module("sonner", () => ({ toast }));

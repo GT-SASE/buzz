@@ -22,9 +22,9 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate, formatDeadline } from "~/app/portal/_lib/format";
-import { rpcMessage, violations } from "~/rpc/common-b";
+import { errorText, violations } from "~/rpc/errors";
 import { toMine } from "~/rpc/committee";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { useInvalidate } from "~/rpc/invalidate";
 
 type Mine = ReturnType<typeof toMine>;
 
@@ -50,7 +50,7 @@ export function CommitteeApplyForm() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {rpcMessage(mine.error)}
+        {errorText(mine.error)}
       </p>
     );
   }
@@ -113,7 +113,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
       toast.success("Application withdrawn.");
       await invalidate(CommitteeService.method.mine);
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const canEdit = data.open && !locked;
@@ -510,12 +510,12 @@ function ApplyProblems({ error }: { error: Error }) {
       <AlertDescription>
         {broken.length > 1 ? (
           <ul className="grid gap-1">
-            {broken.map(({ field, message }) => (
-              <li key={field + message}>{message}</li>
+            {broken.map((message) => (
+              <li key={message}>{message}</li>
             ))}
           </ul>
         ) : (
-          rpcMessage(error)
+          errorText(error)
         )}
       </AlertDescription>
     </Alert>

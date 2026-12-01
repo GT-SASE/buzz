@@ -26,9 +26,9 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
-import { rpcMessage } from "~/rpc/common-b";
+import { errorText } from "~/rpc/errors";
 import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { useInvalidate } from "~/rpc/invalidate";
 import { CommitteeInbox } from "./committee-inbox";
 import { defaultCycle } from "./default-cycle";
 import { revalidateCommitteeRecruiting } from "./revalidate-recruiting";
@@ -110,7 +110,7 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
       toast.success(`${label} applications are open.`);
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -185,7 +185,7 @@ function CycleSettings({
       toast.success("Close date saved.");
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const setCommittees = useMutation(
     CommitteeService.method.setCycleCommittees,
@@ -194,7 +194,7 @@ function CycleSettings({
         toast.success("Committees saved.");
         await refresh();
       },
-      onError: (error) => toast.error(rpcMessage(error)),
+      onError: (error) => toast.error(errorText(error)),
     },
   );
 
@@ -293,7 +293,7 @@ export function CommitteeAdmin() {
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (cycles.error) {
-    return <p className="text-destructive">{rpcMessage(cycles.error)}</p>;
+    return <p className="text-destructive">{errorText(cycles.error)}</p>;
   }
 
   const data = cycles.data;

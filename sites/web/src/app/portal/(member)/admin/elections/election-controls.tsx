@@ -6,7 +6,6 @@ import {
   useMutation,
   useTransport,
 } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -36,7 +35,8 @@ import {
   tallyRows,
   type AdminElection,
 } from "~/rpc/elections";
-import { errorMessage, invalidate } from "~/rpc/events";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 type Election = AdminElection;
 
@@ -44,13 +44,9 @@ export const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
 
 export function useRefresh() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   return () =>
-    invalidate(
-      queryClient,
-      ElectionService.method.list,
-      ElectionService.method.years,
-    );
+    invalidate(ElectionService.method.list, ElectionService.method.years);
 }
 
 /** The schedule inputs: Atlanta wall-clock times, blank for "flip by hand". */
@@ -158,7 +154,7 @@ export function ScheduleDialog({
       setOpen(false);
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
   const voting = election.phase === "voting";
 
@@ -226,8 +222,7 @@ function PositionRow({
   last: boolean;
 }) {
   const refresh = useRefresh();
-  const onError = (error: { rawMessage: string }) =>
-    toast.error(error.rawMessage);
+  const onError = (error: unknown) => toast.error(errorText(error));
   const [title, setTitle] = useState(position.title);
   const rename = useMutation(ElectionService.method.renamePosition, {
     onSuccess: async () => {
@@ -296,7 +291,7 @@ export function PositionsDialog({
       toast.success("Position added.");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -383,7 +378,7 @@ export function ExportTally({ election }: { election: Election }) {
           downloadCsv(`election-tally-${slug}.csv`, toCsv(tallyRows(rows)));
           toast.success("Tally exported.");
         } catch (error) {
-          toast.error(errorMessage(error, "Could not export."));
+          toast.error(errorText(error));
         } finally {
           setBusy(false);
         }

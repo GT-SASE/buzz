@@ -2,7 +2,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
 import { MentorshipService } from "../../packages/contract/src/gen/buzz/v1/mentorship_pb";
-import { renderWithRpc } from "../helpers/rpc-b";
+import { renderWithRpc } from "../helpers/rpc";
 
 mock.module(
   "../../sites/web/src/app/portal/(member)/admin/mentorship/kin-group-manager",

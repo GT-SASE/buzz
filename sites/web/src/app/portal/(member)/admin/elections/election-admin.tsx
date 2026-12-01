@@ -37,7 +37,9 @@ import {
   statusEnum,
   type AdminElection,
 } from "~/rpc/elections";
-import { legacyNotice, timestampOrUnset } from "~/rpc/events";
+import { toNotice } from "~/rpc/common";
+import { errorText } from "~/rpc/errors";
+import { timestampOrUnset } from "~/rpc/events";
 import {
   ExportTally,
   PositionsDialog,
@@ -96,14 +98,14 @@ function CreateElection() {
   const create = useMutation(ElectionService.method.create, {
     onSuccess: async ({ notice }) => {
       const { kind, message } = noticeToast(
-        legacyNotice(notice),
+        toNotice(notice),
         electionNotice("Election created. Nominations are open."),
       );
       toast[kind](message);
       setOpen(false);
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -218,14 +220,13 @@ function ElectionPanel({
   readOnly: boolean;
 }) {
   const refresh = useRefresh();
-  const onError = (error: { rawMessage: string }) =>
-    toast.error(error.rawMessage);
+  const onError = (error: unknown) => toast.error(errorText(error));
   const setPhase = useMutation(ElectionService.method.setPhase, {
     onSuccess: async ({ notice, phase }) => {
       // Published results decide who the public board lists.
       if (phase === phaseEnum("published")) await revalidateBoard();
       const { kind, message } = noticeToast(
-        legacyNotice(notice),
+        toNotice(notice),
         electionNotice("Election updated."),
       );
       toast[kind](message);
@@ -461,7 +462,7 @@ export function ElectionAdmin({ currentYear }: { currentYear: string }) {
       {list.isPending ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : list.error ? (
-        <p className="text-destructive">{list.error.rawMessage}</p>
+        <p className="text-destructive">{errorText(list.error)}</p>
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
           {readOnly

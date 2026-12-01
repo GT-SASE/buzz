@@ -22,7 +22,7 @@ import {
 } from "~/components/ui/table";
 import { committees, selectedCommitteeIds } from "~/data/committees";
 import { cn } from "~/lib/utils";
-import { rpcMessage } from "~/rpc/common-b";
+import { errorText } from "~/rpc/errors";
 import {
   toApplicationRows,
   toExport,
@@ -80,7 +80,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{rpcMessage(listing.error)}</p>;
+    return <p className="text-destructive">{errorText(listing.error)}</p>;
   }
 
   const rows = listing.data ?? [];
@@ -142,7 +142,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
       );
     } catch (error) {
       toast.error(
-        error instanceof Error ? rpcMessage(error) : "Could not export.",
+        error instanceof Error ? errorText(error) : "Could not export.",
       );
       setExportStatus("");
     } finally {

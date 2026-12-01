@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import { MemberService } from "../../packages/contract/src/gen/buzz/v1/member_pb";
 import { NotificationService } from "../../packages/contract/src/gen/buzz/v1/notification_pb";
-import { renderWithRpc } from "../helpers/rpc-render";
+import { renderWithRpc } from "../helpers/rpc";
 
 import { NotificationSettings } from "../../sites/web/src/app/portal/(member)/settings/notification-settings";
 import { ProfileSettings } from "../../sites/web/src/app/portal/(member)/settings/profile-settings";

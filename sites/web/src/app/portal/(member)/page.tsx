@@ -6,7 +6,10 @@ import { Suspense } from "react";
 import { EventRows } from "~/app/portal/_components/event-rows";
 import { KinCard } from "~/app/portal/_components/kin-card";
 import { semester, semesterLabel } from "@buzz/api";
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { Leaderboard } from "~/app/portal/_components/leaderboard";
 import { MemberCard } from "~/app/portal/_components/member-card";
 import { SignOutButton } from "~/app/portal/_components/portal-ui";
@@ -15,9 +18,11 @@ import { requireSession } from "~/app/portal/_lib/session";
 import { Card } from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
+import { toMine as toApplication } from "~/rpc/committee";
+import { homeEvents } from "~/rpc/events";
+import { toMine as toSeat, toMyGroup } from "~/rpc/mentorship";
 import { load } from "~/rpc/server";
 import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
-import { api } from "~/trpc/server";
 import PortalLoading from "./loading";
 
 export const metadata: Metadata = {
@@ -41,7 +46,7 @@ async function DashboardBody() {
 
   const [home, board, kin, kinGroup, recruiting, committee] = await Promise.all(
     [
-      api.event.home(),
+      load(EventService.method.home).then(homeEvents),
       load(MemberService.method.leaderboard, {
         period: leaderboardPeriod.semester,
         limit: 10,
@@ -51,13 +56,19 @@ async function DashboardBody() {
           console.error("Leaderboard failed:", error);
           return null;
         }),
-      api.mentorship.mine().catch((error) => {
-        console.error("KIN prefetch failed:", error);
-        return null;
-      }),
-      api.mentorship.myGroup().catch(() => null),
+      load(MentorshipService.method.mine)
+        .then(toSeat)
+        .catch((error) => {
+          console.error("KIN prefetch failed:", error);
+          return null;
+        }),
+      load(MentorshipService.method.myGroup)
+        .then(toMyGroup)
+        .catch(() => null),
       getCommitteeRecruiting(),
-      api.committee.mine().catch(() => null),
+      load(CommitteeService.method.mine)
+        .then(toApplication)
+        .catch(() => null),
     ],
   );
   const hasApplication = !!committee?.application;

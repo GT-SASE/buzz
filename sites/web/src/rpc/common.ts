@@ -3,7 +3,6 @@ import {
   NoticeChannel,
   type Notice,
 } from "@buzz/contract/gen/buzz/v1/notice_pb";
-import { ConnectError } from "@connectrpc/connect";
 
 import type { Notice as PortalNotice } from "~/app/portal/_lib/notice";
 
@@ -62,46 +61,4 @@ export function toNotice(notice: Notice | undefined): PortalNotice {
         ? "off"
         : channel.name(notice.channel),
   };
-}
-
-type Violation = {
-  field?: { elements?: { fieldName?: string }[] };
-  message?: string;
-};
-
-const camel = (name: string) =>
-  name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
-
-/**
- * The rules an `InvalidArgument` says the input broke, in the order Go reports
- * them (zod's order for the ported schemas), as protovalidate's
- * `buf.validate.Violations` detail carries them. `field` is the form's name for
- * the field (`discordHandle`).
- */
-export function violations(error: unknown) {
-  const detail = ConnectError.from(error).details.find(
-    (d) => "type" in d && d.type === "buf.validate.Violations",
-  ) as { debug?: { violations?: Violation[] } } | undefined;
-  return (detail?.debug?.violations ?? []).flatMap((violation) =>
-    violation.message
-      ? [
-          {
-            field: camel(violation.field?.elements?.[0]?.fieldName ?? ""),
-            message: violation.message,
-          },
-        ]
-      : [],
-  );
-}
-
-/**
- * What a member reads of a failed call: the sentences of the rules their input
- * broke, or else Go's own message, without the `[code]` that `ConnectError.message`
- * puts in front of it.
- */
-export function rpcMessage(error: unknown): string {
-  const broken = violations(error);
-  return broken.length > 0
-    ? broken.map(({ message }) => message).join(" ")
-    : ConnectError.from(error).rawMessage;
 }

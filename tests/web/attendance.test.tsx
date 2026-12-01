@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
 import { ChapterService } from "../../packages/contract/src/gen/buzz/v1/chapter_pb";
-import { renderWithRpc } from "../helpers/rpc-render";
+import { renderWithRpc } from "../helpers/rpc";
 
 const period = { current: "semester" as string, asked: [] as string[] };
 

@@ -11,7 +11,7 @@ import {
 import type { CommitteeApplicationStatus } from "@buzz/db";
 
 import type { PublicCommitteeId } from "~/data/committees";
-import { enumMap, toDate, toRequiredDate } from "./common-b";
+import { enumMap, toDate, toRequiredDate } from "./common";
 
 export const committeeId = enumMap([
   [CommitteeId.EVENTS, "events"],

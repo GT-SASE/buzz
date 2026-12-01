@@ -25,8 +25,8 @@ import {
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
 import { semesterLabel } from "@buzz/api/terms";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import {
   mentorshipStatus,
   toGroups,
@@ -143,7 +143,7 @@ export function MentorshipRoster({
         MentorshipService.method.groups,
       );
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const setStatus = useMutation(MentorshipService.method.setStatus, {
     onSuccess: async () => {
@@ -153,14 +153,14 @@ export function MentorshipRoster({
         MentorshipService.method.groups,
       );
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const award = useMutation(MentorshipService.method.awardPoints, {
     onSuccess: async ({ signup }) => {
       toast.success(`Now ${signup?.points ?? 0} KIN points.`);
       await invalidate(MentorshipService.method.list);
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (listing.isPending) {
@@ -173,7 +173,7 @@ export function MentorshipRoster({
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{rpcMessage(listing.error)}</p>;
+    return <p className="text-destructive">{errorText(listing.error)}</p>;
   }
 
   const rows = listing.data ?? [];

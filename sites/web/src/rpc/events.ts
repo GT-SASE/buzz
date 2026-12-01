@@ -1,4 +1,3 @@
-import type { DescMethodUnary } from "@bufbuild/protobuf";
 import {
   timestampDate,
   timestampFromDate,
@@ -13,21 +12,13 @@ import {
   type EventListed,
   type EventPeek,
   type EventServiceGetByIdResponse,
+  type EventServiceHomeResponse,
   type EventServiceListAllResponse,
   type EventSeries,
   type EventSignup,
   type EventServiceUpcomingResponse,
   type EventUpcoming,
 } from "@buzz/contract/gen/buzz/v1/event_pb";
-import {
-  NoticeChannel,
-  type Notice,
-} from "@buzz/contract/gen/buzz/v1/notice_pb";
-import { Code, ConnectError } from "@connectrpc/connect";
-import { createConnectQueryKey } from "@connectrpc/connect-query";
-import type { QueryClient } from "@tanstack/react-query";
-
-import type { Notice as LegacyNotice } from "~/app/portal/_lib/notice";
 
 /**
  * The event and election pages read Go's messages through these helpers, which
@@ -63,52 +54,6 @@ export function timestampOrUnset(
 }
 
 const orNull = <T>(value: T | undefined): T | null => value ?? null;
-
-/** Connect's own message has a `[code]` prefix; the toast says only the sentence. */
-export const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof ConnectError
-    ? error.rawMessage
-    : error instanceof Error
-      ? error.message
-      : fallback;
-
-export const isUnauthenticated = (error: unknown): boolean =>
-  error instanceof ConnectError && error.code === Code.Unauthenticated;
-
-export const isNotFound = (error: unknown): boolean =>
-  error instanceof ConnectError && error.code === Code.NotFound;
-
-/**
- * Marks every cached answer of these methods stale, whatever input it was asked
- * with: the one thing a mutation owes the screens that read what it wrote.
- */
-export function invalidate(
-  queryClient: QueryClient,
-  ...methods: DescMethodUnary[]
-): Promise<unknown> {
-  return Promise.all(
-    methods.map((schema) =>
-      queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({ schema, cardinality: undefined }),
-      }),
-    ),
-  );
-}
-
-/** The `noticeToast` shape of what an officer's change sent. */
-export function legacyNotice(notice: Notice | undefined): LegacyNotice {
-  return {
-    sent: notice?.sent ?? 0,
-    failed: notice?.failed ?? 0,
-    skipped: notice?.skipped ?? 0,
-    channel:
-      notice?.channel === NoticeChannel.POSTED
-        ? "posted"
-        : notice?.channel === NoticeChannel.FAILED
-          ? "failed"
-          : "off",
-  };
-}
 
 export type Cadence = "weekly" | "biweekly";
 export type Scope = "one" | "future";
@@ -271,4 +216,40 @@ export function peekedEvent(answer: { event?: EventPeek }) {
         checkInOpen: event.checkInOpen,
       }
     : null;
+}
+
+/**
+ * What the member's card page reads in one call: their totals, the events they
+ * attended, newest first, and the ones still open to them.
+ */
+export function homeEvents(answer: EventServiceHomeResponse) {
+  const stats = answer.stats;
+  return {
+    stats: {
+      totalEvents: stats?.totalEvents ?? 0,
+      totalPoints: stats?.totalPoints ?? 0,
+      memberSince: dateOrNull(stats?.memberSince),
+      semester: {
+        totalPoints: stats?.semester?.totalPoints ?? 0,
+        totalEvents: stats?.semester?.totalEvents ?? 0,
+      },
+    },
+    attended: answer.attended.map((event) => ({
+      id: event.id,
+      title: event.title,
+      location: orNull(event.location),
+      startsAt: dateOf(event.startsAt),
+      pointsEarned: event.pointsEarned,
+      method: method(event.method),
+    })),
+    upcoming: answer.upcoming.map((event) => ({
+      id: event.id,
+      title: event.title,
+      location: orNull(event.location),
+      startsAt: dateOf(event.startsAt),
+      pointsValue: event.pointsValue,
+      checkInOpen: event.checkInOpen,
+      attendedAt: dateOrNull(event.attendedAt),
+    })),
+  };
 }

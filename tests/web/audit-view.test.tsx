@@ -8,7 +8,7 @@ import {
   type AuditServiceLedgerRequest,
   type AuditServiceLogRequest,
 } from "../../packages/contract/src/gen/buzz/v1/audit_pb";
-import { renderWithRpc } from "../helpers/rpc-render";
+import { renderWithRpc } from "../helpers/rpc";
 
 /** What each list was last asked for. */
 const asked: {

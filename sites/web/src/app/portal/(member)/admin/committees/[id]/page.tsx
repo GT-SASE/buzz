@@ -12,7 +12,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
-import { orMissing } from "~/rpc/missing-b";
+import { orNotFound } from "~/app/portal/_lib/missing";
 import { HydrateClient } from "~/rpc/hydrate";
 import { load } from "~/rpc/server";
 import { CommitteeApplication } from "./committee-application";
@@ -42,7 +42,7 @@ export default async function AdminCommitteeApplicationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  await orMissing(applicationForPage(id));
+  await orNotFound(applicationForPage(id));
 
   return (
     <HydrateClient>

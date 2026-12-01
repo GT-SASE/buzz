@@ -22,7 +22,7 @@ import {
   type MentorshipServiceExpressInterestRequest,
   type MentorshipServiceSetStatusRequest,
 } from "../../packages/contract/src/gen/buzz/v1/mentorship_pb";
-import { renderWithRpc } from "../helpers/rpc-b";
+import { renderWithRpc } from "../helpers/rpc";
 
 const toast = { success: vi.fn(), error: vi.fn() };
 mock.module("sonner", () => ({ toast }));

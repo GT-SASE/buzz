@@ -25,8 +25,9 @@ import {
   toApplicationRow,
   type ApplicationRow,
 } from "~/rpc/committee";
-import { rpcMessage, toNotice } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { toNotice } from "~/rpc/common";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
 
@@ -75,14 +76,14 @@ export function CommitteeApplication({
         CommitteeService.method.list,
       );
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const setNotes = useMutation(CommitteeService.method.setNotes, {
     onSuccess: async () => {
       toast.success("Notes saved.");
       await invalidate(CommitteeService.method.byId);
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (query.isPending) {
@@ -95,7 +96,7 @@ export function CommitteeApplication({
   }
 
   if (query.error) {
-    return <p className="text-destructive">{rpcMessage(query.error)}</p>;
+    return <p className="text-destructive">{errorText(query.error)}</p>;
   }
 
   const row = query.data;

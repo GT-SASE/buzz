@@ -5,7 +5,7 @@ import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { requireOfficer } from "~/app/portal/_lib/session";
 import { Section } from "~/components/site";
 import { HydrateClient } from "~/rpc/hydrate";
-import { orMissing } from "~/rpc/missing-b";
+import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
 import { PageBreadcrumb } from "../page-breadcrumb";
 import { PageEditor } from "../page-editor";
@@ -36,7 +36,7 @@ export default async function EditPagePage({
 }) {
   const { id } = await params;
   await requireOfficer(`/portal/admin/pages/${id}`);
-  const page = await orMissing(pageForEditor(id));
+  const page = await orNotFound(pageForEditor(id));
 
   return (
     <HydrateClient>

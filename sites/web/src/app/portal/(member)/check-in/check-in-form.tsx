@@ -3,7 +3,6 @@
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import { CameraOffIcon, OctagonXIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,7 +23,9 @@ import {
 } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
-import { invalidate, isUnauthenticated, peekedEvent } from "~/rpc/events";
+import { errorText, isUnauthenticated } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { peekedEvent } from "~/rpc/events";
 import { Scanner, codeFromScan } from "./scanner";
 
 function codeFromHash() {
@@ -45,7 +46,7 @@ function clearCodeFromUrl() {
 
 export function CheckInForm({ initialCode }: { initialCode: string }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
 
   /**
    * The server cannot see `#code=`, so nothing below renders until the browser
@@ -96,7 +97,6 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
       // The dashboard is server-rendered, so both the query cache and the RSC
       // payload have to be told the totals moved.
       await invalidate(
-        queryClient,
         EventService.method.home,
         EventService.method.myStats,
         EventService.method.myEvents,
@@ -110,7 +110,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         router.push(signInPath(checkInPath(variables.code)));
         return;
       }
-      toast.error("Not checked in", { description: error.rawMessage });
+      toast.error("Not checked in", { description: errorText(error) });
     },
   });
 
@@ -213,7 +213,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           <OctagonXIcon />
           <AlertTitle>Not checked in</AlertTitle>
           <AlertDescription>
-            <p>{checkIn.error.rawMessage}</p>
+            <p>{errorText(checkIn.error)}</p>
           </AlertDescription>
         </Alert>
 

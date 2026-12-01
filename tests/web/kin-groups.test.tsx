@@ -7,7 +7,7 @@ import {
   MentorshipService,
   type KinGroup,
 } from "../../packages/contract/src/gen/buzz/v1/mentorship_pb";
-import { renderWithRpc } from "../helpers/rpc-b";
+import { renderWithRpc } from "../helpers/rpc";
 
 mock.module("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

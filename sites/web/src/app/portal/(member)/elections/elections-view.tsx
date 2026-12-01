@@ -2,7 +2,6 @@
 
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +12,8 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { currentElections, type CurrentElections } from "~/rpc/elections";
-import { invalidate } from "~/rpc/events";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 type Election = CurrentElections["elections"][number];
 type Position = Election["positions"][number];
@@ -32,8 +32,8 @@ const candidacyLabel = {
 } as const;
 
 function useRefresh() {
-  const queryClient = useQueryClient();
-  return () => invalidate(queryClient, ElectionService.method.current);
+  const invalidate = useInvalidate();
+  return () => invalidate(ElectionService.method.current);
 }
 
 function RunForPosition({ position }: { position: Position }) {
@@ -47,14 +47,14 @@ function RunForPosition({ position }: { position: Position }) {
       setStatement("");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
   const withdraw = useMutation(ElectionService.method.withdrawNomination, {
     onSuccess: async () => {
       toast.success("Nomination withdrawn.");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (position.mine) {
@@ -153,7 +153,7 @@ function Ballot({
       toast.success("Vote recorded.");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (position.candidates.length === 0) {
@@ -393,7 +393,7 @@ export function ElectionsView() {
   if (current.error) {
     return (
       <p className="text-destructive mx-auto max-w-2xl px-5 py-10">
-        {current.error.rawMessage}
+        {errorText(current.error)}
       </p>
     );
   }

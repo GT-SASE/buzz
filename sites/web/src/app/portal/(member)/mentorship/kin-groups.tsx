@@ -8,8 +8,8 @@ import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, toMyGroup, type Group } from "~/rpc/mentorship";
 
 export function seatsLabel(group: Group) {
@@ -48,14 +48,14 @@ export function KinGroups({
       toast.success("Welcome to your kin group.");
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const leave = useMutation(MentorshipService.method.leaveGroup, {
     onSuccess: async () => {
       toast.success("You left the group.");
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (groups.isPending || myGroup.isPending) {
@@ -71,7 +71,7 @@ export function KinGroups({
   if (groups.error || myGroup.error) {
     return (
       <p className="text-destructive mt-12">
-        {rpcMessage(groups.error ?? myGroup.error)}
+        {errorText(groups.error ?? myGroup.error)}
       </p>
     );
   }

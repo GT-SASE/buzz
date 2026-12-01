@@ -25,7 +25,7 @@ import {
   EventService,
   type EventServiceGetByIdResponseSchema,
 } from "../../packages/contract/src/gen/buzz/v1/event_pb";
-import { rpcWrapper } from "../helpers/event-rpc";
+import { rpcWrapper } from "../helpers/rpc";
 
 const toastSuccess = vi.fn();
 const toastError = vi.fn();

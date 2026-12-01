@@ -5,7 +5,7 @@ import {
   type PageServiceVersionsResponse,
 } from "@buzz/contract/gen/buzz/v1/page_pb";
 
-import { enumMap, toDate, toRequiredDate } from "./common-b";
+import { enumMap, toDate, toRequiredDate } from "./common";
 
 const versionState = enumMap([
   [PageVersionState.LIVE, "live"],

@@ -20,7 +20,7 @@ import {
   vi,
 } from "bun:test";
 
-import { renderWithRpc } from "../helpers/rpc-b";
+import { renderWithRpc } from "../helpers/rpc";
 
 const toast = { success: vi.fn(), error: vi.fn() };
 mock.module("sonner", () => ({ toast }));
@@ -34,8 +34,8 @@ const { CommitteeApplyForm } =
   await import("../../sites/web/src/app/portal/(member)/committees/committee-apply-form");
 const { CommitteeAdmin } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/committee-admin");
-const { rpcMessage, violations } =
-  await import("../../sites/web/src/rpc/common-b");
+const { errorText, violations } =
+  await import("../../sites/web/src/rpc/errors");
 const { committeeId, committeeStatus, toCycles, toMine } =
   await import("../../sites/web/src/rpc/committee");
 
@@ -228,25 +228,11 @@ describe("the officer's committee page on Go", () => {
 
 describe("what a failed call says", () => {
   it("is the rules the input broke, else Go's own sentence", () => {
-    // As a client receives it: the detail's type and its JSON under `debug`.
-    const two = new ConnectError("validation error", Code.InvalidArgument);
-    two.details.push({
-      type: "buf.validate.Violations",
-      value: new Uint8Array(),
-      debug: {
-        violations: [
-          { field: { elements: [{ fieldName: "a_b" }] }, message: "First." },
-          { field: { elements: [{ fieldName: "c" }] }, message: "Second." },
-        ],
-      },
-    });
-    expect(violations(two)).toEqual([
-      { field: "aB", message: "First." },
-      { field: "c", message: "Second." },
-    ]);
-    expect(rpcMessage(two)).toBe("First. Second.");
+    const two = broken(["a_b", "First."], ["c", "Second."]);
+    expect(violations(two)).toEqual(["First.", "Second."]);
+    expect(errorText(two)).toBe("First.");
     expect(
-      rpcMessage(new ConnectError("Application not found.", Code.NotFound)),
+      errorText(new ConnectError("Application not found.", Code.NotFound)),
     ).toBe("Application not found.");
   });
 });

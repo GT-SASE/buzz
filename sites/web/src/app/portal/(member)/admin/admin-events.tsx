@@ -5,7 +5,6 @@ import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -53,8 +52,6 @@ import { cn } from "~/lib/utils";
 import {
   cadenceEnum,
   eventFields,
-  invalidate,
-  legacyNotice,
   listedEvents,
   scopeEnum,
   timestampOrUnset,
@@ -62,6 +59,9 @@ import {
   type ListedEvent,
   type Scope,
 } from "~/rpc/events";
+import { toNotice } from "~/rpc/common";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
   adminEventFilters,
@@ -174,7 +174,7 @@ function EventForm({
   event?: AdminEvent;
   onDone: () => void;
 }) {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   const [limited, setLimited] = useState(event?.maxCheckIns != null);
   const [cadence, setCadence] = useState<Cadence | "none">("none");
   const [endMode, setEndMode] = useState<"count" | "until">("count");
@@ -186,7 +186,6 @@ function EventForm({
   const refresh = async () => {
     await Promise.all([
       invalidate(
-        queryClient,
         EventService.method.listAll,
         EventService.method.getById,
         ChapterService.method.overview,
@@ -207,11 +206,11 @@ function EventForm({
       );
       await refresh();
     },
-    onError: (e) => toast.error(e.rawMessage),
+    onError: (e) => toast.error(errorText(e)),
   });
   const update = useMutation(EventService.method.update, {
     onSuccess: async ({ invites, occurrences, promoted }) => {
-      const { kind, message } = noticeToast(legacyNotice(invites), {
+      const { kind, message } = noticeToast(toNotice(invites), {
         done:
           (occurrences > 1
             ? `Changes saved on ${occurrences} events.`
@@ -226,7 +225,7 @@ function EventForm({
       toast[kind](message);
       await refresh();
     },
-    onError: (e) => toast.error(e.rawMessage),
+    onError: (e) => toast.error(errorText(e)),
   });
 
   const busy = create.isPending || update.isPending;
@@ -590,7 +589,7 @@ function EventIdentity({ event }: { event: AdminEvent }) {
 }
 
 function EventActions({ event }: { event: AdminEvent }) {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
 
   // Not just the list: the attendance screen reads `getById`, so it would
   // otherwise keep serving a check-in code this mutation has just revoked, and
@@ -599,7 +598,6 @@ function EventActions({ event }: { event: AdminEvent }) {
   const refresh = async () => {
     await Promise.all([
       invalidate(
-        queryClient,
         EventService.method.listAll,
         EventService.method.getById,
         ChapterService.method.overview,
@@ -626,14 +624,14 @@ function EventActions({ event }: { event: AdminEvent }) {
       await refresh();
     },
     onError: async (e) => {
-      toast.error(e.rawMessage);
-      await invalidate(queryClient, EventService.method.listAll);
+      toast.error(errorText(e));
+      await invalidate(EventService.method.listAll);
     },
   });
   const [scopeOpen, setScopeOpen] = useState(false);
   const archive = useMutation(EventService.method.setArchived, {
     onSuccess: async (updated) => {
-      const { kind, message } = noticeToast(legacyNotice(updated.invites), {
+      const { kind, message } = noticeToast(toNotice(updated.invites), {
         done:
           (updated.archivedAt ? "Event archived." : "Event restored.") +
           (updated.occurrences > 1
@@ -648,7 +646,7 @@ function EventActions({ event }: { event: AdminEvent }) {
       toast[kind](message);
       await refresh();
     },
-    onError: (e) => toast.error(e.rawMessage),
+    onError: (e) => toast.error(errorText(e)),
   });
 
   const archived = event.archivedAt !== null;
@@ -902,7 +900,7 @@ export function AdminEvents() {
         ) : listing.error ? (
           <Alert variant="destructive">
             <AlertTitle>Could not load events.</AlertTitle>
-            <AlertDescription>{listing.error.rawMessage}</AlertDescription>
+            <AlertDescription>{errorText(listing.error)}</AlertDescription>
           </Alert>
         ) : visible.length > 0 ? (
           <>

@@ -1,8 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { ListValueSchema, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError } from "@connectrpc/connect";
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import {
   CandidateStatus,
@@ -16,12 +14,7 @@ import {
   EventScope,
   EventServiceGetByIdResponseSchema,
   EventServiceUpcomingResponseSchema,
-  EventService,
 } from "../../packages/contract/src/gen/buzz/v1/event_pb";
-import {
-  NoticeChannel,
-  NoticeSchema,
-} from "../../packages/contract/src/gen/buzz/v1/notice_pb";
 import {
   closesAtField,
   currentElections,
@@ -33,13 +26,8 @@ import {
 import {
   cadenceEnum,
   dateOf,
-  errorMessage,
   eventDetail,
   eventFields,
-  invalidate,
-  isNotFound,
-  isUnauthenticated,
-  legacyNotice,
   peekedEvent,
   scopeEnum,
   timestampOrUnset,
@@ -62,55 +50,6 @@ describe("times", () => {
     expect(timestampOrUnset(new Date("2026-10-14T18:00:00Z"))?.seconds).toBe(
       1_792_000_800n,
     );
-  });
-});
-
-describe("errors", () => {
-  it("shows the server's sentence, not Connect's `[code]` prefix", () => {
-    const error = new ConnectError(
-      "This event is full.",
-      Code.FailedPrecondition,
-    );
-    expect(error.message).toContain("[failed_precondition]");
-    expect(errorMessage(error, "x")).toBe("This event is full.");
-    expect(errorMessage(new Error("boom"), "x")).toBe("boom");
-    expect(errorMessage("what", "fallback")).toBe("fallback");
-  });
-
-  it("tells a signed-out member and a missing event by code", () => {
-    expect(
-      isUnauthenticated(new ConnectError("UNAUTHORIZED", Code.Unauthenticated)),
-    ).toBe(true);
-    expect(isUnauthenticated(new ConnectError("no", Code.NotFound))).toBe(
-      false,
-    );
-    expect(isNotFound(new ConnectError("no", Code.NotFound))).toBe(true);
-    expect(isNotFound(new Error("no"))).toBe(false);
-  });
-});
-
-describe("notice", () => {
-  it("is the shape noticeToast reads, and an unset one sent nothing", () => {
-    expect(
-      legacyNotice(
-        create(NoticeSchema, {
-          sent: 3,
-          failed: 1,
-          skipped: 2,
-          channel: NoticeChannel.POSTED,
-        }),
-      ),
-    ).toEqual({ sent: 3, failed: 1, skipped: 2, channel: "posted" });
-    expect(legacyNotice(undefined)).toEqual({
-      sent: 0,
-      failed: 0,
-      skipped: 0,
-      channel: "off",
-    });
-    expect(
-      legacyNotice(create(NoticeSchema, { channel: NoticeChannel.FAILED }))
-        .channel,
-    ).toBe("failed");
   });
 });
 
@@ -224,22 +163,6 @@ describe("an event as the screens read it", () => {
         },
       }),
     ).toMatchObject({ title: "GBM", location: null, checkInOpen: false });
-  });
-});
-
-describe("invalidate", () => {
-  it("marks every cached answer of a method stale, whatever input it was asked with", async () => {
-    const queryClient = new QueryClient();
-    const spy = spyOn(queryClient, "invalidateQueries");
-    await invalidate(queryClient, EventService.method.upcoming);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0]?.[0]?.queryKey).toEqual([
-      "connect-query",
-      {
-        serviceName: "buzz.v1.EventService",
-        methodName: "Upcoming",
-      },
-    ]);
   });
 });
 

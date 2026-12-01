@@ -1,6 +1,6 @@
 "use client";
 
-import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
+import type { DescMethodUnary } from "@bufbuild/protobuf";
 import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
  */
 export function useInvalidate() {
   const queryClient = useQueryClient();
-  return (...methods: DescMethodUnary<DescMessage, DescMessage>[]) =>
+  return (...methods: DescMethodUnary[]) =>
     Promise.all(
       methods.map((schema) =>
         queryClient.invalidateQueries({

@@ -9,7 +9,7 @@ import {
   type MentorshipServiceSemestersResponse,
 } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 
-import { enumMap } from "./common-b";
+import { enumMap } from "./common";
 
 export const mentorshipRole = enumMap([
   [MentorshipRole.MENTOR, "mentor"],

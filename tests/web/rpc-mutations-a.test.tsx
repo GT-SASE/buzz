@@ -10,7 +10,7 @@ import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/ann
 import { MemberService } from "../../packages/contract/src/gen/buzz/v1/member_pb";
 import { NotificationService } from "../../packages/contract/src/gen/buzz/v1/notification_pb";
 import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
-import { renderWithRpc } from "../helpers/rpc-render";
+import { renderWithRpc } from "../helpers/rpc";
 
 const toasts: { success: string[]; error: string[] } = {
   success: [],

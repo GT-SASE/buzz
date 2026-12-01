@@ -4,7 +4,7 @@ import { cache } from "react";
 
 import { requireOfficer } from "~/app/portal/_lib/session";
 import { HydrateClient } from "~/rpc/hydrate";
-import { orNotFound } from "~/rpc/not-found";
+import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
 import { PresentScreen } from "./present-screen";
 

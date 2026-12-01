@@ -14,7 +14,7 @@ import {
   vi,
 } from "bun:test";
 
-import { rpcWrapper } from "../helpers/event-rpc";
+import { rpcWrapper } from "../helpers/rpc";
 import { push } from "../mocks/next-navigation";
 
 const checkIn = vi.fn(async (request: { code: string }) => {

@@ -24,8 +24,8 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "@buzz/api/terms";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, type Group } from "~/rpc/mentorship";
 
 const text = (value: FormDataEntryValue | null) =>
@@ -45,7 +45,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
       await refresh();
       onDone();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const update = useMutation(MentorshipService.method.updateGroup, {
     onSuccess: async () => {
@@ -53,7 +53,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
       await refresh();
       onDone();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
   const pending = create.isPending || update.isPending;
 
@@ -167,7 +167,7 @@ function DeleteGroup({ group }: { group: Group }) {
       toast.success("Group deleted.");
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -209,7 +209,7 @@ export function KinGroupManager({
       );
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const carry = useMutation(MentorshipService.method.carryForwardGroups, {
@@ -223,14 +223,14 @@ export function KinGroupManager({
       );
       await refresh();
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (groups.isPending) {
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (groups.error) {
-    return <p className="text-destructive">{rpcMessage(groups.error)}</p>;
+    return <p className="text-destructive">{errorText(groups.error)}</p>;
   }
 
   const all = groups.data ?? [];

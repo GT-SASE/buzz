@@ -9,8 +9,8 @@ import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { toVersions } from "~/rpc/page";
 
 const stateLabel = {
@@ -38,7 +38,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
         PageService.method.list,
       );
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -50,7 +50,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
         <Skeleton className="h-24 w-full" />
       ) : versions.isError ? (
         <p className="text-destructive text-body-sm">
-          {rpcMessage(versions.error)}
+          {errorText(versions.error)}
         </p>
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>

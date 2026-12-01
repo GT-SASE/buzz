@@ -29,7 +29,7 @@ import {
 } from "../../packages/contract/src/gen/buzz/v1/election_pb";
 import { HeadshotService } from "../../packages/contract/src/gen/buzz/v1/headshot_pb";
 import { NoticeChannel } from "../../packages/contract/src/gen/buzz/v1/notice_pb";
-import { rpcWrapper } from "../helpers/event-rpc";
+import { rpcWrapper } from "../helpers/rpc";
 
 const toastSuccess = vi.fn();
 const toastWarning = vi.fn();

@@ -29,3 +29,8 @@ export function errorText(error: unknown): string {
 export function isNotFound(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound;
 }
+
+/** A call refused for want of a session: the sign-in is gone or never was. */
+export function isUnauthenticated(error: unknown): boolean {
+  return ConnectError.from(error).code === Code.Unauthenticated;
+}

@@ -463,15 +463,10 @@ describe("the sentence a member reads for a failed call", () => {
 });
 
 describe("orNotFound", () => {
-  it("sends a Connect NotFound to the portal's 404, as it did a tRPC one", async () => {
+  it("sends a Connect NotFound to the portal's 404", async () => {
     await expect(
       orNotFound(
         Promise.reject(new ConnectError("No such member.", Code.NotFound)),
-      ),
-    ).rejects.toThrow("NEXT_NOT_FOUND");
-    await expect(
-      orNotFound(
-        Promise.reject(Object.assign(new Error("x"), { code: "NOT_FOUND" })),
       ),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });

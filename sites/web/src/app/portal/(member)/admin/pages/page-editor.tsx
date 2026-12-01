@@ -12,8 +12,8 @@ import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "@buzz/api/page-slug";
 import { PageHistory } from "./page-history";
@@ -44,7 +44,7 @@ export function PageEditor({ pageId }: { pageId?: string }) {
   if (existing.isError) {
     return (
       <p className="text-destructive text-body-sm">
-        {rpcMessage(existing.error)}
+        {errorText(existing.error)}
       </p>
     );
   }
@@ -91,7 +91,7 @@ function PageForm({ saved }: { saved: Page | null }) {
       ),
     ]);
 
-  const fail = (error: unknown) => toast.error(rpcMessage(error));
+  const fail = (error: unknown) => toast.error(errorText(error));
 
   const create = useMutation(PageService.method.create, { onError: fail });
   const saveDraft = useMutation(PageService.method.saveDraft, {

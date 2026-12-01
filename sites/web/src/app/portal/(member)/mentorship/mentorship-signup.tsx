@@ -11,8 +11,8 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
-import { rpcMessage } from "~/rpc/common-b";
-import { useInvalidate } from "~/rpc/invalidate-b";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { mentorshipRole, toMine, toMyGroup, type Seat } from "~/rpc/mentorship";
 import { KinGroups } from "./kin-groups";
 
@@ -57,7 +57,7 @@ export function MentorshipSignup({
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {rpcMessage(mine.error)}
+        {errorText(mine.error)}
       </p>
     );
   }
@@ -94,7 +94,7 @@ function MentorshipSignupForm({
       toast.success("Signup withdrawn.");
       await invalidate(MentorshipService.method.mine);
     },
-    onError: (error) => toast.error(rpcMessage(error)),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const locked = row?.status === "enrolled";
@@ -219,7 +219,7 @@ function MentorshipSignupForm({
 
       {enroll.error && (
         <Alert variant="destructive" className="border-hairline mt-6">
-          <AlertDescription>{rpcMessage(enroll.error)}</AlertDescription>
+          <AlertDescription>{errorText(enroll.error)}</AlertDescription>
         </Alert>
       )}
 

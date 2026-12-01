@@ -9,7 +9,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { rpcMessage } from "~/rpc/common-b";
+import { errorText } from "~/rpc/errors";
 import { toPageList } from "~/rpc/page";
 
 export function PageList() {
@@ -18,7 +18,7 @@ export function PageList() {
   if (pages.isPending) return <Skeleton className="h-40 w-full" />;
   if (pages.isError) {
     return (
-      <p className="text-destructive text-body-sm">{rpcMessage(pages.error)}</p>
+      <p className="text-destructive text-body-sm">{errorText(pages.error)}</p>
     );
   }
 

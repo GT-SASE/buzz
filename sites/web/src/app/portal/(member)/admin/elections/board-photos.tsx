@@ -2,12 +2,12 @@
 
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
-import { invalidate } from "~/rpc/events";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { revalidateBoard } from "./revalidate-board";
 
 /**
@@ -16,15 +16,15 @@ import { revalidateBoard } from "./revalidate-board";
  * remove one, and the removal is logged.
  */
 export function BoardPhotos() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   const seats = useQuery(HeadshotService.method.seats, {});
   const remove = useMutation(HeadshotService.method.remove, {
     onSuccess: async () => {
       await revalidateBoard();
       toast.success("Photo removed. The board shows their initials.");
-      await invalidate(queryClient, HeadshotService.method.seats);
+      await invalidate(HeadshotService.method.seats);
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (!seats.data || seats.data.seats.length === 0) return null;

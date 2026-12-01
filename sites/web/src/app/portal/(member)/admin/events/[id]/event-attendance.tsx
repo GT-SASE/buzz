@@ -9,7 +9,6 @@ import {
   useQuery,
   useTransport,
 } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,14 +35,9 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import {
-  errorMessage,
-  eventDetail,
-  exportRows,
-  invalidate,
-  isNotFound,
-  type RosterRow,
-} from "~/rpc/events";
+import { eventDetail, exportRows, type RosterRow } from "~/rpc/events";
+import { errorText, isNotFound } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 type DoorState = "open" | "scheduled" | "closed" | "archived";
 
@@ -289,7 +283,7 @@ function EventSkeleton() {
 }
 
 export function EventAttendance({ eventId }: { eventId: string }) {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   const transport = useTransport();
   const [email, setEmail] = useState("");
 
@@ -304,7 +298,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
   const refresh = async () => {
     await invalidate(
-      queryClient,
       EventService.method.getById,
       EventService.method.presentCode,
       EventService.method.listAll,
@@ -327,7 +320,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       toast.success("Check-in removed.");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
   // Never echo a code into the toast: toasts outlive the screen they were
   // raised on.
@@ -336,7 +329,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       toast.success("Every code shown so far has stopped working.");
       await refresh();
     },
-    onError: (error) => toast.error(error.rawMessage),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (detail.isPending) {
@@ -345,7 +338,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   if (detail.error) {
     return (
       <Alert variant="destructive" className="border-hairline">
-        <AlertDescription>{detail.error.rawMessage}</AlertDescription>
+        <AlertDescription>{errorText(detail.error)}</AlertDescription>
       </Alert>
     );
   }
@@ -404,7 +397,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           : `Exported ${rows.length} check-in${rows.length === 1 ? "" : "s"}.`,
       );
     } catch (error) {
-      toast.error(errorMessage(error, "Could not export attendance."));
+      toast.error(errorText(error));
     }
   };
 
@@ -682,7 +675,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
           {manual.error && (
             <Alert variant="destructive" className="border-hairline mt-4">
-              <AlertDescription>{manual.error.rawMessage}</AlertDescription>
+              <AlertDescription>{errorText(manual.error)}</AlertDescription>
             </Alert>
           )}
         </CardContent>
