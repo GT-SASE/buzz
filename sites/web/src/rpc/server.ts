@@ -23,9 +23,13 @@ import { CALL_TIMEOUT_MS, TRANSPORT_KEY } from "./shared";
 /** One QueryClient for the whole server render of a request. */
 export const getQueryClient = cache(createQueryClient);
 
-/** Go's answer, or its error, may say an election announcement is owed. */
+/**
+ * Go's answer, or its error, may say an election announcement is owed. The
+ * secret and the session ride on every call, so a redirect is an error here
+ * whatever the transport asked for: it is never followed to another address.
+ */
 const relayDrain = (async (input, init) => {
-  const response = await fetch(input, init);
+  const response = await fetch(input, { ...init, redirect: "error" });
   if (owesDrain(response.headers)) after(() => drainAnnouncements());
   return response;
 }) as typeof fetch;

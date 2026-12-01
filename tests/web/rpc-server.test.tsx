@@ -48,7 +48,12 @@ const { getQueryClient, load, prefetch } =
 const SECRET = "s".repeat(40);
 const get = AnnouncementService.method.get;
 
-type Call = { url: string; headers: Headers; body: string };
+type Call = {
+  url: string;
+  headers: Headers;
+  body: string;
+  redirect?: RequestRedirect;
+};
 let calls: Call[];
 let answer: () => Response;
 
@@ -73,12 +78,13 @@ beforeEach(() => {
   stubEnv("BACKEND_INTERNAL_SECRET", SECRET);
   spyOn(globalThis, "fetch").mockImplementation(((
     url: string,
-    init: { headers: HeadersInit; body?: string },
+    init: { headers: HeadersInit; body?: string; redirect?: RequestRedirect },
   ) => {
     calls.push({
       url,
       headers: new Headers(init.headers),
       body: init.body ?? "",
+      redirect: init.redirect,
     });
     return Promise.resolve(answer());
   }) as unknown as typeof fetch);
@@ -104,6 +110,25 @@ describe("the server's Connect client", () => {
     expect(calls[0]?.headers.get("x-buzz-session")).toBe("tok-123");
     expect(calls[0]?.headers.get("x-buzz-shadow")).toBeNull();
     expect(calls[0]?.headers.get("cookie")).toBeNull();
+  });
+
+  it("never follows a redirect with the secret and the session on the request, for a call or a drain", async () => {
+    await load(get, {});
+    expect(calls[0]?.redirect).toBe("error");
+
+    // The drain carries the secret too.
+    answer = () =>
+      new Response("{}", {
+        headers: {
+          "content-type": "application/json",
+          "x-buzz-drain": "election",
+        },
+      });
+    memo = new Map();
+    await load(get, {});
+    await afters[0]?.();
+    expect(calls.at(-1)?.url).toContain("/internal/");
+    expect(calls.at(-1)?.redirect).toBe("error");
   });
 
   it("calls as nobody when the request has no session", async () => {
