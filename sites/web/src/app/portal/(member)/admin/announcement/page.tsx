@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
+
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
 import { AnnouncementForm } from "./announcement-form";
 
@@ -19,7 +21,7 @@ export default function AdminAnnouncementPage() {
 }
 
 async function AdminAnnouncementBody() {
-  await api.announcement.get.prefetch();
+  await prefetch(AnnouncementService.method.get, {});
 
   return (
     <HydrateClient>

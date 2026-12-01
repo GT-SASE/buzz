@@ -11,7 +11,7 @@ import {
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
 import { tierFor } from "~/data/portal";
-import type { RouterOutputs } from "~/trpc/react";
+import type { LeaderboardData } from "~/rpc/shapes-a";
 
 const columnHeading =
   "text-eyebrow tracking-caps text-ink-muted px-0 font-semibold uppercase";
@@ -109,7 +109,7 @@ export function Leaderboard({
   emptyMessage,
   footer,
 }: {
-  data: RouterOutputs["member"]["leaderboard"] | null;
+  data: LeaderboardData | null;
   /** Off where the page already titles the board. */
   heading?: boolean;
   /** The heading text, when the board is not the default one. */

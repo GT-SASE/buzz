@@ -6,7 +6,9 @@ import { Leaderboard } from "~/app/portal/_components/leaderboard";
 import { firstParam } from "~/app/portal/_lib/paths";
 import { requireSession } from "~/app/portal/_lib/session";
 import { cn } from "~/lib/utils";
-import { api } from "~/trpc/server";
+import { load } from "~/rpc/server";
+import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { schoolYear, semester, semesterLabel } from "@buzz/api";
 import PortalLoading from "../loading";
 
@@ -43,8 +45,11 @@ async function LeaderboardBody({
       : `/portal/leaderboard?period=${period}`,
   );
 
-  const board = await api.member
-    .leaderboard({ period, limit: 25 })
+  const board = await load(MemberService.method.leaderboard, {
+    period: leaderboardPeriod[period],
+    limit: 25,
+  })
+    .then(leaderboardData)
     .catch((error) => {
       console.error("Leaderboard failed:", error);
       return null;

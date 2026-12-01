@@ -1,12 +1,15 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
 import { useState, type FormEvent } from "react";
 import { FileInput, FileInputTrigger } from "@ui-sdk/react/file-input";
 import { toast } from "sonner";
 
+import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
+
 import { InitialDisc } from "~/components/site/brand";
 import { Button } from "~/components/ui/button";
-import { api } from "~/trpc/react";
+import { useInvalidate } from "~/rpc/invalidate";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 // The server still enforces the limit.
@@ -18,8 +21,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * they do. Account avatars are never shown there.
  */
 export function HeadshotSettings({ name }: { name: string }) {
-  const utils = api.useUtils();
-  const mine = api.headshot.mine.useQuery();
+  const invalidate = useInvalidate();
+  const mine = useQuery(HeadshotService.method.mine, {});
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +40,7 @@ export function HeadshotSettings({ name }: { name: string }) {
       }
       toast.success(method === "POST" ? "Photo saved." : "Photo removed.");
       setFile(null);
-      await utils.headshot.mine.invalidate();
+      await invalidate(HeadshotService.method.mine);
     } catch {
       toast.error("Could not reach the server. Try again.");
     } finally {

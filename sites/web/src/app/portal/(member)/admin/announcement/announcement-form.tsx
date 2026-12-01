@@ -1,26 +1,35 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import {
+  AnnouncementService,
+  type AnnouncementServiceGetResponse,
+} from "@buzz/contract/gen/buzz/v1/announcement_pb";
+
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { HREF_MAX, LABEL_MAX, MESSAGE_MAX } from "./limits";
 import { revalidateAnnouncement } from "./revalidate-announcement";
 
 export function AnnouncementForm() {
-  const saved = api.announcement.get.useQuery();
+  const saved = useQuery(AnnouncementService.method.get, {});
 
   if (saved.isPending) return <Skeleton className="h-96 w-full" />;
   if (saved.isError) {
     return (
-      <p className="text-destructive text-body-sm">{saved.error.message}</p>
+      <p className="text-destructive text-body-sm">{errorText(saved.error)}</p>
     );
   }
+  const { updatedAt } = saved.data;
   return (
+    // A new version of the banner is a new form, as a new `updatedAt` was.
     <AnnouncementFields
-      key={saved.data.updatedAt?.getTime() ?? "new"}
+      key={updatedAt ? `${updatedAt.seconds}.${updatedAt.nanos}` : "new"}
       saved={saved.data}
     />
   );
@@ -29,9 +38,9 @@ export function AnnouncementForm() {
 function AnnouncementFields({
   saved,
 }: {
-  saved: RouterOutputs["announcement"]["get"];
+  saved: AnnouncementServiceGetResponse;
 }) {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const [draft, setDraft] = useState({
     enabled: saved.enabled,
     message: saved.message,
@@ -43,19 +52,18 @@ function AnnouncementFields({
     value: (typeof draft)[K],
   ) => setDraft((current) => ({ ...current, [key]: value }));
 
-  const save = api.announcement.set.useMutation({
+  const save = useMutation(AnnouncementService.method.set, {
     onSuccess: async () => {
       toast.success(
         draft.enabled ? "Banner is live." : "Banner saved and switched off.",
       );
       await Promise.all([
-        utils.announcement.get.invalidate(),
+        invalidate(AnnouncementService.method.get),
         revalidateAnnouncement(),
       ]);
     },
-    // A refused input arrives as a JSON list of issues; show the first sentence.
-    onError: (error) =>
-      toast.error(error.data?.zodError?.formErrors[0] ?? error.message),
+    // A refused input arrives as protovalidate's violations; show the first sentence.
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const message = draft.message.trim();

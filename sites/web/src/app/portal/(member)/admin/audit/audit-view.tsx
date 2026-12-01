@@ -1,9 +1,12 @@
 "use client";
 
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import type { AuditAction, PointsSource } from "@buzz/db";
+import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
@@ -22,7 +25,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
 import {
   actionLabels,
   actionNames,
@@ -33,10 +36,15 @@ import {
   sourceLabels,
   sourceNames,
 } from "./audit-text";
+import {
+  actors as actorOptions,
+  ledgerPage,
+  logPage,
+  type LedgerRow,
+  type LogRow,
+} from "./rows";
 
 type View = "log" | "ledger";
-type LogRow = RouterOutputs["audit"]["log"]["rows"][number];
-type LedgerRow = RouterOutputs["audit"]["ledger"]["rows"][number];
 
 const DEBOUNCE_MS = 250;
 const SEARCH_MAX = 100;
@@ -48,6 +56,11 @@ const controlClass = cn(inputClass, "bg-paper/80 h-11 w-full px-3");
 
 function who(name: string | null, email: string | null, fallback: string) {
   return name ?? email ?? fallback;
+}
+
+/** The instant a date filter stands for, as the message carries it. */
+function asTimestamp(date: Date | undefined) {
+  return date ? timestampFromDate(date) : undefined;
 }
 
 function signed(delta: number) {
@@ -223,19 +236,24 @@ function AuditLogPanel() {
   const [to, setTo] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const actors = api.audit.actors.useQuery();
+  const actors = useQuery(
+    AuditService.method.actors,
+    {},
+    { select: actorOptions },
+  );
   const range = dateRange(from, to);
 
-  const listing = api.audit.log.useQuery(
+  const listing = useQuery(
+    AuditService.method.log,
     {
       actorId: actorId || undefined,
       action: action || undefined,
-      from: range.from,
-      to: range.to,
+      from: asTimestamp(range.from),
+      to: asTimestamp(range.to),
       limit: PAGE_SIZE,
       offset,
     },
-    { placeholderData: keepPreviousData },
+    { select: logPage, placeholderData: keepPreviousData },
   );
 
   const rows = listing.data?.rows ?? [];
@@ -308,7 +326,7 @@ function AuditLogPanel() {
         {listing.error ? (
           <Alert variant="destructive" className="border-hairline">
             <AlertTitle>Could not load the audit log.</AlertTitle>
-            <AlertDescription>{listing.error.message}</AlertDescription>
+            <AlertDescription>{errorText(listing.error)}</AlertDescription>
           </Alert>
         ) : listing.isPending ? (
           <SkeletonList />
@@ -477,16 +495,17 @@ function LedgerPanel() {
 
   const range = dateRange(from, to);
 
-  const listing = api.audit.ledger.useQuery(
+  const listing = useQuery(
+    AuditService.method.ledger,
     {
       search: term || undefined,
       source: source || undefined,
-      from: range.from,
-      to: range.to,
+      from: asTimestamp(range.from),
+      to: asTimestamp(range.to),
       limit: PAGE_SIZE,
       offset,
     },
-    { placeholderData: keepPreviousData },
+    { select: ledgerPage, placeholderData: keepPreviousData },
   );
 
   const rows = listing.data?.rows ?? [];
@@ -560,7 +579,7 @@ function LedgerPanel() {
         {listing.error ? (
           <Alert variant="destructive" className="border-hairline">
             <AlertTitle>Could not load the ledger.</AlertTitle>
-            <AlertDescription>{listing.error.message}</AlertDescription>
+            <AlertDescription>{errorText(listing.error)}</AlertDescription>
           </Alert>
         ) : listing.isPending ? (
           <SkeletonList />

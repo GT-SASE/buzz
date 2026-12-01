@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { Section } from "~/components/site";
 import {
@@ -13,12 +15,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { load } from "~/rpc/server";
+import { memberDetail } from "~/rpc/shapes-a";
 import { MemberDetail } from "./member-detail";
 
+// One call fills the page, its title and the client's `useQuery`.
 const memberForPage = cache((id: string) =>
-  hydrated(["member", "byId"], { id }, () => api.member.byId({ id })),
+  load(MemberService.method.byId, { id }).then(memberDetail),
 );
 
 export async function generateMetadata({

@@ -1,32 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "bun:test";
 
-const idle = { mutate: () => undefined, isPending: false };
-mock.module("~/trpc/react", () => ({
-  api: {
-    useUtils: () => ({}),
-    notification: {
-      mine: {
-        useQuery: () => ({
-          isPending: false,
-          error: null,
-          data: { eventEmails: true, electionEmails: true },
-        }),
-      },
-      save: { useMutation: () => idle },
-    },
-    member: {
-      profile: {
-        useQuery: () => ({
-          isPending: false,
-          error: null,
-          data: { graduationYear: 2028 },
-        }),
-      },
-      setProfile: { useMutation: () => idle },
-    },
-  },
-}));
+import { MemberService } from "../../packages/contract/src/gen/buzz/v1/member_pb";
+import { NotificationService } from "../../packages/contract/src/gen/buzz/v1/notification_pb";
+import { renderWithRpc } from "../helpers/rpc-render";
 
 import { NotificationSettings } from "../../sites/web/src/app/portal/(member)/settings/notification-settings";
 import { ProfileSettings } from "../../sites/web/src/app/portal/(member)/settings/profile-settings";
@@ -34,17 +11,39 @@ import { ProfileSettings } from "../../sites/web/src/app/portal/(member)/setting
 afterEach(cleanup);
 
 describe("settings sections", () => {
-  it("names each save button after its section", () => {
-    render(
+  it("names each save button after its section", async () => {
+    renderWithRpc(
       <>
         <NotificationSettings />
         <ProfileSettings />
       </>,
+      (router) => {
+        router.service(NotificationService, {
+          mine: () => ({ eventEmails: true, electionEmails: true }),
+        });
+        router.service(MemberService, {
+          profile: () => ({ graduationYear: 2028 }),
+        });
+      },
     );
+
     expect(
-      screen.getByRole("button", { name: "Save email settings" }),
+      await screen.findByRole("button", { name: "Save email settings" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save about you" })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Save about you" }),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("shows a saved year, and an empty field for none", async () => {
+    renderWithRpc(<ProfileSettings />, (router) => {
+      router.service(MemberService, { profile: () => ({}) });
+    });
+
+    const input = (await screen.findByLabelText(
+      "Graduation year",
+    )) as HTMLInputElement;
+    expect(input.value).toBe("");
   });
 });

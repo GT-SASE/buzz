@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
+
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
 import { PAGE_SIZE } from "./audit-text";
 import { AuditView } from "./audit-view";
@@ -21,8 +23,8 @@ export default function AdminAuditPage() {
 
 async function AdminAuditBody() {
   await Promise.all([
-    api.audit.log.prefetch({ limit: PAGE_SIZE, offset: 0 }),
-    api.audit.actors.prefetch(),
+    prefetch(AuditService.method.log, { limit: PAGE_SIZE, offset: 0 }),
+    prefetch(AuditService.method.actors, {}),
   ]);
 
   return (

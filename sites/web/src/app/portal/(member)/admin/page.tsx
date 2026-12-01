@@ -3,10 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
 import { Button } from "~/components/ui/button";
-import { HydrateClient } from "~/trpc/hydrate";
+import { HydrateClient as RpcHydrate } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
+import { HydrateClient as TrpcHydrate } from "~/trpc/hydrate";
 import { api } from "~/trpc/server";
 import { Attendance } from "./attendance";
 import { AdminEvents } from "./admin-events";
@@ -24,15 +28,17 @@ export default function AdminEventsPage() {
 }
 
 async function AdminEventsBody() {
+  // The chapter's figures are Connect; the event list is still tRPC, so each
+  // half has its own provider and its own query client.
   await Promise.all([
-    api.chapter.overview.prefetch(),
-    api.chapter.attendance.prefetch({ period: "semester" }),
-    api.chapter.turnout.prefetch({ period: "semester" }),
+    prefetch(ChapterService.method.overview, {}),
+    prefetch(ChapterService.method.attendance, { period: "semester" }),
+    prefetch(ChapterService.method.turnout, { period: "semester" }),
     api.event.listAll.prefetch({ limit: 200, offset: 0 }),
   ]);
 
   return (
-    <HydrateClient>
+    <>
       <PortalHeader
         title="Events"
         body="Open check-in and put the QR on a screen. Officers scan it too."
@@ -44,15 +50,19 @@ async function AdminEventsBody() {
       />
 
       <div className="flex flex-col">
-        <Overview />
+        <RpcHydrate>
+          <Overview />
 
-        <Attendance />
+          <Attendance />
+        </RpcHydrate>
 
         {/* On a phone the events are the job; the figures can wait. */}
-        <Section size="sm" className="order-first md:order-none">
-          <AdminEvents />
-        </Section>
+        <TrpcHydrate>
+          <Section size="sm" className="order-first md:order-none">
+            <AdminEvents />
+          </Section>
+        </TrpcHydrate>
       </div>
-    </HydrateClient>
+    </>
   );
 }

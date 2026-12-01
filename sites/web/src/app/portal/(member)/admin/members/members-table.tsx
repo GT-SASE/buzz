@@ -1,8 +1,15 @@
 "use client";
 
+import {
+  callUnaryMethod,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
@@ -22,10 +29,19 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import {
+  graduationYears,
+  maybeInstant,
+  roleName,
+  roster,
+  rosterSort,
+  type RosterRow,
+  type RosterSortKey,
+} from "~/rpc/shapes-a";
 
-type Member = RouterOutputs["member"]["list"]["members"][number];
-type SortKey = "points" | "name" | "recent";
+type Member = RosterRow;
+type SortKey = RosterSortKey;
 
 const PAGE_SIZE = 25;
 const DEBOUNCE_MS = 250;
@@ -277,7 +293,7 @@ export function MembersTable() {
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState("");
 
-  const utils = api.useUtils();
+  const transport = useTransport();
 
   // The offset resets with the term, in the same commit: a page 3 left behind
   // by a narrower search renders as "no members found". Only on a real change,
@@ -294,24 +310,30 @@ export function MembersTable() {
     return () => window.clearTimeout(timer);
   }, [search, term]);
 
-  const listing = api.member.list.useQuery(
+  const listing = useQuery(
+    MemberService.method.list,
     {
       search: term.length > 0 ? term : undefined,
       limit: PAGE_SIZE,
       offset,
-      sort,
+      sort: rosterSort[sort],
     },
     // Paging swaps the query key; without this the rows drop to skeletons for
     // every click of Next.
-    { placeholderData: keepPreviousData },
+    { select: roster, placeholderData: keepPreviousData },
   );
 
   const members = listing.data?.members ?? [];
   // Its own read, so a database that has not run the profile migration still
   // lists the roster; the column is then just empty.
-  const years = api.member.graduationYears.useQuery(
+  const years = useQuery(
+    MemberService.method.graduationYears,
     { userIds: members.map((member) => member.id) },
-    { enabled: members.length > 0, placeholderData: keepPreviousData },
+    {
+      select: graduationYears,
+      enabled: members.length > 0,
+      placeholderData: keepPreviousData,
+    },
   ).data;
   const total = listing.data?.total ?? 0;
   const stale = listing.isPlaceholderData;
@@ -356,13 +378,13 @@ export function MembersTable() {
     setExportStatus("Preparing the export...");
 
     try {
-      // staleTime 0, or the shared query client answers a second export from
-      // its 30-second cache and hands back the previous snapshot as fresh.
-      const { members: rows, truncated } =
-        await utils.member.exportRoster.fetch(
-          { search: term.length > 0 ? term : undefined },
-          { staleTime: 0 },
-        );
+      // Called outside the query cache, or a second export would be answered
+      // from it with the previous snapshot as fresh. It also writes an audit row.
+      const { members: rows, truncated } = await callUnaryMethod(
+        transport,
+        MemberService.method.exportRoster,
+        { search: term.length > 0 ? term : undefined },
+      );
 
       downloadCsv(
         exportFilename(term),
@@ -371,10 +393,10 @@ export function MembersTable() {
           ...rows.map((row) => [
             row.name ?? "",
             row.email,
-            roleLabel(row.role),
+            roleLabel(roleName(row.role)),
             row.totalPoints,
             row.totalEvents,
-            row.lastCheckInAt?.toISOString() ?? "",
+            maybeInstant(row.lastCheckInAt)?.toISOString() ?? "",
           ]),
         ]),
       );
@@ -385,9 +407,7 @@ export function MembersTable() {
           : `Exported ${rows.length} member${rows.length === 1 ? "" : "s"}.`,
       );
     } catch (error) {
-      setExportStatus(
-        `Export failed. ${error instanceof Error ? error.message : "Try again."}`,
-      );
+      setExportStatus(`Export failed. ${errorText(error)}`);
     } finally {
       setExporting(false);
     }
@@ -448,7 +468,7 @@ export function MembersTable() {
         {listing.error ? (
           <Alert variant="destructive" className="border-hairline">
             <AlertTitle>Could not load members.</AlertTitle>
-            <AlertDescription>{listing.error.message}</AlertDescription>
+            <AlertDescription>{errorText(listing.error)}</AlertDescription>
           </Alert>
         ) : listing.isPending ? (
           // inert as well as hidden: the sort headers are real buttons, and a

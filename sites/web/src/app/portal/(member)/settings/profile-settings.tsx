@@ -1,13 +1,17 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 /** `""` means unset; anything else is a year the router range-checks. */
 function parseYear(text: string) {
@@ -16,7 +20,7 @@ function parseYear(text: string) {
 }
 
 export function ProfileSettings() {
-  const mine = api.member.profile.useQuery();
+  const mine = useQuery(MemberService.method.profile, {});
 
   if (mine.isPending) {
     return (
@@ -28,24 +32,26 @@ export function ProfileSettings() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 pb-10">
-        {mine.error.message}
+        {errorText(mine.error)}
       </p>
     );
   }
-  return <ProfileFields saved={mine.data.graduationYear} />;
+  return <ProfileFields saved={mine.data.graduationYear ?? null} />;
 }
 
 function ProfileFields({ saved }: { saved: number | null }) {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const [text, setText] = useState(saved === null ? "" : String(saved));
 
-  const save = api.member.setProfile.useMutation({
+  const save = useMutation(MemberService.method.setProfile, {
     onSuccess: async (next) => {
       toast.success("Profile saved.");
-      setText(next.graduationYear === null ? "" : String(next.graduationYear));
-      await utils.member.profile.invalidate();
+      setText(
+        next.graduationYear === undefined ? "" : String(next.graduationYear),
+      );
+      await invalidate(MemberService.method.profile);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const year = parseYear(text);
@@ -55,7 +61,8 @@ function ProfileFields({ saved }: { saved: number | null }) {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!invalid) save.mutate({ graduationYear: year });
+    // Unset clears it.
+    if (!invalid) save.mutate({ graduationYear: year ?? undefined });
   }
 
   return (

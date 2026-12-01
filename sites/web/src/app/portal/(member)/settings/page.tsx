@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
+
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { HeadshotSettings } from "./headshot-settings";
 import { LeaderboardSettings } from "./leaderboard-settings";
@@ -26,10 +30,10 @@ export default function SettingsPage() {
 async function SettingsBody() {
   const session = await requireSession("/portal/settings");
   await Promise.all([
-    api.notification.mine.prefetch(),
-    api.member.leaderboardPreference.prefetch(),
-    api.member.profile.prefetch(),
-    api.headshot.mine.prefetch(),
+    prefetch(NotificationService.method.mine, {}),
+    prefetch(MemberService.method.leaderboardPreference, {}),
+    prefetch(MemberService.method.profile, {}),
+    prefetch(HeadshotService.method.mine, {}),
   ]);
 
   return (
