@@ -1,5 +1,11 @@
 "use client";
 
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -44,7 +50,18 @@ import {
 } from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import {
+  cadenceEnum,
+  eventFields,
+  invalidate,
+  legacyNotice,
+  listedEvents,
+  scopeEnum,
+  timestampOrUnset,
+  type Cadence,
+  type ListedEvent,
+  type Scope,
+} from "~/rpc/events";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
   adminEventFilters,
@@ -52,9 +69,7 @@ import {
   type AdminEventFilter,
 } from "./visible-events";
 
-type AdminEvent = RouterOutputs["event"]["listAll"]["events"][number];
-type Scope = "one" | "future";
-type Cadence = "weekly" | "biweekly";
+type AdminEvent = ListedEvent;
 
 /**
  * Asks whether a change to one occurrence of a repeating event is for that
@@ -159,7 +174,7 @@ function EventForm({
   event?: AdminEvent;
   onDone: () => void;
 }) {
-  const utils = api.useUtils();
+  const queryClient = useQueryClient();
   const [limited, setLimited] = useState(event?.maxCheckIns != null);
   const [cadence, setCadence] = useState<Cadence | "none">("none");
   const [endMode, setEndMode] = useState<"count" | "until">("count");
@@ -170,17 +185,20 @@ function EventForm({
   // and the overview strip on this same page counts events.
   const refresh = async () => {
     await Promise.all([
-      utils.event.listAll.invalidate(),
-      utils.event.getById.invalidate(),
-      utils.chapter.overview.invalidate(),
-      utils.chapter.attendance.invalidate(),
-      utils.chapter.turnout.invalidate(),
+      invalidate(
+        queryClient,
+        EventService.method.listAll,
+        EventService.method.getById,
+        ChapterService.method.overview,
+        ChapterService.method.attendance,
+        ChapterService.method.turnout,
+      ),
       revalidatePublicCalendar(),
     ]);
     onDone();
   };
 
-  const create = api.event.create.useMutation({
+  const create = useMutation(EventService.method.create, {
     onSuccess: async (created) => {
       toast.success(
         created.occurrences > 1
@@ -189,11 +207,11 @@ function EventForm({
       );
       await refresh();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e.rawMessage),
   });
-  const update = api.event.update.useMutation({
+  const update = useMutation(EventService.method.update, {
     onSuccess: async ({ invites, occurrences, promoted }) => {
-      const { kind, message } = noticeToast(invites, {
+      const { kind, message } = noticeToast(legacyNotice(invites), {
         done:
           (occurrences > 1
             ? `Changes saved on ${occurrences} events.`
@@ -208,7 +226,7 @@ function EventForm({
       toast[kind](message);
       await refresh();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e.rawMessage),
   });
 
   const busy = create.isPending || update.isPending;
@@ -225,17 +243,25 @@ function EventForm({
         }
         const { repeatCount, repeatUntil, ...values } = read;
         if (event) {
-          update.mutate({ ...values, id: event.id, scope: "one" });
+          update.mutate({
+            ...eventFields(values),
+            id: event.id,
+            scope: scopeEnum("one"),
+          });
         } else if (cadence === "none") {
-          create.mutate(values);
+          create.mutate(eventFields(values));
         } else {
           create.mutate({
-            ...values,
+            ...eventFields(values),
             repeat: {
-              cadence,
+              cadence: cadenceEnum(cadence),
               ...(endMode === "count"
                 ? { count: repeatCount }
-                : { until: fromLocalInputValue(`${repeatUntil}T23:59`) }),
+                : {
+                    until: timestampOrUnset(
+                      fromLocalInputValue(`${repeatUntil}T23:59`),
+                    ),
+                  }),
             },
           });
         }
@@ -251,15 +277,11 @@ function EventForm({
         busy={update.isPending}
         onChoose={(scope) => {
           if (!pending || !event) return;
-          const values = {
-            title: pending.title,
-            startsAt: pending.startsAt,
-            pointsValue: pending.pointsValue,
-            location: pending.location,
-            description: pending.description,
-            maxCheckIns: pending.maxCheckIns,
-          };
-          update.mutate({ ...values, id: event.id, scope });
+          update.mutate({
+            ...eventFields(pending),
+            id: event.id,
+            scope: scopeEnum(scope),
+          });
           setPending(null);
         }}
       />
@@ -568,47 +590,50 @@ function EventIdentity({ event }: { event: AdminEvent }) {
 }
 
 function EventActions({ event }: { event: AdminEvent }) {
-  const utils = api.useUtils();
+  const queryClient = useQueryClient();
 
   // Not just the list: the attendance screen reads `getById`, so it would
   // otherwise keep serving a check-in code this mutation has just revoked, and
   // archiving moves the counts in the overview strip above the table, and
   // every member total, the leaderboard and voting eligibility with it.
-  const invalidate = async () => {
+  const refresh = async () => {
     await Promise.all([
-      utils.event.listAll.invalidate(),
-      utils.event.getById.invalidate({ id: event.id }),
-      utils.chapter.overview.invalidate(),
-      utils.chapter.attendance.invalidate(),
-      utils.chapter.turnout.invalidate(),
-      utils.member.list.invalidate(),
-      utils.member.metrics.invalidate(),
-      utils.member.byId.invalidate(),
-      utils.member.leaderboard.invalidate(),
-      utils.event.home.invalidate(),
-      utils.event.myStats.invalidate(),
-      utils.event.myEvents.invalidate(),
-      utils.election.current.invalidate(),
+      invalidate(
+        queryClient,
+        EventService.method.listAll,
+        EventService.method.getById,
+        ChapterService.method.overview,
+        ChapterService.method.attendance,
+        ChapterService.method.turnout,
+        MemberService.method.list,
+        MemberService.method.metrics,
+        MemberService.method.byId,
+        MemberService.method.leaderboard,
+        EventService.method.home,
+        EventService.method.myStats,
+        EventService.method.myEvents,
+        ElectionService.method.current,
+      ),
       revalidatePublicCalendar(),
     ]);
   };
 
-  const toggle = api.event.setCheckInEnabled.useMutation({
+  const toggle = useMutation(EventService.method.setCheckInEnabled, {
     onSuccess: async (updated) => {
       toast.success(
         updated.checkInEnabled ? "Check-in is open." : "Check-in is closed.",
       );
-      await invalidate();
+      await refresh();
     },
     onError: async (e) => {
-      toast.error(e.message);
-      await utils.event.listAll.invalidate();
+      toast.error(e.rawMessage);
+      await invalidate(queryClient, EventService.method.listAll);
     },
   });
   const [scopeOpen, setScopeOpen] = useState(false);
-  const archive = api.event.setArchived.useMutation({
+  const archive = useMutation(EventService.method.setArchived, {
     onSuccess: async (updated) => {
-      const { kind, message } = noticeToast(updated.invites, {
+      const { kind, message } = noticeToast(legacyNotice(updated.invites), {
         done:
           (updated.archivedAt ? "Event archived." : "Event restored.") +
           (updated.occurrences > 1
@@ -621,9 +646,9 @@ function EventActions({ event }: { event: AdminEvent }) {
           : "Tell those members it is back on.",
       });
       toast[kind](message);
-      await invalidate();
+      await refresh();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e.rawMessage),
   });
 
   const archived = event.archivedAt !== null;
@@ -691,7 +716,11 @@ function EventActions({ event }: { event: AdminEvent }) {
             description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
             busy={archive.isPending}
             onChoose={(scope) => {
-              archive.mutate({ id: event.id, archived: !archived, scope });
+              archive.mutate({
+                id: event.id,
+                archived: !archived,
+                scope: scopeEnum(scope),
+              });
               setScopeOpen(false);
             }}
           />
@@ -717,7 +746,11 @@ function EventActions({ event }: { event: AdminEvent }) {
           action={archived ? "Yes, restore" : "Yes, archive"}
           danger={!archived}
           onConfirm={() =>
-            archive.mutate({ id: event.id, archived: !archived, scope: "one" })
+            archive.mutate({
+              id: event.id,
+              archived: !archived,
+              scope: scopeEnum("one"),
+            })
           }
         >
           <Button
@@ -797,7 +830,11 @@ function EventCard({ event }: { event: AdminEvent }) {
 export function AdminEvents() {
   const [filter, setFilter] = useState<AdminEventFilter>("Open");
   // Cap matches the procedure max so the filter still sees the chapter.
-  const listing = api.event.listAll.useQuery({ limit: 200, offset: 0 });
+  const listing = useQuery(
+    EventService.method.listAll,
+    { limit: 200, offset: 0 },
+    { select: listedEvents },
+  );
 
   const allEvents = listing.data?.events ?? [];
 
@@ -865,7 +902,7 @@ export function AdminEvents() {
         ) : listing.error ? (
           <Alert variant="destructive">
             <AlertTitle>Could not load events.</AlertTitle>
-            <AlertDescription>{listing.error.message}</AlertDescription>
+            <AlertDescription>{listing.error.rawMessage}</AlertDescription>
           </Alert>
         ) : visible.length > 0 ? (
           <>

@@ -1,5 +1,7 @@
 "use client";
 
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -7,7 +9,7 @@ import { useEffect } from "react";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
-import { api } from "~/trpc/react";
+import { eventDetail } from "~/rpc/events";
 
 export function PresentScreen({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -58,9 +60,10 @@ export function PresentScreen({ eventId }: { eventId: string }) {
 
   // Polled: the count on the wall is the only feedback an officer gets that the
   // door is working, and a stale zero looks like a broken QR.
-  const detail = api.event.getById.useQuery(
+  const detail = useQuery(
+    EventService.method.getById,
     { id: eventId },
-    { refetchInterval: 10_000 },
+    { refetchInterval: 10_000, select: eventDetail },
   );
 
   const event = detail.data?.event;

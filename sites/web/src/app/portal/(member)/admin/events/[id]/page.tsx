@@ -1,8 +1,8 @@
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
-import { orNotFound } from "~/app/portal/_lib/missing";
 import { requireOfficer } from "~/app/portal/_lib/session";
 import { Section } from "~/components/site";
 import {
@@ -13,12 +13,13 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { orNotFound } from "~/rpc/not-found";
+import { load } from "~/rpc/server";
 import { EventAttendance } from "./event-attendance";
 
 const eventForPage = cache((id: string) =>
-  hydrated(["event", "getById"], { id }, () => api.event.getById({ id })),
+  load(EventService.method.getById, { id }),
 );
 
 export async function generateMetadata({
@@ -30,7 +31,7 @@ export async function generateMetadata({
 
   try {
     const { event } = await eventForPage(id);
-    return { title: event.title };
+    return { title: event?.title ?? "Event" };
   } catch {
     return { title: "Event" };
   }
