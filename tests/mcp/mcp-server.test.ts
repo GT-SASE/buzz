@@ -75,9 +75,12 @@ describe("buzz mcp server over stdio", () => {
       expect(await text("buzz_find", { q: "page.create" })).toContain(
         "packages/api/src/routers/page.ts:",
       );
-      expect(await text("buzz_find", { q: "0011", in: "migration" })).toContain(
-        "0011_page.sql",
-      );
+      expect(
+        await text("buzz_find", {
+          q: "bot/00001_baseline.sql",
+          in: "migration",
+        }),
+      ).toContain("sites/backend/db/migrations/bot/00001_baseline.sql");
       expect(
         await text("buzz_find", { q: "discord_bot.events", in: "table" }),
       ).toContain("table discord_bot.events");

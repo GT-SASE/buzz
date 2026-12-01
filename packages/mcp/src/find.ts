@@ -9,7 +9,7 @@ export const KINDS = ["rpc", "table", "route", "cmd", "migration"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const PAGE_SIZE = 50;
-const MIGRATIONS_DIR = "packages/db/drizzle";
+const MIGRATIONS_DIR = "sites/backend/db/migrations/buzz";
 
 /** `line` is the one-line listing; `detail` is what an exact name returns. */
 type Entry = { name: string; line: string; detail: string };

@@ -51,7 +51,7 @@ describe("mcp bot introspection", () => {
     expect(detail("discord_bot.events")).toMatch(
       /\n {2}status {2}discord_bot\.event_status {2}notNull default 'active'/,
     );
-    // A later migration's column and enum values, in sort order.
+    // Columns and enum values the bot's history added late, in sort order.
     expect(detail("discord_bot.event_steps")).toContain(
       "not_needed_at  timestamp with time zone",
     );

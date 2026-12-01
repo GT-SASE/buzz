@@ -1,13 +1,11 @@
 /**
  * The bot's tables, in their own Postgres schema, `discord_bot`, beside buzz's tables in
- * `public`. This file is what `drizzle-kit generate` reads, and it is also what the code
- * in this folder queries with, so a column renamed here fails to compile everywhere it
- * is used.
+ * `public`. The goose migrations in `sites/backend/db/migrations/bot` make the database;
+ * this file is what the code in this folder queries with, so a column renamed here fails
+ * to compile everywhere it is used. Drizzle reads nothing from it to make a migration.
  *
- * What Drizzle cannot say lives in hand-written migrations: the domain is made at the top
- * of the generated baseline, and the `bot_app` role and every grant are in the custom
- * files. The triggers that once enforced the bot's rules were dropped by `0004`. Every constraint, index and key
- * here is named, to match the database that dbmate made before Drizzle took over.
+ * What Drizzle cannot say lives in the migrations only: the domain, the `bot_app` role and
+ * every grant. Every constraint, index and key here is named, to match the database.
  *
  * Column order is the order in the database, which is the order dbmate's files made it:
  * `event_steps.not_needed_*` come last because a later migration added them.

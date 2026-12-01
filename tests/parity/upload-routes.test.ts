@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
@@ -11,6 +11,7 @@ import type * as ResumeRoute from "../../sites/web/src/app/api/portal/resume/rou
 import type * as PageImageRoute from "../../sites/web/src/app/api/admin/page-image/route";
 
 import { guardTestDatabase } from "../../packages/mcp/src/checks";
+import { buzzSchemaSql } from "../helpers/buzz-schema";
 import {
   bytesOf,
   GIF_B64,
@@ -57,7 +58,6 @@ mock.module("../../packages/api/src/backend/route", () => ({
   servedByGo: () => mode === "go",
 }));
 
-const SCHEMA = "sites/backend/db/schema/buzz.sql";
 const SECRET = "u".repeat(40);
 const SLOW = 120_000;
 const INHERITED = [
@@ -139,7 +139,7 @@ describe.skipIf(!process.env.PARITY)(
       await admin.unsafe(`create database ${name}`);
       const workUrl = onDatabase(adminUrl, name);
       sql = connect(workUrl);
-      await sql.unsafe(readFileSync(SCHEMA, "utf8"));
+      await sql.unsafe(buzzSchemaSql());
 
       // The Go binary, built once. Windows needs the suffix to run it.
       const binary = join(

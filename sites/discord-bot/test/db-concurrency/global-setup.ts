@@ -2,7 +2,7 @@ import pg from "pg";
 
 /**
  * Runs once, from preload.ts, before any concurrency test file. CI has migrated a
- * database with dbmate, as an operator does, and given bot_app a password. Each file
+ * database with goose (`buzzctl migrate`), as an operator does, and given bot_app a password. Each file
  * copies that database into one of its own, which writes nothing cluster-wide.
  *
  * Needs CONCURRENCY_DATABASE_URL, a Postgres 17 or newer superuser connection to the migrated
@@ -88,7 +88,7 @@ async function setup(): Promise<ConcurrencyContext> {
 
   await withClient(migratedUrl, async (client) => {
     const { rows } = await client.query<{ count: number }>(
-      "SELECT count(*)::int AS count FROM discord_bot.drizzle_migrations",
+      "SELECT count(*)::int AS count FROM discord_bot.goose_db_version WHERE is_applied AND version_id > 0",
     );
     if ((rows[0]?.count ?? 0) === 0) {
       fail(`${template} has no migrations applied`);

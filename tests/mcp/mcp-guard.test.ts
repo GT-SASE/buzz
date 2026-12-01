@@ -425,11 +425,11 @@ describe("failureLines", () => {
 describe("workspace versions and migrations", () => {
   it("finds no workspace off the site version and lists both migration sets", async () => {
     expect(versionMismatches()).toEqual([]);
-    expect(await find("0011", "migration")).toBe(
-      "packages/db/drizzle/0011_page.sql",
+    expect(await find("00001_baseline.sql", "migration")).toBe(
+      "sites/backend/db/migrations/buzz/00001_baseline.sql",
     );
-    expect(await find("0000_baseline", "migration")).toBe(
-      "sites/discord-bot/db/drizzle/0000_baseline.sql",
+    expect(await find("bot/00001_baseline.sql", "migration")).toBe(
+      "sites/backend/db/migrations/bot/00001_baseline.sql",
     );
   });
 });

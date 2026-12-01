@@ -27,12 +27,9 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "ui:add": "bun run --cwd sites/web shadcn add",
-    "db:generate": "bun run --cwd packages/db db:generate",
-    "db:migrate": "bun run --cwd packages/db db:migrate",
-    "db:push": "bun run --cwd packages/db db:push",
+    "db:migrate": "bun run --cwd sites/backend db:migrate",
     "db:seed": "bun run --cwd packages/db db:seed",
-    "db:seed:calendar": "bun run --cwd packages/db db:seed:calendar",
-    "db:studio": "bun run --cwd packages/db db:studio"
+    "db:seed:calendar": "bun run --cwd packages/db db:seed:calendar"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -73,7 +70,6 @@
     "sites/*"
   ],
   "overrides": {
-    "@vercel/cli-config>zod": "^4.6.7",
-    "@esbuild-kit/core-utils>esbuild": "^0.25.12"
+    "@vercel/cli-config>zod": "^4.6.7"
   }
 }

@@ -19,5 +19,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src", "scripts", "test", "db", "drizzle.config.ts"]
+  "include": ["src", "scripts", "test"]
 }

@@ -21,11 +21,14 @@
         "$TURBO_ROOT$/sites/web/src/app/api/**/route.ts",
         "$TURBO_ROOT$/sites/backend/cmd/buzzctl/testdata/commands.golden.json",
         "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/version-fingerprint.golden.json",
-        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/event-delete-version.golden.json"
+        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/event-delete-version.golden.json",
+        "$TURBO_ROOT$/sites/backend/db/migrations/bot/*.sql"
       ],
       "tags": ["ci"]
     },
+    // The bot's PGlite tests build their database from the goose migrations.
     "test:db": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/sites/backend/db/migrations/bot/*.sql"],
       "tags": ["ci"]
     },
     "build": {
@@ -60,7 +63,7 @@
         "$TURBO_ROOT$/sites/web/*.{ts,js,json}",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/*.{ts,json}",
-        "$TURBO_ROOT$/packages/db/drizzle/**",
+        "$TURBO_ROOT$/sites/backend/db/migrations/**",
         "$TURBO_ROOT$/packages/db/scripts/**",
         "$TURBO_ROOT$/tests/**",
         "$TURBO_ROOT$/scripts/**",

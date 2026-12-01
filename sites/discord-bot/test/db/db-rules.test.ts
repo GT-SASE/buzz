@@ -74,8 +74,6 @@ const ALL_TABLES = [
 const NO_READ_TABLES = ["row_versions"];
 /** Read by the bot to count, with nothing seeded here. */
 const COUNTED_TABLES = ["task_reassignments"];
-/** The migration tool's record of applied migrations. */
-const LEDGER_TABLES = ["drizzle_migrations"];
 /** The only table the bot deletes from: claims are worth keeping for a day. */
 const DELETABLE_TABLES = ["interaction_claims"];
 
@@ -215,24 +213,19 @@ describe("grants", () => {
   );
 
   it.each(
-    [
-      ...ALL_TABLES,
-      ...COUNTED_TABLES,
-      ...NO_READ_TABLES,
-      ...LEDGER_TABLES,
-    ].filter((table) => !DELETABLE_TABLES.includes(table)),
+    [...ALL_TABLES, ...COUNTED_TABLES, ...NO_READ_TABLES].filter(
+      (table) => !DELETABLE_TABLES.includes(table),
+    ),
   )("bot_app cannot DELETE from %s", async (table) => {
     await refused(BOT_APP, `DELETE FROM discord_bot.${table}`);
   });
 
-  it.each([
-    ...ALL_TABLES,
-    ...COUNTED_TABLES,
-    ...NO_READ_TABLES,
-    ...LEDGER_TABLES,
-  ])("bot_app cannot TRUNCATE %s", async (table) => {
-    await refused(BOT_APP, `TRUNCATE discord_bot.${table}`);
-  });
+  it.each([...ALL_TABLES, ...COUNTED_TABLES, ...NO_READ_TABLES])(
+    "bot_app cannot TRUNCATE %s",
+    async (table) => {
+      await refused(BOT_APP, `TRUNCATE discord_bot.${table}`);
+    },
+  );
 
   it("bot_app may delete from the tables DELETABLE_TABLES names, and nothing else", async () => {
     const { rows } = await db.query<{ table_name: string }>(
@@ -244,12 +237,9 @@ describe("grants", () => {
     expect(rows.map((row) => row.table_name)).toEqual(DELETABLE_TABLES);
   });
 
-  it.each([...NO_READ_TABLES, ...LEDGER_TABLES])(
-    "bot_app cannot read %s",
-    async (table) => {
-      await refused(BOT_APP, `SELECT * FROM discord_bot.${table}`);
-    },
-  );
+  it.each(NO_READ_TABLES)("bot_app cannot read %s", async (table) => {
+    await refused(BOT_APP, `SELECT * FROM discord_bot.${table}`);
+  });
 
   it.each([
     "ALTER TABLE discord_bot.tasks ADD COLUMN forged text",
