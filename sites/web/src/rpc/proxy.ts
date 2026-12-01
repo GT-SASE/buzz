@@ -1,0 +1,160 @@
+import { backendHeaders, RPC_PREFIX } from "@buzz/contract";
+
+import { owesDrain, type Target } from "./backend";
+import { ALLOWED } from "./services";
+import { CALL_TIMEOUT_MS } from "./shared";
+
+/**
+ * The most a request body may hold. The largest legitimate call is a CMS page,
+ * 100,000 characters, which JSON escaping can grow to about 600 KB; Vercel stops
+ * a body at 4.5 MB and Go reads 5 MB.
+ */
+export const MAX_BODY_BYTES = 1 << 20;
+
+const JSON_TYPE = /^application\/json\s*(?:;|$)/i;
+
+/** The sentence Go answers with when this app and Go disagree about the secret. */
+const SECRET_REFUSED = "Internal secret required.";
+
+/** Whether Go's 401 body says it refused this app's secret. */
+function secretRefused(text: string): boolean {
+  try {
+    const answer = JSON.parse(text) as { message?: unknown } | null;
+    return answer?.message === SECRET_REFUSED;
+  } catch {
+    return false;
+  }
+}
+
+/** A Connect error, which is what the browser's transport knows how to read. */
+function refuse(status: number, code: string, message: string): Response {
+  return Response.json(
+    { code, message },
+    { status, headers: { "cache-control": "no-store" } },
+  );
+}
+
+const unavailable = () => refuse(503, "unavailable", "Backend unavailable.");
+
+/** The body, or undefined when it holds more than `max` bytes. */
+async function readCapped(
+  req: Request,
+  max: number,
+): Promise<Blob | undefined> {
+  const declared = req.headers.get("content-length");
+  if (declared !== null && Number(declared) > max) return undefined;
+  // A chunked body declares no length, so count what arrives.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  for (;;) {
+    const next = await reader?.read();
+    if (!next || next.done) break;
+    size += next.value.byteLength;
+    if (size > max) {
+      await reader?.cancel();
+      return undefined;
+    }
+    chunks.push(next.value);
+  }
+  return new Blob(chunks as BlobPart[]);
+}
+
+type ProxyDeps = {
+  /** Where Go is; undefined when the deployment does not say. */
+  target: Target | undefined;
+  /** Called once when Go says an election announcement is owed. */
+  onDrain: () => void;
+  /** Replaces fetch in tests. */
+  fetch?: typeof fetch;
+};
+
+/**
+ * Forwards one browser call to Go. `segments` is what follows `/api/rpc`.
+ *
+ * Nothing the browser sends reaches Go but the body and the session in its
+ * cookie. The path is looked up in `ALLOWED` and the address is rebuilt from the
+ * match and `target`, which only the environment sets, so the request cannot pick
+ * where the call goes. The headers are built here: the internal secret, the
+ * session, and fixed Connect ones. Nothing Go sends back reaches the browser but
+ * the status and a JSON body.
+ */
+export async function proxyRpc(
+  req: Request,
+  segments: readonly string[],
+  { target, onDrain, fetch: send = fetch }: ProxyDeps,
+): Promise<Response> {
+  const [service = "", method = ""] = segments;
+  if (segments.length !== 2 || !ALLOWED.get(service)?.has(method)) {
+    return refuse(404, "not_found", "Not found.");
+  }
+  if (!JSON_TYPE.test(req.headers.get("content-type") ?? "")) {
+    return refuse(415, "invalid_argument", "Send application/json.");
+  }
+  if (!target) return unavailable();
+
+  const body = await readCapped(req, MAX_BODY_BYTES);
+  if (!body) return refuse(413, "resource_exhausted", "Request too large.");
+
+  let upstream: Response;
+  try {
+    upstream = await send(
+      `${target.baseUrl}${RPC_PREFIX}/${service}/${method}`,
+      {
+        method: "POST",
+        headers: {
+          ...backendHeaders({
+            internalSecret: target.internalSecret,
+            cookie: req.headers.get("cookie"),
+          }),
+          "content-type": "application/json",
+          "connect-protocol-version": "1",
+          "connect-timeout-ms": String(CALL_TIMEOUT_MS),
+        },
+        body,
+        // The secret rides on this request: never follow it to another address.
+        redirect: "error",
+        cache: "no-store",
+        // A browser that goes away ends the call too.
+        signal: AbortSignal.any([
+          req.signal,
+          AbortSignal.timeout(CALL_TIMEOUT_MS),
+        ]),
+      },
+    );
+  } catch (error) {
+    // Only the name of the failure is logged: the message can hold the address.
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "rpc.proxy",
+        error: error instanceof Error ? error.name : "unknown",
+      }),
+    );
+    return error instanceof Error && error.name === "TimeoutError"
+      ? refuse(504, "deadline_exceeded", "Backend timed out.")
+      : unavailable();
+  }
+
+  if (owesDrain(upstream.headers)) onDrain();
+
+  // Go answers JSON, error or not. Anything else is not Go (a platform error
+  // page, say), and what it holds is not for the browser.
+  if (!JSON_TYPE.test(upstream.headers.get("content-type") ?? "")) {
+    await upstream.body?.cancel();
+    return unavailable();
+  }
+
+  const headers = {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  };
+  if (upstream.status === 401) {
+    // A refused secret is this deployment's fault, not a member who signed out.
+    const text = await upstream.text();
+    return secretRefused(text)
+      ? unavailable()
+      : new Response(text, { status: 401, headers });
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}

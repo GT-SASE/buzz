@@ -168,6 +168,7 @@ describe("vercel deploy", () => {
       "/",
       "/portal/signin",
       "/api/trpc/event.upcoming",
+      "/api/rpc/buzz.v1.EventService/GetById",
       "/api/discord/interactions",
       "/api/cron/elections",
       "/healthz",
@@ -218,6 +219,7 @@ describe("vercel deploy", () => {
     // setting names one, and a setting added later must not go under 60.
     for (const file of [
       "sites/web/src/app/api/trpc/[trpc]/route.ts",
+      "sites/web/src/app/api/rpc/[...path]/route.ts",
       "sites/web/src/app/api/discord/interactions/route.ts",
       "sites/web/src/app/api/cron/discord-reminders/route.ts",
       "sites/web/src/app/portal/(member)/elections/page.tsx",

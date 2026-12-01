@@ -138,7 +138,36 @@ Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` ro
 
 **The caller.** `requireAccess` stores the caller in the context, and a handler reads it with `rpc.CallerFrom`. A member method takes the user from there and from nowhere else, and `TestMemberRequestsCarryNoUserID` fails when the request of a `MEMBER` method has a `user_id` field. `AuthService.Whoami` returns the caller's id, email, name and role.
 
-**On the Next side**, build the client once per request, from that request's `Cookie` header and `env.BACKEND_INTERNAL_SECRET`, in server code only. Nothing calls it yet.
+**On the Next side**, build the client once per request, from that request's `Cookie` header and `env.BACKEND_INTERNAL_SECRET`, in server code only. The facade calls it; the web's own Connect client (next section) is built, and nothing uses it yet.
+
+## The web's Connect client
+
+`sites/web/src/rpc` and `/api/rpc/[...path]` are the end state of the move: the pages call Go in Connect, and tRPC goes (P20 to P23). Nothing imports them yet, `GO` is empty, and no page changed.
+
+| File | What it does |
+| --- | --- |
+| `server.ts` | `prefetch(method, input)` and `load(method, input)` for a server component: the call goes to `PRIVATE_API_URL` with `x-buzz-internal` and the request's session (read when the call is made, so a prefetch can start before anything has asked for the headers), into a `QueryClient` per request (`createQueryClient`, the one the tRPC glue uses). `prefetch` is not awaited and swallows a failure; `load` rejects, for a page that reads the answer itself. A Go that is not configured is an `Unavailable` `ConnectError` before any request. When an answer or an error carries `x-buzz-drain: election`, the drain runs in `after()` |
+| `hydrate.tsx` | `HydrateClient`: `RpcProvider` and a `HydrationBoundary` of what the page prefetched, which `dehydrate` writes with the query client's SuperJSON, so a message's 64-bit `Timestamp.seconds` and bytes cross the wire |
+| `client.tsx` | `RpcProvider`: the query client, and the Connect transport to `/api/rpc` for `useQuery` and `useMutation` from `@connectrpc/connect-query` |
+| `shared.ts` | `TRANSPORT_KEY`, which both transports carry: connect-query puts a transport's key in every query key, and two transports would otherwise never share a query (`tests/web/rpc-server.test.tsx` fails when they differ), and the 15 s a call waits |
+| `proxy.ts`, `services.ts`, `backend.ts` | the proxy, its allow-list, and the address, secret and drain call |
+
+A page prefetches and hydrates, and a client component reads the same call:
+
+```tsx
+void prefetch(AuditService.method.log, {});
+return <HydrateClient><AuditTable /></HydrateClient>;
+// client: const { data } = useQuery(AuditService.method.log, {});
+```
+
+**The proxy.** `POST /api/rpc/buzz.v1.<Service>/<Method>` is the browser's only way to Go. It runs `sameOriginRejection` first, then `proxyRpc`:
+
+- The path must be two segments that name a unary method of a service in `ALLOWED` (`services.ts`), else 404 and nothing is sent. `AuthService` is left out. The address is `PRIVATE_API_URL` from the environment, rebuilt from the match, so a request cannot pick where the call goes, and `/internal` and anything outside `/rpc` is unreachable. A new service is added to `services.ts` by hand; `tests/web/rpc-services.test.ts` fails until it is.
+- What Go is sent is built here: `x-buzz-internal`, `x-buzz-session` from the Auth.js cookie (`backendHeaders` in `@buzz/contract`, the one place that builds them), and fixed `content-type`, `connect-protocol-version` and `connect-timeout-ms`. Nothing else of the browser's reaches Go, so it cannot set `x-buzz-shadow` or its own secret. The body must be `application/json`, at most 1 MiB (`MAX_BODY_BYTES`, counted as it arrives for a chunked body), and the call ends after 15 s or when the browser goes. A redirect is an error: the secret is on the request.
+- What the browser gets is Go's status and its JSON body, with `content-type` and `cache-control: no-store` only, so no header of Go's (the drain flag, a `set-cookie`, a platform id) is echoed. An answer that is not JSON, a Go that cannot be reached or a missing address is a 503 that names no host, and a timeout is a 504. A 401 that says the secret was refused is a 503 too, because it is this deployment's fault and not a member who signed out. The proxy does not check who may call: Go's access interceptor does, per method.
+- `maxDuration` is 60, as on the tRPC route: the drain Go owes after an election call is sent in `after()` and may take 55 s.
+
+The tRPC facade keeps its own drain until it goes (P23).
 
 ## The facade
 
