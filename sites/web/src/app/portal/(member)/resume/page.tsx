@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
+
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { ResumeUploadForm } from "./resume-upload-form";
 
@@ -22,7 +24,7 @@ export default function ResumePage() {
 
 async function ResumeBody() {
   await requireSession("/portal/resume");
-  await api.resume.mine.prefetch();
+  await prefetch(ResumeService.method.mine, {});
 
   return (
     <HydrateClient>

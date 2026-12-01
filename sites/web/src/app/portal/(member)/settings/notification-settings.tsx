@@ -1,16 +1,20 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
+
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
-type Prefs = RouterOutputs["notification"]["mine"];
+type Prefs = { eventEmails: boolean; electionEmails: boolean };
 
 export function NotificationSettings() {
-  const mine = api.notification.mine.useQuery();
+  const mine = useQuery(NotificationService.method.mine, {});
 
   if (mine.isPending) {
     return (
@@ -29,7 +33,7 @@ export function NotificationSettings() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 pb-10">
-        {mine.error.message}
+        {errorText(mine.error)}
       </p>
     );
   }
@@ -51,16 +55,22 @@ const switches = [
 ] as const;
 
 function SettingsFields({ saved }: { saved: Prefs }) {
-  const utils = api.useUtils();
-  const [prefs, setPrefs] = useState<Prefs>(saved);
+  const invalidate = useInvalidate();
+  const [prefs, setPrefs] = useState<Prefs>({
+    eventEmails: saved.eventEmails,
+    electionEmails: saved.electionEmails,
+  });
 
-  const save = api.notification.save.useMutation({
+  const save = useMutation(NotificationService.method.save, {
     onSuccess: async (next) => {
       toast.success("Settings saved.");
-      setPrefs(next);
-      await utils.notification.mine.invalidate();
+      setPrefs({
+        eventEmails: next.eventEmails,
+        electionEmails: next.electionEmails,
+      });
+      await invalidate(NotificationService.method.mine);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   const changed =

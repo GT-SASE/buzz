@@ -1,14 +1,18 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
 export function LeaderboardSettings() {
-  const mine = api.member.leaderboardPreference.useQuery();
+  const mine = useQuery(MemberService.method.leaderboardPreference, {});
 
   if (mine.isPending) {
     return (
@@ -20,7 +24,7 @@ export function LeaderboardSettings() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 pb-14">
-        {mine.error.message}
+        {errorText(mine.error)}
       </p>
     );
   }
@@ -28,19 +32,19 @@ export function LeaderboardSettings() {
 }
 
 function LeaderboardFields({ saved }: { saved: boolean }) {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const [hideName, setHideName] = useState(saved);
 
-  const save = api.member.setLeaderboardPreference.useMutation({
+  const save = useMutation(MemberService.method.setLeaderboardPreference, {
     onSuccess: async (next) => {
       toast.success("Leaderboard setting saved.");
       setHideName(next.hideName);
-      await Promise.all([
-        utils.member.leaderboardPreference.invalidate(),
-        utils.member.leaderboard.invalidate(),
-      ]);
+      await invalidate(
+        MemberService.method.leaderboardPreference,
+        MemberService.method.leaderboard,
+      );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
