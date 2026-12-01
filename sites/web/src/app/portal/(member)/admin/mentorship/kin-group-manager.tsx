@@ -1,5 +1,7 @@
 "use client";
 
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,39 +24,36 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "@buzz/api/terms";
-import { api, type RouterOutputs } from "~/trpc/react";
-
-type Group = RouterOutputs["mentorship"]["groups"][number];
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { toGroups, type Group } from "~/rpc/mentorship";
 
 const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value.trim() : "";
 
 function useRefresh() {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   return () =>
-    Promise.all([
-      utils.mentorship.groups.invalidate(),
-      utils.mentorship.list.invalidate(),
-    ]);
+    invalidate(MentorshipService.method.groups, MentorshipService.method.list);
 }
 
 function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
   const refresh = useRefresh();
-  const create = api.mentorship.createGroup.useMutation({
+  const create = useMutation(MentorshipService.method.createGroup, {
     onSuccess: async () => {
       toast.success("Group created.");
       await refresh();
       onDone();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const update = api.mentorship.updateGroup.useMutation({
+  const update = useMutation(MentorshipService.method.updateGroup, {
     onSuccess: async () => {
       toast.success("Changes saved.");
       await refresh();
       onDone();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
   const pending = create.isPending || update.isPending;
 
@@ -68,7 +67,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
         const values = {
           name: text(data.get("name")),
           description: text(data.get("description")) || undefined,
-          capacity: capacity ? Number(capacity) : null,
+          capacity: capacity ? Number(capacity) : undefined,
           isOpen: data.get("isOpen") === "on",
         };
         if (group) update.mutate({ ...values, id: group.id });
@@ -163,12 +162,12 @@ function GroupDialog({ group }: { group?: Group }) {
 
 function DeleteGroup({ group }: { group: Group }) {
   const refresh = useRefresh();
-  const remove = api.mentorship.deleteGroup.useMutation({
+  const remove = useMutation(MentorshipService.method.deleteGroup, {
     onSuccess: async () => {
       toast.success("Group deleted.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -198,18 +197,22 @@ export function KinGroupManager({
   readOnly: boolean;
 }) {
   const refresh = useRefresh();
-  const groups = api.mentorship.groups.useQuery({ semester });
-  const award = api.mentorship.awardGroupPoints.useMutation({
+  const groups = useQuery(
+    MentorshipService.method.groups,
+    { semester },
+    { select: toGroups },
+  );
+  const award = useMutation(MentorshipService.method.awardGroupPoints, {
     onSuccess: async ({ awarded }) => {
       toast.success(
         `+5 to ${awarded} ${awarded === 1 ? "member" : "members"}.`,
       );
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
-  const carry = api.mentorship.carryForwardGroups.useMutation({
+  const carry = useMutation(MentorshipService.method.carryForwardGroups, {
     onSuccess: async ({ created, skipped, from }) => {
       toast.success(
         created === 0
@@ -220,14 +223,14 @@ export function KinGroupManager({
       );
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (groups.isPending) {
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (groups.error) {
-    return <p className="text-destructive">{groups.error.message}</p>;
+    return <p className="text-destructive">{errorText(groups.error)}</p>;
   }
 
   const all = groups.data ?? [];
@@ -247,7 +250,7 @@ export function KinGroupManager({
               title={`Copy groups from ${semesterLabel(previousSemester(semester))}?`}
               body={`Adds last semester's groups here with the same names, descriptions and seats. Nobody is moved over, so members join again. A group whose name is already here is left alone. Nothing is deleted.`}
               action="Copy groups"
-              onConfirm={() => carry.mutate()}
+              onConfirm={() => carry.mutate({})}
             >
               <Action tone="quiet" disabled={carry.isPending}>
                 {carry.isPending ? "Copying..." : "Copy last semester's groups"}

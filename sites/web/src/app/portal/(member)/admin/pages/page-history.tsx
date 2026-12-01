@@ -1,5 +1,7 @@
 "use client";
 
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
 import { Action } from "~/app/portal/_components/controls";
@@ -7,7 +9,9 @@ import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { toVersions } from "~/rpc/page";
 
 const stateLabel = {
   live: "Live",
@@ -17,20 +21,24 @@ const stateLabel = {
 } as const;
 
 export function PageHistory({ pageId }: { pageId: string }) {
-  const utils = api.useUtils();
-  const versions = api.page.versions.useQuery({ id: pageId });
-  const restore = api.page.restore.useMutation({
+  const invalidate = useInvalidate();
+  const versions = useQuery(
+    PageService.method.versions,
+    { id: pageId },
+    { select: toVersions },
+  );
+  const restore = useMutation(PageService.method.restore, {
     onSuccess: async ({ number }) => {
       toast.success(
         `Restored as draft v${number}. Publish it to make it live.`,
       );
-      await Promise.all([
-        utils.page.versions.invalidate(),
-        utils.page.byId.invalidate(),
-        utils.page.list.invalidate(),
-      ]);
+      await invalidate(
+        PageService.method.versions,
+        PageService.method.byId,
+        PageService.method.list,
+      );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -42,7 +50,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
         <Skeleton className="h-24 w-full" />
       ) : versions.isError ? (
         <p className="text-destructive text-body-sm">
-          {versions.error.message}
+          {errorText(versions.error)}
         </p>
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>

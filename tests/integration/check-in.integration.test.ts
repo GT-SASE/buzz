@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { liveCode } from "../helpers/check-in-code";
+import { stubEnv } from "../helpers/env";
 
 /**
  * `@buzz/auth` is stubbed before anything imports the router.
@@ -32,6 +33,9 @@ mock.module("../../packages/auth/src/index.ts", () => ({
 const { db, eventCheckIns, events, users } =
   await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { and, eq, inArray, sql } = await import("drizzle-orm");
 
 /** Integration tests share a database; give them room to finish. */

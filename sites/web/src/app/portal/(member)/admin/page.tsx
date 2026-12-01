@@ -3,11 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
 import { Button } from "~/components/ui/button";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import { Attendance } from "./attendance";
 import { AdminEvents } from "./admin-events";
 import AdminLoading from "./loading";
@@ -25,14 +28,15 @@ export default function AdminEventsPage() {
 
 async function AdminEventsBody() {
   await Promise.all([
-    api.chapter.overview.prefetch(),
-    api.chapter.attendance.prefetch({ period: "semester" }),
-    api.chapter.turnout.prefetch({ period: "semester" }),
-    api.event.listAll.prefetch({ limit: 200, offset: 0 }),
+    prefetch(ChapterService.method.overview, {}),
+    prefetch(ChapterService.method.attendance, { period: "semester" }),
+    prefetch(ChapterService.method.turnout, { period: "semester" }),
+    // The same input as `AdminEvents`, so its query finds this one.
+    prefetch(EventService.method.listAll, { limit: 200, offset: 0 }),
   ]);
 
   return (
-    <HydrateClient>
+    <>
       <PortalHeader
         title="Events"
         body="Open check-in and put the QR on a screen. Officers scan it too."
@@ -44,15 +48,17 @@ async function AdminEventsBody() {
       />
 
       <div className="flex flex-col">
-        <Overview />
+        <HydrateClient>
+          <Overview />
 
-        <Attendance />
+          <Attendance />
 
-        {/* On a phone the events are the job; the figures can wait. */}
-        <Section size="sm" className="order-first md:order-none">
-          <AdminEvents />
-        </Section>
+          {/* On a phone the events are the job; the figures can wait. */}
+          <Section size="sm" className="order-first md:order-none">
+            <AdminEvents />
+          </Section>
+        </HydrateClient>
       </div>
-    </HydrateClient>
+    </>
   );
 }

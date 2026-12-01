@@ -1,8 +1,14 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState, type FormEvent } from "react";
 import { FileInput, FileInputTrigger } from "@ui-sdk/react/file-input";
 import { toast } from "sonner";
+
+import {
+  ResumeService,
+  type ResumeServiceMineResponse,
+} from "@buzz/contract/gen/buzz/v1/resume_pb";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatDate } from "~/app/portal/_lib/format";
@@ -10,15 +16,22 @@ import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { resumeView, type ResumeView } from "~/rpc/shapes-a";
 
 // Mirrors RESUME_MAX_BYTES in @buzz/db; the server still enforces it. Not imported so the client bundle skips the db package.
 const MAX_BYTES = 2 * 1024 * 1024;
 
-type Mine = RouterOutputs["resume"]["mine"];
+const selectResume = (message: ResumeServiceMineResponse) =>
+  resumeView(message.resume);
 
 export function ResumeUploadForm() {
-  const mine = api.resume.mine.useQuery();
+  const mine = useQuery(
+    ResumeService.method.mine,
+    {},
+    { select: selectResume },
+  );
 
   if (mine.isPending) {
     return (
@@ -39,7 +52,7 @@ export function ResumeUploadForm() {
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {mine.error.message}
+        {errorText(mine.error)}
       </p>
     );
   }
@@ -47,19 +60,19 @@ export function ResumeUploadForm() {
   return <ResumeFields row={mine.data} />;
 }
 
-function ResumeFields({ row }: { row: Mine }) {
-  const utils = api.useUtils();
+function ResumeFields({ row }: { row: ResumeView | null }) {
+  const invalidate = useInvalidate();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const remove = api.resume.remove.useMutation({
+  const remove = useMutation(ResumeService.method.remove, {
     onSuccess: async () => {
       toast.success("Resume removed.");
       setFile(null);
-      await utils.resume.mine.invalidate();
+      await invalidate(ResumeService.method.mine);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(errorText(err)),
   });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -86,7 +99,7 @@ function ResumeFields({ row }: { row: Mine }) {
       }
       toast.success("Resume saved.");
       setFile(null);
-      await utils.resume.mine.invalidate();
+      await invalidate(ResumeService.method.mine);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not upload that resume.";
@@ -174,7 +187,7 @@ function ResumeFields({ row }: { row: Mine }) {
           body="It comes out of the member resume book. Upload it again any time."
           action="Remove"
           danger
-          onConfirm={() => remove.mutate()}
+          onConfirm={() => remove.mutate({})}
         >
           <Button
             type="button"

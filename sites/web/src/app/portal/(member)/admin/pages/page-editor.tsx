@@ -1,5 +1,8 @@
 "use client";
 
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { skipToken } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -9,7 +12,9 @@ import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "@buzz/api/page-slug";
 import { PageHistory } from "./page-history";
 import { revalidatePages } from "./revalidate-pages";
@@ -28,16 +33,19 @@ type Draft = {
 const blank: Draft = { title: "", slug: "", description: "", body: "" };
 
 export function PageEditor({ pageId }: { pageId?: string }) {
-  const existing = api.page.byId.useQuery(
-    { id: pageId ?? "" },
-    { enabled: pageId !== undefined },
+  const existing = useQuery(
+    PageService.method.byId,
+    pageId === undefined ? skipToken : { id: pageId },
+    { select: toPage },
   );
 
   if (pageId === undefined) return <PageForm saved={null} />;
   if (existing.isPending) return <Skeleton className="h-96 w-full" />;
   if (existing.isError) {
     return (
-      <p className="text-destructive text-body-sm">{existing.error.message}</p>
+      <p className="text-destructive text-body-sm">
+        {errorText(existing.error)}
+      </p>
     );
   }
   return (
@@ -48,9 +56,9 @@ export function PageEditor({ pageId }: { pageId?: string }) {
   );
 }
 
-function PageForm({ saved }: { saved: RouterOutputs["page"]["byId"] | null }) {
+function PageForm({ saved }: { saved: Page | null }) {
   const router = useRouter();
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const [draft, setDraft] = useState<Draft>(
     saved
       ? {
@@ -76,29 +84,33 @@ function PageForm({ saved }: { saved: RouterOutputs["page"]["byId"] | null }) {
   const refresh = (slugs: string[] = []) =>
     Promise.all([
       ...(slugs.length > 0 ? [revalidatePages(slugs)] : []),
-      utils.page.list.invalidate(),
-      utils.page.byId.invalidate(),
-      utils.page.versions.invalidate(),
+      invalidate(
+        PageService.method.list,
+        PageService.method.byId,
+        PageService.method.versions,
+      ),
     ]);
 
-  const fail = (error: { message: string }) => toast.error(error.message);
+  const fail = (error: unknown) => toast.error(errorText(error));
 
-  const create = api.page.create.useMutation({ onError: fail });
-  const saveDraft = api.page.saveDraft.useMutation({ onError: fail });
-  const publish = api.page.publish.useMutation({ onError: fail });
-  const unpublish = api.page.unpublish.useMutation({
+  const create = useMutation(PageService.method.create, { onError: fail });
+  const saveDraft = useMutation(PageService.method.saveDraft, {
+    onError: fail,
+  });
+  const publish = useMutation(PageService.method.publish, { onError: fail });
+  const unpublish = useMutation(PageService.method.unpublish, {
     onSuccess: async ({ revalidate }) => {
       toast.success("Page taken down. It is a draft again.");
       await refresh(revalidate);
     },
     onError: fail,
   });
-  const remove = api.page.delete.useMutation({
+  const remove = useMutation(PageService.method.delete, {
     onSuccess: async ({ revalidate }) => {
       toast.success("Page deleted.");
       await Promise.all([
         revalidatePages(revalidate),
-        utils.page.list.invalidate(),
+        invalidate(PageService.method.list),
       ]);
       router.replace("/portal/admin/pages");
     },

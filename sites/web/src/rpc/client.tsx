@@ -8,7 +8,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { createQueryClient } from "~/trpc/query-client";
+import { createQueryClient } from "./query-client";
 import { PROXY_PATH, TRANSPORT_KEY } from "./shared";
 
 let clientQueryClientSingleton: QueryClient | undefined = undefined;

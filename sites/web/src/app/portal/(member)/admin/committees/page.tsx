@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { load, prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
 import { CommitteeAdmin } from "./committee-admin";
 import { defaultCycle } from "./default-cycle";
@@ -21,10 +22,8 @@ export default function AdminCommitteesPage() {
 }
 
 async function AdminCommitteesBody() {
-  const cycles = await hydrated(["committee", "cycles"], undefined, () =>
-    api.committee.cycles(),
-  );
-  await api.committee.list.prefetch({ cycle: defaultCycle(cycles) });
+  const cycles = await load(CommitteeService.method.cycles, {});
+  void prefetch(CommitteeService.method.list, { cycle: defaultCycle(cycles) });
 
   return (
     <HydrateClient>

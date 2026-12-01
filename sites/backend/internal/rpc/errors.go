@@ -15,8 +15,8 @@ import (
 )
 
 // expected are the codes a caller can cause: a refusal, not a fault. They log
-// as warn and everything else as error, the split of EXPECTED_CODES in
-// sites/web/src/app/api/trpc/[trpc]/route.ts.
+// as warn and everything else as error, the split the web's tRPC route made
+// with its EXPECTED_CODES before the web moved onto Connect.
 var expected = map[connect.Code]bool{
 	connect.CodeInvalidArgument:    true, // BAD_REQUEST
 	connect.CodeAlreadyExists:      true, // CONFLICT

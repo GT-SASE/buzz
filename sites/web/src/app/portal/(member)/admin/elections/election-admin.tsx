@@ -1,5 +1,7 @@
 "use client";
 
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -28,7 +30,16 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
-import { api, type RouterOutputs } from "~/trpc/react";
+import {
+  adminElections,
+  electionYears,
+  phaseEnum,
+  statusEnum,
+  type AdminElection,
+} from "~/rpc/elections";
+import { toNotice } from "~/rpc/common";
+import { errorText } from "~/rpc/errors";
+import { timestampOrUnset } from "~/rpc/events";
 import {
   ExportTally,
   PositionsDialog,
@@ -42,7 +53,7 @@ import {
 import { BoardPhotos } from "./board-photos";
 import { revalidateBoard } from "./revalidate-board";
 
-type Election = RouterOutputs["election"]["list"][number];
+type Election = AdminElection;
 
 type Phase = Election["phase"];
 
@@ -84,17 +95,17 @@ const electionNotice = (done: string) => ({
 function CreateElection() {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
-  const create = api.election.create.useMutation({
+  const create = useMutation(ElectionService.method.create, {
     onSuccess: async ({ notice }) => {
       const { kind, message } = noticeToast(
-        notice,
+        toNotice(notice),
         electionNotice("Election created. Nominations are open."),
       );
       toast[kind](message);
       setOpen(false);
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -120,7 +131,14 @@ function CreateElection() {
               .split("\n")
               .map((line) => line.trim())
               .filter(Boolean);
-            create.mutate({ title, positions, ...readSchedule(data) });
+            const schedule = readSchedule(data);
+            create.mutate({
+              title,
+              positions,
+              opensAt: timestampOrUnset(schedule.opensAt),
+              closesAt: timestampOrUnset(schedule.closesAt),
+              minCheckIns: schedule.minCheckIns,
+            });
           }}
         >
           <div className="grid gap-2">
@@ -202,13 +220,13 @@ function ElectionPanel({
   readOnly: boolean;
 }) {
   const refresh = useRefresh();
-  const onError = (error: { message: string }) => toast.error(error.message);
-  const setPhase = api.election.setPhase.useMutation({
+  const onError = (error: unknown) => toast.error(errorText(error));
+  const setPhase = useMutation(ElectionService.method.setPhase, {
     onSuccess: async ({ notice, phase }) => {
       // Published results decide who the public board lists.
-      if (phase === "published") await revalidateBoard();
+      if (phase === phaseEnum("published")) await revalidateBoard();
       const { kind, message } = noticeToast(
-        notice,
+        toNotice(notice),
         electionNotice("Election updated."),
       );
       toast[kind](message);
@@ -216,11 +234,11 @@ function ElectionPanel({
     },
     onError,
   });
-  const review = api.election.setCandidateStatus.useMutation({
+  const review = useMutation(ElectionService.method.setCandidateStatus, {
     onSuccess: refresh,
     onError,
   });
-  const remove = api.election.delete.useMutation({
+  const remove = useMutation(ElectionService.method.delete, {
     onSuccess: async () => {
       toast.success("Election deleted.");
       await refresh();
@@ -309,7 +327,7 @@ function ElectionPanel({
                               onClick={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
-                                  status: "approved",
+                                  status: statusEnum("approved"),
                                 })
                               }
                             >
@@ -323,7 +341,7 @@ function ElectionPanel({
                               onClick={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
-                                  status: "rejected",
+                                  status: statusEnum("rejected"),
                                 })
                               }
                             >
@@ -363,7 +381,10 @@ function ElectionPanel({
               action={next.label}
               disabled={busy}
               onConfirm={() =>
-                setPhase.mutate({ electionId: election.id, phase: next.to })
+                setPhase.mutate({
+                  electionId: election.id,
+                  phase: phaseEnum(next.to),
+                })
               }
             />
           )}
@@ -377,7 +398,7 @@ function ElectionPanel({
               onConfirm={() =>
                 setPhase.mutate({
                   electionId: election.id,
-                  phase: "nominating",
+                  phase: phaseEnum("nominating"),
                 })
               }
             />
@@ -402,8 +423,16 @@ function ElectionPanel({
 export function ElectionAdmin({ currentYear }: { currentYear: string }) {
   const [picked, setYear] = useState<string | null>(null);
   const year = picked ?? currentYear;
-  const years = api.election.years.useQuery();
-  const list = api.election.list.useQuery({ year });
+  const years = useQuery(
+    ElectionService.method.years,
+    {},
+    { select: electionYears },
+  );
+  const list = useQuery(
+    ElectionService.method.list,
+    { year },
+    { select: adminElections },
+  );
   const readOnly = year !== currentYear;
 
   return (
@@ -433,7 +462,7 @@ export function ElectionAdmin({ currentYear }: { currentYear: string }) {
       {list.isPending ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : list.error ? (
-        <p className="text-destructive">{list.error.message}</p>
+        <p className="text-destructive">{errorText(list.error)}</p>
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
           {readOnly

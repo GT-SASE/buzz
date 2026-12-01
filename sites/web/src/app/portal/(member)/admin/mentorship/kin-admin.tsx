@@ -1,5 +1,7 @@
 "use client";
 
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 
 import { Label } from "~/components/ui/label";
@@ -11,14 +13,18 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { semesterLabel } from "@buzz/api/terms";
-import { api } from "~/trpc/react";
+import { toSemesters } from "~/rpc/mentorship";
 import { KinGroupManager } from "./kin-group-manager";
 import { MentorshipRoster } from "./mentorship-roster";
 
 export function KinAdmin({ currentSemester }: { currentSemester: string }) {
   const [picked, setTerm] = useState<string | null>(null);
   const term = picked ?? currentSemester;
-  const semesters = api.mentorship.semesters.useQuery();
+  const semesters = useQuery(
+    MentorshipService.method.semesters,
+    {},
+    { select: toSemesters },
+  );
   const readOnly = term !== currentSemester;
 
   return (

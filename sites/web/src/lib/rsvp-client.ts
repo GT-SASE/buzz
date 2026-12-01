@@ -1,18 +1,21 @@
 /**
  * Plain `fetch` calls to the endpoints the public event pages need after they
  * paint: is this visitor signed in, which of these events have they RSVPed to,
- * and RSVP or cancel. They go to the same tRPC procedures the portal uses, so
- * the rate limit and the "already started" rule are the server's, not copied
- * here.
+ * and RSVP or cancel. They go to the same Connect methods the portal uses, through
+ * the browser's proxy at `/api/rpc`, so the rate limit and the "already started"
+ * rule are the server's, not copied here.
  *
- * Not the tRPC React client: that and react-query, superjson and zod would put
- * most of the portal's data layer into every public page. The wire format is
- * tRPC's with the superjson transformer, `{ json: value }` both ways, and every
- * value here is a plain string, boolean or array of strings, so there is no
- * `meta` to carry. tests/web/public-bundle.test.ts keeps this file's imports empty.
+ * Not the Connect React client: that and react-query would put most of the
+ * portal's data layer into every public page. The wire format is Connect's unary
+ * JSON: a POST of the request message, and the response message back, whose
+ * fields are camelCase and are left out when they hold the zero value (an empty
+ * list, `false`, no place in line). An error is `{ code, message }` with a
+ * non-2xx status. Every value here is a plain string, boolean, number or array of
+ * those, so no library is needed to read it. tests/web/public-bundle.test.ts
+ * keeps this file's imports empty.
  */
 
-const TRPC = "/api/trpc";
+const SERVICE = "/api/rpc/buzz.v1.EventService";
 
 const OFFLINE = "Could not reach the server. Try again.";
 const SESSION_ENDED = "Your sign-in expired. Sign in again to RSVP.";
@@ -20,41 +23,34 @@ const SESSION_ENDED = "Your sign-in expired. Sign in again to RSVP.";
 /** A message fit to show the visitor, from the server or from this file. */
 export class RsvpRequestError extends Error {}
 
-type Envelope = {
-  result?: { data?: { json?: unknown } };
-  error?: { json?: { message?: string; data?: { code?: string } } };
-};
+type Failure = { code?: string; message?: string };
 
-async function trpc<T>(path: string, init: RequestInit): Promise<T> {
+async function call<T>(method: string, request: object): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${TRPC}/${path}`, init);
+    response = await fetch(`${SERVICE}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+    });
   } catch {
     throw new RsvpRequestError(OFFLINE);
   }
-  let body: Envelope;
+  let body: unknown;
   try {
-    body = (await response.json()) as Envelope;
+    body = await response.json();
   } catch {
     throw new RsvpRequestError(OFFLINE);
   }
-  if (!response.ok || !body.result) {
-    const error = body.error?.json;
+  if (!response.ok) {
+    const failure = (body ?? {}) as Failure;
     // The bare code is not a sentence; say what happened.
-    if (error?.data?.code === "UNAUTHORIZED") {
+    if (failure.code === "unauthenticated") {
       throw new RsvpRequestError(SESSION_ENDED);
     }
-    throw new RsvpRequestError(error?.message ?? OFFLINE);
+    throw new RsvpRequestError(failure.message ?? OFFLINE);
   }
-  return body.result.data?.json as T;
-}
-
-function mutate<T>(procedure: string, eventId: string) {
-  return trpc<T>(procedure, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ json: { eventId } }),
-  });
+  return (body ?? {}) as T;
 }
 
 /**
@@ -83,19 +79,31 @@ export type RsvpState = {
   full: string[];
 };
 
-export function fetchRsvpState(eventIds: string[]) {
-  const input = encodeURIComponent(JSON.stringify({ json: { eventIds } }));
-  return trpc<RsvpState>(`event.rsvpState?input=${input}`, {});
+export async function fetchRsvpState(eventIds: string[]): Promise<RsvpState> {
+  const answer = await call<Partial<RsvpState>>("RsvpState", { eventIds });
+  return {
+    going: answer.going ?? [],
+    waitlisted: answer.waitlisted ?? [],
+    full: answer.full ?? [],
+  };
 }
 
-export function sendRsvp(eventId: string) {
-  return mutate<{
-    invited: boolean;
-    waitlisted: boolean;
-    waitlistPosition: number | null;
-  }>("event.rsvp", eventId);
+export async function sendRsvp(eventId: string) {
+  const answer = await call<{
+    invited?: boolean;
+    waitlisted?: boolean;
+    waitlistPosition?: number;
+  }>("Rsvp", { eventId });
+  return {
+    invited: answer.invited ?? false,
+    waitlisted: answer.waitlisted ?? false,
+    waitlistPosition: answer.waitlistPosition ?? null,
+  };
 }
 
-export function sendCancel(eventId: string) {
-  return mutate<{ uninvited: boolean }>("event.cancelRsvp", eventId);
+export async function sendCancel(eventId: string) {
+  const answer = await call<{ uninvited?: boolean }>("CancelRsvp", {
+    eventId,
+  });
+  return { uninvited: answer.uninvited ?? false };
 }

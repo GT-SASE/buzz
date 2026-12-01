@@ -1,0 +1,253 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  vi,
+} from "bun:test";
+
+import {
+  EventService,
+  type EventServiceCancelRsvpResponseSchema,
+  type EventServiceRsvpResponseSchema,
+  type EventUpcomingSchema,
+} from "../../packages/contract/src/gen/buzz/v1/event_pb";
+import { rpcWrapper } from "../helpers/rpc";
+
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
+mock.module("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    error: (...args: unknown[]) => toastError(...args),
+  },
+}));
+mock.module("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: {
+    href: string;
+    children: ReactNode;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+const { UpcomingEvents } =
+  await import("~/app/portal/(member)/events/upcoming-events");
+
+const soon = timestampFromDate(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
+
+type Row = MessageInitShape<typeof EventUpcomingSchema>;
+
+let events: Row[];
+const rsvp = vi.fn(
+  (request: {
+    eventId: string;
+  }): MessageInitShape<typeof EventServiceRsvpResponseSchema> => ({
+    eventId: request.eventId,
+    rsvped: true,
+    invited: true,
+  }),
+);
+const cancelRsvp = vi.fn(
+  (request: {
+    eventId: string;
+  }): MessageInitShape<typeof EventServiceCancelRsvpResponseSchema> => ({
+    eventId: request.eventId,
+    uninvited: true,
+  }),
+);
+const listed = vi.fn();
+let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
+
+beforeEach(() => {
+  toastSuccess.mockReset();
+  toastError.mockReset();
+  rsvp.mockClear();
+  cancelRsvp.mockClear();
+  listed.mockClear();
+  events = [
+    {
+      id: "e1",
+      title: "GBM 4",
+      location: "Klaus 1443",
+      startsAt: soon,
+      pointsValue: 10,
+      rsvpOpen: true,
+    },
+  ];
+  ({ wrapper } = rpcWrapper(({ service }) => {
+    service(EventService, {
+      upcoming: () => {
+        listed();
+        return { events };
+      },
+      rsvp: (request) => rsvp(request),
+      cancelRsvp: (request) => cancelRsvp(request),
+      home: () => ({}),
+    });
+  }));
+});
+afterEach(cleanup);
+
+const mount = () => render(<UpcomingEvents />, { wrapper });
+
+describe("the member's upcoming events", () => {
+  it("lists what Go says is open, with the place and the RSVP button", async () => {
+    mount();
+    expect(await screen.findByText("GBM 4")).toBeTruthy();
+    expect(screen.getByText("Klaus 1443")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RSVP" })).toBeTruthy();
+  });
+
+  it("says there is nothing yet for an empty list", async () => {
+    events = [];
+    mount();
+    expect(
+      await screen.findByText("Nothing on the calendar yet."),
+    ).toBeTruthy();
+  });
+
+  it("shows the badge for a seat, a place in line and a full event, from fields Go leaves unset", async () => {
+    events = [
+      {
+        id: "going",
+        title: "Seat held",
+        startsAt: soon,
+        rsvpedAt: soon,
+        rsvpOpen: true,
+        seatsLeft: 1,
+        maxCheckIns: 5,
+      },
+      {
+        id: "line",
+        title: "Waiting",
+        startsAt: soon,
+        waitlistPosition: 2,
+        full: true,
+        rsvpOpen: true,
+        seatsLeft: 0,
+        maxCheckIns: 5,
+      },
+      {
+        id: "full",
+        title: "Sold out",
+        startsAt: soon,
+        full: true,
+        rsvpOpen: true,
+      },
+    ];
+    mount();
+    expect(await screen.findByText("Seat held")).toBeTruthy();
+    expect(screen.getByText("Going")).toBeTruthy();
+    expect(screen.getByText("Waitlist #2")).toBeTruthy();
+    expect(screen.getByText("Full")).toBeTruthy();
+    expect(
+      screen.getByText("This event is full. You are on the waitlist."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Leave waitlist" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel RSVP" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join waitlist" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "RSVP" })).toBeNull();
+  });
+
+  it("RSVPs, says a calendar invite went, and asks for the list again", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole("button", { name: "RSVP" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "You're in. Calendar invite sent.",
+      ),
+    );
+    expect(rsvp).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: "e1" }),
+    );
+    await waitFor(() => expect(listed).toHaveBeenCalledTimes(2));
+  });
+
+  it("tells a member who landed on the waitlist their number", async () => {
+    const user = userEvent.setup();
+    events = [
+      {
+        id: "e1",
+        title: "GBM 4",
+        startsAt: soon,
+        full: true,
+        rsvpOpen: true,
+        seatsLeft: 0,
+        maxCheckIns: 5,
+      },
+    ];
+    rsvp.mockReturnValueOnce({
+      eventId: "e1",
+      waitlisted: true,
+      waitlistPosition: 3,
+    });
+    mount();
+    await user.click(
+      await screen.findByRole("button", { name: "Join waitlist" }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "You're on the waitlist, number 3. We'll email you if a seat opens.",
+      ),
+    );
+  });
+
+  it("cancels, and says the entry came off the calendar", async () => {
+    const user = userEvent.setup();
+    events = [
+      {
+        id: "e1",
+        title: "GBM 4",
+        startsAt: soon,
+        rsvpedAt: soon,
+        rsvpOpen: true,
+      },
+    ];
+    mount();
+    await user.click(
+      await screen.findByRole("button", { name: "Cancel RSVP" }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "RSVP cancelled and taken off your calendar.",
+      ),
+    );
+  });
+
+  it("shows the server's sentence when it refuses, without Connect's code prefix", async () => {
+    const user = userEvent.setup();
+    rsvp.mockImplementationOnce(() => {
+      throw new ConnectError(
+        "This event has already started.",
+        Code.FailedPrecondition,
+      );
+    });
+    mount();
+    await user.click(await screen.findByRole("button", { name: "RSVP" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "This event has already started.",
+      ),
+    );
+  });
+});

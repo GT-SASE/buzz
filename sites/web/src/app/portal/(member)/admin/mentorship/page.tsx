@@ -4,9 +4,10 @@ import { Suspense } from "react";
 
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import { semester } from "@buzz/api";
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import AdminLoading from "../loading";
 import { KinAdmin } from "./kin-admin";
 
@@ -20,13 +21,11 @@ export default function AdminMentorshipPage() {
   );
 }
 
-async function AdminMentorshipBody() {
+function AdminMentorshipBody() {
   const currentSemester = semester(new Date());
-  await Promise.all([
-    api.mentorship.list.prefetch({ semester: currentSemester }),
-    api.mentorship.groups.prefetch({ semester: currentSemester }),
-    api.mentorship.semesters.prefetch(),
-  ]);
+  void prefetch(MentorshipService.method.list, { semester: currentSemester });
+  void prefetch(MentorshipService.method.groups, { semester: currentSemester });
+  void prefetch(MentorshipService.method.semesters, {});
 
   return (
     <HydrateClient>

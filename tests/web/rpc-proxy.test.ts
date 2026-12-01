@@ -133,6 +133,7 @@ describe("which calls go to Go", () => {
           target: TARGET,
           onDrain: noop,
           fetch: send,
+          live: new Set(),
           lists: everything,
         });
         expect(response.status).toBe(404);
@@ -149,8 +150,29 @@ describe("which calls go to Go", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("ships with no service open: no page calls Go through it yet", () => {
-    expect([...LIVE]).toEqual([]);
+  it("ships with every service open: every page calls Go through it", () => {
+    expect([...LIVE].sort()).toEqual([...ALLOWED.keys()].sort());
+  });
+
+  it("ships with lists that open every method of every service to the browser", async () => {
+    const { GO, SHADOW } =
+      await import("../../packages/api/src/backend/routing");
+    const { sent, send } = backend();
+    let calls = 0;
+    for (const [service, methods] of ALLOWED) {
+      for (const method of methods.keys()) {
+        calls += 1;
+        const response = await forward(browser(), [service, method], {
+          target: TARGET,
+          onDrain: noop,
+          fetch: send,
+          live: LIVE,
+          lists: { go: GO, shadow: SHADOW, forceTs: [] },
+        });
+        expect(response.status, `${service}/${method}`).toBe(200);
+      }
+    }
+    expect(sent).toHaveLength(calls);
   });
 
   it("lists the unary methods of the services, with the tRPC path of each, less the ones only the upload routes call", () => {

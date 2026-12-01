@@ -1,5 +1,7 @@
 "use client";
 
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
+import { useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
 
 import { Action } from "~/app/portal/_components/controls";
@@ -7,15 +9,16 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { toPageList } from "~/rpc/page";
 
 export function PageList() {
-  const pages = api.page.list.useQuery();
+  const pages = useQuery(PageService.method.list, {}, { select: toPageList });
 
   if (pages.isPending) return <Skeleton className="h-40 w-full" />;
   if (pages.isError) {
     return (
-      <p className="text-destructive text-body-sm">{pages.error.message}</p>
+      <p className="text-destructive text-body-sm">{errorText(pages.error)}</p>
     );
   }
 

@@ -1,11 +1,12 @@
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { eventPath, firstParam } from "~/app/portal/_lib/paths";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { UpcomingEvents } from "./upcoming-events";
 
@@ -31,7 +32,7 @@ async function EventsBody({
   const { event } = await searchParams;
   const focusId = firstParam(event);
   await requireSession(focusId ? eventPath(focusId) : "/portal/events");
-  await api.event.upcoming.prefetch();
+  await prefetch(EventService.method.upcoming, {});
 
   return (
     <HydrateClient>

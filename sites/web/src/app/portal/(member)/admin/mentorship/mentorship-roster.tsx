@@ -1,5 +1,7 @@
 "use client";
 
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
 import { Badge } from "~/components/ui/badge";
@@ -23,10 +25,17 @@ import {
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
 import { semesterLabel } from "@buzz/api/terms";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import {
+  mentorshipStatus,
+  toGroups,
+  toRoster,
+  type Group,
+  type RosterRow,
+} from "~/rpc/mentorship";
 
-type Row = RouterOutputs["mentorship"]["list"][number];
-type Group = RouterOutputs["mentorship"]["groups"][number];
+type Row = RosterRow;
 
 const NO_GROUP = "none";
 
@@ -115,35 +124,43 @@ export function MentorshipRoster({
   semester: string;
   readOnly: boolean;
 }) {
-  const utils = api.useUtils();
-  const listing = api.mentorship.list.useQuery({ semester });
-  const groups = api.mentorship.groups.useQuery({ semester });
-  const assign = api.mentorship.assignGroup.useMutation({
+  const invalidate = useInvalidate();
+  const listing = useQuery(
+    MentorshipService.method.list,
+    { semester },
+    { select: toRoster },
+  );
+  const groups = useQuery(
+    MentorshipService.method.groups,
+    { semester },
+    { select: toGroups },
+  );
+  const assign = useMutation(MentorshipService.method.assignGroup, {
     onSuccess: async () => {
       toast.success("Group updated.");
-      await Promise.all([
-        utils.mentorship.list.invalidate(),
-        utils.mentorship.groups.invalidate(),
-      ]);
+      await invalidate(
+        MentorshipService.method.list,
+        MentorshipService.method.groups,
+      );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const setStatus = api.mentorship.setStatus.useMutation({
+  const setStatus = useMutation(MentorshipService.method.setStatus, {
     onSuccess: async () => {
       toast.success("Updated.");
-      await Promise.all([
-        utils.mentorship.list.invalidate(),
-        utils.mentorship.groups.invalidate(),
-      ]);
+      await invalidate(
+        MentorshipService.method.list,
+        MentorshipService.method.groups,
+      );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const award = api.mentorship.awardPoints.useMutation({
-    onSuccess: async (row) => {
-      toast.success(`Now ${row?.points ?? 0} KIN points.`);
-      await utils.mentorship.list.invalidate();
+  const award = useMutation(MentorshipService.method.awardPoints, {
+    onSuccess: async ({ signup }) => {
+      toast.success(`Now ${signup?.points ?? 0} KIN points.`);
+      await invalidate(MentorshipService.method.list);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (listing.isPending) {
@@ -156,7 +173,7 @@ export function MentorshipRoster({
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{listing.error.message}</p>;
+    return <p className="text-destructive">{errorText(listing.error)}</p>;
   }
 
   const rows = listing.data ?? [];
@@ -188,7 +205,9 @@ export function MentorshipRoster({
         row={row}
         groups={groupList}
         busy={busy(row)}
-        onAssign={(groupId) => assign.mutate({ userId: row.userId, groupId })}
+        onAssign={(groupId) =>
+          assign.mutate({ userId: row.userId, groupId: groupId ?? undefined })
+        }
       />
     );
   const actions = (row: Row) =>
@@ -197,11 +216,17 @@ export function MentorshipRoster({
         row={row}
         busy={busy(row)}
         onEnroll={() =>
-          setStatus.mutate({ userId: row.userId, status: "enrolled" })
+          setStatus.mutate({
+            userId: row.userId,
+            status: mentorshipStatus.value("enrolled"),
+          })
         }
         onAward={() => award.mutate({ userId: row.userId, points: 5 })}
         onRemove={() =>
-          setStatus.mutate({ userId: row.userId, status: "withdrawn" })
+          setStatus.mutate({
+            userId: row.userId,
+            status: mentorshipStatus.value("withdrawn"),
+          })
         }
       />
     );

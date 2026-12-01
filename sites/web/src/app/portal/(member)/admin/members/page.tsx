@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
 import { tierFloors } from "~/data/portal";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
+import { rosterSort } from "~/rpc/shapes-a";
 import AdminLoading from "../loading";
 import { MembersTable } from "./members-table";
 import { RosterMetrics } from "./roster-metrics";
@@ -27,8 +30,12 @@ async function AdminMembersBody() {
   // still render and fetch over HTTP — better than the whole roster dying
   // behind the generic portal error card.
   await Promise.all([
-    api.member.list.prefetch({ limit: 25, offset: 0, sort: "points" }),
-    api.member.metrics.prefetch({ tiers: tierFloors }),
+    prefetch(MemberService.method.list, {
+      limit: 25,
+      offset: 0,
+      sort: rosterSort.points,
+    }),
+    prefetch(MemberService.method.metrics, { tiers: tierFloors }),
   ]);
 
   return (

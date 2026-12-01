@@ -90,9 +90,10 @@ export const ALLOWED = allowlist([
 
 /**
  * The services whose pages call Go through the proxy, by type name
- * (`buzz.v1.EventService`). A flip in `GO` sends a router's tRPC calls to Go
- * through the facade, but the proxy stays shut for it until the PR that moves
- * its pages onto Connect (P21 to P23) adds it here: the browser reaches Go only
- * the way the facade does until a page needs more. A test pins it empty.
+ * (`buzz.v1.EventService`): every one in `ALLOWED`, because every page now
+ * reads Go over Connect. The proxy is still gated twice more, by `GO` in
+ * `routing.ts` (a router's tRPC path) and by `BUZZ_FORCE_TS`, so closing a
+ * service takes a change there, not here. `AuthService` is not in `ALLOWED`, so
+ * the browser never reaches it.
  */
-export const LIVE: ReadonlySet<string> = new Set<string>();
+export const LIVE: ReadonlySet<string> = new Set(ALLOWED.keys());

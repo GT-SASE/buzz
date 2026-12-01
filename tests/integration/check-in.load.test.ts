@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { liveCode } from "../helpers/check-in-code";
+import { stubEnv } from "../helpers/env";
 
 /**
  * `packages/api/src/trpc.ts` imports the auth package at module load, and
@@ -19,6 +20,9 @@ mock.module("../../packages/auth/src/index.ts", () => ({
 
 const { and, eq, inArray } = await import("drizzle-orm");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { db, eventCheckIns, events, users } =
   await import("../../packages/db/src/index");
 

@@ -1,0 +1,45 @@
+import {
+  createRouterTransport,
+  type ConnectRouter,
+  type Transport,
+} from "@connectrpc/connect";
+import { TransportProvider } from "@connectrpc/connect-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+
+/**
+ * A Connect transport that answers in process, and the providers a component
+ * reads it through: what `RpcProvider` mounts in the app, with the services the
+ * test writes in place of Go. Every call is a real round trip through the
+ * codec, so a handler that answers the wrong shape fails here. Retries are off,
+ * so a failed call is the test's answer on the first try. Pass `wrapper` to
+ * `render`.
+ */
+export function rpcWrapper(routes: (router: ConnectRouter) => void) {
+  const transport: Transport = createRouterTransport(routes);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <TransportProvider transport={transport}>{children}</TransportProvider>
+      </QueryClientProvider>
+    );
+  }
+  return { wrapper: Wrapper, queryClient, transport };
+}
+
+/**
+ * Renders a client component the way the browser mounts it: the hooks, the
+ * generated descriptors and the messages are the real ones, and `routes` plays
+ * Go. `rerender` keeps the same providers.
+ */
+export function renderWithRpc(
+  ui: ReactNode,
+  routes: (router: ConnectRouter) => void,
+) {
+  const { wrapper, queryClient, transport } = rpcWrapper(routes);
+  return { ...render(ui, { wrapper }), queryClient, transport };
+}

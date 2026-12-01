@@ -1,5 +1,7 @@
 "use client";
 
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -9,9 +11,11 @@ import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 
-type Upcoming = RouterOutputs["event"]["upcoming"][number];
+type Upcoming = UpcomingEvent;
 
 function EventRow({
   event,
@@ -26,13 +30,10 @@ function EventRow({
     if (focused) rowRef.current?.scrollIntoView({ block: "center" });
   }, [focused]);
 
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   const refresh = () =>
-    Promise.all([
-      utils.event.upcoming.invalidate(),
-      utils.event.home.invalidate(),
-    ]);
-  const rsvp = api.event.rsvp.useMutation({
+    invalidate(EventService.method.upcoming, EventService.method.home);
+  const rsvp = useMutation(EventService.method.rsvp, {
     onSuccess: async (result) => {
       if (result.waitlisted) {
         toast.success(
@@ -45,9 +46,9 @@ function EventRow({
       }
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const cancel = api.event.cancelRsvp.useMutation({
+  const cancel = useMutation(EventService.method.cancelRsvp, {
     onSuccess: async (result) => {
       toast.success(
         result.uninvited
@@ -56,7 +57,7 @@ function EventRow({
       );
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
   const busy = rsvp.isPending || cancel.isPending;
 
@@ -159,7 +160,11 @@ function EventRow({
 }
 
 export function UpcomingEvents({ focusId }: { focusId?: string }) {
-  const upcoming = api.event.upcoming.useQuery();
+  const upcoming = useQuery(
+    EventService.method.upcoming,
+    {},
+    { select: upcomingEvents },
+  );
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14">
@@ -177,7 +182,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
           <Skeleton className="h-36 w-full rounded-xl" />
         </div>
       ) : upcoming.error ? (
-        <p className="text-destructive mt-8">{upcoming.error.message}</p>
+        <p className="text-destructive mt-8">{errorText(upcoming.error)}</p>
       ) : upcoming.data.length === 0 ? (
         <p className="text-ink-muted text-body mt-10">
           Nothing on the calendar yet.

@@ -14,15 +14,13 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 )
 
-// electionsPath is the cron route of the election flips, the path of
-// sites/web/src/app/api/cron/elections/route.ts. Vercel Cron calls it at 09:00
-// UTC, from the schedule in the root vercel.toml. Its rewrites send the path to
-// the Next route, which answers it; a rewrite to this one comes with the switch of
-// the cron, and until then this one is reached by nobody.
+// electionsPath is the cron route of the election flips, the path the Next route
+// of the same name had. Vercel Cron calls it at 09:00 UTC, from the schedule in
+// the root vercel.toml, whose rewrite for this exact path sends it here.
 const electionsPath = "/api/cron/elections"
 
 // electionsRun is what the cron answers: how many elections moved and how many
-// were left where they were, as the TypeScript route counts them.
+// were left where they were, as the Next route counted them.
 type electionsRun struct {
 	Flipped int `json:"flipped"`
 	Skipped int `json:"skipped"`

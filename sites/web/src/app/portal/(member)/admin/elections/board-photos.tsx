@@ -1,10 +1,13 @@
 "use client";
 
+import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
-import { api } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 import { revalidateBoard } from "./revalidate-board";
 
 /**
@@ -13,18 +16,18 @@ import { revalidateBoard } from "./revalidate-board";
  * remove one, and the removal is logged.
  */
 export function BoardPhotos() {
-  const utils = api.useUtils();
-  const seats = api.headshot.seats.useQuery();
-  const remove = api.headshot.remove.useMutation({
+  const invalidate = useInvalidate();
+  const seats = useQuery(HeadshotService.method.seats, {});
+  const remove = useMutation(HeadshotService.method.remove, {
     onSuccess: async () => {
       await revalidateBoard();
       toast.success("Photo removed. The board shows their initials.");
-      await utils.headshot.seats.invalidate();
+      await invalidate(HeadshotService.method.seats);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
-  if (!seats.data || seats.data.length === 0) return null;
+  if (!seats.data || seats.data.seats.length === 0) return null;
 
   return (
     <section className="border-hairline bg-paper/80 mt-8 rounded-xl border p-5 shadow-xs sm:p-6">
@@ -35,7 +38,7 @@ export function BoardPhotos() {
         Winners add their own photo in portal settings. You can take one down.
       </p>
       <ul className="border-hairline divide-hairline mt-4 divide-y rounded-lg border">
-        {seats.data.map((seat) => (
+        {seats.data.seats.map((seat) => (
           <li
             key={`${seat.userId}-${seat.role}`}
             className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"

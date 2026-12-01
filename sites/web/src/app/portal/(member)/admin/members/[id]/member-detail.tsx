@@ -1,8 +1,12 @@
 "use client";
 
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type { UserRole } from "@buzz/db";
 import Link from "next/link";
 import { useState } from "react";
+
+import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
@@ -41,9 +45,14 @@ import {
 } from "~/components/ui/table";
 import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
-
-type HistoryRow = RouterOutputs["member"]["byId"]["history"][number];
+import { errorText, isNotFound } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
+import {
+  graduationYears,
+  memberDetail,
+  roleValue,
+  type HistoryRow,
+} from "~/rpc/shapes-a";
 
 const columnHeading =
   "text-eyebrow tracking-caps text-ink-muted h-auto py-3 font-semibold uppercase";
@@ -298,8 +307,12 @@ function GraduationYearEditor({
   memberId: string;
   displayName: string;
 }) {
-  const utils = api.useUtils();
-  const years = api.member.graduationYears.useQuery({ userIds: [memberId] });
+  const invalidate = useInvalidate();
+  const years = useQuery(
+    MemberService.method.graduationYears,
+    { userIds: [memberId] },
+    { select: graduationYears },
+  );
   const saved = years.data?.[memberId] ?? null;
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (saved === null ? "" : String(saved));
@@ -307,13 +320,13 @@ function GraduationYearEditor({
   const invalid =
     year !== null && !(Number.isInteger(year) && year >= 2000 && year <= 2100);
 
-  const save = api.member.setGraduationYear.useMutation({
+  const save = useMutation(MemberService.method.setGraduationYear, {
     onSuccess: async () => {
       setText(null);
-      await Promise.all([
-        utils.member.graduationYears.invalidate(),
-        utils.audit.log.invalidate(),
-      ]);
+      await invalidate(
+        MemberService.method.graduationYears,
+        AuditService.method.log,
+      );
     },
   });
 
@@ -324,7 +337,12 @@ function GraduationYearEditor({
         className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!invalid) save.mutate({ userId: memberId, graduationYear: year });
+          // Unset clears it.
+          if (!invalid)
+            save.mutate({
+              userId: memberId,
+              graduationYear: year ?? undefined,
+            });
         }}
       >
         <label className="grid gap-1">
@@ -355,7 +373,7 @@ function GraduationYearEditor({
         )}
         {save.error && (
           <p role="alert" className="text-destructive text-body-sm">
-            {save.error.message}
+            {errorText(save.error)}
           </p>
         )}
       </form>
@@ -401,28 +419,29 @@ export function MemberDetail({
   memberId: string;
   canManageRoles: boolean;
 }) {
-  const utils = api.useUtils();
-  const detail = api.member.byId.useQuery(
+  const invalidate = useInvalidate();
+  const detail = useQuery(
+    MemberService.method.byId,
     { id: memberId },
     {
+      select: memberDetail,
       // A stale or hand-typed id is not a transient failure, so retrying it only
       // holds the skeleton on screen for several seconds before the same answer.
-      retry: (failureCount, error) =>
-        error.data?.code !== "NOT_FOUND" && failureCount < 2,
+      retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
     },
   );
-  const revoke = api.member.revokeSessions.useMutation({
+  const revoke = useMutation(MemberService.method.revokeSessions, {
     onSuccess: async () => {
-      await utils.member.byId.invalidate({ id: memberId });
+      await invalidate(MemberService.method.byId);
     },
   });
-  const setRole = api.member.setRole.useMutation({
+  const setRole = useMutation(MemberService.method.setRole, {
     onSuccess: async () => {
-      await Promise.all([
-        utils.member.byId.invalidate({ id: memberId }),
-        utils.member.list.invalidate(),
-        utils.member.metrics.invalidate(),
-      ]);
+      await invalidate(
+        MemberService.method.byId,
+        MemberService.method.list,
+        MemberService.method.metrics,
+      );
     },
   });
 
@@ -431,7 +450,7 @@ export function MemberDetail({
   }
 
   if (detail.error) {
-    return detail.error.data?.code === "NOT_FOUND" ? (
+    return isNotFound(detail.error) ? (
       <div role="status">
         <EmptyState
           title="Member not found."
@@ -448,7 +467,7 @@ export function MemberDetail({
     ) : (
       <Alert variant="destructive" className="border-hairline">
         <AlertTitle>Could not load this member.</AlertTitle>
-        <AlertDescription>{detail.error.message}</AlertDescription>
+        <AlertDescription>{errorText(detail.error)}</AlertDescription>
       </Alert>
     );
   }
@@ -568,7 +587,9 @@ export function MemberDetail({
                 role={member.role}
                 displayName={displayName}
                 pending={setRole.isPending}
-                onChange={(role) => setRole.mutate({ userId: member.id, role })}
+                onChange={(role) =>
+                  setRole.mutate({ userId: member.id, role: roleValue(role) })
+                }
               />
             )}
             {(canManageRoles || member.role !== "SUPER_ADMIN") && (
@@ -598,12 +619,12 @@ export function MemberDetail({
           </div>
           {setRole.error && (
             <p className="text-destructive text-body-sm mt-2">
-              {setRole.error.message}
+              {errorText(setRole.error)}
             </p>
           )}
           {revoke.error && (
             <p className="text-destructive text-body-sm mt-2">
-              {revoke.error.message}
+              {errorText(revoke.error)}
             </p>
           )}
         </section>

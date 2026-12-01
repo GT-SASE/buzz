@@ -1,5 +1,7 @@
 "use client";
 
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,10 +11,11 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { currentElections, type CurrentElections } from "~/rpc/elections";
+import { errorText } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
-type Current = RouterOutputs["election"]["current"];
-type Election = Current["elections"][number];
+type Election = CurrentElections["elections"][number];
 type Position = Election["positions"][number];
 
 const phaseLabel = {
@@ -29,29 +32,29 @@ const candidacyLabel = {
 } as const;
 
 function useRefresh() {
-  const utils = api.useUtils();
-  return () => utils.election.current.invalidate();
+  const invalidate = useInvalidate();
+  return () => invalidate(ElectionService.method.current);
 }
 
 function RunForPosition({ position }: { position: Position }) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState("");
-  const nominate = api.election.nominate.useMutation({
+  const nominate = useMutation(ElectionService.method.nominate, {
     onSuccess: async () => {
       toast.success("Nomination sent to the officers.");
       setOpen(false);
       setStatement("");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const withdraw = api.election.withdrawNomination.useMutation({
+  const withdraw = useMutation(ElectionService.method.withdrawNomination, {
     onSuccess: async () => {
       toast.success("Nomination withdrawn.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (position.mine) {
@@ -145,12 +148,12 @@ function Ballot({
 }) {
   const refresh = useRefresh();
   const [choice, setChoice] = useState<string | null>(null);
-  const vote = api.election.vote.useMutation({
+  const vote = useMutation(ElectionService.method.vote, {
     onSuccess: async () => {
       toast.success("Vote recorded.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (position.candidates.length === 0) {
@@ -373,7 +376,11 @@ function ElectionCard({
 }
 
 export function ElectionsView() {
-  const current = api.election.current.useQuery();
+  const current = useQuery(
+    ElectionService.method.current,
+    {},
+    { select: currentElections },
+  );
 
   if (current.isPending) {
     return (
@@ -386,7 +393,7 @@ export function ElectionsView() {
   if (current.error) {
     return (
       <p className="text-destructive mx-auto max-w-2xl px-5 py-10">
-        {current.error.message}
+        {errorText(current.error)}
       </p>
     );
   }

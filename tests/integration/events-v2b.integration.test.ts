@@ -51,6 +51,9 @@ const {
   users,
 } = await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { WINDOW_MS } = await import("../../packages/api/src/check-in-code");
 const { and, asc, eq, inArray, sql } =
   await import("../../packages/db/node_modules/drizzle-orm/index.js");
@@ -212,6 +215,7 @@ describe.skipIf(!process.env.DATABASE_URL)("events v2b", () => {
   afterEach(() => {
     setSystemTime();
     unstubAllEnvs();
+    stubEnv("BUZZ_FORCE_TS", "*");
     sent.length = 0;
   });
 

@@ -1,13 +1,15 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
+
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+
 import {
   Figure,
   figureGrid,
   FigureSkeletons,
 } from "~/app/portal/_components/figures";
-import { api, type RouterOutputs } from "~/trpc/react";
-
-type ChapterOverview = RouterOutputs["chapter"]["overview"];
+import { chapterOverview, type ChapterOverview } from "~/rpc/shapes-a";
 
 function Figures({ data }: { data: ChapterOverview }) {
   const { members, checkIns, events } = data;
@@ -79,7 +81,11 @@ function OverviewSkeleton() {
 
 /** The chapter, in figures. Sits above the events table and never blocks it. */
 export function Overview() {
-  const overview = api.chapter.overview.useQuery();
+  const overview = useQuery(
+    ChapterService.method.overview,
+    {},
+    { select: chapterOverview },
+  );
 
   return (
     <section

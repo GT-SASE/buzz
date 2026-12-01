@@ -1,14 +1,15 @@
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import type { Metadata } from "next";
 import { cache } from "react";
 
-import { orNotFound } from "~/app/portal/_lib/missing";
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api, hydrated } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { orNotFound } from "~/app/portal/_lib/missing";
+import { load } from "~/rpc/server";
 import { PresentScreen } from "./present-screen";
 
 const eventForPage = cache((id: string) =>
-  hydrated(["event", "getById"], { id }, () => api.event.getById({ id })),
+  load(EventService.method.getById, { id }),
 );
 
 export async function generateMetadata({
@@ -19,7 +20,7 @@ export async function generateMetadata({
   const { id } = await params;
   try {
     const { event } = await eventForPage(id);
-    return { title: `Projector · ${event.title}` };
+    return { title: event ? `Projector · ${event.title}` : "Projector" };
   } catch {
     return { title: "Projector" };
   }

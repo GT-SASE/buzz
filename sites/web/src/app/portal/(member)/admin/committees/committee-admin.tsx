@@ -1,5 +1,8 @@
 "use client";
 
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,22 +26,22 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { errorText } from "~/rpc/errors";
+import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
+import { useInvalidate } from "~/rpc/invalidate";
 import { CommitteeInbox } from "./committee-inbox";
 import { defaultCycle } from "./default-cycle";
 import { revalidateCommitteeRecruiting } from "./revalidate-recruiting";
 
-type Cycles = RouterOutputs["committee"]["cycles"];
 type Cycle = Cycles["cycles"][number];
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function useRefresh() {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
   return () =>
     Promise.all([
-      utils.committee.cycles.invalidate(),
-      utils.committee.mine.invalidate(),
+      invalidate(CommitteeService.method.cycles, CommitteeService.method.mine),
       revalidateCommitteeRecruiting(),
     ]);
 }
@@ -102,12 +105,12 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
   const [picked, setPicked] = useState<PublicCommitteeId[]>(allCommittees);
   const [semester, setSemester] = useState(options[0]?.id ?? "");
   const label = options.find((option) => option.id === semester)?.label ?? "";
-  const open = api.committee.openCycle.useMutation({
+  const open = useMutation(CommitteeService.method.openCycle, {
     onSuccess: async () => {
       toast.success(`${label} applications are open.`);
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   return (
@@ -117,8 +120,8 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
         event.preventDefault();
         open.mutate({
           semester,
-          closesAt: fromLocalInputValue(closes),
-          committees: picked,
+          closesAt: timestampFromDate(fromLocalInputValue(closes)),
+          committees: committeeList(picked),
         });
       }}
     >
@@ -177,20 +180,23 @@ function CycleSettings({
 }) {
   const refresh = useRefresh();
   const [closes, setCloses] = useState(() => toLocalInputValue(cycle.closesAt));
-  const update = api.committee.setCycleCloses.useMutation({
+  const update = useMutation(CommitteeService.method.setCycleCloses, {
     onSuccess: async () => {
       toast.success("Close date saved.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
-  const setCommittees = api.committee.setCycleCommittees.useMutation({
-    onSuccess: async () => {
-      toast.success("Committees saved.");
-      await refresh();
+  const setCommittees = useMutation(
+    CommitteeService.method.setCycleCommittees,
+    {
+      onSuccess: async () => {
+        toast.success("Committees saved.");
+        await refresh();
+      },
+      onError: (error) => toast.error(errorText(error)),
     },
-    onError: (error) => toast.error(error.message),
-  });
+  );
 
   return (
     <div className="border-hairline bg-paper/80 rounded-xl border p-5">
@@ -215,7 +221,10 @@ function CycleSettings({
               toast.error("Keep at least one committee open, or close now.");
               return;
             }
-            setCommittees.mutate({ id: cycle.id, committees: next });
+            setCommittees.mutate({
+              id: cycle.id,
+              committees: committeeList(next),
+            });
           }}
         />
       </div>
@@ -226,7 +235,7 @@ function CycleSettings({
             event.preventDefault();
             update.mutate({
               id: cycle.id,
-              closesAt: fromLocalInputValue(closes),
+              closesAt: timestampFromDate(fromLocalInputValue(closes)),
             });
           }}
         >
@@ -254,7 +263,10 @@ function CycleSettings({
                 action="Close applications"
                 danger
                 onConfirm={() =>
-                  update.mutate({ id: cycle.id, closesAt: new Date() })
+                  update.mutate({
+                    id: cycle.id,
+                    closesAt: timestampFromDate(new Date()),
+                  })
                 }
               >
                 <Action tone="danger" disabled={update.isPending}>
@@ -270,14 +282,18 @@ function CycleSettings({
 }
 
 export function CommitteeAdmin() {
-  const cycles = api.committee.cycles.useQuery();
+  const cycles = useQuery(
+    CommitteeService.method.cycles,
+    {},
+    { select: toCycles },
+  );
   const [picked, setPicked] = useState<string | null>(null);
 
   if (cycles.isPending) {
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (cycles.error) {
-    return <p className="text-destructive">{cycles.error.message}</p>;
+    return <p className="text-destructive">{errorText(cycles.error)}</p>;
   }
 
   const data = cycles.data;

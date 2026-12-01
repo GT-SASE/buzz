@@ -49,6 +49,9 @@ mock.module("nodemailer", () => ({
 const { db, eventRsvps, events, users } =
   await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// These procedures are in GO, so a call goes to Go unless it is forced back. This
+// tests the TypeScript router, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { noNotice } = await import("../../packages/api/src/notify");
 const { eq, inArray } = await import("drizzle-orm");
 
@@ -177,7 +180,10 @@ describe.skipIf(!process.env.DATABASE_URL)("event RSVP", () => {
   });
 
   describe("calendar emails", () => {
-    afterEach(() => unstubAllEnvs());
+    afterEach(() => {
+      unstubAllEnvs();
+      stubEnv("BUZZ_FORCE_TS", "*");
+    });
 
     it("sends an invite on RSVP and a cancellation for the same entry on cancel, once each", async () => {
       stubEnv("GMAIL_USER", "chapter@example.com");
@@ -267,6 +273,7 @@ describe.skipIf(!process.env.DATABASE_URL)("event RSVP", () => {
     afterEach(() => {
       setSystemTime();
       unstubAllEnvs();
+      stubEnv("BUZZ_FORCE_TS", "*");
     });
 
     it("re-sends the same calendar entry with a later sequence when the time moves", async () => {

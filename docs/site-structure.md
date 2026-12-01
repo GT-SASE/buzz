@@ -41,8 +41,8 @@ flowchart LR
 ## Member portal
 
 `app/portal/(member)` needs a session. Its layout reads the session for the
-sidebar and mounts the tRPC client the pages call; the resume upload goes
-through its own route handler. `/portal/signin` sits outside it and is
+sidebar; each page that reads Go mounts the Connect client itself (`HydrateClient`),
+and the resume upload goes through its own route handler. `/portal/signin` sits outside it and is
 prerendered: it reads `from` and redirects a signed-in visitor in the browser.
 
 ```mermaid
@@ -60,7 +60,7 @@ flowchart LR
   end
 
   member --> pages
-  pages --> trpc["/api/trpc"]
+  pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
   pages -- resume upload --> resumeApi["/api/portal/resume"]
 ```
 
@@ -85,7 +85,7 @@ flowchart LR
   end
 
   admin --> pages
-  pages --> trpc["/api/trpc"]
+  pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
   pages -- member resume download --> resumeApi["/api/portal/admin/members/[id]/resume"]
   pages -. event edits revalidate .-> cache["public calendar cache"]
 ```
@@ -107,12 +107,14 @@ flowchart LR
 
 ## API
 
-`/api/trpc` serves `appRouter` from `@buzz/api`. Every procedure runs at one of four
-access tiers; the shared helpers live beside the routers.
+`/api/rpc` forwards a browser call to the Go backend, which serves the same routers as Connect
+services (`docs/go-backend.md`). The tiers and routers below are the TypeScript `appRouter` from
+`@buzz/api`, which no page calls any more: it stays for the parity harness until P34. Every
+procedure runs at one of four access tiers; the shared helpers live beside the routers.
 
 ```mermaid
 flowchart TB
-  route["/api/trpc/[trpc]"] --> app["appRouter"]
+  route["tests and the parity harness"] --> app["appRouter"]
   app --> tiers["procedure tiers<br/>public, protected, admin, superAdmin"]
   tiers --> auth["@buzz/auth"]
 

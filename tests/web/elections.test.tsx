@@ -1,0 +1,422 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  vi,
+} from "bun:test";
+
+import {
+  CandidateStatus,
+  ElectionPhase,
+  ElectionService,
+  type ElectionServiceCurrentResponseSchema,
+  type ElectionServiceListResponseSchema,
+} from "../../packages/contract/src/gen/buzz/v1/election_pb";
+import { HeadshotService } from "../../packages/contract/src/gen/buzz/v1/headshot_pb";
+import { NoticeChannel } from "../../packages/contract/src/gen/buzz/v1/notice_pb";
+import { rpcWrapper } from "../helpers/rpc";
+
+const toastSuccess = vi.fn();
+const toastWarning = vi.fn();
+const toastError = vi.fn();
+mock.module("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    warning: (...args: unknown[]) => toastWarning(...args),
+    error: (...args: unknown[]) => toastError(...args),
+  },
+}));
+const revalidateBoard = vi.fn(async () => undefined);
+mock.module("~/app/portal/(member)/admin/elections/revalidate-board", () => ({
+  revalidateBoard,
+}));
+
+const { ElectionsView } =
+  await import("~/app/portal/(member)/elections/elections-view");
+const { ElectionAdmin } =
+  await import("~/app/portal/(member)/admin/elections/election-admin");
+
+type Current = MessageInitShape<typeof ElectionServiceCurrentResponseSchema>;
+type Listed = MessageInitShape<typeof ElectionServiceListResponseSchema>;
+
+const at = (iso: string) => timestampFromDate(new Date(iso));
+
+let current: Current;
+let listed: Listed;
+const handlers = {
+  current: vi.fn(),
+  nominate: vi.fn(),
+  setPhase: vi.fn(),
+  configure: vi.fn(),
+  list: vi.fn(),
+  exportTally: vi.fn(),
+};
+let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
+
+beforeEach(() => {
+  toastSuccess.mockReset();
+  toastWarning.mockReset();
+  toastError.mockReset();
+  revalidateBoard.mockClear();
+  for (const handler of Object.values(handlers)) handler.mockReset();
+  handlers.nominate.mockReturnValue({ id: "c9" });
+  handlers.setPhase.mockImplementation((request: { phase: ElectionPhase }) => ({
+    id: "el1",
+    phase: request.phase,
+    notice: { sent: 5, channel: NoticeChannel.POSTED },
+  }));
+  handlers.configure.mockReturnValue({ id: "el1" });
+  ({ wrapper } = rpcWrapper(({ service }) => {
+    service(ElectionService, {
+      current: () => {
+        handlers.current();
+        return current;
+      },
+      nominate: (request) => handlers.nominate(request),
+      setPhase: (request) => handlers.setPhase(request),
+      configure: (request) => handlers.configure(request),
+      list: (request) => {
+        handlers.list(request);
+        return listed;
+      },
+      years: () => ({ years: ["2026-2027", "2025-2026"] }),
+    });
+    service(HeadshotService, { seats: () => ({ seats: [] }) });
+  }));
+});
+afterEach(cleanup);
+
+describe("the member's elections page", () => {
+  it("shows what Go says: the phase, the schedule and who is running", async () => {
+    current = {
+      year: "2026-2027",
+      checkIns: 2,
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.NOMINATING,
+          opensAt: at("2026-11-05T19:00:00Z"),
+          minCheckIns: 2,
+          eligible: true,
+          positions: [
+            {
+              id: "p1",
+              title: "President",
+              candidates: [{ id: "c1", name: "Ada", statement: "Hi" }],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    expect(await screen.findByText("Board election")).toBeTruthy();
+    expect(screen.getByText("Taking nominations")).toBeTruthy();
+    expect(document.body.textContent).toContain("Voting opens Thu, Nov 5");
+    expect(document.body.textContent).toContain("Running: Ada");
+    expect(document.body.textContent).toContain(
+      "You have at least 2 event check-ins, so you will be on the voter list when voting opens.",
+    );
+  });
+
+  it("sends a nomination, says so, and asks for the page again", async () => {
+    const user = userEvent.setup();
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.NOMINATING,
+          positions: [{ id: "p1", title: "President" }],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Run for President" }),
+    );
+    await user.type(
+      screen.getByLabelText("Why you, in a few sentences"),
+      "I can run a meeting",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit nomination" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Nomination sent to the officers.",
+      ),
+    );
+    expect(handlers.nominate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        positionId: "p1",
+        statement: "I can run a meeting",
+      }),
+    );
+    await waitFor(() => expect(handlers.current).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the member's own candidacy by its status", async () => {
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.NOMINATING,
+          positions: [
+            {
+              id: "p1",
+              title: "President",
+              mine: {
+                id: "c1",
+                status: CandidateStatus.PENDING,
+                statement: "Pick me",
+              },
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    expect(await screen.findByText("Waiting for officer review")).toBeTruthy();
+    expect(screen.getByText("Pick me")).toBeTruthy();
+  });
+
+  it("ranks the results by votes once they are published, and marks a tie", async () => {
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.PUBLISHED,
+          positions: [
+            {
+              id: "p1",
+              title: "President",
+              candidates: [
+                { id: "a", name: "Ada", votes: 4 },
+                { id: "b", name: "Bo", votes: 9 },
+                { id: "c", name: "Cy", votes: 9 },
+              ],
+            },
+            {
+              id: "p2",
+              title: "Treasurer",
+              candidates: [
+                { id: "d", name: "Di", votes: 3 },
+                { id: "e", name: "Ed", votes: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    await screen.findByText("Results");
+    expect(screen.getAllByText("Tied")).toHaveLength(2);
+    expect(screen.getAllByText("Elected")).toHaveLength(1);
+  });
+
+  it("says why the page could not load, in the server's words", async () => {
+    handlers.current.mockImplementation(() => {
+      throw new Error("never reached");
+    });
+    ({ wrapper } = rpcWrapper(({ service }) => {
+      service(ElectionService, {
+        current: () => {
+          throw new ConnectError("Elections are down.", Code.Unavailable);
+        },
+      });
+    }));
+    render(<ElectionsView />, { wrapper });
+
+    expect(await screen.findByText("Elections are down.")).toBeTruthy();
+  });
+});
+
+/** The confirm step of a ConfirmDialog, which loads after the first click. */
+const confirmButton = async (name: string) =>
+  within(await screen.findByRole("alertdialog")).getByRole("button", { name });
+
+describe("the officer's elections page", () => {
+  const election = (
+    phase: ElectionPhase,
+    more: Listed["elections"] extends (infer E)[] | undefined ? E : never = {},
+  ): Listed => ({
+    elections: [
+      {
+        id: "el1",
+        year: "2026-2027",
+        title: "Board election",
+        phase,
+        minCheckIns: 1,
+        positions: [
+          {
+            id: "p1",
+            title: "President",
+            candidates: [
+              {
+                id: "c1",
+                name: "Ada",
+                email: "ada@gatech.edu",
+                statement: "Hi",
+                status: CandidateStatus.APPROVED,
+              },
+            ],
+          },
+        ],
+        ...more,
+      },
+    ],
+  });
+
+  it("lists an election with its schedule, and marks a flip that is stuck", async () => {
+    listed = election(ElectionPhase.NOMINATING, {
+      stuck: "Nobody is on the ballot.",
+      opensAt: at("2026-11-05T19:00:00Z"),
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    expect(await screen.findByText("Board election")).toBeTruthy();
+    expect(screen.getByText("Nominations open")).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      "Voting opens: Thu, Nov 5, 2026",
+    );
+    expect(document.body.textContent).toContain("Voting closes: by hand");
+    expect(
+      screen.getByText(
+        "Voting should have opened already. Nobody is on the ballot.",
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      "Voters: 1+ check-in this school year, list frozen when voting opens",
+    );
+  });
+
+  it("opens voting after a confirm, and says how many emails went and that Discord was posted", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING);
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Open voting" }),
+    );
+    await user.click(await confirmButton("Open voting"));
+
+    await waitFor(() => expect(handlers.setPhase).toHaveBeenCalledTimes(1));
+    expect(handlers.setPhase.mock.calls[0]?.[0]).toMatchObject({
+      electionId: "el1",
+      phase: ElectionPhase.VOTING,
+    });
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Election updated. 5 emails sent to eligible members. Posted to Discord.",
+      ),
+    );
+    expect(revalidateBoard).not.toHaveBeenCalled();
+  });
+
+  it("drops the public board's cache when results are published", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.CLOSED, {});
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Publish results" }),
+    );
+    await user.click(await confirmButton("Publish results"));
+
+    await waitFor(() => expect(revalidateBoard).toHaveBeenCalledTimes(1));
+    expect(handlers.setPhase.mock.calls[0]?.[0]).toMatchObject({
+      phase: ElectionPhase.PUBLISHED,
+    });
+  });
+
+  it("clears a time the officer blanks with its switch, and sends one they set", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      opensAt: at("2026-11-05T19:00:00Z"),
+      closesAt: at("2026-11-12T19:00:00Z"),
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Schedule and eligibility" }),
+    );
+    const opens = await screen.findByLabelText(
+      "Voting opens (Atlanta time, optional)",
+    );
+    const closes = screen.getByLabelText(
+      "Voting closes (Atlanta time, optional)",
+    );
+    expect((opens as HTMLInputElement).value).toBe("2026-11-05T14:00");
+    fireEvent.change(opens, { target: { value: "" } });
+    fireEvent.change(closes, { target: { value: "2026-11-20T09:30" } });
+    await user.click(screen.getByRole("button", { name: "Save schedule" }));
+
+    await waitFor(() => expect(handlers.configure).toHaveBeenCalledTimes(1));
+    const request = handlers.configure.mock.calls[0]?.[0];
+    expect(request).toMatchObject({
+      electionId: "el1",
+      clearOpensAt: true,
+      minCheckIns: 1,
+    });
+    expect(request.opensAt).toBeUndefined();
+    // 09:30 in Atlanta in November is 14:30 UTC.
+    expect(request.closesAt.seconds).toBe(
+      BigInt(Date.parse("2026-11-20T14:30:00Z") / 1000),
+    );
+    expect(request.clearClosesAt).toBe(false);
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Schedule saved."),
+    );
+  });
+
+  it("changes only the closing time while voting is open", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.VOTING, {
+      closesAt: at("2026-11-12T19:00:00Z"),
+      rollSize: 12,
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Change closing time" }),
+    );
+    expect(
+      screen.queryByLabelText("Voting opens (Atlanta time, optional)"),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save schedule" }));
+
+    await waitFor(() => expect(handlers.configure).toHaveBeenCalledTimes(1));
+    const request = handlers.configure.mock.calls[0]?.[0];
+    expect(request.closesAt).toBeDefined();
+    expect(request.clearOpensAt).toBe(false);
+    expect(request.opensAt).toBeUndefined();
+    expect(request.minCheckIns).toBeUndefined();
+    expect(document.body.textContent).toContain(
+      "12 eligible voters, list frozen",
+    );
+  });
+});

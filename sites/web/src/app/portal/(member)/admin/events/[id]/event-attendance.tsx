@@ -1,5 +1,14 @@
 "use client";
 
+import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+import {
+  callUnaryMethod,
+  useMutation,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,9 +35,10 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { eventDetail, exportRows, type RosterRow } from "~/rpc/events";
+import { errorText, isNotFound } from "~/rpc/errors";
+import { useInvalidate } from "~/rpc/invalidate";
 
-type RosterRow = RouterOutputs["event"]["getById"]["roster"][number];
 type DoorState = "open" | "scheduled" | "closed" | "archived";
 
 const columnHeading =
@@ -273,51 +283,53 @@ function EventSkeleton() {
 }
 
 export function EventAttendance({ eventId }: { eventId: string }) {
-  const utils = api.useUtils();
+  const invalidate = useInvalidate();
+  const transport = useTransport();
   const [email, setEmail] = useState("");
 
-  const detail = api.event.getById.useQuery(
+  const detail = useQuery(
+    EventService.method.getById,
     { id: eventId },
     {
-      retry: (failureCount, error) =>
-        error.data?.code !== "NOT_FOUND" && failureCount < 2,
+      retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
+      select: eventDetail,
     },
   );
 
-  const invalidate = async () => {
-    await Promise.all([
-      utils.event.getById.invalidate({ id: eventId }),
-      utils.event.presentCode.invalidate({ id: eventId }),
-      utils.event.listAll.invalidate(),
-      utils.chapter.overview.invalidate(),
-      utils.member.list.invalidate(),
-      utils.member.byId.invalidate(),
-      utils.member.leaderboard.invalidate(),
-    ]);
+  const refresh = async () => {
+    await invalidate(
+      EventService.method.getById,
+      EventService.method.presentCode,
+      EventService.method.listAll,
+      ChapterService.method.overview,
+      MemberService.method.list,
+      MemberService.method.byId,
+      MemberService.method.leaderboard,
+    );
   };
 
-  const manual = api.event.manualCheckIn.useMutation({
+  const manual = useMutation(EventService.method.manualCheckIn, {
     onSuccess: async (member) => {
       setEmail("");
       toast.success(`${member.name ?? member.email} added to the roster.`);
-      await invalidate();
+      await refresh();
     },
   });
-  const remove = api.event.removeCheckIn.useMutation({
+  const remove = useMutation(EventService.method.removeCheckIn, {
     onSuccess: async () => {
       toast.success("Check-in removed.");
-      await invalidate();
+      await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
   // Never echo a code into the toast: toasts outlive the screen they were
   // raised on.
-  const rotate = api.event.regenerateCode.useMutation({
+  const rotate = useMutation(EventService.method.regenerateCode, {
     onSuccess: async () => {
       toast.success("Every code shown so far has stopped working.");
-      await invalidate();
+      await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (detail.isPending) {
@@ -326,7 +338,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   if (detail.error) {
     return (
       <Alert variant="destructive" className="border-hairline">
-        <AlertDescription>{detail.error.message}</AlertDescription>
+        <AlertDescription>{errorText(detail.error)}</AlertDescription>
       </Alert>
     );
   }
@@ -358,9 +370,13 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
   const exportAttendance = async () => {
     try {
-      const { rows, truncated } = await utils.event.exportAttendance.fetch({
-        id: eventId,
-      });
+      const answer = await callUnaryMethod(
+        transport,
+        EventService.method.exportAttendance,
+        { id: eventId },
+      );
+      const rows = exportRows(answer.rows);
+      const { truncated } = answer;
       const csv = toCsv([
         ["Name", "Email", "Method", "Points", "Checked in"],
         ...rows.map((row) => [
@@ -381,9 +397,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           : `Exported ${rows.length} check-in${rows.length === 1 ? "" : "s"}.`,
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not export attendance.",
-      );
+      toast.error(errorText(error));
     }
   };
 
@@ -661,7 +675,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
           {manual.error && (
             <Alert variant="destructive" className="border-hairline mt-4">
-              <AlertDescription>{manual.error.message}</AlertDescription>
+              <AlertDescription>{errorText(manual.error)}</AlertDescription>
             </Alert>
           )}
         </CardContent>
