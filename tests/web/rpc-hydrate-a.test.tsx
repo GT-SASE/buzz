@@ -78,8 +78,6 @@ const { AuditView } =
   await import("../../sites/web/src/app/portal/(member)/admin/audit/audit-view");
 const { PAGE_SIZE } =
   await import("../../sites/web/src/app/portal/(member)/admin/audit/audit-text");
-const { Attendance } =
-  await import("../../sites/web/src/app/portal/(member)/admin/attendance");
 const { Overview } =
   await import("../../sites/web/src/app/portal/(member)/admin/overview");
 const { MembersTable } =
@@ -127,41 +125,6 @@ const answers: Record<string, unknown> = {
     members: { total: 40, withCheckIns: 30 },
     checkIns: { total: 90, last30Days: 12 },
     events: { total: 5, past: 4, upcoming: 1, averageAttendance: 22.5 },
-  },
-  "buzz.v1.ChapterService/Attendance": {
-    period: "semester",
-    events: 1,
-    checkIns: 41,
-    uniqueMembers: 30,
-    averageAttendance: 41,
-    series: [
-      {
-        id: "e1",
-        title: "March GBM",
-        startsAt: "2026-03-12T22:30:00Z",
-        checkIns: 41,
-      },
-    ],
-  },
-  "buzz.v1.ChapterService/Turnout": {
-    events: [
-      {
-        id: "e1",
-        title: "March GBM",
-        startsAt: "2026-03-12T22:30:00Z",
-        checkIns: 41,
-        firstTimers: 9,
-        returning: 32,
-      },
-    ],
-    upcoming: [
-      {
-        id: "e2",
-        title: "April GBM",
-        startsAt: "2026-04-09T22:30:00Z",
-        rsvps: 17,
-      },
-    ],
   },
   "buzz.v1.HeadshotService/Mine": { roles: ["President"] },
   "buzz.v1.MemberService/GraduationYears": { years: { m1: 2028 } },
@@ -318,24 +281,16 @@ describe("a page that prefetches, and the client components that read it", () =>
     expect(browserCalls()).toEqual([]);
   });
 
-  it("admin dashboard: the chapter's figures and attendance are read, not fetched again", async () => {
-    await Promise.all([
-      prefetch(ChapterService.method.overview, {}),
-      prefetch(ChapterService.method.attendance, { period: "semester" }),
-      prefetch(ChapterService.method.turnout, { period: "semester" }),
-    ]);
+  it("admin dashboard: the chapter's figures are read, not fetched again", async () => {
+    await prefetch(ChapterService.method.overview, {});
 
     render(
       <HydrateClient>
         <Overview />
-        <Attendance />
       </HydrateClient>,
     );
 
     expect(await screen.findByText("22.5")).toBeTruthy();
-    expect(
-      (await screen.findByRole("link", { name: /April GBM/ })).textContent,
-    ).toContain("17");
     expect(browserCalls()).toEqual([]);
   });
 

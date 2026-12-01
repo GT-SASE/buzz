@@ -28,12 +28,12 @@ export default function AdminEventsPage() {
 }
 
 async function AdminEventsBody() {
-  // The chapter's figures are Connect; the event list is still tRPC, so each
-  // half has its own provider and its own query client.
+  // The chapter's figures are Connect; attendance and the event list are
+  // still tRPC, so each half has its own provider and its own query client.
   await Promise.all([
     prefetch(ChapterService.method.overview, {}),
-    prefetch(ChapterService.method.attendance, { period: "semester" }),
-    prefetch(ChapterService.method.turnout, { period: "semester" }),
+    api.chapter.attendance.prefetch({ period: "semester" }),
+    api.chapter.turnout.prefetch({ period: "semester" }),
     api.event.listAll.prefetch({ limit: 200, offset: 0 }),
   ]);
 
@@ -52,12 +52,12 @@ async function AdminEventsBody() {
       <div className="flex flex-col">
         <RpcHydrate>
           <Overview />
-
-          <Attendance />
         </RpcHydrate>
 
-        {/* On a phone the events are the job; the figures can wait. */}
         <TrpcHydrate>
+          <Attendance />
+
+          {/* On a phone the events are the job; the figures can wait. */}
           <Section size="sm" className="order-first md:order-none">
             <AdminEvents />
           </Section>
