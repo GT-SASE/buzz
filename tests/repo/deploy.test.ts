@@ -178,15 +178,22 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend to the backend", () => {
+  it("sends only /api/backend and the elections cron to the backend", () => {
+    expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
+      "/api/backend/(.*)",
+      "/api/cron/elections",
+      "/(.*)",
+    ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
+    expect(serviceFor("/api/cron/elections")).toBe("backend");
     for (const path of [
       "/",
       "/portal/signin",
       "/api/trpc/event.upcoming",
       "/api/rpc/buzz.v1.EventService/GetById",
       "/api/discord/interactions",
-      "/api/cron/elections",
+      "/api/cron/discord-reminders",
+      "/api/cron/elections/run",
       "/healthz",
     ]) {
       expect(serviceFor(path)).toBe("frontend");
@@ -271,15 +278,24 @@ describe("vercel deploy", () => {
     expect(vercel.images?.minimumCacheTTL).toBe(14400);
   });
 
-  it("schedules each cron on a route the web app serves", () => {
+  it("schedules each cron on a route its service serves", () => {
     expect(vercel.crons).toEqual([
       { path: "/api/cron/elections", schedule: "0 9 * * *" },
       { path: "/api/cron/discord-reminders", schedule: "0 15 * * *" },
       { path: "/api/cron/discord-reminders", schedule: "0 17 * * *" },
     ]);
     for (const { path } of vercel.crons) {
-      expect(serviceFor(path)).toBe("frontend");
-      expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(true);
+      if (path === "/api/cron/elections") {
+        // Go's route, with no Next one left behind to answer if the rewrite goes.
+        expect(serviceFor(path)).toBe("backend");
+        expect(
+          readFileSync("sites/backend/cmd/server/cron.go", "utf8"),
+        ).toContain(`"${path}"`);
+        expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(false);
+      } else {
+        expect(serviceFor(path)).toBe("frontend");
+        expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(true);
+      }
     }
   });
 });
