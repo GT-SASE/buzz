@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
 import { PageList } from "./page-list";
 
@@ -18,8 +19,8 @@ export default function AdminPagesPage() {
   );
 }
 
-async function AdminPagesBody() {
-  await api.page.list.prefetch();
+function AdminPagesBody() {
+  void prefetch(PageService.method.list, {});
 
   return (
     <HydrateClient>
