@@ -25,6 +25,11 @@ import { Role } from "@buzz/contract/gen/buzz/v1/role_pb";
  * `Timestamp` or an enum number. `select` takes these as they are: they are
  * pure and have no state, so a hook that names one keeps its result between
  * renders.
+ *
+ * Pair a `select` with `placeholderData: keepPreviousData`, never an inline
+ * `(previous) => previous`. A placeholder function that is new on each render
+ * makes the observer select again each time, a result that holds `Date`s is
+ * never equal to the last one, and the hook then renders without end.
  */
 
 /** An instant a message always carries. A missing one is an invalid Date, which `formatDate` shows as a dash. */
