@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] `bun run check` passes locally (lint, typecheck, format, tests)
-- [ ] Schema changes went through `bun run db:generate` and the SQL under `packages/db/drizzle/` is committed
+- [ ] Schema changes are a new goose migration under `sites/backend/db/migrations/` (and `packages/db/src/schema.ts` still matches)
 - [ ] No secret, member email, or check-in code appears in the diff, a log line, or a screenshot
 - [ ] Member-facing queries still exclude `checkInCode` — it is a bearer credential
 - [ ] New or changed behaviour has a test

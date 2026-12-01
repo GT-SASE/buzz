@@ -84,7 +84,7 @@ describe("vercel deploy", () => {
     },
   );
 
-  it("applies committed migrations before the Next build", () => {
+  it("builds the Next app, and migrates in the backend's production build", () => {
     expect(frontend.buildCommand).toContain("bun run vercel-build");
     expect(frontend.installCommand).toContain("frozen-lockfile");
     expect(vercel.bunVersion).toBe("1.4.x");
@@ -106,17 +106,33 @@ describe("vercel deploy", () => {
     );
     expect(pkg.scripts["vercel-build"]).toBe("bun scripts/vercel-build.mjs");
 
+    // goose owns the migrations (P33), so the Next build no longer applies any.
     const script = readFileSync("scripts/vercel-build.mjs", "utf8");
-    expect(script).toContain("bun run db:migrate");
+    expect(script).not.toContain("db:migrate");
+    expect(script).toContain("turbo run build --filter=@buzz/web");
+
+    // The backend's own build replaces the Go preset's, so it migrates in
+    // production only (a preview shares the production database), before it
+    // builds the server, and a failed migration stops the build.
+    const migrate = "go run ./cmd/buzzctl migrate up buzz";
+    const build = "go build";
+    expect(backend.buildCommand).toContain('if [ "$VERCEL_ENV" = production ]');
+    expect(backend.buildCommand).toContain(migrate + "; fi && " + build);
+    expect(backend.buildCommand).toContain("./cmd/server");
+    expect(backend.buildCommand).toContain("VERCEL_OUTPUT_FILE");
+    expect(frontend.buildCommand).not.toContain("migrate");
 
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
     expect(ci).toContain("bun run vercel-build");
 
-    const journal = readFileSync(
-      "packages/db/drizzle/meta/_journal.json",
-      "utf8",
-    );
-    expect(journal).toContain("0002_wandering_queen_noir");
+    // The baselines are what a fresh database is built from.
+    for (const set of ["buzz", "bot"]) {
+      expect(
+        existsSync(`sites/backend/db/migrations/${set}/00001_baseline.sql`),
+      ).toBe(true);
+    }
+    expect(existsSync("packages/db/drizzle")).toBe(false);
+    expect(existsSync("sites/discord-bot/db/drizzle")).toBe(false);
   });
 
   it("builds the web app and the Go backend as two services in cle1", () => {

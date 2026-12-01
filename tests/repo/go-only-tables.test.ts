@@ -3,15 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 
 // Tables only the Go backend reads or writes. Drizzle declares them, because
-// Drizzle owns the DDL until the Go schema tooling takes over, and nothing else
+// the TypeScript schema still mirrors every table until P34, and nothing else
 // in TypeScript may touch them: a TypeScript path to the data would have its own
 // idea of what a row means (see docs/go-backend.md, "The outbox").
 const GO_ONLY = [
   { table: "buzz_election_announcement", symbol: "electionAnnouncements" },
 ];
 
-// Where a mention is allowed: the declaration, the migrations that create it,
-// the parity harness that leaves it out of its comparison, and this rule.
+// Where a mention is allowed: the declaration, the parity harness that leaves it
+// out of its comparison, and this rule (the goose migrations that create it are SQL).
 const ALLOWED = [
   /^packages\/db\/src\/schema\.ts$/,
   /^packages\/db\/drizzle\//,
@@ -39,7 +39,7 @@ function sources(dir: string, out: string[] = []): string[] {
 }
 
 describe("tables only Go touches", () => {
-  it("are named by no TypeScript outside the schema, the migrations and the parity harness", () => {
+  it("are named by no TypeScript outside the schema and the parity harness", () => {
     const roots = [
       "packages",
       "sites/web/src",

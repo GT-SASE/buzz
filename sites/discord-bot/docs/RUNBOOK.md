@@ -95,7 +95,7 @@ A command is on the Go service when its path, and the custom_id prefixes of its 
 
 **Migrations go first, then code.** A merge to `main` deploys by itself, because the bot runs in the buzz web app and the buzz project deploys every merge. No workflow applies migrations, so nothing keeps the two in step except doing them in this order.
 
-**Dropping what the live code uses is two releases.** Ship the code that no longer needs a column, table or grant, migrate and deploy it, and drop the object in a later migration, run only after that code is live. One `bun run db:migrate` runs every pending file, so a migration that adds a grant and one that drops an object do not go in the same release. Take a grant back the same way: the release after the code stops using it.
+**Dropping what the live code uses is two releases.** Ship the code that no longer needs a column, table or grant, migrate and deploy it, and drop the object in a later migration, run only after that code is live. One `buzzctl migrate up bot` runs every pending file, so a migration that adds a grant and one that drops an object do not go in the same release. Take a grant back the same way: the release after the code stops using it.
 
 1. Check that the branch is up to date with `main`. In a throwaway checkout:
 
@@ -108,11 +108,11 @@ A command is on the Go service when its path, and the custom_id prefixes of its 
 
    If it prints `behind main`, rebase the branch on `main`, push it and start again. Step 2 replaces the migrations folder with the branch's, so on a branch that is behind it would drop `main`'s newer migrations, and steps 2 and 3 would check the wrong set. If `main` moves before the merge, repeat these checks.
 
-2. Check the branch's migrations. A new file is made with `bun run db:generate` (add `--custom` for SQL written by hand), and an applied file never changes. In the same checkout:
+2. Check the branch's migrations. A new file is the next number in `sites/backend/db/migrations/bot` (`00002_<name>.sql`, SQL written by hand, `-- +goose Up`), and an applied file never changes. In the same checkout:
 
    ```sh
-   git restore --source=origin/<branch> -- db/drizzle
-   git diff --stat origin/main -- db/drizzle
+   git restore --source=origin/<branch> -- sites/backend/db/migrations/bot
+   git diff --stat origin/main -- sites/backend/db/migrations/bot
    ```
 
    The diff must show only added files.
@@ -129,10 +129,11 @@ A command is on the Go service when its path, and the custom_id prefixes of its 
 
    ```sh
    read -rs OWNER_URL
-   DATABASE_URL="$OWNER_URL" bun run db:migrate
+   cd sites/backend
+   DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate up bot
    ```
 
-   Run it at a quiet time. A migration that changes a table takes a lock on it and gives up after three seconds (`55P03`, or `40P01` for a deadlock) rather than make the bot's writes wait: run it again. It prints which of the three cases it was, and a second run prints `Ledger present: newer files run.` and changes nothing.
+   Run it at a quiet time. A migration that changes a table takes a lock on it and gives up after three seconds (`55P03`, or `40P01` for a deadlock) rather than make the bot's writes wait: run it again. It prints each migration it applied, and a second run prints `bot: no pending migrations` and changes nothing. Two runs at once take turns. The record is `discord_bot.goose_db_version`; the Drizzle record, `discord_bot.drizzle_migrations`, is left as it was.
 
 5. Merge to `main`, run the smoke checks that touch the change on the test server, and check the next `reminders` and `health_check` rows.
 
@@ -151,7 +152,7 @@ A command is on the Go service when its path, and the custom_id prefixes of its 
 
 ## Copying the data from a separate bot database
 
-Only if the bot ran before on its own Neon project, with the tables in that database's `public` schema, and holds live data to keep. Skip this on a new install. Do it once, after `bun run db:migrate` has made the empty `discord_bot` schema in buzz's database ([SETUP.md](SETUP.md#4-prepare-the-database)), with the bot paused: turn reminders off with `/config`, and do not deploy until the copy is checked.
+Only if the bot ran before on its own Neon project, with the tables in that database's `public` schema, and holds live data to keep. Skip this on a new install. Do it once, after `buzzctl migrate up bot` has made the empty `discord_bot` schema in buzz's database ([SETUP.md](SETUP.md#4-prepare-the-database)), with the bot paused: turn reminders off with `/config`, and do not deploy until the copy is checked.
 
 The old tables are in `public` there and the new ones in `discord_bot` here, so the dump is rewritten on the way. Use Postgres 17 tools and direct strings (pooling off), the old owner's as `OLD_URL` and buzz's owner's as `NEW_URL`. This procedure has not been run: try it on a Neon branch of buzz's database first.
 

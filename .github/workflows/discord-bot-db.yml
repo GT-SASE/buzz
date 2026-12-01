@@ -10,6 +10,8 @@ on:
       - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
+      - "sites/backend/internal/migrate/**"
+      - "sites/backend/cmd/buzzctl/**"
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
@@ -23,6 +25,8 @@ on:
       - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
+      - "sites/backend/internal/migrate/**"
+      - "sites/backend/cmd/buzzctl/**"
       - "sites/backend/go.mod"
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
@@ -84,13 +88,27 @@ jobs:
           \c bot
           CREATE SCHEMA discord_bot AUTHORIZATION migration_owner;
           SQL
+      # The Go module holds the migrations and goose, which applies them.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          # The module the suite builds, and the tools module ci.yml keys its cache on.
+          cache-dependency-path: |
+            sites/backend/go.sum
+            sites/backend/tools/go.sum
       - name: Apply the migrations as the owner
+        working-directory: sites/backend
         run: |
           export DATABASE_URL="postgres://migration_owner:${OWNER_PASSWORD}@localhost:5432/bot?sslmode=disable"
-          bun run db:migrate
+          go build -o "$RUNNER_TEMP/buzzctl" ./cmd/buzzctl
+          "$RUNNER_TEMP/buzzctl" migrate up bot
           # A second run, and a second at the same time, change nothing.
-          bun run db:migrate & bun run db:migrate & wait
-          PGPASSWORD="${OWNER_PASSWORD}" psql -v ON_ERROR_STOP=1 -U migration_owner -d bot -tA -c "SELECT count(*) FROM discord_bot.drizzle_migrations" | grep -qx 6
+          "$RUNNER_TEMP/buzzctl" migrate up bot
+          "$RUNNER_TEMP/buzzctl" migrate up bot & first=$!
+          "$RUNNER_TEMP/buzzctl" migrate up bot & second=$!
+          wait "$first" && wait "$second"
+          # Version 0 and the baseline.
+          PGPASSWORD="${OWNER_PASSWORD}" psql -v ON_ERROR_STOP=1 -U migration_owner -d bot -tA -c "SELECT count(*) FROM discord_bot.goose_db_version WHERE is_applied" | grep -qx 2
       # The owner may do this only because it made bot_app, which gave it ADMIN on the
       # role, so this also checks that grant.
       - name: Set bot_app's password as the owner
@@ -100,15 +118,8 @@ jobs:
           SQL
       - run: bun run test:db:concurrency
       # The Go port of the same races and rules, on the same server and as the same
-      # bot_app login. The suite makes its own databases from db/schema/bot.sql, owned
+      # bot_app login. The suite makes its own databases from the bot migrations, owned
       # by migration_owner, and gives bot_app BOT_APP_PASSWORD, as the step above did.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: sites/backend/go.mod
-          # The module the suite builds, and the tools module ci.yml keys its cache on.
-          cache-dependency-path: |
-            sites/backend/go.sum
-            sites/backend/tools/go.sum
       - name: The Go suite as bot_app
         working-directory: sites/backend
         env:
