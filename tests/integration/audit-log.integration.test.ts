@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { liveCode } from "../helpers/check-in-code";
+import { stubEnv } from "../helpers/env";
 
 /**
  * What the audit page and the points ledger promise, on a real Postgres:
@@ -29,6 +30,9 @@ const {
   users,
 } = await import("../../packages/db/src/index");
 const { createCaller } = await import("../../packages/api/src/root");
+// The route and these procedures are in GO, so a call goes to Go unless it is forced
+// back. This tests the TypeScript code, which is what the parity harness compares Go against.
+stubEnv("BUZZ_FORCE_TS", "*");
 const { schoolYear, semester } = await import("../../packages/api/src/terms");
 const { and, asc, eq, inArray, isNull, sum } = await import("drizzle-orm");
 const resumeRoute =
