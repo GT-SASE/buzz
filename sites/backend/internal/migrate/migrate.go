@@ -37,6 +37,9 @@ type Set struct {
 	// Baseline is the version of the migration that holds the whole schema as
 	// Drizzle left it. Adopting a database records it as applied.
 	Baseline int64
+	// Drizzle is what pg_dump writes for a database that Drizzle built, which a
+	// database is adopted only if it dumps as.
+	Drizzle string
 	// Marker is a table that every database Drizzle built has, and a database
 	// goose built has once the baseline ran. A database with it and no baseline in
 	// the ledger is one that `up` would fail on halfway.
@@ -52,6 +55,7 @@ var (
 		FS:       migrations.Buzz,
 		Ledger:   "public.goose_db_version",
 		Baseline: 1,
+		Drizzle:  migrations.DrizzleBuzz,
 		Marker:   "public.buzz_user",
 		DumpArgs: []string{"--exclude-schema=drizzle", "--exclude-schema=discord_bot", "--no-privileges", "--exclude-table=public.goose_db_version*"},
 	}
@@ -62,6 +66,7 @@ var (
 		FS:       migrations.Bot,
 		Ledger:   "discord_bot.goose_db_version",
 		Baseline: 1,
+		Drizzle:  migrations.DrizzleBot,
 		Marker:   "discord_bot.events",
 		DumpArgs: []string{"--schema=discord_bot", "--exclude-table=discord_bot.drizzle_migrations*", "--exclude-table=discord_bot.goose_db_version*"},
 	}
@@ -130,22 +135,24 @@ func Up(ctx context.Context, conn *sql.DB, set Set) ([]*goose.MigrationResult, e
 	return p.Up(ctx)
 }
 
-// MismatchError is Adopt's refusal: the database's schema is not the baseline's.
+// MismatchError is Adopt's refusal: the database's schema is not the one Drizzle left.
 type MismatchError struct {
 	Set string
-	// Diff lists the lines that differ: `-` is in the baseline only, `+` in the
+	// Diff lists the lines that differ: `-` is in what Drizzle left only, `+` in the
 	// database only.
 	Diff string
 }
 
 func (e *MismatchError) Error() string {
-	return fmt.Sprintf("the %s schema of the database is not the baseline's, so nothing was recorded:\n%s", e.Set, e.Diff)
+	return fmt.Sprintf("the %s schema of the database is not the one the Drizzle migrations left, so nothing was recorded:\n%s", e.Set, e.Diff)
 }
 
 // Adopt records the baseline of the set as applied on a database that Drizzle
 // built, without running it, once it has checked that the database's schema is
-// the baseline's. The check reads a read-only pg_dump, not Drizzle's ledger,
-// whose hashes need not match any file. It returns false when the baseline was
+// the one the Drizzle migrations left. The check compares a read-only pg_dump with
+// Set.Drizzle, not Drizzle's ledger, whose hashes need not match any file. A test
+// holds the baseline to that same dump, so a database that dumps as it is a
+// database the baseline would have made. It returns false when the baseline was
 // already recorded, which changes nothing. Whatever the set's later migrations
 // are, they stay pending for Up.
 func Adopt(ctx context.Context, conn *sql.DB, set Set, dumper Dumper) (adopted bool, err error) {
@@ -180,15 +187,11 @@ func Adopt(ctx context.Context, conn *sql.DB, set Set, dumper Dumper) (adopted b
 	if !built {
 		return false, fmt.Errorf("%s: the database has no %s, so there is nothing to adopt: run `buzzctl migrate up %s`", set.Name, set.Marker, set.Name)
 	}
-	baseline, err := baselineSQL(set)
-	if err != nil {
-		return false, err
-	}
 	dump, err := dumper.Schema(ctx, set.DumpArgs)
 	if err != nil {
 		return false, err
 	}
-	if d := diff(canon(baseline), canon(string(dump)), 40); d != "" {
+	if d := diff(canon(set.Drizzle), canon(string(dump)), 40); d != "" {
 		return false, &MismatchError{Set: set.Name, Diff: d}
 	}
 
@@ -213,22 +216,6 @@ func Adopt(ctx context.Context, conn *sql.DB, set Set, dumper Dumper) (adopted b
 		return false, err
 	}
 	return true, tx.Commit()
-}
-
-// baselineSQL is the Up section of the set's baseline migration.
-func baselineSQL(set Set) (string, error) {
-	names, err := fs.Glob(set.FS, fmt.Sprintf("%05d_*.sql", set.Baseline))
-	if err != nil {
-		return "", err
-	}
-	if len(names) != 1 {
-		return "", fmt.Errorf("%s: want one migration file for version %d, found %v", set.Name, set.Baseline, names)
-	}
-	data, err := fs.ReadFile(set.FS, names[0])
-	if err != nil {
-		return "", err
-	}
-	return migrations.Up(string(data)), nil
 }
 
 // hasSchema is an error unless the schema of the set's ledger exists. The owner makes

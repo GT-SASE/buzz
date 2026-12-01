@@ -73,32 +73,23 @@ func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []str
 
 // The settings a dump begins with, which say how to read it, and the extensions the
 // server has installed (a Neon project has a few, and no table here depends on
-// them). Neither is part of the schema a baseline makes.
+// them). Neither is part of the schema.
 var reSetting = regexp.MustCompile(`^(SET [a-z_.]+ = .*;|SELECT pg_catalog\.set_config\('search_path', '', false\);|CREATE EXTENSION .*;|COMMENT ON EXTENSION .*;)$`)
 
-// canon is the schema a script or a dump makes, one statement line a string, so
-// that a baseline migration and a pg_dump of a database that has the same
-// schema compare equal. It drops what says nothing about the schema: comments,
-// blank lines, the dump's session settings and `\restrict` keys, and the
-// hand-written statement blocks of a migration (the bot's role), which no dump
-// holds. IF NOT EXISTS on CREATE SCHEMA is dropped too, because the baseline
-// keeps it for an owner who made the schema first, which the ledger needs.
-func canon(sql string) []string {
+// canon is the schema a dump makes, one statement line a string, so that two
+// dumps of databases with the same schema compare equal. It drops what says
+// nothing about the schema: comments, blank lines, the dump's session settings and
+// `\restrict` keys, and the extensions the server has installed.
+func canon(dump string) []string {
 	var out []string
-	inBlock := false
-	for line := range strings.SplitSeq(strings.ReplaceAll(sql, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(dump, "\r\n", "\n"), "\n") {
 		line = strings.TrimRight(line, " \t")
-		trimmed := strings.TrimSpace(line)
 		switch {
-		case trimmed == "-- +goose StatementBegin":
-			inBlock = true
-		case trimmed == "-- +goose StatementEnd":
-			inBlock = false
-		case inBlock, trimmed == "", strings.HasPrefix(trimmed, "--"),
+		case strings.TrimSpace(line) == "", strings.HasPrefix(strings.TrimSpace(line), "--"),
 			strings.HasPrefix(line, `\restrict `), strings.HasPrefix(line, `\unrestrict `),
 			reSetting.MatchString(line):
 		default:
-			out = append(out, strings.Replace(line, "CREATE SCHEMA IF NOT EXISTS ", "CREATE SCHEMA ", 1))
+			out = append(out, line)
 		}
 	}
 	return out

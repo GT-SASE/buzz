@@ -2,8 +2,8 @@
 --
 -- The bot's schema as the bot's Drizzle migrations 0000 to 0005 left it, grants
 -- and row policies included: the discord_bot schema, taken from a pg_dump of a
--- database those migrations built, less the session settings the dump begins
--- with. A database that Drizzle built already has all of this: `buzzctl migrate
+-- database those migrations built (kept whole in ../drizzle-dump/bot.sql), less the
+-- session settings the dump begins with. A database that Drizzle built already has all of this: `buzzctl migrate
 -- adopt bot` checks that and records this migration as applied without running
 -- it.
 --

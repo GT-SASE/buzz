@@ -1,11 +1,16 @@
 -- +goose Up
 --
 -- The buzz tables as the Drizzle migrations 0000 to 0022 left them: the public
--- schema, taken from a pg_dump of a database those migrations built, less the
--- session settings the dump begins with (goose runs this in a transaction on a
--- shared connection, so none may outlive it). A database that Drizzle built
--- already has all of this. `buzzctl migrate adopt buzz` checks that and records
--- this migration as applied without running it.
+-- schema, taken from a pg_dump of a database those migrations built (kept whole in
+-- ../drizzle-dump/buzz.sql), less the session settings the dump begins with (goose
+-- runs this in a transaction on a shared connection, so none may outlive it).
+-- A database that Drizzle built already has all of this. `buzzctl migrate adopt
+-- buzz` checks that and records this migration as applied without running it.
+--
+-- One difference from the dump, so that a database built from this file dumps as
+-- one that Drizzle built: a CHECK with IN or BETWEEN is written as Drizzle wrote it.
+-- pg_dump prints those another way (`= ANY ((ARRAY[...])::text[])`), which Postgres
+-- reads back as another tree and prints differently.
 
 --
 -- PostgreSQL database dump
@@ -88,7 +93,7 @@ CREATE TABLE public.buzz_committee_application (
     "websiteWhy" character varying(2000),
     "websiteLinks" character varying(1000),
     CONSTRAINT buzz_committee_app_committee_check CHECK (("wantsEvents" OR "wantsMarketing" OR "wantsTreasury" OR "wantsWebsite")),
-    CONSTRAINT buzz_committee_app_status_check CHECK (((status)::text = ANY ((ARRAY['submitted'::character varying, 'interviewing'::character varying, 'accepted'::character varying, 'declined'::character varying, 'withdrawn'::character varying])::text[])))
+    CONSTRAINT buzz_committee_app_status_check CHECK (status IN ('submitted', 'interviewing', 'accepted', 'declined', 'withdrawn'))
 );
 
 --
@@ -121,7 +126,7 @@ CREATE TABLE public.buzz_election (
     "minCheckIns" integer DEFAULT 1 NOT NULL,
     "rollFrozenAt" timestamp with time zone,
     CONSTRAINT buzz_election_min_check_ins_check CHECK (("minCheckIns" >= 1)),
-    CONSTRAINT buzz_election_phase_check CHECK (((phase)::text = ANY ((ARRAY['nominating'::character varying, 'voting'::character varying, 'closed'::character varying, 'published'::character varying])::text[])))
+    CONSTRAINT buzz_election_phase_check CHECK (phase IN ('nominating', 'voting', 'closed', 'published'))
 );
 
 --
@@ -142,7 +147,7 @@ CREATE TABLE public.buzz_election_announcement (
     failed integer DEFAULT 0 NOT NULL,
     skipped integer DEFAULT 0 NOT NULL,
     channel character varying(8),
-    CONSTRAINT buzz_election_announcement_phase_check CHECK (((phase)::text = ANY ((ARRAY['nominating'::character varying, 'voting'::character varying, 'published'::character varying])::text[])))
+    CONSTRAINT buzz_election_announcement_phase_check CHECK (phase IN ('nominating', 'voting', 'published'))
 );
 
 --
@@ -166,7 +171,7 @@ CREATE TABLE public.buzz_election_candidate (
     statement character varying(1000) NOT NULL,
     status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
     "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT buzz_election_candidate_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
+    CONSTRAINT buzz_election_candidate_status_check CHECK (status IN ('pending', 'approved', 'rejected'))
 );
 
 --
@@ -235,7 +240,7 @@ CREATE TABLE public.buzz_event_check_in (
     "pointsEarned" integer NOT NULL,
     "actedByUserId" character varying(255),
     "checkedInAt" timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT buzz_check_in_method_check CHECK (((method)::text = ANY ((ARRAY['code'::character varying, 'manual'::character varying])::text[]))),
+    CONSTRAINT buzz_check_in_method_check CHECK (method IN ('code', 'manual')),
     CONSTRAINT buzz_check_in_points_earned_check CHECK (("pointsEarned" >= 0))
 );
 
@@ -258,7 +263,7 @@ CREATE TABLE public.buzz_event_series_member (
     "seriesId" character varying(255) NOT NULL,
     cadence character varying(12) NOT NULL,
     "position" integer NOT NULL,
-    CONSTRAINT buzz_event_series_member_cadence_check CHECK (((cadence)::text = ANY ((ARRAY['weekly'::character varying, 'biweekly'::character varying])::text[]))),
+    CONSTRAINT buzz_event_series_member_cadence_check CHECK (cadence IN ('weekly', 'biweekly')),
     CONSTRAINT buzz_event_series_member_position_check CHECK (("position" >= 0))
 );
 
@@ -338,8 +343,8 @@ CREATE TABLE public.buzz_mentorship_enrollment (
     "updatedAt" timestamp with time zone,
     year character varying(9) NOT NULL,
     CONSTRAINT buzz_mentorship_points_check CHECK ((points >= 0)),
-    CONSTRAINT buzz_mentorship_role_check CHECK (((role)::text = ANY ((ARRAY['mentor'::character varying, 'mentee'::character varying])::text[]))),
-    CONSTRAINT buzz_mentorship_status_check CHECK (((status)::text = ANY ((ARRAY['interested'::character varying, 'enrolled'::character varying, 'withdrawn'::character varying])::text[])))
+    CONSTRAINT buzz_mentorship_role_check CHECK (role IN ('mentor', 'mentee')),
+    CONSTRAINT buzz_mentorship_status_check CHECK (status IN ('interested', 'enrolled', 'withdrawn'))
 );
 
 --
@@ -383,7 +388,7 @@ CREATE TABLE public.buzz_page_image (
     etag character varying(32) NOT NULL,
     "createdById" character varying(255),
     "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT buzz_page_image_dims_check CHECK ((((width >= 1) AND (width <= 1600)) AND ((height >= 1) AND (height <= 10000)))),
+    CONSTRAINT buzz_page_image_dims_check CHECK (width BETWEEN 1 AND 1600 AND height BETWEEN 1 AND 10000),
     CONSTRAINT buzz_page_image_size_check CHECK ((("byteSize" > 0) AND ("byteSize" <= 1048576))),
     CONSTRAINT buzz_page_image_type_check CHECK ((("contentType")::text = 'image/webp'::text))
 );
@@ -430,7 +435,7 @@ CREATE TABLE public.buzz_parity_diff (
     "firstSeenAt" timestamp with time zone DEFAULT now() NOT NULL,
     "lastSeenAt" timestamp with time zone DEFAULT now() NOT NULL,
     "userId" character varying(255),
-    CONSTRAINT buzz_parity_diff_kind_check CHECK (((kind)::text = ANY ((ARRAY['output'::character varying, 'error'::character varying])::text[])))
+    CONSTRAINT buzz_parity_diff_kind_check CHECK (kind IN ('output', 'error'))
 );
 
 --
@@ -446,7 +451,7 @@ CREATE TABLE public.buzz_points_ledger (
     "eventId" character varying(255),
     "actedByUserId" character varying(255),
     at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT buzz_points_ledger_source_check CHECK (((source)::text = ANY ((ARRAY['check_in'::character varying, 'manual_check_in'::character varying, 'check_in_removed'::character varying, 'kin_award'::character varying, 'kin_group_award'::character varying, 'opening_balance'::character varying])::text[])))
+    CONSTRAINT buzz_points_ledger_source_check CHECK (source IN ('check_in', 'manual_check_in', 'check_in_removed', 'kin_award', 'kin_group_award', 'opening_balance'))
 );
 
 --
@@ -495,7 +500,7 @@ CREATE TABLE public.buzz_user (
     "emailVerified" timestamp with time zone,
     image character varying(255),
     role character varying(16) DEFAULT 'MEMBER'::character varying NOT NULL,
-    CONSTRAINT buzz_user_role_check CHECK (((role)::text = ANY ((ARRAY['MEMBER'::character varying, 'ADMIN'::character varying, 'SUPER_ADMIN'::character varying])::text[])))
+    CONSTRAINT buzz_user_role_check CHECK (role IN ('MEMBER', 'ADMIN', 'SUPER_ADMIN'))
 );
 
 --

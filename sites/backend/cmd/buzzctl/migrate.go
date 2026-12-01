@@ -52,6 +52,6 @@ func migrateCommand(ctx context.Context, args []string, out io.Writer) error {
 		_, err = fmt.Fprintf(out, "%s: the baseline is already recorded, nothing changed\n", set.Name)
 		return err
 	}
-	_, err = fmt.Fprintf(out, "%s: the schema is the baseline's; recorded version %d in %s\n", set.Name, set.Baseline, set.Ledger)
+	_, err = fmt.Fprintf(out, "%s: the schema is the one the Drizzle migrations left; recorded version %d in %s\n", set.Name, set.Baseline, set.Ledger)
 	return err
 }

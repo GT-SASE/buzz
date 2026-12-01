@@ -129,17 +129,10 @@ func open(t *testing.T, dbURL string) *sql.DB {
 	return conn
 }
 
-// staticDumper answers with a fixed schema, as a database that matches it.
+// staticDumper answers with a fixed schema, as a database that has it.
 type staticDumper string
 
 func (d staticDumper) Schema(context.Context, []string) ([]byte, error) { return []byte(d), nil }
-
-// A dump carries noise that is no part of the schema; this one is the baseline as
-// pg_dump would write it.
-func asDumped(baseline string) string {
-	return "--\n-- PostgreSQL database dump\n--\n\n\\restrict k3y\n\nSET statement_timeout = 0;\nSELECT pg_catalog.set_config('search_path', '', false);\n" +
-		strings.ReplaceAll(baseline, "CREATE SCHEMA IF NOT EXISTS ", "CREATE SCHEMA ") + "\n\\unrestrict k3y\n"
-}
 
 func TestUpBuildsTheSchemaFromZero(t *testing.T) {
 	for _, tc := range sets {
@@ -197,7 +190,7 @@ func TestAdoptRecordsTheBaselineOnce(t *testing.T) {
 			dbURL := emptyDatabase(t, tc.set)
 			execSQL(t, dbURL, tc.sql)
 			conn := open(t, dbURL)
-			dumper := staticDumper(asDumped(tc.sql))
+			dumper := staticDumper(tc.set.Drizzle)
 
 			adopted, err := migrate.Adopt(t.Context(), conn, tc.set, dumper)
 			if err != nil || !adopted {
@@ -226,7 +219,7 @@ func TestAdoptRefusesADifferentSchema(t *testing.T) {
 		t.Run(tc.set.Name, func(t *testing.T) {
 			dbURL := emptyDatabase(t, tc.set)
 			execSQL(t, dbURL, tc.sql)
-			drifted := strings.Replace(asDumped(tc.sql), "\nCREATE TABLE ", "\nCREATE TABLE stray_marker_for_the_test (id integer);\n\nCREATE TABLE ", 1)
+			drifted := strings.Replace(tc.set.Drizzle, "\nCREATE TABLE ", "\nCREATE TABLE stray_marker_for_the_test (id integer);\n\nCREATE TABLE ", 1)
 
 			adopted, err := migrate.Adopt(t.Context(), open(t, dbURL), tc.set, staticDumper(drifted))
 			var mismatch *migrate.MismatchError
@@ -266,40 +259,19 @@ func pgDump(t *testing.T, dbURL string) migrate.Dumper {
 	return migrate.NewPgDump(dbURL)
 }
 
-// roundTrips is whether the server dumps what it was given as it was written. PGX
-// (pgrust) writes the expression of a CHECK differently from Postgres, so the
-// baseline, which is a pg_dump from Postgres, never matches a dump it makes.
-func roundTrips(t *testing.T, dbURL string) bool {
-	t.Helper()
-	conn, err := pgx.Connect(t.Context(), dbURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(context.WithoutCancel(t.Context())) }()
-	var version string
-	if err := conn.QueryRow(t.Context(), "SELECT version()").Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-	return !strings.Contains(version, "pgrust")
-}
-
 func schemaOf(t *testing.T, d migrate.Dumper, set migrate.Set) []string {
 	t.Helper()
 	dump, err := d.Schema(t.Context(), set.DumpArgs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Split(canonical(string(dump)), "\n")
+	return migrate.Canon(string(dump))
 }
 
-// canonical is the dump as Adopt reads it, through the package's own reading.
-func canonical(dump string) string { return strings.Join(migrate.Canon(dump), "\n") }
-
-// The check of P33: a database built the way Drizzle builds one is adopted without
-// the schema moving by a line, and a database built from zero by goose has the
-// schema that database has. Where the server writes a dump as Postgres does (CI's
-// Postgres 17), that schema is also the baseline's text, and Adopt reads a real
-// pg_dump to say so; PGX does not, so there Adopt reads the baseline back.
+// The check of P33, on a real server and a real pg_dump. A database that has the
+// baseline's SQL stands in for one Drizzle built, and dumps as one: that is what
+// holds the baseline to the schema production has. Adopt then records it without the
+// schema moving by a line, and a database built from zero by goose has the same schema.
 func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 	for _, tc := range sets {
 		t.Run(tc.set.Name, func(t *testing.T) {
@@ -307,20 +279,16 @@ func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 			execSQL(t, drizzleURL, tc.sql)
 			d := pgDump(t, drizzleURL)
 			before := schemaOf(t, d, tc.set)
-
-			adoptFrom := d
-			if !roundTrips(t, drizzleURL) {
-				t.Log("this server writes CHECK expressions differently from Postgres: Adopt reads the baseline back, not a dump")
-				adoptFrom = staticDumper(asDumped(tc.sql))
-			} else if want := migrate.Canon(tc.sql); !slices.Equal(before, want) {
-				t.Fatalf("a database that has the baseline's SQL dumps as something else:\n%s", diffLines(want, before))
+			if want := migrate.Canon(tc.set.Drizzle); !slices.Equal(before, want) {
+				t.Fatalf("a database with the baseline's SQL does not dump as one Drizzle built:\n%s", migrate.Diff(want, before, 40))
 			}
+
 			conn := open(t, drizzleURL)
-			if adopted, err := migrate.Adopt(t.Context(), conn, tc.set, adoptFrom); err != nil || !adopted {
+			if adopted, err := migrate.Adopt(t.Context(), conn, tc.set, d); err != nil || !adopted {
 				t.Fatalf("Adopt = %v, %v", adopted, err)
 			}
 			if after := schemaOf(t, d, tc.set); !slices.Equal(before, after) {
-				t.Errorf("Adopt changed the schema:\n%s", diffLines(before, after))
+				t.Errorf("Adopt changed the schema:\n%s", migrate.Diff(before, after, 40))
 			}
 
 			freshURL := emptyDatabase(t, tc.set)
@@ -328,10 +296,8 @@ func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 				t.Fatal(err)
 			}
 			if fresh := schemaOf(t, pgDump(t, freshURL), tc.set); !slices.Equal(before, fresh) {
-				t.Errorf("a database built from zero differs from one that was adopted:\n%s", diffLines(before, fresh))
+				t.Errorf("a database built from zero differs from one that was adopted:\n%s", migrate.Diff(before, fresh, 40))
 			}
 		})
 	}
 }
-
-func diffLines(a, b []string) string { return migrate.Diff(a, b, 40) }

@@ -13,6 +13,16 @@ import (
 //go:embed buzz bot
 var files embed.FS
 
+// DrizzleBuzz and DrizzleBot are what pg_dump writes for a database that the Drizzle
+// migrations built: the schema production has, which `buzzctl migrate adopt` compares
+// a dump of the database with. Derived, never edited.
+//
+//go:embed drizzle-dump/buzz.sql
+var DrizzleBuzz string
+
+//go:embed drizzle-dump/bot.sql
+var DrizzleBot string
+
 var (
 	// Buzz is the buzz migrations: buzz's tables in the public schema.
 	Buzz = sub("buzz")

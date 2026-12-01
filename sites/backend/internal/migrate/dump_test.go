@@ -7,32 +7,16 @@ import (
 	"testing"
 )
 
-// A baseline migration and a pg_dump of a database with the same schema read
-// the same once what says nothing about the schema is gone.
+// Two dumps of databases with the same schema read the same once what says nothing
+// about the schema is gone.
 func TestCanonReadsOnlyTheSchema(t *testing.T) {
 	t.Parallel()
-	migration := `-- +goose Up
---
--- A comment.
--- +goose StatementBegin
-DO $$
-BEGIN
-  CREATE ROLE bot_app;
-END;
-$$;
--- +goose StatementEnd
-
-CREATE SCHEMA IF NOT EXISTS discord_bot;
-
-CREATE TABLE discord_bot.t (
-    id integer NOT NULL
-);
-`
-	dump := "--\r\n-- PostgreSQL database dump\r\n--\r\n\r\n\\restrict AAAA\r\n\r\n" +
-		"SET statement_timeout = 0;\r\nSET transaction_timeout = 0;\r\nSELECT pg_catalog.set_config('search_path', '', false);\r\nSET default_table_access_method = heap;\r\n\r\n" +
-		"CREATE SCHEMA discord_bot;\r\n\r\nCREATE TABLE discord_bot.t (\r\n    id integer NOT NULL\r\n);   \r\n\r\n\\unrestrict AAAA\r\n"
+	a := "--\n-- PostgreSQL database dump\n--\n\n\\restrict AAAA\n\n" +
+		"SET statement_timeout = 0;\nSET transaction_timeout = 0;\nSELECT pg_catalog.set_config('search_path', '', false);\nSET default_table_access_method = heap;\n\n" +
+		"CREATE SCHEMA discord_bot;\n\nCREATE TABLE discord_bot.t (\n    id integer NOT NULL\n);\n\n\\unrestrict AAAA\n"
+	b := strings.ReplaceAll(strings.ReplaceAll(a, "AAAA", "BBBB"), "\n", "\r\n") + "   \r\n"
 	want := []string{"CREATE SCHEMA discord_bot;", "CREATE TABLE discord_bot.t (", "    id integer NOT NULL", ");"}
-	for name, got := range map[string][]string{"migration": canon(migration), "dump": canon(dump)} {
+	for name, got := range map[string][]string{"a": canon(a), "b": canon(b)} {
 		if !slices.Equal(got, want) {
 			t.Errorf("canon(%s) = %q, want %q", name, got, want)
 		}
@@ -40,7 +24,7 @@ CREATE TABLE discord_bot.t (
 }
 
 // A Neon project has extensions installed that no table here uses, and a dump of
-// the database lists them; the baseline does not make them.
+// the database lists them; a Drizzle-built dump from another server does not.
 func TestCanonIgnoresInstalledExtensions(t *testing.T) {
 	t.Parallel()
 	dump := "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;\n\nCOMMENT ON EXTENSION pg_stat_statements IS 'track statistics';\n\nCREATE TABLE public.t (\n    id integer NOT NULL\n);\n"

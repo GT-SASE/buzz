@@ -125,7 +125,7 @@ Add a table + migration
 2. Mirror it in `packages/db/src/schema.ts` with `createTable("name", ...)` and index/constraint names through `idx("...")` (prefix `buzz_`), because the TypeScript code reads that file, not the SQL.
 3. `bun run db:migrate` on a disposable DB (`DATABASE_URL`), then `cd sites/backend && CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`; CI fails on a stale `internal/db`. Production applies it in the backend service's build, before `go build`.
 4. The bot's database is separate: a file in `sites/backend/db/migrations/bot`, with the `bot_app` REVOKEs and grants repeated for a new object. Production is a manual owner step, migrations before code: `go run ./cmd/buzzctl migrate up bot` from `sites/backend` with the owner's direct URL (`sites/discord-bot/docs/RUNBOOK.md`).
-5. A database that Drizzle built is not run with `up`: the owner runs `buzzctl migrate adopt buzz` (and `bot`) once, which checks its schema is the baseline's with a read-only `pg_dump` and records the baseline as applied.
+5. A database that Drizzle built is not run with `up`: the owner runs `buzzctl migrate adopt buzz` (and `bot`) once, which checks its schema is the one Drizzle left (`sites/backend/db/migrations/drizzle-dump`) with a read-only `pg_dump` and records the baseline as applied.
 
 Add a portal admin page
 1. Create `sites/web/src/app/portal/(member)/admin/<name>/page.tsx`; prefetch with `api.<router>.<proc>.prefetch()` and wrap in `HydrateClient` like `admin/pages/page.tsx`.

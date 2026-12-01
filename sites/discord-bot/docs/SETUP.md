@@ -86,7 +86,7 @@ DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate up bot
 
 **Expect:** `OK    up 00001_baseline.sql`. Run it again and it prints `bot: no pending migrations` and changes nothing; two at once take turns.
 
-**A database the old Drizzle migrator already migrated** (production) has every table, so `up` stops with `built by Drizzle`. Run `DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate adopt bot` once instead, with a `pg_dump` of the server's major version on the PATH (or in `PG_DUMP`). It checks that the schema is the baseline's with a read-only dump, records the baseline as applied, and changes nothing else; on a difference it prints the lines and records nothing.
+**A database the old Drizzle migrator already migrated** (production) has every table, so `up` stops with `built by Drizzle`. Run `DATABASE_URL="$OWNER_URL" go run ./cmd/buzzctl migrate adopt bot` once instead, with a `pg_dump` of the server's major version on the PATH (or in `PG_DUMP`). It checks that the schema is the one the Drizzle migrations left, with a read-only dump, records the baseline as applied, and changes nothing else; on a difference it prints the lines and records nothing.
 
 **Failure looks like:** `permission denied`. Use the project's owner role, never `bot_app`. `schema "discord_bot" does not exist` means the SQL above was not run.
 
