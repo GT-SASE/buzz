@@ -93,6 +93,11 @@ func dumpCommand(ctx context.Context, pgDump []string, rawURL string, args []str
 // them). Neither is part of the schema.
 var reSetting = regexp.MustCompile(`^(SET [a-z_.]+ = .*;|SELECT pg_catalog\.set_config\('search_path', '', false\);|CREATE EXTENSION .*;|COMMENT ON EXTENSION .*;)$`)
 
+// Neon stamps each column of its own with an attribute option, pg_attver, which a
+// dump writes as one ALTER per column. It is the platform's, not the schema's: a
+// column whose only option is that one says the same as a column with none.
+var reNeonAttver = regexp.MustCompile(`^ALTER TABLE ONLY [^ ]+ ALTER COLUMN (?:"[^"]+"|[^ ]+) SET \(pg_attver=[0-9]+\);$`)
+
 // canon is the schema a dump makes, one statement line a string, so that two
 // dumps of databases with the same schema compare equal. It drops what says
 // nothing about the schema: comments, blank lines, the dump's session settings and
@@ -104,7 +109,7 @@ func canon(dump string) []string {
 		switch {
 		case strings.TrimSpace(line) == "", strings.HasPrefix(strings.TrimSpace(line), "--"),
 			strings.HasPrefix(line, `\restrict `), strings.HasPrefix(line, `\unrestrict `),
-			reSetting.MatchString(line):
+			reSetting.MatchString(line), reNeonAttver.MatchString(line):
 		default:
 			out = append(out, line)
 		}

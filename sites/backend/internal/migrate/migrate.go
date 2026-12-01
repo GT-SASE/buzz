@@ -209,7 +209,7 @@ func Adopt(ctx context.Context, conn *sql.DB, set Set, dumper Dumper) (adopted b
 	if err != nil {
 		return false, err
 	}
-	if d := diff(canon(set.Drizzle), canon(string(dump)), 40); d != "" {
+	if d := diff(canon(set.Drizzle), canon(string(dump)), 200); d != "" {
 		return false, &MismatchError{Set: set.Name, Diff: d}
 	}
 

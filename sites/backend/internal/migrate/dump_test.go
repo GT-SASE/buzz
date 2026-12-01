@@ -34,6 +34,20 @@ func TestCanonIgnoresInstalledExtensions(t *testing.T) {
 	}
 }
 
+// Neon gives each column a pg_attver option, which a dump lists; another option on
+// a column is still the schema's.
+func TestCanonIgnoresNeonsAttver(t *testing.T) {
+	t.Parallel()
+	dump := "CREATE TABLE public.t (\n    id integer NOT NULL\n);\n\n" +
+		"ALTER TABLE ONLY public.t ALTER COLUMN id SET (pg_attver=273992952);\n" +
+		"ALTER TABLE ONLY public.t ALTER COLUMN \"actorId\" SET (pg_attver=1);\n" +
+		"ALTER TABLE ONLY public.t ALTER COLUMN id SET (n_distinct=-1);\n"
+	want := []string{"CREATE TABLE public.t (", "    id integer NOT NULL", ");", "ALTER TABLE ONLY public.t ALTER COLUMN id SET (n_distinct=-1);"}
+	if got := canon(dump); !slices.Equal(got, want) {
+		t.Errorf("canon = %q, want %q", got, want)
+	}
+}
+
 // A column that is not in both is a difference, whatever else matches.
 func TestCanonSeesAColumn(t *testing.T) {
 	t.Parallel()
