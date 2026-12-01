@@ -1,3 +1,4 @@
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -5,8 +6,8 @@ import { Suspense } from "react";
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
 import { Button } from "~/components/ui/button";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import { schoolYear } from "@buzz/api";
 import AdminLoading from "../loading";
 import { ElectionAdmin } from "./election-admin";
@@ -29,8 +30,8 @@ export default function AdminElectionsPage() {
 async function AdminElectionsBody() {
   const currentYear = schoolYear(new Date());
   await Promise.all([
-    api.election.list.prefetch({ year: currentYear }),
-    api.election.years.prefetch(),
+    prefetch(ElectionService.method.list, { year: currentYear }),
+    prefetch(ElectionService.method.years, {}),
   ]);
 
   return (

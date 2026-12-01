@@ -1,10 +1,11 @@
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/hydrate";
-import { api } from "~/trpc/server";
+import { HydrateClient } from "~/rpc/hydrate";
+import { prefetch } from "~/rpc/server";
 import PortalLoading from "../loading";
 import { ElectionsView } from "./elections-view";
 
@@ -25,7 +26,7 @@ export default function ElectionsPage() {
 
 async function ElectionsBody() {
   await requireSession("/portal/elections");
-  await api.election.current.prefetch();
+  await prefetch(ElectionService.method.current, {});
 
   return (
     <HydrateClient>
