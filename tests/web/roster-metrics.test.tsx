@@ -1,5 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "bun:test";
+
+import { MemberService } from "../../packages/contract/src/gen/buzz/v1/member_pb";
+import { renderWithRpc } from "../helpers/rpc-render";
+
+import { RosterMetrics } from "../../sites/web/src/app/portal/(member)/admin/members/roster-metrics";
 
 type Metrics = {
   total: number;
@@ -12,28 +18,12 @@ type Metrics = {
   totalPoints: number;
   averagePoints: number;
   tiers: { min: number; members: number }[];
-  since: { last30: Date; schoolYear: Date };
 };
 
 const answer: { data: Metrics | null; sent: number[] } = {
   data: null,
   sent: [],
 };
-
-mock.module("~/trpc/react", () => ({
-  api: {
-    member: {
-      metrics: {
-        useQuery: (input: { tiers: number[] }) => {
-          answer.sent = input.tiers;
-          return { isPending: false, error: null, data: answer.data };
-        },
-      },
-    },
-  },
-}));
-
-import { RosterMetrics } from "../../sites/web/src/app/portal/(member)/admin/members/roster-metrics";
 
 const FULL: Metrics = {
   total: 40,
@@ -55,11 +45,25 @@ const FULL: Metrics = {
     { min: 170, members: 1 },
     { min: 230, members: 0 },
   ],
-  since: {
-    last30: new Date("2026-08-03T00:00:00.000Z"),
-    schoolYear: new Date("2026-08-01T04:00:00.000Z"),
-  },
 };
+
+/** Go answers the roster's figures; the card asks for them and reads them back. */
+function renderMetrics() {
+  return renderWithRpc(<RosterMetrics />, (router) => {
+    router.service(MemberService, {
+      metrics: (request) => {
+        answer.sent = request.tiers;
+        return {
+          ...answer.data,
+          since: {
+            last30: timestampFromDate(new Date("2026-08-03T00:00:00.000Z")),
+            schoolYear: timestampFromDate(new Date("2026-08-01T04:00:00.000Z")),
+          },
+        };
+      },
+    });
+  });
+}
 
 afterEach(() => {
   cleanup();
@@ -68,14 +72,14 @@ afterEach(() => {
 });
 
 describe("RosterMetrics", () => {
-  it("reports the roster in figures", () => {
+  it("reports the roster in figures", async () => {
     answer.data = FULL;
-    render(<RosterMetrics />);
+    renderMetrics();
 
     expect(
-      screen.getByRole("heading", { name: "Roster at a glance" }),
+      await screen.findByRole("heading", { name: "Roster at a glance" }),
     ).toBeTruthy();
-    expect(screen.getByText("40")).toBeTruthy();
+    expect(await screen.findByText("40")).toBeTruthy();
     expect(screen.getByText("3 officers")).toBeTruthy();
     expect(screen.getByText("22")).toBeTruthy();
     expect(screen.getByText("55% of the roster")).toBeTruthy();
@@ -87,18 +91,19 @@ describe("RosterMetrics", () => {
   });
 
   /** The floors are the contract between the card and the server's banding. */
-  it("asks for the bands the tier table is built from", () => {
+  it("asks for the bands the tier table is built from", async () => {
     answer.data = FULL;
-    render(<RosterMetrics />);
+    renderMetrics();
 
+    await screen.findByText("40");
     expect(answer.sent).toEqual([0, 15, 30, 50, 80, 120, 170, 230]);
   });
 
-  it("names each band and gives its share of the roster", () => {
+  it("names each band and gives its share of the roster", async () => {
     answer.data = FULL;
-    render(<RosterMetrics />);
+    renderMetrics();
 
-    expect(screen.getByText("Distinguished")).toBeTruthy();
+    expect(await screen.findByText("Distinguished")).toBeTruthy();
     expect(screen.getByText("230+ pts")).toBeTruthy();
     // 18 of 40 in the bottom band, 0 of 40 in the top.
     expect(screen.getByText("45%")).toBeTruthy();
@@ -109,16 +114,21 @@ describe("RosterMetrics", () => {
    * Bands are matched on their floor, not on their position in the response.
    * A count under the wrong name reads as fact and is worse than a zero.
    */
-  it("shows a band the server did not answer for as empty", () => {
-    answer.data = { ...FULL, tiers: [{ min: 0, members: 40 }] };
-    render(<RosterMetrics />);
+  it("shows a band the server did not answer for as empty", async () => {
+    answer.data = {
+      ...FULL,
+      tiers: [{ min: 0, members: 40 }],
+    };
+    renderMetrics();
 
-    const distinguished = screen.getByText("Distinguished").closest("li");
+    const distinguished = (await screen.findByText("Distinguished")).closest(
+      "li",
+    );
     expect(distinguished?.textContent).toContain("0");
     expect(distinguished?.textContent).not.toContain("40");
   });
 
-  it("says nobody has signed in rather than showing four zeroes", () => {
+  it("says nobody has signed in rather than showing four zeroes", async () => {
     answer.data = {
       ...FULL,
       total: 0,
@@ -132,9 +142,9 @@ describe("RosterMetrics", () => {
       averagePoints: 0,
       tiers: FULL.tiers.map((band) => ({ ...band, members: 0 })),
     };
-    render(<RosterMetrics />);
+    renderMetrics();
 
-    expect(screen.getByText("Nobody has signed in yet.")).toBeTruthy();
+    expect(await screen.findByText("Nobody has signed in yet.")).toBeTruthy();
     expect(screen.queryByText("Distinguished")).toBeNull();
   });
 });

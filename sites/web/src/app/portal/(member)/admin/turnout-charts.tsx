@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { formatDate } from "~/app/portal/_lib/format";
-import { type RouterOutputs } from "~/trpc/react";
+import type { Turnout } from "~/rpc/shapes-a";
 
-type Turnout = RouterOutputs["chapter"]["turnout"];
 type TurnoutEvent = Turnout["events"][number];
 
 /**

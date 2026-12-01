@@ -1,5 +1,12 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
+
+import {
+  MemberService,
+  type MemberServiceMetricsResponse,
+} from "@buzz/contract/gen/buzz/v1/member_pb";
+
 import {
   Figure,
   figureGrid,
@@ -7,9 +14,8 @@ import {
 } from "~/app/portal/_components/figures";
 import { Skeleton } from "~/components/ui/skeleton";
 import { tierFloors, tiers } from "~/data/portal";
-import { api, type RouterOutputs } from "~/trpc/react";
 
-type Metrics = RouterOutputs["member"]["metrics"];
+type Metrics = MemberServiceMetricsResponse;
 
 function share(part: number, whole: number) {
   return whole === 0 ? 0 : Math.round((part / whole) * 100);
@@ -147,7 +153,9 @@ function MetricsSkeleton() {
 
 /** The roster, in figures. Sits above the table and never blocks it. */
 export function RosterMetrics() {
-  const metrics = api.member.metrics.useQuery({ tiers: tierFloors });
+  const metrics = useQuery(MemberService.method.metrics, {
+    tiers: tierFloors,
+  });
 
   return (
     <section
