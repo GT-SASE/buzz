@@ -1,5 +1,7 @@
 "use client";
 
+import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +11,9 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { rpcMessage } from "~/rpc/common-b";
+import { useInvalidate } from "~/rpc/invalidate-b";
+import { mentorshipRole, toMine, toMyGroup, type Seat } from "~/rpc/mentorship";
 import { KinGroups } from "./kin-groups";
 
 const roles = [
@@ -25,8 +29,6 @@ const roles = [
   },
 ];
 
-type Signup = RouterOutputs["mentorship"]["mine"];
-
 export function MentorshipSignup({
   name,
   term,
@@ -34,7 +36,7 @@ export function MentorshipSignup({
   name: string;
   term: string;
 }) {
-  const mine = api.mentorship.mine.useQuery();
+  const mine = useQuery(MentorshipService.method.mine, {}, { select: toMine });
 
   if (mine.isPending) {
     return (
@@ -55,14 +57,12 @@ export function MentorshipSignup({
   if (mine.error) {
     return (
       <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {mine.error.message}
+        {rpcMessage(mine.error)}
       </p>
     );
   }
 
-  return (
-    <MentorshipSignupForm name={name} term={term} row={mine.data ?? null} />
-  );
+  return <MentorshipSignupForm name={name} term={term} row={mine.data} />;
 }
 
 function MentorshipSignupForm({
@@ -72,25 +72,29 @@ function MentorshipSignupForm({
 }: {
   name: string;
   term: string;
-  row: Signup;
+  row: Seat | null;
 }) {
-  const utils = api.useUtils();
-  const myGroup = api.mentorship.myGroup.useQuery();
+  const invalidate = useInvalidate();
+  const myGroup = useQuery(
+    MentorshipService.method.myGroup,
+    {},
+    { select: toMyGroup },
+  );
   const [role, setRole] = useState<"mentor" | "mentee">(row?.role ?? "mentee");
   const [note, setNote] = useState(row?.note ?? "");
 
-  const enroll = api.mentorship.expressInterest.useMutation({
+  const enroll = useMutation(MentorshipService.method.expressInterest, {
     onSuccess: async () => {
       toast.success("You're on the list.");
-      await utils.mentorship.mine.invalidate();
+      await invalidate(MentorshipService.method.mine);
     },
   });
-  const withdraw = api.mentorship.withdraw.useMutation({
+  const withdraw = useMutation(MentorshipService.method.withdraw, {
     onSuccess: async () => {
       toast.success("Signup withdrawn.");
-      await utils.mentorship.mine.invalidate();
+      await invalidate(MentorshipService.method.mine);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(rpcMessage(error)),
   });
 
   const locked = row?.status === "enrolled";
@@ -137,7 +141,10 @@ function MentorshipSignupForm({
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = note.trim();
-            enroll.mutate({ role, note: trimmed ? trimmed : undefined });
+            enroll.mutate({
+              role: mentorshipRole.value(role),
+              note: trimmed ? trimmed : undefined,
+            });
           }}
         >
           <fieldset className="grid gap-3">
@@ -203,7 +210,7 @@ function MentorshipSignupForm({
           type="button"
           variant="ghost"
           disabled={withdraw.isPending}
-          onClick={() => withdraw.mutate()}
+          onClick={() => withdraw.mutate({})}
           className="text-ink-muted mt-4 h-11 px-0"
         >
           Withdraw signup
@@ -212,7 +219,7 @@ function MentorshipSignupForm({
 
       {enroll.error && (
         <Alert variant="destructive" className="border-hairline mt-6">
-          <AlertDescription>{enroll.error.message}</AlertDescription>
+          <AlertDescription>{rpcMessage(enroll.error)}</AlertDescription>
         </Alert>
       )}
 
