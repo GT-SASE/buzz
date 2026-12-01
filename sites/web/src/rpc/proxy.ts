@@ -37,14 +37,18 @@ function refuse(status: number, code: string, message: string): Response {
 
 const unavailable = () => refuse(503, "unavailable", "Backend unavailable.");
 
-/** What `work` answers, or the reason `signal` aborted, whichever comes first. */
+/**
+ * What `work` answers, or the reason `signal` aborted, whichever comes first.
+ * `work` is always attached to, so a read that fails after the deadline has
+ * passed is handled here and never left rejecting with no one waiting.
+ */
 function before<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
+    work.then(resolve, reject);
     if (signal.aborted) return reject(signal.reason as Error);
     signal.addEventListener("abort", () => reject(signal.reason as Error), {
       once: true,
     });
-    work.then(resolve, reject);
   });
 }
 

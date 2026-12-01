@@ -536,6 +536,34 @@ describe("the request it accepts", () => {
     expect(sent).toEqual([]);
   });
 
+  it("leaves no rejection unhandled when the browser is gone before its body is read", async () => {
+    const unhandled: unknown[] = [];
+    const note = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", note);
+    const { sent, send } = backend();
+    // The socket reset with the deadline already passed, so the read fails
+    // and nothing is waiting on it.
+    const resetting = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.error(new Error("socket reset")),
+    });
+    const response = await proxyRpc(
+      new Request("https://buzz.test/api/rpc/x", {
+        method: "POST",
+        body: resetting,
+        duplex: "half",
+        signal: AbortSignal.abort(),
+        headers: { "content-type": "application/json" },
+      } as RequestInit),
+      GET_BANNER,
+      { target: TARGET, onDrain: noop, fetch: send },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    process.off("unhandledRejection", note);
+    expect(response.status).toBe(503);
+    expect(sent).toEqual([]);
+    expect(unhandled).toEqual([]);
+  });
+
   it("accepts a body of exactly the cap", async () => {
     const { sent, send } = backend();
     const response = await proxyRpc(
