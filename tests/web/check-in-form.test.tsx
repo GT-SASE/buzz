@@ -1,4 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { EventService } from "../../packages/contract/src/gen/buzz/v1/event_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import {
@@ -11,29 +14,31 @@ import {
   vi,
 } from "bun:test";
 
+import { rpcWrapper } from "../helpers/event-rpc";
 import { push } from "../mocks/next-navigation";
 
-const mutation: {
-  isPending: boolean;
-  data: unknown;
-  error: { message: string; data?: { code: string } } | undefined;
-  onError:
-    | ((
-        error: { message: string; data?: { code: string } },
-        variables: { code: string },
-      ) => void)
-    | undefined;
-} = {
-  isPending: false,
-  data: undefined,
-  error: undefined,
-  onError: undefined,
-};
-
-const mutate = vi.fn();
+const checkIn = vi.fn(async (request: { code: string }) => {
+  void request;
+  return {
+    eventTitle: "Fall GBM",
+    pointsEarned: 15,
+    totalPoints: 40,
+    totalEvents: 3,
+  };
+});
 const toastError = vi.fn();
 const cameraFail = { current: false };
-const peek = { data: undefined as unknown };
+const peek = {
+  event: undefined as
+    | undefined
+    | {
+        title: string;
+        startsAt: ReturnType<typeof timestampFromDate>;
+        location?: string;
+        pointsValue: number;
+        checkInOpen: boolean;
+      },
+};
 
 mock.module("sonner", () => ({
   toast: {
@@ -57,40 +62,6 @@ mock.module("next/link", () => ({
   ),
 }));
 
-mock.module("~/trpc/react", () => ({
-  api: {
-    useUtils: () => ({
-      event: {
-        home: { invalidate: vi.fn() },
-        myStats: { invalidate: vi.fn() },
-        myEvents: { invalidate: vi.fn() },
-        upcoming: { invalidate: vi.fn() },
-      },
-      member: { leaderboard: { invalidate: vi.fn() } },
-    }),
-    event: {
-      peek: { useQuery: () => ({ data: peek.data }) },
-      checkIn: {
-        useMutation: (opts: {
-          onError?: (
-            error: { message: string; data?: { code: string } },
-            variables: { code: string },
-          ) => void;
-        }) => {
-          mutation.onError = opts.onError;
-          return {
-            mutate: (input: { code: string }) => mutate(input),
-            isPending: mutation.isPending,
-            data: mutation.data,
-            error: mutation.error,
-            reset: vi.fn(),
-          };
-        },
-      },
-    },
-  },
-}));
-
 const { useEffect } = await import("react");
 const actualScanner =
   (await import("~/app/portal/(member)/check-in/scanner")) as Record<
@@ -101,20 +72,29 @@ mock.module("~/app/portal/(member)/check-in/scanner", () => {
   return {
     ...actualScanner,
     Scanner: ({
+      onDetect,
       onUnavailable,
     }: {
+      onDetect: (code: string) => void;
       onUnavailable: (reason: string) => void;
     }) => {
       useEffect(() => {
         if (cameraFail.current) onUnavailable("This device has no camera.");
       }, [onUnavailable]);
-      return cameraFail.current ? null : <div data-testid="scanner" />;
+      return cameraFail.current ? null : (
+        <button data-testid="scanner" onClick={() => onDetect("WXYZ6789")} />
+      );
     },
   };
 });
 
-import { CheckInForm } from "~/app/portal/(member)/check-in/check-in-form";
-import { checkInPath, signInPath } from "~/app/portal/_lib/paths";
+const { CheckInForm } =
+  await import("~/app/portal/(member)/check-in/check-in-form");
+const { checkInPath, signInPath } = await import("~/app/portal/_lib/paths");
+
+let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
+const mount = (initialCode: string) =>
+  render(<CheckInForm initialCode={initialCode} />, { wrapper });
 
 describe("CheckInForm", () => {
   afterEach(() => {
@@ -123,28 +103,30 @@ describe("CheckInForm", () => {
 
   beforeEach(() => {
     push.mockReset();
-    peek.data = undefined;
-    mutate.mockReset();
+    peek.event = undefined;
+    checkIn.mockClear();
     toastError.mockReset();
-    mutation.isPending = false;
-    mutation.data = undefined;
-    mutation.error = undefined;
-    mutation.onError = undefined;
     cameraFail.current = false;
+    ({ wrapper } = rpcWrapper(({ service }) => {
+      service(EventService, {
+        peek: () => ({ event: peek.event }),
+        checkIn: (request) => checkIn(request),
+      });
+    }));
   });
 
   it("when the camera cannot start, tells the member to scan with their phone or ask an officer", async () => {
     cameraFail.current = true;
-    render(<CheckInForm initialCode="" />);
+    mount("");
 
     expect(await screen.findByText("The scanner cannot start")).toBeTruthy();
     expect(screen.getByText("This device has no camera.")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(mutate).not.toHaveBeenCalled();
+    expect(checkIn).not.toHaveBeenCalled();
   });
 
   it("shows the scanner when the camera is available, with no typed-code field", () => {
-    render(<CheckInForm initialCode="" />);
+    mount("");
 
     expect(screen.getByTestId("scanner")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -152,57 +134,95 @@ describe("CheckInForm", () => {
 
   it("asks for a tap before checking in a code that arrived in the URL", async () => {
     const user = userEvent.setup();
-    render(<CheckInForm initialCode="ABCD2345" />);
+    mount("ABCD2345");
 
     expect(screen.getByText("Check in to this event?")).toBeTruthy();
-    expect(mutate).not.toHaveBeenCalled();
+    expect(checkIn).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Check in" }));
-    expect(mutate).toHaveBeenCalledWith({ code: "ABCD2345" });
+    await waitFor(() => expect(checkIn).toHaveBeenCalledTimes(1));
+    expect(checkIn.mock.calls[0]?.[0]).toMatchObject({ code: "ABCD2345" });
+  });
+
+  it("shows the points and the totals once the check-in goes through", async () => {
+    const user = userEvent.setup();
+    mount("ABCD2345");
+
+    await user.click(screen.getByRole("button", { name: "Check in" }));
+    expect(await screen.findByText("+15")).toBeTruthy();
+    expect(screen.getByText("Fall GBM")).toBeTruthy();
+    expect(document.body.textContent).toContain("40 points across 3 events.");
   });
 
   it("names the event on the confirm screen, and says when it is closed", async () => {
-    peek.data = {
+    peek.event = {
       title: "Fall GBM",
-      startsAt: new Date("2026-10-14T18:00:00Z"),
+      startsAt: timestampFromDate(new Date("2026-10-14T18:00:00Z")),
       location: "Klaus 1443",
       pointsValue: 15,
       checkInOpen: true,
     };
-    const { unmount } = render(<CheckInForm initialCode="ABCD2345" />);
-    expect(screen.getByText("Check in to Fall GBM?")).toBeTruthy();
+    const { unmount } = mount("ABCD2345");
+    expect(await screen.findByText("Check in to Fall GBM?")).toBeTruthy();
     expect(screen.getByText("+15 pts")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Check in" })).toBeTruthy();
     unmount();
 
-    peek.data = { ...(peek.data as object), checkInOpen: false };
-    render(<CheckInForm initialCode="ABCD2345" />);
-    expect(screen.getByText("Check-in for this event is closed.")).toBeTruthy();
+    peek.event = { ...peek.event, checkInOpen: false };
+    mount("ABCD2345");
+    expect(
+      await screen.findByText("Check-in for this event is closed."),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
   });
 
   it("reads a scanned #code= and clears it from the address bar once used", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/portal/check-in#code=ABCD2345");
-    render(<CheckInForm initialCode="" />);
+    mount("");
 
     expect(screen.getByText("Check in to this event?")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Check in" }));
-    expect(mutate).toHaveBeenCalledWith({ code: "ABCD2345" });
+    await waitFor(() => expect(checkIn).toHaveBeenCalledTimes(1));
+    expect(checkIn.mock.calls[0]?.[0]).toMatchObject({ code: "ABCD2345" });
     expect(window.location.hash).toBe("");
   });
 
   it("sends an expired session back to sign-in", async () => {
     const user = userEvent.setup();
-    render(<CheckInForm initialCode="ABCD2345" />);
+    checkIn.mockImplementationOnce(() =>
+      Promise.reject(new ConnectError("UNAUTHORIZED", Code.Unauthenticated)),
+    );
+    mount("ABCD2345");
 
     await user.click(screen.getByRole("button", { name: "Check in" }));
-    mutation.onError?.(
-      { message: "Unauthorized", data: { code: "UNAUTHORIZED" } },
-      { code: "ABCD2345" },
-    );
 
-    expect(push).toHaveBeenCalledWith(signInPath(checkInPath("ABCD2345")));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(signInPath(checkInPath("ABCD2345"))),
+    );
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("says why a code was refused, in the server's words and without Connect's code prefix", async () => {
+    const user = userEvent.setup();
+    checkIn.mockImplementationOnce(() =>
+      Promise.reject(
+        new ConnectError("Check-in is closed.", Code.FailedPrecondition),
+      ),
+    );
+    mount("ABCD2345");
+
+    await user.click(screen.getByRole("button", { name: "Check in" }));
+
+    expect(await screen.findByText("Check-in is closed.")).toBeTruthy();
+    expect(
+      screen.getByText("Not checked in", {
+        selector: "[data-slot=alert-title]",
+      }),
+    ).toBeTruthy();
+    expect(toastError).toHaveBeenCalledWith("Not checked in", {
+      description: "Check-in is closed.",
+    });
+    expect(push).not.toHaveBeenCalled();
   });
 });

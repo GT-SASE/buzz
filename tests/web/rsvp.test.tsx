@@ -12,7 +12,26 @@ const started = () => new Date(Date.now() - HOUR).toISOString();
 
 type Call = { url: string; method: string; body: string | null };
 
-/** A stand-in for /api/auth/session and the three tRPC procedures. */
+const SERVICE = "/api/rpc/buzz.v1.EventService";
+
+/**
+ * Connect's JSON leaves a field out when it holds the zero value: an empty list,
+ * `false`, an unset place in line. A stand-in for Go has to do the same, or the
+ * client is only tested against answers it would never get.
+ */
+function wire(value: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([, field]) =>
+        field !== false &&
+        field !== null &&
+        field !== undefined &&
+        !(Array.isArray(field) && field.length === 0),
+    ),
+  );
+}
+
+/** A stand-in for /api/auth/session and the three Connect methods. */
 function server(options: {
   signedIn: boolean;
   going?: string[];
@@ -21,7 +40,7 @@ function server(options: {
   waitlisted?: Record<string, number>;
   /** What event.rsvp answers: a seat, or a place in the line. */
   rsvpAnswer?: { waitlisted: boolean; waitlistPosition: number | null };
-  /** Status code and tRPC error message for the next RSVP or cancel. */
+  /** Status code and Connect error for the next RSVP or cancel. */
   failWith?: { status: number; message: string; code?: string };
   statusLookupFails?: boolean;
   offline?: boolean;
@@ -32,7 +51,7 @@ function server(options: {
       status,
       headers: { "content-type": "application/json" },
     });
-  const ok = (value: unknown) => json({ result: { data: { json: value } } });
+  const ok = (value: Record<string, unknown>) => json(wire(value));
 
   globalThis.fetch = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -48,14 +67,11 @@ function server(options: {
       if (url.startsWith("/api/auth/session")) {
         return json(options.signedIn ? { user: { id: "me" } } : null);
       }
-      if (url.includes("event.rsvpState")) {
+      if (url === `${SERVICE}/RsvpState`) {
         if (options.statusLookupFails) return json({}, 500);
-        const input = new URL(url, "http://localhost").searchParams.get(
-          "input",
-        )!;
-        const { eventIds } = (
-          JSON.parse(input) as { json: { eventIds: string[] } }
-        ).json;
+        const { eventIds } = JSON.parse(String(init?.body)) as {
+          eventIds: string[];
+        };
         return ok({
           going: eventIds.filter((id) => options.going?.includes(id)),
           waitlisted: eventIds
@@ -66,14 +82,9 @@ function server(options: {
       }
       if (options.failWith) {
         const { status, message, code } = options.failWith;
-        return json(
-          {
-            error: { json: { message, data: { code: code ?? "BAD_REQUEST" } } },
-          },
-          status,
-        );
+        return json({ code: code ?? "invalid_argument", message }, status);
       }
-      if (url.endsWith("event.rsvp"))
+      if (url === `${SERVICE}/Rsvp`)
         return ok({
           rsvped: !(options.rsvpAnswer?.waitlisted ?? false),
           invited: !options.rsvpAnswer?.waitlisted,
@@ -81,7 +92,7 @@ function server(options: {
           waitlistPosition: null,
           ...options.rsvpAnswer,
         });
-      if (url.endsWith("event.cancelRsvp")) {
+      if (url === `${SERVICE}/CancelRsvp`) {
         return ok({ rsvped: false, uninvited: true });
       }
       return json({}, 404);
@@ -90,8 +101,12 @@ function server(options: {
 
   return {
     calls,
-    trpc: () => calls.filter((call) => call.url.startsWith("/api/trpc")),
-    posts: () => calls.filter((call) => call.method === "POST"),
+    rpc: () => calls.filter((call) => call.url.startsWith("/api/rpc")),
+    /** The writes: the lookup is a POST too, but it changes nothing. */
+    posts: () =>
+      calls.filter(
+        (call) => call.method === "POST" && !call.url.endsWith("/RsvpState"),
+      ),
   };
 }
 
@@ -151,7 +166,7 @@ describe("signed out", () => {
     expect(api.calls[0]!.url).toBe("/api/auth/session");
     expect(screen.getByRole("link", { name: "Sign in to RSVP" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(api.trpc()).toEqual([]);
+    expect(api.rpc()).toEqual([]);
   });
 
   it("says RSVPs are closed instead of offering a sign-in for an event that started", async () => {
@@ -181,7 +196,7 @@ describe("an event with no seat left", () => {
     expect(screen.getByRole("status").textContent).toContain(
       "You're on the waitlist, number 3.",
     );
-    expect(api.posts()[0]!.url).toBe("/api/trpc/event.rsvp");
+    expect(api.posts()[0]!.url).toBe(`${SERVICE}/Rsvp`);
   });
 
   it("shows a member already waiting their place and lets them leave", async () => {
@@ -192,7 +207,7 @@ describe("an event with no seat left", () => {
       screen.getByRole("button", { name: "Leave waitlist for GBM 4" }),
     );
     await waitFor(() =>
-      expect(api.posts()[0]!.url).toBe("/api/trpc/event.cancelRsvp"),
+      expect(api.posts()[0]!.url).toBe(`${SERVICE}/CancelRsvp`),
     );
     expect(screen.queryByText("Waitlist, number 2")).toBeNull();
   });
@@ -216,7 +231,7 @@ describe("signed in, not RSVPed", () => {
     expect(screen.queryByRole("link", { name: "Sign in to RSVP" })).toBeNull();
   });
 
-  it("RSVPs through event.rsvp and shows the confirmed state", async () => {
+  it("RSVPs through EventService.Rsvp and shows the confirmed state", async () => {
     const api = server({ signedIn: true });
     render(page({ title: "GBM 4" }));
     await userEvent.click(
@@ -230,9 +245,9 @@ describe("signed in, not RSVPed", () => {
 
     const [post] = api.posts();
     expect(post).toEqual({
-      url: "/api/trpc/event.rsvp",
+      url: `${SERVICE}/Rsvp`,
       method: "POST",
-      body: JSON.stringify({ json: { eventId: "e1" } }),
+      body: JSON.stringify({ eventId: "e1" }),
     });
     expect(screen.getByRole("status").textContent).toBe(
       "You're going. Calendar invite sent.",
@@ -280,7 +295,7 @@ describe("signed in, already RSVPed", () => {
     expect(api.posts()).toEqual([]);
   });
 
-  it("cancels through event.cancelRsvp and offers the RSVP button again", async () => {
+  it("cancels through EventService.CancelRsvp and offers the RSVP button again", async () => {
     const api = server({ signedIn: true, going: ["e1"] });
     render(page({ title: "GBM 4" }));
     await userEvent.click(
@@ -291,8 +306,8 @@ describe("signed in, already RSVPed", () => {
     ).toBeTruthy();
     expect(screen.queryByText("You’re going")).toBeNull();
     expect(api.posts()[0]).toMatchObject({
-      url: "/api/trpc/event.cancelRsvp",
-      body: JSON.stringify({ json: { eventId: "e1" } }),
+      url: `${SERVICE}/CancelRsvp`,
+      body: JSON.stringify({ eventId: "e1" }),
     });
     expect(screen.getByRole("status").textContent).toBe(
       "RSVP cancelled and taken off your calendar.",
@@ -339,7 +354,11 @@ describe("what the server says no to", () => {
   it("asks to sign in again when the session ended", async () => {
     server({
       signedIn: true,
-      failWith: { status: 401, message: "UNAUTHORIZED", code: "UNAUTHORIZED" },
+      failWith: {
+        status: 401,
+        message: "UNAUTHORIZED",
+        code: "unauthenticated",
+      },
     });
     render(page({}));
     await userEvent.click(await screen.findByRole("button", { name: /^RSVP/ }));
@@ -409,7 +428,7 @@ describe("coming back from sign-in", () => {
     render(page({ returnTo: "e1", title: "GBM 4" }));
     expect(await screen.findByText("You’re going")).toBeTruthy();
     expect(api.posts()).toHaveLength(1);
-    expect(api.posts()[0]!.url).toBe("/api/trpc/event.rsvp");
+    expect(api.posts()[0]!.url).toBe(`${SERVICE}/Rsvp`);
     expect(search()).toBe("");
     expect(screen.getByRole("status").textContent).toContain("You're going.");
   });
@@ -580,13 +599,11 @@ describe("a list of events", () => {
     expect(api.calls.filter((c) => c.url.startsWith("/api/auth"))).toHaveLength(
       1,
     );
-    const lookups = api.trpc();
+    const lookups = api.rpc();
     expect(lookups).toHaveLength(1);
-    const input = new URL(lookups[0]!.url, "http://localhost").searchParams.get(
-      "input",
-    )!;
-    expect(JSON.parse(input)).toEqual({
-      json: { eventIds: ["e1", "e2", "e3"] },
+    expect(lookups[0]!.url).toBe(`${SERVICE}/RsvpState`);
+    expect(JSON.parse(lookups[0]!.body!)).toEqual({
+      eventIds: ["e1", "e2", "e3"],
     });
   });
 
@@ -603,9 +620,7 @@ describe("a list of events", () => {
       screen.getByRole("button", { name: "RSVP for Event e3" }),
     ).toBeTruthy();
     expect(api.posts()).toHaveLength(1);
-    expect(api.posts()[0]!.body).toBe(
-      JSON.stringify({ json: { eventId: "e1" } }),
-    );
+    expect(api.posts()[0]!.body).toBe(JSON.stringify({ eventId: "e1" }));
   });
 
   it("asks nothing when no event on the page takes RSVPs", async () => {

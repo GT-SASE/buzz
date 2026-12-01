@@ -1,11 +1,12 @@
 "use client";
 
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { useQuery } from "@connectrpc/connect-query";
 import { useEffect, useRef, useState } from "react";
 
 import { CheckInQr } from "~/app/portal/_components/check-in-qr";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import { api } from "~/trpc/react";
 
 /** Asks just after the server's window flips, so the new code is already there. */
 const REFETCH_SLACK_MS = 400;
@@ -40,7 +41,8 @@ export function RotatingCheckInQr({
   codeClassName?: string;
   barClassName?: string;
 }) {
-  const query = api.event.presentCode.useQuery(
+  const query = useQuery(
+    EventService.method.presentCode,
     { id: eventId },
     {
       // Re-fetched on a timer set below, not on an interval: the interval has

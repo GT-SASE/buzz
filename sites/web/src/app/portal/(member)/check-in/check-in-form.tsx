@@ -1,5 +1,9 @@
 "use client";
 
+import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
+import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { CameraOffIcon, OctagonXIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +24,7 @@ import {
 } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
-import { api } from "~/trpc/react";
+import { invalidate, isUnauthenticated, peekedEvent } from "~/rpc/events";
 import { Scanner, codeFromScan } from "./scanner";
 
 function codeFromHash() {
@@ -41,7 +45,7 @@ function clearCodeFromUrl() {
 
 export function CheckInForm({ initialCode }: { initialCode: string }) {
   const router = useRouter();
-  const utils = api.useUtils();
+  const queryClient = useQueryClient();
 
   /**
    * The server cannot see `#code=`, so nothing below renders until the browser
@@ -55,11 +59,13 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   );
   const hashCode = useSyncExternalStore(noSubscribe, codeFromHash, () => "");
   const [dismissed, setDismissed] = useState(false);
-  const peek = api.event.peek.useQuery(
+  const peek = useQuery(
+    EventService.method.peek,
     { code: (hashCode || initialCode).toUpperCase() },
     {
       enabled: hydrated && !dismissed && !!(hashCode || initialCode),
       retry: false,
+      select: peekedEvent,
     },
   );
   /** Set when a QR arrives in the URL, which needs a tap before it fires. */
@@ -82,28 +88,29 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     );
   }, []);
 
-  const checkIn = api.event.checkIn.useMutation({
+  const checkIn = useMutation(EventService.method.checkIn, {
     onSuccess: async (result) => {
       toast.success("Checked in", {
         description: `${result.eventTitle}, +${result.pointsEarned} points`,
       });
       // The dashboard is server-rendered, so both the query cache and the RSC
       // payload have to be told the totals moved.
-      await Promise.all([
-        utils.event.home.invalidate(),
-        utils.event.myStats.invalidate(),
-        utils.event.myEvents.invalidate(),
-        utils.event.upcoming.invalidate(),
-        utils.member.leaderboard.invalidate(),
-      ]);
+      await invalidate(
+        queryClient,
+        EventService.method.home,
+        EventService.method.myStats,
+        EventService.method.myEvents,
+        EventService.method.upcoming,
+        MemberService.method.leaderboard,
+      );
       router.refresh();
     },
     onError: (error, variables) => {
-      if (error.data?.code === "UNAUTHORIZED") {
+      if (isUnauthenticated(error)) {
         router.push(signInPath(checkInPath(variables.code)));
         return;
       }
-      toast.error("Not checked in", { description: error.message });
+      toast.error("Not checked in", { description: error.rawMessage });
     },
   });
 
@@ -182,7 +189,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     );
   }
 
-  if (checkIn.error?.data?.code === "UNAUTHORIZED") {
+  if (isUnauthenticated(checkIn.error)) {
     return (
       <Card className="border-hairline bg-paper rounded-lg">
         <CardContent
@@ -206,7 +213,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           <OctagonXIcon />
           <AlertTitle>Not checked in</AlertTitle>
           <AlertDescription>
-            <p>{checkIn.error.message}</p>
+            <p>{checkIn.error.rawMessage}</p>
           </AlertDescription>
         </Alert>
 
