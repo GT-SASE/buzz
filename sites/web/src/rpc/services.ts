@@ -87,3 +87,12 @@ export const ALLOWED = allowlist([
   PageService,
   ResumeService,
 ]);
+
+/**
+ * The services whose pages call Go through the proxy, by type name
+ * (`buzz.v1.EventService`). A flip in `GO` sends a router's tRPC calls to Go
+ * through the facade, but the proxy stays shut for it until the PR that moves
+ * its pages onto Connect (P21 to P23) adds it here: the browser reaches Go only
+ * the way the facade does until a page needs more. A test pins it empty.
+ */
+export const LIVE: ReadonlySet<string> = new Set<string>();

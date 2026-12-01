@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { backendHeaders } from "../../packages/contract/src/client";
 import { backendTarget, type Target } from "~/rpc/backend";
 import { MAX_BODY_BYTES, proxyRpc as forward } from "~/rpc/proxy";
-import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
+import { ALLOWED, LIVE, ROUTE_ONLY } from "~/rpc/services";
 
-// `GO` lists every router, the widest a flip could be; the shipped list is empty.
+// `GO` lists every router, the widest a flip could be, and every service has
+// moved its pages onto Connect (`LIVE`).
 const everything = { go: ["*"], shadow: [], forceTs: [] };
+const allLive: ReadonlySet<string> = new Set(ALLOWED.keys());
 const proxyRpc = (...[req, segments, deps]: Parameters<typeof forward>) =>
-  forward(req, segments, { lists: everything, ...deps });
+  forward(req, segments, { lists: everything, live: allLive, ...deps });
 
 const noop = () => undefined;
 const SECRET = "s".repeat(40);
@@ -66,7 +68,8 @@ afterEach(() => {
 });
 
 describe("which calls go to Go", () => {
-  it("forwards nothing while GO is empty, which is how it ships", async () => {
+  it("forwards nothing while GO is empty", async () => {
+    const empty = { go: [], shadow: [], forceTs: [] };
     const { sent, send } = backend();
     for (const [service, methods] of ALLOWED) {
       for (const method of methods.keys()) {
@@ -74,6 +77,8 @@ describe("which calls go to Go", () => {
           target: TARGET,
           onDrain: noop,
           fetch: send,
+          live: allLive,
+          lists: empty,
         });
         expect(response.status).toBe(404);
       }
@@ -98,6 +103,7 @@ describe("which calls go to Go", () => {
           target: TARGET,
           onDrain: noop,
           fetch: send,
+          live: allLive,
           lists: { go, shadow: [], forceTs: [] },
         },
       );
@@ -112,10 +118,39 @@ describe("which calls go to Go", () => {
       target: TARGET,
       onDrain: noop,
       fetch: send,
+      live: allLive,
       lists: { go: ["*"], shadow: [], forceTs: ["announcement.get"] },
     });
     expect(response.status).toBe(404);
     expect(sent).toEqual([]);
+  });
+
+  it("forwards nothing for a service whose pages are not on Connect, whatever GO lists", async () => {
+    const { sent, send } = backend();
+    for (const [service, methods] of ALLOWED) {
+      for (const method of methods.keys()) {
+        const response = await forward(browser(), [service, method], {
+          target: TARGET,
+          onDrain: noop,
+          fetch: send,
+          lists: everything,
+        });
+        expect(response.status).toBe(404);
+      }
+    }
+    const open = await forward(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: send,
+      live: new Set(["buzz.v1.AnnouncementService"]),
+      lists: everything,
+    });
+    expect(open.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("ships with no service open: no page calls Go through it yet", () => {
+    expect([...LIVE]).toEqual([]);
   });
 
   it("lists the unary methods of the services, with the tRPC path of each, less the ones only the upload routes call", () => {
