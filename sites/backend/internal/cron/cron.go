@@ -1,7 +1,8 @@
 // Package cron is how a scheduled job reaches the service: a Vercel Cron GET
 // that proves itself with `Authorization: Bearer $CRON_SECRET`. It ports
-// packages/api/src/cron-auth.ts and the shape of its routes
-// (sites/web/src/app/api/cron/elections/route.ts).
+// packages/api/src/cron-auth.ts and the shape of the route
+// sites/web/src/app/api/cron/elections/route.ts, both deleted when the elections
+// cron moved here.
 //
 // The URL of a cron route is public, so nothing runs until the header holds the
 // secret. `x-vercel-cron-*` headers and the user agent can be sent by anyone and

@@ -55,13 +55,10 @@ const { createCaller } = await import("../../packages/api/src/root");
 const { boardFromResults } = await import("../../packages/api/src/board");
 const { runScheduledFlips } =
   await import("../../packages/api/src/election-flow");
-const { GET: cronGet } =
-  await import("../../sites/web/src/app/api/cron/elections/route");
 const { and, eq, inArray, sql } =
   await import("../../packages/db/node_modules/drizzle-orm/index.js");
 
 const SLOW = 60_000;
-const CRON_SECRET = "c".repeat(40);
 
 type Role = "MEMBER" | "ADMIN";
 type TestUser = { id: string; email: string; role: Role };
@@ -759,46 +756,6 @@ describe.skipIf(!process.env.DATABASE_URL)("elections v2", () => {
         expect(extended.closesAt!.getTime()).toBeGreaterThan(
           Date.now() + 4 * day,
         );
-      },
-      SLOW,
-    );
-  });
-
-  describe("the cron route", () => {
-    const call = (authorization?: string) =>
-      cronGet(
-        new Request("https://buzz.test/api/cron/elections", {
-          headers: authorization ? { authorization } : {},
-        }),
-      );
-
-    it(
-      "refuses everyone without the secret and flips due elections with it",
-      async () => {
-        const runner = await makeUser("route-runner");
-        await checkIn(runner);
-        const election = await makeElection("route", {
-          candidates: [runner],
-          opensAt: new Date(Date.now() - 60_000),
-        });
-
-        stubEnv("CRON_SECRET", CRON_SECRET);
-        expect((await call()).status).toBe(401);
-        expect((await call("Bearer nope")).status).toBe(401);
-        expect((await call(CRON_SECRET)).status).toBe(401);
-        expect(await phaseOf(election.id)).toBe("nominating");
-
-        // A secret that is too short refuses even a matching header.
-        stubEnv("CRON_SECRET", "short");
-        expect((await call("Bearer short")).status).toBe(401);
-        stubEnv("CRON_SECRET", CRON_SECRET);
-
-        const ok = await call(`Bearer ${CRON_SECRET}`);
-        expect(ok.status).toBe(200);
-        expect(
-          ((await ok.json()) as { flipped: number }).flipped,
-        ).toBeGreaterThanOrEqual(1);
-        expect(await phaseOf(election.id)).toBe("voting");
       },
       SLOW,
     );

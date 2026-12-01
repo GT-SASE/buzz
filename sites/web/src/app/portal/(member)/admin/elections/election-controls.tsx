@@ -1,5 +1,12 @@
 "use client";
 
+import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
+import {
+  callUnaryMethod,
+  useMutation,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -23,20 +30,27 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import { api, type RouterOutputs } from "~/trpc/react";
+import {
+  closesAtField,
+  opensAtField,
+  tallyRows,
+  type AdminElection,
+} from "~/rpc/elections";
+import { errorMessage, invalidate } from "~/rpc/events";
 
-type Election = RouterOutputs["election"]["list"][number];
+type Election = AdminElection;
 
 export const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
 
 export function useRefresh() {
-  const utils = api.useUtils();
+  const queryClient = useQueryClient();
   return () =>
-    Promise.all([
-      utils.election.list.invalidate(),
-      utils.election.years.invalidate(),
-    ]);
+    invalidate(
+      queryClient,
+      ElectionService.method.list,
+      ElectionService.method.years,
+    );
 }
 
 /** The schedule inputs: Atlanta wall-clock times, blank for "flip by hand". */
@@ -138,13 +152,13 @@ export function ScheduleDialog({
 }) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
-  const configure = api.election.configure.useMutation({
+  const configure = useMutation(ElectionService.method.configure, {
     onSuccess: async () => {
       toast.success("Schedule saved.");
       setOpen(false);
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(error.rawMessage),
   });
   const voting = election.phase === "voting";
 
@@ -173,10 +187,13 @@ export function ScheduleDialog({
             const data = readSchedule(new FormData(event.currentTarget));
             configure.mutate({
               electionId: election.id,
-              closesAt: data.closesAt,
+              ...closesAtField(data.closesAt),
               ...(voting
                 ? {}
-                : { opensAt: data.opensAt, minCheckIns: data.minCheckIns }),
+                : {
+                    ...opensAtField(data.opensAt),
+                    minCheckIns: data.minCheckIns,
+                  }),
             });
           }}
         >
@@ -209,16 +226,17 @@ function PositionRow({
   last: boolean;
 }) {
   const refresh = useRefresh();
-  const onError = (error: { message: string }) => toast.error(error.message);
+  const onError = (error: { rawMessage: string }) =>
+    toast.error(error.rawMessage);
   const [title, setTitle] = useState(position.title);
-  const rename = api.election.renamePosition.useMutation({
+  const rename = useMutation(ElectionService.method.renamePosition, {
     onSuccess: async () => {
       toast.success("Position renamed.");
       await refresh();
     },
     onError,
   });
-  const remove = api.election.removePosition.useMutation({
+  const remove = useMutation(ElectionService.method.removePosition, {
     onSuccess: async () => {
       toast.success("Position removed.");
       await refresh();
@@ -273,12 +291,12 @@ export function PositionsDialog({
 }) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
-  const add = api.election.addPosition.useMutation({
+  const add = useMutation(ElectionService.method.addPosition, {
     onSuccess: async () => {
       toast.success("Position added.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(error.rawMessage),
   });
 
   return (
@@ -343,7 +361,7 @@ export function PositionsDialog({
 }
 
 export function ExportTally({ election }: { election: Election }) {
-  const utils = api.useUtils();
+  const transport = useTransport();
   const [busy, setBusy] = useState(false);
   return (
     <Action
@@ -353,20 +371,19 @@ export function ExportTally({ election }: { election: Election }) {
         setBusy(true);
         try {
           // Every click is a fresh, logged export, never a cached one.
-          const { rows, title, year } = await utils.election.exportTally.fetch(
+          const { rows, title, year } = await callUnaryMethod(
+            transport,
+            ElectionService.method.exportTally,
             { electionId: election.id },
-            { staleTime: 0 },
           );
           const slug = `${title}-${year}`
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-|-$/g, "");
-          downloadCsv(`election-tally-${slug}.csv`, toCsv(rows));
+          downloadCsv(`election-tally-${slug}.csv`, toCsv(tallyRows(rows)));
           toast.success("Tally exported.");
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : "Could not export.",
-          );
+          toast.error(errorMessage(error, "Could not export."));
         } finally {
           setBusy(false);
         }

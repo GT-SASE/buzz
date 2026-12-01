@@ -23,7 +23,6 @@ export {
   slugFromTitle,
 } from "./page-slug";
 export { runScheduledFlips } from "./election-flow";
-export { isCronAuthorized, isCronSecretUsable } from "./cron-auth";
 export { boardFromResults } from "./board";
 export {
   HEADSHOT_MAX_STORED_BYTES,
