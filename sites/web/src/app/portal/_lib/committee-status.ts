@@ -1,4 +1,4 @@
-import type { CommitteeApplicationStatus } from "@buzz/db";
+import type { CommitteeApplicationStatus } from "~/rpc/committee";
 
 export const statusLabel: Record<CommitteeApplicationStatus, string> = {
   submitted: "Submitted",

@@ -21,9 +21,7 @@ minimumCacheTTL = 14400
 [env]
 AUTH_REDIRECT_PROXY_URL = "https://buzzsase.vercel.app/api/auth"
 
-# Both crons are routes of the Go backend (the rewrites below). The Next route of the
-# Discord reminders stays in the tree as the rollback: removing its rewrite sends the
-# path back to it.
+# Both crons are routes of the Go backend (the rewrites below).
 [[crons]]
 path = "/api/cron/elections"
 schedule = "0 9 * * *"
@@ -86,8 +84,7 @@ destination = { service = "backend" }
 source = "/api/cron/elections"
 destination = { service = "backend" }
 
-# The bot's daily jobs, at 15:00 and 17:00 UTC with the same bearer secret. The Next
-# route of this path stays in the tree: removing this rewrite is the rollback. Discord's
+# The bot's daily jobs, at 15:00 and 17:00 UTC with the same bearer secret. Discord's
 # own endpoint, /api/discord/interactions, is not rewritten: it stays a Next relay (the
 # plan's P30, A5 and A12 unproven), and forwards to the backend over the binding.
 [[rewrites]]

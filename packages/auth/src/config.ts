@@ -3,14 +3,9 @@ import { eq } from "drizzle-orm";
 import { type DefaultSession, type NextAuthConfig } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 
-import {
-  accounts,
-  db,
-  sessions,
-  users,
-  verificationTokens,
-  type UserRole,
-} from "@buzz/db";
+import { db } from "./db";
+import type { UserRole } from "./roles";
+import { accounts, sessions, users, verificationTokens } from "./tables";
 
 declare module "next-auth" {
   interface Session extends DefaultSession {

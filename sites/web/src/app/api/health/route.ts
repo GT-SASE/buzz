@@ -1,4 +1,4 @@
-import { db, users } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
 import { logLoadError } from "~/lib/log-error";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function GET() {
   const startedAt = Date.now();
 
   try {
-    await db.select({ id: users.id }).from(users).limit(1);
+    await pool.query("select id from buzz_user limit 1");
   } catch (error) {
     logLoadError("health.database", error);
 

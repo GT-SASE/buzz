@@ -36,7 +36,7 @@ import { galleryPhotos, homePhotos } from "~/data/photos-home";
 import { discord, joinHref, site } from "~/data/site";
 import { cn } from "~/lib/utils";
 import { pageMetadata } from "~/lib/seo";
-import { schoolYear } from "@buzz/api/terms";
+import { schoolYear } from "~/lib/terms";
 
 // The hero and calendar band read the live event table, so a prerendered build
 // would otherwise pin this page to whatever the calendar held at deploy time.

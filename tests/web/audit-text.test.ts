@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { AUDIT_ACTIONS, POINTS_SOURCES } from "../../packages/db/src/schema";
+import {
+  AUDIT_ACTIONS,
+  POINTS_SOURCES,
+} from "~/app/portal/(member)/admin/audit/actions";
 import {
   actionLabels,
   actionNames,

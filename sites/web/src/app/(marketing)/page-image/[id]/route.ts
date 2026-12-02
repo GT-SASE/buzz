@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-
-import { db, pageImages } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,14 +17,12 @@ export async function GET(
 
   let row;
   try {
-    [row] = await db
-      .select({
-        bytes: pageImages.bytes,
-        etag: pageImages.etag,
-        contentType: pageImages.contentType,
-      })
-      .from(pageImages)
-      .where(eq(pageImages.id, id));
+    [row] = (
+      await pool.query<{ bytes: string; etag: string; contentType: string }>(
+        `select bytes, etag, "contentType" from buzz_page_image where id = $1`,
+        [id],
+      )
+    ).rows;
   } catch {
     return new Response(null, {
       status: 404,

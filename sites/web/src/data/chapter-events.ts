@@ -1,9 +1,8 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
-import { and, asc, desc, eq, gte, isNull, lt } from "drizzle-orm";
 
-import { db, events } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
 
 import { CHAPTER_ZONE, EVENT_SETTLE_MS } from "~/lib/event-time";
 
@@ -54,21 +53,12 @@ const dateOnly = new Intl.DateTimeFormat("en-US", {
   timeZone: CHAPTER_ZONE,
 });
 
-const columns = {
-  id: events.id,
-  title: events.title,
-  description: events.description,
-  location: events.location,
-  startsAt: events.startsAt,
-  pointsValue: events.pointsValue,
-  checkInEnabled: events.checkInEnabled,
-  createdAt: events.createdAt,
-  updatedAt: events.updatedAt,
-  // checkInCode is deliberately absent. It is a bearer credential, and this is
-  // the one query whose output reaches an unauthenticated page.
-} as const;
+// checkInCode is deliberately absent. It is a bearer credential, and these are
+// the only queries whose output reaches an unauthenticated page.
+const COLUMNS = `id, title, description, location, "startsAt", "pointsValue",
+  "checkInEnabled", "createdAt", "updatedAt"`;
 
-function toStored(row: {
+type EventRow = {
   id: string;
   title: string;
   description: string | null;
@@ -78,7 +68,9 @@ function toStored(row: {
   checkInEnabled: boolean;
   createdAt: Date;
   updatedAt: Date | null;
-}): StoredEvent {
+};
+
+function toStored(row: EventRow): StoredEvent {
   const reminder = row.pointsValue === 0 && !row.checkInEnabled;
   return {
     id: row.id,
@@ -108,35 +100,38 @@ async function fetchChapterEvents(): Promise<CalendarPayload> {
   const cutoff = new Date(Date.now() - EVENT_SETTLE_MS);
 
   const [upcoming, past] = await Promise.all([
-    db
-      .select(columns)
-      .from(events)
-      .where(and(isNull(events.archivedAt), gte(events.startsAt, cutoff)))
-      .orderBy(asc(events.startsAt))
-      .limit(80),
-    db
-      .select(columns)
-      .from(events)
-      .where(and(isNull(events.archivedAt), lt(events.startsAt, cutoff)))
-      .orderBy(desc(events.startsAt))
-      .limit(200),
+    pool.query<EventRow>(
+      `select ${COLUMNS} from buzz_event
+       where "archivedAt" is null and "startsAt" >= $1
+       order by "startsAt" asc
+       limit 80`,
+      [cutoff],
+    ),
+    pool.query<EventRow>(
+      `select ${COLUMNS} from buzz_event
+       where "archivedAt" is null and "startsAt" < $1
+       order by "startsAt" desc
+       limit 200`,
+      [cutoff],
+    ),
   ]);
 
   return {
-    upcoming: upcoming.map(toStored),
-    past: past.map(toStored),
+    upcoming: upcoming.rows.map(toStored),
+    past: past.rows.map(toStored),
   };
 }
 
 // Throws on a database error, like the list above. A missing row is null.
 async function fetchChapterEvent(id: string): Promise<StoredEvent | null> {
   if (!process.env.DATABASE_URL) return null;
-  const [row] = await db
-    .select(columns)
-    .from(events)
-    .where(and(eq(events.id, id), isNull(events.archivedAt)))
-    .limit(1);
-  return row ? toStored(row) : null;
+  const { rows } = await pool.query<EventRow>(
+    `select ${COLUMNS} from buzz_event
+     where id = $1 and "archivedAt" is null
+     limit 1`,
+    [id],
+  );
+  return rows[0] ? toStored(rows[0]) : null;
 }
 
 /** Matches the homepage/events ISR in production. `next dev` ignores page

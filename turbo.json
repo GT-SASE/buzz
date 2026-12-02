@@ -11,24 +11,11 @@
       "dependsOn": ["^typecheck:tsc"],
       "tags": ["ci"]
     },
+    // The Go service's tasks (sites/backend/turbo.json) declare their own inputs.
     "test": {
-      // The bot's cron-endpoint test reads the repo's vercel.toml and the two
-      // Discord routes the web app serves the bot from, and its golden tests read
-      // the Go port's golden files of commands and of version fingerprints, a task's and an event's.
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/vercel.toml",
-        "$TURBO_ROOT$/sites/web/src/app/api/**/route.ts",
-        "$TURBO_ROOT$/sites/backend/cmd/buzzctl/testdata/commands.golden.json",
-        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/version-fingerprint.golden.json",
-        "$TURBO_ROOT$/sites/backend/internal/bot/handlers/testdata/event-delete-version.golden.json",
-        "$TURBO_ROOT$/sites/backend/db/migrations/bot/*.sql"
-      ],
       "tags": ["ci"]
     },
-    // The bot's PGlite tests build their database from the goose migrations.
     "test:db": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/sites/backend/db/migrations/bot/*.sql"],
       "tags": ["ci"]
     },
     "build": {
@@ -46,10 +33,6 @@
         "AUTH_GOOGLE_ID",
         "AUTH_GOOGLE_SECRET",
         "DATABASE_URL",
-        "GMAIL_USER",
-        "GMAIL_APP_PASSWORD",
-        "MAIL_REPLY_TO",
-        "NOTIFY_DISCORD_WEBHOOK_URL",
         "VERCEL_URL"
       ]
     },
@@ -64,7 +47,6 @@
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/*.{ts,json}",
         "$TURBO_ROOT$/sites/backend/db/migrations/**",
-        "$TURBO_ROOT$/packages/db/scripts/**",
         "$TURBO_ROOT$/tests/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/*.{ts,json,mjs,toml}",
@@ -73,22 +55,14 @@
         "!**/next-env.d.ts"
       ]
     },
-    // The bot's files, for the root tasks that read them (eslint and prettier).
-    "//#bot-sources": {
-      "inputs": [
-        "$TURBO_ROOT$/sites/discord-bot/{src,scripts,test}/**",
-        "$TURBO_ROOT$/sites/discord-bot/*.{ts,js,json}",
-        "!**/*.tsbuildinfo"
-      ]
-    },
     "//#lint": {
       "inputs": ["package.json"],
-      "dependsOn": ["//#sources", "//#bot-sources"],
+      "dependsOn": ["//#sources"],
       "tags": ["ci"]
     },
     "//#format:check": {
       "inputs": ["package.json"],
-      "dependsOn": ["//#sources", "//#bot-sources"],
+      "dependsOn": ["//#sources"],
       "tags": ["ci"]
     },
     "//#typecheck:self": {

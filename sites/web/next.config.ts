@@ -11,13 +11,7 @@ const isProd = process.env.NODE_ENV === "production";
 const build = appBuild();
 
 const config: NextConfig = {
-  transpilePackages: [
-    "@buzz/api",
-    "@buzz/auth",
-    "@buzz/contract",
-    "@buzz/db",
-    "@buzz/discord-bot",
-  ],
+  transpilePackages: ["@buzz/auth", "@buzz/contract"],
   poweredByHeader: false,
   env: {
     NEXT_PUBLIC_APP_VERSION: build.version,

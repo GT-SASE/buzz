@@ -15,7 +15,7 @@ import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
-import { pageSlugProblem, slugFromTitle } from "@buzz/api/page-slug";
+import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
 import { PageHistory } from "./page-history";
 import { revalidatePages } from "./revalidate-pages";
 

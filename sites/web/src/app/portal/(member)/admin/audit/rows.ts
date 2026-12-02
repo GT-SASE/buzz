@@ -1,4 +1,4 @@
-import type { AuditAction, PointsSource } from "@buzz/db";
+import type { AuditAction, PointsSource } from "./actions";
 
 import type {
   AuditActor,

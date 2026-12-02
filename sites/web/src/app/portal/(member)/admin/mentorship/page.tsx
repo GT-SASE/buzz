@@ -6,7 +6,7 @@ import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
-import { semester } from "@buzz/api";
+import { semester } from "~/lib/terms";
 import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import AdminLoading from "../loading";
 import { KinAdmin } from "./kin-admin";

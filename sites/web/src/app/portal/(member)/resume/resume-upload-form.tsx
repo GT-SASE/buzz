@@ -16,12 +16,10 @@ import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
+import { RESUME_MAX_BYTES } from "~/lib/resume";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { resumeView, type ResumeView } from "~/rpc/shapes-a";
-
-// Mirrors RESUME_MAX_BYTES in @buzz/db; the server still enforces it. Not imported so the client bundle skips the db package.
-const MAX_BYTES = 2 * 1024 * 1024;
 
 const selectResume = (message: ResumeServiceMineResponse) =>
   resumeView(message.resume);
@@ -147,7 +145,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
           <Label>PDF</Label>
           <FileInput
             accept={["application/pdf", ".pdf"]}
-            maxSize={MAX_BYTES}
+            maxSize={RESUME_MAX_BYTES}
             disabled={busy}
             value={file ? [file] : []}
             onValueChange={(value) => {

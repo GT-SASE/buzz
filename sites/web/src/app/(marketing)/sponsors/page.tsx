@@ -22,7 +22,7 @@ import { site } from "~/data/site";
 import { packetAction, sponsors } from "~/data/sponsors";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
-import { schoolYear } from "@buzz/api/terms";
+import { schoolYear } from "~/lib/terms";
 
 // The school year below rolls over on its own, without a deploy.
 export const revalidate = 3600;

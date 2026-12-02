@@ -37,7 +37,7 @@ describe("workspace versions", () => {
   it("every workspace shares the site's version", () => {
     const site = readPkg(path.join(root, "sites/web")).version;
     const dirs = workspaceDirs();
-    expect(dirs.length).toBeGreaterThan(5);
+    expect(dirs.length).toBeGreaterThanOrEqual(5);
     for (const dir of dirs) {
       const pkg = readPkg(dir);
       expect([pkg.name, pkg.version]).toEqual([pkg.name, site]);

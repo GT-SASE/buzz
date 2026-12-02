@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { EventRows } from "~/app/portal/_components/event-rows";
 import { KinCard } from "~/app/portal/_components/kin-card";
-import { semester, semesterLabel } from "@buzz/api";
+import { semester, semesterLabel } from "~/lib/terms";
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";

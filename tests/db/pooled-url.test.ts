@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { pooledConnectionString } from "../../packages/db/src/pooled-url";
+import { pooledConnectionString } from "../../packages/auth/src/pooled-url";
 
 describe("pooledConnectionString", () => {
   it("inserts -pooler on a Neon direct hostname", () => {

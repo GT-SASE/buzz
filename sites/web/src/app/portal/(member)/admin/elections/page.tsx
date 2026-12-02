@@ -8,7 +8,7 @@ import { Section } from "~/components/site";
 import { Button } from "~/components/ui/button";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
-import { schoolYear } from "@buzz/api";
+import { schoolYear } from "~/lib/terms";
 import AdminLoading from "../loading";
 import { ElectionAdmin } from "./election-admin";
 

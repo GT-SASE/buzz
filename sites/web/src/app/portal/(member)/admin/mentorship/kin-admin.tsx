@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { semesterLabel } from "@buzz/api/terms";
+import { semesterLabel } from "~/lib/terms";
 import { toSemesters } from "~/rpc/mentorship";
 import { KinGroupManager } from "./kin-group-manager";
 import { MentorshipRoster } from "./mentorship-roster";

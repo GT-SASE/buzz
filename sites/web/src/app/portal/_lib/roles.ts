@@ -1,4 +1,4 @@
-import type { UserRole } from "@buzz/db";
+import type { UserRole } from "@buzz/auth/roles";
 
 /** The words the roster uses. The database value stays MEMBER / ADMIN / SUPER_ADMIN. */
 export function roleLabel(role: UserRole): string {

@@ -5,7 +5,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type { AuditAction, PointsSource } from "@buzz/db";
+import type { AuditAction, PointsSource } from "./actions";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";

@@ -9,8 +9,6 @@
     "rootDir": ".",
     "paths": {
       "~/*": ["./sites/web/src/*"],
-      "@buzz/db": ["./packages/db/src/index.ts"],
-      "@buzz/api": ["./packages/api/src/index.ts"],
       "@buzz/auth": ["./packages/auth/src/index.ts"]
     }
   },

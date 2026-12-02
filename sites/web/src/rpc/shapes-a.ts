@@ -1,6 +1,6 @@
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 
-import type { UserRole } from "@buzz/db";
+import type { UserRole } from "@buzz/auth/roles";
 
 import type {
   ChapterServiceOverviewResponse,

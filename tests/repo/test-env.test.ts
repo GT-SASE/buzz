@@ -6,7 +6,7 @@ const PRELOAD = "tests/setup/env.ts";
 /** A fresh process that loads the preload, started from a clean environment. */
 function runPreload(env: Record<string, string | undefined>) {
   const base: Record<string, string | undefined> = { ...process.env };
-  for (const name of ["TEST_DATABASE_URL", "DATABASE_URL", "GMAIL_USER"]) {
+  for (const name of ["TEST_DATABASE_URL", "DATABASE_URL"]) {
     delete base[name];
   }
   return Bun.spawnSync(
@@ -15,7 +15,7 @@ function runPreload(env: Record<string, string | undefined>) {
       "--preload",
       `./${PRELOAD}`,
       "-e",
-      "console.log(JSON.stringify({d: process.env.DATABASE_URL ?? null, g: process.env.GMAIL_USER ?? null}))",
+      "console.log(JSON.stringify({d: process.env.DATABASE_URL ?? null}))",
     ],
     { env: { ...base, ...env } },
   );
@@ -25,10 +25,7 @@ function runPreload(env: Record<string, string | undefined>) {
 function afterPreload(env: Record<string, string | undefined>) {
   const run = runPreload(env);
   expect(run.exitCode).toBe(0);
-  return JSON.parse(run.stdout.toString()) as {
-    d: string | null;
-    g: string | null;
-  };
+  return JSON.parse(run.stdout.toString()) as { d: string | null };
 }
 
 describe("test environment", () => {
@@ -84,9 +81,5 @@ describe("test environment", () => {
       expect(out).toContain("Refusing to run tests");
       expect(out).not.toContain(":password@");
     }
-  });
-
-  it("clears the credentials that would send real mail", () => {
-    expect(afterPreload({ GMAIL_USER: "chapter@example.com" }).g).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import { cn } from "~/lib/utils";
 import { load } from "~/rpc/server";
 import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
-import { schoolYear, semester, semesterLabel } from "@buzz/api";
+import { schoolYear, semester, semesterLabel } from "~/lib/terms";
 import PortalLoading from "../loading";
 
 export const metadata: Metadata = { title: "Leaderboard" };
