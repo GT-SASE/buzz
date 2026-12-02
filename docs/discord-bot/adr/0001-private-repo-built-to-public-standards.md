@@ -16,5 +16,5 @@ The guide for going public is no longer needed and has been removed. A full-hist
 
 - Everything in the repository, its history, its pull requests and its Actions logs can be read and copied by anyone. A missed name or ID cannot be taken back, so review before merging matters as much as the scans.
 - The hook can be skipped with `--no-verify` or never installed, and CI only sees a secret after it has reached GitHub. That is why a hit means rotation, not just removal.
-- Vulnerability reports go through GitHub's private vulnerability reporting, as [SECURITY.md](../../SECURITY.md) says.
+- Vulnerability reports go through GitHub's private vulnerability reporting, as [SECURITY.md](../SECURITY.md) says.
 - Rulesets, required checks, push protection and CodeQL are available at no cost, but they are settings on GitHub, not files here, so whether they are on has to be checked in the repository's settings.

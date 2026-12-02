@@ -8,7 +8,7 @@ Dashboards move. Where a step says **check this in the dashboard**, the label or
 
 You need:
 
-- A Mac or Linux computer with the Bun version in `package.json`, Git, Bash, curl, OpenSSL and `psql` 16 or later.
+- A Mac or Linux computer with the Bun version in the root `package.json`, the Go toolchain (the `toolchain` line of `sites/backend/go.mod`, which any Go 1.21 or later fetches), Git, Bash, curl, OpenSSL and `psql` 16 or later.
 - A password manager, and a passkey or security key.
 - A second Discord account, to act as an ordinary member.
 - Administrator on the club's server, or someone who has it.
@@ -112,7 +112,7 @@ unset OWNER_URL BOT_URL
 
 ## 5. Add the bot to the buzz Vercel project
 
-The bot has no project of its own. The buzz web app serves its two endpoints from `main`: `POST /api/discord/interactions` and `GET /api/cron/discord-reminders`. Their two crons are in `vercel.toml`. The examples below use `https://buzzsase.vercel.app`.
+The bot has no project of its own. From `main` the buzz web app serves `POST /api/discord/interactions`, which relays to the Go service, and the Go service serves `GET /api/cron/discord-reminders`, which `vercel.toml` rewrites to it. The two crons are in `vercel.toml`. The examples below use `https://buzzsase.vercel.app`.
 
 ### Generate the cron secret
 
@@ -138,7 +138,7 @@ Under the buzz project's Settings > Environment Variables, add each with **Produ
 | `DISCORD_BOT_DATABASE_URL` | Secret | `bot_app`'s connection string, from step 4 |
 | `CRON_SECRET`              | Secret | The value you just generated, if new       |
 
-Never put the owner's connection string in Vercel. buzz's own `DATABASE_URL` is a different role and stays as it is.
+The Go service reads all six. The web app reads only `DISCORD_PUBLIC_KEY` of them (it also needs `PRIVATE_API_URL` and `BACKEND_INTERNAL_SECRET`, below): it does not need `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN` or `DISCORD_BOT_DATABASE_URL`. Never put the owner's connection string in Vercel. buzz's own `DATABASE_URL` is a different role and stays as it is.
 
 Leave Deployment Protection on Standard Protection. All Deployments would block Discord too, and a Protection Bypass for Automation or a shareable link would let anyone past it.
 
@@ -153,13 +153,13 @@ curl -i -X POST https://buzzsase.vercel.app/api/discord/interactions
 curl -i https://buzzsase.vercel.app/api/cron/discord-reminders
 ```
 
-**Expect:** 401 `invalid request signature`, then 401 `unauthorized`. Logs show no `Cron secret is unset or too short`.
+**Expect:** 401 `invalid request signature`, then 401 `unauthorized`. Logs show no `CRON_SECRET is unset or shorter than 32 characters`.
 
 **Failure looks like:** a Vercel login page. Use the production domain, not a deployment's own URL.
 
 ### The Go service
 
-Every command and the daily reminders run in the Go service, so set these on it, each for Production only: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` (Secret), `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` (Secret, `bot_app`'s string) and `CRON_SECRET` (Secret), and on both services `BACKEND_INTERNAL_SECRET` (Secret, generated like the cron secret, at least 32 characters). Set `PRIVATE_API_URL` on the buzz web service. Check `bot_app` logs in once, because the service does not check at start, which would cost a query before Discord's 3 second deadline. Paste the URL when `read` waits, so it stays out of your shell history:
+Every command and the daily reminders run in the Go service, so it needs the six settings above, each for Production only. Both services need `BACKEND_INTERNAL_SECRET` (Secret, generated like the cron secret, at least 32 characters), and the buzz web service needs `PRIVATE_API_URL`. Check `bot_app` logs in once, because the service does not check at start, which would cost a query before Discord's 3 second deadline. Paste the URL when `read` waits, so it stays out of your shell history:
 
 ```sh
 read -rs BOT_URL; psql "$BOT_URL&sslrootcert=system" -tA -c 'SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'; unset BOT_URL
@@ -180,29 +180,26 @@ On the app's General Information page, set Interactions Endpoint URL to `https:/
 
 **Expect:** it saves.
 
-**Failure looks like:** "could not be verified". Check that `DISCORD_PUBLIC_KEY` is this app's and was set before the last deployment, and that Logs show no `Invalid configuration for DISCORD_PUBLIC_KEY`.
+**Failure looks like:** "could not be verified". Check that `DISCORD_PUBLIC_KEY` is this app's and was set before the last deployment, and that Logs show no `DISCORD_PUBLIC_KEY must be 64 hex characters`.
 
 ## 7. Invite the bot and register commands
 
 1. On the app's OAuth2 page, open the URL Generator. Choose the scopes `bot` and `applications.commands` and tick no permissions. The URL must contain `permissions=0`.
 2. Open the URL and choose the test server. The bot joins and shows as offline, which is normal.
 3. On `test-events`, open Edit Channel > Permissions, add the bot, and allow only View Channel, Send Messages and Send Messages in Threads. Discord may call the last two Create Posts and Send Messages in Posts. Leave Manage Threads off.
-4. Register the commands with `buzzctl`, which sends the commands the Go router answers:
+4. Register the commands with `buzzctl`, which sends the commands the Go router answers. It reads `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS` from the environment. Paste the token when `read` waits, so it stays out of your shell history, and run from `sites/backend`:
 
    ```sh
-   cp .env.example .env
-   chmod 600 .env
-   ```
-
-   Fill in `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS`, then run from `sites/backend`. A subshell reads the three settings from the `chmod 600` `.env`, so they stay out of your shell history and environment:
-
-   ```sh
-   (set -a; . ../discord-bot/.env; set +a; go run ./cmd/buzzctl discord register <test-server-id>)
+   read -rs DISCORD_BOT_TOKEN
+   export DISCORD_BOT_TOKEN DISCORD_APP_ID=<application id> ALLOWED_GUILD_IDS=<test-server-id>
+   cd sites/backend
+   go run ./cmd/buzzctl discord register <test-server-id>
+   unset DISCORD_BOT_TOKEN
    ```
 
 **Expect:** `Registered N command(s) in server <id>`. Then `/ping` in the test server replies `Pong!`. Register again whenever the commands change.
 
-The command refuses to run while a command is missing from the Go router, because registering replaces the server's whole list, and `go run ./cmd/buzzctl discord register --print` shows the commands without sending them. `bun run commands:register <test-server-id>` sends the TypeScript bot's commands from the same `.env`, and is kept only for a rollback until the TypeScript bot is deleted (P34).
+The command refuses to run while a command is missing from the Go router, because registering replaces the server's whole command list, and `go run ./cmd/buzzctl discord register --print` shows the commands without sending them.
 
 | Failure                               | Meaning                                 |
 | ------------------------------------- | --------------------------------------- |
@@ -251,7 +248,7 @@ Work through [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md) on the test server. Do
 1. Add the club server's ID to `ALLOWED_GUILD_IDS`, comma-separated, and redeploy. Keep the test server's ID if you want to run smoke checks there later.
 2. As the app's owner, with Manage Server on the club's server, invite the bot with the same URL as in step 7.
 3. Grant the three permissions on each forum the bot should post in.
-4. Put the club server's ID in `.env`, run `bun run commands:register <club-server-id>`, then delete `.env`.
+4. Register the commands in the club server as in step 7, with the club server's ID in `ALLOWED_GUILD_IDS` of your shell.
 5. Run `/setup` with the club's five roles, and add the forums in `/config`.
 6. Tell the officers that **Turn reminders off** in `/config` stops all reminders.
 
@@ -265,6 +262,6 @@ To let a second person act on the Discord app, move it to a team, as [HANDOFF.md
 
 ## When you are done
 
-- Delete `.env` unless you are about to register commands again.
+- Close the shell you registered commands from, or `unset DISCORD_BOT_TOKEN` in it.
 - Keep a private note of which account owns what, where the next maintainer can find it.
 - Update the status line in `README.md`.

@@ -16,7 +16,7 @@ The repository is public, and the project is in development with no release yet.
 
 No system is unhackable, and this one makes no such claim. The aim is to keep the likely failures small and recoverable.
 
-The tests stand in for Discord, Vercel and Neon, so the controls below are proved against the real services only by the smoke checks in [docs/STAGING_CHECKLIST.md](docs/STAGING_CHECKLIST.md). [README.md](README.md) gives the current status.
+The tests stand in for Discord, Vercel and Neon, so the controls below are proved against the real services only by the smoke checks in [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md). [README.md](README.md) gives the current status.
 
 | Area              | Control                                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ The bot shares a database with buzz. `bot_app` has no grant on buzz's tables, bu
 
 ### How the bot writes
 
-The bot writes its tables itself, in TypeScript (`src/db`), inside transactions that lock the rows they change, check the version or claim token they read, and write the audit row. It used to call roughly thirty `SECURITY DEFINER` database functions instead, and the login had no write access to most tables. It also does, in the same transactions, what the database's triggers did around a write: keeps the old version of the row in `discord_bot.row_versions`, moves `updated_at`, refuses to undelete a row or reopen a closed event, refuses a task or event under a closed, deleted or removed parent, gives a new event its steps, checks a guild's time zone, and counts the task and reassignment quotas under locks taken in a fixed order.
+The bot writes its tables itself, in Go (`internal/db/bot`), inside transactions that lock the rows they change, check the version or claim token they read, and write the audit row. It also does, in the same transactions, what triggers would otherwise do around a write: keeps the old version of the row in `discord_bot.row_versions`, moves `updated_at`, refuses to undelete a row or reopen a closed event, refuses a task or event under a closed, deleted or removed parent, gives a new event its steps, checks a guild's time zone, and counts the task and reassignment quotas under locks taken in a fixed order.
 
 The database has no triggers or functions of its own. A hostile `bot_app` login could skip these, which only the bot's code enforces:
 
@@ -46,7 +46,7 @@ The grants are by column wherever a write changes only some. `events` and `tasks
 
 The table above shows what that costs, and [After a `DISCORD_BOT_DATABASE_URL` leak](#after-a-discord_bot_database_url-leak) says what to check.
 
-Some of this also depends on settings in the services' dashboards, which the repository cannot enforce. [docs/SETUP.md](docs/SETUP.md) lists them.
+Some of this also depends on settings in the services' dashboards, which the repository cannot enforce. [SETUP.md](SETUP.md) lists them.
 
 ### Risks that remain
 
@@ -99,7 +99,7 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'bot_app'
 ### 2. Check for misuse
 
 - Review Discord audit logs, Vercel logs and what Neon's console shows of the project's activity, from before the leak to the time of rotation.
-- Compare data against row history. Restore from history or with Neon's point-in-time restore if needed, as [docs/RECOVERY.md](docs/RECOVERY.md) describes. History covers `events`, `tasks`, `event_steps`, `event_step_assignees`, `guild_config`, `managed_channels` and `setup_drafts`.
+- Compare data against row history. Restore from history or with Neon's point-in-time restore if needed, as [RECOVERY.md](RECOVERY.md) describes. History covers `events`, `tasks`, `event_steps`, `event_step_assignees`, `guild_config`, `managed_channels` and `setup_drafts`.
 - If member data may have been exposed, tell the affected people and the organisation's leadership.
 
 #### After a `DISCORD_BOT_DATABASE_URL` leak
@@ -108,7 +108,7 @@ Rotate `bot_app`'s password as above. The login cannot delete rows other than in
 
 #### After a bot token leak
 
-Reset the token as above. Then check on the app's General Information page in the Developer Portal that the Interactions Endpoint URL and the app's other settings are yours, and run `bun run commands:register <guild-id>` for each server to put the command list back.
+Reset the token as above. Then check on the app's General Information page in the Developer Portal that the Interactions Endpoint URL and the app's other settings are yours, and run `go run ./cmd/buzzctl discord register <guild-id>` from `sites/backend` for each server to put the command list back, as [SETUP.md](SETUP.md#7-invite-the-bot-and-register-commands) does.
 
 #### What can be attributed
 

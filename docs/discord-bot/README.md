@@ -2,11 +2,11 @@
 
 A Discord bot for the SASE at Georgia Tech events team. It stores events, tasks and deadlines, creates a forum post for each event, and reminds each person about their own tasks.
 
-This is the `sites/discord-bot` workspace of the buzz monorepo (`@buzz/discord-bot`), imported from GT-SASE/discordBot with its history. It shares buzz's lockfile, tooling and CI, and runs inside the buzz web app (`sites/web`): its two endpoints are Next route handlers there. Run the commands below from the repository root with `bun run --cwd sites/discord-bot <script>`, or from this folder.
+This bot is part of the buzz monorepo and shares its lockfile, tooling and CI. Its code is Go, in `sites/backend/internal/bot`, served by buzz's Go service. Its schema is goose's (`sites/backend/db/migrations/bot`). Discord's endpoint is a Next route in the buzz web app (`sites/web`) that relays to Go. These docs sit in `docs/discord-bot`. Run the Go commands below from `sites/backend`.
 
-It runs on free tiers: TypeScript functions on Vercel Hobby and Postgres 17 on Neon. It has no always-on server and no website.
+It runs on free tiers: the Go service on Vercel Hobby and Postgres 17 on Neon. It has no always-on server and no website.
 
-**Status: v2, before launch.** It is set up fresh on the club's own accounts with [docs/SETUP.md](docs/SETUP.md), and [docs/STAGING_CHECKLIST.md](docs/STAGING_CHECKLIST.md) lists the smoke checks to pass before it joins the club's server.
+**Status: v2, before launch.** It is set up fresh on the club's own accounts with [SETUP.md](SETUP.md), and [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md) lists the smoke checks to pass before it joins the club's server.
 
 ## What it does
 
@@ -74,8 +74,13 @@ flowchart LR
   discord -->|signed POST| interactions["/api/discord/interactions"]
   cron[Vercel Cron, morning and recovery runs] -->|GET with bearer secret| reminders["/api/cron/discord-reminders"]
 
-  subgraph vercel[buzz web app on Vercel]
-    interactions --> verify[Verify signature and server]
+  subgraph web[buzz web app on Vercel]
+    interactions --> relay[Check signature, answer ping]
+  end
+
+  subgraph go[buzz Go service on Vercel]
+    relay -->|private binding, internal secret| endpoint["/internal/discord/interactions"]
+    endpoint --> verify[Verify signature and server]
     verify --> router[Router and permission check]
     router --> handlers[Handlers]
     reminders --> daily[Reminders and health check]
@@ -88,25 +93,25 @@ flowchart LR
   client -->|managed channels only| discord
 ```
 
-The bot receives Discord's HTTP interactions and opens no gateway connection. It sees only what it is sent, so it cannot react to messages, role changes or members leaving. [Record 2](docs/adr/0002-http-interactions-on-serverless.md) explains this choice.
+The bot receives Discord's HTTP interactions and opens no gateway connection. It sees only what it is sent, so it cannot react to messages, role changes or members leaving. [Record 2](adr/0002-http-interactions-on-serverless.md) explains this choice.
 
-Discord allows 3 seconds for the first reply. So the bot makes one database read, sends a private acknowledgement, and finishes the work with `waitUntil`.
+Discord allows 3 seconds for the first reply. So the Go service makes one database read, sends a private acknowledgement, and finishes the work in a second request, which the web app's relay makes inside Next's `after()`.
 
-Every command is answered by the Go service in `sites/backend`. `GO_ROUTES` in `src/http/go-routes.ts` lists the command paths and the custom_id prefixes of the buttons, selects and modals that it answers, and it names every route of the TypeScript router: `src/http/go-routes.test.ts` fails if one is missing, or if the list names one that Go's router does not answer. A request passes every check here first, then goes to Go with its raw body and Discord's headers. Go checks the signature again and answers `{reply, deferred?}`, and the work it defers goes back to it through `waitUntil`. The daily reminders run in Go as well: `vercel.toml` rewrites `/api/cron/discord-reminders` to the backend service. The TypeScript handlers and the cron route stay in the tree as the rollback until they are deleted (P34): empty `GO_ROUTES`, and remove the rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the rest.
+The relay (`sites/web/src/server/discord-relay.ts`) checks the signature, answers Discord's ping, and sends everything else to the Go service with its raw body and Discord's headers. Go checks the signature again and answers `{reply, deferred?}`, and the work it defers goes back to it through the relay. Go answers every command, and the daily reminders run in Go as well: `vercel.toml` rewrites `/api/cron/discord-reminders` to the backend service. [go-backend.md](../go-backend.md) has the rest.
 
-| Path             | Holds                                                      |
-| ---------------- | ---------------------------------------------------------- |
-| `src/http/`      | The two public endpoints, served as routes by `sites/web`  |
-| `src/discord/`   | Signature checks, safe text, message builders, REST client |
-| `src/handlers/`  | The router and each command                                |
-| `src/tasks/`     | The `/task` subcommands                                    |
-| `src/events/`    | Event input checks, the overview and the event's steps     |
-| `src/reminders/` | The daily run, its plan and the health check               |
-| `src/db/`        | All database access                                        |
-| `src/lib/`       | Settings, permissions and dates                            |
-| `src/db/schema.ts` | The schema as Drizzle reads it; goose makes it, in `sites/backend/db/migrations/bot` |
-| `scripts/`       | Migrations, command registration and the repo's checks     |
-| `docs/adr/`      | Records of the design decisions and their costs            |
+| Path                                     | Holds                                                      |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `sites/web/src/server/discord-relay.ts`  | Discord's endpoint on the web side: signature check, ping, relay to Go |
+| `sites/backend/internal/bot/endpoint/`   | The two internal routes the relay calls                    |
+| `sites/backend/internal/bot/discord/`    | Signature checks, safe text, message builders, REST client |
+| `sites/backend/internal/bot/handlers/`   | The router and each command, `/task` and `/event` included |
+| `sites/backend/internal/bot/events/`     | Event input checks, the overview and the event's steps     |
+| `sites/backend/internal/bot/reminders/`  | The daily run, its plan and the health check               |
+| `sites/backend/internal/bot/lib/`        | Settings, permissions and dates                            |
+| `sites/backend/internal/db/bot/`         | All database access                                        |
+| `sites/backend/db/migrations/bot/`       | The schema, as goose migrations                            |
+| `sites/backend/cmd/buzzctl/`             | Migrations and command registration                        |
+| `docs/discord-bot/adr/`                  | Records of the design decisions and their costs            |
 
 ## Commands
 
@@ -149,7 +154,7 @@ The event's steps have their own commands and buttons:
 
 The buttons are on the event's overview. Anyone else who clicks one gets the refusal privately, and the post stays as it is. Food pickup is done once it has a time and at least one person.
 
-[Record 4](docs/adr/0004-role-based-permissions.md) has the reasoning.
+[Record 4](adr/0004-role-based-permissions.md) has the reasoning.
 
 ## Security model
 
@@ -164,33 +169,33 @@ No system is unhackable, and this one makes no such claim. The aim is to keep th
 
 **Authorization**
 
-- Deny by default. `COMMAND_POLICY` maps each action to a tier, and a route with an unmapped action stops the app from loading.
+- Deny by default. `COMMAND_POLICY` maps each action to a tier, and a route with an unmapped action stops the router from being built, which turns the bot off.
 - Routes are found in a `Map` by exact match. The same fixed refusal covers an unknown route, the wrong tier and a missing row.
 - Rows are loaded by ID and the signed server, and checked. A `custom_id` or autocomplete value can name a row but grants nothing.
 - A state-changing route claims the interaction once, so a replayed request changes nothing.
 
 **Database**
 
-- The bot logs in as `bot_app`, a role that owns nothing, belongs to no role and cannot create anything. It reaches Neon over HTTPS for reads and over a WebSocket for writes, which need a transaction. Its tables and migration record live in their own schema, `discord_bot`, inside buzz's database. `bot_app` has no privilege on buzz's tables in `public`, and buzz's Drizzle ignores `discord_bot`. No statement relies on `search_path`: each names `discord_bot`.
-- `bot_app` has no `DELETE` or `TRUNCATE` anywhere, apart from deleting day-old rows of `interaction_claims`. It can read the app's tables and insert and update them: `events` and `tasks` as a whole, every other table only in the columns its writes change. The writes that check a version, a claim or a limit are TypeScript in `src/db`, run in a transaction that takes the row locks and checks what it read, and config changes also write an audit row. The database has no triggers: the row history, the task and reassignment quotas, a deleted row staying deleted, a closed event staying closed, a new event's steps and the time zone check are all the bot's code. What it enforces whoever writes is every constraint and key, the column grants and row-level security.
+- The bot logs in as `bot_app`, a role that owns nothing, belongs to no role and cannot create anything. The Go service reaches Neon through a pgx pool on the pooled host. Its tables and migration record live in their own schema, `discord_bot`, inside buzz's database. `bot_app` has no privilege on buzz's tables in `public`, and buzz's own migrations never touch `discord_bot`. No statement relies on `search_path`: each names `discord_bot`.
+- `bot_app` has no `DELETE` or `TRUNCATE` anywhere, apart from deleting day-old rows of `interaction_claims`. It can read the app's tables and insert and update them: `events` and `tasks` as a whole, every other table only in the columns its writes change. The writes that check a version, a claim or a limit are Go in `internal/db/bot`, run in a transaction that takes the row locks and checks what it read, and config changes also write an audit row. The database has no triggers: the row history, the task and reassignment quotas, a deleted row staying deleted, a closed event staying closed, a new event's steps and the time zone check are all the bot's code. What it enforces whoever writes is every constraint and key, the column grants and row-level security.
 - The bot copies every changed row of the main tables into `discord_bot.row_versions` as it writes, which `bot_app` can add to but not change or remove.
-- Deletes are soft. The one hard delete is the daily expiry of interaction claims, which removes day-old ones, short-lived tokens rather than club data. CI checks the grants on PGlite and on Postgres 17.
+- Deletes are soft. The one hard delete is the daily expiry of interaction claims, which removes day-old ones, short-lived tokens rather than club data. CI checks the grants on Postgres 17.
 
 **Outgoing messages**
 
 - User text reaches a message only after it is escaped, and every message is built by the same builder functions. Member names and nicknames are never rendered. Masked links and server invites are refused in task text and event names, including a post's title on `/event link`, and plain URLs are escaped so that nothing can click them. Invisible characters, such as zero-width and default-ignorable ones, are removed first, so they cannot hide one.
 - Every message sets `allowed_mentions` to the named users and roles only, and suppresses link previews.
-- Posts go through one client, which checks the channel or its parent is a managed forum in that server. CI fails on a direct Discord call anywhere else.
+- Posts go through one client, which checks the channel or its parent is a managed forum in that server. The linter fails on a direct HTTP call anywhere else under `internal/bot`.
 - The bot is invited with `permissions=0` and given View Channel, Send Messages and Send Messages in Threads, per forum. It also gets whatever the server gives `@everyone`, so keep that role narrow.
 
 **Secrets and supply chain**
 
 - Nothing logs a request body or interaction token. Logs hold fixed text, IDs and error codes.
-- Gitleaks scans every commit in CI and the pushed commits in a pre-push hook, with the default rules plus three project rules in `config/gitleaks/gitleaks.toml`. `bun.lock` (the repository's) is committed and CI installs with `bun install --frozen-lockfile`. The bot's own dependencies are pinned to exact versions, Actions are pinned by SHA, and Dependabot has a 7-day cooldown with no auto-merge.
+- Gitleaks scans every commit in CI and the pushed commits in a pre-push hook, with the default rules plus three project rules in `config/gitleaks/gitleaks.toml`. `go.sum` pins the Go modules, Actions are pinned by SHA, and Dependabot has a 7-day cooldown with no auto-merge.
 
 **Backups**
 
-- Neon's point-in-time restore and branching, within the plan's restore window, plus an occasional manual `pg_dump` export kept privately. Soft deletes and row history undo single mistakes. See [docs/RECOVERY.md](docs/RECOVERY.md).
+- Neon's point-in-time restore and branching, within the plan's restore window, plus an occasional manual `pg_dump` export kept privately. Soft deletes and row history undo single mistakes. See [RECOVERY.md](RECOVERY.md).
 
 ## Risks that remain
 
@@ -205,50 +210,38 @@ These stay true with every control working:
 - **Autocomplete replay.** Discord takes autocomplete choices only in the HTTP response, so they cannot be deferred. Someone holding a captured signed request can replay it for 5 minutes and read current task or event text. Getting one needs a compromised host or proxy.
 - **Floods.** A flood of requests can use up Vercel Hobby's limits and take the bot offline, in most cases for 30 days. It costs availability, not money. Hobby's firewall rules reduce this, and do not stop it.
 - **Missed runs.** Vercel Cron is best effort with no retries. A second cron reduces this, but a reminder can be late or, after a crash, sent twice. An event's countdown pings, Food pickup included, are never late: if both crons of its day miss, they are not sent.
-- **A refused post.** A locked post, or a bot that lost its permissions or was removed, fails the daily run every day until someone fixes it. Nothing alerts on a failed run, so [the runbook](docs/RUNBOOK.md#where-to-look) says what to check each week.
+- **A refused post.** A locked post, or a bot that lost its permissions or was removed, fails the daily run every day until someone fixes it. Nothing alerts on a failed run, so [the runbook](RUNBOOK.md#where-to-look) says what to check each week.
 - **Dependencies.** A compromised dependency would run with full access to the secrets. Pinning and cooldowns lower the odds only.
 - **Backups.** How far back Neon can restore depends on its plan. A former member's text stays in that history and in exports until they expire or are deleted.
 - **Short logs.** Hobby keeps logs for one hour, which limits what can be learned after an incident.
-- **Unproved.** Grants have been tested on PGlite and on Postgres 17 in CI, not on Neon, and no restore has been tried on Neon. See [docs/STAGING_CHECKLIST.md](docs/STAGING_CHECKLIST.md).
+- **Unproved.** Grants are tested on Postgres 17 in CI, not on Neon, and no restore has been tried on Neon. See [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md).
 
 ## Local development
 
-You need the Bun version in the root `package.json` (`packageManager`), Node 24, Git, Bash and curl, on macOS or Linux. Bun installs packages and runs every script, test and CI step.
-
-The code type-checks with TypeScript 7, installed as `typescript-7`, and with [tsrs](https://github.com/oxc-project/tsrs), its Rust port, as buzz does. tsrs is a beta, so it is pinned exactly and `bun run check` runs both. `typescript` stays on 6.x at the root, because typescript-eslint supports only versions below 6.1.
+You need Git, Bash and curl, the Go toolchain (the `toolchain` line of `sites/backend/go.mod`, which any Go 1.21 or later fetches) and the Bun version in the root `package.json` (`packageManager`), which runs the repository's scripts, on macOS or Linux.
 
 ```sh
-bun install --frozen-lockfile
 bun run gitleaks:install
 bun run hooks:install
 ```
 
-Those last two run from the repository root. `bunfig.toml` here holds the test preload and applies to scripts run from this folder. `hooks:install` turns on a pre-push hook that runs gitleaks over the commits being pushed and blocks the push on a finding. [SECURITY.md](SECURITY.md) lists its limits.
+Both run from the repository root. `hooks:install` turns on a pre-push hook that runs gitleaks over the commits being pushed and blocks the push on a finding. [SECURITY.md](SECURITY.md) lists its limits.
 
-There is no local bot. Discord needs a public HTTPS URL, so tests stand in for it, and real runs happen on the deployment, on a private test server. `.env.example` lists every setting. Copy it to `.env` only when you need to register commands.
+There is no local bot. Discord needs a public HTTPS URL, so tests stand in for it, and real runs happen on the deployment, on a private test server. [SETUP.md](SETUP.md) lists every setting.
 
 ### Tests and checks
 
-| Command                       | What it does                                                                                                                                                                            | Needs                                                                         |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `bun run check`               | At the repository root: lint, typecheck, format, and the unit and PGlite tests of every workspace, through Turborepo, replaying any whose inputs are unchanged                          | Nothing                                                                       |
-| `bun run typecheck`           | Type check with tsrs, the Rust port of TypeScript 7                                                                                                                                     | Nothing                                                                       |
-| `bun run typecheck:tsc`       | Type check with TypeScript 7's `tsc`, the deciding check while tsrs is a beta                                                                                                           | Nothing                                                                       |
-| `bun run lint`                | ESLint (only the clients may call `fetch`)                                                                                                                                              | Nothing                                                                       |
-| `bun run format:check`        | Prettier                                                                                                                                                                                | Nothing                                                                       |
-| `bun run test`                | Unit tests                                                                                                                                                                              | Nothing                                                                       |
-| `bun run test:db`             | Migrations, grants and access layer on PGlite, logged in as `bot_app`                                                                                                                   | Nothing                                                                       |
-| `bun run test:db:concurrency` | Races: double Done clicks, retried interactions, overlapping reminder runs, deletes against inserts, config saves and first setup, task quotas at their limit, task changes, lock order | `CONCURRENCY_DATABASE_URL` to a Postgres 17 superuser, and `BOT_APP_PASSWORD` |
-| `go run ./cmd/buzzctl migrate up bot` (in `sites/backend`) | Applies new goose files in `sites/backend/db/migrations/bot`, in order, one run at a time                                                                                              | `DATABASE_URL` for the database's owner role, never `bot_app`                 |
+| Command                                                          | What it does                                                                                                                                                  | Needs                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `bun run check`                                                  | At the repository root: lint, typecheck, format, and the tests of every workspace, the Go service's included, through Turborepo, replaying any whose inputs are unchanged | A disposable Postgres in `TEST_DATABASE_URL` for the database tests, which skip without it |
+| `go test -short ./internal/bot/...` (in `sites/backend`)         | The bot's unit tests, with Discord and the database stood in for                                                                                              | Nothing                                                                                    |
+| `go test ./internal/db/bot/...`                                  | The database layer as `bot_app`: migrations, grants, the access layer and the races (`concurrency_test.go`, `race_test.go`)                                   | `TEST_DATABASE_URL` to a local Postgres 17 superuser. `BOT_APP_PASSWORD` sets `bot_app`'s password, and a throwaway server gets a fixed one |
+| `go test ./internal/bot/handlers -run TestRoutesGolden -update`  | Rewrites `testdata/routes.golden.json`, the commands and custom_id prefixes the router answers                                                                | Nothing                                                                                    |
+| `go run ./cmd/buzzctl migrate up bot` (in `sites/backend`)       | Applies new goose files in `sites/backend/db/migrations/bot`, in order, one run at a time                                                                     | `DATABASE_URL` for the database's owner role, never `bot_app`                              |
 
-Tests use `bun:test`. Unit tests sit next to the code as `src/**/*.test.ts` and `scripts/*.test.ts`, the PGlite tests are in `test/db/`, the race tests in `test/db-concurrency/`, and shared helpers in `test/support/`. Every run preloads `test/support/setup.ts`, which pins the time zone, undoes stubs after each test, and checks every body sent to Discord for live mentions and masked links. To run one file, give a path starting with `./`, since a bare word only filters file names:
+Tests are Go tests next to the code (`*_test.go`). A file ported from the TypeScript bot opens with a `// ports:` line naming the TypeScript test it came from (deleted), and keeps that test's case titles. To run one test, name it: `go test ./internal/bot/handlers -run TestRoutesGolden` from `sites/backend`.
 
-```sh
-bun test --isolate ./src/lib/dates.test.ts
-bun test ./test/db/db-rules.test.ts
-```
-
-`bun run test:db` runs the goose migration files (`sites/backend/db/migrations/bot`) on PGlite and the tests run the bot's own writes against it as `bot_app`. `test/db/migrations.test.ts` checks what the baseline leaves behind. The Go suite in `sites/backend` tests the migrations themselves (`buzzctl migrate up` and `adopt`). The concurrency tests need real Postgres 17. CI's database workflow runs one as a service, makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests through `pg`, logged in as `bot_app`, on the migrated database. Point `CONCURRENCY_DATABASE_URL` at the migrated database.
+The database tests make their own databases from the goose migrations, as `migration_owner`, and log in as `bot_app` (`testdb.NewBot`). `internal/testdb.Guard` refuses a `TEST_DATABASE_URL` that is not local. CI's database workflow runs `go test -race ./internal/db/bot/...` on Postgres 17: it makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests as `bot_app`.
 
 Gitleaks scans every commit on every ref, as CI does. You need a full clone.
 
@@ -257,7 +250,7 @@ test ! -e .gitleaksignore
 .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
 ```
 
-The repository's [CI](../../.github/workflows/ci.yml) lints, type checks and formats the bot with the rest of buzz, runs its unit and PGlite tests, builds its functions and loads them from outside the repository, and scans every commit with gitleaks. [Discord bot database](../../.github/workflows/discord-bot-db.yml) runs the concurrency tests on Postgres 17, only when `sites/discord-bot/**` or `bun.lock` changes.
+The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. [Discord bot database](../../.github/workflows/discord-bot-db.yml) runs the bot's database tests on Postgres 17, only when the database layer, the migrations or `buzzctl` change.
 
 ### Commits
 
@@ -265,45 +258,37 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 
 ### Registering commands
 
-Commands are registered per server, never globally, with `buzzctl` (see below). The TypeScript script, which the rollback would use, takes the same settings in `.env`:
-
-```sh
-bun run commands:register <guild-id>
-```
-
-The script stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`. It replaces the server's whole command list with the one built from `src/handlers/modules.ts`, so run it again after changing a command.
-
-To add a command, write a file in `src/handlers/` that exports `handler`, add one line to `modules.ts`, and map its actions in `src/lib/permissions.ts`. The router refuses to load if a route has no mapped action.
-
-**With `buzzctl`, the one SETUP names.** `buzzctl` registers the commands the Go router answers, from `sites/backend`:
+Commands are registered per server, never globally, with `buzzctl`, from `sites/backend`. It reads `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS` from the environment:
 
 ```sh
 go run ./cmd/buzzctl discord register <guild-id>...
 go run ./cmd/buzzctl discord register --print
 ```
 
-It reads the same three settings and makes the same checks as the script above, and it sends the same bytes: `cmd/buzzctl/testdata/commands.golden.json` holds the TypeScript bot's commands, a Go test requires each command the router has to match its entry, and `scripts/commands-golden.test.ts` requires the file to be what `src/handlers/registry.ts` gives. After changing a command, regenerate it with `bun cmd/buzzctl/testdata/gen-golden.ts` from `sites/backend`. Registering replaces the server's whole list, so it refuses to run while a command is missing from the Go router (`handlers.PendingCommands`, empty now), because it would take it away. `--print` shows what would be sent, with no settings and no request. The `commands:register` script goes with the TypeScript bot (P34).
+It stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`. It replaces each server's whole command list with the one the Go router gives (`handlers.Registry`), so run it again after changing a command. It sends the bytes `cmd/buzzctl/testdata/commands.golden.json` holds, frozen output of the TypeScript bot's commands: a Go test requires each command the router has to match its entry, so changing a command's options means editing that file. Registering replaces the whole list, so it refuses to run while a command is missing from the Go router (`handlers.PendingCommands`, empty now), because it would take it away. `--print` shows what would be sent, with no settings and no request.
+
+To add a command, add its handler's constructor to the list in `Registry` (`sites/backend/internal/bot/handlers/registry.go`), and map its actions in `CommandPolicy` (`internal/bot/lib/permissions.go`). The router refuses to build if a route has no mapped action. Then add the command's entry to `commands.golden.json` and regenerate `routes.golden.json` with `go test ./internal/bot/handlers -run TestRoutesGolden -update`.
 
 ## Deployment
 
-[docs/SETUP.md](docs/SETUP.md) has every step, from the Neon project and the migrations to the Vercel project and its settings.
+[SETUP.md](SETUP.md) has every step, from the Neon project and the migrations to the Vercel project and its settings.
 
-The bot has no Vercel project of its own. `sites/web` serves `src/http/interactions.ts` at `POST /api/discord/interactions`, and the buzz project builds it. `src/http/cron.ts` is still served at `GET /api/cron/discord-reminders` by a Next route, but `vercel.toml` rewrites that path to the Go service, so the route answers only if the rewrite is removed. In both cases the routes re-export the handlers, and `next.config.ts` lists `@buzz/discord-bot` in `transpilePackages`. The bot's variables go in the buzz Vercel project. `DISCORD_BOT_DATABASE_URL` is `bot_app`'s string, because buzz's own `DATABASE_URL` is a different role.
+The bot has no Vercel project of its own. The buzz project builds two services. The web app (`sites/web`) serves `POST /api/discord/interactions`, the relay in `src/app/api/discord/interactions/route.ts`. The Go service (`sites/backend`) serves everything else of the bot: `/internal/discord/*`, reached only over the private binding, and `GET /api/cron/discord-reminders`, which `vercel.toml` rewrites to it. The bot's variables go in the buzz Vercel project. `DISCORD_BOT_DATABASE_URL` is `bot_app`'s string, because buzz's own `DATABASE_URL` is a different role.
 
 These settings are easy to break:
 
-- The interactions handler reads the raw body itself, because the signature covers the exact bytes. Nothing in front of it, such as middleware, may read the body.
-- The crons are in `vercel.toml`, and the discord-reminders one runs in Go. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` and Go's `TestBotCronDeploymentSettings` check. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same tests.
+- The relay reads the raw body itself, because the signature covers the exact bytes. Nothing in front of it, such as middleware, may read the body.
+- The crons are in `vercel.toml`, and both of the bot's run in Go. The first discord-reminders schedule must stay in step with `SlotStartHourUTC` (`internal/bot/reminders`), which Go's `TestBotCronDeploymentSettings` checks. The second only recovers a failed first run. The same test checks the `maxDuration` of the relay's route against the code's time limit.
 - `CRON_SECRET` is shared with buzz's elections cron, because Vercel sends the project's one secret.
 
-**The Go service.** `GO_ROUTES` names every route, so `sites/backend` answers every interaction and runs the reminders. It needs, besides the settings above on its own service (`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` and `CRON_SECRET`, the values the web app has), the `BACKEND_INTERNAL_SECRET` that both services share (at least 32 characters). The Next side also needs `PRIVATE_API_URL`. Go checks the signature again, and the sealed text that carries the interaction's token to its deferred work is made from `BACKEND_INTERNAL_SECRET`. `/api/discord/interactions` stays this route, the 40-line relay, and is not rewritten to Go: that needs the platform to let a handler keep working after it has sent its reply, and a cold Go start to fit Discord's 3 seconds, and neither is proven (A5 and A12 in the go-backend doc). `/internal/discord/*` must never be in a public rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the details, and [docs/RUNBOOK.md](docs/RUNBOOK.md) says how to move a command and back.
+**The Go service.** It needs the settings `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` and `CRON_SECRET`, and the `BACKEND_INTERNAL_SECRET` that both services share (at least 32 characters). The web service needs only `DISCORD_PUBLIC_KEY`, `PRIVATE_API_URL` and `BACKEND_INTERNAL_SECRET` of these: `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN` and `DISCORD_BOT_DATABASE_URL` are read by the Go service alone. Go checks the signature again, and the sealed text that carries the interaction's token to its deferred work is made from `BACKEND_INTERNAL_SECRET`. `/api/discord/interactions` stays the relay and is not rewritten to Go: that needs the platform to let a handler keep working after it has sent its reply, and a cold Go start to fit Discord's 3 seconds, and neither is proven (A5 and A12 in the go-backend doc). `/internal/discord/*` must never be in a public rewrite. [go-backend.md](../go-backend.md) has the details.
 
 ## Documentation
 
-- [docs/SETUP.md](docs/SETUP.md): setting the bot up from nothing
-- [docs/STAGING_CHECKLIST.md](docs/STAGING_CHECKLIST.md): smoke checks on a private test server
-- [docs/RECOVERY.md](docs/RECOVERY.md): undoing a change, Neon's point-in-time restore and manual exports
-- [docs/RUNBOOK.md](docs/RUNBOOK.md): when the runs happen, a failing run, the bot removed from a server, a full database, deploy order and data retention
-- [docs/HANDOFF.md](docs/HANDOFF.md): passing the bot to the next maintainer
-- [docs/adr/](docs/adr/): decision records
+- [SETUP.md](SETUP.md): setting the bot up from nothing
+- [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md): smoke checks on a private test server
+- [RECOVERY.md](RECOVERY.md): undoing a change, Neon's point-in-time restore and manual exports
+- [RUNBOOK.md](RUNBOOK.md): when the runs happen, a failing run, the bot removed from a server, a full database, deploy order and data retention
+- [HANDOFF.md](HANDOFF.md): passing the bot to the next maintainer
+- [adr/](adr/): decision records
 - [SECURITY.md](SECURITY.md): reporting a problem and handling a leak

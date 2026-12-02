@@ -1,6 +1,6 @@
 # Recovery
 
-How to get data back. For a leaked secret, see [SECURITY.md](../SECURITY.md).
+How to get data back. For a leaked secret, see [SECURITY.md](SECURITY.md).
 
 Deletes are soft and `discord_bot.row_versions` keeps old copies of changed rows, so most mistakes need only [the SQL below](#undoing-a-change). For damage across the board, use [Neon's point-in-time restore](https://neon.com/docs/postgres/backup-restore/branch-restore). Turn reminders off with `/config` before restoring, and again after, since a restore brings back the old setting. Then set `bot_app`'s password again and run `buzzctl migrate up bot` as the owner (`go run ./cmd/buzzctl migrate up bot` in `sites/backend`, as in [SETUP.md](SETUP.md#4-prepare-the-database)). For damage older than Neon's restore window, or a lost account, use a manual export.
 

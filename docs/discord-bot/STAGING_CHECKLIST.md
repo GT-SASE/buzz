@@ -83,8 +83,8 @@ WHERE status = 'succeeded' AND started_at > now() - interval '1 day';
     - Do: before the morning run, set a wrong `DISCORD_BOT_TOKEN` in Vercel and redeploy. After it, and before the recovery run, put the right one back and redeploy. [RUNBOOK.md](RUNBOOK.md#when-it-runs) gives both times.
     - Expect: a `failed` reminders row from the morning run, a `succeeded` one from the recovery run, and the reminder sent with its ping.
 19. **Neon cold start.**
-    - Do: leave the bot idle until Neon's console shows the compute as suspended, then run `DISCORD_BOT_DATABASE_URL="$BOT_URL" bun scripts/neon-cold-start.ts`. Let it suspend again and run `/config`.
-    - Expect: `One read took <n> ms, under the 2200 ms deadline.`, and `/config` answers without "did not respond". Write down the time.
+    - Do: leave the bot idle until Neon's console shows the compute as suspended, then run `/config`.
+    - Expect: `/config` answers without "did not respond", because the read before the acknowledgement stops at 2200 ms (`bot.InteractionDeadline`). Write down how long the reply took.
 
 Clear the terminal's values with `unset BOT_URL CRON` when you finish.
 
@@ -96,7 +96,7 @@ Clear the terminal's values with `unset BOT_URL CRON` when you finish.
 - [ ] Deployment Protection is Standard Protection, no Protection Bypass for Automation exists, and Discord's endpoint is the production domain.
 - [ ] The bot's settings exist in Production only, so a preview deployment of buzz refuses every interaction.
 - [ ] Settings > Cron Jobs lists `/api/cron/discord-reminders` twice, the firewall rules are active, and usage notifications are on.
-- [ ] The build log shows Bun installing from the repository's `bun.lock` with no changes to it, and `/api/discord/interactions` and `/api/cron/discord-reminders` among the dynamic routes.
+- [ ] The build log shows Bun installing from the repository's `bun.lock` with no changes to it, and `/api/discord/interactions` among the web app's dynamic routes.
 - [ ] In Neon, only the owner and `bot_app` can log in, and the Data API and Neon Auth are off. `psql "$BOT_URL&sslrootcert=system" -c 'TRUNCATE discord_bot.job_runs;'`, with `psql` 16 or later, says `permission denied`.
 - [ ] The Discord app has Public Bot off, User Install off and Install Link set to None.
 - [ ] Few people hold Administrator, Manage Roles or the five bound roles.

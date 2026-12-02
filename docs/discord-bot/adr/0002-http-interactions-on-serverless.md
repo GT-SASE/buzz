@@ -1,6 +1,6 @@
 # 2. HTTP interactions on serverless hosting
 
-Status: Accepted. Implemented: the signed endpoint, the two cron schedules, reminders and the health check. `docs/STAGING_CHECKLIST.md` lists the smoke checks on the real services.
+Status: Accepted. Implemented: the signed endpoint, the two cron schedules, reminders and the health check. [STAGING_CHECKLIST.md](../STAGING_CHECKLIST.md) lists the smoke checks on the real services.
 
 ## Context
 
@@ -21,5 +21,5 @@ Run the daily job for reminders and the health check from two Vercel Cron schedu
 - Whether two schedules on one path deploy and fire on Hobby is a smoke check. Vercel's docs show the shape, and its example is not on Hobby. Nothing inside a cron can report that it did not run, so the newest successful run in `job_runs` has to be checked from outside, as the runbook says.
 - A crash between send and mark can resend that reminder on the next run, and again if the crash repeats. We accept this over missing a deadline.
 - A flood of requests could exhaust Hobby limits and take the bot offline. Vercel says that in most cases a Hobby account over its limits must wait until 30 days have passed to use the feature again. This costs availability, not money.
-- Vercel Hobby is restricted to non-commercial personal use. A volunteer bot with no payments or ads does not match Vercel's examples of commercial use, but the docs do not say whether a student organisation's bot counts as personal, so ask Vercel Support if in doubt. Neon's Free plan stops the database's compute after a few minutes with no queries, and the first query after that waits for it to start. Whether that start fits in the time Discord allows is a smoke check, with `scripts/neon-cold-start.ts`.
+- Vercel Hobby is restricted to non-commercial personal use. A volunteer bot with no payments or ads does not match Vercel's examples of commercial use, but the docs do not say whether a student organisation's bot counts as personal, so ask Vercel Support if in doubt. Neon's Free plan stops the database's compute after a few minutes with no queries, and the first query after that waits for it to start. Whether that start fits in the time Discord allows is a smoke check (check 19 of [STAGING_CHECKLIST.md](../STAGING_CHECKLIST.md)).
 - Moving to a gateway connection later would need always-on hosting, which may no longer be free.

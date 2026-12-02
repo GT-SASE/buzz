@@ -8,14 +8,14 @@ An officer assigns a task, and the bot pings the assignee with its authority beh
 
 ## Decision
 
-**Quotas.** The bot enforces both limits (`src/db/rules.ts`) when a task is inserted or a reassignment recorded, taking advisory locks so that two writes at once cannot pass a count together. It refuses any isolation level above Read Committed, where a count could miss what the lock made it wait for. The reply gives no number.
+**Quotas.** The bot enforces both limits (`internal/db/bot/task_rules.go`) when a task is inserted or a reassignment recorded, taking advisory locks so that two writes at once cannot pass a count together. It refuses any isolation level above Read Committed, where a count could miss what the lock made it wait for. The reply gives no number.
 
 | Limit                 | Value | Counts                                                                                                                                   |
 | --------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Tasks on one event    | 100   | Live tasks, done ones included. This matches the most that a read of an event's tasks returns.                                           |
 | Pings from one person | 50    | New tasks and reassignments by one officer in one guild in any 24 hours, deleted tasks included, so that deleting does not free up room. |
 
-A busy event has a few dozen tasks and a busy officer sets up a few at a time, so neither limit should be felt in normal use. To change one, change it in `src/db/rules.ts`. The numbers live only there.
+A busy event has a few dozen tasks and a busy officer sets up a few at a time, so neither limit should be felt in normal use. To change one, change it in `internal/db/bot/task_rules.go`. The numbers live only there.
 
 **Links.** A plain URL is allowed, because tasks often need one, and is rendered as inert text that nothing can click. A server invite or a masked link is refused: those are the forms that disguise where they go, or bring people somewhere new on the bot's authority. Escaping leaves them inert too, and `SUPPRESS_EMBEDS` stops previews, so the refusal is a second layer.
 

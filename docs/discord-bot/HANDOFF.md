@@ -97,7 +97,7 @@ The outgoing maintainer also deletes any local `.env`, clones holding real data,
 
 ## Step 5: Clean up
 
-1. If you kept any old Vercel project, delete every deployment made before the rotation, as described in [SECURITY.md](../SECURITY.md). Old deployments may hold old values.
+1. If you kept any old Vercel project, delete every deployment made before the rotation, as described in [SECURITY.md](SECURITY.md). Old deployments may hold old values.
 2. Remove the outgoing maintainer from the Neon project, the Discord team and the GitHub repo.
 3. Check that no Vercel integration or GitHub app remains from the old account.
 
@@ -141,7 +141,7 @@ Once a year, ideally when officers change, the current maintainer checks:
 
 **Service**
 
-- [ ] Usage is well below Vercel's and Neon's limits, and the database has room. `history.row_versions` has no retention, so it only grows.
+- [ ] Usage is well below Vercel's and Neon's limits, and the database has room. `discord_bot.row_versions` has no retention, so it only grows.
 - [ ] Dependabot pull requests have been reviewed, not left open.
 - [ ] Only the owner and `bot_app` can log in to the Neon project, and `bot_app` still cannot delete, as the Neon item in the settings of [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md) checks. Platform changes may alter defaults.
 - [ ] Firewall rules are still in place. Delete stale deployments you do not need for rollback.
