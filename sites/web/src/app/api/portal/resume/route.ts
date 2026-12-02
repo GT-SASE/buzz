@@ -1,4 +1,3 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import type { NextRequest } from "next/server";
 
 import { auth } from "@buzz/auth";
@@ -37,14 +36,12 @@ export async function GET(req: NextRequest) {
 
 /**
  * Go keeps the rules of the file and takes the limiter token itself, before it
- * looks at the file. What Go never sees is what Next refuses first, and each of
- * those must cost what it always cost, or a member could loop them without
- * ever being limited:
+ * looks at the file. What Next refuses first never reaches Go and spends no
+ * token, because nothing is written and Go is not asked:
  *
- * - a request whose `Content-Length` is well over the limit is refused before the
- *   body is read, at no cost, as the body is never read;
- * - no file, and a file over the limit, spend the token Go would have taken
- *   (`refusedAfterToken`). A file over the limit is refused here and not sent
+ * - a request whose `Content-Length` is well over the limit, before its body is
+ *   read;
+ * - no file, and a file over the limit. The file is refused here and not sent
  *   because Connect JSON grows bytes by a third, so one of about 3.75 MB would
  *   meet Go's 5 MB read limit and a different message.
  */
@@ -62,18 +59,17 @@ export async function POST(req: NextRequest) {
     return jsonError(TOO_LARGE, 413);
   }
 
-  const cookie = req.headers.get("cookie");
-  // A body that is not a form, or is cut short, is a request with no file: it counts.
+  // A body that is not a form, or is cut short, is a request with no file.
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return refusedAfterToken(cookie, "Choose a PDF to upload.");
+    return jsonError("Choose a PDF to upload.", 400);
   }
   if (file.size > RESUME_MAX_BYTES) {
-    return refusedAfterToken(cookie, TOO_LARGE);
+    return jsonError(TOO_LARGE, 400);
   }
   try {
-    const { resume } = goBackend(cookie);
+    const { resume } = goBackend(req.headers.get("cookie"));
     const saved = await resume.upload({
       fileName: file.name,
       contentType: file.type,
@@ -90,27 +86,4 @@ export async function POST(req: NextRequest) {
       notReady: [NOT_READY],
     });
   }
-}
-
-/**
- * A refusal Go does not make, for a member who has not used up their uploads.
- * Go's upload takes the member's token before it reads the file and then
- * refuses an empty one, so an empty upload spends the hit these refusals have
- * always cost and stores nothing. Over the limit it is a 429, as before.
- */
-async function refusedAfterToken(cookie: string | null, message: string) {
-  try {
-    const { resume } = goBackend(cookie);
-    await resume.upload({
-      fileName: "",
-      contentType: "",
-      data: new Uint8Array(),
-    });
-  } catch (error) {
-    if (error instanceof ConnectError && error.code === Code.InvalidArgument) {
-      return jsonError(message, 400);
-    }
-    return goFailure(error, { signIn: "Sign in to upload a resume." });
-  }
-  return jsonError(message, 400);
 }

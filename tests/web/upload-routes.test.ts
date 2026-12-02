@@ -196,21 +196,17 @@ describe("POST /api/portal/resume", () => {
       "Resumes must be a PDF of 2 MB or less.",
     ],
   ])(
-    "refuses %s with its own words, after spending the member's token and sending no file",
+    "refuses %s with its own words and never asks Go, so it spends no token",
     async (_label, body, message) => {
-      goAnswers = () => refused("invalid_argument", "The file is empty.", 400);
-
       const response = await resume.POST(post("/api/portal/resume", body()));
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: message });
-      // Go takes the token before it reads a file, and refuses an empty one.
-      expect(paths()).toEqual(["ResumeService/Upload"]);
-      expect(sent[0]?.body).not.toHaveProperty("data");
+      expect(sent).toEqual([]);
     },
   );
 
-  it("answers 429 for a member who has used up their uploads, for any of it", async () => {
+  it("answers 429 for a member who has used up their uploads", async () => {
     goAnswers = () =>
       refused(
         "resource_exhausted",
@@ -218,13 +214,13 @@ describe("POST /api/portal/resume", () => {
         429,
       );
 
-    for (const body of [form(), form(pdf()), form(pdf(RESUME_MAX_BYTES))]) {
-      const response = await resume.POST(post("/api/portal/resume", body));
-      expect(response.status).toBe(429);
-      expect(await response.json()).toEqual({
-        error: "Too many requests. Try again shortly.",
-      });
-    }
+    const response = await resume.POST(post("/api/portal/resume", form(pdf())));
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({
+      error: "Too many requests. Try again shortly.",
+    });
+    expect(paths()).toEqual(["ResumeService/Upload"]);
   });
 
   it("passes on Go's sentence for a refused file, and no one else's for a fault", async () => {
