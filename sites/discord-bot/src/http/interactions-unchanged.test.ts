@@ -2,11 +2,12 @@
  * With nothing listed in GO_ROUTES the endpoint answers exactly as it did before the Go
  * service existed: the same status, content type and bytes, and no request to Go. The
  * literals below were taken from the endpoint as it stood before the forwarding was
- * added, and this file passes on that code too, which is the proof.
+ * added, and this file passes on that code too, which is the proof. The lists are empty
+ * here on purpose: the real GO_ROUTES names every route, and emptying it is the rollback
+ * this file pins.
  */
 
 import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { POST } from "./interactions.ts";
 import {
   badlySignedRequest,
   command,
@@ -20,6 +21,10 @@ import { asFetch, stubEnv } from "../../test/support/stubs.ts";
 
 const waitUntil = mock<(work: Promise<unknown>) => void>();
 await mock.module("@vercel/functions", () => ({ waitUntil }));
+await mock.module("./go-routes.ts", () => ({
+  GO_ROUTES: { commands: [], customIdPrefixes: [] },
+}));
+const { POST } = await import("./interactions.ts");
 
 const fetched = mock<(input: string | URL | Request) => Promise<Response>>();
 

@@ -178,21 +178,25 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend and the elections cron to the backend", () => {
+  it("sends only /api/backend and the two crons to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
+      "/api/cron/discord-reminders",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
     expect(serviceFor("/api/cron/elections")).toBe("backend");
+    expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
     for (const path of [
       "/",
       "/portal/signin",
       "/api/rpc/buzz.v1.EventService/GetById",
+      // Discord's endpoint stays the Next relay (P30: A5 and A12 are unproven), and
+      // reaches Go over the binding, never through a public rewrite.
       "/api/discord/interactions",
-      "/api/cron/discord-reminders",
       "/api/cron/elections/run",
+      "/api/cron/discord-reminders/run",
       "/healthz",
     ]) {
       expect(serviceFor(path)).toBe("frontend");
@@ -283,15 +287,20 @@ describe("vercel deploy", () => {
       { path: "/api/cron/discord-reminders", schedule: "0 17 * * *" },
     ]);
     for (const { path } of vercel.crons) {
+      // Both are Go's routes.
+      expect(serviceFor(path)).toBe("backend");
       if (path === "/api/cron/elections") {
-        // Go's route, with no Next one left behind to answer if the rewrite goes.
-        expect(serviceFor(path)).toBe("backend");
         expect(
           readFileSync("sites/backend/cmd/server/cron.go", "utf8"),
         ).toContain(`"${path}"`);
+        // No Next route left behind to answer if the rewrite goes.
         expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(false);
       } else {
-        expect(serviceFor(path)).toBe("frontend");
+        expect(path).toBe("/api/cron/discord-reminders");
+        expect(
+          readFileSync("sites/backend/cmd/server/botcron.go", "utf8"),
+        ).toContain(`"${path}"`);
+        // The Next route stays in the tree: removing the rewrite is the rollback.
         expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(true);
       }
     }

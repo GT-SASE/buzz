@@ -71,6 +71,10 @@ void mock.module("@vercel/functions", () => ({
     pending.work.push(work);
   },
 }));
+// This is the TypeScript router under test, so nothing is forwarded to Go.
+void mock.module("../../src/http/go-routes.ts", () => ({
+  GO_ROUTES: { commands: [], customIdPrefixes: [] },
+}));
 const live = { database: undefined as PGlite | undefined };
 const liveDatabase = (): PGlite => {
   if (live.database === undefined) {

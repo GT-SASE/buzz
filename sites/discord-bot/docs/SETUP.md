@@ -157,9 +157,9 @@ curl -i https://buzzsase.vercel.app/api/cron/discord-reminders
 
 **Failure looks like:** a Vercel login page. Use the production domain, not a deployment's own URL.
 
-### When the bot runs in Go (draft for the cutover)
+### The Go service
 
-Skip this until a command is moved to the Go service. Then set these on the Go service, each for Production only: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` (Secret), `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` (Secret, `bot_app`'s string) and `CRON_SECRET` (Secret), and on both services `BACKEND_INTERNAL_SECRET` (Secret, generated like the cron secret, at least 32 characters). Set `PRIVATE_API_URL` on the buzz web service. Check `bot_app` logs in once, because the service does not check at start, which would cost a query before Discord's 3 second deadline. Paste the URL when `read` waits, so it stays out of your shell history:
+Every command and the daily reminders run in the Go service, so set these on it, each for Production only: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` (Secret), `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` (Secret, `bot_app`'s string) and `CRON_SECRET` (Secret), and on both services `BACKEND_INTERNAL_SECRET` (Secret, generated like the cron secret, at least 32 characters). Set `PRIVATE_API_URL` on the buzz web service. Check `bot_app` logs in once, because the service does not check at start, which would cost a query before Discord's 3 second deadline. Paste the URL when `read` waits, so it stays out of your shell history:
 
 ```sh
 read -rs BOT_URL; psql "$BOT_URL&sslrootcert=system" -tA -c 'SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'; unset BOT_URL
@@ -187,28 +187,22 @@ On the app's General Information page, set Interactions Endpoint URL to `https:/
 1. On the app's OAuth2 page, open the URL Generator. Choose the scopes `bot` and `applications.commands` and tick no permissions. The URL must contain `permissions=0`.
 2. Open the URL and choose the test server. The bot joins and shows as offline, which is normal.
 3. On `test-events`, open Edit Channel > Permissions, add the bot, and allow only View Channel, Send Messages and Send Messages in Threads. Discord may call the last two Create Posts and Send Messages in Posts. Leave Manage Threads off.
-4. Register the commands:
+4. Register the commands with `buzzctl`, which sends the commands the Go router answers:
 
    ```sh
    cp .env.example .env
    chmod 600 .env
    ```
 
-   Fill in `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS`, then run:
+   Fill in `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS`, then run from `sites/backend`. A subshell reads the three settings from the `chmod 600` `.env`, so they stay out of your shell history and environment:
 
    ```sh
-   bun run commands:register <test-server-id>
+   (set -a; . ../discord-bot/.env; set +a; go run ./cmd/buzzctl discord register <test-server-id>)
    ```
 
 **Expect:** `Registered N command(s) in server <id>`. Then `/ping` in the test server replies `Pong!`. Register again whenever the commands change.
 
-After the cutover the same step can use the Go tool, from `sites/backend`, with the same three settings, which a subshell reads from the `chmod 600` `.env` so they stay out of your shell history and environment:
-
-```sh
-(set -a; . ../discord-bot/.env; set +a; go run ./cmd/buzzctl discord register <test-server-id>)
-```
-
-It prints the same line and has the same failures, and refuses to run while `/event` or `/task` is missing from the Go router, because registering replaces the server's whole list. `go run ./cmd/buzzctl discord register --print` shows the commands without sending them.
+The command refuses to run while a command is missing from the Go router, because registering replaces the server's whole list, and `go run ./cmd/buzzctl discord register --print` shows the commands without sending them. `bun run commands:register <test-server-id>` sends the TypeScript bot's commands from the same `.env`, and is kept only for a rollback until the TypeScript bot is deleted (P34).
 
 | Failure                               | Meaning                                 |
 | ------------------------------------- | --------------------------------------- |

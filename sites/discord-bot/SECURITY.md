@@ -21,7 +21,7 @@ The tests stand in for Discord, Vercel and Neon, so the controls below are prove
 | Area              | Control                                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | Incoming requests | Signature checked on the raw body, old timestamps refused, allowlisted servers only                 |
-| Go service (once a command is moved) | `/internal/discord/*` answers only the shared internal secret, checks the signature, timestamp, application and server again itself, and carries the interaction token between its two requests sealed (AES-256-GCM), never in a log |
+| Go service | `/internal/discord/*` answers only the shared internal secret, checks the signature, timestamp, application and server again itself, and carries the interaction token between its two requests sealed (AES-256-GCM), never in a log |
 | Cron endpoint     | Protected by a shared secret, on the assumption that the URL is public                              |
 | Authorization     | Deny by default, with each action checked against the stored row rather than client-supplied values |
 | Database          | One narrow login role, column-level grants, no `DELETE` or `TRUNCATE` for the bot, row history      |
@@ -53,7 +53,7 @@ Some of this also depends on settings in the services' dashboards, which the rep
 These remain even with every control above in place. [README.md](README.md) lists more.
 
 - A Discord Administrator, or anyone who can manage roles, can give themselves access to the bot.
-- A leaked bot token or `DISCORD_BOT_DATABASE_URL` bypasses this code, and rotating it does not undo what was done with it. With the writes in TypeScript, the login can also change config, claims and steps without the checks that code makes, within the grants above. Row history covers events, tasks, event steps and their people, settings, managed forums and setup drafts. It does not cover the reminder log, job runs or reassignment counts, but a Neon branch restored to before the leak holds them, so it can show what they were. [Check for misuse](#2-check-for-misuse) covers the rest.
+- A leaked bot token or `DISCORD_BOT_DATABASE_URL` bypasses this code, and rotating it does not undo what was done with it. With the writes in the bot's own code, the login can also change config, claims and steps without the checks that code makes, within the grants above. Row history covers events, tasks, event steps and their people, settings, managed forums and setup drafts. It does not cover the reminder log, job runs or reassignment counts, but a Neon branch restored to before the leak holds them, so it can show what they were. [Check for misuse](#2-check-for-misuse) covers the rest.
 - Officer edits, completions and deletes record no actor. See [What can be attributed](#what-can-be-attributed).
 - Autocomplete must answer in the HTTP response, so it cannot be deferred, and it is not claimed. Someone holding a captured signed autocomplete request can replay it inside the 5-minute window and read up to 25 current task or event choices that its sender could see. Getting one needs a compromised host or proxy. `/mytasks` and `/event delete` defer for this reason, so replaying those returns no content. Claiming autocomplete would cost a write per keystroke, so this is accepted.
 - A takeover of the maintainer's GitHub, Vercel, Neon or Discord account defeats these controls, so two-factor authentication is required on all four.
