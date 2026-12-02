@@ -59,7 +59,7 @@ and CI, enable the Vercel Remote Cache: `bun x turbo login` then `bun x turbo li
 (team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes are goose migrations (a new numbered SQL file in
 `sites/backend/db/migrations/buzz`, then `bun run db:migrate`).
 
-`sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoints at `/api/discord/interactions` and `/api/cron/discord-reminders`, with the crons in `vercel.toml`. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
+`sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoint at `/api/discord/interactions`, which relays every interaction to the Go service, and `vercel.toml` sends `/api/cron/discord-reminders` to Go too, with the crons. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
 
 Deploying on Vercel: one project, **Root Directory** at the repo root (empty), not
 `sites/web`. `vercel.toml` declares two services, `frontend` (`sites/web`, Next on

@@ -92,7 +92,7 @@ The bot receives Discord's HTTP interactions and opens no gateway connection. It
 
 Discord allows 3 seconds for the first reply. So the bot makes one database read, sends a private acknowledgement, and finishes the work with `waitUntil`.
 
-The commands are moving to the Go service in `sites/backend` one at a time. `GO_ROUTES` in `src/http/go-routes.ts` lists the commands and button prefixes it answers, and it is empty. A request for a listed one passes every check here first, then goes to Go with its raw body and Discord's headers. Go checks the signature again and answers `{reply, deferred?}`, and the work it defers goes back to it through `waitUntil`. Moving a command back is removing it from the list. [docs/go-backend.md](../../docs/go-backend.md) has the rest.
+Every command is answered by the Go service in `sites/backend`. `GO_ROUTES` in `src/http/go-routes.ts` lists the command paths and the custom_id prefixes of the buttons, selects and modals that it answers, and it names every route of the TypeScript router: `src/http/go-routes.test.ts` fails if one is missing, or if the list names one that Go's router does not answer. A request passes every check here first, then goes to Go with its raw body and Discord's headers. Go checks the signature again and answers `{reply, deferred?}`, and the work it defers goes back to it through `waitUntil`. The daily reminders run in Go as well: `vercel.toml` rewrites `/api/cron/discord-reminders` to the backend service. The TypeScript handlers and the cron route stay in the tree as the rollback until they are deleted (P34): empty `GO_ROUTES`, and remove the rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the rest.
 
 | Path             | Holds                                                      |
 | ---------------- | ---------------------------------------------------------- |
@@ -265,7 +265,7 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 
 ### Registering commands
 
-Commands are registered per server, never globally. Set `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS` in `.env`, then run:
+Commands are registered per server, never globally, with `buzzctl` (see below). The TypeScript script, which the rollback would use, takes the same settings in `.env`:
 
 ```sh
 bun run commands:register <guild-id>
@@ -275,28 +275,28 @@ The script stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`.
 
 To add a command, write a file in `src/handlers/` that exports `handler`, add one line to `modules.ts`, and map its actions in `src/lib/permissions.ts`. The router refuses to load if a route has no mapped action.
 
-**From the Go service (draft for the cutover).** `buzzctl` registers the commands the Go router answers, from `sites/backend`:
+**With `buzzctl`, the one SETUP names.** `buzzctl` registers the commands the Go router answers, from `sites/backend`:
 
 ```sh
 go run ./cmd/buzzctl discord register <guild-id>...
 go run ./cmd/buzzctl discord register --print
 ```
 
-It reads the same three settings and makes the same checks as the script above, and it sends the same bytes: `cmd/buzzctl/testdata/commands.golden.json` holds the TypeScript bot's commands, a Go test requires each command the router has to match its entry, and `scripts/commands-golden.test.ts` requires the file to be what `src/handlers/registry.ts` gives. After changing a command, regenerate it with `bun cmd/buzzctl/testdata/gen-golden.ts` from `sites/backend`. Registering replaces the server's whole list, so it refuses to run while `/event` and `/task` are missing from the Go router (`handlers.PendingCommands`), because it would take them away. `--print` shows what would be sent, with no settings and no request. Until the cutover, register with `bun run commands:register`.
+It reads the same three settings and makes the same checks as the script above, and it sends the same bytes: `cmd/buzzctl/testdata/commands.golden.json` holds the TypeScript bot's commands, a Go test requires each command the router has to match its entry, and `scripts/commands-golden.test.ts` requires the file to be what `src/handlers/registry.ts` gives. After changing a command, regenerate it with `bun cmd/buzzctl/testdata/gen-golden.ts` from `sites/backend`. Registering replaces the server's whole list, so it refuses to run while a command is missing from the Go router (`handlers.PendingCommands`, empty now), because it would take it away. `--print` shows what would be sent, with no settings and no request. The `commands:register` script goes with the TypeScript bot (P34).
 
 ## Deployment
 
 [docs/SETUP.md](docs/SETUP.md) has every step, from the Neon project and the migrations to the Vercel project and its settings.
 
-The bot has no Vercel project of its own. `sites/web` serves `src/http/interactions.ts` at `POST /api/discord/interactions` and `src/http/cron.ts` at `GET /api/cron/discord-reminders`, and the buzz project builds it: the routes re-export the handlers, and `next.config.ts` lists `@buzz/discord-bot` in `transpilePackages`. The bot's variables go in the buzz Vercel project. `DISCORD_BOT_DATABASE_URL` is `bot_app`'s string, because buzz's own `DATABASE_URL` is a different role.
+The bot has no Vercel project of its own. `sites/web` serves `src/http/interactions.ts` at `POST /api/discord/interactions`, and the buzz project builds it. `src/http/cron.ts` is still served at `GET /api/cron/discord-reminders` by a Next route, but `vercel.toml` rewrites that path to the Go service, so the route answers only if the rewrite is removed. In both cases the routes re-export the handlers, and `next.config.ts` lists `@buzz/discord-bot` in `transpilePackages`. The bot's variables go in the buzz Vercel project. `DISCORD_BOT_DATABASE_URL` is `bot_app`'s string, because buzz's own `DATABASE_URL` is a different role.
 
 These settings are easy to break:
 
 - The interactions handler reads the raw body itself, because the signature covers the exact bytes. Nothing in front of it, such as middleware, may read the body.
-- The crons are in `vercel.toml`. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` checks. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same test.
+- The crons are in `vercel.toml`, and the discord-reminders one runs in Go. The first discord-reminders schedule must stay in step with `SLOT_START_HOUR_UTC`, which `cron-endpoint.test.ts` and Go's `TestBotCronDeploymentSettings` check. The second only recovers a failed first run. Both routes' `maxDuration` is checked against the code's time limit by the same tests.
 - `CRON_SECRET` is shared with buzz's elections cron, because Vercel sends the project's one secret.
 
-**When the Go service answers (draft for the cutover).** Today `GO_ROUTES` is empty and the routes above answer everything. A command listed in `GO_ROUTES` is forwarded to `sites/backend`, which needs, besides the settings above on its own service (`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` and `CRON_SECRET`), the `BACKEND_INTERNAL_SECRET` that both services share (at least 32 characters). The Next side also needs `PRIVATE_API_URL`. Go checks the signature again, and the sealed text that carries the interaction's token to its deferred work is made from `BACKEND_INTERNAL_SECRET`. At the cutover (P30) `/api/discord/interactions` is either rewritten straight to Go, which needs the platform to let a handler keep working after it has sent its reply, or this route stays as the 40-line relay. Either way `/internal/discord/*` must never be in a public rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the details, and [docs/RUNBOOK.md](docs/RUNBOOK.md) says how to move a command and back.
+**The Go service.** `GO_ROUTES` names every route, so `sites/backend` answers every interaction and runs the reminders. It needs, besides the settings above on its own service (`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` and `CRON_SECRET`, the values the web app has), the `BACKEND_INTERNAL_SECRET` that both services share (at least 32 characters). The Next side also needs `PRIVATE_API_URL`. Go checks the signature again, and the sealed text that carries the interaction's token to its deferred work is made from `BACKEND_INTERNAL_SECRET`. `/api/discord/interactions` stays this route, the 40-line relay, and is not rewritten to Go: that needs the platform to let a handler keep working after it has sent its reply, and a cold Go start to fit Discord's 3 seconds, and neither is proven (A5 and A12 in the go-backend doc). `/internal/discord/*` must never be in a public rewrite. [docs/go-backend.md](../../docs/go-backend.md) has the details, and [docs/RUNBOOK.md](docs/RUNBOOK.md) says how to move a command and back.
 
 ## Documentation
 

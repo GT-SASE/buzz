@@ -66,7 +66,7 @@ Which of these Discord gives for a removed bot or a deleted server is unconfirme
 
 1. Invite it again with `permissions=0`, as in [SETUP.md](SETUP.md#7-invite-the-bot-and-register-commands).
 2. Grant the three permissions on each forum again. Discord may not have kept the old overwrites, so check each one.
-3. Run `bun run commands:register <guild-id>`. It replaces the server's whole command list, so running it again is safe.
+3. Run `go run ./cmd/buzzctl discord register <guild-id>` from `sites/backend`, as [SETUP.md](SETUP.md#7-invite-the-bot-and-register-commands) does. It replaces the server's whole command list, so running it again is safe.
 4. Run `/config`. A forum marked `unavailable` shows as marked deleted but listed by Discord. Add it again to resume, which also redraws its 10 most recently changed posts.
 5. Check the next `reminders` row for `status = 'succeeded'`. Expect `messages_sent` only if a reminder was due, as a quiet day has none.
 
@@ -80,16 +80,17 @@ Which of these Discord gives for a removed bot or a deleted server is unconfirme
 
 Check the size on the project's usage page in the Neon console. `discord_bot.row_versions`, `job_runs` and the reminder logs only grow. Do not delete rows by hand: `bot_app` has no `DELETE` or `TRUNCATE` on purpose, and schema changes go through migrations only. If the database is near the plan's limit, take a manual export as in [RECOVERY.md](RECOVERY.md) and move to a paid plan, which is the owner's decision.
 
-## Moving a command to Go, and back (draft for the cutover)
+## Moving a command to Go, and back
 
-A command is on the Go service when its path, and the custom_id prefixes of its panels, are listed in `GO_ROUTES` (`sites/discord-bot/src/http/go-routes.ts`). Today the list is empty.
+A command is on the Go service when its path, and the custom_id prefixes of its panels, are listed in `GO_ROUTES` (`sites/discord-bot/src/http/go-routes.ts`). Today every command and prefix of the TypeScript router is listed, and `src/http/go-routes.test.ts` fails if one is missing or if Go's router does not answer one that is listed.
 
-- **Move it:** list the command and every prefix its replies carry in one PR, after Go answers all of them (the Go tests of that command, and the staging checklist for it, pass). Deploy the Go service first, then the PR that lists it. Register the commands again if the command's options changed.
-- **Move it back:** remove its lines from `GO_ROUTES` and deploy. Nothing else changes: the TypeScript handlers are still in the tree, and a click on a panel Go drew still works, because both sides read the same database and the same custom_ids. If the Go service is down, a listed command answers the fixed "Something went wrong" reply at once, and nothing falls back to TypeScript. Remove it from the list to bring it back.
+- **Move it:** list the command and every prefix its replies carry in one PR, after Go answers all of them (the Go tests of that command, and the staging checklist for it, pass; `routes.golden.json` in `sites/backend/internal/bot/handlers/testdata` is regenerated with `go test ./internal/bot/handlers -run TestRoutesGolden -update`). Deploy the Go service first, then the PR that lists it. Register the commands again if the command's options changed.
+- **Move it back:** remove its lines from `GO_ROUTES`, name them in `HELD_BACK` in `go-routes.test.ts` (the test that wants every route listed), and deploy. Nothing else changes: the TypeScript handlers are still in the tree, and a click on a panel Go drew still works, because both sides read the same database and the same custom_ids. If the Go service is down, a listed command answers the fixed "Something went wrong" reply at once, and nothing falls back to TypeScript. Remove it from the list to bring it back.
+- **Move everything back:** empty both lists of `GO_ROUTES` and set `HELD_BACK` to `"all"` in the same test. The reminders are separate (below).
 - **Go logs** are JSON lines with an `action` and a `detail` (a database category and code, or a Discord failure's kind and status), never a payload, a token or a sealed text. `interaction failed` is a handler's failure, shown to the member as the fixed reply, and `the bot is off` is a bot that could not start: its routes then answer 503.
 - **A member's reply stays on "thinking"** when the front could not hand the deferred work to Go: Vercel logs say `The Go service answered N to deferred work` or `Deferred work for the Go service failed`. Only Go holds the token that could change the message, so it ends by itself when Discord drops it after 15 minutes. Check that Go is up and that both services hold the same `BACKEND_INTERNAL_SECRET`.
 - **After rotating `BACKEND_INTERNAL_SECRET`** the sealed texts in flight stop opening (five minutes at most), and the members who were waiting on them see "thinking" until Discord drops it.
-- **Reminders** still run from the cron route that `vercel.toml` names, whichever service that route reaches; `job_runs` is the record, as above.
+- **Reminders** run in the Go service: `vercel.toml` rewrites `/api/cron/discord-reminders` to it, and `job_runs` is the record, as above. After the cutover, check that the next 15:00 UTC run's `reminders` row is `succeeded` and that the 17:00 run did nothing, with the SQL at the top. To give the cron back to the Next route, remove that rewrite (and its pins in `tests/repo/deploy.test.ts` and Go's `TestBotCronDeploymentSettings`); the route is still in the tree. A call without the secret is answered `401 unauthorized` by either.
 
 ## Deploy order
 
