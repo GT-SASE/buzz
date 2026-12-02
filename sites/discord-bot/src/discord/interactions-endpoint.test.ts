@@ -27,6 +27,10 @@ const realRegistry = { ...registry };
 
 const waitUntil = mock<(work: Promise<unknown>) => void>();
 await mock.module("@vercel/functions", () => ({ waitUntil }));
+// This is the TypeScript router under test, so nothing is forwarded to Go.
+await mock.module("../http/go-routes.ts", () => ({
+  GO_ROUTES: { commands: [], customIdPrefixes: [] },
+}));
 // The database the endpoint builds from its settings reads nothing, and saves a draft.
 await mock.module("../db/neon.ts", () => ({
   neonHttp: () => stubOrm(),
