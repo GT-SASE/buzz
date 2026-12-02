@@ -155,21 +155,15 @@ service EventService {
   }
 }
 
-// EventCadence is how often a series repeats. Lowercase on the procedure it
-// replaces ("weekly").
+// EventCadence is how often a series repeats.
 enum EventCadence {
-  option (buzz.v1.legacy_lowercase) = true;
-
   EVENT_CADENCE_UNSPECIFIED = 0;
   EVENT_CADENCE_WEEKLY = 1;
   EVENT_CADENCE_BIWEEKLY = 2;
 }
 
-// EventCheckInMethod is how a check-in was made. Lowercase on the procedure it
-// replaces ("code").
+// EventCheckInMethod is how a check-in was made.
 enum EventCheckInMethod {
-  option (buzz.v1.legacy_lowercase) = true;
-
   EVENT_CHECK_IN_METHOD_UNSPECIFIED = 0;
   // The member scanned or typed the code.
   EVENT_CHECK_IN_METHOD_CODE = 1;
@@ -362,9 +356,6 @@ message EventServiceExportAttendanceResponse {
 message EventServiceMyEventsRequest {}
 
 message EventServiceMyEventsResponse {
-  // The procedure returned an array, so the facade answers with this list.
-  option (buzz.v1.legacy_result) = "events";
-
   repeated EventAttended events = 1;
 }
 
@@ -390,9 +381,6 @@ message EventServiceMyRsvpsRequest {
 }
 
 message EventServiceMyRsvpsResponse {
-  // The procedure returned an array, so the facade answers with this list.
-  option (buzz.v1.legacy_result) = "event_ids";
-
   repeated string event_ids = 1;
 }
 
@@ -425,9 +413,6 @@ message EventServiceRsvpStateResponse {
 message EventServiceUpcomingRequest {}
 
 message EventServiceUpcomingResponse {
-  // The procedure returned an array, so the facade answers with this list.
-  option (buzz.v1.legacy_result) = "events";
-
   // Soonest first.
   repeated EventUpcoming events = 1;
 }
@@ -440,9 +425,6 @@ message EventServicePeekRequest {
 }
 
 message EventServicePeekResponse {
-  // The procedure returned an event or null, so the facade answers with this.
-  option (buzz.v1.legacy_result) = "event";
-
   // What the confirm screen names. Unset for a code that admits to nothing now.
   EventPeek event = 1;
 }
@@ -481,11 +463,8 @@ message EventServiceHomeResponse {
   Stats stats = 3;
 }
 
-// EventScope is how far an edit reaches in a repeating series. Lowercase on the
-// procedure it replaces ("one"). Unset is one.
+// EventScope is how far an edit reaches in a repeating series. Unset is one.
 enum EventScope {
-  option (buzz.v1.legacy_lowercase) = true;
-
   EVENT_SCOPE_UNSPECIFIED = 0;
   // The event named.
   EVENT_SCOPE_ONE = 1;
@@ -691,9 +670,8 @@ message EventServiceRemoveCheckInResponse {
 
 message EventServiceCheckInRequest {
   // What the QR or the screen showed. 4 to 32 characters, counted in code points
-  // as zod 4 does, so the handler checks it and not protovalidate (whose
-  // violations the facade words differently). Case, spaces and dashes do not
-  // matter.
+  // as zod 4 did, so the handler checks it and not protovalidate. Case, spaces
+  // and dashes do not matter.
   string code = 1;
 }
 

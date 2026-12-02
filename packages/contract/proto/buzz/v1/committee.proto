@@ -80,8 +80,6 @@ service CommitteeService {
 }
 
 enum CommitteeId {
-  option (buzz.v1.legacy_lowercase) = true;
-
   COMMITTEE_ID_UNSPECIFIED = 0;
   COMMITTEE_ID_EVENTS = 1;
   COMMITTEE_ID_MARKETING = 2;
@@ -92,8 +90,6 @@ enum CommitteeId {
 // CommitteeStatus is where an application stands. Interviewing, accepted and
 // declined lock the answers.
 enum CommitteeStatus {
-  option (buzz.v1.legacy_lowercase) = true;
-
   COMMITTEE_STATUS_UNSPECIFIED = 0;
   COMMITTEE_STATUS_SUBMITTED = 1;
   COMMITTEE_STATUS_INTERVIEWING = 2;
@@ -192,7 +188,7 @@ message CommitteeServiceSubmitRequest {
   optional string comments = 14;
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 message CommitteeServiceSubmitResponse {
   string id = 1;
   string user_id = 2;
@@ -220,7 +216,7 @@ message CommitteeServiceSubmitResponse {
 
 message CommitteeServiceWithdrawRequest {}
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 message CommitteeServiceWithdrawResponse {
   string id = 1;
   string user_id = 2;
@@ -251,8 +247,6 @@ message CommitteeServiceListRequest {
 }
 
 message CommitteeServiceListResponse {
-  option (buzz.v1.legacy_result) = "rows";
-
   repeated CommitteeApplicationRow rows = 1;
 }
 
@@ -298,7 +292,7 @@ message CommitteeServiceSetStatusRequest {
   }];
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 message CommitteeServiceSetStatusResponse {
   string id = 1;
   string user_id = 2;
@@ -330,7 +324,7 @@ message CommitteeServiceSetNotesRequest {
   optional string officer_notes = 2;
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 message CommitteeServiceSetNotesResponse {
   string id = 1;
   string user_id = 2;

@@ -10,12 +10,11 @@ import "google/protobuf/timestamp.proto";
 // The officer page's two lists. Both are read-only: the rows are written by the
 // mutations they describe, in the same transaction.
 //
-// An action and a points source are strings, not enums, because the facade in
-// packages/api/src/backend/legacy.ts maps an enum to its name without the
-// prefix (ROLE_ADMIN is "ADMIN"), and these are "member.set_role" and
-// "check_in" in the TypeScript backend. protovalidate holds each to its list,
-// and tests/contract/audit-enums.test.ts holds the lists to AUDIT_ACTIONS and
-// POINTS_SOURCES in packages/db/src/schema.ts.
+// An action and a points source are strings, not enums, because their names
+// ("member.set_role", "check_in") are not UPPER_CASE words, which an enum's are.
+// protovalidate holds each to its list, and tests/contract/audit-enums.test.ts
+// holds the lists to AUDIT_ACTIONS and POINTS_SOURCES in the web app
+// (sites/web/src/app/portal/(member)/admin/audit/actions.ts).
 service AuditService {
   // Log is the audit log, newest first.
   rpc Log(AuditServiceLogRequest) returns (AuditServiceLogResponse) {
@@ -105,7 +104,7 @@ message AuditEntry {
   // Unset once the actor's account is gone, and so for the next one.
   optional string actor_name = 5;
   optional string actor_email = 6;
-  // A free label: the TypeScript type is a union with no list to check against.
+  // A free label, with no list to check against.
   string target_type = 7;
   optional string target_id = 8;
   // What the target was called when the row was written.
@@ -121,9 +120,6 @@ message AuditEntry {
 message AuditServiceActorsRequest {}
 
 message AuditServiceActorsResponse {
-  // The procedure returned an array, so the facade answers with this list.
-  option (buzz.v1.legacy_result) = "actors";
-
   // At most 200, by name, or email, or id when neither is known.
   repeated AuditActor actors = 1;
 }

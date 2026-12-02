@@ -237,8 +237,7 @@ func (x *MentorshipSignup) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 // MentorshipSeat is MentorshipSignup with the group the member sits in this
-// semester. It repeats the fields, not nests them, because the procedure it
-// replaces answered one flat object.
+// semester. It repeats the fields, not nests them: one flat object.
 type MentorshipSeat struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	UserId     string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -2486,40 +2485,34 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x121\n" +
 	"\amembers\x18\x04 \x03(\v2\x17.buzz.v1.KinGroupMemberR\amembersB\x0e\n" +
 	"\f_description\"\x1e\n" +
-	"\x1cMentorshipServiceMineRequest\"\\\n" +
+	"\x1cMentorshipServiceMineRequest\"P\n" +
 	"\x1dMentorshipServiceMineResponse\x12/\n" +
-	"\x06signup\x18\x01 \x01(\v2\x17.buzz.v1.MentorshipSeatR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"\x84\x01\n" +
+	"\x06signup\x18\x01 \x01(\v2\x17.buzz.v1.MentorshipSeatR\x06signup\"\x84\x01\n" +
 	"'MentorshipServiceExpressInterestRequest\x127\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x17.buzz.v1.MentorshipRoleB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\x12\x17\n" +
 	"\x04note\x18\x02 \x01(\tH\x00R\x04note\x88\x01\x01B\a\n" +
-	"\x05_note\"i\n" +
+	"\x05_note\"]\n" +
 	"(MentorshipServiceExpressInterestResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"\"\n" +
-	" MentorshipServiceWithdrawRequest\"b\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"\"\n" +
+	" MentorshipServiceWithdrawRequest\"V\n" +
 	"!MentorshipServiceWithdrawResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"l\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"l\n" +
 	"\x1eMentorshipServiceGroupsRequest\x12=\n" +
 	"\bsemester\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^(fall|spring)-\\d{4}$H\x00R\bsemester\x88\x01\x01B\v\n" +
-	"\t_semester\"_\n" +
+	"\t_semester\"S\n" +
 	"\x1fMentorshipServiceGroupsResponse\x120\n" +
-	"\x06groups\x18\x01 \x03(\v2\x18.buzz.v1.KinGroupSummaryR\x06groups:\n" +
-	"\x92\xb5\x18\x06groups\"!\n" +
-	"\x1fMentorshipServiceMyGroupRequest\"V\n" +
+	"\x06groups\x18\x01 \x03(\v2\x18.buzz.v1.KinGroupSummaryR\x06groups\"!\n" +
+	"\x1fMentorshipServiceMyGroupRequest\"K\n" +
 	" MentorshipServiceMyGroupResponse\x12'\n" +
-	"\x05group\x18\x01 \x01(\v2\x11.buzz.v1.KinGroupR\x05group:\t\x92\xb5\x18\x05group\"G\n" +
+	"\x05group\x18\x01 \x01(\v2\x11.buzz.v1.KinGroupR\x05group\"G\n" +
 	"!MentorshipServiceJoinGroupRequest\x12\"\n" +
-	"\bgroup_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\agroupId\"c\n" +
+	"\bgroup_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\agroupId\"W\n" +
 	"\"MentorshipServiceJoinGroupResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"$\n" +
-	"\"MentorshipServiceLeaveGroupRequest\"d\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"$\n" +
+	"\"MentorshipServiceLeaveGroupRequest\"X\n" +
 	"#MentorshipServiceLeaveGroupResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"\xa5\x03\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"\xa5\x03\n" +
 	"\x13MentorshipRosterRow\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12+\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.buzz.v1.MentorshipRoleR\x04role\x121\n" +
@@ -2553,25 +2546,23 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"\t_capacity\"j\n" +
 	"\x1cMentorshipServiceListRequest\x12=\n" +
 	"\bsemester\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^(fall|spring)-\\d{4}$H\x00R\bsemester\x88\x01\x01B\v\n" +
-	"\t_semester\"[\n" +
+	"\t_semester\"Q\n" +
 	"\x1dMentorshipServiceListResponse\x120\n" +
-	"\x04rows\x18\x01 \x03(\v2\x1c.buzz.v1.MentorshipRosterRowR\x04rows:\b\x92\xb5\x18\x04rows\"#\n" +
-	"!MentorshipServiceSemestersRequest\"Q\n" +
+	"\x04rows\x18\x01 \x03(\v2\x1c.buzz.v1.MentorshipRosterRowR\x04rows\"#\n" +
+	"!MentorshipServiceSemestersRequest\"B\n" +
 	"\"MentorshipServiceSemestersResponse\x12\x1c\n" +
-	"\tsemesters\x18\x01 \x03(\tR\tsemesters:\r\x92\xb5\x18\tsemesters\"\x84\x01\n" +
+	"\tsemesters\x18\x01 \x03(\tR\tsemesters\"\x84\x01\n" +
 	"!MentorshipServiceSetStatusRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12=\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.buzz.v1.MentorshipStatusB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x06status\"c\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x06status\"W\n" +
 	"\"MentorshipServiceSetStatusResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"j\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"j\n" +
 	"#MentorshipServiceAwardPointsRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12!\n" +
-	"\x06points\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01R\x06points\"e\n" +
+	"\x06points\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01R\x06points\"Y\n" +
 	"$MentorshipServiceAwardPointsResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"\xdb\x01\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"\xdb\x01\n" +
 	"#MentorshipServiceCreateGroupRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
 	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12*\n" +
@@ -2580,9 +2571,9 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"\f_descriptionB\v\n" +
 	"\t_capacityB\n" +
 	"\n" +
-	"\b_is_open\"]\n" +
+	"\b_is_open\"R\n" +
 	"$MentorshipServiceCreateGroupResponse\x12*\n" +
-	"\x05group\x18\x01 \x01(\v2\x14.buzz.v1.KinGroupRowR\x05group:\t\x92\xb5\x18\x05group\",\n" +
+	"\x05group\x18\x01 \x01(\v2\x14.buzz.v1.KinGroupRowR\x05group\",\n" +
 	"*MentorshipServiceCarryForwardGroupsRequest\"\x85\x01\n" +
 	"+MentorshipServiceCarryForwardGroupsResponse\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
@@ -2598,9 +2589,9 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"\f_descriptionB\v\n" +
 	"\t_capacityB\n" +
 	"\n" +
-	"\b_is_open\"]\n" +
+	"\b_is_open\"R\n" +
 	"$MentorshipServiceUpdateGroupResponse\x12*\n" +
-	"\x05group\x18\x01 \x01(\v2\x14.buzz.v1.KinGroupRowR\x05group:\t\x92\xb5\x18\x05group\">\n" +
+	"\x05group\x18\x01 \x01(\v2\x14.buzz.v1.KinGroupRowR\x05group\">\n" +
 	"#MentorshipServiceDeleteGroupRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"6\n" +
 	"$MentorshipServiceDeleteGroupResponse\x12\x0e\n" +
@@ -2608,24 +2599,23 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"#MentorshipServiceAssignGroupRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12'\n" +
 	"\bgroup_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01H\x00R\agroupId\x88\x01\x01B\v\n" +
-	"\t_group_id\"e\n" +
+	"\t_group_id\"Y\n" +
 	"$MentorshipServiceAssignGroupResponse\x121\n" +
-	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup:\n" +
-	"\x92\xb5\x18\x06signup\"q\n" +
+	"\x06signup\x18\x01 \x01(\v2\x19.buzz.v1.MentorshipSignupR\x06signup\"q\n" +
 	"(MentorshipServiceAwardGroupPointsRequest\x12\"\n" +
 	"\bgroup_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\agroupId\x12!\n" +
 	"\x06points\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01R\x06points\"E\n" +
 	")MentorshipServiceAwardGroupPointsResponse\x12\x18\n" +
-	"\aawarded\x18\x01 \x01(\x05R\aawarded*o\n" +
+	"\aawarded\x18\x01 \x01(\x05R\aawarded*i\n" +
 	"\x0eMentorshipRole\x12\x1f\n" +
 	"\x1bMENTORSHIP_ROLE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MENTORSHIP_ROLE_MENTOR\x10\x01\x12\x1a\n" +
-	"\x16MENTORSHIP_ROLE_MENTEE\x10\x02\x1a\x04\x98\xb5\x18\x01*\x9e\x01\n" +
+	"\x16MENTORSHIP_ROLE_MENTEE\x10\x02*\x98\x01\n" +
 	"\x10MentorshipStatus\x12!\n" +
 	"\x1dMENTORSHIP_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cMENTORSHIP_STATUS_INTERESTED\x10\x01\x12\x1e\n" +
 	"\x1aMENTORSHIP_STATUS_ENROLLED\x10\x02\x12\x1f\n" +
-	"\x1bMENTORSHIP_STATUS_WITHDRAWN\x10\x03\x1a\x04\x98\xb5\x18\x012\xf3\x0e\n" +
+	"\x1bMENTORSHIP_STATUS_WITHDRAWN\x10\x032\xf3\x0e\n" +
 	"\x11MentorshipService\x12[\n" +
 	"\x04Mine\x12%.buzz.v1.MentorshipServiceMineRequest\x1a&.buzz.v1.MentorshipServiceMineResponse\"\x04\x88\xb5\x18\x01\x12|\n" +
 	"\x0fExpressInterest\x120.buzz.v1.MentorshipServiceExpressInterestRequest\x1a1.buzz.v1.MentorshipServiceExpressInterestResponse\"\x04\x88\xb5\x18\x01\x12g\n" +

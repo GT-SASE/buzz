@@ -23,7 +23,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// PageVersionState is lowercase on the tRPC procedure it replaces ("live").
+// PageVersionState is where a version of a page stands.
 type PageVersionState int32
 
 const (
@@ -1641,9 +1641,9 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\x0e_restored_fromB\x0e\n" +
 	"\f_author_nameB\x0f\n" +
 	"\r_author_email\"\x18\n" +
-	"\x16PageServiceListRequest\"P\n" +
+	"\x16PageServiceListRequest\"E\n" +
 	"\x17PageServiceListResponse\x12*\n" +
-	"\x05pages\x18\x01 \x03(\v2\x14.buzz.v1.PageSummaryR\x05pages:\t\x92\xb5\x18\x05pages\"1\n" +
+	"\x05pages\x18\x01 \x03(\v2\x14.buzz.v1.PageSummaryR\x05pages\"1\n" +
 	"\x16PageServiceByIdRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\xe7\x02\n" +
 	"\x17PageServiceByIdResponse\x12\x0e\n" +
@@ -1660,9 +1660,9 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\x0elatest_version\x18\b \x01(\x05R\rlatestVersion\x12(\n" +
 	"\x05draft\x18\t \x01(\v2\x12.buzz.v1.PageDraftR\x05draft\"5\n" +
 	"\x1aPageServiceVersionsRequest\x12\x17\n" +
-	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"]\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"O\n" +
 	"\x1bPageServiceVersionsResponse\x120\n" +
-	"\bversions\x18\x01 \x03(\v2\x14.buzz.v1.PageVersionR\bversions:\f\x92\xb5\x18\bversions\"z\n" +
+	"\bversions\x18\x01 \x03(\v2\x14.buzz.v1.PageVersionR\bversions\"z\n" +
 	"\x18PageServiceCreateRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1726,13 +1726,13 @@ const file_buzz_v1_page_proto_rawDesc = "" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\x05R\x06height\"0\n" +
 	"\x1ePageServiceUploadImageResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id*\xba\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id*\xb4\x01\n" +
 	"\x10PageVersionState\x12\"\n" +
 	"\x1ePAGE_VERSION_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAGE_VERSION_STATE_LIVE\x10\x01\x12 \n" +
 	"\x1cPAGE_VERSION_STATE_PUBLISHED\x10\x02\x12\x1f\n" +
 	"\x1bPAGE_VERSION_STATE_REPLACED\x10\x03\x12\x1c\n" +
-	"\x18PAGE_VERSION_STATE_DRAFT\x10\x04\x1a\x04\x98\xb5\x18\x012\x8f\b\n" +
+	"\x18PAGE_VERSION_STATE_DRAFT\x10\x042\x8f\b\n" +
 	"\vPageService\x12O\n" +
 	"\x04List\x12\x1f.buzz.v1.PageServiceListRequest\x1a .buzz.v1.PageServiceListResponse\"\x04\x88\xb5\x18\x02\x12O\n" +
 	"\x04ById\x12\x1f.buzz.v1.PageServiceByIdRequest\x1a .buzz.v1.PageServiceByIdResponse\"\x04\x88\xb5\x18\x02\x12[\n" +

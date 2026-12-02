@@ -58,9 +58,6 @@ message HeadshotServiceMineResponse {
 message HeadshotServiceSeatsRequest {}
 
 message HeadshotServiceSeatsResponse {
-  // The procedure returned an array, so the facade answers with this list.
-  option (buzz.v1.legacy_result) = "seats";
-
   message Seat {
     string user_id = 1;
     string name = 2;

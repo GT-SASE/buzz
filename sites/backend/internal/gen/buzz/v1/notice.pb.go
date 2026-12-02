@@ -150,17 +150,17 @@ var File_buzz_v1_notice_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_notice_proto_rawDesc = "" +
 	"\n" +
-	"\x14buzz/v1/notice.proto\x12\abuzz.v1\x1a\x15buzz/v1/options.proto\"\x80\x01\n" +
+	"\x14buzz/v1/notice.proto\x12\abuzz.v1\"\x80\x01\n" +
 	"\x06Notice\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\x05R\x04sent\x12\x16\n" +
 	"\x06failed\x18\x02 \x01(\x05R\x06failed\x12\x18\n" +
 	"\askipped\x18\x03 \x01(\x05R\askipped\x120\n" +
-	"\achannel\x18\x04 \x01(\x0e2\x16.buzz.v1.NoticeChannelR\achannel*\x83\x01\n" +
+	"\achannel\x18\x04 \x01(\x0e2\x16.buzz.v1.NoticeChannelR\achannel*}\n" +
 	"\rNoticeChannel\x12\x1e\n" +
 	"\x1aNOTICE_CHANNEL_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15NOTICE_CHANNEL_POSTED\x10\x01\x12\x19\n" +
 	"\x15NOTICE_CHANNEL_FAILED\x10\x02\x12\x16\n" +
-	"\x12NOTICE_CHANNEL_OFF\x10\x03\x1a\x04\x98\xb5\x18\x01B\x9a\x01\n" +
+	"\x12NOTICE_CHANNEL_OFF\x10\x03B\x9a\x01\n" +
 	"\vcom.buzz.v1B\vNoticeProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
 var (
@@ -195,7 +195,6 @@ func file_buzz_v1_notice_proto_init() {
 	if File_buzz_v1_notice_proto != nil {
 		return
 	}
-	file_buzz_v1_options_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

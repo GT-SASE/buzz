@@ -2287,13 +2287,13 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\x0fgraduation_year\x18\x01 \x01(\x05H\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +
 	"\x10_graduation_year\"P\n" +
 	"#MemberServiceGraduationYearsRequest\x12)\n" +
-	"\buser_ids\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\x10d\"\x04r\x02\x10\x01R\auserIds\"\xbb\x01\n" +
+	"\buser_ids\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\x10d\"\x04r\x02\x10\x01R\auserIds\"\xb0\x01\n" +
 	"$MemberServiceGraduationYearsResponse\x12N\n" +
 	"\x05years\x18\x01 \x03(\v28.buzz.v1.MemberServiceGraduationYearsResponse.YearsEntryR\x05years\x1a8\n" +
 	"\n" +
 	"YearsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01:\t\x92\xb5\x18\x05years\"\x98\x01\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x98\x01\n" +
 	"%MemberServiceSetGraduationYearRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x129\n" +
 	"\x0fgraduation_year\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xb4\x10(\xd0\x0fH\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +
@@ -2309,18 +2309,18 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\n" +
 	"_hide_name\"L\n" +
 	"-MemberServiceSetLeaderboardPreferenceResponse\x12\x1b\n" +
-	"\thide_name\x18\x01 \x01(\bR\bhideName*u\n" +
+	"\thide_name\x18\x01 \x01(\bR\bhideName*o\n" +
 	"\n" +
 	"RosterSort\x12\x1b\n" +
 	"\x17ROSTER_SORT_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12ROSTER_SORT_POINTS\x10\x01\x12\x14\n" +
 	"\x10ROSTER_SORT_NAME\x10\x02\x12\x16\n" +
-	"\x12ROSTER_SORT_RECENT\x10\x03\x1a\x04\x98\xb5\x18\x01*\x97\x01\n" +
+	"\x12ROSTER_SORT_RECENT\x10\x03*\x91\x01\n" +
 	"\x11LeaderboardPeriod\x12\"\n" +
 	"\x1eLEADERBOARD_PERIOD_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bLEADERBOARD_PERIOD_SEMESTER\x10\x01\x12\x1b\n" +
 	"\x17LEADERBOARD_PERIOD_YEAR\x10\x02\x12\x1a\n" +
-	"\x16LEADERBOARD_PERIOD_ALL\x10\x03\x1a\x04\x98\xb5\x18\x012\x91\v\n" +
+	"\x16LEADERBOARD_PERIOD_ALL\x10\x032\x91\v\n" +
 	"\rMemberService\x12S\n" +
 	"\x04List\x12!.buzz.v1.MemberServiceListRequest\x1a\".buzz.v1.MemberServiceListResponse\"\x04\x88\xb5\x18\x02\x12\\\n" +
 	"\aMetrics\x12$.buzz.v1.MemberServiceMetricsRequest\x1a%.buzz.v1.MemberServiceMetricsResponse\"\x04\x88\xb5\x18\x02\x12k\n" +

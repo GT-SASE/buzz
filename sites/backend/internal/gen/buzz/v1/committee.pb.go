@@ -849,7 +849,7 @@ func (x *CommitteeServiceSubmitRequest) GetComments() string {
 	return ""
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 type CommitteeServiceSubmitResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1091,7 +1091,7 @@ func (*CommitteeServiceWithdrawRequest) Descriptor() ([]byte, []int) {
 	return file_buzz_v1_committee_proto_rawDescGZIP(), []int{6}
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 type CommitteeServiceWithdrawResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1712,7 +1712,7 @@ func (x *CommitteeServiceSetStatusRequest) GetStatus() CommitteeStatus {
 	return CommitteeStatus_COMMITTEE_STATUS_UNSPECIFIED
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 type CommitteeServiceSetStatusResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1978,7 +1978,7 @@ func (x *CommitteeServiceSetNotesRequest) GetOfficerNotes() string {
 	return ""
 }
 
-// The fields of CommitteeApplication, flat, as the tRPC procedure returns the row.
+// The fields of CommitteeApplication, flat.
 type CommitteeServiceSetNotesResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3408,9 +3408,9 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"\t_comments\"`\n" +
 	"\x1bCommitteeServiceListRequest\x127\n" +
 	"\x05cycle\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^(fall|spring)-\\d{4}$H\x00R\x05cycle\x88\x01\x01B\b\n" +
-	"\x06_cycle\"^\n" +
+	"\x06_cycle\"T\n" +
 	"\x1cCommitteeServiceListResponse\x124\n" +
-	"\x04rows\x18\x01 \x03(\v2 .buzz.v1.CommitteeApplicationRowR\x04rows:\b\x92\xb5\x18\x04rows\"6\n" +
+	"\x04rows\x18\x01 \x03(\v2 .buzz.v1.CommitteeApplicationRowR\x04rows\"6\n" +
 	"\x1bCommitteeServiceByIdRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\x85\t\n" +
 	"\x1cCommitteeServiceByIdResponse\x12\x0e\n" +
@@ -3656,20 +3656,20 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x10\n" +
-	"\x0e_created_by_id*\x9b\x01\n" +
+	"\x0e_created_by_id*\x95\x01\n" +
 	"\vCommitteeId\x12\x1c\n" +
 	"\x18COMMITTEE_ID_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13COMMITTEE_ID_EVENTS\x10\x01\x12\x1a\n" +
 	"\x16COMMITTEE_ID_MARKETING\x10\x02\x12\x19\n" +
 	"\x15COMMITTEE_ID_TREASURY\x10\x03\x12\x18\n" +
-	"\x14COMMITTEE_ID_WEBSITE\x10\x04\x1a\x04\x98\xb5\x18\x01*\xda\x01\n" +
+	"\x14COMMITTEE_ID_WEBSITE\x10\x04*\xd4\x01\n" +
 	"\x0fCommitteeStatus\x12 \n" +
 	"\x1cCOMMITTEE_STATUS_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCOMMITTEE_STATUS_SUBMITTED\x10\x01\x12!\n" +
 	"\x1dCOMMITTEE_STATUS_INTERVIEWING\x10\x02\x12\x1d\n" +
 	"\x19COMMITTEE_STATUS_ACCEPTED\x10\x03\x12\x1d\n" +
 	"\x19COMMITTEE_STATUS_DECLINED\x10\x04\x12\x1e\n" +
-	"\x1aCOMMITTEE_STATUS_WITHDRAWN\x10\x05\x1a\x04\x98\xb5\x18\x012\xf6\t\n" +
+	"\x1aCOMMITTEE_STATUS_WITHDRAWN\x10\x052\xf6\t\n" +
 	"\x10CommitteeService\x12Y\n" +
 	"\x04Mine\x12$.buzz.v1.CommitteeServiceMineRequest\x1a%.buzz.v1.CommitteeServiceMineResponse\"\x04\x88\xb5\x18\x01\x12_\n" +
 	"\x06Submit\x12&.buzz.v1.CommitteeServiceSubmitRequest\x1a'.buzz.v1.CommitteeServiceSubmitResponse\"\x04\x88\xb5\x18\x01\x12e\n" +

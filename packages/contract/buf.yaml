@@ -9,3 +9,8 @@ lint:
 breaking:
   use:
     - FILE
+  # The legacy_* options (the TypeScript facade's) were deleted on purpose: nothing
+  # outside this repo reads them. Remove this entry once that change is on main.
+  ignore_only:
+    EXTENSION_NO_DELETE:
+      - proto/buzz/v1/options.proto

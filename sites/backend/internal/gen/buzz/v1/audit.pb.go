@@ -177,7 +177,7 @@ type AuditEntry struct {
 	// Unset once the actor's account is gone, and so for the next one.
 	ActorName  *string `protobuf:"bytes,5,opt,name=actor_name,json=actorName,proto3,oneof" json:"actor_name,omitempty"`
 	ActorEmail *string `protobuf:"bytes,6,opt,name=actor_email,json=actorEmail,proto3,oneof" json:"actor_email,omitempty"`
-	// A free label: the TypeScript type is a union with no list to check against.
+	// A free label, with no list to check against.
 	TargetType string  `protobuf:"bytes,7,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
 	TargetId   *string `protobuf:"bytes,8,opt,name=target_id,json=targetId,proto3,oneof" json:"target_id,omitempty"`
 	// What the target was called when the row was written.
@@ -785,10 +785,9 @@ const file_buzz_v1_audit_proto_rawDesc = "" +
 	"\r_target_labelB\x0e\n" +
 	"\f_target_nameB\x0f\n" +
 	"\r_target_email\"\x1b\n" +
-	"\x19AuditServiceActorsRequest\"U\n" +
+	"\x19AuditServiceActorsRequest\"I\n" +
 	"\x1aAuditServiceActorsResponse\x12+\n" +
-	"\x06actors\x18\x01 \x03(\v2\x13.buzz.v1.AuditActorR\x06actors:\n" +
-	"\x92\xb5\x18\x06actors\"c\n" +
+	"\x06actors\x18\x01 \x03(\v2\x13.buzz.v1.AuditActorR\x06actors\"c\n" +
 	"\n" +
 	"AuditActor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
