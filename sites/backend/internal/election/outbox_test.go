@@ -507,8 +507,6 @@ func TestADeletedElectionTakesItsAnnouncementWithIt(t *testing.T) {
 }
 
 func TestAFlowWithNoSenderQueuesAndSendsNothing(t *testing.T) {
-	// The shadow stack's flow has none: its pool is read only, and nothing it does
-	// is a reason to tell anyone.
 	r := newRig(t)
 	ids := r.members(t, 2)
 	e := electiontest.Elect(t, r.pool, electiontest.Spec{Title: "Board", Candidates: ids[:1]})
@@ -522,7 +520,7 @@ func TestAFlowWithNoSenderQueuesAndSendsNothing(t *testing.T) {
 		t.Error("a flow with no sender queued an announcement")
 	}
 
-	// And a drain of its own takes nothing: not its own, and not another stack's.
+	// And a drain of its own takes nothing, not even a row that another flow queued.
 	r.exec(t, `INSERT INTO buzz_election_announcement ("electionId", phase, title) VALUES ($1, 'voting', 'Board')`, e.ID)
 	if out, err := silent.Drain(t.Context(), time.Now().Add(time.Minute)); err != nil || out.Finished != 0 {
 		t.Errorf("Drain = %+v (%v), want it to do nothing", out, err)

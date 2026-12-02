@@ -10,7 +10,6 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
-	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
 // drainPath is where the web asks for the owed election announcements to be
@@ -36,22 +35,16 @@ type drained struct {
 	Owed     int `json:"owed"`
 }
 
-// mountDrain serves drainPath on mux, the live mux only: the shadow stack has no
-// route here and no notifier. A call is POST only, and needs the internal secret
-// (`x-buzz-internal`, compared in constant time); with the secret unset or too
-// short every call is 401 and nothing runs. A call that carries the shadow header
-// is refused. flows is nil when no database is configured, and a call that gets
-// past the secret then answers 503.
+// mountDrain serves drainPath on mux. A call is POST only, and needs the internal
+// secret (`x-buzz-internal`, compared in constant time); with the secret unset or
+// too short every call is 401 and nothing runs. flows is nil when no database is
+// configured, and a call that gets past the secret then answers 503.
 func mountDrain(mux *http.ServeMux, flows *flow.Flow, secret string) {
 	allowed := auth.Internal(secret)
 	mux.HandleFunc("POST "+drainPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !allowed(r.Header) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		if r.Header.Get(rpc.ShadowHeader) != "" {
-			http.Error(w, "a shadow call never sends", http.StatusBadRequest)
 			return
 		}
 		if flows == nil {

@@ -108,7 +108,6 @@ describe("the server's Connect client", () => {
     );
     expect(calls[0]?.headers.get("x-buzz-internal")).toBe(SECRET);
     expect(calls[0]?.headers.get("x-buzz-session")).toBe("tok-123");
-    expect(calls[0]?.headers.get("x-buzz-shadow")).toBeNull();
     expect(calls[0]?.headers.get("cookie")).toBeNull();
   });
 

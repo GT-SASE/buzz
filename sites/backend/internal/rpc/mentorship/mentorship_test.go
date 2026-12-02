@@ -23,7 +23,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
@@ -1118,39 +1117,6 @@ func TestMentorshipMemberScope(t *testing.T) {
 		if row := r.must(t, "ada"); row.Role != "mentee" {
 			t.Errorf("ada's role became %s through bea's call", row.Role)
 		}
-	})
-
-	t.Run("answers the reads a shadow call makes on a read-only pool", func(t *testing.T) {
-		pool, url := testdb.New(t)
-		year, term := when(time.Now())
-		r := rig{pool: pool, year: year, term: term}
-		rpctest.User(t, pool, "ada", "MEMBER")
-		r.signedUp(t, "ada", "mentor", "enrolled", 1)
-		r.group(t, "g1", "Hive", term, nil, true)
-		r.seat(t, "ada", term, "g1", 1)
-
-		ro, err := db.ConnectReadOnly(t.Context(), url)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(ro.Close)
-		srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return buzzv1connect.NewMentorshipServiceHandler(New(ro), opts...)
-		})
-		c := buzzv1connect.NewMentorshipServiceClient(http.DefaultClient, srv.URL, rpctest.As("ada", "MEMBER"))
-
-		if got := mine(t, c); got == nil || got.GetGroupId() != "g1" {
-			t.Errorf("mine: got %v", got)
-		}
-		if got := groups(t, c, nil); len(got) != 1 || got[0].MemberCount != 1 {
-			t.Errorf("groups: got %v", got)
-		}
-		if got := myGroup(t, c); got == nil || len(got.Members) != 1 {
-			t.Errorf("myGroup: got %v", got)
-		}
-		// A write on that pool is Postgres's to refuse, so a shadow call cannot make one.
-		_, err = express(t, c, mentee, nil)
-		rpctest.Refused(t, "expressInterest", err, connect.CodeInternal, "Internal server error.")
 	})
 }
 

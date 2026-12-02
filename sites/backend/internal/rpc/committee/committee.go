@@ -47,7 +47,7 @@ type Service struct {
 }
 
 // New returns the service on pool. n sends the decision emails; nil sends
-// nothing, as the shadow stack's does.
+// nothing.
 func New(pool *pgxpool.Pool, n *notify.Notifier) *Service {
 	if n == nil {
 		n = &notify.Notifier{}

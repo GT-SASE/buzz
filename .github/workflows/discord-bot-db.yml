@@ -48,8 +48,6 @@ jobs:
       PGPASSWORD: ci-postgres
       OWNER_PASSWORD: ci-owner
       BOT_APP_PASSWORD: ci-bot-app
-      # The migrated database, as the superuser. pg reads the password from PGPASSWORD.
-      CONCURRENCY_DATABASE_URL: postgres://postgres@localhost:5432/bot
     services:
       postgres:
         image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1

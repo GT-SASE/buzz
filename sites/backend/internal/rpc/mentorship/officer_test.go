@@ -26,7 +26,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
@@ -262,52 +261,6 @@ func TestOfficerAccess(t *testing.T) {
 				t.Errorf("%s: %v", role, err)
 			}
 		}
-	})
-
-	t.Run("answers the reads a shadow call makes on a read-only pool, and refuses its writes", func(t *testing.T) {
-		pool, url := testdb.New(t)
-		year, term := when(time.Now())
-		r := rig{pool: pool, year: year, term: term}
-		rpctest.User(t, pool, "ada", "MEMBER")
-		rpctest.User(t, pool, "boss", "ADMIN")
-		r.signedUp(t, "ada", "mentor", "enrolled", 1)
-		r.group(t, "g1", "Hive", term, nil, true)
-		r.seat(t, "ada", term, "g1", 1)
-
-		ro := readOnlyService(t, url)
-		boss := buzzv1connect.NewMentorshipServiceClient(http.DefaultClient, ro.URL, rpctest.As("boss", "ADMIN"))
-		if got := roster(t, boss, nil); len(got) != 1 || got[0].GetGroupId() != "g1" {
-			t.Errorf("list: got %v", got)
-		}
-		if got := semesters(t, boss); len(got) == 0 || got[0] != term {
-			t.Errorf("semesters: got %v", got)
-		}
-		// A write on that pool is Postgres's to refuse, so a shadow call cannot make one.
-		for name, send := range map[string]func() error{
-			"setStatus": func() error { _, err := setStatus(t, boss, "ada", withdrawn); return err },
-			"awardPoints": func() error {
-				_, err := call(t, boss.AwardPoints, &buzzv1.MentorshipServiceAwardPointsRequest{UserId: "ada", Points: 5})
-				return err
-			},
-			"createGroup": func() error { _, err := createGroup(t, boss, "Comb", nil, nil, true); return err },
-		} {
-			rpctest.Refused(t, name, send(), connect.CodeInternal, "Internal server error.")
-		}
-		if got := r.fingerprint(t); !strings.HasPrefix(got, "0/0/0/1/1/1/1/1/1") {
-			t.Errorf("a shadow call left %s, want nothing written and the rate limiter untouched", got)
-		}
-	})
-}
-
-// readOnlyService serves the Mentorship service on a read-only pool of url, as
-// a shadow call is.
-func readOnlyService(t *testing.T, url string) *rpctest.Server {
-	t.Helper()
-	ro, err := db.ConnectReadOnly(t.Context(), url)
-	check(t, err)
-	t.Cleanup(ro.Close)
-	return rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewMentorshipServiceHandler(New(ro), opts...)
 	})
 }
 

@@ -1013,8 +1013,8 @@ func TestWithoutTheCommitteeTables(t *testing.T) {
 	rpctest.Refused(t, "byId", err, connect.CodeInternal, "Internal server error.")
 }
 
-// A service built with no notifier, as the shadow stack's is, has nothing to
-// send with: no mailer and no webhook.
+// A service built with no notifier has nothing to send with: no mailer and no
+// webhook.
 func TestNoNotifierSendsNothing(t *testing.T) {
 	n := New(nil, nil).notify
 	if n == nil || n.Mail != nil || n.Webhook != "" {

@@ -16,8 +16,7 @@ import (
 // the path here.
 const remindersPath = "/api/cron/discord-reminders"
 
-// mountBotCron serves the bot's cron route on mux, which is the live mux: the shadow
-// stack has no cron. It answers GET only, with `Authorization: Bearer $CRON_SECRET`; a
+// mountBotCron serves the bot's cron route on mux. It answers GET only, with `Authorization: Bearer $CRON_SECRET`; a
 // missing or short secret refuses every call. The run uses the bot's own database role
 // (DISCORD_BOT_DATABASE_URL, which is not DATABASE_URL), and its reply is a fixed text: it
 // says nothing of what the run found, and the run logs its own reasons. store is nil when

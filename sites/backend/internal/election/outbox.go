@@ -67,10 +67,9 @@ func announced(p Phase) bool { return p == Nominating || p == Voting || p == Pub
 
 // Queue writes the announcement a phase change owes, through q, which must be the
 // queries of that change's own transaction. It returns the row's id, or "" when
-// nothing is owed: the phase has no message, or the flow has no Sender (the shadow
-// stack's has none, and its pool could not write it). An announcement of the same
-// election that nobody has finished is made stale by the new one: it is finished,
-// unsent, in the same transaction.
+// nothing is owed: the phase has no message, or the flow has no Sender. An
+// announcement of the same election that nobody has finished is made stale by
+// the new one: it is finished, unsent, in the same transaction.
 func (f *Flow) Queue(ctx context.Context, q *buzz.Queries, electionID, title string, phase Phase) (string, error) {
 	if f.send == nil || !announced(phase) {
 		return "", nil

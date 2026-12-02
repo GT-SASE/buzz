@@ -158,7 +158,7 @@ func (s *Service) Years(ctx context.Context, _ *connect.Request[buzzv1.ElectionS
 // List is one school year's elections as an officer sees them. Counts per
 // candidate show only once voting is closed, so nobody running the election
 // watches the race; turnout shows throughout. Like Current it starts the phase
-// changes that are due, so it is never shadowed.
+// changes that are due.
 func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceListRequest]) (*connect.Response[buzzv1.ElectionServiceListResponse], error) {
 	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
 	owe(ctx, run.Queued)

@@ -71,9 +71,8 @@ type Service struct {
 	newKey func() (string, error)
 }
 
-// New serves from pool. n sends the notices of an edit; nil sends nothing, as the
-// shadow stack's does. A nil pool is for tests of the Mux, which refuse a call
-// before a handler runs.
+// New serves from pool. n sends the notices of an edit; nil sends nothing. A nil
+// pool is for tests of the Mux, which refuse a call before a handler runs.
 func New(pool *pgxpool.Pool, n *notify.Notifier) *Service {
 	if n == nil {
 		n = &notify.Notifier{}

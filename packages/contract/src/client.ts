@@ -32,11 +32,6 @@ export type BackendOptions = {
    * caller; a call can still set its own `timeoutMs`.
    */
   timeoutMs?: number;
-  /**
-   * Marks a call made only to compare Go's answer with TypeScript's (shadow
-   * mode). The service serves it from a database pool that cannot write.
-   */
-  shadow?: boolean;
 };
 
 /**
@@ -61,24 +56,19 @@ function sessionToken(cookie: string | null | undefined): string | undefined {
 
 /**
  * The headers a call to the service carries to prove who is calling: the
- * internal secret, the caller's session if the cookie holds one, and the shadow
- * mark. Every caller, a typed client or the browser proxy, builds them here.
+ * internal secret and the caller's session if the cookie holds one. Every caller,
+ * a typed client or the browser proxy, builds them here.
  */
 export function backendHeaders({
   internalSecret,
   cookie,
-  shadow,
-}: Pick<BackendOptions, "internalSecret" | "cookie" | "shadow">): Record<
-  string,
-  string
-> {
+}: Pick<BackendOptions, "internalSecret" | "cookie">): Record<string, string> {
   const token = sessionToken(cookie);
   return {
     // fetch drops the whitespace around a header value, and the service drops it
     // from the variable too, so a secret saved with a trailing newline still matches.
     "x-buzz-internal": internalSecret.trim(),
     ...(token ? { "x-buzz-session": token } : {}),
-    ...(shadow ? { "x-buzz-shadow": "1" } : {}),
   };
 }
 

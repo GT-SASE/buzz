@@ -284,8 +284,8 @@ func TestBotCronGivesAFixedFiveHundredAndNoDetailWhenTheDatabaseFails(t *testing
 	}
 }
 
-func TestTheBotCronRouteIsOnTheLiveMuxAndNotUnderRPC(t *testing.T) {
-	// The RPC mux, and with it the shadow stack that is served from it, has no cron.
+func TestTheBotCronRouteIsNotUnderRPC(t *testing.T) {
+	// The RPC mux has no cron.
 	if rec := callBot(rpcServer(t, testSecret), http.MethodGet, remindersPath, bearer(botSecret)); rec.Code != http.StatusNotFound {
 		t.Errorf("the RPC mux answered %d, want 404", rec.Code)
 	}

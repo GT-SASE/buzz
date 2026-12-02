@@ -193,7 +193,6 @@ describe("what Go is sent", () => {
           "x-forwarded-for": "203.0.113.9",
           "x-buzz-internal": "forged",
           "x-buzz-session": "forged",
-          "x-buzz-shadow": "1",
           "x-buzz-drain": "election",
           "connect-protocol-version": "2",
           "connect-timeout-ms": "999999999",
