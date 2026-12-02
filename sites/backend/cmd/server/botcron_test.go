@@ -378,7 +378,20 @@ func TestBotCronDeploymentSettings(t *testing.T) {
 		}
 	})
 
-	t.Run("serves the handler from the web app, with the time limit the code is built for", func(t *testing.T) {
+	t.Run("rewrites the path to this service, ahead of the catch-all", func(t *testing.T) {
+		// The rewrites are read in order, as Vercel picks the first match.
+		var sources []string
+		for _, m := range regexp.MustCompile(`(?m)^\[\[rewrites\]\]\r?\nsource = "([^"]+)"\r?\ndestination = \{ service = "([^"]+)" \}`).FindAllSubmatch(raw, -1) {
+			sources = append(sources, string(m[1])+" "+string(m[2]))
+		}
+		rewrite := slices.Index(sources, remindersPath+" backend")
+		catchAll := slices.Index(sources, "/(.*) frontend")
+		if rewrite < 0 || catchAll < 0 || rewrite > catchAll {
+			t.Errorf("rewrites = %v, want %s sent to the backend before the catch-all", sources, remindersPath)
+		}
+	})
+
+	t.Run("keeps the web routes at the time limit the code is built for", func(t *testing.T) {
 		for _, route := range []string{"../../../web/src/app/api/cron/discord-reminders/route.ts", "../../../web/src/app/api/discord/interactions/route.ts"} {
 			text, err := os.ReadFile(route) //nolint:gosec // G304: a fixed path of this repository.
 			if err != nil {
