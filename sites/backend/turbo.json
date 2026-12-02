@@ -6,11 +6,12 @@
       "inputs": ["**/*.go", "go.mod", "go.sum", "package.json", "db/**"]
     },
     // package.json is embedded: the version it holds is what the backend reports.
-    // The bot's cron test reads the root vercel.toml, the page service's tests
-    // read the route folders of the web app and the TypeScript list of reserved
-    // slugs, and the query files' test reads which columns have $onUpdate, which
-    // a Go file does not name. The MCP server's tests read what it describes:
-    // AGENTS.md, the workspaces' versions, the byte budget and the proto files.
+    // The bot's cron test reads the root vercel.toml and the interactions route of
+    // the web app, the page service's tests read the route folders of the web app
+    // and its list of reserved slugs, and the mail test reads the web's call
+    // timeout. The MCP server's tests read what it describes: AGENTS.md, the
+    // workspaces' versions, its byte budget and the proto files. The golden files
+    // of the Go tests are in testdata folders and access.golden.
     "test": {
       "inputs": [
         "**/*.go",
@@ -18,23 +19,22 @@
         "go.sum",
         "package.json",
         "db/**",
+        "cmd/buzz-mcp/budget.txt",
         "internal/rpc/access.golden",
-        "internal/bot/**/testdata/**",
+        "**/testdata/**",
         "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/sites/web/src/lib/page-slug.ts",
+        "$TURBO_ROOT$/sites/web/src/rpc/shared.ts",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/sites/*/package.json",
-        "$TURBO_ROOT$/packages/mcp/budget.txt",
-        "$TURBO_ROOT$/packages/contract/proto/**",
-        "$TURBO_ROOT$/packages/api/src/page-slug.ts",
-        "$TURBO_ROOT$/packages/db/src/schema.ts",
-        "$TURBO_ROOT$/packages/api/src/backend/forward.ts"
+        "$TURBO_ROOT$/packages/contract/proto/**"
       ]
     },
     // Needs a disposable Postgres in TEST_DATABASE_URL. Without it the database
-    // tests skip. The rate limiter's test also runs the TypeScript limiter.
+    // tests skip. It reads the same files as test.
     "test:db": {
       "inputs": [
         "**/*.go",
@@ -42,20 +42,18 @@
         "go.sum",
         "package.json",
         "db/**",
+        "cmd/buzz-mcp/budget.txt",
         "internal/rpc/access.golden",
-        "internal/bot/**/testdata/**",
+        "**/testdata/**",
         "$TURBO_ROOT$/vercel.toml",
         "$TURBO_ROOT$/sites/web/src/app/**",
+        "$TURBO_ROOT$/sites/web/src/lib/page-slug.ts",
+        "$TURBO_ROOT$/sites/web/src/rpc/shared.ts",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/sites/*/package.json",
-        "$TURBO_ROOT$/packages/mcp/budget.txt",
-        "$TURBO_ROOT$/packages/contract/proto/**",
-        "$TURBO_ROOT$/packages/api/src/page-slug.ts",
-        "$TURBO_ROOT$/packages/api/src/rate-limit.ts",
-        "$TURBO_ROOT$/packages/db/src/**",
-        "$TURBO_ROOT$/tests/helpers/rate-limit-instance.ts"
+        "$TURBO_ROOT$/packages/contract/proto/**"
       ],
       "env": ["TEST_DATABASE_URL"]
     },

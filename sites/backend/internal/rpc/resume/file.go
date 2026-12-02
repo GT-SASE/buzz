@@ -9,8 +9,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 )
 
-// maxBytes is RESUME_MAX_BYTES in packages/db/src/schema.ts, which the table's
-// size check repeats.
+// maxBytes is the size the table's check repeats.
 const maxBytes = 2 * 1024 * 1024
 
 const mimePDF = "application/pdf"

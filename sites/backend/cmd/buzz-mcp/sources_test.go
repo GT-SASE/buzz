@@ -3,7 +3,10 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -199,7 +202,8 @@ func TestTablesDescribeThePageTableAndTheBotsTables(t *testing.T) {
 	}
 }
 
-// Every table in the dumps is listed: the count here is the migrated databases', not a hand count.
+// Every table in the dumps is listed, less those a later buzz migration drops: the
+// count here is the migrated databases', not a hand count.
 func TestTablesListsEveryTableOfBothDumps(t *testing.T) {
 	t.Parallel()
 	r := thisRepo(t)
@@ -209,10 +213,73 @@ func TestTablesListsEveryTableOfBothDumps(t *testing.T) {
 	}
 	buzz, _ := r.read("sites", "backend", "db", "migrations", "buzz", "00001_baseline.sql")
 	bot, _ := r.read("sites", "backend", "db", "migrations", "bot", "00001_baseline.sql")
-	want := strings.Count(buzz, "\nCREATE TABLE ") + strings.Count(bot, "\nCREATE TABLE ") +
+	dropped := 0
+	for _, name := range r.list("sites", "backend", "db", "migrations", "buzz") {
+		if name != "00001_baseline.sql" {
+			later, _ := r.read("sites", "backend", "db", "migrations", "buzz", name)
+			dropped += strings.Count(later, "\nDROP TABLE ")
+		}
+	}
+	want := strings.Count(buzz, "\nCREATE TABLE ") - dropped + strings.Count(bot, "\nCREATE TABLE ") +
 		strings.Count(bot, "\nCREATE TYPE ") + strings.Count(bot, "\nCREATE DOMAIN ")
 	if len(tables) != want {
 		t.Errorf("%d entries, want %d", len(tables), want)
+	}
+	if slices.ContainsFunc(tables, func(e entry) bool { return e.name == "buzz_parity_diff" }) {
+		t.Error("buzz_parity_diff is listed, though migration 00002 drops it")
+	}
+}
+
+// A table that a later buzz migration drops is not listed, and the tables that stay
+// still point at the baseline's lines. Only the Up section drops: a Down section, a
+// comment and a table of another schema do nothing.
+func TestTablesLeaveOutWhatALaterMigrationDrops(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write := func(file, body string) {
+		t.Helper()
+		full := filepath.Join(root, "sites", "backend", "db", "migrations", filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("buzz/00001_baseline.sql", strings.Join([]string{
+		"-- +goose Up",
+		"CREATE TABLE public.buzz_kept (", "    id text NOT NULL", ");",
+		"CREATE TABLE public.buzz_gone (", "    id text NOT NULL", ");",
+		"CREATE TABLE public.buzz_gone_too (", "    id text NOT NULL", ");",
+		"CREATE TABLE public.buzz_commented (", "    id text NOT NULL", ");",
+		"CREATE TABLE public.buzz_down (", "    id text NOT NULL", ");",
+		"",
+	}, "\n"))
+	write("buzz/00002_drop.sql", strings.Join([]string{
+		"-- +goose Up",
+		"-- DROP TABLE public.buzz_commented;",
+		"DROP TABLE public.buzz_gone;",
+		"DROP TABLE IF EXISTS buzz_gone_too, public.buzz_missing CASCADE;",
+		"",
+		"-- +goose Down",
+		"DROP TABLE public.buzz_down;",
+		"",
+	}, "\n"))
+	write("bot/00001_baseline.sql", "CREATE TABLE discord_bot.buzz_gone (\n    id bigint NOT NULL\n);\n")
+
+	tables, err := repo{root}.tables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range tables {
+		names = append(names, e.name)
+	}
+	if want := "buzz_commented buzz_down buzz_kept discord_bot.buzz_gone"; strings.Join(names, " ") != want {
+		t.Errorf("tables = %v, want %s", names, want)
+	}
+	if got := detail(t, tables, "buzz_kept"); !strings.HasPrefix(got, "buzz_kept  (sites/backend/db/migrations/buzz/00001_baseline.sql:2)\n") {
+		t.Errorf("buzz_kept points at %q, want the baseline's line 2", got)
 	}
 }
 

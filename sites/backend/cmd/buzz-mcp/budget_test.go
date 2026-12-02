@@ -4,6 +4,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,14 +14,14 @@ import (
 
 var budgetLine = regexp.MustCompile(`^(.*\S)\s+(\d+)$`)
 
-// readBudget is `item bytes` per line of packages/mcp/budget.txt, which the
-// TypeScript server's test reads too: one set of caps while both servers exist.
-func readBudget(t *testing.T, r repo) map[string]int {
+// readBudget is `item bytes` per line of budget.txt, beside this file.
+func readBudget(t *testing.T) map[string]int {
 	t.Helper()
-	text, err := r.read("packages", "mcp", "budget.txt")
+	b, err := os.ReadFile("budget.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
+	text := string(b)
 	budget := map[string]int{}
 	for raw := range strings.SplitSeq(text, "\n") {
 		line := strings.TrimSpace(raw)
@@ -37,8 +38,7 @@ func readBudget(t *testing.T, r repo) map[string]int {
 	return budget
 }
 
-// budgetCalls are the buzz_find calls each budget line measures, as the
-// TypeScript test makes them.
+// budgetCalls are the buzz_find calls each budget line measures.
 var budgetCalls = []struct {
 	item string
 	args map[string]any
@@ -56,16 +56,16 @@ var budgetCalls = []struct {
 }
 
 func TestBudget(t *testing.T) {
-	cs, r := connect(t, refuseEverything(t))
+	cs, _ := connect(t, refuseEverything(t))
 	measured := map[string]int{}
 
 	tools, err := cs.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The lists are measured as `{"tools":[...]}` and `{"resources":[...]}`, which is what
-	// the TypeScript server sent. The Go SDK also wraps every list in a protocol envelope
-	// (resultType, _meta.serverInfo, ttlMs, cacheScope, about 140 bytes) that nothing here
+	// The lists are measured as `{"tools":[...]}` and `{"resources":[...]}`. The Go
+	// SDK also wraps every list in a protocol envelope (resultType,
+	// _meta.serverInfo, ttlMs, cacheScope, about 140 bytes) that nothing here
 	// writes, so it is left out of the count.
 	listJSON, _ := json.Marshal(map[string]any{"tools": tools.Tools})
 	measured["tools/list"] = len(listJSON)
@@ -116,7 +116,7 @@ func TestBudget(t *testing.T) {
 		[]commitStatus{{Context: "Vercel", State: "failure", Description: &why}},
 		formatCiRun([]ciRun{failed}, longSha)))
 
-	budget := readBudget(t, r)
+	budget := readBudget(t)
 	var items []string
 	for item := range measured {
 		items = append(items, item)

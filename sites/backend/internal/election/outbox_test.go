@@ -159,7 +159,7 @@ func TestADrainThatDiedIsResumedFromItsPlaceOnceTheLeaseHasLapsed(t *testing.T) 
 }
 
 func TestDrainsRunningTogetherSendEachEmailOnce(t *testing.T) {
-	// The facade's drain, another request's and the cron's can overlap: SKIP LOCKED
+	// The web's drain, another request's and the cron's can overlap: SKIP LOCKED
 	// leaves the row to the first, and the rest find nothing to take.
 	r := newRig(t)
 	ids := r.members(t, 12)

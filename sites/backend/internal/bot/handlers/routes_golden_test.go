@@ -10,11 +10,9 @@ import (
 	"testing"
 )
 
-// The routes this router answers, as the TypeScript bot's `GO_ROUTES` must name them
-// (sites/discord-bot/src/http/go-routes.ts). The TypeScript test `go-routes.test.ts`
-// reads routes.golden.json, so a route Go does not answer cannot be listed there, and a
-// route of the TypeScript router that Go lacks fails it. Regenerate after a route moves
-// with `go test ./internal/bot/handlers -run TestRoutesGolden -update` from sites/backend,
+// The routes this router answers, pinned in routes.golden.json so that a route cannot
+// move unseen. Regenerate after a route moves with
+// `go test ./internal/bot/handlers -run TestRoutesGolden -update` from sites/backend,
 // and review the diff.
 
 var update = flag.Bool("update", false, "rewrite testdata/routes.golden.json")

@@ -11,11 +11,9 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
 )
 
-// remindersPath is the cron route of the Discord bot's daily jobs, the path of
-// sites/web/src/app/api/cron/discord-reminders/route.ts. Vercel Cron calls it at 15:00
-// and 17:00 UTC, from the schedule in the root vercel.toml, whose rewrite sends the path
-// here. The Next route of the same path stays in the tree: removing the rewrite is the
-// rollback.
+// remindersPath is the cron route of the Discord bot's daily jobs. Vercel Cron calls it
+// at 15:00 and 17:00 UTC, from the schedule in the root vercel.toml, whose rewrite sends
+// the path here.
 const remindersPath = "/api/cron/discord-reminders"
 
 // mountBotCron serves the bot's cron route on mux, which is the live mux: the shadow

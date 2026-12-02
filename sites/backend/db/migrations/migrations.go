@@ -34,6 +34,12 @@ var (
 	// order, as one script that a plain connection can run.
 	BuzzSQL = Text(Buzz)
 	BotSQL  = Text(Bot)
+
+	// BuzzBaselineSQL and BotBaselineSQL are the Up section of each set's first
+	// file alone: the schema a database that Drizzle built has, which BuzzSQL and
+	// BotSQL move on from once a later file changes it.
+	BuzzBaselineSQL = Baseline(Buzz)
+	BotBaselineSQL  = Baseline(Bot)
 )
 
 func sub(dir string) fs.FS {
@@ -56,17 +62,28 @@ func Up(file string) string {
 
 // Text is the Up sections of every file of fsys, in file name order.
 func Text(fsys fs.FS) string {
-	names, err := fs.Glob(fsys, "*.sql") // Glob returns the names sorted.
+	var out strings.Builder
+	for _, name := range names(fsys) {
+		out.WriteString(upOf(fsys, name))
+	}
+	return out.String()
+}
+
+// Baseline is the Up section of the first file of fsys alone, in file name order.
+func Baseline(fsys fs.FS) string { return upOf(fsys, names(fsys)[0]) }
+
+func names(fsys fs.FS) []string {
+	found, err := fs.Glob(fsys, "*.sql") // Glob returns the names sorted.
 	if err != nil {
 		panic(err) // The pattern is fixed and well formed.
 	}
-	var out strings.Builder
-	for _, name := range names {
-		data, err := fs.ReadFile(fsys, name)
-		if err != nil {
-			panic(err) // The files are embedded.
-		}
-		out.WriteString(Up(string(data)))
+	return found
+}
+
+func upOf(fsys fs.FS, name string) string {
+	data, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		panic(err) // The files are embedded.
 	}
-	return out.String()
+	return Up(string(data))
 }

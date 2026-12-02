@@ -615,7 +615,7 @@ func TestPageBuilder(t *testing.T) {
 	})
 
 	// Go only: the order and the repeats the TypeScript answered with, which the
-	// cache drop is indifferent to and the parity harness compares.
+	// cache drop is indifferent to.
 	t.Run("lists the old slug, the new one, then each redirect", func(t *testing.T) {
 		r := newRig(t)
 		page := r.livePage(t, "pb-x", "x")

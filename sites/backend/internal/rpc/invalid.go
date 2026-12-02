@@ -15,9 +15,8 @@ type Violation struct{ Field, Message string }
 
 // Invalid is the error protovalidate would have written for these violations,
 // for a rule the schema cannot say: InvalidArgument with a buf.validate.Violations
-// detail. The client reads it the same way, so the facade turns it into the
-// ZodError the TypeScript procedure threw, and a message in it reaches the
-// member as written.
+// detail. The client reads it the same way (`violations` in
+// sites/web/src/rpc/errors.ts), so a message in it reaches the member as written.
 func Invalid(violations ...Violation) *connect.Error {
 	verr := &protovalidate.ValidationError{}
 	for _, v := range violations {

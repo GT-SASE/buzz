@@ -17,8 +17,7 @@ import (
 // and clicked in the other matches only if Go writes the same JSON and hashes it the same.
 // The golden file holds what the TypeScript's own deleteVersion gives for events whose names
 // JSON.stringify and encoding/json write differently, and for task versions of different
-// lengths; sites/discord-bot/scripts/event-delete-version-golden.test.ts keeps it equal to
-// the bot.
+// lengths. It is frozen output of the TypeScript bot (P34), edited only on purpose.
 //
 // ports: sites/discord-bot/src/handlers/event.ts deleteVersion, db/parsers.ts isoTimestamp
 func TestDeleteVersionMatchesTheTypeScriptBot(t *testing.T) {

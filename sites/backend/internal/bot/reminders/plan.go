@@ -1,6 +1,6 @@
 // Package reminders is the bot's daily job: the reminders for open tasks, the event
 // workflow reminders and the health check, behind the cron route. It ports
-// sites/discord-bot/src/reminders.
+// sites/discord-bot/src/reminders (deleted in P34).
 //
 // Nothing here decides what to do about a failure from its text. job_runs stores
 // whole-number counts and a category:code, and log lines hold fixed text and IDs, so

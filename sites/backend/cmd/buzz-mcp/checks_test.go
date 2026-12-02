@@ -156,21 +156,17 @@ func TestPlanChecks(t *testing.T) {
 		force bool
 		want  [][]string
 	}{
-		"the bot's tasks map to the bot's turbo tasks": {
-			[]string{"bot:test", "bot:test:db"}, true,
-			[][]string{{"x", "turbo", "run", "test", "test:db", "--force"}},
-		},
-		"the concurrency suite is its own command, never turbo": {
-			[]string{"bot:test:db:concurrency"}, false,
-			[][]string{{"run", "--cwd", "sites/discord-bot", "test:db:concurrency"}},
+		"test is the root's turbo task, and force reaches turbo": {
+			[]string{"test"}, true,
+			[][]string{{"x", "turbo", "run", "//#test", "--force"}},
 		},
 		"a task shared by two checks runs once": {
 			[]string{"typecheck", "typecheck:tsc", "typecheck"}, false,
 			[][]string{{"x", "turbo", "run", "typecheck", "//#typecheck:self", "typecheck:tsc", "//#typecheck:tsc:self"}},
 		},
-		"turbo first, then the concurrency suite": {
-			[]string{"lint", "bot:test:db:concurrency"}, false,
-			[][]string{{"x", "turbo", "run", "//#lint"}, {"run", "--cwd", "sites/discord-bot", "test:db:concurrency"}},
+		"the tasks run as one turbo command, in the order given": {
+			[]string{"lint", "test"}, false,
+			[][]string{{"x", "turbo", "run", "//#lint", "//#test"}},
 		},
 	} {
 		if got := planChecks(tc.tasks, tc.force); !reflect.DeepEqual(got, tc.want) {
@@ -187,22 +183,18 @@ func refusedRunner(t *testing.T) runner {
 	}
 }
 
-func TestRunChecksRefusesTestTasksWithoutAScratchDatabase(t *testing.T) {
+func TestRunChecksRefusesTheTestTaskWithoutAScratchDatabase(t *testing.T) {
 	t.Setenv("TEST_DATABASE_URL", "")
-	r := repo{t.TempDir()}
-	for _, task := range []string{"test", "bot:test", "bot:test:db", "bot:test:db:concurrency"} {
-		res := r.runChecks(t.Context(), []string{task}, false, refusedRunner(t))
-		if res.ok || !strings.HasPrefix(res.output, "Refused: TEST_DATABASE_URL is not set") {
-			t.Errorf("%s: %+v", task, res)
-		}
+	res := repo{t.TempDir()}.runChecks(t.Context(), []string{"test"}, false, refusedRunner(t))
+	if res.ok || !strings.HasPrefix(res.output, "Refused: TEST_DATABASE_URL is not set") {
+		t.Errorf("res = %+v", res)
 	}
 }
 
-func TestRunChecksGuardsTheConcurrencyURLToo(t *testing.T) {
-	t.Setenv("TEST_DATABASE_URL", "postgresql://u:p@localhost:5544/x")
-	t.Setenv("CONCURRENCY_DATABASE_URL", "postgresql://u:p@x.neon.tech/x")
-	res := repo{t.TempDir()}.runChecks(t.Context(), []string{"bot:test:db:concurrency"}, false, refusedRunner(t))
-	if want := (checkResult{false, "Refused: CONCURRENCY_DATABASE_URL points at neon.tech."}); res != want {
+func TestRunChecksGuardsTheTestURL(t *testing.T) {
+	t.Setenv("TEST_DATABASE_URL", "postgresql://u:p@x.neon.tech/x")
+	res := repo{t.TempDir()}.runChecks(t.Context(), []string{"test"}, false, refusedRunner(t))
+	if want := (checkResult{false, "Refused: TEST_DATABASE_URL points at neon.tech."}); res != want {
 		t.Errorf("res = %+v, want %+v", res, want)
 	}
 }
@@ -309,7 +301,7 @@ func TestFailureLines(t *testing.T) {
 		t.Parallel()
 		lines := []string{
 			"//:test: (pass) handles an error 1",
-			"@buzz/api:lint:   12:5  error  Unexpected any  no-explicit-any",
+			"@buzz/web:lint:   12:5  error  Unexpected any  no-explicit-any",
 			"//:format:check: [warn] src/a.ts",
 			"backend:test: --- FAIL: TestX (0.00s)",
 			"//#test:  ERROR  command exited (1)",

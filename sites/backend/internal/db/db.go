@@ -70,13 +70,13 @@ func verifiedTLS(host string, c *tls.Config) (*tls.Config, error) {
 const statementTimeout = "10s"
 
 // Connect opens the pool without dialling: the first query does, so a missing
-// or wrong database costs nothing until something uses it. The limits are
-// those of packages/db/src/client.ts.
+// or wrong database costs nothing until something uses it. The limits are in
+// open.
 func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
 	return open(ctx, PoolerURL(rawURL), 5, nil)
 }
 
-// ConnectReadOnly opens the pool a shadow call uses (packages/api/src/backend).
+// ConnectReadOnly opens the pool a shadow call uses.
 // Every connection starts with default_transaction_read_only on, so Postgres
 // itself refuses a write, whatever the handler does: it can only lift that by
 // naming READ WRITE. A pooler cannot carry the setting (PgBouncer in

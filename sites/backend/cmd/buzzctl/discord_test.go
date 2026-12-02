@@ -19,8 +19,8 @@ import (
 )
 
 // ports: sites/discord-bot/scripts/register-commands.test.ts, and the commands as
-// the TypeScript bot registers them, which testdata/commands.golden.json holds. Regenerate
-// it with `bun cmd/buzzctl/testdata/gen-golden.ts` from sites/backend.
+// the TypeScript bot registers them, which testdata/commands.golden.json holds: frozen
+// output of the TypeScript bot (P34), edited only on purpose.
 
 const (
 	appID      = "444444444444444444"

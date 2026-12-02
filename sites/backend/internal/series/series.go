@@ -8,7 +8,7 @@
 // through a wall-clock reading that has no milliseconds, so a derived date has
 // none either, and a time that does not exist (the hour the clocks skip) or
 // exists twice lands where its two passes settle. series_test.go holds a table
-// of what the TypeScript returns, and tests/api/series-vectors.test.ts the same.
+// of what the TypeScript returned.
 package series
 
 import (

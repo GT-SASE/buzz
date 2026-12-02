@@ -18,7 +18,7 @@ import (
 // The announcement of a phase is an outbox row, buzz_election_announcement: a flip
 // writes it in its own transaction, so a flip that commits owes its announcement
 // and one that rolls back owes none, and a drain sends it afterwards. The drain
-// runs inside a request that something waits for (the facade's after() call to
+// runs inside a request that something waits for (the web's after() call to
 // /internal/election/announcements/drain, an officer's call, the cron), so the
 // sends never depend on a goroutine outliving a response.
 //
@@ -49,7 +49,7 @@ const (
 	// SEND_BATCH of notify.ts.
 	batchSize = 5
 	// batchTimeout bounds one batch, so a budget is overrun by no more than that:
-	// an officer's 5 s inline drain ends within the 15 s the facade waits, and the
+	// an officer's 5 s inline drain ends within the 15 s the web waits for a call, and the
 	// 45 s window of the drain endpoint within the 55 s of its run.
 	batchTimeout = 6 * time.Second
 	// saveTimeout bounds each write of the place, which is made even when the

@@ -32,9 +32,8 @@ func lowerFirst(s string) string {
 }
 
 // rpcs is every method of every service in the contract, named as the tRPC
-// procedure it replaces (AuditService.Log is audit.log, as the facade's GO and
-// SHADOW lists name it), with the access level its option sets and the line of
-// the .proto that declares it.
+// procedure it replaced (AuditService.Log is audit.log), with the access level
+// its option sets and the line of the .proto that declares it.
 func (r repo) rpcs() []entry {
 	var out []entry
 	protoregistry.GlobalFiles.RangeFilesByPackage("buzz.v1", func(fd protoreflect.FileDescriptor) bool {
@@ -164,8 +163,7 @@ func describeCommand(c handlers.CommandDefinition) string {
 }
 
 // commands is the slash commands the Go bot registers, which is what
-// `Registry` sends to Discord. A command still served by the TypeScript bot is
-// not here until it is ported.
+// `Registry` sends to Discord.
 func commands() ([]entry, error) {
 	_, defs, err := handlers.Registry()
 	if err != nil {

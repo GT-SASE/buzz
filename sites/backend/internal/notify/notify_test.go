@@ -221,7 +221,7 @@ func TestApplicationDecision(t *testing.T) {
 		if r.m.ctxErr != nil {
 			t.Errorf("the send ran under a context that was already %v", r.m.ctxErr)
 		}
-		// And it does not wait for ever, or past the facade's 15 s: the mailer's
+		// And it does not wait for ever, or past the web's 15 s: the mailer's
 		// own bound holds even though the request's is gone.
 		if r.m.deadline.IsZero() || r.m.deadline.Sub(start) > 11*time.Second {
 			t.Errorf("the send's deadline is %v after the call began, want at most 10 s", r.m.deadline.Sub(start))

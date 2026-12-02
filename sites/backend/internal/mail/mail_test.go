@@ -336,23 +336,24 @@ func TestSMTPTransportFailsWithoutHangingWhenTheServerIsGone(t *testing.T) {
 	}
 }
 
-// A call that has committed must not time out on its email: the facade waits
-// GO_TIMEOUT_MS for Go (forward.ts), and a send is cut off before that.
-func TestSendTimeoutIsUnderTheFacades(t *testing.T) {
-	b, err := os.ReadFile("../../../../packages/api/src/backend/forward.ts")
+// A call that has committed must not time out on its email: the web waits
+// CALL_TIMEOUT_MS for Go (sites/web/src/rpc/shared.ts), and a send is cut off
+// before that.
+func TestSendTimeoutIsUnderTheWebsCallTimeout(t *testing.T) {
+	b, err := os.ReadFile("../../../web/src/rpc/shared.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`GO_TIMEOUT_MS\s*=\s*([\d_]+)`).FindSubmatch(b)
+	m := regexp.MustCompile(`CALL_TIMEOUT_MS\s*=\s*([\d_]+)`).FindSubmatch(b)
 	if m == nil {
-		t.Fatal("forward.ts has no GO_TIMEOUT_MS")
+		t.Fatal("shared.ts has no CALL_TIMEOUT_MS")
 	}
 	ms, err := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if limit := time.Duration(ms) * time.Millisecond; sendTimeout >= limit {
-		t.Errorf("sendTimeout %v is not under the facade's %v", sendTimeout, limit)
+		t.Errorf("sendTimeout %v is not under the web's call timeout %v", sendTimeout, limit)
 	}
 }
 

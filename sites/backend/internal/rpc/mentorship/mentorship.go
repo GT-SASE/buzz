@@ -373,7 +373,7 @@ func (s *Service) LeaveGroup(ctx context.Context, _ *connect.Request[buzzv1.Ment
 // protovalidate counts code points too but cannot trim, so the schema does not
 // say it. An unset note stays NULL; one that trims to nothing is stored as
 // "", as it is today. The problem is written as the violation protovalidate
-// would write (rpc.Invalid), so the facade makes the same ZodError of it.
+// would write (rpc.Invalid), which the web reads as it reads a schema violation.
 func parseNote(note *string) (pgtype.Text, error) {
 	if note == nil {
 		return pgtype.Text{}, nil

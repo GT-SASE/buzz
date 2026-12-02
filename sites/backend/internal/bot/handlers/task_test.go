@@ -1618,8 +1618,7 @@ func TestTaskCommandDefinition(t *testing.T) {
 // ISO, and versionFingerprint hashes that, so a Confirm button shown by one backend and
 // clicked in the other matches only if Go builds the same text and the same hash. The
 // golden file holds what the TypeScript's own functions give for each way Postgres writes
-// a timestamp; sites/discord-bot/scripts/version-fingerprint-golden.test.ts keeps it
-// equal to the bot.
+// a timestamp. It is frozen output of the TypeScript bot (P34), edited only on purpose.
 //
 // ports: shared.ts versionFingerprint, parsers.ts isoTimestamp
 func TestVersionFingerprintMatchesTheTypeScriptBot(t *testing.T) {

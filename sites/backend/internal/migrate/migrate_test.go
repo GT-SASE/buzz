@@ -7,15 +7,18 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/pressly/goose/v3"
 
 	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 	"github.com/GT-SASE/buzz/sites/backend/internal/migrate"
@@ -27,13 +30,49 @@ import (
 // the ledger, the refusals and the schema, not who owns it (the bot's suite does).
 
 // sets are what every case runs on: a stand-in for a database Drizzle built is
-// the baseline's own SQL run on a plain connection, with no ledger.
+// the baseline's own SQL, and no later file's, run on a plain connection, with no
+// ledger.
 var sets = []struct {
 	set migrate.Set
 	sql string
 }{
-	{migrate.Buzz, migrations.BuzzSQL},
-	{migrate.Bot, migrations.BotSQL},
+	{migrate.Buzz, migrations.BuzzBaselineSQL},
+	{migrate.Bot, migrations.BotBaselineSQL},
+}
+
+// versions are the versions of the set's files, oldest first.
+func versions(t *testing.T, set migrate.Set) []int64 {
+	t.Helper()
+	files, err := fs.Glob(set.FS, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []int64
+	for _, file := range files {
+		prefix, _, _ := strings.Cut(file, "_")
+		version, err := strconv.ParseInt(prefix, 10, 64)
+		if err != nil {
+			t.Fatalf("%s does not start with a version: %v", file, err)
+		}
+		out = append(out, version)
+	}
+	if len(out) == 0 || out[0] != set.Baseline {
+		t.Fatalf("%s's files are %v, want the baseline %d first", set.Name, out, set.Baseline)
+	}
+	return out
+}
+
+// laterVersions are the versions of the set's files after the baseline: what Up
+// applies to a database that was adopted.
+func laterVersions(t *testing.T, set migrate.Set) []int64 { return versions(t, set)[1:] }
+
+// applied are the versions of the migrations an Up ran.
+func applied(results []*goose.MigrationResult) []int64 {
+	var out []int64
+	for _, r := range results {
+		out = append(out, r.Source.Version)
+	}
+	return out
 }
 
 // emptyDatabase is a new database on the test server, dropped when the test ends,
@@ -144,11 +183,12 @@ func TestUpBuildsTheSchemaFromZero(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(results) != 1 || results[0].Source.Version != tc.set.Baseline {
-				t.Fatalf("Up applied %v, want the baseline only", results)
+			want := versions(t, tc.set)
+			if got := applied(results); !slices.Equal(got, want) {
+				t.Fatalf("Up applied %v, want every migration of the set, %v", got, want)
 			}
-			if got := ledger(t, dbURL, tc.set); !slices.Equal(got, []int64{0, tc.set.Baseline}) {
-				t.Errorf("ledger = %v, want [0 %d]", got, tc.set.Baseline)
+			if got := ledger(t, dbURL, tc.set); !slices.Equal(got, append([]int64{0}, want...)) {
+				t.Errorf("ledger = %v, want [0 %v]", got, want)
 			}
 			if results, err := migrate.Up(t.Context(), conn, tc.set); err != nil || len(results) != 0 {
 				t.Errorf("a second Up = %v, %v, want nothing to do", results, err)
@@ -206,8 +246,17 @@ func TestAdoptRecordsTheBaselineOnce(t *testing.T) {
 			if got := ledger(t, dbURL, tc.set); !slices.Equal(got, []int64{0, tc.set.Baseline}) {
 				t.Errorf("ledger after a second Adopt = %v", got)
 			}
+			// Adopt records the baseline alone: the later migrations are for Up.
+			later := laterVersions(t, tc.set)
+			results, err := migrate.Up(t.Context(), conn, tc.set)
+			if err != nil || !slices.Equal(applied(results), later) {
+				t.Errorf("Up after Adopt applied %v, %v, want the later migrations, %v", applied(results), err, later)
+			}
+			if got := ledger(t, dbURL, tc.set); !slices.Equal(got, append([]int64{0}, versions(t, tc.set)...)) {
+				t.Errorf("ledger after Up = %v", got)
+			}
 			if results, err := migrate.Up(t.Context(), conn, tc.set); err != nil || len(results) != 0 {
-				t.Errorf("Up after Adopt = %v, %v, want nothing to do", results, err)
+				t.Errorf("a second Up = %v, %v, want nothing to do", results, err)
 			}
 		})
 	}
@@ -272,7 +321,8 @@ func schemaOf(t *testing.T, d migrate.Dumper, set migrate.Set) []string {
 // The check of P33, on a real server and a real pg_dump. A database that has the
 // baseline's SQL stands in for one Drizzle built, and dumps as one: that is what
 // holds the baseline to the schema production has. Adopt then records it without the
-// schema moving by a line, and a database built from zero by goose has the same schema.
+// schema moving by a line, and once Up has applied the later migrations a database
+// built from zero by goose has the same schema as the one that was adopted.
 func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 	for _, tc := range sets {
 		t.Run(tc.set.Name, func(t *testing.T) {
@@ -292,15 +342,73 @@ func TestAdoptLeavesTheSchemaAsItWas(t *testing.T) {
 				t.Errorf("Adopt changed the schema:\n%s", migrate.Diff(before, after, 40))
 			}
 
+			if _, err := migrate.Up(t.Context(), conn, tc.set); err != nil {
+				t.Fatal(err)
+			}
+			migrated := schemaOf(t, d, tc.set)
+			if len(laterVersions(t, tc.set)) == 0 && !slices.Equal(before, migrated) {
+				t.Errorf("Up with nothing to apply changed the schema:\n%s", migrate.Diff(before, migrated, 40))
+			}
+
 			freshURL := emptyDatabase(t, tc.set)
 			if _, err := migrate.Up(t.Context(), open(t, freshURL), tc.set); err != nil {
 				t.Fatal(err)
 			}
-			if fresh := schemaOf(t, pgDump(t, freshURL), tc.set); !slices.Equal(before, fresh) {
-				t.Errorf("a database built from zero differs from one that was adopted:\n%s", migrate.Diff(before, fresh, 40))
+			if fresh := schemaOf(t, pgDump(t, freshURL), tc.set); !slices.Equal(migrated, fresh) {
+				t.Errorf("a database built from zero differs from one that was adopted and migrated:\n%s", migrate.Diff(migrated, fresh, 40))
 			}
 		})
 	}
+}
+
+// A database Drizzle built has buzz_parity_diff, and the baseline makes it; migration
+// 00002 drops it. So a database built from zero has none, and neither has one that was
+// adopted and then migrated, which has it until Up runs.
+func TestTheParityTableIsDroppedFromZeroAndAfterAdopt(t *testing.T) {
+	hasTable := func(dbURL string) bool {
+		t.Helper()
+		var has bool
+		conn, err := pgx.Connect(t.Context(), dbURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(context.WithoutCancel(t.Context())) }()
+		if err := conn.QueryRow(t.Context(), "SELECT to_regclass('public.buzz_parity_diff') IS NOT NULL").Scan(&has); err != nil {
+			t.Fatal(err)
+		}
+		return has
+	}
+
+	t.Run("from zero", func(t *testing.T) {
+		dbURL := emptyDatabase(t, migrate.Buzz)
+		if _, err := migrate.Up(t.Context(), open(t, dbURL), migrate.Buzz); err != nil {
+			t.Fatal(err)
+		}
+		if hasTable(dbURL) {
+			t.Error("a database built from zero has buzz_parity_diff")
+		}
+	})
+
+	t.Run("adopted, then migrated", func(t *testing.T) {
+		dbURL := emptyDatabase(t, migrate.Buzz)
+		execSQL(t, dbURL, migrations.BuzzBaselineSQL)
+		if !hasTable(dbURL) {
+			t.Fatal("the stand-in for a Drizzle database has no buzz_parity_diff, which the baseline makes")
+		}
+		conn := open(t, dbURL)
+		if adopted, err := migrate.Adopt(t.Context(), conn, migrate.Buzz, staticDumper(migrate.Buzz.Drizzle)); err != nil || !adopted {
+			t.Fatalf("Adopt = %v, %v", adopted, err)
+		}
+		if !hasTable(dbURL) {
+			t.Error("Adopt dropped buzz_parity_diff: it records the baseline and changes no schema")
+		}
+		if _, err := migrate.Up(t.Context(), conn, migrate.Buzz); err != nil {
+			t.Fatal(err)
+		}
+		if hasTable(dbURL) {
+			t.Error("an adopted database still has buzz_parity_diff after Up")
+		}
+	})
 }
 
 // The owner's role carries the request path's 10 s statement_timeout on Neon, which
@@ -359,7 +467,7 @@ func roleBlock(t *testing.T, role string) string {
 }
 
 // The role the bot logs in as, however it came to be: made by the baseline, or made
-// first by the owner as docs/SETUP.md has it. Either way it ends with the bot's
+// first by the owner as docs/discord-bot/SETUP.md has it. Either way it ends with the bot's
 // bounds on what it starts, and a role with more power than the bot may is refused
 // rather than trusted. Run as the owner, a role that may create roles and is no
 // superuser, which is who runs it on Neon.

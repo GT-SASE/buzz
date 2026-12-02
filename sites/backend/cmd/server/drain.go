@@ -13,7 +13,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// drainPath is where the facade asks for the owed election announcements to be
+// drainPath is where the web asks for the owed election announcements to be
 // sent, after it has answered a member whose call left one (the x-buzz-drain
 // response header). It is an internal route, not an RPC: the browser proxy only
 // forwards /rpc, so no member can reach it, and the project's routing must send
@@ -21,7 +21,7 @@ import (
 const drainPath = "/internal/election/announcements/drain"
 
 const (
-	// drainTimeout bounds a drain, under the 60 s the facade's function may run
+	// drainTimeout bounds a drain, under the 60 s the web's function may run
 	// (maxDuration) and the 55 s of a cron run.
 	drainTimeout = 55 * time.Second
 	// drainWindow is how long a drain may start new batches. A batch that has

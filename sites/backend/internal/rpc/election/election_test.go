@@ -65,7 +65,7 @@ func newRig(t *testing.T) rig {
 	return r
 }
 
-// drain is the facade asking, after a response, for the announcements to be sent:
+// drain is the web asking, after a response, for the announcements to be sent:
 // a drain with a minute to start batches in.
 func (r rig) drain(t *testing.T) flow.Drained {
 	t.Helper()

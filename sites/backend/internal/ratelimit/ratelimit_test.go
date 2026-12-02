@@ -3,12 +3,7 @@ package ratelimit
 
 import (
 	"context"
-	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -224,85 +219,6 @@ func TestSweepsStaleRowsFromAHitAtMostOncePerSweepInterval(t *testing.T) {
 	if got := windowStarts(t, r.pool, "sweep"); len(got) != 0 {
 		t.Errorf("five minutes later: %v, want none", got)
 	}
-}
-
-// The TypeScript limiter runs as its own process, the helper the TS test uses
-// for its second instance, against the database the Go limiter counts in. Both
-// clocks are pinned to start, so both land in one window and one row.
-func TestSharesOneCounterWithTheTypeScriptLimiter(t *testing.T) {
-	bun, err := exec.LookPath("bun")
-	if err != nil {
-		t.Skip("bun is not on PATH")
-	}
-	r := newRig(t)
-	shared := Options{Limit: 10, Interval: time.Minute}
-	root := filepath.Join("..", "..", "..", "..")
-
-	// typescript takes hits for key and returns how many it was allowed.
-	typescript := func(key string, hits int) int {
-		t.Helper()
-		cmd := exec.CommandContext(t.Context(), bun, //nolint:gosec // G204: bun and a fixed script.
-			"tests/helpers/rate-limit-instance.ts", key,
-			strconv.Itoa(shared.Limit), strconv.FormatInt(shared.Interval.Milliseconds(), 10), strconv.Itoa(hits))
-		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "DATABASE_URL="+r.url, "RATE_LIMIT_NOW="+strconv.FormatInt(start.UnixMilli(), 10))
-		cmd.Stderr = os.Stderr
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("TypeScript limiter: %v", err)
-		}
-		var res struct{ Allowed int }
-		if err := json.Unmarshal(out, &res); err != nil {
-			t.Fatalf("TypeScript limiter printed %q: %v", out, err)
-		}
-		return res.Allowed
-	}
-
-	t.Run("TypeScript is refused after Go spends the limit", func(t *testing.T) {
-		for range shared.Limit {
-			if !take(t, r.Limiter, "go-first", shared) {
-				t.Fatal("Go refused within the limit")
-			}
-		}
-		if got := typescript("go-first", 5); got != 0 {
-			t.Errorf("TypeScript was allowed %d hits after Go spent the limit", got)
-		}
-	})
-
-	t.Run("Go is refused after TypeScript spends the limit", func(t *testing.T) {
-		if got := typescript("ts-first", shared.Limit); got != shared.Limit {
-			t.Fatalf("TypeScript allowed %d of %d", got, shared.Limit)
-		}
-		if take(t, r.Limiter, "ts-first", shared) {
-			t.Error("Go was allowed after TypeScript spent the limit")
-		}
-	})
-
-	t.Run("both hitting at once add up to the limit", func(t *testing.T) {
-		var wg sync.WaitGroup
-		var mine, theirs int
-		wg.Go(func() { mine = burst(t, r.Limiter, "both", shared, 12) })
-		wg.Go(func() { theirs = typescript("both", 12) })
-		wg.Wait()
-		if mine+theirs != shared.Limit {
-			t.Errorf("Go allowed %d and TypeScript %d, want %d together", mine, theirs, shared.Limit)
-		}
-	})
-
-	t.Run("one row per key and window", func(t *testing.T) {
-		for _, c := range []struct {
-			key  string
-			hits int
-		}{{"go-first", 15}, {"ts-first", 11}, {"both", 24}} {
-			var rows, count int
-			err := r.pool.QueryRow(t.Context(),
-				`SELECT count(*), coalesce(max(count), 0) FROM buzz_rate_limit WHERE key = $1 AND "windowStart" = $2`,
-				c.key, start).Scan(&rows, &count)
-			if err != nil || rows != 1 || count != c.hits {
-				t.Errorf("%s: %d rows, count %d, %v; want 1 row, count %d", c.key, rows, count, err, c.hits)
-			}
-		}
-	})
 }
 
 func insertRow(t *testing.T, pool *pgxpool.Pool, key string, at time.Time) {

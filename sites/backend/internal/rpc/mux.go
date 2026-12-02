@@ -25,7 +25,7 @@ import (
 const Prefix = "/rpc"
 
 // ShadowHeader is "1" on a call the Next app sends only to compare Go's answer
-// with TypeScript's (shadow mode, packages/api/src/backend). SplitShadow gives
+// with TypeScript's (shadow mode). SplitShadow gives
 // it to a second stack whose database pool is read only, so such a call cannot
 // write. Sending the header can only make a call more restricted, and both
 // stacks check the internal secret first.

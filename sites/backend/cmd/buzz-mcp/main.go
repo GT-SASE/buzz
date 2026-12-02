@@ -1,8 +1,8 @@
 // Command buzz-mcp is the buzz repo's MCP server over stdio: what an agent asks
 // about the code and the checks, in three tools and one resource, held to the
-// byte budgets in packages/mcp/budget.txt. It reads the checkout it runs in and
-// the Go contract it links, so it lists the RPCs and their access levels by
-// reflection and parses no TypeScript.
+// byte budgets in budget.txt. It reads the checkout it runs in and the Go
+// contract it links, so it lists the RPCs and their access levels by
+// reflection, not by parsing a router.
 package main
 
 import (
