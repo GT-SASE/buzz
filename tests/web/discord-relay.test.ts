@@ -3,8 +3,18 @@
  * answers a ping, and hands everything else to the Go service, whose answer is
  * what Discord gets. Go is a fake here: fetch.
  */
-import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import { generateKeyPairSync, sign } from "node:crypto";
+
+import { stubEnv, unstubAllEnvs } from "../helpers/env";
 
 mock.module("server-only", () => ({}));
 mock.module("next/server", () => ({ after: () => undefined }));
@@ -85,6 +95,10 @@ const goAnswers = (body: unknown, status = 200) => {
 };
 
 let logged: unknown[][];
+afterEach(() => {
+  unstubAllEnvs();
+});
+
 beforeEach(() => {
   calls.length = 0;
   deferred.length = 0;
@@ -310,6 +324,44 @@ describe("what never reaches Go", () => {
       expect(calls).toEqual([]);
     },
   );
+
+  it.each(["\r\n", "\n", " ", "\t\r\n"])(
+    "reads a DISCORD_PUBLIC_KEY saved with trailing whitespace %j, as the secret is",
+    async (tail) => {
+      goAnswers({ reply: PONG });
+      const padded = `${PUBLIC_KEY_HEX}${tail}`;
+
+      // As a dependency, and as the environment variable the route reads.
+      const injected = await relay(signedJson(command()), {
+        publicKeyHex: padded,
+      });
+      expect(injected.status).toBe(200);
+      expect(await injected.json()).toEqual(PONG);
+
+      stubEnv("DISCORD_PUBLIC_KEY", padded);
+      const fromEnv = await relayInteraction(signedJson(command()), {
+        target: TARGET,
+        fetch: send,
+        defer: (work) => deferred.push(work),
+      });
+      expect(fromEnv.status).toBe(200);
+      expect(await fromEnv.json()).toEqual(PONG);
+    },
+  );
+
+  it("still refuses a signature that is not Discord's when the key is padded", async () => {
+    const other = generateKeyPairSync("ed25519")
+      .publicKey.export({ format: "der", type: "spki" })
+      .subarray(-32)
+      .toString("hex");
+
+    const response = await relay(signedJson(command()), {
+      publicKeyHex: `${other}\r\n`,
+    });
+
+    expect(response.status).toBe(401);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("what is logged", () => {

@@ -257,11 +257,14 @@ export async function relayInteraction(
   if (body === undefined) {
     return new Response("request body too large", { status: 413 });
   }
-  if (publicKeyHex === undefined || !PUBLIC_KEY_HEX.test(publicKeyHex)) {
+  // A value saved with a trailing newline would otherwise refuse every call, as
+  // the secret is trimmed on both sides for the same reason.
+  const key = publicKeyHex?.trim();
+  if (key === undefined || !PUBLIC_KEY_HEX.test(key)) {
     console.error("DISCORD_PUBLIC_KEY must be 64 hex characters");
     return new Response("internal error", { status: 500 });
   }
-  if (!isSigned(body, signature, timestamp, publicKeyHex, now())) {
+  if (!isSigned(body, signature, timestamp, key, now())) {
     return new Response("invalid request signature", { status: 401 });
   }
 
