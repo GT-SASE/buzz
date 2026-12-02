@@ -1,11 +1,13 @@
 import "server-only";
 
-import {
-  HEADSHOT_MAX_STORED_BYTES,
-  HEADSHOT_MAX_UPLOAD_BYTES,
-  HEADSHOT_SIZE,
-} from "@buzz/api";
 import { processImage } from "~/lib/image-upload";
+
+/** What a board member may upload: the file as sent, before it is resized. */
+export const HEADSHOT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+/** The stored image, a 400 px square WebP. Go's checks and the table CHECK stay at 204800. */
+const HEADSHOT_MAX_STORED_BYTES = 200 * 1024;
+const HEADSHOT_SIZE = 400;
 
 /** A board headshot: always a small square WebP. */
 export function processHeadshot(bytes: Uint8Array) {

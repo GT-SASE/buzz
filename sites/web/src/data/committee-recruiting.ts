@@ -1,12 +1,12 @@
 import "server-only";
 
-import { desc } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 
-import { currentCommitteeCycle, semesterLabel } from "@buzz/api";
-import { committeeCycles, db } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
 import { committees } from "~/data/committees";
+import { currentCommitteeCycle } from "~/lib/committee-cycle";
 import { logLoadError } from "~/lib/log-error";
+import { semesterLabel } from "~/lib/terms";
 
 export const COMMITTEE_RECRUITING_TAG = "committee-recruiting";
 
@@ -26,16 +26,17 @@ const closesFormat = new Intl.DateTimeFormat("en-US", {
 // is current depends on the clock, and is decided per request below.
 async function fetchRecentCycles() {
   if (!process.env.DATABASE_URL) return [];
-  const rows = await db
-    .select({
-      id: committeeCycles.id,
-      createdAt: committeeCycles.createdAt,
-      closesAt: committeeCycles.closesAt,
-      committees: committeeCycles.committees,
-    })
-    .from(committeeCycles)
-    .orderBy(desc(committeeCycles.createdAt))
-    .limit(4);
+  const { rows } = await pool.query<{
+    id: string;
+    createdAt: Date;
+    closesAt: Date;
+    committees: string[];
+  }>(
+    `select id, "createdAt", "closesAt", committees
+     from buzz_committee_cycle
+     order by "createdAt" desc
+     limit 4`,
+  );
   return rows.map((row) => ({
     id: row.id,
     createdAt: row.createdAt.toISOString(),

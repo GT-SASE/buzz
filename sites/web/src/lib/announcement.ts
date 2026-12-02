@@ -12,7 +12,7 @@ export type Announcement = {
 };
 
 /**
- * The columns the banner is stored in, see `routers/announcement.ts`:
+ * The columns the banner is stored in, see `internal/rpc/announcement` in the Go service:
  * title is the message, description the link label, body the link target.
  */
 type AnnouncementRow = {

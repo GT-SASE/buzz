@@ -27,5 +27,5 @@ func start(cmd *exec.Cmd) (kill func(), err error) {
 }
 
 // containDescendants does nothing here: a group is ended by its own kill, and a
-// server that dies leaves what it started, as the TypeScript server did.
+// server that dies leaves what it started.
 func containDescendants() {}

@@ -70,27 +70,9 @@ func verifiedTLS(host string, c *tls.Config) (*tls.Config, error) {
 const statementTimeout = "10s"
 
 // Connect opens the pool without dialling: the first query does, so a missing
-// or wrong database costs nothing until something uses it. The limits are
-// those of packages/db/src/client.ts.
+// or wrong database costs nothing until something uses it.
 func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
-	return open(ctx, PoolerURL(rawURL), 5, nil)
-}
-
-// ConnectReadOnly opens the pool a shadow call uses (packages/api/src/backend).
-// Every connection starts with default_transaction_read_only on, so Postgres
-// itself refuses a write, whatever the handler does: it can only lift that by
-// naming READ WRITE. A pooler cannot carry the setting (PgBouncer in
-// transaction mode refuses the startup parameter, or shares the session), so
-// this takes the direct endpoint as written and refuses a -pooler host.
-func ConnectReadOnly(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
-	if u, err := url.Parse(rawURL); err == nil && strings.Contains(u.Hostname(), "-pooler") {
-		return nil, errors.New("db: the read-only pool needs the direct endpoint, not -pooler")
-	}
-	return open(ctx, rawURL, 2, map[string]string{"default_transaction_read_only": "on"})
-}
-
-func open(ctx context.Context, rawURL string, maxConns int32, runtime map[string]string) (*pgxpool.Pool, error) {
-	cfg, err := pgxpool.ParseConfig(rawURL)
+	cfg, err := pgxpool.ParseConfig(PoolerURL(rawURL))
 	if err != nil {
 		// pgx masks the password in this error.
 		return nil, fmt.Errorf("db: parse connection string: %w", err)
@@ -104,18 +86,14 @@ func open(ctx context.Context, rawURL string, maxConns int32, runtime map[string
 			return nil, err
 		}
 	}
-	for name, value := range runtime {
-		conn.RuntimeParams[name] = value
-	}
 	// No statement runs longer than this, so a few heavy calls cannot hold all
 	// five connections while session lookups queue behind them. A pooler cannot
-	// carry a startup parameter (the reason ConnectReadOnly takes the direct
-	// endpoint), so on one the role carries it instead:
+	// carry a startup parameter, so on one the role carries it instead:
 	// ALTER ROLE <role> SET statement_timeout = '10s'.
 	if !strings.Contains(conn.Host, "-pooler") {
 		conn.RuntimeParams["statement_timeout"] = statementTimeout
 	}
-	cfg.MaxConns = maxConns
+	cfg.MaxConns = 5
 	cfg.MaxConnIdleTime = 10 * time.Second
 	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
 	// Neon's -pooler endpoint is PgBouncer in transaction mode, which hands each

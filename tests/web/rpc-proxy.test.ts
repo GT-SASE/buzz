@@ -3,14 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { backendHeaders } from "../../packages/contract/src/client";
 import { backendTarget, type Target } from "~/rpc/backend";
 import { MAX_BODY_BYTES, proxyRpc as forward } from "~/rpc/proxy";
-import { ALLOWED, LIVE, ROUTE_ONLY } from "~/rpc/services";
+import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
-// `GO` lists every router, the widest a flip could be, and every service has
-// moved its pages onto Connect (`LIVE`).
-const everything = { go: ["*"], shadow: [], forceTs: [] };
-const allLive: ReadonlySet<string> = new Set(ALLOWED.keys());
-const proxyRpc = (...[req, segments, deps]: Parameters<typeof forward>) =>
-  forward(req, segments, { lists: everything, live: allLive, ...deps });
+const proxyRpc = forward;
 
 const noop = () => undefined;
 const SECRET = "s".repeat(40);
@@ -68,126 +63,51 @@ afterEach(() => {
 });
 
 describe("which calls go to Go", () => {
-  it("forwards nothing while GO is empty", async () => {
-    const empty = { go: [], shadow: [], forceTs: [] };
-    const { sent, send } = backend();
-    for (const [service, methods] of ALLOWED) {
-      for (const method of methods.keys()) {
-        const response = await forward(browser(), [service, method], {
-          target: TARGET,
-          onDrain: noop,
-          fetch: send,
-          live: allLive,
-          lists: empty,
-        });
-        expect(response.status).toBe(404);
-      }
-    }
-    expect(ALLOWED.size).toBeGreaterThan(10);
-    expect(sent).toEqual([]);
-  });
-
-  it.each([
-    ["a method", ["announcement.get"], ["Get"]],
-    ["a router", ["announcement.*"], ["Get", "Set"]],
-    ["every router", ["*"], ["Get", "Set"]],
-    ["another router", ["event.*"], []],
-    ["another method", ["announcement.set"], ["Set"]],
-  ])("forwards what GO lists: %s", async (_, go, opened) => {
-    const { sent, send } = backend();
-    for (const method of ["Get", "Set"]) {
-      const response = await forward(
-        browser(),
-        ["buzz.v1.AnnouncementService", method],
-        {
-          target: TARGET,
-          onDrain: noop,
-          fetch: send,
-          live: allLive,
-          lists: { go, shadow: [], forceTs: [] },
-        },
-      );
-      expect(response.status).toBe(opened.includes(method) ? 200 : 404);
-    }
-    expect(sent).toHaveLength(opened.length);
-  });
-
-  it("forwards nothing that BUZZ_FORCE_TS names, whatever GO lists", async () => {
-    const { sent, send } = backend();
-    const response = await forward(browser(), GET_BANNER, {
-      target: TARGET,
-      onDrain: noop,
-      fetch: send,
-      live: allLive,
-      lists: { go: ["*"], shadow: [], forceTs: ["announcement.get"] },
-    });
-    expect(response.status).toBe(404);
-    expect(sent).toEqual([]);
-  });
-
-  it("forwards nothing for a service whose pages are not on Connect, whatever GO lists", async () => {
-    const { sent, send } = backend();
-    for (const [service, methods] of ALLOWED) {
-      for (const method of methods.keys()) {
-        const response = await forward(browser(), [service, method], {
-          target: TARGET,
-          onDrain: noop,
-          fetch: send,
-          live: new Set(),
-          lists: everything,
-        });
-        expect(response.status).toBe(404);
-      }
-    }
-    const open = await forward(browser(), GET_BANNER, {
-      target: TARGET,
-      onDrain: noop,
-      fetch: send,
-      live: new Set(["buzz.v1.AnnouncementService"]),
-      lists: everything,
-    });
-    expect(open.status).toBe(200);
-    expect(sent).toHaveLength(1);
-  });
-
-  it("ships with every service open: every page calls Go through it", () => {
-    expect([...LIVE].sort()).toEqual([...ALLOWED.keys()].sort());
-  });
-
-  it("ships with lists that open every method of every service to the browser", async () => {
-    const { GO, SHADOW } =
-      await import("../../packages/api/src/backend/routing");
+  it("forwards every method of every service the proxy allows", async () => {
     const { sent, send } = backend();
     let calls = 0;
     for (const [service, methods] of ALLOWED) {
-      for (const method of methods.keys()) {
+      for (const method of methods) {
         calls += 1;
         const response = await forward(browser(), [service, method], {
           target: TARGET,
           onDrain: noop,
           fetch: send,
-          live: LIVE,
-          lists: { go: GO, shadow: SHADOW, forceTs: [] },
         });
         expect(response.status, `${service}/${method}`).toBe(200);
       }
     }
+    expect(ALLOWED.size).toBeGreaterThan(10);
     expect(sent).toHaveLength(calls);
   });
 
-  it("lists the unary methods of the services, with the tRPC path of each, less the ones only the upload routes call", () => {
+  it("forwards nothing for a service or a method it does not allow", async () => {
+    const { sent, send } = backend();
+    for (const path of [
+      ["buzz.v1.AuthService", "Whoami"],
+      ["buzz.v1.AnnouncementService", "Nope"],
+      ["buzz.v1.Nope", "Get"],
+      ["__proto__", "Get"],
+      ["buzz.v1.AnnouncementService", "constructor"],
+      ["buzz.v1.AnnouncementService"],
+      ["buzz.v1.AnnouncementService", "Get", "extra"],
+    ]) {
+      const response = await forward(browser(), path, {
+        target: TARGET,
+        onDrain: noop,
+        fetch: send,
+      });
+      expect(response.status, path.join("/")).toBe(404);
+    }
+    expect(sent).toEqual([]);
+  });
+
+  it("lists the unary methods of the services, less the ones only the upload routes call", () => {
     expect(ALLOWED.get("buzz.v1.AnnouncementService")).toEqual(
-      new Map([
-        ["Get", "announcement.get"],
-        ["Set", "announcement.set"],
-      ]),
+      new Set(["Get", "Set"]),
     );
     expect(ALLOWED.get("buzz.v1.HeadshotService")).toEqual(
-      new Map([
-        ["Mine", "headshot.mine"],
-        ["Seats", "headshot.seats"],
-        ["Remove", "headshot.remove"],
-      ]),
+      new Set(["Mine", "Seats", "Remove"]),
     );
     expect(ALLOWED.has("buzz.v1.AuthService")).toBe(false);
   });
@@ -273,7 +193,6 @@ describe("what Go is sent", () => {
           "x-forwarded-for": "203.0.113.9",
           "x-buzz-internal": "forged",
           "x-buzz-session": "forged",
-          "x-buzz-shadow": "1",
           "x-buzz-drain": "election",
           "connect-protocol-version": "2",
           "connect-timeout-ms": "999999999",

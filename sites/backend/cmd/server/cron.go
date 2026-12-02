@@ -40,7 +40,7 @@ func mountCron(mux *http.ServeMux, flows *flow.Flow, secret string) {
 			return nil, err
 		}
 		// The announcements the flips owe, and any a request left behind (the 09:00
-		// backstop of the facade's drain). The run waits for the sends, so they
+		// backstop of the web's drain). The run waits for the sends, so they
 		// never depend on a goroutine outliving a response. A failure is logged and
 		// the next run, or a drain, resumes it: the flips stand.
 		if _, err := flows.Drain(ctx, time.Now().Add(drainWindow)); err != nil {

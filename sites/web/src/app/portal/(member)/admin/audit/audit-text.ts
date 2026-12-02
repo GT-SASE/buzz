@@ -1,7 +1,8 @@
-import type { AuditAction, PointsSource, UserRole } from "@buzz/db";
+import type { UserRole } from "@buzz/auth/roles";
 
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { fromLocalInputValue } from "~/app/portal/_lib/format";
+import type { AuditAction, PointsSource } from "./actions";
 
 /** Rows per page, on the server prefetch and the client list alike. */
 export const PAGE_SIZE = 25;
@@ -56,7 +57,7 @@ export const sourceLabels: Record<PointsSource, string> = {
 /**
  * The filter menus, in the order above. The label maps are typed over every
  * action and source, so a new one fails the build until it has a label, and
- * this client file never imports the schema (and drizzle with it) for a list.
+ * the menus come from the label maps, so this client file imports no list.
  */
 export const actionNames = Object.keys(actionLabels) as AuditAction[];
 export const sourceNames = Object.keys(sourceLabels) as PointsSource[];

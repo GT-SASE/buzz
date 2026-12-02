@@ -14,10 +14,9 @@
     "gitleaks:install": "bash scripts/install-gitleaks.sh",
     "check": "turbo run //#lint lint typecheck //#typecheck:self //#format:check //#test test test:db",
     "test": "bun run test:node && bun run test:dom",
-    "test:node": "bun test --isolate --path-ignore-patterns \"**/*.tsx\" --path-ignore-patterns \"sites/discord-bot/**\"",
+    "test:node": "bun test --isolate --path-ignore-patterns \"**/*.tsx\"",
     "test:dom": "bun test --isolate --preload ./tests/setup/dom.ts .test.tsx",
-    "parity": "PARITY=1 bun test --isolate tests/parity",
-    "test:watch": "bun test --watch --isolate --path-ignore-patterns \"**/*.tsx\" --path-ignore-patterns \"sites/discord-bot/**\"",
+    "test:watch": "bun test --watch --isolate --path-ignore-patterns \"**/*.tsx\"",
     "lint": "bun run --cwd sites/web next typegen && eslint",
     "lint:fix": "bun run --cwd sites/web next typegen && eslint --fix",
     "typecheck": "turbo run typecheck //#typecheck:self",
@@ -27,29 +26,23 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "ui:add": "bun run --cwd sites/web shadcn add",
-    "db:migrate": "bun run --cwd sites/backend db:migrate",
-    "db:seed": "bun run --cwd packages/db db:seed",
-    "db:seed:calendar": "bun run --cwd packages/db db:seed:calendar"
+    "db:migrate": "bun run --cwd sites/backend db:migrate"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@bufbuild/protobuf": "^2.17.0",
     "@connectrpc/connect": "^2.3.0",
     "@connectrpc/connect-query": "^2.3.1",
-    "@eslint/js": "^10.0.1",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tanstack/react-query": "^5.108.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.12",
-    "@trpc/server": "^11.32.2",
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
     "drizzle-orm": "^0.45.4",
     "eslint": "^10.16.0",
     "eslint-config-next": "^16.4.6",
-    "eslint-plugin-drizzle": "^0.2.3",
     "jiti": "^2.7.0",
     "playwright-core": "1.65.1",
     "prettier": "^3.10.1",
@@ -60,8 +53,7 @@
     "turbo": "^2.11.11",
     "typescript": "6.0.3",
     "typescript-7": "npm:typescript@^7.0.0",
-    "typescript-eslint": "^8.74.0",
-    "zod": "^4.6.7"
+    "typescript-eslint": "^8.74.0"
   },
   "engines": {
     "node": ">=24.0.0 <25"

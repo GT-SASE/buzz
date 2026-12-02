@@ -24,6 +24,9 @@ export function backendTarget(
   return { baseUrl: baseUrl.replace(/\/+$/, ""), internalSecret };
 }
 
+/** The sentence Go answers with when this app and Go disagree about the secret. */
+export const SECRET_REFUSED = "Internal secret required.";
+
 /** Set by Go, to `election`, on a response whose call left an announcement owed. */
 const DRAIN_HEADER = "x-buzz-drain";
 const DRAIN_PATH = "/internal/election/announcements/drain";

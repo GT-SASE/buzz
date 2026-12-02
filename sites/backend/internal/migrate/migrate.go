@@ -34,7 +34,7 @@ type Set struct {
 	// FS holds the migration files at its root.
 	FS fs.FS
 	// Ledger is goose's version table, schema-qualified. It is made in the schema
-	// of the set, so for the bot that schema has to exist first (docs/SETUP.md).
+	// of the set, so for the bot that schema has to exist first (docs/discord-bot/SETUP.md).
 	Ledger string
 	// Baseline is the version of the migration that holds the whole schema as
 	// Drizzle left it. Adopting a database records it as applied.
@@ -93,7 +93,7 @@ const statementTimeout = "10min"
 // lockTimeout is the longest a migration waits for a lock another session holds, so
 // a change to a table the app is using gives up and says so (55P03) rather than
 // queue behind its transactions and make every later one queue behind it; run it
-// again at a quieter moment. docs/RUNBOOK.md of the bot promises the same.
+// again at a quieter moment. docs/discord-bot/RUNBOOK.md promises the same.
 const lockTimeout = "3s"
 
 // Open is a handle on the database for migrating it. A migration holds a
@@ -239,7 +239,7 @@ func Adopt(ctx context.Context, conn *sql.DB, set Set, dumper Dumper) (adopted b
 }
 
 // hasSchema is an error unless the schema of the set's ledger exists. The owner makes
-// the bot's before its first migration, because the ledger lives in it (docs/SETUP.md).
+// the bot's before its first migration, because the ledger lives in it (docs/discord-bot/SETUP.md).
 func hasSchema(ctx context.Context, conn *sql.DB, set Set) error {
 	schema, _, _ := strings.Cut(set.Ledger, ".")
 	var exists bool
@@ -247,7 +247,7 @@ func hasSchema(ctx context.Context, conn *sql.DB, set Set) error {
 		return err
 	}
 	if !exists {
-		return fmt.Errorf("%s: the %s schema does not exist: the owner makes it before the first migration (docs/SETUP.md)", set.Name, schema)
+		return fmt.Errorf("%s: the %s schema does not exist: the owner makes it before the first migration (docs/discord-bot/SETUP.md)", set.Name, schema)
 	}
 	return nil
 }

@@ -1,8 +1,8 @@
 // Package testdb gives each Go test its own Postgres database, cloned from a
 // template that the buzz goose migrations built. Tests use TEST_DATABASE_URL only,
 // which must point at a disposable local server: the guard is the one in
-// packages/mcp/src/checks.ts (guardTestDatabase), minus its comparison with
-// the repo .env, which Go never reads.
+// cmd/buzz-mcp/checks.go (guardTestDatabase), minus its comparison with the
+// repo .env, which Go never reads.
 package testdb
 
 import (

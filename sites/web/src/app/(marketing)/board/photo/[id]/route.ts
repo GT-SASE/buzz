@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
-
-import { boardFromResults } from "@buzz/api";
-import { boardPhotos, db } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
+import { boardFromResults } from "~/data/board-seats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,17 +26,16 @@ export async function GET(
   let row;
   let seated;
   try {
-    [[row], seated] = await Promise.all([
-      db
-        .select({
-          bytes: boardPhotos.bytes,
-          etag: boardPhotos.etag,
-          contentType: boardPhotos.contentType,
-        })
-        .from(boardPhotos)
-        .where(eq(boardPhotos.userId, id)),
-      boardFromResults(db),
+    const [photo, seats] = await Promise.all([
+      pool.query<{ bytes: string; etag: string; contentType: string }>(
+        `select bytes, etag, "contentType" from buzz_board_photo
+         where "userId" = $1`,
+        [id],
+      ),
+      boardFromResults(),
     ]);
+    [row] = photo.rows;
+    seated = seats;
   } catch {
     return new Response(null, {
       status: 404,

@@ -1,5 +1,3 @@
-import { EVENT_CALENDAR_LENGTH_MS } from "@buzz/api/event-length";
-
 /**
  * Dates and times for the public calendar: the chapter's clock, the day keys
  * the month grid files events under, and the grid itself. Pure on purpose, so
@@ -9,6 +7,9 @@ import { EVENT_CALENDAR_LENGTH_MS } from "@buzz/api/event-length";
  * strings through UTC, never on instants plus 24 hours: the chapter's zone
  * changes clocks twice a year, so a local day is sometimes 23 or 25 hours long.
  */
+
+/** Events store a start time only; calendar entries need an end. */
+const EVENT_CALENDAR_LENGTH_MS = 90 * 60 * 1000;
 
 /** Every date and time the public site shows is read in this zone. */
 export const CHAPTER_ZONE = "America/New_York";

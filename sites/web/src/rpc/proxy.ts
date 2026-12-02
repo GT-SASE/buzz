@@ -1,8 +1,7 @@
-import { routeFor, type Lists } from "@buzz/api/backend/routing";
 import { backendHeaders, RPC_PREFIX } from "@buzz/contract";
 
-import { owesDrain, type Target } from "./backend";
-import { ALLOWED, LIVE } from "./services";
+import { owesDrain, SECRET_REFUSED, type Target } from "./backend";
+import { ALLOWED } from "./services";
 import { CALL_TIMEOUT_MS } from "./shared";
 
 /**
@@ -13,9 +12,6 @@ import { CALL_TIMEOUT_MS } from "./shared";
 export const MAX_BODY_BYTES = 1 << 20;
 
 const JSON_TYPE = /^application\/json\s*(?:;|$)/i;
-
-/** The sentence Go answers with when this app and Go disagree about the secret. */
-const SECRET_REFUSED = "Internal secret required.";
 
 /** Whether Go's 401 body says it refused this app's secret. */
 function secretRefused(text: string): boolean {
@@ -91,17 +87,15 @@ type ProxyDeps = {
   onDrain: () => void;
   /** Replaces fetch in tests. */
   fetch?: typeof fetch;
-  /** Replace the services a call may name, the open ones, and the lists `GO` is read from, in tests. */
+  /** Replaces the services a call may name, in tests. */
   allowed?: typeof ALLOWED;
-  live?: ReadonlySet<string>;
-  lists?: Lists;
 };
 
 /**
  * Forwards one browser call to Go. `segments` is what follows `/api/rpc`.
  *
  * Nothing the browser sends reaches Go but the body and the session in its
- * cookie. The path is looked up in `ALLOWED`, its service must be in `LIVE`, `GO` must list it, and the address is rebuilt from the
+ * cookie. The path is looked up in `ALLOWED`, and the address is rebuilt from the
  * match and `target`, which only the environment sets, so the request cannot pick
  * where the call goes. The headers are built here: the internal secret, the
  * session, and fixed Connect ones. Nothing Go sends back reaches the browser but
@@ -110,27 +104,13 @@ type ProxyDeps = {
 export async function proxyRpc(
   req: Request,
   segments: readonly string[],
-  {
-    target,
-    onDrain,
-    fetch: send = fetch,
-    allowed = ALLOWED,
-    live = LIVE,
-    lists,
-  }: ProxyDeps,
+  { target, onDrain, fetch: send = fetch, allowed = ALLOWED }: ProxyDeps,
 ): Promise<Response> {
   const [service = "", method = ""] = segments;
-  const path = allowed.get(service)?.get(method);
-  // Go's handlers are live on the deployed service, so a method is reachable
-  // from the browser only when the facade would send the same call to Go:
-  // its path is in `GO` and `BUZZ_FORCE_TS` does not name it. Even then only a
-  // service whose pages have moved onto Connect (`LIVE`) is open.
-  if (
-    segments.length !== 2 ||
-    !path ||
-    !live.has(service) ||
-    routeFor(path, "query", lists) !== "go"
-  ) {
+  // Go's handlers write to the real database, so a method is reachable from the
+  // browser only when it is a unary method of a service in `ALLOWED`, and not one
+  // that only an upload route may call.
+  if (segments.length !== 2 || !allowed.get(service)?.has(method)) {
     return refuse(404, "not_found", "Not found.");
   }
   if (!JSON_TYPE.test(req.headers.get("content-type") ?? "")) {

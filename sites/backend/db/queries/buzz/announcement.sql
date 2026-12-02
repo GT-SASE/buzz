@@ -1,6 +1,6 @@
 -- name: GetAnnouncement :one
 -- The site banner: the buzz_page row under the reserved slug (ANNOUNCEMENT_SLUG
--- in packages/api/src/page-slug.ts).
+-- in sites/web/src/lib/page-slug.ts).
 SELECT title, description, body, published, "updatedAt"
 FROM buzz_page
 WHERE slug = $1;

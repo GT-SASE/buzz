@@ -25,7 +25,7 @@ type GetAnnouncementRow struct {
 }
 
 // The site banner: the buzz_page row under the reserved slug (ANNOUNCEMENT_SLUG
-// in packages/api/src/page-slug.ts).
+// in sites/web/src/lib/page-slug.ts).
 func (q *Queries) GetAnnouncement(ctx context.Context, slug string) (GetAnnouncementRow, error) {
 	row := q.db.QueryRow(ctx, getAnnouncement, slug)
 	var i GetAnnouncementRow

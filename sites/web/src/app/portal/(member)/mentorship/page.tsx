@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { semester, semesterLabel } from "@buzz/api";
+import { semester, semesterLabel } from "~/lib/terms";
 import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";

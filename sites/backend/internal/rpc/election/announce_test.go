@@ -229,7 +229,7 @@ func TestAnnouncementsPostToTheChannelWhenAWebhookIsConfigured(t *testing.T) {
 
 func TestAFlipARequestStartsIsQueuedAndAnnouncedByTheDrainItAsksFor(t *testing.T) {
 	// The request that flips answers without sending anything: it queues the
-	// announcement with the flip and says so in a response header, and the facade
+	// announcement with the flip and says so in a response header, and the web
 	// then asks the Go service to drain, after the member has their answer.
 	r, out := announcing(t, true, false)
 	chapter(t, r)
@@ -270,7 +270,7 @@ func TestAFlipARequestStartsIsQueuedAndAnnouncedByTheDrainItAsksFor(t *testing.T
 func TestARefusedCallAfterAFlipStillSaysADrainIsOwed(t *testing.T) {
 	// The flip committed and queued its announcement, and the call then failed: a
 	// vote for a candidate who is not on the ballot. The error carries the header,
-	// so the facade asks for the drain all the same.
+	// so the web asks for the drain all the same.
 	r, out := announcing(t, true, false)
 	chapter(t, r)
 	member := r.client("voter")
@@ -330,7 +330,7 @@ func TestOnlyTheRequestThatWinsTheFlipAnnouncesIt(t *testing.T) {
 	if n := r.owedRows(t); n != 1 {
 		t.Fatalf("announcements queued = %d, want 1: one request won the flip", n)
 	}
-	// The drains race as the facade's calls and the cron's would: one sends it.
+	// The drains race as the web's calls and the cron's would: one sends it.
 	for i, err := range concurrently(4, func(int) error {
 		_, err := r.flow.Drain(context.Background(), time.Now().Add(time.Minute))
 		return err

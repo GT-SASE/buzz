@@ -1,6 +1,6 @@
 # SASE at Georgia Tech
 
-The chapter site, plus the member portal. Next.js 16, NextAuth, Drizzle, a Go backend over Connect,
+The chapter site, plus the member portal. Next.js 16, NextAuth, a Go backend over Connect,
 Tailwind v4, and [Watermelon UI](https://ui.watermelon.sh) for components.
 
 ## Layout
@@ -9,23 +9,19 @@ Bun workspaces. Packages ship raw TypeScript and are compiled by whoever imports
 them, which is why `sites/web/next.config.ts` lists them under `transpilePackages`.
 
 ```
-packages/db     @buzz/db     drizzle schema, the client (the migrations are goose's, in sites/backend/db/migrations)
-packages/auth   @buzz/auth   NextAuth config and the auth() helper
-packages/api    @buzz/api    the TypeScript tRPC routers, kept until P34 deletes them (no page calls them any more)
-packages/mcp    @buzz/mcp    the TypeScript MCP server for coding agents, kept for rollback (see Agent tooling)
+packages/auth   @buzz/auth   NextAuth config and the auth() helper, the web app's one database pool, and the Drizzle mapping of the four Auth.js tables
 packages/contract  @buzz/contract  the Connect API contract: .proto files, generated Go and TypeScript, the client (see docs/go-backend.md)
 sites/web       @buzz/web    the Next.js app
-sites/backend   @buzz/backend   the Go service that will replace the TypeScript backend (not deployed yet, see docs/go-backend.md)
-sites/discord-bot  @buzz/discord-bot  the events team Discord bot (served by `sites/web` routes, its own `discord_bot` schema in the same Postgres)
+sites/backend   @buzz/backend   the Go service: every Connect method, the Discord bot, the crons, the goose migrations and the MCP server for coding agents (see docs/go-backend.md)
 ```
 
 Outside the workspaces:
 
 ```
-tests/            root test suites by area: api/ contract/ integration/ db/ web/ mcp/ repo/, plus shared setup/ helpers/ mocks/
+tests/            root test suites by area: contract/ db/ web/ repo/, plus shared setup/ helpers/ mocks/
 scripts/          build, smoke, uptime, gitleaks install, start-database.sh, fonts/
 config/gitleaks/  secret-scan rules and the pinned gitleaks version
-docs/             site-structure.md, plus archive/ for retired plans
+docs/             site-structure.md, go-backend.md, discord-bot/ (the Discord bot's docs), plus archive/ for retired plans
 .github/          CI workflows, Dependabot, CODEOWNERS, SECURITY.md
 .githooks/        the pre-push secret scan
 ```
@@ -43,7 +39,9 @@ app/(marketing)/   the public site — nav + footer chrome, prerendered
 app/portal/        the member portal — its own chrome, dynamic
 components/ui/     Watermelon UI primitives (shadcn registry)
 components/site/   the editorial layer built on top of them
-data/              chapter copy and constants
+data/              chapter copy and constants, and the public pages' cached loaders
+rpc/               the Connect client the portal calls Go with, and the browser proxy
+server/            the Discord endpoint's relay
 ```
 
 Run everything from the repo root: `bun run dev`, `bun run build`,
@@ -59,7 +57,7 @@ and CI, enable the Vercel Remote Cache: `bun x turbo login` then `bun x turbo li
 (team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes are goose migrations (a new numbered SQL file in
 `sites/backend/db/migrations/buzz`, then `bun run db:migrate`).
 
-`sites/discord-bot` has its own README. It is not a separate Vercel project: `sites/web` serves its Discord endpoint at `/api/discord/interactions`, which relays every interaction to the Go service, and `vercel.toml` sends `/api/cron/discord-reminders` to Go too, with the crons. Its tests run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
+The Discord bot is Go (`sites/backend/internal/bot`) and has its own docs, starting at [docs/discord-bot/README.md](docs/discord-bot/README.md). It is not a separate Vercel project: `sites/web` serves its Discord endpoint at `/api/discord/interactions`, which checks the signature and relays every interaction to the Go service, and `vercel.toml` sends `/api/cron/discord-reminders` to Go too, with the other cron. Its tests are the Go service's, and run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
 
 Deploying on Vercel: one project, **Root Directory** at the repo root (empty), not
 `sites/web`. `vercel.toml` declares two services, `frontend` (`sites/web`, Next on
@@ -74,11 +72,11 @@ has the Root Directory switch, the checks after a deploy and the rollback.
 
 Everything type-checks under **TypeScript 7**, targeting **ES2025**, root
 included. `typescript` 6.x stays installed only as a parser library:
-`typescript-eslint` reads its compiler API, and its peer range stops at `<6.1.0`;
-the MCP server parses router files with it. TypeScript 7 has no stable JS API
-yet (only `typescript/unstable/*`), so neither can move until it does. Where both
-are installed the `tsc` bin resolves to 6.x, so those `typecheck:tsc` scripts
-call `node_modules/typescript-7/bin/tsc` by path.
+`typescript-eslint` reads its compiler API, and its peer range stops at `<6.1.0`.
+TypeScript 7 has no stable JS API yet (only `typescript/unstable/*`), so it
+can't replace it until it does. Where both are installed (the root) the `tsc` bin
+resolves to 6.x, so that `typecheck:tsc` script calls
+`node_modules/typescript-7/bin/tsc` by path.
 `postcss.config.js` is the one file still in JavaScript —
 Next 16.3 only resolves `postcss.config.{js,mjs,json}`.
 
@@ -92,9 +90,13 @@ type-checks: Next compiles the site with SWC and dev uses Turbopack.
 ## Two halves
 
 The public site (`/`, `/about`, `/programs`, `/events`, `/join`, `/board`, `/sponsors`,
-`/contact`, `/discord`) never reads the session. `/` and `/events` read the event calendar
-from the database through a cached query (`src/data/chapter-events.ts`) and render an empty
-calendar when `DATABASE_URL` is unset. The root layout mounts no client providers, so those
+`/contact`, `/discord`) never reads the session. A few pages read the database through
+cached loaders in `src/data`: `/` and `/events` the event calendar (`chapter-events.ts`),
+`/join` the open committee cycle, `/board` the published election's winners, `/{slug}` the
+CMS pages, and the announcement banner. They read the Go backend's tables with plain SQL
+through the one pool of `@buzz/auth/db`, because no Connect method answers an anonymous
+caller (every method needs MEMBER or more). With `DATABASE_URL` unset they render without
+them, an empty calendar for one. The root layout mounts no client providers, so those
 pages ship no React Query and no Connect client.
 
 The member portal (`/portal/**`) is the dynamic half. It reads the session and the database
@@ -105,15 +107,16 @@ indexing in two places (`robots.ts` and the portal layout's metadata).
 flowchart LR
   visitor([Visitor]) --> public["Public site<br/>app/(marketing)"]
   member([Member / Admin]) --> portal["Member portal<br/>app/portal"]
-  public --> cache["Cached calendar query"]
+  public --> cache["Cached public loaders<br/>src/data"]
   portal --> api["Route handlers<br/>app/api"]
+  portal --> go["Go backend<br/>Connect"]
   api --> auth["@buzz/auth<br/>NextAuth"]
-  api --> trpc["@buzz/api<br/>tRPC routers"]
+  api --> go
   auth <--> google[[Google OAuth]]
-  trpc --> db["@buzz/db<br/>Drizzle"]
-  auth --> db
-  cache --> db
-  db --> pg[(Postgres)]
+  go --> pg[(Postgres)]
+  auth --> pool["@buzz/auth/db<br/>pg pool"]
+  cache --> pool
+  pool --> pg
 ```
 
 Each part is broken down in [docs/site-structure.md](docs/site-structure.md).
@@ -135,7 +138,7 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 
 ## Agent tooling
 
-Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, the Go `sites/backend/cmd/buzz-mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `go run -C sites/backend ./cmd/buzz-mcp` from the repo root. It reads the source at call time and exposes a search over the RPCs, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`packages/mcp/budget.txt`). The first start compiles it, which takes about a minute on a cold build cache. The TypeScript server it replaces stays in `packages/mcp` for rollback (`bun packages/mcp/src/index.ts`); `docs/go-backend.md` has the `.mcp.json` line for either.
+Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, the Go `sites/backend/cmd/buzz-mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `go run -C sites/backend ./cmd/buzz-mcp` from the repo root. It reads the source at call time and exposes a search over the RPCs, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`sites/backend/cmd/buzz-mcp/budget.txt`). The first start compiles it, which takes about a minute on a cold build cache. `docs/go-backend.md` has the details.
 
 ## Setup
 
@@ -168,11 +171,14 @@ Everything below is what turns the **portal** on.
 `tests/**/*.test.ts` and `test:dom` for the React `*.test.tsx` suites, which
 preload happy-dom (`tests/setup/dom.ts`). Each file gets a fresh global
 (`--isolate`), so `mock.module` in one file can't leak into the
-next. It reads **`TEST_DATABASE_URL`**, never `DATABASE_URL`. The integration
-and load suites create users, events and check-ins and delete them again, which
-is fine against a scratch database and not fine against the one serving members
-— so the app's database is deliberately unreachable from the suite. With
-`TEST_DATABASE_URL` unset, those suites skip and the rest still run.
+next. It reads **`TEST_DATABASE_URL`**, never `DATABASE_URL`. The database suites
+(the Auth.js table mapping, the public loaders) read a database that
+`bun run db:migrate` has migrated, and the loaders suite inserts rows of its own and
+deletes them again, which is fine against a scratch database and not
+fine against the one serving members — so the app's database is deliberately
+unreachable from the suite. With `TEST_DATABASE_URL` unset, those suites skip and
+the rest still run. The Go service's tests run through `bun run check` with the
+same variable.
 
 Point it at a throwaway Postgres, which is what `./scripts/start-database.sh` gives you:
 
@@ -180,11 +186,12 @@ Point it at a throwaway Postgres, which is what `./scripts/start-database.sh` gi
 export TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/buzz
 ```
 
-Export it in the shell that runs the tests. The suite never loads the repo-root
+Export it in the shell that runs the tests, export `DATABASE_URL` to the same
+database, and run `bun run db:migrate` once. The suite never loads the repo-root
 `.env`, which holds the deployment's secrets, so a value written there is
 ignored, and it refuses to start when the URL is not a local scratch database
-(a remote host, neon.tech, a `#`, or a `host=` or `dbname=` query). CI sets it
-to its own `postgres:16` service container.
+(a remote host, neon.tech, a `#`, or a `host=` or `dbname=` query). CI sets both
+to a scratch database on the runner's own Postgres and migrates it first.
 
 ### Google OAuth redirect URIs
 
@@ -212,10 +219,15 @@ AUTH_GOOGLE_SECRET
 AUTH_REDIRECT_PROXY_URL  https://buzzsase.vercel.app/api/auth  (also set in vercel.toml)
 ```
 
-The Discord bot runs in this project too. In Production only, it also reads
-`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`,
-`DISCORD_BOT_DATABASE_URL` (its own `bot_app` role, not `DATABASE_URL`) and
-`CRON_SECRET`. [SETUP.md](sites/discord-bot/docs/SETUP.md) step 5 has them.
+The Discord bot runs in this project too, as the Go service. In Production only, the
+Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`,
+`ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` (its own `bot_app` role, not
+`DATABASE_URL`) and `CRON_SECRET`. [SETUP.md](docs/discord-bot/SETUP.md) step 5 has
+them. The web app reads one of them, `DISCORD_PUBLIC_KEY`, per request in
+`/api/discord/interactions` (never through `src/env.ts`), and needs none of
+`DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN`,
+`DISCORD_BOT_DATABASE_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or
+`NOTIFY_DISCORD_WEBHOOK_URL`: only the Go service reads those.
 
 Set `AUTH_REDIRECT_PROXY_URL=https://buzzsase.vercel.app/api/auth` locally and
 on Vercel (Production, Preview, and Development). Google only has the
@@ -247,22 +259,18 @@ prerendered and served from the CDN. Don't add `/api/health`, the home
 page or `/events`, which would. A failed probe fails the workflow run, which
 GitHub emails to the repo's watchers.
 
-Everything a failed call to the Go backend throws is logged as one JSON line on stdout, which
-means Vercel → the deployment → **Runtime Logs**. Filter on `"event":"rpc.error"`.
-A `"level":"warn"` line is the API refusing something on purpose — a member
-hitting an officer procedure, an expired check-in code, a rate limit. A
-`"level":"error"` line carries a stack and is a real fault. Each line names the
-method `path` (`buzz.v1.EventService/CheckIn`) and the `userId` that called it, so an officer reporting "the
-scanner did nothing" is findable without reproducing it.
-
-The Go service (`sites/backend`, not deployed yet) logs its Connect calls the same
-way: filter on `"event":"rpc.error"`. The fields match. `level` is `warn` for a
-refusal (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
-`failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`) and
-`error` for anything else. `path` is the method, such as
-`buzz.v1.EventService/GetById`, and `code` is the Connect code. An `error` line
-holds the underlying error in `message`, which the caller never sees (they get
-"Internal server error."). A panic adds a `stack`.
+Everything a failed call to the Go backend does is logged by the Go service as one
+JSON line on stdout, which means Vercel → the deployment → **Runtime Logs**. Filter
+on `"event":"rpc.error"`. `level` is `warn` for the API refusing something on
+purpose (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
+`failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`): a member
+hitting an officer method, an expired check-in code, a rate limit. It is `error`
+for anything else, and a real fault. `path` is the method, such as
+`buzz.v1.EventService/CheckIn`, `code` is the Connect code, and `userId` is the
+member that called it, so an officer reporting "the scanner did nothing" is
+findable without reproducing it. An `error` line holds the underlying error in
+`message`, which the caller never sees (they get "Internal server error."). A
+panic adds a `stack`.
 
 ## Promoting officers
 
@@ -270,8 +278,7 @@ A super admin promotes or demotes anyone from their page under
 `/portal/admin/members`. An officer cannot change roles. The role rides on the
 database session, so a change takes effect on their next request.
 
-The first super admin on a fresh database is a `role` edit in SQL (`psql` on the database)
-(or the seed script locally). After that, the roster is the only way. You cannot
+The first super admin on a fresh database is a `role` edit in SQL (`psql` on the database). After that, the roster is the only way. You cannot
 change your own role, so another super admin has to step you down.
 
 ## How points work
@@ -291,11 +298,11 @@ A member's total is one aggregate query over their own check-ins. Tiers are deri
 that total at render time — they live in `src/data/portal.ts` and changing them needs no
 migration.
 
-The dashboard leaderboard ranks members by that same total, with ranks computed in app code
-(`packages/api/src/leaderboard-rank.ts`) and one place per person even when totals tie. It
-shows names and totals only — never an email, an id, or a photo — and
-there is no opt-out column, so if the board wants members to be able to hide, that needs a
-migration.
+The dashboard leaderboard ranks members by that same total, with ranks from SQL `rank()` (members
+tied on points share a place), shaped by `shapeLeaderboard` in
+`sites/backend/internal/rpc/member/board.go`. It shows names and totals only — never an
+email, an id, or a photo — and a member can hide their name
+(`buzz_leaderboard_preference`): they keep their rank and show as anonymous.
 
 ## SASE KIN
 
@@ -304,7 +311,7 @@ themselves. Officers create groups at `/portal/admin/mentorship`, can make one i
 cap its seats, place anyone in any group, and award KIN points to one member or a whole group
 after a meeting. KIN points are a separate ledger from event points.
 
-Terms come from `packages/api/src/terms.ts` (Atlanta time): the school year is `2026-2027`
+Terms come from `sites/web/src/lib/terms.ts` and the Go service's `internal/terms` (Atlanta time): the school year is `2026-2027`
 and rolls over August 1st; semesters are `fall-2026` (Aug–Dec) and `spring-2027` (Jan–Jul).
 
 Groups are per **semester**: each Fall and Spring gets a new set, and a member's seat lives in
@@ -340,12 +347,12 @@ Ballots are secret: no endpoint returns who voted for whom.
 by name or email, sortable by points, name or last check-in, and paged 25 at a time.
 `/portal/admin/members/<id>` is one member: their totals, their tier, and every check-in with
 the points it earned and whether it was scanned or added by hand. Check-ins at archived
-events are left out of all of it. Both are `adminProcedure` —
-a member holding another member's id gets `FORBIDDEN`, and there is a test that fails if that
-gate is ever downgraded.
+events are left out of all of it. Both are officer methods (`access` in the contract) —
+a member holding another member's id is refused, and `TestMethodsAreGuardedByTheirAccessOption`
+and `internal/rpc/access.golden` fail if that gate is ever downgraded.
 
 The roster exports to CSV. It exports every matching member, not the 25 on screen, which is
-why it is a separate procedure rather than a loop over the paged one. Both exports — this one
+why it is a separate method rather than a loop over the paged one. Both exports — this one
 and the per-event attendance — go through `src/app/portal/_lib/csv.ts`, which neutralises
 leading `=`, `+`, `-`, `@`, tab and CR so a member's own display name cannot execute as a
 formula when an officer opens the file. That guard is the reason the module exists; do not

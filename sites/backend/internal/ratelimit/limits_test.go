@@ -1,46 +1,37 @@
 package ratelimit
 
 import (
-	"os"
-	"regexp"
-	"strconv"
 	"testing"
 	"time"
 )
 
-// A limit is a number of hits a minute, and the TypeScript and Go routers count
-// into one row while a router moves, so the number has to be the same on both
-// sides. This reads rate-limit.ts and requires each limit this package has to be
-// the one it names.
-func TestLimitsAreTheTypeScripts(t *testing.T) {
-	src, err := os.ReadFile("../../../../packages/api/src/rate-limit.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	perMinute := map[string]int{}
-	for _, m := range regexp.MustCompile(`export const (\w+_LIMIT) = perMinute\((\d+)\)`).FindAllStringSubmatch(string(src), -1) {
-		n, _ := strconv.Atoi(m[2])
-		perMinute[m[1]] = n
-	}
-	for name, got := range map[string]Options{
-		"CHECK_IN_LIMIT":           CheckIn,
-		"RSVP_LIMIT":               RSVP,
-		"MANUAL_CHECK_IN_LIMIT":    ManualCheckIn,
-		"REGENERATE_CODE_LIMIT":    RegenerateCode,
-		"EXPORT_ATTENDANCE_LIMIT":  ExportAttendance,
-		"MENTORSHIP_ENROLL_LIMIT":  MentorshipEnroll,
-		"RESUME_UPLOAD_LIMIT":      ResumeUpload,
-		"NOTIFICATION_PREFS_LIMIT": NotificationPrefs,
-		"HEADSHOT_UPLOAD_LIMIT":    HeadshotUpload,
-		"PAGE_IMAGE_UPLOAD_LIMIT":  PageImageUpload,
+// A limit is a number of hits a minute that a caller can see (a refusal after
+// that many), so a change of one is a decision, not a side effect. This names
+// each limit and its number: raising or cutting one edits this table too.
+func TestLimitsArePerMinute(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		got  Options
+		want int
+	}{
+		{"MentorshipEnroll", MentorshipEnroll, 10},
+		{"MentorshipAward", MentorshipAward, 30},
+		{"ResumeUpload", ResumeUpload, 8},
+		{"NotificationPrefs", NotificationPrefs, 20},
+		{"ExportRoster", ExportRoster, 5},
+		{"MemberProfile", MemberProfile, 20},
+		{"LeaderboardPref", LeaderboardPref, 20},
+		{"HeadshotUpload", HeadshotUpload, 6},
+		{"PageImageUpload", PageImageUpload, 12},
+		{"ElectionAction", ElectionAction, 20},
+		{"ExportAttendance", ExportAttendance, 5},
+		{"CheckIn", CheckIn, 10},
+		{"ManualCheckIn", ManualCheckIn, 30},
+		{"RegenerateCode", RegenerateCode, 10},
+		{"RSVP", RSVP, 20},
 	} {
-		want, ok := perMinute[name]
-		if !ok {
-			t.Errorf("rate-limit.ts has no %s", name)
-			continue
-		}
-		if got != (Options{Limit: want, Interval: time.Minute}) {
-			t.Errorf("%s: Go has %+v, TypeScript %d a minute", name, got, want)
+		if c.got != (Options{Limit: c.want, Interval: time.Minute}) {
+			t.Errorf("%s: %+v, want %d a minute", c.name, c.got, c.want)
 		}
 	}
 }

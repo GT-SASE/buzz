@@ -94,7 +94,7 @@ type EventServiceClient interface {
 	GetById(context.Context, *connect.Request[v1.EventServiceGetByIdRequest]) (*connect.Response[v1.EventServiceGetByIdResponse], error)
 	// ExportAttendance is every check-in of an event, at most 5000, for the CSV
 	// the officer downloads. It takes one of the officer's 5 exports a minute and
-	// writes an export.attendance audit row, so it is never shadowed.
+	// writes an export.attendance audit row.
 	ExportAttendance(context.Context, *connect.Request[v1.EventServiceExportAttendanceRequest]) (*connect.Response[v1.EventServiceExportAttendanceResponse], error)
 	// MyEvents is what the caller has attended that still counts (archived
 	// events are left out), newest first, at most 100.
@@ -112,9 +112,8 @@ type EventServiceClient interface {
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10
-	// check-in tokens a minute, so it cannot be used to guess codes, and is never
-	// shadowed. An unknown, stale or malformed code is an unset event, not an
-	// error.
+	// check-in tokens a minute, so it cannot be used to guess codes. An unknown,
+	// stale or malformed code is an unset event, not an error.
 	Peek(context.Context, *connect.Request[v1.EventServicePeekRequest]) (*connect.Response[v1.EventServicePeekResponse], error)
 	// Home is the member home screen in one call: attended events, upcoming
 	// ones, and the totals, with this semester's from the points ledger.
@@ -444,7 +443,7 @@ type EventServiceHandler interface {
 	GetById(context.Context, *connect.Request[v1.EventServiceGetByIdRequest]) (*connect.Response[v1.EventServiceGetByIdResponse], error)
 	// ExportAttendance is every check-in of an event, at most 5000, for the CSV
 	// the officer downloads. It takes one of the officer's 5 exports a minute and
-	// writes an export.attendance audit row, so it is never shadowed.
+	// writes an export.attendance audit row.
 	ExportAttendance(context.Context, *connect.Request[v1.EventServiceExportAttendanceRequest]) (*connect.Response[v1.EventServiceExportAttendanceResponse], error)
 	// MyEvents is what the caller has attended that still counts (archived
 	// events are left out), newest first, at most 100.
@@ -462,9 +461,8 @@ type EventServiceHandler interface {
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10
-	// check-in tokens a minute, so it cannot be used to guess codes, and is never
-	// shadowed. An unknown, stale or malformed code is an unset event, not an
-	// error.
+	// check-in tokens a minute, so it cannot be used to guess codes. An unknown,
+	// stale or malformed code is an unset event, not an error.
 	Peek(context.Context, *connect.Request[v1.EventServicePeekRequest]) (*connect.Response[v1.EventServicePeekResponse], error)
 	// Home is the member home screen in one call: attended events, upcoming
 	// ones, and the totals, with this semester's from the points ledger.

@@ -45,7 +45,7 @@ type Service struct {
 }
 
 // owe says that n announcements wait for a drain that this call did not make:
-// the response, or the error, carries rpc.DrainHeader, and the facade then asks
+// the response, or the error, carries rpc.DrainHeader, and the web then asks
 // for it (after it has answered the member), which cmd/server serves.
 func owe(ctx context.Context, n int) {
 	if n > 0 {
@@ -125,7 +125,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 	}
 	// A scheduled time that has passed takes effect on this request, not at the
 	// next cron run. Its announcement is drained after the response, on the
-	// facade's say-so (DrainHeader).
+	// web's say-so (DrainHeader).
 	run, err := s.flow.RunScheduledFlips(ctx, time.Now())
 	owe(ctx, run.Queued)
 	if err != nil {

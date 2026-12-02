@@ -120,27 +120,28 @@ func TestReservedSlugsTrackTheAppRouter(t *testing.T) {
 	}
 }
 
-// The Go list is a copy of the one the editor and the public site use.
-func TestReservedSlugsMatchTypeScript(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "packages", "api", "src", "page-slug.ts"))
+// The Go list is a copy of the one the web editor and the public site use, in
+// sites/web/src/lib/page-slug.ts.
+func TestReservedSlugsMatchTheWebs(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "web", "src", "lib", "page-slug.ts"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(src)
 	block := regexp.MustCompile(`(?s)RESERVED_PAGE_SLUGS[^=]*=\s*new Set\(\[(.*?)\]\)`).FindStringSubmatch(text)
 	if block == nil {
-		t.Fatal("RESERVED_PAGE_SLUGS not found in page-slug.ts")
+		t.Fatal("RESERVED_PAGE_SLUGS not found in sites/web/src/lib/page-slug.ts")
 	}
-	var ts []string
+	var web []string
 	for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(block[1], -1) {
-		ts = append(ts, m[1])
+		web = append(web, m[1])
 	}
-	if len(ts) != len(reservedSlugs) {
-		t.Errorf("TypeScript reserves %d slugs, Go %d", len(ts), len(reservedSlugs))
+	if len(web) != len(reservedSlugs) {
+		t.Errorf("the web reserves %d slugs, Go %d", len(web), len(reservedSlugs))
 	}
-	for _, slug := range ts {
+	for _, slug := range web {
 		if !reservedSlugs[slug] {
-			t.Errorf("TypeScript reserves %q, Go does not", slug)
+			t.Errorf("the web reserves %q, Go does not", slug)
 		}
 	}
 

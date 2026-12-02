@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
-import { AUDIT_ACTIONS, POINTS_SOURCES } from "../../packages/db/src/schema";
+import {
+  AUDIT_ACTIONS,
+  POINTS_SOURCES,
+} from "../../sites/web/src/app/portal/(member)/admin/audit/actions";
 
 const read = (path: string) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -21,14 +24,13 @@ const audit = read("packages/contract/proto/buzz/v1/audit.proto");
 const chapter = read("packages/contract/proto/buzz/v1/chapter.proto");
 
 /**
- * The audit page's filters and the dashboard's period are string lists in
- * `packages/db/src/schema.ts` and `packages/api/src/periods.ts`, and lists in
+ * The audit page's filters and the dashboard's period are string lists in the
+ * web app (`audit/actions.ts`, `admin/attendance.tsx`), and lists in
  * protovalidate rules in the contract. They are strings and not enums because
- * the facade maps an enum to its name without the prefix, which is not what
- * `member.set_role`, `check_in` or `30d` are. Until the TypeScript backend is
- * gone a feature may add a name to the TypeScript list, and the Go service
- * would refuse it, so a name added to one side and not the other fails here,
- * in that PR.
+ * an enum's names are `UPPER_CASE` words, which `member.set_role`, `check_in`
+ * and `30d` are not. A feature may add a name to the web's list, and the Go
+ * service would refuse it, so a name added to one side and not the other fails
+ * here, in that PR.
  */
 describe("the lists in the contract", () => {
   it("audit.log's action filter is AUDIT_ACTIONS", () => {
@@ -40,8 +42,8 @@ describe("the lists in the contract", () => {
   });
 
   it("the period of chapter.attendance and chapter.turnout is Period", () => {
-    const union = /export type Period = ([^;]+);/.exec(
-      read("packages/api/src/periods.ts"),
+    const union = /type Period = ([^;]+);/.exec(
+      read("sites/web/src/app/portal/(member)/admin/attendance.tsx"),
     )![1]!;
     const names = [...union.matchAll(/"([^"]+)"/g)].map((quoted) => quoted[1]!);
     expect(names).toEqual(["30d", "90d", "semester", "all"]);

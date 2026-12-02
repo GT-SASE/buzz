@@ -2,7 +2,7 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
-import { AUDIT_ACTIONS } from "../../packages/db/src/schema";
+import { AUDIT_ACTIONS } from "~/app/portal/(member)/admin/audit/actions";
 import {
   AuditService,
   type AuditServiceLedgerRequest,

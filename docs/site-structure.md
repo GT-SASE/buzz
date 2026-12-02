@@ -12,8 +12,11 @@ together. The README has the one-diagram overview; each section below zooms into
 
 ## Public site
 
-`app/(marketing)` is prerendered and never reads the session. Only `/` and `/events` touch
-the database, through the cached calendar query.
+`app/(marketing)` is prerendered and never reads the session. A few pages touch the database,
+through the cached loaders in `data/`: the calendar on `/` and `/events`, the board, the open
+committee cycle on `/join`, the CMS pages and the announcement banner. The loaders read the Go
+backend's tables with plain SQL through the pool of `@buzz/auth/db`, because no Connect method
+answers an anonymous caller.
 
 ```mermaid
 flowchart LR
@@ -30,8 +33,8 @@ flowchart LR
   end
 
   visitor --> routes
-  routes -- "/ and /events only" --> cache["data/chapter-events.ts<br/>unstable_cache"]
-  cache --> db[("@buzz/db")]
+  routes -- "calendar, board, join,<br/>CMS pages, banner" --> cache["data loaders: chapter-events,<br/>board, committee-recruiting,<br/>pages, announcement<br/>unstable_cache"]
+  cache --> pool[("@buzz/auth/db<br/>pg pool")]
   routes --> site["components/site<br/>nav, footer, hive, blocks"]
   site --> ui["components/ui<br/>Watermelon UI"]
   routes --> data["data/*<br/>copy, committees, photos"]
@@ -107,51 +110,57 @@ flowchart LR
 
 ## API
 
-`/api/rpc` forwards a browser call to the Go backend, which serves the same routers as Connect
-services (`docs/go-backend.md`). The tiers and routers below are the TypeScript `appRouter` from
-`@buzz/api`, which no page calls any more: it stays for the parity harness until P34. Every
-procedure runs at one of four access tiers; the shared helpers live beside the routers.
+`/api/rpc` forwards a browser call to the Go backend, and a server component calls it over the
+private binding (`docs/go-backend.md`). Go serves the portal's API as Connect services. Every
+method sets one of three access levels in the contract (member, officer, super admin), which Go's
+access interceptor checks before a handler runs; the shared helpers live beside the handlers.
 
 ```mermaid
 flowchart TB
-  route["tests and the parity harness"] --> app["appRouter"]
-  app --> tiers["procedure tiers<br/>public, protected, admin, superAdmin"]
-  tiers --> auth["@buzz/auth"]
+  proxy["/api/rpc<br/>browser proxy"] --> go
+  pages["server components<br/>prefetch, load"] --> go
+  uploads["upload routes<br/>resume, headshot, page image"] --> go
 
-  app --> routers
-
-  subgraph routers["routers"]
+  subgraph go["Go backend: Connect services, access level per method"]
+    announcement["announcement<br/>get, set"]
+    audit["audit<br/>log, actors, ledger"]
     chapter["chapter<br/>overview, attendance, turnout"]
     committee["committee<br/>submit, withdraw, cycles,<br/>setStatus, export"]
     election["election<br/>current, nominate, vote, setPhase"]
     event["event<br/>CRUD, checkIn, rsvp, myStats,<br/>attendance export"]
+    headshot["headshot<br/>mine, seats, upload, remove"]
     member["member<br/>list, metrics, roster export,<br/>setRole, leaderboard"]
     mentorship["mentorship<br/>interest, kin groups, award points"]
-    resume["resume<br/>mine, remove"]
+    notification["notification<br/>mine, save"]
+    page["page<br/>list, versions, publish, images"]
+    resume["resume<br/>mine, upload, remove"]
   end
 
-  routers --> helpers["helpers<br/>periods, terms, rate-limit,<br/>calendar-invite, leaderboard-rank"]
-  routers --> db[("@buzz/db")]
+  go --> helpers["helpers<br/>periods, terms, ratelimit,<br/>calendar invites, mail, audit"]
+  go --> db[("Postgres")]
 ```
 
 Other route handlers:
 
 ```mermaid
 flowchart LR
-  health["/api/health"] --> db[("@buzz/db<br/>select 1")]
-  upload["/api/portal/resume"] --> resume[("resume table")]
-  download["/api/portal/admin/members/[id]/resume"] --> resume
+  health["/api/health"] --> pool[("@buzz/auth/db<br/>pg pool")]
+  upload["/api/portal/resume"] --> resume["Go: resume.upload"]
+  download["/api/portal/admin/members/[id]/resume"] --> member["Go: resume.downloadMember"]
+  discord["/api/discord/interactions"] --> bot["Go: /internal/discord/interactions"]
 ```
 
 ## Database
 
-Postgres, read through Drizzle. Every table is prefixed `buzz_`; the goose
-migrations live in `sites/backend/db/migrations`.
+Postgres. Go reads and writes every table but the four Auth.js ones. The web reads the public
+tables with plain SQL and writes only the Auth.js tables, through Drizzle. Every table is prefixed
+`buzz_`; the goose migrations live in `sites/backend/db/migrations`.
 
 ```mermaid
 flowchart LR
-  client["@buzz/db<br/>client + pooled-url"] --> pg
-  migrations["drizzle/ migrations"] --> pg
+  go["Go backend<br/>pgx pool"] --> pg
+  web["@buzz/auth/db<br/>pg pool + pooled-url"] --> pg
+  migrations["goose migrations<br/>sites/backend/db/migrations"] --> pg
 
   subgraph pg["Postgres"]
     auth["auth<br/>user, account, session,<br/>verification_token"]

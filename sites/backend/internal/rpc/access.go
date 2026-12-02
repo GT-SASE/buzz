@@ -36,7 +36,7 @@ func CallerFrom(ctx context.Context) (Caller, error) {
 type Authenticate func(ctx context.Context, h http.Header) (*Caller, error)
 
 // roleAccess is the highest access each role reaches. ACCESS_OFFICER is ADMIN
-// and SUPER_ADMIN, as isOfficerRole in packages/db is.
+// and SUPER_ADMIN.
 var roleAccess = map[string]buzzv1.Access{
 	"MEMBER":      buzzv1.Access_ACCESS_MEMBER,
 	"ADMIN":       buzzv1.Access_ACCESS_OFFICER,

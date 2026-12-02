@@ -1,12 +1,11 @@
 name: Discord bot database
 
-# Runs only when the bot or the lockfile changes. A skipped check never reports, so
-# drop these filters before making this check required in branch protection.
+# Runs only when the bot's database layer or the migrations change. A skipped
+# check never reports, so drop these filters before making this check required in branch protection.
 on:
   pull_request:
     branches: [main]
     paths:
-      - "sites/discord-bot/**"
       - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
@@ -16,12 +15,10 @@ on:
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
       - "sites/backend/.golangci.yml"
-      - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
   push:
     branches: [main]
     paths:
-      - "sites/discord-bot/**"
       - "sites/backend/internal/db/**"
       - "sites/backend/internal/testdb/**"
       - "sites/backend/db/**"
@@ -31,7 +28,6 @@ on:
       - "sites/backend/go.sum"
       - "sites/backend/sqlc.yaml"
       - "sites/backend/.golangci.yml"
-      - "bun.lock"
       - ".github/workflows/discord-bot-db.yml"
 
 permissions:
@@ -46,17 +42,12 @@ jobs:
     name: The bot's role and concurrent writes on Postgres 17
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: sites/discord-bot
     # Throwaway passwords for a database that lives only as long as this job.
     env:
       PGHOST: localhost
       PGPASSWORD: ci-postgres
       OWNER_PASSWORD: ci-owner
       BOT_APP_PASSWORD: ci-bot-app
-      # The migrated database, as the superuser. pg reads the password from PGPASSWORD.
-      CONCURRENCY_DATABASE_URL: postgres://postgres@localhost:5432/bot
     services:
       postgres:
         image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
@@ -73,11 +64,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-        working-directory: .
       # As on Neon: an owner that may create roles and owns its database, but is not a
       # superuser.
       - name: Make the owner and its database
@@ -116,8 +102,7 @@ jobs:
           PGPASSWORD="${OWNER_PASSWORD}" psql -v ON_ERROR_STOP=1 -U migration_owner -d bot -v bot_password="${BOT_APP_PASSWORD}" <<'SQL'
           ALTER ROLE bot_app PASSWORD :'bot_password';
           SQL
-      - run: bun run test:db:concurrency
-      # The Go port of the same races and rules, on the same server and as the same
+      # The races and rules of the bot's database, on this server and as the same
       # bot_app login. The suite makes its own databases from the bot migrations, owned
       # by migration_owner, and gives bot_app BOT_APP_PASSWORD, as the step above did.
       - name: The Go suite as bot_app

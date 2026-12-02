@@ -40,13 +40,11 @@ const baseUrl = server.url.origin;
 async function sent(options: {
   cookie?: string | null;
   internalSecret?: string;
-  shadow?: boolean;
 }): Promise<Headers> {
   const client = createBackendClient(AuthService, {
     baseUrl,
     internalSecret: options.internalSecret ?? secret,
     cookie: options.cookie,
-    shadow: options.shadow,
   });
   await client.whoami({});
   return seen[0]!.headers;
@@ -101,14 +99,6 @@ describe("createBackendClient", () => {
       cookie: "x-authjs.session-token=nope; authjs.session-token.0=nope",
     });
     expect(headers.get("x-buzz-session")).toBeNull();
-  });
-
-  it("marks a shadow call, and only a shadow call", async () => {
-    expect((await sent({ shadow: true })).get("x-buzz-shadow")).toBe("1");
-    seen.length = 0;
-    expect((await sent({ shadow: false })).get("x-buzz-shadow")).toBeNull();
-    seen.length = 0;
-    expect((await sent({})).get("x-buzz-shadow")).toBeNull();
   });
 
   it("trims the secret, as the service does", async () => {

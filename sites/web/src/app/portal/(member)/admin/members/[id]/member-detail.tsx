@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import type { UserRole } from "@buzz/db";
+import type { UserRole } from "@buzz/auth/roles";
 import Link from "next/link";
 import { useState } from "react";
 

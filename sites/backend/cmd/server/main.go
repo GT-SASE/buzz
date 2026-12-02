@@ -104,7 +104,6 @@ func main() {
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
 	secret := os.Getenv("BACKEND_INTERNAL_SECRET")
 	live := stack{cfg: rpc.Config{Log: os.Stdout, Internal: auth.Internal(secret)}}
-	var shadow *stack
 	if !auth.SecretUsable(secret) {
 		slog.Warn("BACKEND_INTERNAL_SECRET is unset or too short: every /rpc call and the election announcement drain will be refused", "minLength", auth.MinSecretLen)
 	}
@@ -118,18 +117,6 @@ func main() {
 		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
 		live.cfg.Authenticate = auth.NewSessions(pool).Authenticate
 		live.pool = pool
-
-		// A shadow call must not write, so it gets its own pool, held read only by
-		// Postgres. Without it only shadow calls fail; live traffic is unaffected.
-		if shadowPool, err := db.ConnectReadOnly(ctx, url); err != nil {
-			slog.Error("read-only pool failed: shadow calls will answer 503", "err", err)
-		} else {
-			defer shadowPool.Close()
-			shadow = &stack{
-				cfg:  rpc.Config{Log: os.Stdout, Internal: live.cfg.Internal, Authenticate: auth.NewSessions(shadowPool).Authenticate},
-				pool: shadowPool,
-			}
-		}
 	}
 
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "3001")
@@ -139,7 +126,7 @@ func main() {
 		os.Exit(1)
 	}
 	mux := newMux(currentBuild(), checkDB)
-	if err := mountRPC(mux, live, shadow); err != nil {
+	if err := mountRPC(mux, live); err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}

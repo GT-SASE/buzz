@@ -1,0 +1,78 @@
+import { describe, expect, it } from "bun:test";
+
+import { currentCommitteeCycle } from "~/lib/committee-cycle";
+import {
+  previousSemester,
+  schoolYear,
+  semester,
+  semesterLabel,
+} from "~/lib/terms";
+
+describe("semester and school year", () => {
+  it("rolls the school year over at midnight on August 1st, Atlanta time", () => {
+    // Midnight Aug 1 is UTC-4 (EDT).
+    expect(schoolYear(new Date("2026-08-01T03:59:00Z"))).toBe("2025-2026");
+    expect(schoolYear(new Date("2026-08-01T04:00:00Z"))).toBe("2026-2027");
+    expect(schoolYear(new Date("2027-03-01T12:00:00Z"))).toBe("2026-2027");
+  });
+
+  it("is fall from August and spring from January, summer included", () => {
+    expect(semester(new Date("2026-11-23T12:00:00Z"))).toBe("fall-2026");
+    expect(semester(new Date("2026-08-01T04:00:00Z"))).toBe("fall-2026");
+    // 23:59 on December 31st in Atlanta is already January 1st in UTC.
+    expect(semester(new Date("2027-01-01T04:59:00Z"))).toBe("fall-2026");
+    expect(semester(new Date("2027-01-01T05:00:00Z"))).toBe("spring-2027");
+    expect(semester(new Date("2027-06-15T12:00:00Z"))).toBe("spring-2027");
+    expect(semester(new Date("2027-08-01T03:59:00Z"))).toBe("spring-2027");
+  });
+
+  it("walks back one semester and labels it", () => {
+    expect(previousSemester("spring-2027")).toBe("fall-2026");
+    expect(previousSemester("fall-2027")).toBe("spring-2027");
+    expect(semesterLabel("fall-2026")).toBe("Fall 2026");
+    expect(semesterLabel("spring-2027")).toBe("Spring 2027");
+  });
+});
+
+describe("currentCommitteeCycle", () => {
+  const fall = {
+    id: "fall-2026",
+    createdAt: new Date("2026-08-15T16:00:00.000Z"),
+    closesAt: new Date("2026-09-10T04:00:00.000Z"),
+  };
+  // Opened on December 20 for spring: the id is spring even though the clock
+  // still reads fall that day.
+  const spring = {
+    id: "spring-2027",
+    createdAt: new Date("2026-12-20T17:00:00.000Z"),
+    closesAt: new Date("2027-01-31T05:00:00.000Z"),
+  };
+
+  it("finds a spring cycle opened in December on both sides of January 1", () => {
+    expect(
+      currentCommitteeCycle([fall, spring], new Date("2026-12-21T17:00:00Z")),
+    ).toBe(spring);
+    expect(
+      currentCommitteeCycle([fall, spring], new Date("2027-01-02T17:00:00Z")),
+    ).toBe(spring);
+  });
+
+  it("prefers the newest cycle when two are open", () => {
+    const lateFall = { ...fall, closesAt: new Date("2027-01-15T05:00:00Z") };
+    expect(
+      currentCommitteeCycle(
+        [lateFall, spring],
+        new Date("2026-12-21T17:00:00Z"),
+      ),
+    ).toBe(spring);
+  });
+
+  it("falls back to this semester's closed cycle, then to none", () => {
+    expect(
+      currentCommitteeCycle([fall, spring], new Date("2026-10-01T12:00:00Z")),
+    ).toBe(fall);
+    expect(
+      currentCommitteeCycle([fall], new Date("2027-02-01T12:00:00Z")),
+    ).toBeNull();
+  });
+});

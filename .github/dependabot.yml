@@ -19,13 +19,9 @@ updates:
           - next
           - eslint-config-next
           - "@vercel/*"
-      trpc:
-        patterns:
-          - "@trpc/*"
       drizzle:
         patterns:
           - drizzle-orm
-          - eslint-plugin-drizzle
       # protoc-gen-es, its runtime and buf move together; the generated code
       # in packages/contract/src/gen has to be regenerated with them.
       contract:

@@ -25,8 +25,8 @@ type banner struct{ message, linkLabel, linkHref string }
 // this is in the schema. Every problem is reported, as zod reports them: the
 // field limits first, then the one about the link as a whole, which zod files
 // under the form (`zodError.formErrors`) and the form shows. They are written as
-// the violations protovalidate would write (rpc.Invalid), so the facade makes the
-// same ZodError of them.
+// the violations protovalidate would write (rpc.Invalid), which the web reads
+// as it reads a schema violation.
 func parse(m *buzzv1.AnnouncementServiceSetRequest) (banner, error) {
 	b := banner{jstext.Trim(m.Message), jstext.Trim(m.LinkLabel), jstext.Trim(m.LinkHref)}
 	var found []rpc.Violation

@@ -17,7 +17,7 @@ import (
 )
 
 // slug is the buzz_page row that holds the banner. It is reserved:
-// ANNOUNCEMENT_SLUG in packages/api/src/page-slug.ts, which the public site's
+// ANNOUNCEMENT_SLUG in sites/web/src/lib/page-slug.ts, which the public site's
 // loader repeats.
 const slug = "site-banner"
 

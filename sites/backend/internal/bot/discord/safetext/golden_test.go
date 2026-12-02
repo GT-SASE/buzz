@@ -13,8 +13,9 @@ import (
 )
 
 // The golden file is what the TypeScript render boundary returned for a corpus of hostile
-// and awkward text (testdata/gen-golden.ts writes it). The Go port must match it byte for
-// byte, and fail with the same message where the TypeScript threw.
+// and awkward text: frozen output of the TypeScript bot (P34), edited only on purpose. The
+// Go port must match it byte for byte, and fail with the same message where the TypeScript
+// threw.
 //
 // An input with a lone surrogate arrives as WTF-8 bytes (inB64), which is invalid UTF-8
 // in Go: the stand-in this package reads as a lone surrogate. A long input arrives as

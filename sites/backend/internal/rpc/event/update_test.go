@@ -600,8 +600,8 @@ func TestUpdateSendsNothingWhenTheAuditRowCannotBeWritten(t *testing.T) {
 	}
 }
 
-// The shadow stack is given no notifier, and a service built that way still
-// answers: it sends nothing and tells the officer so.
+// A service with no notifier still answers: it sends nothing and tells the
+// officer so.
 func TestUpdateWithoutANotifierSendsNothing(t *testing.T) {
 	f := setup(t)
 	f.svc.notify = &notify.Notifier{}

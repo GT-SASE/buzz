@@ -15,20 +15,6 @@ mock.module("next/server", () => ({
   after: (task: () => unknown) => afters.push(task),
 }));
 
-// The lists in git flip every router. Like the facade's tests, each test puts the
-// procedures it needs on `GO` (the file runs isolated, so nothing leaks).
-const { GO } = await import("../../packages/api/src/backend/routing");
-const openGo = (...paths: string[]) =>
-  (GO as string[]).splice(0, GO.length, ...paths);
-
-// Every service is open in git (`LIVE`); these tests open only the one they call.
-const { LIVE } = await import("../../sites/web/src/rpc/services");
-const openLive = (...services: string[]) => {
-  const live = LIVE as Set<string>;
-  live.clear();
-  for (const service of services) live.add(service);
-};
-
 const route = await import("../../sites/web/src/app/api/rpc/[...path]/route");
 
 const SECRET = "s".repeat(40);
@@ -53,8 +39,6 @@ function request(headers: Record<string, string> = {}): Req {
 
 let fetched: { url: string; headers: Record<string, string> }[];
 beforeEach(() => {
-  openGo("announcement.get");
-  openLive("buzz.v1.AnnouncementService");
   afters.length = 0;
   fetched = [];
   stubEnv("PRIVATE_API_URL", "http://backend.internal:8080");
@@ -129,35 +113,20 @@ describe("/api/rpc", () => {
     expect(fetched).toEqual([]);
   });
 
-  it("answers 404 for every call while GO is empty", async () => {
-    openGo();
-    const response = await route.POST(
-      request({ "sec-fetch-site": "same-origin" }),
-      BANNER,
-    );
-    expect(response.status).toBe(404);
-    expect(fetched).toEqual([]);
-  });
-
-  it("answers 404 for a service whose pages are not on Connect, though GO lists it", async () => {
-    openLive();
-    const response = await route.POST(
-      request({ "sec-fetch-site": "same-origin" }),
-      BANNER,
-    );
-    expect(response.status).toBe(404);
-    expect(fetched).toEqual([]);
-  });
-
-  it("answers 404 for a method that is not in GO, or that BUZZ_FORCE_TS names", async () => {
-    const set = {
-      params: Promise.resolve({ path: ["buzz.v1.AnnouncementService", "Set"] }),
-    };
+  it("answers 404 for a method no browser may call, or one the service does not have", async () => {
     const same = { "sec-fetch-site": "same-origin" };
-    expect((await route.POST(request(same), set)).status).toBe(404);
-
-    stubEnv("BUZZ_FORCE_TS", "announcement.*");
-    expect((await route.POST(request(same), BANNER)).status).toBe(404);
+    for (const path of [
+      // Only the upload routes call these: they check the file first.
+      ["buzz.v1.ResumeService", "Upload"],
+      ["buzz.v1.HeadshotService", "ReserveUpload"],
+      ["buzz.v1.AnnouncementService", "Nope"],
+      ["buzz.v1.AuthService", "Whoami"],
+    ]) {
+      const response = await route.POST(request(same), {
+        params: Promise.resolve({ path }),
+      });
+      expect(response.status, path.join("/")).toBe(404);
+    }
     expect(fetched).toEqual([]);
   });
 

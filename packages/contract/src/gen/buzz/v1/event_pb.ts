@@ -2082,7 +2082,7 @@ export const EventService: GenService<{
   /**
    * ExportAttendance is every check-in of an event, at most 5000, for the CSV
    * the officer downloads. It takes one of the officer's 5 exports a minute and
-   * writes an export.attendance audit row, so it is never shadowed.
+   * writes an export.attendance audit row.
    *
    * @generated from rpc buzz.v1.EventService.ExportAttendance
    */
@@ -2148,9 +2148,8 @@ export const EventService: GenService<{
   /**
    * Peek is a look at the event a scanned code belongs to, so the confirm
    * screen can name it before anyone commits. It takes one of the caller's 10
-   * check-in tokens a minute, so it cannot be used to guess codes, and is never
-   * shadowed. An unknown, stale or malformed code is an unset event, not an
-   * error.
+   * check-in tokens a minute, so it cannot be used to guess codes. An unknown,
+   * stale or malformed code is an unset event, not an error.
    *
    * @generated from rpc buzz.v1.EventService.Peek
    */

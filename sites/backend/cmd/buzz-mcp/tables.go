@@ -2,14 +2,18 @@ package main
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/GT-SASE/buzz/sites/backend/db/migrations"
 )
 
 // The tables come from the baseline migrations, which are a pg_dump of what the
-// Drizzle migrations made, so nothing here boots a database. A later migration that
-// changes a table has to be read here too.
+// Drizzle migrations made, so nothing here boots a database. Of the buzz migrations
+// after the baseline only the DROP TABLE statements are read: a table one drops is not
+// listed. Anything else a later migration does to a table has to be read here too.
 const (
 	buzzSchemaFile = "sites/backend/db/migrations/buzz/00001_baseline.sql"
 	botSchemaFile  = "sites/backend/db/migrations/bot/00001_baseline.sql"
@@ -171,9 +175,8 @@ func (t *dbTable) keyColumns(kind string) [][]string {
 
 var reForeign = regexp.MustCompile(`^FOREIGN KEY \((.+?)\) REFERENCES (\S+?)\((.+?)\)(.*)$`)
 
-// buzzDetail is a table of the buzz database in the shape its Drizzle schema
-// was described in: the columns with `primary`, `notNull` and `default`, then
-// the keys and indexes by their columns.
+// buzzDetail is a table of the buzz database: the columns with `primary`,
+// `notNull` and `default`, then the keys and indexes by their columns.
 func (t *dbTable) buzzDetail(file string) string {
 	pk := map[string]bool{}
 	for _, cols := range t.keyColumns("PRIMARY KEY") {
@@ -288,6 +291,39 @@ func (t *dbTable) botDetail() string {
 	return strings.Join(lines, "\n")
 }
 
+// reDropTable is a DROP TABLE statement at the start of a line, up to its `;`.
+var reDropTable = regexp.MustCompile(`(?im)^[ 	]*DROP TABLE (?:IF EXISTS )?([^;]+);`)
+
+// droppedBuzzTables is the tables, as "schema.name", that the Up sections of the buzz
+// migrations after the baseline drop. A Down section and a commented line drop nothing.
+func (r repo) droppedBuzzTables() ([]string, error) {
+	dir := strings.Split(path.Dir(buzzSchemaFile), "/")
+	var dropped []string
+	for _, name := range r.list(dir...) {
+		if !strings.HasSuffix(name, ".sql") || name == path.Base(buzzSchemaFile) {
+			continue
+		}
+		text, err := r.read(append(slices.Clone(dir), name)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range reDropTable.FindAllStringSubmatch(migrations.Up(text), -1) {
+			list := strings.Fields(m[1])
+			if n := len(list); n > 0 && (strings.EqualFold(list[n-1], "CASCADE") || strings.EqualFold(list[n-1], "RESTRICT")) {
+				list = list[:n-1]
+			}
+			for table := range strings.SplitSeq(strings.Join(list, " "), ",") {
+				table = unquote(strings.TrimSpace(table))
+				if !strings.Contains(table, ".") {
+					table = "public." + table
+				}
+				dropped = append(dropped, table)
+			}
+		}
+	}
+	return dropped, nil
+}
+
 // tables is the buzz database's tables, then the bot's tables, enums and
 // domains, from the baseline migrations.
 func (r repo) tables() ([]entry, error) {
@@ -296,7 +332,14 @@ func (r repo) tables() ([]entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
+	dropped, err := r.droppedBuzzTables()
+	if err != nil {
+		return nil, fmt.Errorf("tables: %w", err)
+	}
 	for _, t := range parseDump(buzz).tables {
+		if slices.Contains(dropped, t.schema+"."+t.name) {
+			continue
+		}
 		out = append(out, entry{t.name, t.name, t.buzzDetail(buzzSchemaFile)})
 	}
 	slices.SortFunc(out, func(a, b entry) int { return strings.Compare(a.name, b.name) })

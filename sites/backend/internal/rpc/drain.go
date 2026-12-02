@@ -8,9 +8,9 @@ import (
 )
 
 // DrainHeader is set on a response, or in the metadata of an error, to the name
-// of what is owed ("election"), when a call left work for the facade to ask for
+// of what is owed ("election"), when a call left work for the web to ask for
 // after it has answered: today the sending of an election announcement. It names
-// no election and carries no count. The facade reads it from the response of a
+// no election and carries no count. The web reads it from the response of a
 // call that succeeded and from the headers of one that failed, so a refused vote
 // after a flip still asks for the drain.
 const DrainHeader = "x-buzz-drain"

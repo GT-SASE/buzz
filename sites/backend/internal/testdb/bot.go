@@ -19,7 +19,7 @@ import (
 )
 
 // The roles of a Neon project that holds the bot, by the names the bot's
-// migrations and docs/SETUP.md give them.
+// migrations and docs/discord-bot/SETUP.md give them.
 const (
 	// BotApp is the role the bot logs in as.
 	BotApp = "bot_app"
@@ -177,7 +177,7 @@ func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password stri
 }
 
 // buildBotTemplate makes the database name, owned by the migration owner, and runs the
-// bot's migrations in it as that owner, in a database it owns, which is as docs/SETUP.md
+// bot's migrations in it as that owner, in a database it owns, which is as docs/discord-bot/SETUP.md
 // has it run. The owner makes the schema first, because the migration ledger lives in it.
 // A template counts as built when it is marked IS_TEMPLATE, the last step, so a build
 // that died halfway is rebuilt.

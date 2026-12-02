@@ -103,7 +103,7 @@ func newServer(r repo, e env, version string) *mcp.Server {
 
 	s.AddTool(&mcp.Tool{
 		Name:        "buzz_check",
-		Description: "Run turbo checks. PASS, or the failing lines. test* tasks need a scratch TEST_DATABASE_URL.",
+		Description: "Run turbo checks. PASS, or the failing lines. test needs a scratch TEST_DATABASE_URL.",
 		InputSchema: checkSchema(),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var args struct {
@@ -135,9 +135,9 @@ func newServer(r repo, e env, version string) *mcp.Server {
 	return s
 }
 
-// recovering turns a panic in any handler into an error the agent reads, which is
-// what the TypeScript server's `guarded` did: one bad call must not end the
-// session, because the server runs for as long as the agent does.
+// recovering turns a panic in any handler into an error the agent reads: one bad
+// call must not end the session, because the server runs for as long as the agent
+// does.
 func recovering(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
 		defer func() {

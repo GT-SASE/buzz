@@ -14,64 +14,6 @@ import {
 } from "~/lib/seo";
 import { buildSitemap } from "~/lib/sitemap";
 import { cn } from "~/lib/utils";
-import { asDate, asInt } from "../../packages/api/src/aggregates";
-import {
-  isUniqueViolation,
-  isUndefinedTable,
-} from "../../packages/api/src/pg-errors";
-
-describe("asInt", () => {
-  it("reads numeric strings the driver returns", () => {
-    expect(asInt("30")).toBe(30);
-    expect(asInt("-5")).toBe(-5);
-    expect(asInt("3.14")).toBe(3.14);
-  });
-
-  it("reads null, undefined and blank as zero", () => {
-    expect(asInt(null)).toBe(0);
-    expect(asInt(undefined)).toBe(0);
-    expect(asInt("  ")).toBe(0);
-  });
-
-  it("does not hide text that is not a number", () => {
-    expect(Number.isNaN(asInt("nope"))).toBe(true);
-  });
-});
-
-describe("asDate", () => {
-  it("passes a Date and an ISO string through", () => {
-    const iso = "2026-08-28T22:00:00.000Z";
-    expect(asDate(new Date(iso))?.toISOString()).toBe(iso);
-    expect(asDate(iso)?.toISOString()).toBe(iso);
-  });
-
-  it("returns null for missing or unparseable values", () => {
-    expect(asDate(null)).toBeNull();
-    expect(asDate("")).toBeNull();
-    expect(asDate("not a date")).toBeNull();
-    expect(asDate(new Date("nope"))).toBeNull();
-  });
-});
-
-describe("pg errors", () => {
-  it("stops looking past four levels of cause", () => {
-    expect(
-      isUniqueViolation({
-        cause: { cause: { cause: { cause: { code: "23505" } } } },
-      }),
-    ).toBe(true);
-    expect(
-      isUniqueViolation({
-        cause: { cause: { cause: { cause: { cause: { code: "23505" } } } } },
-      }),
-    ).toBe(false);
-  });
-
-  it("recognises an undefined table and nothing else", () => {
-    expect(isUndefinedTable({ code: "42P01" })).toBe(true);
-    expect(isUndefinedTable({ code: "23505" })).toBe(false);
-  });
-});
 
 describe("seo", () => {
   it("escapes markup inside JSON-LD", () => {

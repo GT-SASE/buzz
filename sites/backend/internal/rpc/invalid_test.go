@@ -15,7 +15,7 @@ import (
 )
 
 // An error made by Invalid is what the failures interceptor lets through to the
-// client, with the detail the facade reads: each violation's field path and
+// client, with the detail the web reads: each violation's field path and
 // message, and no field for one about the request as a whole.
 func TestInvalidReachesTheClientAsViolations(t *testing.T) {
 	h := connect.NewUnaryHandler("/test.v1.Invalid/Check",

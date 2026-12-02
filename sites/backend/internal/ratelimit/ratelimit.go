@@ -1,8 +1,6 @@
 // Package ratelimit is the fixed-window counter in buzz_rate_limit. It ports
-// packages/api/src/rate-limit.ts and shares its rows: the key, the window
-// start and the count mean the same here as there, so the TypeScript and Go
-// backends, and every instance of each, count into one limit while a router
-// moves from one to the other.
+// packages/api/src/rate-limit.ts, whose rows it kept: a row is a key, a window
+// start and a count, and every instance of the service counts into one limit.
 package ratelimit
 
 import (
@@ -82,8 +80,8 @@ func (l *Limiter) prune(ctx context.Context, now time.Time) error {
 	return l.q.PruneRateLimits(ctx, now.Add(-pruneAfter))
 }
 
-// The limits of packages/api/src/rate-limit.ts, which the keys below them
-// share with it. Each is per member and per minute.
+// The limits, each per member and per minute. TestLimitsArePerMinute pins every
+// number.
 var (
 	MentorshipEnroll  = Options{Limit: 10, Interval: time.Minute}
 	MentorshipAward   = Options{Limit: 30, Interval: time.Minute}
@@ -103,7 +101,7 @@ var (
 )
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the
-// message of assertRateLimit in the TypeScript.
+// message the TypeScript limiter gave.
 func (l *Limiter) Assert(ctx context.Context, key string, o Options) error {
 	ok, err := l.Take(ctx, key, o)
 	if err != nil {

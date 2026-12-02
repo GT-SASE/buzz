@@ -218,8 +218,8 @@ func TestRsvpStillSavesTheSeatWhenNoMailAccountIsSet(t *testing.T) {
 	}
 }
 
-// The shadow stack's service is given no notifier: it holds the zero one, which
-// counts every email as not sent and never panics.
+// A service with no notifier holds the zero one, which counts every email as not
+// sent and never panics.
 func TestRsvpAndCancelOnAServiceWithNoNotifierSendNothing(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "future", startsAt: clock.Add(48 * hour), seats: 1})

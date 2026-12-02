@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { signInPath } from "~/app/portal/_lib/paths";
 import { auth } from "@buzz/auth";
-import { isOfficerRole } from "@buzz/db";
+import { isOfficerRole } from "@buzz/auth/roles";
 
 export const dynamic = "force-dynamic";
 

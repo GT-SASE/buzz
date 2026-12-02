@@ -111,7 +111,7 @@ type CommitteeCyclesInPlayParams struct {
 // Committee recruiting: packages/api/src/routers/committee.ts. Every UPDATE
 // sets "updatedAt" itself, because Drizzle's $onUpdate has no SQL form, and so
 // does every INSERT: a column with $onUpdate and no default is filled on insert
-// too, which the parity harness showed.
+// too.
 //
 // The application queries return whole rows, officerNotes included. The
 // member-facing handlers convert them without it (convert.go), so a column is

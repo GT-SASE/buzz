@@ -287,7 +287,7 @@ func TestMemberList(t *testing.T) {
 		}
 	})
 
-	// Connect's JSON drops an enum name it does not know, and the facade refuses
+	// Connect's JSON drops an enum name it does not know, and the web refuses
 	// one before it gets here, so the number is what protovalidate can refuse.
 	t.Run("refuses a sort outside the three it knows", func(t *testing.T) {
 		r := newRig(t)

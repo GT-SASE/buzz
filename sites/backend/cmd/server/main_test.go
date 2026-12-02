@@ -181,7 +181,7 @@ func rpcServer(t *testing.T, secret string) http.Handler {
 	t.Helper()
 	mux := newMux(build{}, nil)
 	s := stack{cfg: rpc.Config{Internal: auth.Internal(secret)}}
-	if err := mountRPC(mux, s, &s); err != nil {
+	if err := mountRPC(mux, s); err != nil {
 		t.Fatal(err)
 	}
 	return mux
@@ -234,59 +234,20 @@ func TestRPCRefusesAnonymousCallers(t *testing.T) {
 	})
 }
 
-// A call that carries rpc.ShadowHeader is answered by the shadow stack, every
-// other by the live one, and the shadow stack is as guarded as the live one.
-func TestShadowCallsGoToTheShadowStack(t *testing.T) {
-	signedInAs := func(id string) rpc.Authenticate {
-		return func(context.Context, http.Header) (*rpc.Caller, error) {
-			return &rpc.Caller{ID: id, Email: id + "@example.com", Role: "MEMBER"}, nil
-		}
-	}
-	live := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret), Authenticate: signedInAs("live")}}
-	shadow := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret), Authenticate: signedInAs("shadow")}}
-	whoami := func(h http.Handler, shadowHeader, secret string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/rpc/buzz.v1.AuthService/Whoami", strings.NewReader("{}"))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set(auth.InternalHeader, secret)
-		if shadowHeader != "" {
-			req.Header.Set(rpc.ShadowHeader, shadowHeader)
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec
-	}
-	idOf := func(rec *httptest.ResponseRecorder) string {
-		var body struct{ ID string }
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("%d %s: %v", rec.Code, rec.Body.String(), err)
-		}
-		return body.ID
-	}
-
+// A signed-in call under /rpc is answered as the caller its stack's Authenticate
+// names.
+func TestRPCAnswersAsTheAuthenticatedCaller(t *testing.T) {
+	live := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret), Authenticate: func(context.Context, http.Header) (*rpc.Caller, error) {
+		return &rpc.Caller{ID: "live", Email: "live@example.com", Role: "MEMBER"}, nil
+	}}}
 	mux := newMux(build{}, nil)
-	if err := mountRPC(mux, live, &shadow); err != nil {
+	if err := mountRPC(mux, live); err != nil {
 		t.Fatal(err)
 	}
-	for header, want := range map[string]string{"": "live", "1": "shadow", "0": "live", "true": "live"} {
-		if got := idOf(whoami(mux, header, testSecret)); got != want {
-			t.Errorf("%s %q: answered by %q, want %q", rpc.ShadowHeader, header, got, want)
-		}
-	}
-	// The header opens nothing: the secret is checked on the shadow stack too.
-	if rec := whoami(mux, "1", "wrong"); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "Internal secret required.") {
-		t.Errorf("shadow call with a wrong secret: %d %s, want 401 Internal secret required.", rec.Code, rec.Body.String())
-	}
-
-	// With no read-only pool, shadow calls get 503 and live calls are unaffected.
-	mux = newMux(build{}, nil)
-	if err := mountRPC(mux, live, nil); err != nil {
-		t.Fatal(err)
-	}
-	if rec := whoami(mux, "1", testSecret); rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("shadow call with no shadow stack: %d, want 503", rec.Code)
-	}
-	if got := idOf(whoami(mux, "", testSecret)); got != "live" {
-		t.Errorf("live call with no shadow stack: answered by %q", got)
+	rec := post(t, mux, "/rpc/buzz.v1.AuthService/Whoami", testSecret)
+	var body struct{ ID string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.ID != "live" {
+		t.Errorf("Whoami answered %d %s (%v), want the caller live", rec.Code, rec.Body.String(), err)
 	}
 }
 

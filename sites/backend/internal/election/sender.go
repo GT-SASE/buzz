@@ -16,8 +16,7 @@ type notifier struct {
 
 // NewSender is notifyElectionPhase for the flow: the email and the channel post of
 // n, with the election opt-outs read through db. A nil n is a nil Sender, which
-// tells nobody and queues nothing: the shadow stack is given none, because its pool
-// is read only and nothing it does is a reason to tell anyone.
+// tells nobody and queues nothing.
 func NewSender(n *notify.Notifier, db buzz.DBTX) Sender {
 	if n == nil {
 		return nil

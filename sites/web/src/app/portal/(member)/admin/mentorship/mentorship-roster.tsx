@@ -24,7 +24,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { semesterLabel } from "@buzz/api/terms";
+import { semesterLabel } from "~/lib/terms";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import {

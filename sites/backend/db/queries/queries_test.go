@@ -21,42 +21,39 @@ var (
 	// INSERT INTO <table> (<columns>).
 	insert = regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+(\w+)\s*\((.*?)\)\s*(?:VALUES|SELECT)\b`)
 
-	// createTable("page_version", ...) in packages/db/src/schema.ts, and where a
-	// column of it ends: at the next column, or at the end of the table.
-	tableDef   = regexp.MustCompile(`createTable\(\s*"(\w+)"`)
-	nextColumn = regexp.MustCompile(`\n {2,4}(?:\w+:|\}\))`)
+	// CREATE TABLE public.<table> (, in the buzz migrations.
+	createTable = regexp.MustCompile(`CREATE TABLE public\.(\w+) \(`)
 )
 
-// onUpdateTables are the tables whose Drizzle "updatedAt" has $onUpdate. Not
-// every updatedAt does (buzz_page_version's is set by hand), and the migrations, which
-// says nothing of it, cannot tell them apart.
+// handStamped are the tables with an "updatedAt" column that the writes do not
+// keep on every UPDATE: buzz_page_version's is set by hand, and the others only
+// have the default of the column. Every other table with the column is stamped
+// by each UPDATE, as the TypeScript ORM stamped it (Drizzle's $onUpdate).
+var handStamped = map[string]bool{
+	"buzz_board_photo":             true,
+	"buzz_leaderboard_preference":  true,
+	"buzz_member_profile":          true,
+	"buzz_notification_preference": true,
+	"buzz_page_version":            true,
+}
+
+// onUpdateTables are the tables whose "updatedAt" every write keeps: each buzz
+// table of the migrations that has the column, except handStamped.
 func onUpdateTables(t *testing.T) map[string]bool {
 	t.Helper()
-	b, err := os.ReadFile("../../../../packages/db/src/schema.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
-	defs := tableDef.FindAllStringSubmatchIndex(src, -1)
 	tables := map[string]bool{}
-	for i, d := range defs {
-		end := len(src)
-		if i+1 < len(defs) {
-			end = defs[i+1][0]
+	for _, m := range createTable.FindAllStringSubmatch(migrations.BuzzSQL, -1) {
+		if updatedAtOf(m[1]) != "" && !handStamped[m[1]] {
+			tables[m[1]] = true
 		}
-		_, col, ok := strings.Cut(src[d[1]:end], "updatedAt:")
-		if !ok {
-			continue
-		}
-		if loc := nextColumn.FindStringIndex(col); loc != nil {
-			col = col[:loc[0]]
-		}
-		if strings.Contains(col, "$onUpdate") {
-			tables["buzz_"+src[d[2]:d[3]]] = true
+	}
+	for table := range handStamped {
+		if updatedAtOf(table) == "" {
+			t.Errorf("%s is exempt from the \"updatedAt\" check but has no such column: drop it from handStamped", table)
 		}
 	}
 	if len(tables) < 5 {
-		t.Fatalf("found $onUpdate on %d tables of schema.ts: the check reads nothing", len(tables))
+		t.Fatalf("found \"updatedAt\" kept on %d tables of the buzz migrations: the check reads nothing", len(tables))
 	}
 	return tables
 }
@@ -77,8 +74,8 @@ func updatedAtOf(table string) string {
 	return ""
 }
 
-// Drizzle's $onUpdate puts the time in "updatedAt" on every UPDATE, and on an
-// INSERT too when the column has no default of its own. It has no SQL form
+// The TypeScript ORM's $onUpdate put the time in "updatedAt" on every UPDATE, and
+// on an INSERT too when the column has no default of its own. It has no SQL form
 // without a trigger, which the house rules forbid. A writer in Go would leave
 // the column stale or empty, so every UPDATE of a table whose column has it
 // sets the column, and so does every INSERT where the column can be NULL.
@@ -115,7 +112,7 @@ func TestEveryUpdateSetsUpdatedAt(t *testing.T) {
 				if line := updatedAtOf(m[1]); line != "" && !strings.Contains(line, "NOT NULL") {
 					inserts++
 					if !strings.Contains(m[2], `"updatedAt"`) {
-						t.Errorf("%s: %s inserts into %s without \"updatedAt\", which Drizzle fills", f, name, m[1])
+						t.Errorf("%s: %s inserts into %s without \"updatedAt\", which the TypeScript ORM filled", f, name, m[1])
 					}
 				}
 			}

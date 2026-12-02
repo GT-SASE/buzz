@@ -68,16 +68,11 @@ func TestConnectSettings(t *testing.T) {
 func TestConnectStatementTimeout(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ url, want string }{
-		"local":                 {"postgres://u:p@localhost:1/buzz", "10s"},
-		"a Neon direct host":    {"postgres://u:p@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb?sslmode=require", ""}, // Connect pools it
-		"a Neon pooled host":    {"postgres://u:p@ep-cool-rain-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require", ""},
-		"the read-only, direct": {"postgres://u:p@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb?sslmode=require", "10s"},
+		"local":              {"postgres://u:p@localhost:1/buzz", "10s"},
+		"a Neon direct host": {"postgres://u:p@ep-cool-rain-123456.us-east-2.aws.neon.tech/neondb?sslmode=require", ""}, // Connect pools it
+		"a Neon pooled host": {"postgres://u:p@ep-cool-rain-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require", ""},
 	} {
-		connect := Connect
-		if name == "the read-only, direct" {
-			connect = ConnectReadOnly
-		}
-		pool, err := connect(t.Context(), tc.url)
+		pool, err := Connect(t.Context(), tc.url)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

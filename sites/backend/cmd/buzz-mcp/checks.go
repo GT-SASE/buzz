@@ -28,32 +28,24 @@ var checkTasks = []string{
 	"format",
 	"test",
 	"typecheck:tsc",
-	"bot:test",
-	"bot:test:db",
-	"bot:test:db:concurrency",
 }
 
 // turboTasks are the turbo task ids per check; see `check` in package.json and
-// turbo.json. The bot's concurrency suite has no turbo task.
+// turbo.json.
 var turboTasks = map[string][]string{
-	"lint":                    {"//#lint"},
-	"typecheck":               {"typecheck", "//#typecheck:self"},
-	"format":                  {"//#format:check"},
-	"test":                    {"//#test"},
-	"typecheck:tsc":           {"typecheck:tsc", "//#typecheck:tsc:self"},
-	"bot:test":                {"test"},
-	"bot:test:db":             {"test:db"},
-	"bot:test:db:concurrency": {},
+	"lint":          {"//#lint"},
+	"typecheck":     {"typecheck", "//#typecheck:self"},
+	"format":        {"//#format:check"},
+	"test":          {"//#test"},
+	"typecheck:tsc": {"typecheck:tsc", "//#typecheck:tsc:self"},
 }
 
 // needsTestDatabase are the tasks that run test code, so they need a guarded
 // scratch database.
-var needsTestDatabase = []string{"test", "bot:test", "bot:test:db", "bot:test:db:concurrency"}
-
-const botDir = "sites/discord-bot"
+var needsTestDatabase = []string{"test"}
 
 // planChecks is the bun commands a task list expands to, without running
-// anything. The bot's concurrency suite is its own `bun run` command.
+// anything.
 func planChecks(tasks []string, force bool) [][]string {
 	var turbo []string
 	for _, t := range tasks {
@@ -70,9 +62,6 @@ func planChecks(tasks []string, force bool) [][]string {
 			args = append(args, "--force")
 		}
 		plan = append(plan, args)
-	}
-	if slices.Contains(tasks, "bot:test:db:concurrency") {
-		plan = append(plan, []string{"run", "--cwd", botDir, "test:db:concurrency"})
 	}
 	return plan
 }
@@ -320,7 +309,7 @@ const (
 )
 
 // secretKeep are the variables a test needs whatever their names look like.
-var secretKeep = []string{"TEST_DATABASE_URL", "CONCURRENCY_DATABASE_URL", "BOT_APP_PASSWORD"}
+var secretKeep = []string{"TEST_DATABASE_URL", "BOT_APP_PASSWORD"}
 
 // scrubSecrets removes from env what a test run must not inherit: every
 // database URL of the host (DATABASE_URL and its variants, the bot's, Vercel's
@@ -345,9 +334,8 @@ func scrubSecrets(env map[string]string) {
 	}
 }
 
-// runChecks runs the tasks through turbo. The bot's database tasks, and test,
-// are refused unless TEST_DATABASE_URL (and CONCURRENCY_DATABASE_URL for the
-// concurrency suite) pass guardTestDatabase. The child never gets the
+// runChecks runs the tasks through turbo. Test is refused unless
+// TEST_DATABASE_URL passes guardTestDatabase. The child never gets the
 // production DATABASE_URL or the bot's, or a credential (scrubSecrets): a test
 // reads its database from TEST_DATABASE_URL, which tests/setup/env.ts copies over.
 func (r repo) runChecks(ctx context.Context, tasks []string, force bool, run runner) checkResult {
@@ -362,15 +350,8 @@ func (r repo) runChecks(ctx context.Context, tasks []string, force bool, run run
 		if err != nil {
 			return checkResult{false, "Refused: the repo .env cannot be read, so it cannot be compared with TEST_DATABASE_URL: " + clean(err.Error(), maxLineRunes)}
 		}
-		keys := []string{"TEST_DATABASE_URL"}
-		if slices.Contains(tasks, "bot:test:db:concurrency") {
-			// The concurrency suite connects through its own URL, so that one is checked too.
-			keys = append(keys, "CONCURRENCY_DATABASE_URL")
-		}
-		for _, key := range keys {
-			if why := guardTestDatabase(env, prod, key); why != "" {
-				return checkResult{false, "Refused: " + why}
-			}
+		if why := guardTestDatabase(env, prod, "TEST_DATABASE_URL"); why != "" {
+			return checkResult{false, "Refused: " + why}
 		}
 	}
 	scrubSecrets(env)

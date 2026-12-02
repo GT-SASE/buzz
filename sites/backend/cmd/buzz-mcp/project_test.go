@@ -135,7 +135,7 @@ func fakeRepo(t *testing.T, versions map[string]string) repo {
 		}
 	}
 	write("", "buzz", versions["root"], `,"workspaces":["packages/*","sites/*"]`)
-	write("packages/api", "@buzz/api", versions["api"], "")
+	write("packages/auth", "@buzz/auth", versions["auth"], "")
 	write("sites/web", "@buzz/web", versions["web"], "")
 	// A directory with no package.json is not a workspace.
 	if err := os.MkdirAll(filepath.Join(root, "sites", "scratch"), 0o750); err != nil {
@@ -146,12 +146,12 @@ func fakeRepo(t *testing.T, versions map[string]string) repo {
 
 func TestVersionMismatches(t *testing.T) {
 	t.Parallel()
-	r := fakeRepo(t, map[string]string{"root": "4.2.7", "api": "4.2.0", "web": "4.2.7"})
+	r := fakeRepo(t, map[string]string{"root": "4.2.7", "auth": "4.2.0", "web": "4.2.7"})
 	got, err := r.versionMismatches()
-	if err != nil || len(got) != 1 || got[0] != "@buzz/api 4.2.0" {
+	if err != nil || len(got) != 1 || got[0] != "@buzz/auth 4.2.0" {
 		t.Errorf("got %v, %v", got, err)
 	}
-	same := fakeRepo(t, map[string]string{"root": "4.2.7", "api": "4.2.7", "web": "4.2.7"})
+	same := fakeRepo(t, map[string]string{"root": "4.2.7", "auth": "4.2.7", "web": "4.2.7"})
 	if got, err := same.versionMismatches(); err != nil || len(got) != 0 {
 		t.Errorf("got %v, %v", got, err)
 	}
@@ -172,7 +172,7 @@ func TestThisCheckoutHasNoVersionMismatch(t *testing.T) {
 
 func TestSiteVersion(t *testing.T) {
 	t.Parallel()
-	r := fakeRepo(t, map[string]string{"root": "4.2.0", "api": "4.2.0", "web": "4.2.0"})
+	r := fakeRepo(t, map[string]string{"root": "4.2.0", "auth": "4.2.0", "web": "4.2.0"})
 	gitWith := func(shallow string, merges string, fail string) git {
 		return func(_ string, args ...string) (string, error) {
 			if fail != "" && args[0] == fail {
@@ -213,12 +213,12 @@ func TestSiteVersion(t *testing.T) {
 
 func TestStatusSaysWhichPartIsUnavailable(t *testing.T) {
 	t.Parallel()
-	r := fakeRepo(t, map[string]string{"root": "4.2.0", "api": "4.1.0", "web": "4.2.0"})
+	r := fakeRepo(t, map[string]string{"root": "4.2.0", "auth": "4.1.0", "web": "4.2.0"})
 	noGit := func(string, ...string) (string, error) { return "", errors.New("no git") }
 	noGh := func(...string) (string, error) { return "", errors.New("gh: not logged in\nrun gh auth login") }
 	out := r.status(context.Background(), noGit, noGh, "http://127.0.0.1:1/")
 	lines := strings.Split(out, "\n")
-	if len(lines) != 4 || lines[0] != "version 4.2.0" || lines[1] != "MISMATCH @buzz/api 4.1.0" ||
+	if len(lines) != 4 || lines[0] != "version 4.2.0" || lines[1] != "MISMATCH @buzz/auth 4.1.0" ||
 		lines[2] != "github unavailable (gh: not logged in)" || !strings.HasPrefix(lines[3], "live unreachable: ") {
 		t.Errorf("status = %q", out)
 	}

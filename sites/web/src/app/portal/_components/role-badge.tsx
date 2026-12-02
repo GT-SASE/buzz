@@ -1,4 +1,4 @@
-import type { UserRole } from "@buzz/db";
+import type { UserRole } from "@buzz/auth/roles";
 
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { Badge } from "~/components/ui/badge";

@@ -1,0 +1,19 @@
+# Byte budgets for the MCP server, one `item bytes` per line.
+# TestBudget in sites/backend/cmd/buzz-mcp fails when an item measures over its line, or a line names no item.
+# tools/list and resources/list are the JSON sent; every other item is the text of the response.
+# A line sits just above the measured size. Raising one is a deliberate edit: say why in the PR.
+tools/list 1250
+resources/list 100
+find 60
+find in=rpc 1850
+find in=route 1650
+find in=table 1700
+find in=cmd 400
+find in=migration 1800
+find q=page.create in=rpc 100
+find q=buzz_page in=table 600
+find q=discord_bot.events in=table 2250
+find q=/event in=cmd 2400
+check PASS 120
+check FAIL 2550
+status main line 350

@@ -131,8 +131,15 @@ describe("vercel deploy", () => {
         existsSync(`sites/backend/db/migrations/${set}/00001_baseline.sql`),
       ).toBe(true);
     }
-    expect(existsSync("packages/db/drizzle")).toBe(false);
-    expect(existsSync("sites/discord-bot/db/drizzle")).toBe(false);
+    // The TypeScript backend is gone (P34); the migrations are goose's alone.
+    for (const dir of [
+      "packages/api",
+      "packages/db",
+      "packages/mcp",
+      "sites/discord-bot",
+    ]) {
+      expect(existsSync(dir), dir).toBe(false);
+    }
   });
 
   it("builds the web app and the Go backend as two services in cle1", () => {
@@ -246,7 +253,6 @@ describe("vercel deploy", () => {
     for (const file of [
       "sites/web/src/app/api/rpc/[...path]/route.ts",
       "sites/web/src/app/api/discord/interactions/route.ts",
-      "sites/web/src/app/api/cron/discord-reminders/route.ts",
       "sites/web/src/app/portal/(member)/elections/page.tsx",
       "sites/web/src/app/portal/(member)/admin/elections/page.tsx",
     ]) {
@@ -287,22 +293,14 @@ describe("vercel deploy", () => {
       { path: "/api/cron/discord-reminders", schedule: "0 17 * * *" },
     ]);
     for (const { path } of vercel.crons) {
-      // Both are Go's routes.
+      // Both are Go's routes, with no Next route left behind to answer if the
+      // rewrite goes.
       expect(serviceFor(path)).toBe("backend");
-      if (path === "/api/cron/elections") {
-        expect(
-          readFileSync("sites/backend/cmd/server/cron.go", "utf8"),
-        ).toContain(`"${path}"`);
-        // No Next route left behind to answer if the rewrite goes.
-        expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(false);
-      } else {
-        expect(path).toBe("/api/cron/discord-reminders");
-        expect(
-          readFileSync("sites/backend/cmd/server/botcron.go", "utf8"),
-        ).toContain(`"${path}"`);
-        // The Next route stays in the tree: removing the rewrite is the rollback.
-        expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(true);
-      }
+      const handler = path === "/api/cron/elections" ? "cron.go" : "botcron.go";
+      expect(
+        readFileSync(`sites/backend/cmd/server/${handler}`, "utf8"),
+      ).toContain(`"${path}"`);
+      expect(existsSync(`sites/web/src/app${path}/route.ts`)).toBe(false);
     }
   });
 });

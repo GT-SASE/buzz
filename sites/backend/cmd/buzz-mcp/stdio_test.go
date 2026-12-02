@@ -95,7 +95,7 @@ func TestServerOverStdio(t *testing.T) {
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
 		switch key {
-		case "DATABASE_URL", "TEST_DATABASE_URL", "CONCURRENCY_DATABASE_URL", "DISCORD_BOT_DATABASE_URL":
+		case "DATABASE_URL", "TEST_DATABASE_URL", "DISCORD_BOT_DATABASE_URL":
 		default:
 			cmd.Env = append(cmd.Env, kv)
 		}
@@ -124,7 +124,7 @@ func TestServerOverStdio(t *testing.T) {
 	if err != nil || !strings.Contains(guide.Contents[0].Text, "## MCP server") {
 		t.Errorf("guide = %+v, %v", guide, err)
 	}
-	out, isErr := call(t, cs, "buzz_check", map[string]any{"tasks": []string{"bot:test:db:concurrency"}})
+	out, isErr := call(t, cs, "buzz_check", map[string]any{"tasks": []string{"test"}})
 	if !isErr || !strings.HasPrefix(out, "Refused: TEST_DATABASE_URL is not set") {
 		t.Errorf("check = %q, error %v", out, isErr)
 	}

@@ -284,8 +284,8 @@ func TestBotCronGivesAFixedFiveHundredAndNoDetailWhenTheDatabaseFails(t *testing
 	}
 }
 
-func TestTheBotCronRouteIsOnTheLiveMuxAndNotUnderRPC(t *testing.T) {
-	// The RPC mux, and with it the shadow stack that is served from it, has no cron.
+func TestTheBotCronRouteIsNotUnderRPC(t *testing.T) {
+	// The RPC mux has no cron.
 	if rec := callBot(rpcServer(t, testSecret), http.MethodGet, remindersPath, bearer(botSecret)); rec.Code != http.StatusNotFound {
 		t.Errorf("the RPC mux answered %d, want 404", rec.Code)
 	}
@@ -353,9 +353,9 @@ func (h *removeForumOnLookup) RoundTrip(r *http.Request) (*http.Response, error)
 func TestBotCronDeploymentSettings(t *testing.T) {
 	const recoveryHour = reminders.SlotStartHourUTC + 2
 	// The repo's vercel.toml lists each cron as a `[[crons]]` table with a path and a
-	// schedule, as the TypeScript test reads it (Bun.TOML.parse). The module has no
-	// TOML parser, and the file's one shape is read here exactly: a cron written any
-	// other way is not found, and the test fails for want of its schedule.
+	// schedule. The module has no TOML parser, and the file's one shape is read here
+	// exactly: a cron written any other way is not found, and the test fails for want
+	// of its schedule.
 	raw, err := os.ReadFile("../../../../vercel.toml")
 	if err != nil {
 		t.Fatal(err)
@@ -391,20 +391,19 @@ func TestBotCronDeploymentSettings(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the web routes at the time limit the code is built for", func(t *testing.T) {
-		for _, route := range []string{"../../../web/src/app/api/cron/discord-reminders/route.ts", "../../../web/src/app/api/discord/interactions/route.ts"} {
-			text, err := os.ReadFile(route) //nolint:gosec // G304: a fixed path of this repository.
-			if err != nil {
-				t.Fatal(err)
-			}
-			match := regexp.MustCompile(`export const maxDuration = (\d+);`).FindSubmatch(text)
-			seconds := 0
-			if match != nil {
-				seconds, _ = strconv.Atoi(string(match[1]))
-			}
-			if match == nil || time.Duration(seconds)*time.Second != reminders.FunctionMax {
-				t.Errorf("%s has maxDuration %q, want %v", route, match, reminders.FunctionMax)
-			}
+	t.Run("keeps the interactions route at the time limit the code is built for", func(t *testing.T) {
+		const route = "../../../web/src/app/api/discord/interactions/route.ts"
+		text, err := os.ReadFile(route) //nolint:gosec // G304: a fixed path of this repository.
+		if err != nil {
+			t.Fatal(err)
+		}
+		match := regexp.MustCompile(`export const maxDuration = (\d+);`).FindSubmatch(text)
+		seconds := 0
+		if match != nil {
+			seconds, _ = strconv.Atoi(string(match[1]))
+		}
+		if match == nil || time.Duration(seconds)*time.Second != reminders.FunctionMax {
+			t.Errorf("%s has maxDuration %q, want %v", route, match, reminders.FunctionMax)
 		}
 	})
 

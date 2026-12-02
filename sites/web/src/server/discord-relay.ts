@@ -1,0 +1,300 @@
+import "server-only";
+
+import { createPublicKey, verify } from "node:crypto";
+
+import { after } from "next/server";
+
+import { backendTarget, type Target } from "~/rpc/backend";
+
+/**
+ * Discord's interactions endpoint, as far as the web app goes: it checks what is
+ * cheap and must answer Discord itself (the signature, the size, a ping), then
+ * hands the request to the Go service over the private binding and returns what
+ * Go says. Every command, button, select and modal is Go's: it checks the
+ * signature again over the same bytes, with the application, the allowed servers
+ * and the five minute skew, so nothing here decides who may do what.
+ *
+ * Do not log the body, the signature, Go's answer or the sealed text: the body
+ * and the token inside it let their holder reply as the bot. Only fixed words,
+ * a status code and an error's name are written.
+ */
+
+const INTERACTIONS_PATH = "/internal/discord/interactions";
+const DEFERRED_PATH = "/internal/discord/deferred";
+
+const MAX_BODY_BYTES = 64 * 1024;
+// Discord drops an interaction that is not answered in 3 seconds. Go's own read
+// before the acknowledgement stops at 2.2, so this leaves time for the fixed reply.
+const REPLY_TIMEOUT_MS = 2_500;
+// Go stops its deferred work at 55 seconds, inside the function's limit of 60.
+const DEFERRED_TIMEOUT_MS = 58_000;
+const MAX_TIMESTAMP_SKEW_MS = 5 * 60 * 1000;
+
+// Either case decodes to the same bytes, so one signature has more than one
+// accepted spelling. Never use the signature string as a dedupe key.
+const SIGNATURE_HEX = /^[0-9a-f]{128}$/i;
+const UNIX_SECONDS = /^\d{1,12}$/;
+const PUBLIC_KEY_HEX = /^[0-9a-f]{64}$/i;
+// DER header for an Ed25519 SubjectPublicKeyInfo (RFC 8410). Discord publishes
+// only the raw 32-byte key, and Node needs this wrapper to load it.
+const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+
+// What a member reads when Go cannot answer: private, and nothing changed. The
+// same words and flags (suppress embeds, ephemeral) as Go's own fixed reply.
+const TRY_AGAIN = {
+  type: 4,
+  data: {
+    content:
+      "Something went wrong. Nothing else was changed. Please try again in a moment.",
+    allowed_mentions: { parse: [], users: [] },
+    flags: 68,
+  },
+};
+
+const PONG = { type: 1 };
+
+const json = (body: object) =>
+  new Response(JSON.stringify(body), {
+    headers: { "content-type": "application/json" },
+  });
+
+/**
+ * Whether a reply could post where others can see, judged by what will be sent
+ * and nothing Go says about it: a pong, an acknowledgement that changes nothing,
+ * autocomplete results, a modal, or a message only the caller sees.
+ */
+export function isDirectPayload(payload: unknown): boolean {
+  if (typeof payload !== "object" || payload === null) return false;
+  const { type, data } = payload as { type?: unknown; data?: unknown };
+  if (type === 1 || type === 6 || type === 8 || type === 9) return true;
+  const flags = (data as { flags?: unknown } | null | undefined)?.flags;
+  return (
+    (type === 4 || type === 5) &&
+    typeof flags === "number" &&
+    (flags & 64) !== 0
+  );
+}
+
+type GoAnswer = { reply: object; deferred?: string };
+
+function isAnswer(value: unknown): value is GoAnswer {
+  if (typeof value !== "object" || value === null) return false;
+  const { reply, deferred } = value as { reply?: unknown; deferred?: unknown };
+  return (
+    typeof reply === "object" &&
+    reply !== null &&
+    // Go's own check says the same, so this only matters if Go is wrong.
+    isDirectPayload(reply) &&
+    (deferred === undefined ||
+      (typeof deferred === "string" && deferred !== ""))
+  );
+}
+
+function failure(what: string, error: unknown) {
+  console.error(
+    `${what} failed: ${error instanceof Error ? error.name : "unknown error"}`,
+  );
+}
+
+/** The body, or undefined once it passes `limit`. Nothing trusts the declared length. */
+async function readBodyWithin(request: Request, limit: number) {
+  const declared = request.headers.get("content-length");
+  if (
+    declared !== null &&
+    !(/^\d{1,15}$/.test(declared) && Number(declared) <= limit)
+  ) {
+    return undefined;
+  }
+  if (request.body === null) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for await (const chunk of request.body as ReadableStream<Uint8Array>) {
+    length += chunk.byteLength;
+    if (length > limit) return undefined;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Whether Discord signed these exact bytes, and not long ago. */
+function isSigned(
+  body: Uint8Array,
+  signature: string,
+  timestamp: string,
+  publicKeyHex: string,
+  nowMs: number,
+) {
+  const publicKey = createPublicKey({
+    key: Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(publicKeyHex, "hex")]),
+    format: "der",
+    type: "spki",
+  });
+  const valid = verify(
+    null,
+    Buffer.concat([Buffer.from(timestamp, "utf8"), body]),
+    publicKey,
+    Buffer.from(signature, "hex"),
+  );
+  // Only meaningful once the signature has passed: the signature is what makes
+  // the timestamp trustworthy.
+  return (
+    valid && Math.abs(nowMs - Number(timestamp) * 1000) <= MAX_TIMESTAMP_SKEW_MS
+  );
+}
+
+/**
+ * What Go answers, or no answer when it cannot be reached, is not configured,
+ * answers anything but a 200 with the expected shape, or takes longer than
+ * Discord allows. `status` is Go's, for the one refusal that is passed on (403).
+ * The caller then answers with the fixed "try again" reply: nothing has run by
+ * then that a retry would repeat, because Go claims an interaction only in its
+ * deferred work.
+ */
+async function askGo(
+  target: Target,
+  request: { body: Uint8Array; signature: string; timestamp: string },
+  send: typeof fetch,
+): Promise<{ answer?: GoAnswer; status?: number }> {
+  try {
+    const response = await send(target.baseUrl + INTERACTIONS_PATH, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-buzz-internal": target.internalSecret.trim(),
+        "x-signature-ed25519": request.signature,
+        "x-signature-timestamp": request.timestamp,
+      },
+      body: Buffer.from(request.body),
+      // A redirect would send the secret and the body somewhere else.
+      redirect: "error",
+      signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
+    });
+    if (response.status !== 200) {
+      console.error(`The Go service answered ${String(response.status)}`);
+      await response.body?.cancel();
+      return { status: response.status };
+    }
+    const answer: unknown = await response.json();
+    if (!isAnswer(answer)) {
+      console.error("The Go service answered something that is not a reply");
+      return {};
+    }
+    return { answer };
+  } catch (error) {
+    failure("The Go service", error);
+    return {};
+  }
+}
+
+/**
+ * Asks Go to do the work it deferred, with the sealed text it handed over, and
+ * waits for it, so that `after` keeps this invocation alive meanwhile. Never
+ * rejects. If it fails the member's "thinking" message stays until Discord drops
+ * it, because only Go holds the token that could change it.
+ */
+async function relayDeferred(
+  target: Target,
+  sealed: string,
+  send: typeof fetch,
+) {
+  try {
+    const response = await send(target.baseUrl + DEFERRED_PATH, {
+      method: "POST",
+      headers: {
+        "content-type": "text/plain",
+        "x-buzz-internal": target.internalSecret.trim(),
+      },
+      body: sealed,
+      redirect: "error",
+      signal: AbortSignal.timeout(DEFERRED_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    if (response.status !== 204) {
+      console.error(
+        `The Go service answered ${String(response.status)} to deferred work`,
+      );
+    }
+  } catch (error) {
+    failure("Deferred work for the Go service", error);
+  }
+}
+
+type RelayDeps = {
+  target?: Target | undefined;
+  fetch?: typeof fetch;
+  /** Keeps the invocation alive for work after the response: Next's `after`. */
+  defer?: (work: () => Promise<void>) => void;
+  now?: () => number;
+  publicKeyHex?: string | undefined;
+};
+
+/**
+ * Answers one request of Discord's. Everything up to the signature check runs
+ * for anyone on the internet, so what can be refused is refused before the body
+ * is read, and the signature must pass before anything is sent to Go.
+ */
+export async function relayInteraction(
+  request: Request,
+  {
+    target = backendTarget(),
+    fetch: send = fetch,
+    defer = after,
+    now = Date.now,
+    publicKeyHex = process.env.DISCORD_PUBLIC_KEY,
+  }: RelayDeps = {},
+): Promise<Response> {
+  const signature = request.headers.get("x-signature-ed25519");
+  const timestamp = request.headers.get("x-signature-timestamp");
+  if (
+    signature === null ||
+    timestamp === null ||
+    !SIGNATURE_HEX.test(signature) ||
+    !UNIX_SECONDS.test(timestamp)
+  ) {
+    return new Response("invalid request signature", { status: 401 });
+  }
+  const body = await readBodyWithin(request, MAX_BODY_BYTES);
+  if (body === undefined) {
+    return new Response("request body too large", { status: 413 });
+  }
+  // A value saved with a trailing newline would otherwise refuse every call, as
+  // the secret is trimmed on both sides for the same reason.
+  const key = publicKeyHex?.trim();
+  if (key === undefined || !PUBLIC_KEY_HEX.test(key)) {
+    console.error("DISCORD_PUBLIC_KEY must be 64 hex characters");
+    return new Response("internal error", { status: 500 });
+  }
+  if (!isSigned(body, signature, timestamp, key, now())) {
+    return new Response("invalid request signature", { status: 401 });
+  }
+
+  // Discord checks the URL with a ping, and checks that a bad signature is
+  // refused: both are answered here, whatever state Go is in.
+  let payload: unknown;
+  try {
+    payload = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(body),
+    );
+  } catch {
+    return new Response("invalid request body", { status: 400 });
+  }
+  if ((payload as { type?: unknown } | null)?.type === 1) return json(PONG);
+
+  if (!target) {
+    console.error("The Go service is not configured");
+    return json(TRY_AGAIN);
+  }
+  const { answer, status } = await askGo(
+    target,
+    { body, signature, timestamp },
+    send,
+  );
+  // Go refuses an interaction from a server or application that is not ours.
+  if (status === 403) return new Response("forbidden", { status: 403 });
+  if (!answer) return json(TRY_AGAIN);
+  if (answer.deferred !== undefined) {
+    const sealed = answer.deferred;
+    defer(() => relayDeferred(target, sealed, send));
+  }
+  return json(answer.reply);
+}

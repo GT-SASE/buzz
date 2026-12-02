@@ -84,7 +84,7 @@ type Flow struct {
 }
 
 // New runs the flow on db. A nil sender tells nobody, and a flow that tells
-// nobody writes no announcement either: the shadow stack's is one.
+// nobody writes no announcement either.
 func New(db DB, send Sender) *Flow {
 	return &Flow{db: db, q: buzz.New(db), send: send}
 }

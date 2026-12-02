@@ -113,7 +113,7 @@ func TestFindAnswersFromTheCheckout(t *testing.T) {
 		"a migration":                          {map[string]any{"q": "00001_baseline.sql", "in": "migration"}, "db/migrations/buzz/00001_baseline.sql"},
 		"a bot table":                          {map[string]any{"q": "discord_bot.events", "in": "table"}, "table discord_bot.events"},
 		"a buzz table":                         {map[string]any{"q": "buzz_page", "in": "table"}, "slug  varchar(60)"},
-		"a route":                              {map[string]any{"q": "cron/discord", "in": "route"}, "/api/cron/discord-reminders  api"},
+		"a route":                              {map[string]any{"q": "discord/inter", "in": "route"}, "/api/discord/interactions  api"},
 		"a slash command":                      {map[string]any{"q": "/ping", "in": "cmd"}, "/ping  Check that the bot is responding"},
 	} {
 		out, isErr := call(t, cs, "buzz_find", tc.args)
@@ -139,13 +139,12 @@ func TestFindRefusesAnUnknownKind(t *testing.T) {
 	}
 }
 
-// The bot tasks are guarded: without a scratch DB the call is refused, and
+// The test task is guarded: without a scratch DB the call is refused, and
 // nothing runs.
 func TestCheckIsRefusedWithoutAScratchDatabase(t *testing.T) {
 	t.Setenv("TEST_DATABASE_URL", "")
-	t.Setenv("CONCURRENCY_DATABASE_URL", "")
 	cs, _ := connect(t, refuseEverything(t))
-	out, isErr := call(t, cs, "buzz_check", map[string]any{"tasks": []string{"bot:test:db:concurrency"}})
+	out, isErr := call(t, cs, "buzz_check", map[string]any{"tasks": []string{"test"}})
 	if !isErr || !strings.HasPrefix(out, "Refused: TEST_DATABASE_URL is not set") {
 		t.Errorf("out = %q, error %v", out, isErr)
 	}

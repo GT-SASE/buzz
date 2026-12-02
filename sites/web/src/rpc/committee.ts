@@ -8,10 +8,13 @@ import {
   type CommitteeServiceExportCycleResponse,
   type CommitteeServiceMineResponse,
 } from "@buzz/contract/gen/buzz/v1/committee_pb";
-import type { CommitteeApplicationStatus } from "@buzz/db";
 
 import type { PublicCommitteeId } from "~/data/committees";
 import { enumMap, toDate, toRequiredDate } from "./common";
+
+/** Where an application stands, in the words the pages use. */
+export type CommitteeApplicationStatus =
+  "submitted" | "interviewing" | "accepted" | "declined" | "withdrawn";
 
 export const committeeId = enumMap([
   [CommitteeId.EVENTS, "events"],

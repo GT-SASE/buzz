@@ -16,10 +16,10 @@ const slugMax = 60
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // reservedSlugs is every name a top-level URL already answers to, as
-// RESERVED_PAGE_SLUGS in packages/api/src/page-slug.ts lists them. A page at
+// RESERVED_PAGE_SLUGS in sites/web/src/lib/page-slug.ts lists them. A page at
 // one of these would be shadowed by the static route, or would shadow a
-// metadata file. TestReservedSlugs keeps the two lists, and the route folders
-// of sites/web, in step.
+// metadata file. TestReservedSlugsMatchTheWebs and TestReservedSlugsTrackTheAppRouter
+// keep the two lists, and the route folders of sites/web, in step.
 var reservedSlugs = map[string]bool{
 	"about":           true,
 	"api":             true,

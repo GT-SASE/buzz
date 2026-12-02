@@ -1,19 +1,10 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import type { DescService } from "@bufbuild/protobuf";
 
-// The facade's `SERVICES` imports the db and tRPC; nothing here calls them.
-mock.module("../../packages/auth/src/index.ts", () => ({
-  auth: () => Promise.resolve(null),
-  handlers: {},
-  signIn: () => Promise.resolve(undefined),
-  signOut: () => Promise.resolve(undefined),
-}));
+import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
-const { ALLOWED, ROUTE_ONLY } = await import("~/rpc/services");
-const { SERVICES } = await import("../../packages/api/src/backend/forward");
-
-// The one service the browser has no way to: `Whoami` is kept for the parity
-// harness, and Auth.js's session answers the same question in the browser.
+// The one service the browser has no way to: `Whoami` is for the Go service's
+// own checks, and Auth.js's session answers the same question in the browser.
 const LEFT_OUT = new Set(["buzz.v1.AuthService"]);
 
 const generated = [
@@ -50,7 +41,7 @@ describe("the services the proxy may name", () => {
         .filter((m) => m.methodKind === "unary")
         .map((m) => m.name)
         .filter((name) => !ROUTE_ONLY.has(`${service.typeName}/${name}`));
-      expect([...allowed.keys()]).toEqual(wanted);
+      expect([...allowed]).toEqual(wanted);
     }
   });
 
@@ -61,23 +52,5 @@ describe("the services the proxy may name", () => {
       ),
     );
     for (const path of ROUTE_ONLY) expect(methods.has(path)).toBe(true);
-  });
-
-  it("give each method the tRPC path the facade routes it by, which is what GO lists", () => {
-    const routers = new Map(
-      Object.entries(SERVICES).map(([router, service]) => [
-        service.typeName,
-        { router, service },
-      ]),
-    );
-    for (const [typeName, methods] of ALLOWED) {
-      const known = routers.get(typeName);
-      expect(known, typeName).toBeDefined();
-      for (const [name, path] of methods) {
-        const [router = "", procedure = ""] = path.split(".");
-        expect(router).toBe(known?.router ?? "");
-        expect(known?.service.method[procedure]?.name).toBe(name);
-      }
-    }
   });
 });

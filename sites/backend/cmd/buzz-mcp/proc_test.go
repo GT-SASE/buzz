@@ -131,7 +131,7 @@ func TestScrubSecrets(t *testing.T) {
 		"VERCEL_TOKEN": "f", "VERCEL_GIT_COMMIT_SHA": "g", "AWS_SECRET_ACCESS_KEY": "h", "aws_region": "i",
 		"PGPASSWORD": "j", "PGSERVICE": "k", "PGHOSTADDR": "l", "PGHOST": "kept",
 		"CRON_SECRET": "m", "turbo_token": "n", "BACKEND_INTERNAL_SECRET": "o", "AUTH_SECRET": "p",
-		"TEST_DATABASE_URL": "q", "CONCURRENCY_DATABASE_URL": "r", "BOT_APP_PASSWORD": "s", "test_database_url": "t",
+		"TEST_DATABASE_URL": "q", "BOT_APP_PASSWORD": "s", "test_database_url": "t",
 		"BUN_INSTALL": "u", "TOKENIZER": "kept", "SECRETARY": "kept",
 		// Passwords and keys by name, and the database URLs of a Vercel integration.
 		"DB_PASSWORD": "v", "stripe_api_key": "w", "SIGNING_KEY": "x", "POSTGRES_URL": "y",
@@ -144,7 +144,7 @@ func TestScrubSecrets(t *testing.T) {
 		left = append(left, k)
 	}
 	slices.Sort(left)
-	want := []string{"BOT_APP_PASSWORD", "BUN_INSTALL", "CONCURRENCY_DATABASE_URL", "HOME", "KEYBOARD", "PASSWORDS_FILE", "PATH", "PGHOST", "SECRETARY", "SystemRoot", "TEST_DATABASE_URL", "TOKENIZER", "test_database_url"}
+	want := []string{"BOT_APP_PASSWORD", "BUN_INSTALL", "HOME", "KEYBOARD", "PASSWORDS_FILE", "PATH", "PGHOST", "SECRETARY", "SystemRoot", "TEST_DATABASE_URL", "TOKENIZER", "test_database_url"}
 	if !slices.Equal(left, want) {
 		t.Errorf("left %v, want %v", left, want)
 	}

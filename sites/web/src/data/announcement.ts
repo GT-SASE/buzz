@@ -1,12 +1,11 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 
-import { ANNOUNCEMENT_SLUG } from "@buzz/api/page-slug";
-import { db, pages } from "@buzz/db";
+import { pool } from "@buzz/auth/db";
 import { announcementFromRow } from "~/lib/announcement";
 import { logLoadError } from "~/lib/log-error";
+import { ANNOUNCEMENT_SLUG } from "~/lib/page-slug";
 
 export const ANNOUNCEMENT_TAG = "announcement";
 
@@ -14,16 +13,19 @@ export const ANNOUNCEMENT_TAG = "announcement";
 // transient failure is not served for the whole revalidate window.
 async function fetchAnnouncement() {
   if (!process.env.DATABASE_URL) return null;
-  const [row] = await db
-    .select({
-      title: pages.title,
-      description: pages.description,
-      body: pages.body,
-      published: pages.published,
-      updatedAt: pages.updatedAt,
-    })
-    .from(pages)
-    .where(eq(pages.slug, ANNOUNCEMENT_SLUG));
+  const { rows } = await pool.query<{
+    title: string;
+    description: string;
+    body: string;
+    published: boolean;
+    updatedAt: Date;
+  }>(
+    `select title, description, body, published, "updatedAt"
+     from buzz_page
+     where slug = $1`,
+    [ANNOUNCEMENT_SLUG],
+  );
+  const [row] = rows;
   return row ? announcementFromRow(row) : null;
 }
 
