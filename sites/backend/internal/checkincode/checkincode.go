@@ -1,12 +1,11 @@
-// Package checkincode is the rotating check-in code of
-// packages/api/src/check-in-code.ts, byte for byte, so a code the TypeScript
-// shows is accepted here and the reverse while a router moves.
+// Package checkincode is the rotating check-in code.
 //
 // A code is `<key><mac>`: key is the event's stored checkInCode, which only
 // finds the row, and mac is MACLength characters of HMAC-SHA256 over
 // "<event id>:<window>", in Alphabet. The stored key alone admits nobody. A code
 // is valid in the 30 second window it was issued for and the one before it.
-// The MAC key is derived from AUTH_SECRET, so there is no variable of its own.
+// The MAC key is derived from AUTH_SECRET, so there is no variable of its own, and
+// a secret shorter than MinSecretLen is refused as an unset one is.
 package checkincode
 
 import (
@@ -57,16 +56,24 @@ func NewKey() (string, error) {
 	return string(key[:]), nil
 }
 
-// ErrNotConfigured is a missing AUTH_SECRET. It fails closed: a constant in its
-// place would make every code forgeable.
-var ErrNotConfigured = errors.New("checkincode: AUTH_SECRET is not set")
+// MinSecretLen is the shortest AUTH_SECRET New accepts, the rule of
+// BACKEND_INTERNAL_SECRET (auth.MinSecretLen): the codes' MAC key is only as
+// strong as the secret it is made from, and Auth.js asks the same of its own use.
+const MinSecretLen = 32
+
+// ErrNotConfigured is a missing AUTH_SECRET, or one under MinSecretLen. It fails
+// closed: a constant in its place would make every code forgeable.
+var ErrNotConfigured = errors.New("checkincode: AUTH_SECRET is not set, or is shorter than 32 characters")
 
 // Codes makes and checks codes under one secret.
 type Codes struct{ key []byte }
 
-// New derives the MAC key from AUTH_SECRET's value.
+// New derives the MAC key from AUTH_SECRET's value. The length is judged without
+// the whitespace around it, as BACKEND_INTERNAL_SECRET's is, so padding does not
+// count; the key is still made from the value as written, which Auth.js reads
+// too, so no code on screen changes.
 func New(authSecret string) (Codes, error) {
-	if authSecret == "" {
+	if len(strings.TrimSpace(authSecret)) < MinSecretLen {
 		return Codes{}, ErrNotConfigured
 	}
 	h := hmac.New(sha256.New, []byte(authSecret))

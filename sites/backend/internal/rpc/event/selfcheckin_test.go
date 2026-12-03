@@ -508,8 +508,8 @@ func TestCheckInIsNotFoundForACodeNoEventHolds(t *testing.T) {
 }
 
 // ports: events-v2b "admits the code on screen now, the previous window's, and
-// nothing older", with codes the TypeScript made: the vectors of
-// tests/api/check-in-code-vectors.test.ts, which internal/checkincode holds too.
+// nothing older", with codes the TypeScript made: the frozen vectors that
+// internal/checkincode holds too.
 func TestCheckInAcceptsTheCurrentAndThePreviousWindowsCodeAndNothingOlder(t *testing.T) {
 	f := setup(t)
 	win := checkincode.Window
@@ -626,6 +626,26 @@ func TestCheckInFailsClosedWithoutTheAuthSecretAndWritesNothing(t *testing.T) {
 	if got := f.checkedIn("gbm"); len(got) != 0 {
 		t.Errorf("checked in = %v", got)
 	}
+}
+
+// A secret under 32 characters is no better than none: every path that signs or
+// checks a code refuses it the same way, and nothing is written.
+func TestACodeFailsClosedWithAShortAuthSecret(t *testing.T) {
+	f := setup(t)
+	f.door(spec{id: "gbm", startsAt: clock})
+	code := f.shown("gbm")
+	f.svc.authSecret = func() string { return strings.Repeat("s", 31) }
+	const refused = "Check-in is not configured on this deployment."
+
+	_, err := checkIn(f.as("ada"), code)
+	rpctest.Refused(t, "check in", err, connect.CodeInternal, refused)
+	if got := f.checkedIn("gbm"); len(got) != 0 {
+		t.Errorf("checked in = %v", got)
+	}
+	_, err = f.as("officer").PresentCode(t.Context(), req(&buzzv1.EventServicePresentCodeRequest{Id: "gbm"}))
+	rpctest.Refused(t, "present", err, connect.CodeInternal, refused)
+	_, err = peek(f.as("ada"), code)
+	rpctest.Refused(t, "peek", err, connect.CodeInternal, refused)
 }
 
 // ports: event-router.test.ts "normalizeCode (through event.checkIn)": the code
