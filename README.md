@@ -135,6 +135,7 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 | 2.4 | 2026-11 | Bun and parallel CI |
 | 2.5 | 2026-11 | Admin page builder |
 | 3.0 | 2026-11-23 | Officer operations, Elections v2, Events v2, page builder v2 |
+| 4.0 | 2026-12 | Go backend: Connect API, Go Discord bot, Go MCP |
 
 ## Agent tooling
 
@@ -178,7 +179,9 @@ deletes them again, which is fine against a scratch database and not
 fine against the one serving members — so the app's database is deliberately
 unreachable from the suite. With `TEST_DATABASE_URL` unset, those suites skip and
 the rest still run. The Go service's tests run through `bun run check` with the
-same variable.
+same variable. They create the `migration_owner`, `other_role` and `bot_app` roles
+and set `bot_app`'s password, and roles belong to the whole server, so use a server
+that is yours to throw away.
 
 Point it at a throwaway Postgres, which is what `./scripts/start-database.sh` gives you:
 
