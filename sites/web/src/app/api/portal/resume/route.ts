@@ -39,8 +39,9 @@ export async function GET(req: NextRequest) {
  * looks at the file. What Next refuses first never reaches Go and spends no
  * token, because nothing is written and Go is not asked:
  *
- * - a request whose `Content-Length` is well over the limit, before its body is
- *   read;
+ * - a request with no `Content-Length`, or one that is not a number (411), or one
+ *   well over the limit (413), before its body is read, because `formData()`
+ *   buffers all of it;
  * - no file, and a file over the limit. The file is refused here and not sent
  *   because Connect JSON grows bytes by a third, so one of about 3.75 MB would
  *   meet Go's 5 MB read limit and a different message.
@@ -54,8 +55,13 @@ export async function POST(req: NextRequest) {
     return jsonError("Sign in to upload a resume.", 401);
   }
 
-  const length = Number(req.headers.get("content-length"));
-  if (Number.isFinite(length) && length > RESUME_MAX_BYTES + FORM_SLACK_BYTES) {
+  // `formData()` buffers the whole body, so the length has to be known and small
+  // before it is asked for. A browser always sends it for a form.
+  const declared = req.headers.get("content-length");
+  if (declared === null || !/^\d{1,15}$/.test(declared)) {
+    return jsonError("Send the file with a Content-Length.", 411);
+  }
+  if (Number(declared) > RESUME_MAX_BYTES + FORM_SLACK_BYTES) {
     return jsonError(TOO_LARGE, 413);
   }
 
