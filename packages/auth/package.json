@@ -19,7 +19,7 @@
   "dependencies": {
     "@auth/core": "^0.41.3",
     "@auth/drizzle-adapter": "^1.11.3",
-    "@vercel/functions": "^3.11.3",
+    "@vercel/functions": "^3.12.0",
     "drizzle-orm": "^0.45.4",
     "next-auth": "5.0.0-beta.32",
     "pg": "^8.23.1"
