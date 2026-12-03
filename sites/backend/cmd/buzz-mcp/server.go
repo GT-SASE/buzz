@@ -103,7 +103,7 @@ func newServer(r repo, e env, version string) *mcp.Server {
 
 	s.AddTool(&mcp.Tool{
 		Name:        "buzz_check",
-		Description: "Run turbo checks. PASS, or the failing lines. test needs a scratch TEST_DATABASE_URL.",
+		Description: "Run turbo checks. PASS, or the failing lines. test (root and Go) needs a scratch TEST_DATABASE_URL.",
 		InputSchema: checkSchema(),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var args struct {

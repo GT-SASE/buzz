@@ -429,9 +429,8 @@ export const ChapterServiceTurnoutResponse_UpcomingEventSchema: GenMessage<Chapt
  * Chapter-wide numbers for the officer dashboard. Every figure is over live
  * events: archived ones count for nothing.
  *
- * A period is a string, not an enum, because the facade in
- * packages/api/src/backend/legacy.ts maps an enum to its name without the
- * prefix, and the TypeScript names are "30d", "90d", "semester" and "all".
+ * A period is a string, not an enum, because its names are "30d", "90d",
+ * "semester" and "all", which are not UPPER_CASE words.
  * "semester" is the school year so far: it opens on the last August 1st in
  * Atlanta, not on the semester's own first day.
  *

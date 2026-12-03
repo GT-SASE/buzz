@@ -115,11 +115,8 @@ service ElectionService {
   }
 }
 
-// ElectionPhase is lowercase on the tRPC procedures it replaces
-// ("nominating").
+// ElectionPhase is the phase an election is in.
 enum ElectionPhase {
-  option (buzz.v1.legacy_lowercase) = true;
-
   ELECTION_PHASE_UNSPECIFIED = 0;
   ELECTION_PHASE_NOMINATING = 1;
   ELECTION_PHASE_VOTING = 2;
@@ -127,11 +124,8 @@ enum ElectionPhase {
   ELECTION_PHASE_PUBLISHED = 4;
 }
 
-// CandidateStatus is lowercase on the tRPC procedures it replaces
-// ("pending").
+// CandidateStatus is where a nomination stands.
 enum CandidateStatus {
-  option (buzz.v1.legacy_lowercase) = true;
-
   CANDIDATE_STATUS_UNSPECIFIED = 0;
   CANDIDATE_STATUS_PENDING = 1;
   CANDIDATE_STATUS_APPROVED = 2;
@@ -224,8 +218,6 @@ message ElectionServiceVoteResponse {
 message ElectionServiceYearsRequest {}
 
 message ElectionServiceYearsResponse {
-  option (buzz.v1.legacy_result) = "years";
-
   // Such as 2026-2027, newest first.
   repeated string years = 1;
 }
@@ -236,8 +228,6 @@ message ElectionServiceListRequest {
 }
 
 message ElectionServiceListResponse {
-  option (buzz.v1.legacy_result) = "elections";
-
   // Newest first.
   repeated Election elections = 1;
 
@@ -291,7 +281,7 @@ message ElectionServiceCreateRequest {
   optional int32 min_check_ins = 5 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
 }
 
-// The fields of buzz_election, flat, as the tRPC procedure returns the row.
+// The fields of buzz_election, flat.
 message ElectionServiceCreateResponse {
   string id = 1;
   string year = 2;
@@ -309,13 +299,13 @@ message ElectionServiceCreateResponse {
 
 message ElectionServiceConfigureRequest {
   string election_id = 1 [(buf.validate.field).string.min_len = 1];
-  // A field left out keeps what the election has. A time is cleared with its
-  // clear_ switch (the facade sets it for a null), and a switch sent with a
-  // time is refused.
+  // A field left out keeps what the election has. A message cannot tell a null
+  // from a field left out, so a time is cleared with its clear_ switch, and a
+  // switch sent with a time is refused.
   google.protobuf.Timestamp opens_at = 2;
-  bool clear_opens_at = 3 [(buzz.v1.legacy_null_clears) = "opens_at"];
+  bool clear_opens_at = 3;
   google.protobuf.Timestamp closes_at = 4;
-  bool clear_closes_at = 5 [(buzz.v1.legacy_null_clears) = "closes_at"];
+  bool clear_closes_at = 5;
   optional int32 min_check_ins = 6 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
 }
 

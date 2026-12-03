@@ -23,8 +23,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// EventCadence is how often a series repeats. Lowercase on the procedure it
-// replaces ("weekly").
+// EventCadence is how often a series repeats.
 type EventCadence int32
 
 const (
@@ -74,8 +73,7 @@ func (EventCadence) EnumDescriptor() ([]byte, []int) {
 	return file_buzz_v1_event_proto_rawDescGZIP(), []int{0}
 }
 
-// EventCheckInMethod is how a check-in was made. Lowercase on the procedure it
-// replaces ("code").
+// EventCheckInMethod is how a check-in was made.
 type EventCheckInMethod int32
 
 const (
@@ -127,8 +125,7 @@ func (EventCheckInMethod) EnumDescriptor() ([]byte, []int) {
 	return file_buzz_v1_event_proto_rawDescGZIP(), []int{1}
 }
 
-// EventScope is how far an edit reaches in a repeating series. Lowercase on the
-// procedure it replaces ("one"). Unset is one.
+// EventScope is how far an edit reaches in a repeating series. Unset is one.
 type EventScope int32
 
 const (
@@ -3450,9 +3447,8 @@ func (x *EventServiceRemoveCheckInResponse) GetSuccess() bool {
 type EventServiceCheckInRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the QR or the screen showed. 4 to 32 characters, counted in code points
-	// as zod 4 does, so the handler checks it and not protovalidate (whose
-	// violations the facade words differently). Case, spaces and dashes do not
-	// matter.
+	// as zod 4 did, so the handler checks it and not protovalidate. Case, spaces
+	// and dashes do not matter.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4125,19 +4121,18 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"$EventServiceExportAttendanceResponse\x12,\n" +
 	"\x04rows\x18\x01 \x03(\v2\x18.buzz.v1.EventCheckInRowR\x04rows\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\x1d\n" +
-	"\x1bEventServiceMyEventsRequest\"Z\n" +
+	"\x1bEventServiceMyEventsRequest\"N\n" +
 	"\x1cEventServiceMyEventsResponse\x12.\n" +
-	"\x06events\x18\x01 \x03(\v2\x16.buzz.v1.EventAttendedR\x06events:\n" +
-	"\x92\xb5\x18\x06events\"\x1c\n" +
+	"\x06events\x18\x01 \x03(\v2\x16.buzz.v1.EventAttendedR\x06events\"\x1c\n" +
 	"\x1aEventServiceMyStatsRequest\"\xa2\x01\n" +
 	"\x1bEventServiceMyStatsResponse\x12!\n" +
 	"\ftotal_events\x18\x01 \x01(\x05R\vtotalEvents\x12!\n" +
 	"\ftotal_points\x18\x02 \x01(\x05R\vtotalPoints\x12=\n" +
 	"\fmember_since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vmemberSince\"L\n" +
 	"\x1aEventServiceMyRsvpsRequest\x12.\n" +
-	"\tevent_ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\xff\x01R\beventIds\"I\n" +
+	"\tevent_ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\xff\x01R\beventIds\":\n" +
 	"\x1bEventServiceMyRsvpsResponse\x12\x1b\n" +
-	"\tevent_ids\x18\x01 \x03(\tR\beventIds:\r\x92\xb5\x18\tevent_ids\"N\n" +
+	"\tevent_ids\x18\x01 \x03(\tR\beventIds\"N\n" +
 	"\x1cEventServiceRsvpStateRequest\x12.\n" +
 	"\tevent_ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\xff\x01R\beventIds\"\xdb\x01\n" +
 	"\x1dEventServiceRsvpStateResponse\x12\x14\n" +
@@ -4149,14 +4144,13 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\aWaiting\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\x05R\bposition\"\x1d\n" +
-	"\x1bEventServiceUpcomingRequest\"Z\n" +
+	"\x1bEventServiceUpcomingRequest\"N\n" +
 	"\x1cEventServiceUpcomingResponse\x12.\n" +
-	"\x06events\x18\x01 \x03(\v2\x16.buzz.v1.EventUpcomingR\x06events:\n" +
-	"\x92\xb5\x18\x06events\"-\n" +
+	"\x06events\x18\x01 \x03(\v2\x16.buzz.v1.EventUpcomingR\x06events\"-\n" +
 	"\x17EventServicePeekRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"O\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"D\n" +
 	"\x18EventServicePeekResponse\x12(\n" +
-	"\x05event\x18\x01 \x01(\v2\x12.buzz.v1.EventPeekR\x05event:\t\x92\xb5\x18\x05event\"\xcf\x01\n" +
+	"\x05event\x18\x01 \x01(\v2\x12.buzz.v1.EventPeekR\x05event\"\xcf\x01\n" +
 	"\tEventPeek\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x127\n" +
 	"\tstarts_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1f\n" +
@@ -4323,20 +4317,20 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\x1eEventServiceCancelRsvpResponse\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x16\n" +
 	"\x06rsvped\x18\x02 \x01(\bR\x06rsvped\x12\x1c\n" +
-	"\tuninvited\x18\x03 \x01(\bR\tuninvited*i\n" +
+	"\tuninvited\x18\x03 \x01(\bR\tuninvited*c\n" +
 	"\fEventCadence\x12\x1d\n" +
 	"\x19EVENT_CADENCE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EVENT_CADENCE_WEEKLY\x10\x01\x12\x1a\n" +
-	"\x16EVENT_CADENCE_BIWEEKLY\x10\x02\x1a\x04\x98\xb5\x18\x01*\x83\x01\n" +
+	"\x16EVENT_CADENCE_BIWEEKLY\x10\x02*}\n" +
 	"\x12EventCheckInMethod\x12%\n" +
 	"!EVENT_CHECK_IN_METHOD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aEVENT_CHECK_IN_METHOD_CODE\x10\x01\x12 \n" +
-	"\x1cEVENT_CHECK_IN_METHOD_MANUAL\x10\x02\x1a\x04\x98\xb5\x18\x01*\\\n" +
+	"\x1cEVENT_CHECK_IN_METHOD_MANUAL\x10\x02*V\n" +
 	"\n" +
 	"EventScope\x12\x1b\n" +
 	"\x17EVENT_SCOPE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fEVENT_SCOPE_ONE\x10\x01\x12\x16\n" +
-	"\x12EVENT_SCOPE_FUTURE\x10\x02\x1a\x04\x98\xb5\x18\x012\x98\x10\n" +
+	"\x12EVENT_SCOPE_FUTURE\x10\x022\x98\x10\n" +
 	"\fEventService\x12Z\n" +
 	"\aListAll\x12#.buzz.v1.EventServiceListAllRequest\x1a$.buzz.v1.EventServiceListAllResponse\"\x04\x88\xb5\x18\x02\x12Z\n" +
 	"\aGetById\x12#.buzz.v1.EventServiceGetByIdRequest\x1a$.buzz.v1.EventServiceGetByIdResponse\"\x04\x88\xb5\x18\x02\x12u\n" +

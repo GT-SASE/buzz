@@ -568,14 +568,12 @@ const file_buzz_v1_resume_proto_rawDesc = "" +
 	"\tbyte_size\x18\x03 \x01(\x05R\bbyteSize\x12;\n" +
 	"\vuploaded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"uploadedAt\"\x1a\n" +
-	"\x18ResumeServiceMineRequest\"T\n" +
+	"\x18ResumeServiceMineRequest\"H\n" +
 	"\x19ResumeServiceMineResponse\x12+\n" +
-	"\x06resume\x18\x01 \x01(\v2\x13.buzz.v1.ResumeInfoR\x06resume:\n" +
-	"\x92\xb5\x18\x06resume\"\x1c\n" +
-	"\x1aResumeServiceRemoveRequest\"V\n" +
+	"\x06resume\x18\x01 \x01(\v2\x13.buzz.v1.ResumeInfoR\x06resume\"\x1c\n" +
+	"\x1aResumeServiceRemoveRequest\"J\n" +
 	"\x1bResumeServiceRemoveResponse\x12+\n" +
-	"\x06resume\x18\x01 \x01(\v2\x13.buzz.v1.ResumeInfoR\x06resume:\n" +
-	"\x92\xb5\x18\x06resume\"p\n" +
+	"\x06resume\x18\x01 \x01(\v2\x13.buzz.v1.ResumeInfoR\x06resume\"p\n" +
 	"\x1aResumeServiceUploadRequest\x12\x1b\n" +
 	"\tfile_name\x18\x01 \x01(\tR\bfileName\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x12\n" +

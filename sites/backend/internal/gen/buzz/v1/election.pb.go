@@ -24,8 +24,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ElectionPhase is lowercase on the tRPC procedures it replaces
-// ("nominating").
+// ElectionPhase is the phase an election is in.
 type ElectionPhase int32
 
 const (
@@ -81,8 +80,7 @@ func (ElectionPhase) EnumDescriptor() ([]byte, []int) {
 	return file_buzz_v1_election_proto_rawDescGZIP(), []int{0}
 }
 
-// CandidateStatus is lowercase on the tRPC procedures it replaces
-// ("pending").
+// CandidateStatus is where a nomination stands.
 type CandidateStatus int32
 
 const (
@@ -784,7 +782,7 @@ func (x *ElectionServiceCreateRequest) GetMinCheckIns() int32 {
 	return 0
 }
 
-// The fields of buzz_election, flat, as the tRPC procedure returns the row.
+// The fields of buzz_election, flat.
 type ElectionServiceCreateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -920,9 +918,9 @@ func (x *ElectionServiceCreateResponse) GetNotice() *Notice {
 type ElectionServiceConfigureRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	ElectionId string                 `protobuf:"bytes,1,opt,name=election_id,json=electionId,proto3" json:"election_id,omitempty"`
-	// A field left out keeps what the election has. A time is cleared with its
-	// clear_ switch (the facade sets it for a null), and a switch sent with a
-	// time is refused.
+	// A field left out keeps what the election has. A message cannot tell a null
+	// from a field left out, so a time is cleared with its clear_ switch, and a
+	// switch sent with a time is refused.
 	OpensAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=opens_at,json=opensAt,proto3" json:"opens_at,omitempty"`
 	ClearOpensAt  bool                   `protobuf:"varint,3,opt,name=clear_opens_at,json=clearOpensAt,proto3" json:"clear_opens_at,omitempty"`
 	ClosesAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=closes_at,json=closesAt,proto3" json:"closes_at,omitempty"`
@@ -2442,12 +2440,12 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\vposition_id\x18\x01 \x01(\tR\n" +
 	"positionId\x12!\n" +
 	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\"\x1d\n" +
-	"\x1bElectionServiceYearsRequest\"?\n" +
+	"\x1bElectionServiceYearsRequest\"4\n" +
 	"\x1cElectionServiceYearsResponse\x12\x14\n" +
-	"\x05years\x18\x01 \x03(\tR\x05years:\t\x92\xb5\x18\x05years\"T\n" +
+	"\x05years\x18\x01 \x03(\tR\x05years\"T\n" +
 	"\x1aElectionServiceListRequest\x12-\n" +
 	"\x04year\x18\x01 \x01(\tB\x14\xbaH\x11r\x0f2\r^\\d{4}-\\d{4}$H\x00R\x04year\x88\x01\x01B\a\n" +
-	"\x05_year\"\xcc\a\n" +
+	"\x05_year\"\xbd\a\n" +
 	"\x1bElectionServiceListResponse\x12K\n" +
 	"\telections\x18\x01 \x03(\v2-.buzz.v1.ElectionServiceListResponse.ElectionR\telections\x1a\xea\x03\n" +
 	"\bElection\x12\x0e\n" +
@@ -2481,7 +2479,7 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x0e2\x18.buzz.v1.CandidateStatusR\x06status\x12\x19\n" +
 	"\x05votes\x18\x06 \x01(\x05H\x01R\x05votes\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
-	"\x06_votes:\r\x92\xb5\x18\telections\"\x88\x02\n" +
+	"\x06_votes\"\x88\x02\n" +
 	"\x1cElectionServiceCreateRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1c\n" +
 	"\tpositions\x18\x02 \x03(\tR\tpositions\x125\n" +
@@ -2505,14 +2503,14 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
 	"\x06notice\x18\f \x01(\v2\x0f.buzz.v1.NoticeR\x06noticeB\x10\n" +
-	"\x0e_created_by_id\"\xec\x02\n" +
+	"\x0e_created_by_id\"\xcf\x02\n" +
 	"\x1fElectionServiceConfigureRequest\x12(\n" +
 	"\velection_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
 	"electionId\x125\n" +
-	"\bopens_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aopensAt\x122\n" +
-	"\x0eclear_opens_at\x18\x03 \x01(\bB\f\xa2\xb5\x18\bopens_atR\fclearOpensAt\x127\n" +
-	"\tcloses_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x125\n" +
-	"\x0fclear_closes_at\x18\x05 \x01(\bB\r\xa2\xb5\x18\tcloses_atR\rclearClosesAt\x122\n" +
+	"\bopens_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aopensAt\x12$\n" +
+	"\x0eclear_opens_at\x18\x03 \x01(\bR\fclearOpensAt\x127\n" +
+	"\tcloses_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x12&\n" +
+	"\x0fclear_closes_at\x18\x05 \x01(\bR\rclearClosesAt\x122\n" +
 	"\rmin_check_ins\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01H\x00R\vminCheckIns\x88\x01\x01B\x10\n" +
 	"\x0e_min_check_ins\"\xc6\x01\n" +
 	" ElectionServiceConfigureResponse\x12\x0e\n" +
@@ -2566,18 +2564,18 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\velection_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
 	"electionId\"/\n" +
 	"\x1dElectionServiceDeleteResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id*\xa8\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id*\xa2\x01\n" +
 	"\rElectionPhase\x12\x1e\n" +
 	"\x1aELECTION_PHASE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19ELECTION_PHASE_NOMINATING\x10\x01\x12\x19\n" +
 	"\x15ELECTION_PHASE_VOTING\x10\x02\x12\x19\n" +
 	"\x15ELECTION_PHASE_CLOSED\x10\x03\x12\x1c\n" +
-	"\x18ELECTION_PHASE_PUBLISHED\x10\x04\x1a\x04\x98\xb5\x18\x01*\x95\x01\n" +
+	"\x18ELECTION_PHASE_PUBLISHED\x10\x04*\x8f\x01\n" +
 	"\x0fCandidateStatus\x12 \n" +
 	"\x1cCANDIDATE_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CANDIDATE_STATUS_PENDING\x10\x01\x12\x1d\n" +
 	"\x19CANDIDATE_STATUS_APPROVED\x10\x02\x12\x1d\n" +
-	"\x19CANDIDATE_STATUS_REJECTED\x10\x03\x1a\x04\x98\xb5\x18\x012\xc3\f\n" +
+	"\x19CANDIDATE_STATUS_REJECTED\x10\x032\xc3\f\n" +
 	"\x0fElectionService\x12`\n" +
 	"\aCurrent\x12&.buzz.v1.ElectionServiceCurrentRequest\x1a'.buzz.v1.ElectionServiceCurrentResponse\"\x04\x88\xb5\x18\x01\x12c\n" +
 	"\bNominate\x12'.buzz.v1.ElectionServiceNominateRequest\x1a(.buzz.v1.ElectionServiceNominateResponse\"\x04\x88\xb5\x18\x01\x12\x81\x01\n" +

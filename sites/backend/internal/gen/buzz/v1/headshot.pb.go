@@ -594,14 +594,14 @@ const file_buzz_v1_headshot_proto_rawDesc = "" +
 	"\x05roles\x18\x01 \x03(\tR\x05roles\x12\x19\n" +
 	"\x05photo\x18\x02 \x01(\tH\x00R\x05photo\x88\x01\x01B\b\n" +
 	"\x06_photo\"\x1d\n" +
-	"\x1bHeadshotServiceSeatsRequest\"\xd1\x01\n" +
+	"\x1bHeadshotServiceSeatsRequest\"\xc6\x01\n" +
 	"\x1cHeadshotServiceSeatsResponse\x12@\n" +
 	"\x05seats\x18\x01 \x03(\v2*.buzz.v1.HeadshotServiceSeatsResponse.SeatR\x05seats\x1ad\n" +
 	"\x04Seat\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\x1b\n" +
-	"\thas_photo\x18\x04 \x01(\bR\bhasPhoto:\t\x92\xb5\x18\x05seats\"@\n" +
+	"\thas_photo\x18\x04 \x01(\bR\bhasPhoto\"@\n" +
 	"\x1cHeadshotServiceRemoveRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\"8\n" +
 	"\x1dHeadshotServiceRemoveResponse\x12\x17\n" +

@@ -102,10 +102,8 @@ message PageDraft {
   google.protobuf.Timestamp updated_at = 6;
 }
 
-// PageVersionState is lowercase on the tRPC procedure it replaces ("live").
+// PageVersionState is where a version of a page stands.
 enum PageVersionState {
-  option (buzz.v1.legacy_lowercase) = true;
-
   PAGE_VERSION_STATE_UNSPECIFIED = 0;
   // The newest published version of a page that is up.
   PAGE_VERSION_STATE_LIVE = 1;
@@ -136,8 +134,6 @@ message PageVersion {
 message PageServiceListRequest {}
 
 message PageServiceListResponse {
-  option (buzz.v1.legacy_result) = "pages";
-
   repeated PageSummary pages = 1;
 }
 
@@ -164,8 +160,6 @@ message PageServiceVersionsRequest {
 }
 
 message PageServiceVersionsResponse {
-  option (buzz.v1.legacy_result) = "versions";
-
   repeated PageVersion versions = 1;
 }
 

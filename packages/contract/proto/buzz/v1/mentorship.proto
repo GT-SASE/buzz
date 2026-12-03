@@ -117,16 +117,12 @@ service MentorshipService {
 }
 
 enum MentorshipRole {
-  option (buzz.v1.legacy_lowercase) = true;
-
   MENTORSHIP_ROLE_UNSPECIFIED = 0;
   MENTORSHIP_ROLE_MENTOR = 1;
   MENTORSHIP_ROLE_MENTEE = 2;
 }
 
 enum MentorshipStatus {
-  option (buzz.v1.legacy_lowercase) = true;
-
   MENTORSHIP_STATUS_UNSPECIFIED = 0;
   MENTORSHIP_STATUS_INTERESTED = 1;
   MENTORSHIP_STATUS_ENROLLED = 2;
@@ -150,8 +146,7 @@ message MentorshipSignup {
 }
 
 // MentorshipSeat is MentorshipSignup with the group the member sits in this
-// semester. It repeats the fields, not nests them, because the procedure it
-// replaces answered one flat object.
+// semester. It repeats the fields, not nests them: one flat object.
 message MentorshipSeat {
   string user_id = 1;
   string year = 2;
@@ -202,8 +197,6 @@ message KinGroup {
 message MentorshipServiceMineRequest {}
 
 message MentorshipServiceMineResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSeat signup = 1;
 }
 
@@ -218,16 +211,12 @@ message MentorshipServiceExpressInterestRequest {
 }
 
 message MentorshipServiceExpressInterestResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
 message MentorshipServiceWithdrawRequest {}
 
 message MentorshipServiceWithdrawResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
@@ -238,16 +227,12 @@ message MentorshipServiceGroupsRequest {
 }
 
 message MentorshipServiceGroupsResponse {
-  option (buzz.v1.legacy_result) = "groups";
-
   repeated KinGroupSummary groups = 1;
 }
 
 message MentorshipServiceMyGroupRequest {}
 
 message MentorshipServiceMyGroupResponse {
-  option (buzz.v1.legacy_result) = "group";
-
   KinGroup group = 1;
 }
 
@@ -256,16 +241,12 @@ message MentorshipServiceJoinGroupRequest {
 }
 
 message MentorshipServiceJoinGroupResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
 message MentorshipServiceLeaveGroupRequest {}
 
 message MentorshipServiceLeaveGroupResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
@@ -304,16 +285,12 @@ message MentorshipServiceListRequest {
 }
 
 message MentorshipServiceListResponse {
-  option (buzz.v1.legacy_result) = "rows";
-
   repeated MentorshipRosterRow rows = 1;
 }
 
 message MentorshipServiceSemestersRequest {}
 
 message MentorshipServiceSemestersResponse {
-  option (buzz.v1.legacy_result) = "semesters";
-
   repeated string semesters = 1;
 }
 
@@ -326,8 +303,6 @@ message MentorshipServiceSetStatusRequest {
 }
 
 message MentorshipServiceSetStatusResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
@@ -340,8 +315,6 @@ message MentorshipServiceAwardPointsRequest {
 }
 
 message MentorshipServiceAwardPointsResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 
@@ -362,8 +335,6 @@ message MentorshipServiceCreateGroupRequest {
 }
 
 message MentorshipServiceCreateGroupResponse {
-  option (buzz.v1.legacy_result) = "group";
-
   KinGroupRow group = 1;
 }
 
@@ -390,8 +361,6 @@ message MentorshipServiceUpdateGroupRequest {
 }
 
 message MentorshipServiceUpdateGroupResponse {
-  option (buzz.v1.legacy_result) = "group";
-
   KinGroupRow group = 1;
 }
 
@@ -410,8 +379,6 @@ message MentorshipServiceAssignGroupRequest {
 }
 
 message MentorshipServiceAssignGroupResponse {
-  option (buzz.v1.legacy_result) = "signup";
-
   MentorshipSignup signup = 1;
 }
 

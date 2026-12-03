@@ -10,9 +10,8 @@ import "google/protobuf/timestamp.proto";
 // MemberService is the roster, the leaderboard and what a member keeps about
 // themself. A MEMBER method takes the member from the session and from nowhere
 // else, so no request of one names a user. An officer method that acts on a
-// member names them as the procedure it replaces did (`user_id`, `user_ids`,
-// `id`), because the facade maps a procedure's input to the message by field
-// name.
+// member names them `member_id`, or `user_id`, `user_ids` or `id` where the
+// method it replaces already did.
 service MemberService {
   // List is the roster: everyone who has signed in, attendance or not.
   rpc List(MemberServiceListRequest) returns (MemberServiceListResponse) {
@@ -92,8 +91,6 @@ service MemberService {
 
 // RosterSort orders the roster. Unset is POINTS.
 enum RosterSort {
-  option (buzz.v1.legacy_lowercase) = true;
-
   ROSTER_SORT_UNSPECIFIED = 0;
   // Most points first, members who never came last, then email.
   ROSTER_SORT_POINTS = 1;
@@ -106,8 +103,6 @@ enum RosterSort {
 // LeaderboardPeriod is the stretch of events a leaderboard counts, by the day
 // each event started in Atlanta. Unset is ALL.
 enum LeaderboardPeriod {
-  option (buzz.v1.legacy_lowercase) = true;
-
   LEADERBOARD_PERIOD_UNSPECIFIED = 0;
   LEADERBOARD_PERIOD_SEMESTER = 1;
   LEADERBOARD_PERIOD_YEAR = 2;
@@ -315,8 +310,6 @@ message MemberServiceGraduationYearsRequest {
 }
 
 message MemberServiceGraduationYearsResponse {
-  option (buzz.v1.legacy_result) = "years";
-
   // The year of each listed member who has one.
   map<string, int32> years = 1;
 }

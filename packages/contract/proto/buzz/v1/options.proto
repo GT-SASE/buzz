@@ -18,33 +18,3 @@ enum Access {
 extend google.protobuf.MethodOptions {
   Access access = 50001;
 }
-
-extend google.protobuf.MessageOptions {
-  // legacy_result names the field of a response message that is the whole
-  // result of the tRPC procedure it replaces. A message cannot be null or a
-  // list, so a procedure that returned `row | null` or an array has a response
-  // with one field, and this option says which: while both backends run, the
-  // facade (packages/api/src/backend/legacy.ts) answers that field's value, null
-  // when it is an unset message or optional field.
-  string legacy_result = 50002;
-}
-
-extend google.protobuf.FieldOptions {
-  // legacy_null_clears marks a bool of a request that stands for a null: it
-  // names the field of the same message that the tRPC input set to null to
-  // clear it. A message cannot tell null from left out, so a procedure that
-  // clears a value on null and keeps it when left out (`election.configure`'s
-  // `opensAt`) gets a switch beside the field. While both backends run, the
-  // facade sets the bool when the input has that key and its value is null. The
-  // bool is not an input key itself. A name that is not a field of the message
-  // is a mistake in the .proto, and the facade throws.
-  string legacy_null_clears = 50004;
-}
-
-extend google.protobuf.EnumOptions {
-  // legacy_lowercase marks an enum whose procedure values are lowercase
-  // ("submitted") where the proto names are not (SUBMITTED). The facade
-  // lowercases its bare value names on the way out and uppercases them on the
-  // way in.
-  bool legacy_lowercase = 50003;
-}

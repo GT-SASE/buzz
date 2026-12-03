@@ -31,12 +31,14 @@ var checkTasks = []string{
 }
 
 // turboTasks are the turbo task ids per check; see `check` in package.json and
-// turbo.json.
+// turbo.json. test is every suite of the repo: the root tests, then the Go
+// service's (`test`, and `test:db`, whose database tests run against
+// TEST_DATABASE_URL).
 var turboTasks = map[string][]string{
 	"lint":          {"//#lint"},
 	"typecheck":     {"typecheck", "//#typecheck:self"},
 	"format":        {"//#format:check"},
-	"test":          {"//#test"},
+	"test":          {"//#test", "test", "test:db"},
 	"typecheck:tsc": {"typecheck:tsc", "//#typecheck:tsc:self"},
 }
 

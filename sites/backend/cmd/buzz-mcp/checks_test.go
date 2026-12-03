@@ -158,7 +158,7 @@ func TestPlanChecks(t *testing.T) {
 	}{
 		"test is the root's turbo task, and force reaches turbo": {
 			[]string{"test"}, true,
-			[][]string{{"x", "turbo", "run", "//#test", "--force"}},
+			[][]string{{"x", "turbo", "run", "//#test", "test", "test:db", "--force"}},
 		},
 		"a task shared by two checks runs once": {
 			[]string{"typecheck", "typecheck:tsc", "typecheck"}, false,
@@ -166,7 +166,7 @@ func TestPlanChecks(t *testing.T) {
 		},
 		"the tasks run as one turbo command, in the order given": {
 			[]string{"lint", "test"}, false,
-			[][]string{{"x", "turbo", "run", "//#lint", "//#test"}},
+			[][]string{{"x", "turbo", "run", "//#lint", "//#test", "test", "test:db"}},
 		},
 	} {
 		if got := planChecks(tc.tasks, tc.force); !reflect.DeepEqual(got, tc.want) {
@@ -251,7 +251,7 @@ func TestRunChecksKeepsProductionCredentialsFromTheChild(t *testing.T) {
 	if gotEnv["TEST_DATABASE_URL"] == "" || gotEnv["SKIP_ENV_VALIDATION"] != "1" || gotEnv["MSYS_NO_PATHCONV"] != "1" {
 		t.Errorf("the child env lacks what the tests need: %v", gotEnv)
 	}
-	if want := [][]string{{"x", "turbo", "run", "//#test", "--force"}}; !reflect.DeepEqual(calls, want) {
+	if want := [][]string{{"x", "turbo", "run", "//#test", "test", "test:db", "--force"}}; !reflect.DeepEqual(calls, want) {
 		t.Errorf("calls = %v, want %v", calls, want)
 	}
 }
