@@ -522,9 +522,10 @@ func TestPresentCodeIsTheCodeTheDoorAccepts(t *testing.T) {
 	}
 }
 
-// A code the TypeScript shows is the code Go shows, and the reverse: the table is
-// the one in internal/checkincode and tests/api/check-in-code-vectors.test.ts.
-func TestPresentCodeIsWhatTheTypeScriptShows(t *testing.T) {
+// The code Go shows is the one the TypeScript implementation showed, so a code
+// on a projector survives the deploy: the vectors are the ones in
+// internal/checkincode, frozen.
+func TestPresentCodeIsWhatTheTypeScriptShowed(t *testing.T) {
 	f := setup(t)
 	officer := f.as("officer")
 	for _, v := range []struct {

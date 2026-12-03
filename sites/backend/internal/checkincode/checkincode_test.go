@@ -1,7 +1,7 @@
 // ports: tests/api/check-in-code.test.ts (the shape of a code, the window it is
 // accepted in, and a missing secret), and event-router.test.ts "normalizeCode
-// (through event.checkIn)". The vectors are what the TypeScript returns, see
-// tests/api/check-in-code-vectors.test.ts, which holds the same table.
+// (through event.checkIn)". The vectors are what the TypeScript returned, frozen:
+// they pin the algorithm, so a code on screen survives a deploy.
 package checkincode
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 // secret is built at run time, so no literal in the source looks like a
-// credential. tests/setup/env.ts builds the same value for the TypeScript side.
+// credential.
 var secret = strings.Repeat("test-auth-secret-", 2) + "0123456789"
 
 func codes(t *testing.T) Codes {
@@ -27,8 +27,7 @@ func codes(t *testing.T) Codes {
 
 func at(ms int64) time.Time { return time.UnixMilli(ms) }
 
-// The same table as tests/api/check-in-code-vectors.test.ts: both sides must
-// make these codes, so a code shown by one backend is accepted by the other.
+// What the TypeScript implementation made for these, frozen when it was deleted.
 var vectors = []struct {
 	eventID, key string
 	at           int64
@@ -42,14 +41,14 @@ var vectors = []struct {
 	{eventID: "e", key: "K", at: 0, want: "K7PQCHEKV"},
 }
 
-func TestCodesMatchTheTypeScript(t *testing.T) {
+func TestCodesMatchTheFrozenVectors(t *testing.T) {
 	c := codes(t)
 	for _, v := range vectors {
 		if got := c.For(v.eventID, v.key, at(v.at)); got != v.want {
 			t.Errorf("For(%q, %q, %d) = %q, want %q", v.eventID, v.key, v.at, got, v.want)
 		}
 		if !c.IsCurrent(v.eventID, v.key, v.want, at(v.at)) {
-			t.Errorf("the TypeScript's code %q is not accepted in its own window", v.want)
+			t.Errorf("the vector %q is not accepted in its own window", v.want)
 		}
 	}
 }
@@ -135,6 +134,37 @@ func TestADifferentSecretMakesDifferentCodes(t *testing.T) {
 func TestFailsClosedWithoutASecret(t *testing.T) {
 	if _, err := New(""); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("New(\"\") = %v, want ErrNotConfigured", err)
+	}
+}
+
+// A secret under MinSecretLen fails closed as an unset one does, and whitespace
+// around it does not make it longer. The key is still made from the value as
+// written, so a padded secret that is long enough makes the codes it always made.
+func TestFailsClosedWithAShortSecret(t *testing.T) {
+	short := strings.Repeat("s", MinSecretLen-1)
+	for name, value := range map[string]string{
+		"one under":         short,
+		"padded to length":  short + " ",
+		"padded both sides": "\t" + short + "\r\n",
+		"blank":             strings.Repeat(" ", 64),
+		"a short word":      "secret",
+	} {
+		if _, err := New(value); !errors.Is(err, ErrNotConfigured) {
+			t.Errorf("%s: New = %v, want ErrNotConfigured", name, err)
+		}
+	}
+
+	exact := strings.Repeat("s", MinSecretLen)
+	plain, err := New(exact)
+	if err != nil {
+		t.Fatalf("a secret of exactly %d characters: %v", MinSecretLen, err)
+	}
+	padded, err := New(exact + "\n")
+	if err != nil {
+		t.Fatalf("a padded secret of %d characters: %v", MinSecretLen, err)
+	}
+	if plain.For("event-1", "ABCD2345", at(t0)) == padded.For("event-1", "ABCD2345", at(t0)) {
+		t.Error("the key is made from the value as written, so padding changes it")
 	}
 }
 

@@ -86,6 +86,17 @@ const get = (path: string, headers: Record<string, string> = SAME) =>
     nextUrl: new URL(ORIGIN),
   }) as never;
 
+/** A form posted to the resume route as a browser sends it: its type and its length. */
+async function upload(body: FormData, headers: Record<string, string> = SAME) {
+  const encoded = new Response(body);
+  const bytes = await encoded.blob();
+  return post("/api/portal/resume", bytes, {
+    ...headers,
+    "content-type": encoded.headers.get("content-type") ?? "",
+    "content-length": String(bytes.size),
+  });
+}
+
 const form = (file?: File) => {
   const data = new FormData();
   if (file) data.set("file", file);
@@ -142,7 +153,7 @@ describe("POST /api/portal/resume", () => {
       });
 
     const response = await resume.POST(
-      post("/api/portal/resume", form(pdf()), {
+      await upload(form(pdf()), {
         ...SAME,
         cookie: "authjs.session-token=tok",
       }),
@@ -164,7 +175,7 @@ describe("POST /api/portal/resume", () => {
 
   it("refuses a request from another site, and a signed-out caller, before Go hears of it", async () => {
     const cross = await resume.POST(
-      post("/api/portal/resume", form(pdf()), {
+      await upload(form(pdf()), {
         "sec-fetch-site": "cross-site",
         origin: "https://evil.test",
       }),
@@ -172,7 +183,7 @@ describe("POST /api/portal/resume", () => {
     expect(cross.status).toBe(403);
 
     session = null;
-    const out = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const out = await resume.POST(await upload(form(pdf())));
     expect(out.status).toBe(401);
     expect(sent).toEqual([]);
   });
@@ -188,6 +199,32 @@ describe("POST /api/portal/resume", () => {
     expect(sent).toEqual([]);
   });
 
+  it("answers 411 when the length is missing, and reads nothing", async () => {
+    // A Request built from a form carries no Content-Length, as a chunked body
+    // does not: formData() would buffer however much arrives.
+    const response = await resume.POST(
+      post("/api/portal/resume", form(pdf()), SAME),
+    );
+
+    expect(response.status).toBe(411);
+    expect(sent).toEqual([]);
+  });
+
+  it.each(["", "abc", "-1", "1e3", "+5", "0x10", "9".repeat(16)])(
+    "answers 411 when the length is %j",
+    async (length) => {
+      const response = await resume.POST(
+        post("/api/portal/resume", form(pdf()), {
+          ...SAME,
+          "content-length": length,
+        }),
+      );
+
+      expect(response.status).toBe(411);
+      expect(sent).toEqual([]);
+    },
+  );
+
   it.each([
     ["no file", () => form(), "Choose a PDF to upload."],
     [
@@ -198,7 +235,7 @@ describe("POST /api/portal/resume", () => {
   ])(
     "refuses %s with its own words and never asks Go, so it spends no token",
     async (_label, body, message) => {
-      const response = await resume.POST(post("/api/portal/resume", body()));
+      const response = await resume.POST(await upload(body()));
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: message });
@@ -214,7 +251,7 @@ describe("POST /api/portal/resume", () => {
         429,
       );
 
-    const response = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const response = await resume.POST(await upload(form(pdf())));
 
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({
@@ -225,13 +262,13 @@ describe("POST /api/portal/resume", () => {
 
   it("passes on Go's sentence for a refused file, and no one else's for a fault", async () => {
     goAnswers = () => refused("invalid_argument", "Upload a PDF.", 400);
-    const bad = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const bad = await resume.POST(await upload(form(pdf())));
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "Upload a PDF." });
 
     goAnswers = () =>
       refused("internal", "pq: password for 10.0.0.9 failed", 500);
-    const broken = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const broken = await resume.POST(await upload(form(pdf())));
     expect(broken.status).toBe(500);
     expect(JSON.stringify(await broken.json())).not.toContain("10.0.0.9");
   });
@@ -240,13 +277,13 @@ describe("POST /api/portal/resume", () => {
     goAnswers = () => {
       throw new TypeError("connect ECONNREFUSED 10.0.0.9:8080");
     };
-    const down = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const down = await resume.POST(await upload(form(pdf())));
     expect(down.status).toBe(503);
     expect(JSON.stringify(await down.json())).not.toContain("10.0.0.9");
 
     stubEnv("PRIVATE_API_URL", "ftp://backend.internal");
     sent = [];
-    const unset = await resume.POST(post("/api/portal/resume", form(pdf())));
+    const unset = await resume.POST(await upload(form(pdf())));
     expect(unset.status).toBe(503);
     expect(sent).toEqual([]);
   });
