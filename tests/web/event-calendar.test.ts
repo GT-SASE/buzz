@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
 import {
@@ -17,11 +18,7 @@ import {
   shiftMonth,
   type SpanEvent,
 } from "~/lib/event-time";
-import {
-  eventsCalendar,
-  FEED_PAST_DAYS,
-  type FeedEvent,
-} from "~/lib/events-feed";
+import { feedUrl, webcalUrl } from "~/lib/events-feed";
 import { clipText, eventSchema, pageMetadata } from "~/lib/seo";
 import { buildSitemap } from "~/lib/sitemap";
 
@@ -251,81 +248,21 @@ describe("monthBounds", () => {
   });
 });
 
+/**
+ * The feed is the Go backend's (`sites/backend/internal/eventfeed`, whose own
+ * tests hold its bytes to what this app wrote). It names the calendar as the
+ * site names itself, which is content the two cannot share until it moves to
+ * the database.
+ */
 describe("events feed", () => {
-  const now = at("2026-11-22T17:00:00Z");
-  const base: FeedEvent = {
-    id: "11111111-1111-4111-8111-000000000004",
-    title: "GBM 4",
-    description: "Bring a dish, or just yourself.",
-    location: "Student Center, Room 117",
-    startsAt: at("2026-11-24T23:00:00Z"),
-    modifiedAt: at("2026-11-01T12:00:00Z"),
-    reminder: false,
-  };
-
-  it("gives each event one UID built from its id and the canonical host", () => {
-    const body = eventsCalendar([base], now);
-    expect(body).toContain(`UID:${base.id}@${new URL(site.url).hostname}\r\n`);
-    // Editing the event changes what the entry says, not which entry it is.
-    const edited = eventsCalendar(
-      [
-        {
-          ...base,
-          title: "GBM 4 (moved)",
-          startsAt: at("2026-11-25T23:00:00Z"),
-        },
-      ],
-      now,
-    );
-    const uid = /UID:.*/;
-    expect(uid.exec(edited)![0]).toBe(uid.exec(body)![0]);
+  it("is named as the site is, in Go", () => {
+    const go = readFileSync("sites/backend/internal/eventfeed/feed.go", "utf8");
+    expect(/chapterName\s*=\s*"([^"]+)"/.exec(go)?.[1]).toBe(site.name);
   });
 
-  it("returns the same bytes every time for the same events", () => {
-    expect(eventsCalendar([base], now)).toBe(eventsCalendar([base], now));
-  });
-
-  it("is a 90-minute entry that links to the event page", () => {
-    const body = eventsCalendar([base], now);
-    expect(body).toContain("DTSTART:20261124T230000Z\r\n");
-    expect(body).toContain("DTEND:20261125T003000Z\r\n");
-    expect(body).toContain(`URL:${site.url}${eventPagePath(base.id)}\r\n`);
-    expect(body).toContain("DTSTAMP:20261101T120000Z\r\n");
-  });
-
-  it("lists a date-only listing as a whole day, in the chapter's zone", () => {
-    const body = eventsCalendar(
-      [{ ...base, reminder: true, startsAt: at("2026-12-04T15:00:00Z") }],
-      now,
-    );
-    expect(body).toContain("DTSTART;VALUE=DATE:20261204\r\n");
-    expect(body).toContain("DTEND;VALUE=DATE:20261205\r\n");
-  });
-
-  it("keeps the recent past and upcoming, and drops the old archive", () => {
-    const day = 24 * 60 * 60 * 1000;
-    const old = {
-      ...base,
-      id: "old",
-      startsAt: new Date(now.getTime() - (FEED_PAST_DAYS + 1) * day),
-    };
-    const recent = {
-      ...base,
-      id: "recent",
-      startsAt: new Date(now.getTime() - (FEED_PAST_DAYS - 1) * day),
-    };
-    const body = eventsCalendar([old, base, recent], now);
-    expect(body).not.toContain("UID:old@");
-    expect(body.indexOf("UID:recent@")).toBeLessThan(
-      body.indexOf(`UID:${base.id}@`),
-    );
-  });
-
-  it("is a valid empty calendar when nothing is on", () => {
-    const body = eventsCalendar([], now);
-    expect(body).toContain("BEGIN:VCALENDAR\r\n");
-    expect(body).not.toContain("BEGIN:VEVENT");
-    expect(body.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  it("is subscribed to at the one URL the backend serves", () => {
+    expect(feedUrl).toBe(`${site.url}/events.ics`);
+    expect(webcalUrl).toBe(feedUrl.replace(/^https:/, "webcal:"));
   });
 });
 

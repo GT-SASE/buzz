@@ -1,0 +1,123 @@
+{
+  "now": "2026-11-22T17:00:00.000Z",
+  "origin": "https://buzzsase.vercel.app",
+  "events": [
+    {
+      "id": "11111111-1111-4111-8111-000000000004",
+      "title": "GBM 4",
+      "description": "Bring a dish, or just yourself.",
+      "location": "Student Center, Room 117",
+      "startsAt": "2026-11-24T23:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "22222222-2222-4222-8222-000000000001",
+      "title": "Résumé review; bring ID, a \\ backslash 😀",
+      "description": "Line one\r\nLine two\rLine three\nLine fourfive six seven\u0000eight\u0007nine\u000bten\feleven\u001ftwelvethirteen\ttabc1\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:injected",
+      "location": "Klaus 1116\r\nATTENDEE:mailto:x@example.org",
+      "startsAt": "2026-12-02T23:00:00.000Z",
+      "modifiedAt": "2026-11-20T08:30:15.999Z",
+      "reminder": false
+    },
+    {
+      "id": "33333333-3333-4333-8333-000000000002",
+      "title": "é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀",
+      "description": "Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. Bring a laptop; we build, then eat. ",
+      "location": "Klaus Advanced Computing Building, Room 1116, 266 Ferst Dr NW, Atlanta, GA 30332; second floor lobby",
+      "startsAt": "2026-12-09T22:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "44444444-4444-4444-8444-000000000003",
+      "title": "Career Fair",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-12-05T03:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": true
+    },
+    {
+      "id": "44444444-4444-4444-8444-000000000005",
+      "title": "Info session",
+      "description": "Hosted by campus.",
+      "location": "",
+      "startsAt": "2027-03-31T02:30:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": true
+    },
+    {
+      "id": "55555555-5555-4555-8555-000000000006",
+      "title": "Hack night",
+      "description": "",
+      "location": "Van Leer",
+      "startsAt": "2027-03-14T05:30:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "b-tie",
+      "title": "Second by id",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-12-12T20:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "a-tie",
+      "title": "First by id",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-12-12T20:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "odd/id with space,comma;semié'()!~*",
+      "title": "Odd id",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-12-14T20:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "recent",
+      "title": "Recent",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-08-25T17:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "edge-in",
+      "title": "On the edge",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-08-24T17:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "edge-out",
+      "title": "Just past the edge",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-08-24T16:59:59.999Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    },
+    {
+      "id": "old",
+      "title": "Old",
+      "description": null,
+      "location": null,
+      "startsAt": "2026-05-06T17:00:00.000Z",
+      "modifiedAt": "2026-11-01T12:00:00.000Z",
+      "reminder": false
+    }
+  ]
+}

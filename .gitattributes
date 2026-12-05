@@ -7,4 +7,7 @@
 *.woff binary
 *.woff2 binary
 
+# iCalendar ends every line in CRLF, and a golden feed is compared byte for byte.
+*.ics -text
+
 bun.lock linguist-generated=true -diff

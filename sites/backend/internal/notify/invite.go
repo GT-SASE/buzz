@@ -5,12 +5,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/ics"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 )
-
-// calendarLength is how long an entry on a member's calendar is: events store a
-// start time only, and an entry needs an end (EVENT_CALENDAR_LENGTH_MS).
-const calendarLength = 90 * time.Minute
 
 // InviteEvent is what an invite and a message about an event need of it.
 // Location and Description are empty when the event has none, which the
@@ -30,21 +27,13 @@ const (
 	Cancel  Method = "CANCEL"
 )
 
-// stamp is "2026-10-20T22:00:00.000Z" as "20261020T220000Z".
-func stamp(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
-
-// icsText is RFC 5545 text: backslash, semicolon, comma and every kind of line
-// break (CRLF, a lone CR, a lone LF) are escaped. One pass, so an escape is never
-// escaped again, and "\r\n" comes before "\r" so a CRLF is one break. A lone CR
-// must go too: the quoted-printable writer turns it into a real line break on the
-// wire, and what follows would then start a property of its own.
-var icsText = strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, "\r\n", `\n`, "\r", `\n`, "\n", `\n`)
-
 // InviteICS is calendar-invite.ts inviteIcs, byte for byte. One invite per
 // member per event: the UID is stable so a cancel replaces the same entry, and
 // SEQUENCE only ever grows so a re-RSVP after a cancel is treated as newer than
 // the cancel. A reading of the clock at now is its DTSTAMP and, in whole seconds,
-// its SEQUENCE.
+// its SEQUENCE. Text is escaped by ics.Text: a lone CR must go as well as a CRLF,
+// because the quoted-printable writer turns it into a real line break on the
+// wire, and what follows would then start a property of its own.
 func InviteICS(method Method, e InviteEvent, organizer, attendee string, now time.Time) string {
 	lines := []string{
 		"BEGIN:VCALENDAR",
@@ -52,18 +41,18 @@ func InviteICS(method Method, e InviteEvent, organizer, attendee string, now tim
 		"VERSION:2.0",
 		"METHOD:" + string(method),
 		"BEGIN:VEVENT",
-		"UID:rsvp-" + e.ID + "-" + icsText.Replace(attendee) + "@buzz",
+		"UID:rsvp-" + e.ID + "-" + ics.Text(attendee) + "@buzz",
 		"SEQUENCE:" + strconv.FormatInt(now.Unix(), 10),
-		"DTSTAMP:" + stamp(now),
-		"DTSTART:" + stamp(e.StartsAt),
-		"DTEND:" + stamp(e.StartsAt.Add(calendarLength)),
-		"SUMMARY:" + icsText.Replace(e.Title),
+		"DTSTAMP:" + ics.DateTime(now),
+		"DTSTART:" + ics.DateTime(e.StartsAt),
+		"DTEND:" + ics.DateTime(e.StartsAt.Add(ics.EventLength)),
+		"SUMMARY:" + ics.Text(e.Title),
 	}
 	if e.Location != "" {
-		lines = append(lines, "LOCATION:"+icsText.Replace(e.Location))
+		lines = append(lines, "LOCATION:"+ics.Text(e.Location))
 	}
 	if e.Description != "" {
-		lines = append(lines, "DESCRIPTION:"+icsText.Replace(e.Description))
+		lines = append(lines, "DESCRIPTION:"+ics.Text(e.Description))
 	}
 	status := "CONFIRMED"
 	if method == Cancel {
