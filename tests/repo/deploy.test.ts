@@ -185,17 +185,26 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend and the two crons to the backend", () => {
+  it("sends only /api/backend, the two crons and the image routes to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
+      "/board/photo/(.*)",
+      "/page-image/(.*)",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
     expect(serviceFor("/api/cron/elections")).toBe("backend");
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
+    expect(serviceFor("/board/photo/9f1c")).toBe("backend");
+    expect(serviceFor("/page-image/9f1c")).toBe("backend");
     for (const path of [
+      // The board page itself stays Next's; only the photos under it are Go's.
+      "/board",
+      "/board/photo",
+      "/board/photos/x",
+      "/page-image",
       "/",
       "/portal/signin",
       "/api/rpc/buzz.v1.EventService/GetById",
@@ -212,6 +221,16 @@ describe("vercel deploy", () => {
       source: "/(.*)",
       destination: { service: "frontend" },
     });
+  });
+
+  it("serves the image routes from Go, with no Next route left behind", () => {
+    const images = readFileSync("sites/backend/cmd/server/images.go", "utf8");
+    for (const dir of ["/board/photo", "/page-image"]) {
+      expect(images).toContain(`"${dir}/"`);
+      expect(
+        existsSync(`sites/web/src/app/(marketing)${dir}/[id]/route.ts`),
+      ).toBe(false);
+    }
   });
 
   it("keeps /rpc and /internal off the public rewrites", () => {

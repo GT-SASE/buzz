@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "bun:test";
 
@@ -99,6 +99,22 @@ describe("reserved slugs track the app router", () => {
     const segments = topLevelSegments(appDir);
     expect(segments).toContain("about");
     expect(segments).toContain("sitemap");
+    const missing = segments.filter((name) => !RESERVED_PAGE_SLUGS.has(name));
+    expect(missing).toEqual([]);
+  });
+
+  // A path vercel.toml sends to the Go backend is no folder of the app, but a page
+  // published at its first segment is shadowed all the same.
+  it("reserves the first segment of every path rewritten to the backend", () => {
+    const { rewrites } = Bun.TOML.parse(
+      readFileSync(resolve(import.meta.dirname, "../../vercel.toml"), "utf8"),
+    ) as { rewrites: { source: string; destination: { service: string } }[] };
+    const segments = rewrites
+      .filter((rewrite) => rewrite.destination.service === "backend")
+      .map((rewrite) => /^\/([^/(]+)/.exec(rewrite.source)?.[1] ?? "");
+    expect(segments).toContain("api");
+    expect(segments).toContain("board");
+    expect(segments).toContain("page-image");
     const missing = segments.filter((name) => !RESERVED_PAGE_SLUGS.has(name));
     expect(missing).toEqual([]);
   });

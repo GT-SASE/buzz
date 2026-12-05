@@ -415,21 +415,22 @@ func TestFindPagesFiftyAtATime(t *testing.T) {
 	if err != nil || !regexp.MustCompile(`^rpc \d+  table \d+  route \d+  cmd \d+  migration \d+$`).MatchString(counts) {
 		t.Fatalf("counts = %q, %v", counts, err)
 	}
-	first, _ := r.find("", "route", 1)
+	// The rpc methods are the kind with more than a page, however many route folders the web app has.
+	first, _ := r.find("", "rpc", 1)
 	lines := strings.Split(first, "\n")
-	if len(lines) != 51 || lines[50] != "more: page=2" || !regexp.MustCompile(`^/\S* {2}(api|marketing|portal member|portal admin)$`).MatchString(lines[0]) {
+	if len(lines) != 51 || lines[50] != "more: page=2" || !regexp.MustCompile(`^\w+\.\w+ {2}[A-Z_]+$`).MatchString(lines[0]) {
 		t.Errorf("first page: %d lines, first %q, last %q", len(lines), lines[0], lines[len(lines)-1])
 	}
-	if out, _ := r.find("", "route", 99); !strings.HasPrefix(out, "no page 99") {
+	if out, _ := r.find("", "rpc", 99); !strings.HasPrefix(out, "no page 99") {
 		t.Errorf("page 99 = %q", out)
 	}
 	var total int
 	for _, part := range strings.Split(counts, "  ") {
-		if rest, ok := strings.CutPrefix(part, "route "); ok {
+		if rest, ok := strings.CutPrefix(part, "rpc "); ok {
 			_, _ = fmt.Sscanf(rest, "%d", &total)
 		}
 	}
-	if out, _ := r.find("", "route", (total+49)/50); strings.Contains(out, "more:") {
+	if out, _ := r.find("", "rpc", (total+49)/50); strings.Contains(out, "more:") {
 		t.Errorf("the last page has a footer: %q", out)
 	}
 }
