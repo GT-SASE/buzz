@@ -67,9 +67,7 @@ func Start(t *testing.T, newHandlers ...func(...connect.HandlerOption) (string, 
 			t.Fatal(err)
 		}
 	}
-	mux := http.NewServeMux()
-	mux.Handle(rpc.Prefix+"/", m)
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(m)
 	t.Cleanup(srv.Close)
 	return &Server{URL: srv.URL + rpc.Prefix, Log: log}
 }
