@@ -3,7 +3,10 @@
 // the MCP status reads.
 package siteurl
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 // Dev is the origin of the web app's dev server.
 const Dev = "http://localhost:3000"
@@ -18,6 +21,20 @@ func Configured(getenv func(string) string) string {
 		return "https://" + v
 	}
 	return ""
+}
+
+// Check is an error when the deployment is a Vercel production or preview one and
+// nothing names its origin: FromEnv would answer Dev, and member email and
+// Discord posts would link to localhost. The server stops at start instead, as
+// the web build does (sites/web/public-config.ts).
+func Check(getenv func(string) string) error {
+	switch getenv("VERCEL_ENV") {
+	case "production", "preview":
+		if Configured(getenv) == "" {
+			return errors.New("SITE_URL is not set and Vercel sent no VERCEL_PROJECT_PRODUCTION_URL")
+		}
+	}
+	return nil
 }
 
 // FromEnv is Configured, or Dev when nothing is set.

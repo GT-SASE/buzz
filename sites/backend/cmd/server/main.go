@@ -22,6 +22,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
 // version is a fuller repo version than package.json has, when a build knows
@@ -100,6 +101,11 @@ func run(ctx context.Context, ln net.Listener, h http.Handler) error {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if err := siteurl.Check(os.Getenv); err != nil {
+		slog.Error("no site origin: links in messages would point at localhost", "err", err)
+		os.Exit(1)
+	}
 
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
 	secret := os.Getenv("BACKEND_INTERNAL_SECRET")

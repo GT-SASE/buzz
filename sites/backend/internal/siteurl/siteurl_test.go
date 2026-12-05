@@ -26,3 +26,26 @@ func TestOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckStopsAVercelDeployWithNoOrigin(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		env     map[string]string
+		wantErr bool
+	}{
+		{"production with nothing", map[string]string{"VERCEL_ENV": "production"}, true},
+		{"preview with nothing", map[string]string{"VERCEL_ENV": "preview"}, true},
+		{"production with a blank SITE_URL", map[string]string{"VERCEL_ENV": "production", "SITE_URL": " "}, true},
+		{"production with SITE_URL", map[string]string{"VERCEL_ENV": "production", "SITE_URL": "https://site.example"}, false},
+		{"preview with the production domain", map[string]string{"VERCEL_ENV": "preview", "VERCEL_PROJECT_PRODUCTION_URL": "chapter.example.edu"}, false},
+		{"vercel dev with nothing", map[string]string{"VERCEL_ENV": "development"}, false},
+		{"off Vercel with nothing", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := Check(func(k string) string { return tc.env[k] })
+			if (err != nil) != tc.wantErr {
+				t.Errorf("Check = %v, want an error: %v", err, tc.wantErr)
+			}
+		})
+	}
+}
