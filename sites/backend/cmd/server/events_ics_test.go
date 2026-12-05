@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -126,6 +130,113 @@ func TestEventsICSNeverAnswersAnEmptyCalendarForAFailure(t *testing.T) {
 		if rec.Header().Get("Content-Disposition") != "" {
 			t.Errorf("%s: Content-Disposition = %q", name, rec.Header().Get("Content-Disposition"))
 		}
+	}
+}
+
+// A caller who changes the query string on every request gets past the CDN each
+// time, so the service itself must read the database once a minute, not once a
+// request.
+func TestEventsICSReadsTheDatabaseOnceForDifferentQueryStrings(t *testing.T) {
+	pool := feedRig(t)
+	engine := newEngine(build{}, nil)
+	mountEventsICS(engine, pool, feedOrigin, feedClock)
+	get := func(target string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody))
+		return rec
+	}
+
+	first := get(eventsICSPath + "?a=1")
+	if first.Code != http.StatusOK || strings.Contains(first.Body.String(), "UID:later@") {
+		t.Fatalf("first read: %d\n%s", first.Code, first.Body)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById")
+		VALUES ('later', 'Added after the first read', '2026-11-26T23:00:00Z', 'LATERCODE', 'officer')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{eventsICSPath + "?b=2", eventsICSPath + "?b=3", eventsICSPath} {
+		if rec := get(target); rec.Code != http.StatusOK || rec.Body.String() != first.Body.String() {
+			t.Errorf("%s did not answer the kept feed: %d\n%s", target, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestFeedMemoReadsOnceForCallersThatArriveTogether(t *testing.T) {
+	var reads atomic.Int32
+	release := make(chan struct{})
+	m := newFeedMemo(func(context.Context, time.Time) ([]byte, error) {
+		reads.Add(1)
+		<-release
+		return []byte("feed"), nil
+	}, time.Minute, feedClock)
+
+	const callers = 24
+	var wg sync.WaitGroup
+	bodies := make([]string, callers)
+	for i := range callers {
+		wg.Go(func() {
+			body, err := m.get(t.Context())
+			if err != nil {
+				t.Error(err)
+			}
+			bodies[i] = string(body)
+		})
+	}
+	// Let every caller reach the flight, then let the one read finish.
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
+
+	if n := reads.Load(); n != 1 {
+		t.Errorf("%d reads for %d callers, want 1", n, callers)
+	}
+	for i, body := range bodies {
+		if body != "feed" {
+			t.Errorf("caller %d got %q", i, body)
+		}
+	}
+}
+
+func TestFeedMemoReadsAgainWhenTheMinuteIsUp(t *testing.T) {
+	clock := feedNow
+	var reads int
+	m := newFeedMemo(func(context.Context, time.Time) ([]byte, error) {
+		reads++
+		return []byte("feed"), nil
+	}, time.Minute, func() time.Time { return clock })
+
+	for _, step := range []struct {
+		advance time.Duration
+		reads   int
+	}{{0, 1}, {59 * time.Second, 1}, {time.Second, 2}, {30 * time.Second, 2}} {
+		clock = clock.Add(step.advance)
+		if _, err := m.get(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if reads != step.reads {
+			t.Errorf("after %v: %d reads, want %d", step.advance, reads, step.reads)
+		}
+	}
+}
+
+// A failed read is not kept: the next caller reads again, and nothing but a
+// feed that was read is ever answered as the feed.
+func TestFeedMemoKeepsNoFailure(t *testing.T) {
+	var reads int
+	m := newFeedMemo(func(context.Context, time.Time) ([]byte, error) {
+		reads++
+		if reads == 1 {
+			return nil, errors.New("connection refused")
+		}
+		return []byte("feed"), nil
+	}, time.Minute, feedClock)
+
+	if body, err := m.get(t.Context()); err == nil || body != nil {
+		t.Fatalf("a failed read answered %q, %v", body, err)
+	}
+	body, err := m.get(t.Context())
+	if err != nil || string(body) != "feed" || reads != 2 {
+		t.Errorf("after the failure: %q, %v, %d reads", body, err, reads)
 	}
 }
 

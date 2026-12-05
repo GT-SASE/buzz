@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/eventfeed"
@@ -21,9 +23,15 @@ const eventsICSPath = "/events.ics"
 // well before any platform timeout.
 const eventsICSTimeout = 10 * time.Second
 
+// eventsICSMemo is how long a rendered feed is reused. The CDN keeps the answer
+// an hour, but it keys on the whole URL, so a caller who adds a changing query
+// string reaches this service every time: with the memo that costs the database
+// one read a minute, not one a request.
+const eventsICSMemo = time.Minute
+
 // mountEventsICS serves the public events as a subscribable iCalendar feed on
 // engine, to anyone: GET and HEAD, with no secret. It is what the site's calendar
-// shows, read afresh on each request, and the CDN keeps it an hour. now is the
+// shows, read at most once a minute and kept by the CDN an hour. now is the
 // clock, and origin the site's own address (siteurl.FromEnv).
 //
 // A feed that cannot be read answers 503 and says nothing of why. It is never
@@ -37,29 +45,90 @@ func mountEventsICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now f
 	if originErr != nil {
 		slog.Error("SITE_URL is not an origin: /events.ics will answer 503", "err", originErr)
 	}
+	memo := newFeedMemo(func(ctx context.Context, at time.Time) ([]byte, error) {
+		events, err := eventfeed.Load(ctx, buzz.New(pool), at)
+		if err != nil {
+			return nil, err
+		}
+		return []byte(eventfeed.Calendar(events, at, origin)), nil
+	}, eventsICSMemo, now)
+
 	getHead(engine, eventsICSPath, func(c *gin.Context) {
 		if pool == nil || originErr != nil {
 			feedUnavailable(c)
 			return
 		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), eventsICSTimeout)
-		defer cancel()
-		at := now()
-		events, err := eventfeed.Load(ctx, buzz.New(pool), at)
+		body, err := memo.get(c.Request.Context())
 		if err != nil {
 			// A connection error names the host and the user: it stays in the log.
-			slog.ErrorContext(ctx, "events feed failed", "err", err)
+			slog.ErrorContext(c.Request.Context(), "events feed failed", "err", err)
 			feedUnavailable(c)
 			return
 		}
 		c.Header("Content-Disposition", `inline; filename="gt-sase-events.ics"`)
 		c.Header("Cache-Control", "public, s-maxage=3600")
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.Data(http.StatusOK, "text/calendar; charset=utf-8", []byte(eventfeed.Calendar(events, at, origin)))
+		c.Data(http.StatusOK, "text/calendar; charset=utf-8", body)
 	})
 }
 
 func feedUnavailable(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	http.Error(c.Writer, "unavailable", http.StatusServiceUnavailable)
+}
+
+// feedMemo renders the feed at most once per ttl, however many callers ask, as
+// cachedProbe does for /healthz/db: callers that arrive while a read runs share
+// its answer. Only a success is kept. A failure is passed to the callers that
+// were waiting and the next caller reads again, so one blip never becomes a
+// minute of 503s, and a failure is never taken for the calendar.
+type feedMemo struct {
+	render func(context.Context, time.Time) ([]byte, error)
+	ttl    time.Duration
+	now    func() time.Time
+
+	flight singleflight.Group
+	mu     sync.Mutex
+	at     time.Time // when body was rendered; zero before the first success.
+	body   []byte
+}
+
+func newFeedMemo(render func(context.Context, time.Time) ([]byte, error), ttl time.Duration, now func() time.Time) *feedMemo {
+	return &feedMemo{render: render, ttl: ttl, now: now}
+}
+
+func (m *feedMemo) get(ctx context.Context) ([]byte, error) {
+	if body, ok := m.fresh(); ok {
+		return body, nil
+	}
+	v, err, _ := m.flight.Do("feed", func() (any, error) {
+		// A caller that missed the memo just as another's read finished comes here as a
+		// flight of its own. It takes that answer, and does not read again.
+		if body, ok := m.fresh(); ok {
+			return body, nil
+		}
+		// The caller that starts the read may hang up while others wait on it.
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventsICSTimeout)
+		defer cancel()
+		at := m.now()
+		body, err := m.render(rctx, at)
+		if err != nil {
+			return nil, err
+		}
+		m.mu.Lock()
+		m.at, m.body = at, body
+		m.mu.Unlock()
+		return body, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	body, _ := v.([]byte)
+	return body, nil
+}
+
+func (m *feedMemo) fresh() ([]byte, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.body, !m.at.IsZero() && m.now().Sub(m.at) < m.ttl
 }
