@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 )
@@ -35,32 +37,32 @@ type drained struct {
 	Owed     int `json:"owed"`
 }
 
-// mountDrain serves drainPath on mux. A call is POST only, and needs the internal
+// mountDrain serves drainPath on engine. A call is POST only, and needs the internal
 // secret (`x-buzz-internal`, compared in constant time); with the secret unset or
 // too short every call is 401 and nothing runs. flows is nil when no database is
 // configured, and a call that gets past the secret then answers 503.
-func mountDrain(mux *http.ServeMux, flows *flow.Flow, secret string) {
+func mountDrain(engine *gin.Engine, flows *flow.Flow, secret string) {
 	allowed := auth.Internal(secret)
-	mux.HandleFunc("POST "+drainPath, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		if !allowed(r.Header) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+	engine.POST(drainPath, func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		if !allowed(c.Request.Header) {
+			http.Error(c.Writer, "unauthorized", http.StatusUnauthorized)
 			return
 		}
 		if flows == nil {
-			http.Error(w, "database is not configured", http.StatusServiceUnavailable)
+			http.Error(c.Writer, "database is not configured", http.StatusServiceUnavailable)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), drainTimeout)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), drainTimeout)
 		defer cancel()
 		out, err := flows.Drain(ctx, time.Now().Add(drainWindow))
 		if err != nil {
 			slog.ErrorContext(ctx, "election announcement drain failed", "err", err)
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			http.Error(c.Writer, "internal error", http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(drained{Finished: out.Finished, Owed: out.Owed}); err != nil && !errors.Is(err, context.Canceled) {
+		c.Header("Content-Type", "application/json")
+		if err := json.NewEncoder(c.Writer).Encode(drained{Finished: out.Finished, Owed: out.Owed}); err != nil && !errors.Is(err, context.Canceled) {
 			slog.ErrorContext(ctx, "election announcement drain reply failed", "err", err)
 		}
 	})

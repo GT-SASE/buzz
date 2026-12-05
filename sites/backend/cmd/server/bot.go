@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/endpoint"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/handlers"
@@ -19,6 +21,10 @@ import (
 // rewrites send here: the root vercel.toml keeps it so, with no rewrite source that
 // matches /internal (tests/repo/deploy.test.ts fails if one does).
 const botPrefix = "/internal/discord/"
+
+// botRoutes is every path under botPrefix, for any method: the subtree that a
+// pattern ending in a slash was.
+const botRoutes = botPrefix + "*path"
 
 // openBot connects the bot's own role, bot_app, from DISCORD_BOT_DATABASE_URL. It is
 // not DATABASE_URL: the bot's role has no grant on buzz's tables, and buzz's has none
@@ -34,7 +40,7 @@ func openBot(ctx context.Context) (*bot.Store, error) {
 
 // mountBot serves the bot's two internal routes, which only a caller holding the
 // internal secret reaches.
-func mountBot(mux *http.ServeMux, store *bot.Store, secret string) error {
+func mountBot(engine *gin.Engine, store *bot.Store, secret string) error {
 	router, _, err := handlers.Registry()
 	if err != nil {
 		return err
@@ -48,20 +54,20 @@ func mountBot(mux *http.ServeMux, store *bot.Store, secret string) error {
 	if err != nil {
 		return err
 	}
-	mux.Handle(botPrefix, handler)
+	engine.Any(botRoutes, gin.WrapH(handler))
 	return nil
 }
 
 // mountBotOff answers the bot's routes when it could not be set up: 401 to a caller
 // without the internal secret, as the real routes do, and a fixed 503 to one with it.
-func mountBotOff(mux *http.ServeMux, secret string) {
+func mountBotOff(engine *gin.Engine, secret string) {
 	internal := auth.Internal(secret)
-	mux.HandleFunc(botPrefix, func(w http.ResponseWriter, r *http.Request) {
-		if !internal(r.Header) {
-			http.Error(w, "internal secret required", http.StatusUnauthorized)
+	engine.Any(botRoutes, func(c *gin.Context) {
+		if !internal(c.Request.Header) {
+			http.Error(c.Writer, "internal secret required", http.StatusUnauthorized)
 			return
 		}
-		http.Error(w, "the bot is unavailable", http.StatusServiceUnavailable)
+		http.Error(c.Writer, "the bot is unavailable", http.StatusServiceUnavailable)
 	})
 }
 
@@ -70,15 +76,15 @@ func mountBotOff(mux *http.ServeMux, secret string) {
 // what closes it. Whatever is wrong with the bot, the rest of the server runs: its
 // routes answer 503 instead, and the log names the setting and never its value, because
 // a connection error can quote the connection string.
-func startBot(ctx context.Context, mux *http.ServeMux, secret string) (store *bot.Store, stop func()) {
-	return startBotWith(ctx, mux, secret, mountBot)
+func startBot(ctx context.Context, engine *gin.Engine, secret string) (store *bot.Store, stop func()) {
+	return startBotWith(ctx, engine, secret, mountBot)
 }
 
-func startBotWith(ctx context.Context, mux *http.ServeMux, secret string, mount func(*http.ServeMux, *bot.Store, string) error) (store *bot.Store, stop func()) {
+func startBotWith(ctx context.Context, engine *gin.Engine, secret string, mount func(*gin.Engine, *bot.Store, string) error) (store *bot.Store, stop func()) {
 	store, err := openBot(ctx)
 	if err != nil {
 		slog.Error("the bot is off, and so is its cron route: DISCORD_BOT_DATABASE_URL is not usable", "setting", "DISCORD_BOT_DATABASE_URL")
-		mountBotOff(mux, secret)
+		mountBotOff(engine, secret)
 		return nil, func() {}
 	}
 	stop = func() {
@@ -86,9 +92,9 @@ func startBotWith(ctx context.Context, mux *http.ServeMux, secret string, mount 
 			store.Close()
 		}
 	}
-	if err := mount(mux, store, secret); err != nil {
+	if err := mount(engine, store, secret); err != nil {
 		slog.Error("the bot is off: its routes could not be set up", "detail", fmt.Sprintf("%T", err))
-		mountBotOff(mux, secret)
+		mountBotOff(engine, secret)
 	}
 	return store, stop
 }

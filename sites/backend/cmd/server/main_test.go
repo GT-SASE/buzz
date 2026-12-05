@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
@@ -22,6 +23,12 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
+func TestMain(m *testing.M) {
+	// Debug mode, Gin's default, prints every route a test mounts.
+	gin.SetMode(gin.TestMode)
+	os.Exit(m.Run())
+}
+
 func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -30,7 +37,7 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 }
 
 func TestVersion(t *testing.T) {
-	rec := get(t, newMux(build{Version: "3.0.12", Commit: "abc1234"}, nil), "/api/backend/version")
+	rec := get(t, newEngine(build{Version: "3.0.12", Commit: "abc1234"}, nil), "/api/backend/version")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -74,9 +81,40 @@ func TestCurrentBuildReportsTheRepoVersion(t *testing.T) {
 }
 
 func TestHealthz(t *testing.T) {
-	rec := get(t, newMux(build{}, nil), "/healthz")
+	rec := get(t, newEngine(build{}, nil), "/healthz")
 	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 		t.Fatalf("got %d %q, want 200 \"ok\"", rec.Code, rec.Body.String())
+	}
+}
+
+// The engine routes as net/http's mux did where a caller can tell: a GET route
+// answers HEAD, a known path with the wrong method is 405 with its Allow header,
+// a path with a slash its route lacks is 404 and not a redirect, and a subtree
+// the bot or the RPC mux owns reaches the secret check whatever the path under it.
+func TestEngineRoutesAsTheNetHTTPMuxDid(t *testing.T) {
+	engine := newEngine(build{}, nil)
+	if err := mountBot(engine, nil, testSecret); err != nil {
+		t.Fatal(err)
+	}
+	if err := mountRPC(engine, stack{cfg: rpc.Config{Internal: auth.Internal(testSecret)}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, path, allow string
+		want                int
+	}{
+		{http.MethodHead, "/healthz", "", http.StatusOK},
+		{http.MethodPost, "/healthz", "GET, HEAD", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/healthz/", "", http.StatusNotFound},
+		{http.MethodGet, "/nope", "", http.StatusNotFound},
+		{http.MethodDelete, "/internal/discord/anything", "", http.StatusUnauthorized},
+		{http.MethodGet, "/rpc/nope", "", http.StatusUnauthorized},
+	} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, http.NoBody))
+		if rec.Code != tc.want || rec.Header().Get("Allow") != tc.allow || rec.Header().Get("Location") != "" {
+			t.Errorf("%s %s: %d (Allow %q, Location %q), want %d (Allow %q)", tc.method, tc.path, rec.Code, rec.Header().Get("Allow"), rec.Header().Get("Location"), tc.want, tc.allow)
+		}
 	}
 }
 
@@ -84,7 +122,7 @@ func TestHealthzDB(t *testing.T) {
 	t.Parallel()
 	t.Run("answers ok when the probe passes", func(t *testing.T) {
 		t.Parallel()
-		rec := get(t, newMux(build{}, func(context.Context) error { return nil }), "/healthz/db")
+		rec := get(t, newEngine(build{}, func(context.Context) error { return nil }), "/healthz/db")
 		if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 			t.Fatalf("got %d %q, want 200 \"ok\"", rec.Code, rec.Body.String())
 		}
@@ -93,7 +131,7 @@ func TestHealthzDB(t *testing.T) {
 	t.Run("answers 503 and leaks no detail when it fails", func(t *testing.T) {
 		t.Parallel()
 		secret := "failed to connect to host=ep-secret.neon.tech user=app"
-		rec := get(t, newMux(build{}, func(context.Context) error { return errors.New(secret) }), "/healthz/db")
+		rec := get(t, newEngine(build{}, func(context.Context) error { return errors.New(secret) }), "/healthz/db")
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("status = %d, want 503", rec.Code)
 		}
@@ -108,13 +146,13 @@ func TestHealthzDB(t *testing.T) {
 func TestHealthzDBWithAPool(t *testing.T) {
 	pool, _ := testdb.New(t)
 	probe := func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }
-	mux := newMux(build{}, probe)
+	engine := newEngine(build{}, probe)
 
-	if rec := get(t, mux, "/healthz/db"); rec.Code != http.StatusOK {
+	if rec := get(t, engine, "/healthz/db"); rec.Code != http.StatusOK {
 		t.Fatalf("with a database: status = %d, want 200", rec.Code)
 	}
 	pool.Close()
-	if rec := get(t, mux, "/healthz/db"); rec.Code != http.StatusServiceUnavailable {
+	if rec := get(t, engine, "/healthz/db"); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("after the pool closed: status = %d, want 503", rec.Code)
 	}
 }
@@ -179,12 +217,12 @@ var testSecret = strings.Repeat("s", auth.MinSecretLen)
 // rpcServer is the real routes with the services mounted behind a secret.
 func rpcServer(t *testing.T, secret string) http.Handler {
 	t.Helper()
-	mux := newMux(build{}, nil)
+	engine := newEngine(build{}, nil)
 	s := stack{cfg: rpc.Config{Internal: auth.Internal(secret)}}
-	if err := mountRPC(mux, s); err != nil {
+	if err := mountRPC(engine, s); err != nil {
 		t.Fatal(err)
 	}
-	return mux
+	return engine
 }
 
 // eachMethod calls fn with "/<service>/<method>" for every method of every
@@ -223,12 +261,12 @@ func post(t *testing.T, h http.Handler, path, internal string) *httptest.Respons
 // caller under /rpc and is absent anywhere else. A service mounted without the
 // Mux's options, mounted outside the Mux, or left unmounted fails here.
 func TestRPCRefusesAnonymousCallers(t *testing.T) {
-	mux := rpcServer(t, testSecret)
+	engine := rpcServer(t, testSecret)
 	eachMethod(t, func(method string) {
-		if rec := post(t, mux, "/rpc"+method, testSecret); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"unauthenticated"`) || strings.Contains(rec.Body.String(), "Internal secret") {
+		if rec := post(t, engine, "/rpc"+method, testSecret); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"unauthenticated"`) || strings.Contains(rec.Body.String(), "Internal secret") {
 			t.Errorf("/rpc%s: got %d %s, want 401 unauthenticated from the access check", method, rec.Code, rec.Body.String())
 		}
-		if rec := post(t, mux, method, testSecret); rec.Code != http.StatusNotFound {
+		if rec := post(t, engine, method, testSecret); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: got %d, want 404: a service is mounted outside /rpc", method, rec.Code)
 		}
 	})
@@ -240,11 +278,11 @@ func TestRPCAnswersAsTheAuthenticatedCaller(t *testing.T) {
 	live := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret), Authenticate: func(context.Context, http.Header) (*rpc.Caller, error) {
 		return &rpc.Caller{ID: "live", Email: "live@example.com", Role: "MEMBER"}, nil
 	}}}
-	mux := newMux(build{}, nil)
-	if err := mountRPC(mux, live); err != nil {
+	engine := newEngine(build{}, nil)
+	if err := mountRPC(engine, live); err != nil {
 		t.Fatal(err)
 	}
-	rec := post(t, mux, "/rpc/buzz.v1.AuthService/Whoami", testSecret)
+	rec := post(t, engine, "/rpc/buzz.v1.AuthService/Whoami", testSecret)
 	var body struct{ ID string }
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.ID != "live" {
 		t.Errorf("Whoami answered %d %s (%v), want the caller live", rec.Code, rec.Body.String(), err)
@@ -264,9 +302,9 @@ func TestRPCRefusesWithoutTheInternalSecret(t *testing.T) {
 		"secret unset":      {server: ""},
 		"secret only space": {server: strings.Repeat(" ", 40), header: ""},
 	} {
-		mux := rpcServer(t, tc.server)
+		engine := rpcServer(t, tc.server)
 		eachMethod(t, func(method string) {
-			rec := post(t, mux, "/rpc"+method, tc.header)
+			rec := post(t, engine, "/rpc"+method, tc.header)
 			if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "Internal secret required.") {
 				t.Errorf("%s: /rpc%s: got %d %s, want 401 Internal secret required.", name, method, rec.Code, rec.Body.String())
 			}

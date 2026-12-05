@@ -47,23 +47,23 @@ func owedAnnouncement(t *testing.T) (*flow.Flow, *electiontest.Sender) {
 
 func TestDrainRouteRefusesEveryoneWithoutTheInternalSecretAndSendsWithIt(t *testing.T) {
 	f, sent := owedAnnouncement(t)
-	mux := http.NewServeMux()
-	mountDrain(mux, f, testSecret)
+	engine := newEngine(build{}, nil)
+	mountDrain(engine, f, testSecret)
 
 	for name, internal := range map[string]string{"no header": "", "a wrong secret": strings.Repeat("x", auth.MinSecretLen), "a prefix of it": testSecret[:len(testSecret)-1]} {
-		if rec := callDrain(t, mux, http.MethodPost, internal); rec.Code != http.StatusUnauthorized {
+		if rec := callDrain(t, engine, http.MethodPost, internal); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s answered %d, want 401", name, rec.Code)
 		}
 	}
 	// The route answers POST only, whoever asks.
-	if rec := callDrain(t, mux, http.MethodGet, testSecret); rec.Code != http.StatusMethodNotAllowed {
+	if rec := callDrain(t, engine, http.MethodGet, testSecret); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET answered %d, want 405", rec.Code)
 	}
 	if sent.Count() != 0 {
 		t.Fatalf("%d announcements went out for refused calls, want none", sent.Count())
 	}
 
-	rec := callDrain(t, mux, http.MethodPost, testSecret)
+	rec := callDrain(t, engine, http.MethodPost, testSecret)
 	if rec.Code != http.StatusOK || rec.Body.String() != `{"finished":1,"owed":0}`+"\n" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("an authorized call answered %d %q (%q), want the one announcement finished and no caching", rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
 	}
@@ -71,7 +71,7 @@ func TestDrainRouteRefusesEveryoneWithoutTheInternalSecretAndSendsWithIt(t *test
 		t.Errorf("sent = %+v, want the one announcement, each member once", sent.Calls)
 	}
 	// Nothing is left, and a second call says so without sending again.
-	if rec := callDrain(t, mux, http.MethodPost, testSecret); rec.Body.String() != `{"finished":0,"owed":0}`+"\n" || sent.Mailed("voter") != 1 {
+	if rec := callDrain(t, engine, http.MethodPost, testSecret); rec.Body.String() != `{"finished":0,"owed":0}`+"\n" || sent.Mailed("voter") != 1 {
 		t.Errorf("a second call answered %q and %d mailings of the voter, want nothing more", rec.Body.String(), sent.Mailed("voter"))
 	}
 }
@@ -82,10 +82,10 @@ func TestDrainRouteFailsClosedWhenTheSecretIsUnsetOrShort(t *testing.T) {
 	// announcement stays queued for a deployment that has the secret.
 	f, sent := owedAnnouncement(t)
 	for _, secret := range []string{"", "short", strings.Repeat(" ", 64)} {
-		mux := http.NewServeMux()
-		mountDrain(mux, f, secret)
+		engine := newEngine(build{}, nil)
+		mountDrain(engine, f, secret)
 		for _, internal := range []string{"", secret, "short", testSecret} {
-			if rec := callDrain(t, mux, http.MethodPost, internal); rec.Code != http.StatusUnauthorized {
+			if rec := callDrain(t, engine, http.MethodPost, internal); rec.Code != http.StatusUnauthorized {
 				t.Errorf("secret %q, header %q: answered %d, want 401", secret, internal, rec.Code)
 			}
 		}
@@ -97,7 +97,7 @@ func TestDrainRouteFailsClosedWhenTheSecretIsUnsetOrShort(t *testing.T) {
 
 func TestDrainRouteWithNoDatabaseHidesTheCause(t *testing.T) {
 	// Without a database the secret still comes first, and no cause is in the reply.
-	none := http.NewServeMux()
+	none := newEngine(build{}, nil)
 	mountDrain(none, nil, testSecret)
 	if rec := callDrain(t, none, http.MethodPost, ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("no database and no secret: %d, want 401", rec.Code)
@@ -110,10 +110,10 @@ func TestDrainRouteWithNoDatabaseHidesTheCause(t *testing.T) {
 func TestTheDrainRouteIsNotAnRPCAndNoServiceReachesIt(t *testing.T) {
 	// The browser proxy only forwards /rpc, and a service is only mounted under it:
 	// nothing under /rpc is the drain, and the drain is not mounted by mountRPC.
-	mux := rpcServer(t, testSecret)
+	engine := rpcServer(t, testSecret)
 	for _, path := range []string{drainPath, "/rpc" + drainPath} {
-		if rec := post(t, mux, path, testSecret); rec.Code != http.StatusNotFound {
-			t.Errorf("%s answered %d on the RPC mux, want 404", path, rec.Code)
+		if rec := post(t, engine, path, testSecret); rec.Code != http.StatusNotFound {
+			t.Errorf("%s answered %d on the RPC server, want 404", path, rec.Code)
 		}
 	}
 }
@@ -123,13 +123,13 @@ func TestTheCronDrainsWhatARequestLeftBehind(t *testing.T) {
 	// (the function ended, the secret was unset), is sent by the next cron run.
 	f, sent := owedAnnouncement(t)
 	secret := strings.Repeat("c", 40)
-	mux := http.NewServeMux()
-	mountCron(mux, f, secret)
+	engine := newEngine(build{}, nil)
+	mountCron(engine, f, secret)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+secret)
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
+	engine.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK || rec.Body.String() != `{"flipped":0,"skipped":0}` {
 		t.Fatalf("the cron answered %d %q, want its usual answer", rec.Code, rec.Body.String())

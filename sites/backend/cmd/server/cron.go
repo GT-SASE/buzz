@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
@@ -26,12 +26,12 @@ type electionsRun struct {
 	Skipped int `json:"skipped"`
 }
 
-// mountCron serves the cron routes on mux. Each answers GET only, with
+// mountCron serves the cron routes on engine. Each answers GET only, with
 // `Authorization: Bearer $CRON_SECRET`; without a usable CRON_SECRET every call is
 // refused. flows is nil when no database is configured, and a call that gets
 // past the secret then fails.
-func mountCron(mux *http.ServeMux, flows *flow.Flow, secret string) {
-	mux.Handle("GET "+electionsPath, cron.Handler("cron.elections", secret, func(ctx context.Context) (any, error) {
+func mountCron(engine *gin.Engine, flows *flow.Flow, secret string) {
+	getHead(engine, electionsPath, gin.WrapH(cron.Handler("cron.elections", secret, func(ctx context.Context) (any, error) {
 		if flows == nil {
 			return nil, errors.New("DATABASE_URL is not set")
 		}
@@ -47,7 +47,7 @@ func mountCron(mux *http.ServeMux, flows *flow.Flow, secret string) {
 			slog.ErrorContext(ctx, "election announcement drain failed", "err", err)
 		}
 		return electionsRun{Flipped: len(run.Flipped), Skipped: len(run.Skipped)}, nil
-	}))
+	})))
 }
 
 // cronFlow is the flow the cron and the drain route run: on the live pool, and

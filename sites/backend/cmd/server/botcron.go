@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/client"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/reminders"
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
@@ -16,14 +18,14 @@ import (
 // the path here.
 const remindersPath = "/api/cron/discord-reminders"
 
-// mountBotCron serves the bot's cron route on mux. It answers GET only, with `Authorization: Bearer $CRON_SECRET`; a
+// mountBotCron serves the bot's cron route on engine. It answers GET only, with `Authorization: Bearer $CRON_SECRET`; a
 // missing or short secret refuses every call. The run uses the bot's own database role
 // (DISCORD_BOT_DATABASE_URL, which is not DATABASE_URL), and its reply is a fixed text: it
 // says nothing of what the run found, and the run logs its own reasons. store is nil when
 // that variable is not set, and a call that gets past the secret then fails. A test
 // passes the HTTP client the Discord client sends with; production passes nil.
-func mountBotCron(mux *http.ServeMux, store *bot.Store, secret string, httpClient *http.Client) {
-	mux.Handle("GET "+remindersPath, cron.TextHandler("cron.discord-reminders", secret, func(ctx context.Context) bool {
+func mountBotCron(engine *gin.Engine, store *bot.Store, secret string, httpClient *http.Client) {
+	getHead(engine, remindersPath, gin.WrapH(cron.TextHandler("cron.discord-reminders", secret, func(ctx context.Context) bool {
 		if store == nil {
 			slog.ErrorContext(ctx, "DISCORD_BOT_DATABASE_URL is not set")
 			return false
@@ -40,5 +42,5 @@ func mountBotCron(mux *http.ServeMux, store *bot.Store, secret string, httpClien
 			return false
 		}
 		return reminders.RunDailyJobs(ctx, deps)
-	}))
+	})))
 }
