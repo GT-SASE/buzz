@@ -103,6 +103,13 @@ destination = { service = "backend" }
 source = "/page-image/(.*)"
 destination = { service = "backend" }
 
+# The anonymous PublicService (POST /api/public/buzz.v1.PublicService/<Method>):
+# what the public pages read. It is the one RPC mount with no secret and no
+# session, and the backend serves no other service on it.
+[[rewrites]]
+source = "/api/public/(.*)"
+destination = { service = "backend" }
+
 [[rewrites]]
 source = "/(.*)"
 destination = { service = "frontend" }

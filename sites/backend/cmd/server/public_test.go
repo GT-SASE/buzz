@@ -1,0 +1,218 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
+)
+
+const announcementPath = "/api/public/buzz.v1.PublicService/Announcement"
+
+// publicStack is the real routes with /rpc behind its secret and /api/public
+// beside it, over a stack whose Authenticate would make any caller a super admin
+// and counts how often it is asked.
+func publicStack(t *testing.T, asked *atomic.Int32, live stack) *gin.Engine {
+	t.Helper()
+	live.cfg.Internal = auth.Internal(testSecret)
+	live.cfg.Authenticate = func(context.Context, http.Header) (*rpc.Caller, error) {
+		asked.Add(1)
+		return &rpc.Caller{ID: "root", Email: "root@example.com", Role: "SUPER_ADMIN"}, nil
+	}
+	engine := newEngine(build{}, nil)
+	if err := mountRPC(engine, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := mountPublic(engine, live); err != nil {
+		t.Fatal(err)
+	}
+	return engine
+}
+
+// credentials are everything a caller could bring to be taken for someone.
+func credentials(r *http.Request) {
+	r.Header.Set(auth.InternalHeader, testSecret)
+	r.Header.Set("Cookie", "__Secure-authjs.session-token=anything; authjs.session-token=anything")
+	r.Header.Set("Authorization", "Bearer "+strings.Repeat("c", 40))
+}
+
+func send(t *testing.T, h http.Handler, method, path, body string, with ...func(*http.Request)) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	for _, f := range with {
+		f(req)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+// The anonymous mount serves PublicService and nothing else, and /rpc serves
+// everything but PublicService: with every credential a caller could bring, a
+// method of any other service is not found under /api/public, and a public
+// method is not found under /rpc. So the only way to an officer's method is
+// still the secret and a session.
+func TestPublicMountServesOnlyPublicMethodsAndRPCServesNone(t *testing.T) {
+	var asked atomic.Int32
+	engine := publicStack(t, &asked, stack{})
+	var public, private int
+	eachMethodOf(t, func(method string, access buzzv1.Access) {
+		if access == buzzv1.Access_ACCESS_PUBLIC {
+			public++
+			if rec := send(t, engine, http.MethodPost, "/rpc"+method, "{}", credentials); rec.Code != http.StatusNotFound {
+				t.Errorf("/rpc%s: got %d, want 404: a public method is mounted behind the secret", method, rec.Code)
+			}
+			return
+		}
+		private++
+		for name, with := range map[string][]func(*http.Request){"anonymous": nil, "with every credential": {credentials}} {
+			if rec := send(t, engine, http.MethodPost, "/api/public"+method, "{}", with...); rec.Code != http.StatusNotFound {
+				t.Errorf("/api/public%s %s: got %d %s, want 404: a method that needs a role is mounted on the anonymous path", method, name, rec.Code, rec.Body.String())
+			}
+		}
+	})
+	if public == 0 || private == 0 {
+		t.Fatalf("%d public and %d other methods in the registry, so this checks nothing", public, private)
+	}
+	if got := asked.Load(); got != 0 {
+		t.Errorf("Authenticate ran %d times, want never: none of these calls is routed to a handler", got)
+	}
+}
+
+// What a caller brings does not make /api/public ask who they are, and the mount
+// takes POST and nothing else, reads little, sets no CORS header and is never
+// cached. None of this needs a database: the handler is never reached.
+func TestPublicMountIsAnonymousPostOnlyAndSmall(t *testing.T) {
+	var asked atomic.Int32
+	engine := publicStack(t, &asked, stack{})
+
+	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions} {
+		rec := send(t, engine, method, announcementPath, "{}", credentials, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") })
+		if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != http.MethodPost {
+			t.Errorf("%s: got %d (Allow %q), want 405 with Allow: POST", method, rec.Code, rec.Header().Get("Allow"))
+		}
+		if h := rec.Header().Get("Access-Control-Allow-Origin"); h != "" {
+			t.Errorf("%s: Access-Control-Allow-Origin = %q, want none", method, h)
+		}
+	}
+
+	big := send(t, engine, http.MethodPost, announcementPath, `{"pad":"`+strings.Repeat("a", 8<<10)+`"}`)
+	if !strings.Contains(big.Body.String(), `"resource_exhausted"`) {
+		t.Errorf("an 8 KiB body: got %d %s, want resource_exhausted", big.Code, big.Body.String())
+	}
+	if rec := send(t, engine, http.MethodPost, announcementPath, "{}", func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") }); rec.Code < 400 || rec.Code >= 500 {
+		t.Errorf("a text/plain body: got %d, want a 4xx from Connect", rec.Code)
+	}
+	if rec := send(t, engine, http.MethodPost, "/api/public/buzz.v1.PublicService/Nope", "{}"); rec.Code != http.StatusNotFound {
+		t.Errorf("an unknown method: got %d, want 404", rec.Code)
+	}
+	if rec := send(t, engine, http.MethodPost, "/api/public/", "{}"); rec.Code != http.StatusNotFound {
+		t.Errorf("the bare prefix: got %d, want 404", rec.Code)
+	}
+	// A path that needs cleaning never reaches /rpc from here, or anything else.
+	for _, path := range []string{
+		"/api/public/../rpc/buzz.v1.AuthService/Whoami", "/api/public/%2e%2e/rpc/buzz.v1.AuthService/Whoami",
+		"/api/public%2Fbuzz.v1.PublicService%2FAnnouncement", "/api/public//buzz.v1.PublicService/Announcement",
+		"/api/public/buzz.v1.PublicService//Announcement", "/api/public/./buzz.v1.PublicService/Announcement",
+	} {
+		if rec := send(t, engine, http.MethodPost, path, "{}", credentials); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", path, rec.Code)
+		}
+	}
+	if got := asked.Load(); got != 0 {
+		t.Errorf("Authenticate ran %d times for /api/public, want never", got)
+	}
+}
+
+// The banner over the wire: the same answer whoever asks and whatever they
+// bring, JSON that a browser or the web's own client can read, and never cached.
+func TestPublicMountAnswersTheBannerToAnyone(t *testing.T) {
+	pool, _ := testdb.New(t)
+	var asked atomic.Int32
+	engine := publicStack(t, &asked, stack{pool: pool})
+
+	answer := func(with ...func(*http.Request)) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := send(t, engine, http.MethodPost, announcementPath, "{}", with...)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("got %d %s, want 200", rec.Code, rec.Body.String())
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("Cache-Control = %q, want no-store", got)
+		}
+		return rec
+	}
+
+	if body := answer().Body.String(); strings.TrimSpace(body) != "{}" {
+		t.Errorf("with no banner: %s, want {}", body)
+	}
+
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO buzz_page (slug, title, description, body, published) VALUES ('site-banner', ' Spring kickoff is Thursday. ', 'See the calendar', '/events', true)`); err != nil {
+		t.Fatal(err)
+	}
+	var want, got struct {
+		Banner struct {
+			Message   string `json:"message"`
+			LinkLabel string `json:"linkLabel"`
+			LinkHref  string `json:"linkHref"`
+			UpdatedAt string `json:"updatedAt"`
+		} `json:"banner"`
+	}
+	anonymous := answer().Body.Bytes()
+	if err := json.Unmarshal(anonymous, &want); err != nil {
+		t.Fatal(err)
+	}
+	if b := want.Banner; b.Message != "Spring kickoff is Thursday." || b.LinkLabel != "See the calendar" || b.LinkHref != "/events" || b.UpdatedAt == "" {
+		t.Fatalf("banner = %+v, want the trimmed message, its link and a version", b)
+	}
+	rec := answer(credentials)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got != want {
+		t.Errorf("with every credential: %s (%v), want the anonymous answer %s", rec.Body.String(), err, anonymous)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("Authenticate ran %d times, want never", n)
+	}
+
+	// The same call under /rpc is not found, with the secret or without.
+	for _, with := range [][]func(*http.Request){nil, {credentials}} {
+		if rec := send(t, engine, http.MethodPost, "/rpc/buzz.v1.PublicService/Announcement", "{}", with...); rec.Code != http.StatusNotFound && rec.Code != http.StatusUnauthorized {
+			t.Errorf("/rpc: got %d, want 404 or 401", rec.Code)
+		}
+	}
+}
+
+// A database that fails is a 500 that says nothing about it, and the cause is in
+// the log; the web reads it as an error and keeps no empty banner.
+func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
+	pool, _ := testdb.New(t)
+	pool.Close()
+	var asked atomic.Int32
+	var log strings.Builder
+	engine := publicStack(t, &asked, stack{pool: pool, cfg: rpc.Config{Log: &log}})
+
+	rec := send(t, engine, http.MethodPost, announcementPath, "{}")
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Internal server error.") {
+		t.Fatalf("got %d %s, want 500 Internal server error.", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(strings.ToLower(rec.Body.String()), "pool") || strings.Contains(rec.Body.String(), "closed") {
+		t.Errorf("the body %q names the failure", rec.Body.String())
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store on a failure too", rec.Header().Get("Cache-Control"))
+	}
+	if !strings.Contains(log.String(), `"event":"rpc.error"`) || !strings.Contains(log.String(), "PublicService/Announcement") {
+		t.Errorf("log = %q, want one rpc.error line for the call", log.String())
+	}
+}
