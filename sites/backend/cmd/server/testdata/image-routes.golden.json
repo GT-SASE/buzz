@@ -1,0 +1,426 @@
+{
+  "id": "img-1",
+  "source": "frozen from the Next route handlers board/photo/[id] and page-image/[id] at 798666db, by tests/web/image-routes-golden.test.ts",
+  "cases": [
+    {
+      "name": "page image, found",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, stored type is served as stored (jpeg)",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/jpeg"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/jpeg",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, If-None-Match is the etag",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "\"e1\"",
+      "answer": {
+        "status": 304,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "page image, If-None-Match lists the etag",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "\"zzz\",   \"e1\" , \"yyy\"",
+      "answer": {
+        "status": 304,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "page image, If-None-Match is another etag",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "\"other\"",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, If-None-Match is a weak etag",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "W/\"e1\"",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, If-None-Match is *",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "*",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, If-None-Match has no quotes",
+      "route": "page-image",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "e1",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "page image, no such id",
+      "route": "page-image",
+      "db": "ok",
+      "row": null,
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "page image, database error",
+      "route": "page-image",
+      "db": "error",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, seated",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "board photo, stored type is served as stored (png)",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/png"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/png",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "board photo, seated, If-None-Match is the etag",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "\"e1\"",
+      "answer": {
+        "status": 304,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, seated, If-None-Match is another etag",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": "\"other\"",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'",
+          "content-type": "image/webp",
+          "etag": "\"e1\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "UklGRgAAAABXRUJQ"
+      }
+    },
+    {
+      "name": "board photo, stored but not seated",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "not-held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, not seated, If-None-Match is the etag",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "not-held",
+      "ifNoneMatch": "\"e1\"",
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, seated but nothing stored",
+      "route": "board-photo",
+      "db": "ok",
+      "row": null,
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, no election published",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "no-election",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, reading the board fails",
+      "route": "board-photo",
+      "db": "ok",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "error",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "board photo, database error",
+      "route": "board-photo",
+      "db": "error",
+      "row": {
+        "bytes": "UklGRgAAAABXRUJQ",
+        "etag": "e1",
+        "contentType": "image/webp"
+      },
+      "seat": "held",
+      "ifNoneMatch": null,
+      "answer": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": ""
+      }
+    }
+  ]
+}
