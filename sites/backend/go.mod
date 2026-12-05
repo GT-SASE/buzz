@@ -11,7 +11,7 @@ require (
 	connectrpc.com/validate v0.9.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
