@@ -175,11 +175,971 @@ func (x *Banner) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type PublicServicePageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A page's slug. Anything that cannot be one is answered as not found.
+	Slug          string `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageRequest) Reset() {
+	*x = PublicServicePageRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageRequest) ProtoMessage() {}
+
+func (x *PublicServicePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageRequest.ProtoReflect.Descriptor instead.
+func (*PublicServicePageRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PublicServicePageRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+type PublicServicePageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when there is no such published page.
+	Page          *PublicServicePageResponse_Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageResponse) Reset() {
+	*x = PublicServicePageResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageResponse) ProtoMessage() {}
+
+func (x *PublicServicePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageResponse.ProtoReflect.Descriptor instead.
+func (*PublicServicePageResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PublicServicePageResponse) GetPage() *PublicServicePageResponse_Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type PublicServicePageListRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageListRequest) Reset() {
+	*x = PublicServicePageListRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageListRequest) ProtoMessage() {}
+
+func (x *PublicServicePageListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageListRequest.ProtoReflect.Descriptor instead.
+func (*PublicServicePageListRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{5}
+}
+
+type PublicServicePageListResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// By slug, ascending.
+	Pages         []*PublicServicePageListResponse_Page `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageListResponse) Reset() {
+	*x = PublicServicePageListResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageListResponse) ProtoMessage() {}
+
+func (x *PublicServicePageListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageListResponse.ProtoReflect.Descriptor instead.
+func (*PublicServicePageListResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PublicServicePageListResponse) GetPages() []*PublicServicePageListResponse_Page {
+	if x != nil {
+		return x.Pages
+	}
+	return nil
+}
+
+type PublicServicePageRedirectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The old slug. Anything that cannot be a page's is answered as no redirect.
+	Slug          string `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageRedirectRequest) Reset() {
+	*x = PublicServicePageRedirectRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageRedirectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageRedirectRequest) ProtoMessage() {}
+
+func (x *PublicServicePageRedirectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageRedirectRequest.ProtoReflect.Descriptor instead.
+func (*PublicServicePageRedirectRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PublicServicePageRedirectRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+type PublicServicePageRedirectResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when nothing redirects from the slug: a live page owns it, no page
+	// used to live there, or its page is a draft again.
+	TargetSlug    string `protobuf:"bytes,1,opt,name=target_slug,json=targetSlug,proto3" json:"target_slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageRedirectResponse) Reset() {
+	*x = PublicServicePageRedirectResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageRedirectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageRedirectResponse) ProtoMessage() {}
+
+func (x *PublicServicePageRedirectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageRedirectResponse.ProtoReflect.Descriptor instead.
+func (*PublicServicePageRedirectResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PublicServicePageRedirectResponse) GetTargetSlug() string {
+	if x != nil {
+		return x.TargetSlug
+	}
+	return ""
+}
+
+// PublicEvent is an event as the public calendar lists it.
+type PublicEvent struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location    *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// A campus-wide listing SASE did not host: it earns no points and has no
+	// check-in. It is on the calendar, but never "next up", and its time means
+	// nothing.
+	Reminder bool `protobuf:"varint,6,opt,name=reminder,proto3" json:"reminder,omitempty"`
+	// When an officer last wrote the row. Stable between edits.
+	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicEvent) Reset() {
+	*x = PublicEvent{}
+	mi := &file_buzz_v1_public_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicEvent) ProtoMessage() {}
+
+func (x *PublicEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicEvent.ProtoReflect.Descriptor instead.
+func (*PublicEvent) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PublicEvent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PublicEvent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PublicEvent) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *PublicEvent) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
+func (x *PublicEvent) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *PublicEvent) GetReminder() bool {
+	if x != nil {
+		return x.Reminder
+	}
+	return false
+}
+
+func (x *PublicEvent) GetModifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModifiedAt
+	}
+	return nil
+}
+
+type PublicServiceCalendarRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceCalendarRequest) Reset() {
+	*x = PublicServiceCalendarRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceCalendarRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceCalendarRequest) ProtoMessage() {}
+
+func (x *PublicServiceCalendarRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceCalendarRequest.ProtoReflect.Descriptor instead.
+func (*PublicServiceCalendarRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{10}
+}
+
+type PublicServiceCalendarResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From the settling cutoff on, soonest first, at most 80.
+	Upcoming []*PublicEvent `protobuf:"bytes,1,rep,name=upcoming,proto3" json:"upcoming,omitempty"`
+	// Before the cutoff, latest first, at most 200.
+	Past          []*PublicEvent `protobuf:"bytes,2,rep,name=past,proto3" json:"past,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceCalendarResponse) Reset() {
+	*x = PublicServiceCalendarResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceCalendarResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceCalendarResponse) ProtoMessage() {}
+
+func (x *PublicServiceCalendarResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceCalendarResponse.ProtoReflect.Descriptor instead.
+func (*PublicServiceCalendarResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *PublicServiceCalendarResponse) GetUpcoming() []*PublicEvent {
+	if x != nil {
+		return x.Upcoming
+	}
+	return nil
+}
+
+func (x *PublicServiceCalendarResponse) GetPast() []*PublicEvent {
+	if x != nil {
+		return x.Past
+	}
+	return nil
+}
+
+type PublicServiceEventRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceEventRequest) Reset() {
+	*x = PublicServiceEventRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceEventRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceEventRequest) ProtoMessage() {}
+
+func (x *PublicServiceEventRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceEventRequest.ProtoReflect.Descriptor instead.
+func (*PublicServiceEventRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PublicServiceEventRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type PublicServiceEventResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when there is no such event.
+	Event         *PublicEvent `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceEventResponse) Reset() {
+	*x = PublicServiceEventResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceEventResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceEventResponse) ProtoMessage() {}
+
+func (x *PublicServiceEventResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceEventResponse.ProtoReflect.Descriptor instead.
+func (*PublicServiceEventResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PublicServiceEventResponse) GetEvent() *PublicEvent {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+type PublicServiceRecruitingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceRecruitingRequest) Reset() {
+	*x = PublicServiceRecruitingRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceRecruitingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceRecruitingRequest) ProtoMessage() {}
+
+func (x *PublicServiceRecruitingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceRecruitingRequest.ProtoReflect.Descriptor instead.
+func (*PublicServiceRecruitingRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{14}
+}
+
+type PublicServiceRecruitingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when no cycle is current.
+	Cycle         *PublicServiceRecruitingResponse_Cycle `protobuf:"bytes,1,opt,name=cycle,proto3" json:"cycle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceRecruitingResponse) Reset() {
+	*x = PublicServiceRecruitingResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceRecruitingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceRecruitingResponse) ProtoMessage() {}
+
+func (x *PublicServiceRecruitingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceRecruitingResponse.ProtoReflect.Descriptor instead.
+func (*PublicServiceRecruitingResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PublicServiceRecruitingResponse) GetCycle() *PublicServiceRecruitingResponse_Cycle {
+	if x != nil {
+		return x.Cycle
+	}
+	return nil
+}
+
+type PublicServiceBoardRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceBoardRequest) Reset() {
+	*x = PublicServiceBoardRequest{}
+	mi := &file_buzz_v1_public_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceBoardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceBoardRequest) ProtoMessage() {}
+
+func (x *PublicServiceBoardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceBoardRequest.ProtoReflect.Descriptor instead.
+func (*PublicServiceBoardRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{16}
+}
+
+type PublicServiceBoardResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False when no election has been published: the page lists its own people.
+	Published bool `protobuf:"varint,1,opt,name=published,proto3" json:"published,omitempty"`
+	// In position order. Everyone tied at the top of a position shares its seat.
+	Seats         []*PublicServiceBoardResponse_Seat `protobuf:"bytes,2,rep,name=seats,proto3" json:"seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceBoardResponse) Reset() {
+	*x = PublicServiceBoardResponse{}
+	mi := &file_buzz_v1_public_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceBoardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceBoardResponse) ProtoMessage() {}
+
+func (x *PublicServiceBoardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceBoardResponse.ProtoReflect.Descriptor instead.
+func (*PublicServiceBoardResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PublicServiceBoardResponse) GetPublished() bool {
+	if x != nil {
+		return x.Published
+	}
+	return false
+}
+
+func (x *PublicServiceBoardResponse) GetSeats() []*PublicServiceBoardResponse_Seat {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+type PublicServicePageResponse_Page struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Title       string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// Markdown.
+	Body          string `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageResponse_Page) Reset() {
+	*x = PublicServicePageResponse_Page{}
+	mi := &file_buzz_v1_public_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageResponse_Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageResponse_Page) ProtoMessage() {}
+
+func (x *PublicServicePageResponse_Page) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageResponse_Page.ProtoReflect.Descriptor instead.
+func (*PublicServicePageResponse_Page) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{4, 0}
+}
+
+func (x *PublicServicePageResponse_Page) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PublicServicePageResponse_Page) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PublicServicePageResponse_Page) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+type PublicServicePageListResponse_Page struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Slug  string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	// The last edit, in whole milliseconds.
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServicePageListResponse_Page) Reset() {
+	*x = PublicServicePageListResponse_Page{}
+	mi := &file_buzz_v1_public_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServicePageListResponse_Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServicePageListResponse_Page) ProtoMessage() {}
+
+func (x *PublicServicePageListResponse_Page) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServicePageListResponse_Page.ProtoReflect.Descriptor instead.
+func (*PublicServicePageListResponse_Page) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{6, 0}
+}
+
+func (x *PublicServicePageListResponse_Page) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *PublicServicePageListResponse_Page) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type PublicServiceRecruitingResponse_Cycle struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The semester the cycle recruits for: "fall-2026".
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "Fall 2026".
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// Applications are taken until this instant, exclusive. Whether that has
+	// passed is for the caller to say, per request.
+	ClosesAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=closes_at,json=closesAt,proto3" json:"closes_at,omitempty"`
+	// The committees the cycle takes, in the order the site lists them.
+	Committees    []CommitteeId `protobuf:"varint,4,rep,packed,name=committees,proto3,enum=buzz.v1.CommitteeId" json:"committees,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) Reset() {
+	*x = PublicServiceRecruitingResponse_Cycle{}
+	mi := &file_buzz_v1_public_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceRecruitingResponse_Cycle) ProtoMessage() {}
+
+func (x *PublicServiceRecruitingResponse_Cycle) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceRecruitingResponse_Cycle.ProtoReflect.Descriptor instead.
+func (*PublicServiceRecruitingResponse_Cycle) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{15, 0}
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) GetClosesAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosesAt
+	}
+	return nil
+}
+
+func (x *PublicServiceRecruitingResponse_Cycle) GetCommittees() []CommitteeId {
+	if x != nil {
+		return x.Committees
+	}
+	return nil
+}
+
+type PublicServiceBoardResponse_Seat struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The position's title.
+	Position string `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
+	// Empty for an open seat.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The member's own uploaded headshot, versioned by its hash. Empty when
+	// they have none.
+	PhotoUrl      string `protobuf:"bytes,3,opt,name=photo_url,json=photoUrl,proto3" json:"photo_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicServiceBoardResponse_Seat) Reset() {
+	*x = PublicServiceBoardResponse_Seat{}
+	mi := &file_buzz_v1_public_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicServiceBoardResponse_Seat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicServiceBoardResponse_Seat) ProtoMessage() {}
+
+func (x *PublicServiceBoardResponse_Seat) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_public_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicServiceBoardResponse_Seat.ProtoReflect.Descriptor instead.
+func (*PublicServiceBoardResponse_Seat) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_public_proto_rawDescGZIP(), []int{17, 0}
+}
+
+func (x *PublicServiceBoardResponse_Seat) GetPosition() string {
+	if x != nil {
+		return x.Position
+	}
+	return ""
+}
+
+func (x *PublicServiceBoardResponse_Seat) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PublicServiceBoardResponse_Seat) GetPhotoUrl() string {
+	if x != nil {
+		return x.PhotoUrl
+	}
+	return ""
+}
+
 var File_buzz_v1_public_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_public_proto_rawDesc = "" +
 	"\n" +
-	"\x14buzz/v1/public.proto\x12\abuzz.v1\x1a\x15buzz/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\"\n" +
+	"\x14buzz/v1/public.proto\x12\abuzz.v1\x1a\x17buzz/v1/committee.proto\x1a\x15buzz/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\"\n" +
 	" PublicServiceAnnouncementRequest\"L\n" +
 	"!PublicServiceAnnouncementResponse\x12'\n" +
 	"\x06banner\x18\x01 \x01(\v2\x0f.buzz.v1.BannerR\x06banner\"\x99\x01\n" +
@@ -189,9 +1149,74 @@ const file_buzz_v1_public_proto_rawDesc = "" +
 	"link_label\x18\x02 \x01(\tR\tlinkLabel\x12\x1b\n" +
 	"\tlink_href\x18\x03 \x01(\tR\blinkHref\x129\n" +
 	"\n" +
-	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt2|\n" +
+	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\".\n" +
+	"\x18PublicServicePageRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\"\xac\x01\n" +
+	"\x19PublicServicePageResponse\x12;\n" +
+	"\x04page\x18\x01 \x01(\v2'.buzz.v1.PublicServicePageResponse.PageR\x04page\x1aR\n" +
+	"\x04Page\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\"\x1e\n" +
+	"\x1cPublicServicePageListRequest\"\xb9\x01\n" +
+	"\x1dPublicServicePageListResponse\x12A\n" +
+	"\x05pages\x18\x01 \x03(\v2+.buzz.v1.PublicServicePageListResponse.PageR\x05pages\x1aU\n" +
+	"\x04Page\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\x129\n" +
+	"\n" +
+	"updated_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"6\n" +
+	" PublicServicePageRedirectRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\"D\n" +
+	"!PublicServicePageRedirectResponse\x12\x1f\n" +
+	"\vtarget_slug\x18\x01 \x01(\tR\n" +
+	"targetSlug\"\xaa\x02\n" +
+	"\vPublicEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
+	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1a\n" +
+	"\breminder\x18\x06 \x01(\bR\breminder\x12;\n" +
+	"\vmodified_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"modifiedAtB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_location\"\x1e\n" +
+	"\x1cPublicServiceCalendarRequest\"{\n" +
+	"\x1dPublicServiceCalendarResponse\x120\n" +
+	"\bupcoming\x18\x01 \x03(\v2\x14.buzz.v1.PublicEventR\bupcoming\x12(\n" +
+	"\x04past\x18\x02 \x03(\v2\x14.buzz.v1.PublicEventR\x04past\"+\n" +
+	"\x19PublicServiceEventRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"H\n" +
+	"\x1aPublicServiceEventResponse\x12*\n" +
+	"\x05event\x18\x01 \x01(\v2\x14.buzz.v1.PublicEventR\x05event\" \n" +
+	"\x1ePublicServiceRecruitingRequest\"\x86\x02\n" +
+	"\x1fPublicServiceRecruitingResponse\x12D\n" +
+	"\x05cycle\x18\x01 \x01(\v2..buzz.v1.PublicServiceRecruitingResponse.CycleR\x05cycle\x1a\x9c\x01\n" +
+	"\x05Cycle\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x127\n" +
+	"\tcloses_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x124\n" +
+	"\n" +
+	"committees\x18\x04 \x03(\x0e2\x14.buzz.v1.CommitteeIdR\n" +
+	"committees\"\x1b\n" +
+	"\x19PublicServiceBoardRequest\"\xcf\x01\n" +
+	"\x1aPublicServiceBoardResponse\x12\x1c\n" +
+	"\tpublished\x18\x01 \x01(\bR\tpublished\x12>\n" +
+	"\x05seats\x18\x02 \x03(\v2(.buzz.v1.PublicServiceBoardResponse.SeatR\x05seats\x1aS\n" +
+	"\x04Seat\x12\x1a\n" +
+	"\bposition\x18\x01 \x01(\tR\bposition\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\tphoto_url\x18\x03 \x01(\tR\bphotoUrl2\x97\x06\n" +
 	"\rPublicService\x12k\n" +
-	"\fAnnouncement\x12).buzz.v1.PublicServiceAnnouncementRequest\x1a*.buzz.v1.PublicServiceAnnouncementResponse\"\x04\x88\xb5\x18\x04B\x9a\x01\n" +
+	"\fAnnouncement\x12).buzz.v1.PublicServiceAnnouncementRequest\x1a*.buzz.v1.PublicServiceAnnouncementResponse\"\x04\x88\xb5\x18\x04\x12S\n" +
+	"\x04Page\x12!.buzz.v1.PublicServicePageRequest\x1a\".buzz.v1.PublicServicePageResponse\"\x04\x88\xb5\x18\x04\x12_\n" +
+	"\bPageList\x12%.buzz.v1.PublicServicePageListRequest\x1a&.buzz.v1.PublicServicePageListResponse\"\x04\x88\xb5\x18\x04\x12k\n" +
+	"\fPageRedirect\x12).buzz.v1.PublicServicePageRedirectRequest\x1a*.buzz.v1.PublicServicePageRedirectResponse\"\x04\x88\xb5\x18\x04\x12_\n" +
+	"\bCalendar\x12%.buzz.v1.PublicServiceCalendarRequest\x1a&.buzz.v1.PublicServiceCalendarResponse\"\x04\x88\xb5\x18\x04\x12V\n" +
+	"\x05Event\x12\".buzz.v1.PublicServiceEventRequest\x1a#.buzz.v1.PublicServiceEventResponse\"\x04\x88\xb5\x18\x04\x12e\n" +
+	"\n" +
+	"Recruiting\x12'.buzz.v1.PublicServiceRecruitingRequest\x1a(.buzz.v1.PublicServiceRecruitingResponse\"\x04\x88\xb5\x18\x04\x12V\n" +
+	"\x05Board\x12\".buzz.v1.PublicServiceBoardRequest\x1a#.buzz.v1.PublicServiceBoardResponse\"\x04\x88\xb5\x18\x04B\x9a\x01\n" +
 	"\vcom.buzz.v1B\vPublicProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
 var (
@@ -206,23 +1231,69 @@ func file_buzz_v1_public_proto_rawDescGZIP() []byte {
 	return file_buzz_v1_public_proto_rawDescData
 }
 
-var file_buzz_v1_public_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_buzz_v1_public_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_buzz_v1_public_proto_goTypes = []any{
 	(*PublicServiceAnnouncementRequest)(nil),  // 0: buzz.v1.PublicServiceAnnouncementRequest
 	(*PublicServiceAnnouncementResponse)(nil), // 1: buzz.v1.PublicServiceAnnouncementResponse
-	(*Banner)(nil),                // 2: buzz.v1.Banner
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*Banner)(nil),                                // 2: buzz.v1.Banner
+	(*PublicServicePageRequest)(nil),              // 3: buzz.v1.PublicServicePageRequest
+	(*PublicServicePageResponse)(nil),             // 4: buzz.v1.PublicServicePageResponse
+	(*PublicServicePageListRequest)(nil),          // 5: buzz.v1.PublicServicePageListRequest
+	(*PublicServicePageListResponse)(nil),         // 6: buzz.v1.PublicServicePageListResponse
+	(*PublicServicePageRedirectRequest)(nil),      // 7: buzz.v1.PublicServicePageRedirectRequest
+	(*PublicServicePageRedirectResponse)(nil),     // 8: buzz.v1.PublicServicePageRedirectResponse
+	(*PublicEvent)(nil),                           // 9: buzz.v1.PublicEvent
+	(*PublicServiceCalendarRequest)(nil),          // 10: buzz.v1.PublicServiceCalendarRequest
+	(*PublicServiceCalendarResponse)(nil),         // 11: buzz.v1.PublicServiceCalendarResponse
+	(*PublicServiceEventRequest)(nil),             // 12: buzz.v1.PublicServiceEventRequest
+	(*PublicServiceEventResponse)(nil),            // 13: buzz.v1.PublicServiceEventResponse
+	(*PublicServiceRecruitingRequest)(nil),        // 14: buzz.v1.PublicServiceRecruitingRequest
+	(*PublicServiceRecruitingResponse)(nil),       // 15: buzz.v1.PublicServiceRecruitingResponse
+	(*PublicServiceBoardRequest)(nil),             // 16: buzz.v1.PublicServiceBoardRequest
+	(*PublicServiceBoardResponse)(nil),            // 17: buzz.v1.PublicServiceBoardResponse
+	(*PublicServicePageResponse_Page)(nil),        // 18: buzz.v1.PublicServicePageResponse.Page
+	(*PublicServicePageListResponse_Page)(nil),    // 19: buzz.v1.PublicServicePageListResponse.Page
+	(*PublicServiceRecruitingResponse_Cycle)(nil), // 20: buzz.v1.PublicServiceRecruitingResponse.Cycle
+	(*PublicServiceBoardResponse_Seat)(nil),       // 21: buzz.v1.PublicServiceBoardResponse.Seat
+	(*timestamppb.Timestamp)(nil),                 // 22: google.protobuf.Timestamp
+	(CommitteeId)(0),                              // 23: buzz.v1.CommitteeId
 }
 var file_buzz_v1_public_proto_depIdxs = []int32{
-	2, // 0: buzz.v1.PublicServiceAnnouncementResponse.banner:type_name -> buzz.v1.Banner
-	3, // 1: buzz.v1.Banner.updated_at:type_name -> google.protobuf.Timestamp
-	0, // 2: buzz.v1.PublicService.Announcement:input_type -> buzz.v1.PublicServiceAnnouncementRequest
-	1, // 3: buzz.v1.PublicService.Announcement:output_type -> buzz.v1.PublicServiceAnnouncementResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	2,  // 0: buzz.v1.PublicServiceAnnouncementResponse.banner:type_name -> buzz.v1.Banner
+	22, // 1: buzz.v1.Banner.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 2: buzz.v1.PublicServicePageResponse.page:type_name -> buzz.v1.PublicServicePageResponse.Page
+	19, // 3: buzz.v1.PublicServicePageListResponse.pages:type_name -> buzz.v1.PublicServicePageListResponse.Page
+	22, // 4: buzz.v1.PublicEvent.starts_at:type_name -> google.protobuf.Timestamp
+	22, // 5: buzz.v1.PublicEvent.modified_at:type_name -> google.protobuf.Timestamp
+	9,  // 6: buzz.v1.PublicServiceCalendarResponse.upcoming:type_name -> buzz.v1.PublicEvent
+	9,  // 7: buzz.v1.PublicServiceCalendarResponse.past:type_name -> buzz.v1.PublicEvent
+	9,  // 8: buzz.v1.PublicServiceEventResponse.event:type_name -> buzz.v1.PublicEvent
+	20, // 9: buzz.v1.PublicServiceRecruitingResponse.cycle:type_name -> buzz.v1.PublicServiceRecruitingResponse.Cycle
+	21, // 10: buzz.v1.PublicServiceBoardResponse.seats:type_name -> buzz.v1.PublicServiceBoardResponse.Seat
+	22, // 11: buzz.v1.PublicServicePageListResponse.Page.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 12: buzz.v1.PublicServiceRecruitingResponse.Cycle.closes_at:type_name -> google.protobuf.Timestamp
+	23, // 13: buzz.v1.PublicServiceRecruitingResponse.Cycle.committees:type_name -> buzz.v1.CommitteeId
+	0,  // 14: buzz.v1.PublicService.Announcement:input_type -> buzz.v1.PublicServiceAnnouncementRequest
+	3,  // 15: buzz.v1.PublicService.Page:input_type -> buzz.v1.PublicServicePageRequest
+	5,  // 16: buzz.v1.PublicService.PageList:input_type -> buzz.v1.PublicServicePageListRequest
+	7,  // 17: buzz.v1.PublicService.PageRedirect:input_type -> buzz.v1.PublicServicePageRedirectRequest
+	10, // 18: buzz.v1.PublicService.Calendar:input_type -> buzz.v1.PublicServiceCalendarRequest
+	12, // 19: buzz.v1.PublicService.Event:input_type -> buzz.v1.PublicServiceEventRequest
+	14, // 20: buzz.v1.PublicService.Recruiting:input_type -> buzz.v1.PublicServiceRecruitingRequest
+	16, // 21: buzz.v1.PublicService.Board:input_type -> buzz.v1.PublicServiceBoardRequest
+	1,  // 22: buzz.v1.PublicService.Announcement:output_type -> buzz.v1.PublicServiceAnnouncementResponse
+	4,  // 23: buzz.v1.PublicService.Page:output_type -> buzz.v1.PublicServicePageResponse
+	6,  // 24: buzz.v1.PublicService.PageList:output_type -> buzz.v1.PublicServicePageListResponse
+	8,  // 25: buzz.v1.PublicService.PageRedirect:output_type -> buzz.v1.PublicServicePageRedirectResponse
+	11, // 26: buzz.v1.PublicService.Calendar:output_type -> buzz.v1.PublicServiceCalendarResponse
+	13, // 27: buzz.v1.PublicService.Event:output_type -> buzz.v1.PublicServiceEventResponse
+	15, // 28: buzz.v1.PublicService.Recruiting:output_type -> buzz.v1.PublicServiceRecruitingResponse
+	17, // 29: buzz.v1.PublicService.Board:output_type -> buzz.v1.PublicServiceBoardResponse
+	22, // [22:30] is the sub-list for method output_type
+	14, // [14:22] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_public_proto_init() }
@@ -230,14 +1301,16 @@ func file_buzz_v1_public_proto_init() {
 	if File_buzz_v1_public_proto != nil {
 		return
 	}
+	file_buzz_v1_committee_proto_init()
 	file_buzz_v1_options_proto_init()
+	file_buzz_v1_public_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_public_proto_rawDesc), len(file_buzz_v1_public_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

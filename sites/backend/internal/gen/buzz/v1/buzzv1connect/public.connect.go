@@ -36,6 +36,22 @@ const (
 	// PublicServiceAnnouncementProcedure is the fully-qualified name of the PublicService's
 	// Announcement RPC.
 	PublicServiceAnnouncementProcedure = "/buzz.v1.PublicService/Announcement"
+	// PublicServicePageProcedure is the fully-qualified name of the PublicService's Page RPC.
+	PublicServicePageProcedure = "/buzz.v1.PublicService/Page"
+	// PublicServicePageListProcedure is the fully-qualified name of the PublicService's PageList RPC.
+	PublicServicePageListProcedure = "/buzz.v1.PublicService/PageList"
+	// PublicServicePageRedirectProcedure is the fully-qualified name of the PublicService's
+	// PageRedirect RPC.
+	PublicServicePageRedirectProcedure = "/buzz.v1.PublicService/PageRedirect"
+	// PublicServiceCalendarProcedure is the fully-qualified name of the PublicService's Calendar RPC.
+	PublicServiceCalendarProcedure = "/buzz.v1.PublicService/Calendar"
+	// PublicServiceEventProcedure is the fully-qualified name of the PublicService's Event RPC.
+	PublicServiceEventProcedure = "/buzz.v1.PublicService/Event"
+	// PublicServiceRecruitingProcedure is the fully-qualified name of the PublicService's Recruiting
+	// RPC.
+	PublicServiceRecruitingProcedure = "/buzz.v1.PublicService/Recruiting"
+	// PublicServiceBoardProcedure is the fully-qualified name of the PublicService's Board RPC.
+	PublicServiceBoardProcedure = "/buzz.v1.PublicService/Board"
 )
 
 // PublicServiceClient is a client for the buzz.v1.PublicService service.
@@ -43,6 +59,26 @@ type PublicServiceClient interface {
 	// Announcement is the site-wide banner, or an empty answer when it is off or
 	// has nothing to say.
 	Announcement(context.Context, *connect.Request[v1.PublicServiceAnnouncementRequest]) (*connect.Response[v1.PublicServiceAnnouncementResponse], error)
+	// Page is a published CMS page, or an empty answer for a draft, an unknown
+	// slug, one that cannot be a page's (reserved or malformed) and the banner's.
+	Page(context.Context, *connect.Request[v1.PublicServicePageRequest]) (*connect.Response[v1.PublicServicePageResponse], error)
+	// PageList is every published page, by slug, for the sitemap. The banner's
+	// row is not a page and is left out.
+	PageList(context.Context, *connect.Request[v1.PublicServicePageListRequest]) (*connect.Response[v1.PublicServicePageListResponse], error)
+	// PageRedirect is the current slug of a page that used to live at the given
+	// one, or an empty answer.
+	PageRedirect(context.Context, *connect.Request[v1.PublicServicePageRedirectRequest]) (*connect.Response[v1.PublicServicePageRedirectResponse], error)
+	// Calendar is the public calendar: what has not settled yet, and the archive
+	// of what has. Archived events are not listed.
+	Calendar(context.Context, *connect.Request[v1.PublicServiceCalendarRequest]) (*connect.Response[v1.PublicServiceCalendarResponse], error)
+	// Event is one event of the calendar by id, or an empty answer for an unknown
+	// id and an archived event. A past event counts.
+	Event(context.Context, *connect.Request[v1.PublicServiceEventRequest]) (*connect.Response[v1.PublicServiceEventResponse], error)
+	// Recruiting is the committee recruiting the site shows now, or an empty
+	// answer when officers have not opened one.
+	Recruiting(context.Context, *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error)
+	// Board is who sits on the board, as the latest published election decided it.
+	Board(context.Context, *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error)
 }
 
 // NewPublicServiceClient constructs a client for the buzz.v1.PublicService service. By default, it
@@ -62,12 +98,61 @@ func NewPublicServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(publicServiceMethods.ByName("Announcement")),
 			connect.WithClientOptions(opts...),
 		),
+		page: connect.NewClient[v1.PublicServicePageRequest, v1.PublicServicePageResponse](
+			httpClient,
+			baseURL+PublicServicePageProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("Page")),
+			connect.WithClientOptions(opts...),
+		),
+		pageList: connect.NewClient[v1.PublicServicePageListRequest, v1.PublicServicePageListResponse](
+			httpClient,
+			baseURL+PublicServicePageListProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("PageList")),
+			connect.WithClientOptions(opts...),
+		),
+		pageRedirect: connect.NewClient[v1.PublicServicePageRedirectRequest, v1.PublicServicePageRedirectResponse](
+			httpClient,
+			baseURL+PublicServicePageRedirectProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("PageRedirect")),
+			connect.WithClientOptions(opts...),
+		),
+		calendar: connect.NewClient[v1.PublicServiceCalendarRequest, v1.PublicServiceCalendarResponse](
+			httpClient,
+			baseURL+PublicServiceCalendarProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("Calendar")),
+			connect.WithClientOptions(opts...),
+		),
+		event: connect.NewClient[v1.PublicServiceEventRequest, v1.PublicServiceEventResponse](
+			httpClient,
+			baseURL+PublicServiceEventProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("Event")),
+			connect.WithClientOptions(opts...),
+		),
+		recruiting: connect.NewClient[v1.PublicServiceRecruitingRequest, v1.PublicServiceRecruitingResponse](
+			httpClient,
+			baseURL+PublicServiceRecruitingProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("Recruiting")),
+			connect.WithClientOptions(opts...),
+		),
+		board: connect.NewClient[v1.PublicServiceBoardRequest, v1.PublicServiceBoardResponse](
+			httpClient,
+			baseURL+PublicServiceBoardProcedure,
+			connect.WithSchema(publicServiceMethods.ByName("Board")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // publicServiceClient implements PublicServiceClient.
 type publicServiceClient struct {
 	announcement *connect.Client[v1.PublicServiceAnnouncementRequest, v1.PublicServiceAnnouncementResponse]
+	page         *connect.Client[v1.PublicServicePageRequest, v1.PublicServicePageResponse]
+	pageList     *connect.Client[v1.PublicServicePageListRequest, v1.PublicServicePageListResponse]
+	pageRedirect *connect.Client[v1.PublicServicePageRedirectRequest, v1.PublicServicePageRedirectResponse]
+	calendar     *connect.Client[v1.PublicServiceCalendarRequest, v1.PublicServiceCalendarResponse]
+	event        *connect.Client[v1.PublicServiceEventRequest, v1.PublicServiceEventResponse]
+	recruiting   *connect.Client[v1.PublicServiceRecruitingRequest, v1.PublicServiceRecruitingResponse]
+	board        *connect.Client[v1.PublicServiceBoardRequest, v1.PublicServiceBoardResponse]
 }
 
 // Announcement calls buzz.v1.PublicService.Announcement.
@@ -75,11 +160,66 @@ func (c *publicServiceClient) Announcement(ctx context.Context, req *connect.Req
 	return c.announcement.CallUnary(ctx, req)
 }
 
+// Page calls buzz.v1.PublicService.Page.
+func (c *publicServiceClient) Page(ctx context.Context, req *connect.Request[v1.PublicServicePageRequest]) (*connect.Response[v1.PublicServicePageResponse], error) {
+	return c.page.CallUnary(ctx, req)
+}
+
+// PageList calls buzz.v1.PublicService.PageList.
+func (c *publicServiceClient) PageList(ctx context.Context, req *connect.Request[v1.PublicServicePageListRequest]) (*connect.Response[v1.PublicServicePageListResponse], error) {
+	return c.pageList.CallUnary(ctx, req)
+}
+
+// PageRedirect calls buzz.v1.PublicService.PageRedirect.
+func (c *publicServiceClient) PageRedirect(ctx context.Context, req *connect.Request[v1.PublicServicePageRedirectRequest]) (*connect.Response[v1.PublicServicePageRedirectResponse], error) {
+	return c.pageRedirect.CallUnary(ctx, req)
+}
+
+// Calendar calls buzz.v1.PublicService.Calendar.
+func (c *publicServiceClient) Calendar(ctx context.Context, req *connect.Request[v1.PublicServiceCalendarRequest]) (*connect.Response[v1.PublicServiceCalendarResponse], error) {
+	return c.calendar.CallUnary(ctx, req)
+}
+
+// Event calls buzz.v1.PublicService.Event.
+func (c *publicServiceClient) Event(ctx context.Context, req *connect.Request[v1.PublicServiceEventRequest]) (*connect.Response[v1.PublicServiceEventResponse], error) {
+	return c.event.CallUnary(ctx, req)
+}
+
+// Recruiting calls buzz.v1.PublicService.Recruiting.
+func (c *publicServiceClient) Recruiting(ctx context.Context, req *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error) {
+	return c.recruiting.CallUnary(ctx, req)
+}
+
+// Board calls buzz.v1.PublicService.Board.
+func (c *publicServiceClient) Board(ctx context.Context, req *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error) {
+	return c.board.CallUnary(ctx, req)
+}
+
 // PublicServiceHandler is an implementation of the buzz.v1.PublicService service.
 type PublicServiceHandler interface {
 	// Announcement is the site-wide banner, or an empty answer when it is off or
 	// has nothing to say.
 	Announcement(context.Context, *connect.Request[v1.PublicServiceAnnouncementRequest]) (*connect.Response[v1.PublicServiceAnnouncementResponse], error)
+	// Page is a published CMS page, or an empty answer for a draft, an unknown
+	// slug, one that cannot be a page's (reserved or malformed) and the banner's.
+	Page(context.Context, *connect.Request[v1.PublicServicePageRequest]) (*connect.Response[v1.PublicServicePageResponse], error)
+	// PageList is every published page, by slug, for the sitemap. The banner's
+	// row is not a page and is left out.
+	PageList(context.Context, *connect.Request[v1.PublicServicePageListRequest]) (*connect.Response[v1.PublicServicePageListResponse], error)
+	// PageRedirect is the current slug of a page that used to live at the given
+	// one, or an empty answer.
+	PageRedirect(context.Context, *connect.Request[v1.PublicServicePageRedirectRequest]) (*connect.Response[v1.PublicServicePageRedirectResponse], error)
+	// Calendar is the public calendar: what has not settled yet, and the archive
+	// of what has. Archived events are not listed.
+	Calendar(context.Context, *connect.Request[v1.PublicServiceCalendarRequest]) (*connect.Response[v1.PublicServiceCalendarResponse], error)
+	// Event is one event of the calendar by id, or an empty answer for an unknown
+	// id and an archived event. A past event counts.
+	Event(context.Context, *connect.Request[v1.PublicServiceEventRequest]) (*connect.Response[v1.PublicServiceEventResponse], error)
+	// Recruiting is the committee recruiting the site shows now, or an empty
+	// answer when officers have not opened one.
+	Recruiting(context.Context, *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error)
+	// Board is who sits on the board, as the latest published election decided it.
+	Board(context.Context, *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error)
 }
 
 // NewPublicServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -95,10 +235,66 @@ func NewPublicServiceHandler(svc PublicServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(publicServiceMethods.ByName("Announcement")),
 		connect.WithHandlerOptions(opts...),
 	)
+	publicServicePageHandler := connect.NewUnaryHandler(
+		PublicServicePageProcedure,
+		svc.Page,
+		connect.WithSchema(publicServiceMethods.ByName("Page")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServicePageListHandler := connect.NewUnaryHandler(
+		PublicServicePageListProcedure,
+		svc.PageList,
+		connect.WithSchema(publicServiceMethods.ByName("PageList")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServicePageRedirectHandler := connect.NewUnaryHandler(
+		PublicServicePageRedirectProcedure,
+		svc.PageRedirect,
+		connect.WithSchema(publicServiceMethods.ByName("PageRedirect")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServiceCalendarHandler := connect.NewUnaryHandler(
+		PublicServiceCalendarProcedure,
+		svc.Calendar,
+		connect.WithSchema(publicServiceMethods.ByName("Calendar")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServiceEventHandler := connect.NewUnaryHandler(
+		PublicServiceEventProcedure,
+		svc.Event,
+		connect.WithSchema(publicServiceMethods.ByName("Event")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServiceRecruitingHandler := connect.NewUnaryHandler(
+		PublicServiceRecruitingProcedure,
+		svc.Recruiting,
+		connect.WithSchema(publicServiceMethods.ByName("Recruiting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	publicServiceBoardHandler := connect.NewUnaryHandler(
+		PublicServiceBoardProcedure,
+		svc.Board,
+		connect.WithSchema(publicServiceMethods.ByName("Board")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.PublicService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PublicServiceAnnouncementProcedure:
 			publicServiceAnnouncementHandler.ServeHTTP(w, r)
+		case PublicServicePageProcedure:
+			publicServicePageHandler.ServeHTTP(w, r)
+		case PublicServicePageListProcedure:
+			publicServicePageListHandler.ServeHTTP(w, r)
+		case PublicServicePageRedirectProcedure:
+			publicServicePageRedirectHandler.ServeHTTP(w, r)
+		case PublicServiceCalendarProcedure:
+			publicServiceCalendarHandler.ServeHTTP(w, r)
+		case PublicServiceEventProcedure:
+			publicServiceEventHandler.ServeHTTP(w, r)
+		case PublicServiceRecruitingProcedure:
+			publicServiceRecruitingHandler.ServeHTTP(w, r)
+		case PublicServiceBoardProcedure:
+			publicServiceBoardHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -110,4 +306,32 @@ type UnimplementedPublicServiceHandler struct{}
 
 func (UnimplementedPublicServiceHandler) Announcement(context.Context, *connect.Request[v1.PublicServiceAnnouncementRequest]) (*connect.Response[v1.PublicServiceAnnouncementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Announcement is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) Page(context.Context, *connect.Request[v1.PublicServicePageRequest]) (*connect.Response[v1.PublicServicePageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Page is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) PageList(context.Context, *connect.Request[v1.PublicServicePageListRequest]) (*connect.Response[v1.PublicServicePageListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.PageList is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) PageRedirect(context.Context, *connect.Request[v1.PublicServicePageRedirectRequest]) (*connect.Response[v1.PublicServicePageRedirectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.PageRedirect is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) Calendar(context.Context, *connect.Request[v1.PublicServiceCalendarRequest]) (*connect.Response[v1.PublicServiceCalendarResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Calendar is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) Event(context.Context, *connect.Request[v1.PublicServiceEventRequest]) (*connect.Response[v1.PublicServiceEventResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Event is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) Recruiting(context.Context, *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Recruiting is not implemented"))
+}
+
+func (UnimplementedPublicServiceHandler) Board(context.Context, *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.PublicService.Board is not implemented"))
 }

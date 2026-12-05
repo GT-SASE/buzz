@@ -105,6 +105,13 @@ buzz.v1.PageService/Unpublish OFFICER
 buzz.v1.PageService/UploadImage OFFICER
 buzz.v1.PageService/Versions OFFICER
 buzz.v1.PublicService/Announcement PUBLIC
+buzz.v1.PublicService/Board PUBLIC
+buzz.v1.PublicService/Calendar PUBLIC
+buzz.v1.PublicService/Event PUBLIC
+buzz.v1.PublicService/Page PUBLIC
+buzz.v1.PublicService/PageList PUBLIC
+buzz.v1.PublicService/PageRedirect PUBLIC
+buzz.v1.PublicService/Recruiting PUBLIC
 buzz.v1.ResumeService/Download MEMBER
 buzz.v1.ResumeService/DownloadMember OFFICER
 buzz.v1.ResumeService/Mine MEMBER

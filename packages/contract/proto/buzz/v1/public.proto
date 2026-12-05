@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package buzz.v1;
 
+import "buzz/v1/committee.proto";
 import "buzz/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -13,6 +14,47 @@ service PublicService {
   // Announcement is the site-wide banner, or an empty answer when it is off or
   // has nothing to say.
   rpc Announcement(PublicServiceAnnouncementRequest) returns (PublicServiceAnnouncementResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Page is a published CMS page, or an empty answer for a draft, an unknown
+  // slug, one that cannot be a page's (reserved or malformed) and the banner's.
+  rpc Page(PublicServicePageRequest) returns (PublicServicePageResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // PageList is every published page, by slug, for the sitemap. The banner's
+  // row is not a page and is left out.
+  rpc PageList(PublicServicePageListRequest) returns (PublicServicePageListResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // PageRedirect is the current slug of a page that used to live at the given
+  // one, or an empty answer.
+  rpc PageRedirect(PublicServicePageRedirectRequest) returns (PublicServicePageRedirectResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Calendar is the public calendar: what has not settled yet, and the archive
+  // of what has. Archived events are not listed.
+  rpc Calendar(PublicServiceCalendarRequest) returns (PublicServiceCalendarResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Event is one event of the calendar by id, or an empty answer for an unknown
+  // id and an archived event. A past event counts.
+  rpc Event(PublicServiceEventRequest) returns (PublicServiceEventResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Recruiting is the committee recruiting the site shows now, or an empty
+  // answer when officers have not opened one.
+  rpc Recruiting(PublicServiceRecruitingRequest) returns (PublicServiceRecruitingResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Board is who sits on the board, as the latest published election decided it.
+  rpc Board(PublicServiceBoardRequest) returns (PublicServiceBoardResponse) {
     option (buzz.v1.access) = ACCESS_PUBLIC;
   }
 }
@@ -33,4 +75,112 @@ message Banner {
   string link_href = 3;
   // The last save, in whole milliseconds. A visitor's dismissal is keyed on it.
   google.protobuf.Timestamp updated_at = 4;
+}
+
+message PublicServicePageRequest {
+  // A page's slug. Anything that cannot be one is answered as not found.
+  string slug = 1;
+}
+
+message PublicServicePageResponse {
+  message Page {
+    string title = 1;
+    string description = 2;
+    // Markdown.
+    string body = 3;
+  }
+  // Unset when there is no such published page.
+  Page page = 1;
+}
+
+message PublicServicePageListRequest {}
+
+message PublicServicePageListResponse {
+  message Page {
+    string slug = 1;
+    // The last edit, in whole milliseconds.
+    google.protobuf.Timestamp updated_at = 2;
+  }
+  // By slug, ascending.
+  repeated Page pages = 1;
+}
+
+message PublicServicePageRedirectRequest {
+  // The old slug. Anything that cannot be a page's is answered as no redirect.
+  string slug = 1;
+}
+
+message PublicServicePageRedirectResponse {
+  // Empty when nothing redirects from the slug: a live page owns it, no page
+  // used to live there, or its page is a draft again.
+  string target_slug = 1;
+}
+
+// PublicEvent is an event as the public calendar lists it.
+message PublicEvent {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  // A campus-wide listing SASE did not host: it earns no points and has no
+  // check-in. It is on the calendar, but never "next up", and its time means
+  // nothing.
+  bool reminder = 6;
+  // When an officer last wrote the row. Stable between edits.
+  google.protobuf.Timestamp modified_at = 7;
+}
+
+message PublicServiceCalendarRequest {}
+
+message PublicServiceCalendarResponse {
+  // From the settling cutoff on, soonest first, at most 80.
+  repeated PublicEvent upcoming = 1;
+  // Before the cutoff, latest first, at most 200.
+  repeated PublicEvent past = 2;
+}
+
+message PublicServiceEventRequest {
+  string id = 1;
+}
+
+message PublicServiceEventResponse {
+  // Unset when there is no such event.
+  PublicEvent event = 1;
+}
+
+message PublicServiceRecruitingRequest {}
+
+message PublicServiceRecruitingResponse {
+  message Cycle {
+    // The semester the cycle recruits for: "fall-2026".
+    string id = 1;
+    // "Fall 2026".
+    string label = 2;
+    // Applications are taken until this instant, exclusive. Whether that has
+    // passed is for the caller to say, per request.
+    google.protobuf.Timestamp closes_at = 3;
+    // The committees the cycle takes, in the order the site lists them.
+    repeated CommitteeId committees = 4;
+  }
+  // Unset when no cycle is current.
+  Cycle cycle = 1;
+}
+
+message PublicServiceBoardRequest {}
+
+message PublicServiceBoardResponse {
+  message Seat {
+    // The position's title.
+    string position = 1;
+    // Empty for an open seat.
+    string name = 2;
+    // The member's own uploaded headshot, versioned by its hash. Empty when
+    // they have none.
+    string photo_url = 3;
+  }
+  // False when no election has been published: the page lists its own people.
+  bool published = 1;
+  // In position order. Everyone tied at the top of a position shares its seat.
+  repeated Seat seats = 2;
 }

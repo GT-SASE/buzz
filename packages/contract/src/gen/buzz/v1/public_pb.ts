@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { CommitteeId } from "./committee_pb";
+import { file_buzz_v1_committee } from "./committee_pb";
 import { file_buzz_v1_options } from "./options_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/public.proto.
  */
 export const file_buzz_v1_public: GenFile = /*@__PURE__*/
-  fileDesc("ChRidXp6L3YxL3B1YmxpYy5wcm90bxIHYnV6ei52MSIiCiBQdWJsaWNTZXJ2aWNlQW5ub3VuY2VtZW50UmVxdWVzdCJECiFQdWJsaWNTZXJ2aWNlQW5ub3VuY2VtZW50UmVzcG9uc2USHwoGYmFubmVyGAEgASgLMg8uYnV6ei52MS5CYW5uZXIicAoGQmFubmVyEg8KB21lc3NhZ2UYASABKAkSEgoKbGlua19sYWJlbBgCIAEoCRIRCglsaW5rX2hyZWYYAyABKAkSLgoKdXBkYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAyfAoNUHVibGljU2VydmljZRJrCgxBbm5vdW5jZW1lbnQSKS5idXp6LnYxLlB1YmxpY1NlcnZpY2VBbm5vdW5jZW1lbnRSZXF1ZXN0GiouYnV6ei52MS5QdWJsaWNTZXJ2aWNlQW5ub3VuY2VtZW50UmVzcG9uc2UiBIi1GARCmgEKC2NvbS5idXp6LnYxQgtQdWJsaWNQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buzz_v1_options, file_google_protobuf_timestamp]);
+  fileDesc("ChRidXp6L3YxL3B1YmxpYy5wcm90bxIHYnV6ei52MSIiCiBQdWJsaWNTZXJ2aWNlQW5ub3VuY2VtZW50UmVxdWVzdCJECiFQdWJsaWNTZXJ2aWNlQW5ub3VuY2VtZW50UmVzcG9uc2USHwoGYmFubmVyGAEgASgLMg8uYnV6ei52MS5CYW5uZXIicAoGQmFubmVyEg8KB21lc3NhZ2UYASABKAkSEgoKbGlua19sYWJlbBgCIAEoCRIRCglsaW5rX2hyZWYYAyABKAkSLgoKdXBkYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKAoYUHVibGljU2VydmljZVBhZ2VSZXF1ZXN0EgwKBHNsdWcYASABKAkijAEKGVB1YmxpY1NlcnZpY2VQYWdlUmVzcG9uc2USNQoEcGFnZRgBIAEoCzInLmJ1enoudjEuUHVibGljU2VydmljZVBhZ2VSZXNwb25zZS5QYWdlGjgKBFBhZ2USDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDAoEYm9keRgDIAEoCSIeChxQdWJsaWNTZXJ2aWNlUGFnZUxpc3RSZXF1ZXN0IqEBCh1QdWJsaWNTZXJ2aWNlUGFnZUxpc3RSZXNwb25zZRI6CgVwYWdlcxgBIAMoCzIrLmJ1enoudjEuUHVibGljU2VydmljZVBhZ2VMaXN0UmVzcG9uc2UuUGFnZRpECgRQYWdlEgwKBHNsdWcYASABKAkSLgoKdXBkYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMAogUHVibGljU2VydmljZVBhZ2VSZWRpcmVjdFJlcXVlc3QSDAoEc2x1ZxgBIAEoCSI4CiFQdWJsaWNTZXJ2aWNlUGFnZVJlZGlyZWN0UmVzcG9uc2USEwoLdGFyZ2V0X3NsdWcYASABKAki6AEKC1B1YmxpY0V2ZW50EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSACIAQESFQoIbG9jYXRpb24YBCABKAlIAYgBARItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHJlbWluZGVyGAYgASgIEi8KC21vZGlmaWVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfZGVzY3JpcHRpb25CCwoJX2xvY2F0aW9uIh4KHFB1YmxpY1NlcnZpY2VDYWxlbmRhclJlcXVlc3QiawodUHVibGljU2VydmljZUNhbGVuZGFyUmVzcG9uc2USJgoIdXBjb21pbmcYASADKAsyFC5idXp6LnYxLlB1YmxpY0V2ZW50EiIKBHBhc3QYAiADKAsyFC5idXp6LnYxLlB1YmxpY0V2ZW50IicKGVB1YmxpY1NlcnZpY2VFdmVudFJlcXVlc3QSCgoCaWQYASABKAkiQQoaUHVibGljU2VydmljZUV2ZW50UmVzcG9uc2USIwoFZXZlbnQYASABKAsyFC5idXp6LnYxLlB1YmxpY0V2ZW50IiAKHlB1YmxpY1NlcnZpY2VSZWNydWl0aW5nUmVxdWVzdCLdAQofUHVibGljU2VydmljZVJlY3J1aXRpbmdSZXNwb25zZRI9CgVjeWNsZRgBIAEoCzIuLmJ1enoudjEuUHVibGljU2VydmljZVJlY3J1aXRpbmdSZXNwb25zZS5DeWNsZRp7CgVDeWNsZRIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCRItCgljbG9zZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEigKCmNvbW1pdHRlZXMYBCADKA4yFC5idXp6LnYxLkNvbW1pdHRlZUlkIhsKGVB1YmxpY1NlcnZpY2VCb2FyZFJlcXVlc3QiowEKGlB1YmxpY1NlcnZpY2VCb2FyZFJlc3BvbnNlEhEKCXB1Ymxpc2hlZBgBIAEoCBI3CgVzZWF0cxgCIAMoCzIoLmJ1enoudjEuUHVibGljU2VydmljZUJvYXJkUmVzcG9uc2UuU2VhdBo5CgRTZWF0EhAKCHBvc2l0aW9uGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJcGhvdG9fdXJsGAMgASgJMpcGCg1QdWJsaWNTZXJ2aWNlEmsKDEFubm91bmNlbWVudBIpLmJ1enoudjEuUHVibGljU2VydmljZUFubm91bmNlbWVudFJlcXVlc3QaKi5idXp6LnYxLlB1YmxpY1NlcnZpY2VBbm5vdW5jZW1lbnRSZXNwb25zZSIEiLUYBBJTCgRQYWdlEiEuYnV6ei52MS5QdWJsaWNTZXJ2aWNlUGFnZVJlcXVlc3QaIi5idXp6LnYxLlB1YmxpY1NlcnZpY2VQYWdlUmVzcG9uc2UiBIi1GAQSXwoIUGFnZUxpc3QSJS5idXp6LnYxLlB1YmxpY1NlcnZpY2VQYWdlTGlzdFJlcXVlc3QaJi5idXp6LnYxLlB1YmxpY1NlcnZpY2VQYWdlTGlzdFJlc3BvbnNlIgSItRgEEmsKDFBhZ2VSZWRpcmVjdBIpLmJ1enoudjEuUHVibGljU2VydmljZVBhZ2VSZWRpcmVjdFJlcXVlc3QaKi5idXp6LnYxLlB1YmxpY1NlcnZpY2VQYWdlUmVkaXJlY3RSZXNwb25zZSIEiLUYBBJfCghDYWxlbmRhchIlLmJ1enoudjEuUHVibGljU2VydmljZUNhbGVuZGFyUmVxdWVzdBomLmJ1enoudjEuUHVibGljU2VydmljZUNhbGVuZGFyUmVzcG9uc2UiBIi1GAQSVgoFRXZlbnQSIi5idXp6LnYxLlB1YmxpY1NlcnZpY2VFdmVudFJlcXVlc3QaIy5idXp6LnYxLlB1YmxpY1NlcnZpY2VFdmVudFJlc3BvbnNlIgSItRgEEmUKClJlY3J1aXRpbmcSJy5idXp6LnYxLlB1YmxpY1NlcnZpY2VSZWNydWl0aW5nUmVxdWVzdBooLmJ1enoudjEuUHVibGljU2VydmljZVJlY3J1aXRpbmdSZXNwb25zZSIEiLUYBBJWCgVCb2FyZBIiLmJ1enoudjEuUHVibGljU2VydmljZUJvYXJkUmVxdWVzdBojLmJ1enoudjEuUHVibGljU2VydmljZUJvYXJkUmVzcG9uc2UiBIi1GARCmgEKC2NvbS5idXp6LnYxQgtQdWJsaWNQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buzz_v1_committee, file_buzz_v1_options, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message buzz.v1.PublicServiceAnnouncementRequest
@@ -88,6 +90,444 @@ export const BannerSchema: GenMessage<Banner> = /*@__PURE__*/
   messageDesc(file_buzz_v1_public, 2);
 
 /**
+ * @generated from message buzz.v1.PublicServicePageRequest
+ */
+export type PublicServicePageRequest = Message<"buzz.v1.PublicServicePageRequest"> & {
+  /**
+   * A page's slug. Anything that cannot be one is answered as not found.
+   *
+   * @generated from field: string slug = 1;
+   */
+  slug: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageRequest.
+ * Use `create(PublicServicePageRequestSchema)` to create a new message.
+ */
+export const PublicServicePageRequestSchema: GenMessage<PublicServicePageRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 3);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageResponse
+ */
+export type PublicServicePageResponse = Message<"buzz.v1.PublicServicePageResponse"> & {
+  /**
+   * Unset when there is no such published page.
+   *
+   * @generated from field: buzz.v1.PublicServicePageResponse.Page page = 1;
+   */
+  page?: PublicServicePageResponse_Page | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageResponse.
+ * Use `create(PublicServicePageResponseSchema)` to create a new message.
+ */
+export const PublicServicePageResponseSchema: GenMessage<PublicServicePageResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 4);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageResponse.Page
+ */
+export type PublicServicePageResponse_Page = Message<"buzz.v1.PublicServicePageResponse.Page"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string description = 2;
+   */
+  description: string;
+
+  /**
+   * Markdown.
+   *
+   * @generated from field: string body = 3;
+   */
+  body: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageResponse.Page.
+ * Use `create(PublicServicePageResponse_PageSchema)` to create a new message.
+ */
+export const PublicServicePageResponse_PageSchema: GenMessage<PublicServicePageResponse_Page> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 4, 0);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageListRequest
+ */
+export type PublicServicePageListRequest = Message<"buzz.v1.PublicServicePageListRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageListRequest.
+ * Use `create(PublicServicePageListRequestSchema)` to create a new message.
+ */
+export const PublicServicePageListRequestSchema: GenMessage<PublicServicePageListRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 5);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageListResponse
+ */
+export type PublicServicePageListResponse = Message<"buzz.v1.PublicServicePageListResponse"> & {
+  /**
+   * By slug, ascending.
+   *
+   * @generated from field: repeated buzz.v1.PublicServicePageListResponse.Page pages = 1;
+   */
+  pages: PublicServicePageListResponse_Page[];
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageListResponse.
+ * Use `create(PublicServicePageListResponseSchema)` to create a new message.
+ */
+export const PublicServicePageListResponseSchema: GenMessage<PublicServicePageListResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 6);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageListResponse.Page
+ */
+export type PublicServicePageListResponse_Page = Message<"buzz.v1.PublicServicePageListResponse.Page"> & {
+  /**
+   * @generated from field: string slug = 1;
+   */
+  slug: string;
+
+  /**
+   * The last edit, in whole milliseconds.
+   *
+   * @generated from field: google.protobuf.Timestamp updated_at = 2;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageListResponse.Page.
+ * Use `create(PublicServicePageListResponse_PageSchema)` to create a new message.
+ */
+export const PublicServicePageListResponse_PageSchema: GenMessage<PublicServicePageListResponse_Page> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 6, 0);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageRedirectRequest
+ */
+export type PublicServicePageRedirectRequest = Message<"buzz.v1.PublicServicePageRedirectRequest"> & {
+  /**
+   * The old slug. Anything that cannot be a page's is answered as no redirect.
+   *
+   * @generated from field: string slug = 1;
+   */
+  slug: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageRedirectRequest.
+ * Use `create(PublicServicePageRedirectRequestSchema)` to create a new message.
+ */
+export const PublicServicePageRedirectRequestSchema: GenMessage<PublicServicePageRedirectRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 7);
+
+/**
+ * @generated from message buzz.v1.PublicServicePageRedirectResponse
+ */
+export type PublicServicePageRedirectResponse = Message<"buzz.v1.PublicServicePageRedirectResponse"> & {
+  /**
+   * Empty when nothing redirects from the slug: a live page owns it, no page
+   * used to live there, or its page is a draft again.
+   *
+   * @generated from field: string target_slug = 1;
+   */
+  targetSlug: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServicePageRedirectResponse.
+ * Use `create(PublicServicePageRedirectResponseSchema)` to create a new message.
+ */
+export const PublicServicePageRedirectResponseSchema: GenMessage<PublicServicePageRedirectResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 8);
+
+/**
+ * PublicEvent is an event as the public calendar lists it.
+ *
+ * @generated from message buzz.v1.PublicEvent
+ */
+export type PublicEvent = Message<"buzz.v1.PublicEvent"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: optional string description = 3;
+   */
+  description?: string | undefined;
+
+  /**
+   * @generated from field: optional string location = 4;
+   */
+  location?: string | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * A campus-wide listing SASE did not host: it earns no points and has no
+   * check-in. It is on the calendar, but never "next up", and its time means
+   * nothing.
+   *
+   * @generated from field: bool reminder = 6;
+   */
+  reminder: boolean;
+
+  /**
+   * When an officer last wrote the row. Stable between edits.
+   *
+   * @generated from field: google.protobuf.Timestamp modified_at = 7;
+   */
+  modifiedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.PublicEvent.
+ * Use `create(PublicEventSchema)` to create a new message.
+ */
+export const PublicEventSchema: GenMessage<PublicEvent> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 9);
+
+/**
+ * @generated from message buzz.v1.PublicServiceCalendarRequest
+ */
+export type PublicServiceCalendarRequest = Message<"buzz.v1.PublicServiceCalendarRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceCalendarRequest.
+ * Use `create(PublicServiceCalendarRequestSchema)` to create a new message.
+ */
+export const PublicServiceCalendarRequestSchema: GenMessage<PublicServiceCalendarRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 10);
+
+/**
+ * @generated from message buzz.v1.PublicServiceCalendarResponse
+ */
+export type PublicServiceCalendarResponse = Message<"buzz.v1.PublicServiceCalendarResponse"> & {
+  /**
+   * From the settling cutoff on, soonest first, at most 80.
+   *
+   * @generated from field: repeated buzz.v1.PublicEvent upcoming = 1;
+   */
+  upcoming: PublicEvent[];
+
+  /**
+   * Before the cutoff, latest first, at most 200.
+   *
+   * @generated from field: repeated buzz.v1.PublicEvent past = 2;
+   */
+  past: PublicEvent[];
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceCalendarResponse.
+ * Use `create(PublicServiceCalendarResponseSchema)` to create a new message.
+ */
+export const PublicServiceCalendarResponseSchema: GenMessage<PublicServiceCalendarResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 11);
+
+/**
+ * @generated from message buzz.v1.PublicServiceEventRequest
+ */
+export type PublicServiceEventRequest = Message<"buzz.v1.PublicServiceEventRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceEventRequest.
+ * Use `create(PublicServiceEventRequestSchema)` to create a new message.
+ */
+export const PublicServiceEventRequestSchema: GenMessage<PublicServiceEventRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 12);
+
+/**
+ * @generated from message buzz.v1.PublicServiceEventResponse
+ */
+export type PublicServiceEventResponse = Message<"buzz.v1.PublicServiceEventResponse"> & {
+  /**
+   * Unset when there is no such event.
+   *
+   * @generated from field: buzz.v1.PublicEvent event = 1;
+   */
+  event?: PublicEvent | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceEventResponse.
+ * Use `create(PublicServiceEventResponseSchema)` to create a new message.
+ */
+export const PublicServiceEventResponseSchema: GenMessage<PublicServiceEventResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 13);
+
+/**
+ * @generated from message buzz.v1.PublicServiceRecruitingRequest
+ */
+export type PublicServiceRecruitingRequest = Message<"buzz.v1.PublicServiceRecruitingRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceRecruitingRequest.
+ * Use `create(PublicServiceRecruitingRequestSchema)` to create a new message.
+ */
+export const PublicServiceRecruitingRequestSchema: GenMessage<PublicServiceRecruitingRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 14);
+
+/**
+ * @generated from message buzz.v1.PublicServiceRecruitingResponse
+ */
+export type PublicServiceRecruitingResponse = Message<"buzz.v1.PublicServiceRecruitingResponse"> & {
+  /**
+   * Unset when no cycle is current.
+   *
+   * @generated from field: buzz.v1.PublicServiceRecruitingResponse.Cycle cycle = 1;
+   */
+  cycle?: PublicServiceRecruitingResponse_Cycle | undefined;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceRecruitingResponse.
+ * Use `create(PublicServiceRecruitingResponseSchema)` to create a new message.
+ */
+export const PublicServiceRecruitingResponseSchema: GenMessage<PublicServiceRecruitingResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 15);
+
+/**
+ * @generated from message buzz.v1.PublicServiceRecruitingResponse.Cycle
+ */
+export type PublicServiceRecruitingResponse_Cycle = Message<"buzz.v1.PublicServiceRecruitingResponse.Cycle"> & {
+  /**
+   * The semester the cycle recruits for: "fall-2026".
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * "Fall 2026".
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * Applications are taken until this instant, exclusive. Whether that has
+   * passed is for the caller to say, per request.
+   *
+   * @generated from field: google.protobuf.Timestamp closes_at = 3;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * The committees the cycle takes, in the order the site lists them.
+   *
+   * @generated from field: repeated buzz.v1.CommitteeId committees = 4;
+   */
+  committees: CommitteeId[];
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceRecruitingResponse.Cycle.
+ * Use `create(PublicServiceRecruitingResponse_CycleSchema)` to create a new message.
+ */
+export const PublicServiceRecruitingResponse_CycleSchema: GenMessage<PublicServiceRecruitingResponse_Cycle> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 15, 0);
+
+/**
+ * @generated from message buzz.v1.PublicServiceBoardRequest
+ */
+export type PublicServiceBoardRequest = Message<"buzz.v1.PublicServiceBoardRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceBoardRequest.
+ * Use `create(PublicServiceBoardRequestSchema)` to create a new message.
+ */
+export const PublicServiceBoardRequestSchema: GenMessage<PublicServiceBoardRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 16);
+
+/**
+ * @generated from message buzz.v1.PublicServiceBoardResponse
+ */
+export type PublicServiceBoardResponse = Message<"buzz.v1.PublicServiceBoardResponse"> & {
+  /**
+   * False when no election has been published: the page lists its own people.
+   *
+   * @generated from field: bool published = 1;
+   */
+  published: boolean;
+
+  /**
+   * In position order. Everyone tied at the top of a position shares its seat.
+   *
+   * @generated from field: repeated buzz.v1.PublicServiceBoardResponse.Seat seats = 2;
+   */
+  seats: PublicServiceBoardResponse_Seat[];
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceBoardResponse.
+ * Use `create(PublicServiceBoardResponseSchema)` to create a new message.
+ */
+export const PublicServiceBoardResponseSchema: GenMessage<PublicServiceBoardResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 17);
+
+/**
+ * @generated from message buzz.v1.PublicServiceBoardResponse.Seat
+ */
+export type PublicServiceBoardResponse_Seat = Message<"buzz.v1.PublicServiceBoardResponse.Seat"> & {
+  /**
+   * The position's title.
+   *
+   * @generated from field: string position = 1;
+   */
+  position: string;
+
+  /**
+   * Empty for an open seat.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The member's own uploaded headshot, versioned by its hash. Empty when
+   * they have none.
+   *
+   * @generated from field: string photo_url = 3;
+   */
+  photoUrl: string;
+};
+
+/**
+ * Describes the message buzz.v1.PublicServiceBoardResponse.Seat.
+ * Use `create(PublicServiceBoardResponse_SeatSchema)` to create a new message.
+ */
+export const PublicServiceBoardResponse_SeatSchema: GenMessage<PublicServiceBoardResponse_Seat> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_public, 17, 0);
+
+/**
  * PublicService is what the public site reads with no session: the data of the
  * pages every visitor sees. Every method is ACCESS_PUBLIC and the service is
  * mounted at /api/public only, with no internal secret, no session and no cache.
@@ -106,6 +546,82 @@ export const PublicService: GenService<{
     methodKind: "unary";
     input: typeof PublicServiceAnnouncementRequestSchema;
     output: typeof PublicServiceAnnouncementResponseSchema;
+  },
+  /**
+   * Page is a published CMS page, or an empty answer for a draft, an unknown
+   * slug, one that cannot be a page's (reserved or malformed) and the banner's.
+   *
+   * @generated from rpc buzz.v1.PublicService.Page
+   */
+  page: {
+    methodKind: "unary";
+    input: typeof PublicServicePageRequestSchema;
+    output: typeof PublicServicePageResponseSchema;
+  },
+  /**
+   * PageList is every published page, by slug, for the sitemap. The banner's
+   * row is not a page and is left out.
+   *
+   * @generated from rpc buzz.v1.PublicService.PageList
+   */
+  pageList: {
+    methodKind: "unary";
+    input: typeof PublicServicePageListRequestSchema;
+    output: typeof PublicServicePageListResponseSchema;
+  },
+  /**
+   * PageRedirect is the current slug of a page that used to live at the given
+   * one, or an empty answer.
+   *
+   * @generated from rpc buzz.v1.PublicService.PageRedirect
+   */
+  pageRedirect: {
+    methodKind: "unary";
+    input: typeof PublicServicePageRedirectRequestSchema;
+    output: typeof PublicServicePageRedirectResponseSchema;
+  },
+  /**
+   * Calendar is the public calendar: what has not settled yet, and the archive
+   * of what has. Archived events are not listed.
+   *
+   * @generated from rpc buzz.v1.PublicService.Calendar
+   */
+  calendar: {
+    methodKind: "unary";
+    input: typeof PublicServiceCalendarRequestSchema;
+    output: typeof PublicServiceCalendarResponseSchema;
+  },
+  /**
+   * Event is one event of the calendar by id, or an empty answer for an unknown
+   * id and an archived event. A past event counts.
+   *
+   * @generated from rpc buzz.v1.PublicService.Event
+   */
+  event: {
+    methodKind: "unary";
+    input: typeof PublicServiceEventRequestSchema;
+    output: typeof PublicServiceEventResponseSchema;
+  },
+  /**
+   * Recruiting is the committee recruiting the site shows now, or an empty
+   * answer when officers have not opened one.
+   *
+   * @generated from rpc buzz.v1.PublicService.Recruiting
+   */
+  recruiting: {
+    methodKind: "unary";
+    input: typeof PublicServiceRecruitingRequestSchema;
+    output: typeof PublicServiceRecruitingResponseSchema;
+  },
+  /**
+   * Board is who sits on the board, as the latest published election decided it.
+   *
+   * @generated from rpc buzz.v1.PublicService.Board
+   */
+  board: {
+    methodKind: "unary";
+    input: typeof PublicServiceBoardRequestSchema;
+    output: typeof PublicServiceBoardResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buzz_v1_public, 0);
