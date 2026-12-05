@@ -27,8 +27,8 @@ func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(
 	due := electiontest.Elect(t, pool, electiontest.Spec{Title: "Due", OpensAt: &past, Candidates: []string{"runner"}})
 	stuck := electiontest.Elect(t, pool, electiontest.Spec{Title: "Stuck", OpensAt: &past})
 	secret := strings.Repeat("c", 40)
-	mux := http.NewServeMux()
-	mountCron(mux, flow.New(pool, nil), secret)
+	engine := newEngine(build{}, nil)
+	mountCron(engine, flow.New(pool, nil), secret)
 
 	call := func(method, authorization string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), method, electionsPath, http.NoBody)
@@ -36,7 +36,7 @@ func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(
 			req.Header.Set("Authorization", authorization)
 		}
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		engine.ServeHTTP(rec, req)
 		return rec
 	}
 	phase := func(id string) string {
@@ -82,15 +82,15 @@ func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(
 
 func TestElectionsCronWithoutADatabaseFailsAfterTheSecret(t *testing.T) {
 	secret := strings.Repeat("c", 40)
-	mux := http.NewServeMux()
-	mountCron(mux, nil, secret)
+	engine := newEngine(build{}, nil)
+	mountCron(engine, nil, secret)
 	for authorization, want := range map[string]int{"": http.StatusUnauthorized, "Bearer " + secret: http.StatusInternalServerError} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 		if authorization != "" {
 			req.Header.Set("Authorization", authorization)
 		}
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		engine.ServeHTTP(rec, req)
 		if rec.Code != want || strings.Contains(rec.Body.String(), "DATABASE_URL") {
 			t.Errorf("with %q: %d %q, want %d and no cause in the reply", authorization, rec.Code, rec.Body.String(), want)
 		}
@@ -122,13 +122,13 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	out := &sink{}
 	n := &notify.Notifier{Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: out}}
 	secret := strings.Repeat("c", 40)
-	mux := http.NewServeMux()
-	mountCron(mux, cronFlow(pool, n), secret)
+	engine := newEngine(build{}, nil)
+	mountCron(engine, cronFlow(pool, n), secret)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+secret)
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
+	engine.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK || rec.Body.String() != `{"flipped":1,"skipped":0}` {
 		t.Fatalf("the cron answered %d %q", rec.Code, rec.Body.String())

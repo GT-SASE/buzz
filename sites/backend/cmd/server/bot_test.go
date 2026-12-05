@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/endpoint"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/bot"
@@ -17,8 +19,8 @@ import (
 // The bot's two routes sit behind the internal secret and nothing else, and on no path
 // a public rewrite sends here.
 func TestBotRoutesAnswerOnlyTheInternalSecret(t *testing.T) {
-	mux := newMux(build{}, nil)
-	if err := mountBot(mux, nil, testSecret); err != nil {
+	engine := newEngine(build{}, nil)
+	if err := mountBot(engine, nil, testSecret); err != nil {
 		t.Fatal(err)
 	}
 	post := func(path string, headers map[string]string) *httptest.ResponseRecorder {
@@ -28,7 +30,7 @@ func TestBotRoutesAnswerOnlyTheInternalSecret(t *testing.T) {
 			req.Header.Set(name, value)
 		}
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		engine.ServeHTTP(rec, req)
 		return rec
 	}
 
@@ -61,14 +63,14 @@ func TestBotRoutesAnswerOnlyTheInternalSecret(t *testing.T) {
 	})
 
 	t.Run("answers nobody when the secret is unusable", func(t *testing.T) {
-		mux := newMux(build{}, nil)
-		if err := mountBot(mux, nil, "short"); err != nil {
+		engine := newEngine(build{}, nil)
+		if err := mountBot(engine, nil, "short"); err != nil {
 			t.Fatal(err)
 		}
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, endpoint.InteractionsPath, strings.NewReader("{}"))
 		req.Header.Set(auth.InternalHeader, "short")
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		engine.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d", rec.Code)
 		}
@@ -87,10 +89,10 @@ func TestTheBotDatabaseIsOptional(t *testing.T) {
 func TestABotThatCannotStartTurnsOnlyItselfOff(t *testing.T) {
 	for name, tt := range map[string]struct {
 		url   string
-		mount func(*http.ServeMux, *bot.Store, string) error
+		mount func(*gin.Engine, *bot.Store, string) error
 	}{
 		"a database URL that does not parse": {"postgres://marker-host-value:notaport/db", mountBot},
-		"routes that cannot be built":        {"", func(*http.ServeMux, *bot.Store, string) error { return errors.New("marker-detail-value") }},
+		"routes that cannot be built":        {"", func(*gin.Engine, *bot.Store, string) error { return errors.New("marker-detail-value") }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -98,9 +100,9 @@ func TestABotThatCannotStartTurnsOnlyItselfOff(t *testing.T) {
 			slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
 			t.Cleanup(func() { slog.SetDefault(previous) })
 			t.Setenv("DISCORD_BOT_DATABASE_URL", tt.url)
-			mux := newMux(build{Version: "3.0.12"}, nil)
+			engine := newEngine(build{Version: "3.0.12"}, nil)
 
-			_, stop := startBotWith(t.Context(), mux, testSecret, tt.mount)
+			_, stop := startBotWith(t.Context(), engine, testSecret, tt.mount)
 			stop()
 
 			do := func(method, path, secret string) *httptest.ResponseRecorder {
@@ -109,7 +111,7 @@ func TestABotThatCannotStartTurnsOnlyItselfOff(t *testing.T) {
 					req.Header.Set(auth.InternalHeader, secret)
 				}
 				rec := httptest.NewRecorder()
-				mux.ServeHTTP(rec, req)
+				engine.ServeHTTP(rec, req)
 				return rec
 			}
 			if rec := do(http.MethodGet, "/healthz", ""); rec.Code != http.StatusOK {

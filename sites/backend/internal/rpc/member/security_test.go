@@ -218,9 +218,7 @@ func sessionServer(t *testing.T) (rig, func(token string) buzzv1connect.MemberSe
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	mux.Handle(rpc.Prefix+"/", m)
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(m)
 	t.Cleanup(srv.Close)
 
 	r := rig{pool: pool, svc: svc}
