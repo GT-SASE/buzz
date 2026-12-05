@@ -5,11 +5,11 @@
  * same rules (`sites/backend/internal/terms`) for what it stores and counts.
  */
 
-const ATLANTA = "America/New_York";
+import { CHAPTER_ZONE } from "./event-time";
 
 function atlantaParts(at: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: ATLANTA,
+    timeZone: CHAPTER_ZONE,
     hour12: false,
     year: "numeric",
     month: "2-digit",
@@ -22,7 +22,7 @@ function atlantaParts(at: Date) {
 
 function atlantaOffsetMs(at: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: ATLANTA,
+    timeZone: CHAPTER_ZONE,
     hour12: false,
     year: "numeric",
     month: "2-digit",
@@ -66,7 +66,7 @@ export function schoolYear(now: Date) {
 /** `fall-2026` or `spring-2027`. Rolls over on August 1st and January 1st. */
 export function semester(now: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: ATLANTA,
+    timeZone: CHAPTER_ZONE,
     year: "numeric",
     month: "numeric",
   }).formatToParts(now);

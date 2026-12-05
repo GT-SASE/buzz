@@ -81,7 +81,7 @@ func announcing(t *testing.T, mailOn, hookOn bool) (rig, *outbox) {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	out := &outbox{pool: pool}
-	n := &notify.Notifier{HTTP: &http.Client{Transport: out}}
+	n := &notify.Notifier{Site: "https://buzzsase.vercel.app", HTTP: &http.Client{Transport: out}}
 	if mailOn {
 		n.Mail = &mail.Mailer{User: "chapter" + "@example.com", Transport: out}
 	}

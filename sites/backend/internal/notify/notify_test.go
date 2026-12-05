@@ -89,10 +89,14 @@ type rig struct {
 	log *bytes.Buffer
 }
 
+// testSite is the origin the golden messages were written with.
+const testSite = "https://buzzsase.vercel.app"
+
 func newRig() *rig {
 	r := &rig{m: &fakeMail{rejected: map[string]bool{}}, web: &fakeWeb{status: 204}, log: &bytes.Buffer{}}
 	r.n = &Notifier{
 		Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: r.m},
+		Site: testSite,
 		HTTP: &http.Client{Transport: r.web},
 		Log:  slog.New(slog.NewTextHandler(r.log, nil)),
 	}

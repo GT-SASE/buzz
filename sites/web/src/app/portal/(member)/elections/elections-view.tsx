@@ -11,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
+import { CHAPTER_ZONE } from "~/lib/event-time";
 import { currentElections, type CurrentElections } from "~/rpc/elections";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -279,7 +280,7 @@ const when = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 const needed = (n: number) =>

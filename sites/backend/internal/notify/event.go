@@ -110,14 +110,15 @@ func (n *Notifier) toMembers(ctx context.Context, q *buzz.Queries, category Cate
 // CLDR 42, puts U+202F before PM; event-golden.json holds what Bun wrote).
 const whenLayout = "Mon, Jan 2, 3:04 PM MST"
 
-// eventChannelPost is the Discord post about a change.
-func eventChannelPost(e InviteEvent, change Change) string {
+// eventChannelPost is the Discord post about a change. site is the public
+// origin its link starts with.
+func eventChannelPost(site string, e InviteEvent, change Change) string {
 	when := e.StartsAt.In(terms.Atlanta()).Format(whenLayout)
 	where := ""
 	if e.Location != "" {
 		where = " at " + e.Location
 	}
-	link := siteURL + "/events/" + e.ID
+	link := site + "/events/" + e.ID
 	switch change {
 	case Cancelled:
 		return "Cancelled: " + e.Title + " (" + when + ")."
@@ -146,7 +147,7 @@ func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, e InviteEve
 		return n.sendInvite(ctx, method, e, to, change)
 	})
 	if post {
-		notice.Channel = n.PostToChannel(ctx, eventChannelPost(e, change))
+		notice.Channel = n.PostToChannel(ctx, eventChannelPost(n.Site, e, change))
 	}
 	return notice
 }

@@ -42,6 +42,10 @@ jobs:
             || echo "No history yet"
 
       - name: Check live pages
+        # The repository variable SITE_URL; the fallback keeps this working until
+        # it is set, and can go then.
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://buzzsase.vercel.app' }}
         run: bun scripts/uptime.mjs "$RUNNER_TEMP/uptime.json"
 
       # A single force-pushed commit, so the branch never grows. A push made

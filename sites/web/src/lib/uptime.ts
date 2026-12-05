@@ -1,7 +1,9 @@
+import { CHAPTER_ZONE } from "./event-time";
+
 /**
  * Shape of uptime.json, written by scripts/uptime.mjs on the uptime-data
  * branch. A run is "up" only when every check in it passed. Day buckets use
- * the chapter's date (America/New_York); `totalMs` sums the response time of
+ * the chapter's date (CHAPTER_ZONE); `totalMs` sums the response time of
  * the checks that came back up.
  */
 type Bucket = { checks: number; up: number; totalMs: number };
@@ -22,9 +24,13 @@ export type UptimeHistory = {
   incidents: { at: string; id: string; detail: string }[];
 };
 
-/** Read in the browser, so the status page never runs a function. */
-export const uptimeDataUrl =
-  "https://raw.githubusercontent.com/GT-SASE/buzz/uptime-data/uptime.json";
+/**
+ * Read in the browser, so the status page never runs a function. Set by
+ * next.config.ts (`public-config.ts`); undefined when nothing names the
+ * repository the probe publishes to.
+ */
+export const uptimeDataUrl: string | undefined =
+  process.env.NEXT_PUBLIC_UPTIME_URL;
 
 /** Days drawn as bars, matching what the probe keeps. */
 export const barDays = 90;
@@ -39,7 +45,7 @@ const staleAfterMs = 45 * 60 * 1000;
 const recentWindowMs = 24 * 60 * 60 * 1000;
 
 const chapterDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 export type FeatureSummary = {

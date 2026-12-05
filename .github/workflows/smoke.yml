@@ -24,8 +24,10 @@ jobs:
           bun-version-file: package.json
 
       - name: Check live pages
-        # Hits the production domain from site.ts, not the per-deploy URL,
-        # which can sit behind Vercel's login.
+        # Hits the production domain, not the per-deploy URL, which can sit
+        # behind Vercel's login. The domain is the repository variable SITE_URL;
+        # the fallback keeps this working until it is set, and can go then.
         env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://buzzsase.vercel.app' }}
           SMOKE_COMMIT: ${{ github.event.deployment.sha }}
         run: bun scripts/smoke.mjs

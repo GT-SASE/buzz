@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { CHAPTER_ZONE } from "../sites/web/src/lib/event-time.ts";
 import { siteUrl } from "./site-url.mjs";
 
 /**
@@ -32,7 +33,7 @@ const keepDays = 90;
 
 /** Days are the chapter's, not UTC's, so a bar matches the date on campus. */
 const chapterDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 function load() {

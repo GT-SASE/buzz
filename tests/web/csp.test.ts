@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
 import { contentSecurityPolicy } from "../../sites/web/csp";
-import { uptimeDataUrl } from "../../sites/web/src/lib/uptime";
 
 function directive(policy: string, name: string) {
   return policy
@@ -13,10 +12,26 @@ function directive(policy: string, name: string) {
 
 describe("content security policy", () => {
   it("lets requests reach this origin and the uptime host only", () => {
-    expect(directive(contentSecurityPolicy(true), "connect-src")).toEqual([
-      "'self'",
-      new URL(uptimeDataUrl).origin,
-    ]);
+    const uptime =
+      "https://raw.githubusercontent.com/o/r/uptime-data/uptime.json";
+    expect(
+      directive(contentSecurityPolicy(true, uptime), "connect-src"),
+    ).toEqual(["'self'", "https://raw.githubusercontent.com"]);
+  });
+
+  it("follows the uptime URL to another host", () => {
+    expect(
+      directive(
+        contentSecurityPolicy(true, "https://status.example/up.json"),
+        "connect-src",
+      ),
+    ).toEqual(["'self'", "https://status.example"]);
+  });
+
+  it("lets requests reach this origin only when no uptime URL is known", () => {
+    expect(
+      directive(contentSecurityPolicy(true, undefined), "connect-src"),
+    ).toEqual(["'self'"]);
   });
 
   it("keeps https: images so Markdown pages can embed them", () => {

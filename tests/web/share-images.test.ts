@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { site } from "../../sites/web/src/data/site";
 import { withOwnShareImage } from "../../sites/web/src/lib/own-share-image";
 import { pageMetadata } from "../../sites/web/src/lib/seo";
 
@@ -37,10 +38,10 @@ describe("withOwnShareImage", () => {
   it("keeps everything else the page set", () => {
     expect(own.title).toEqual(meta.title);
     expect(own.description).toBe("Answers.");
-    expect(own.alternates?.canonical).toBe("https://buzzsase.vercel.app/faq");
+    expect(own.alternates?.canonical).toBe(`${site.url}/faq`);
     expect(own.openGraph).toMatchObject({
       title: "FAQ | SASE at Georgia Tech",
-      url: "https://buzzsase.vercel.app/faq",
+      url: `${site.url}/faq`,
       type: "website",
     });
     expect(own.twitter).toMatchObject({ card: "summary_large_image" });
