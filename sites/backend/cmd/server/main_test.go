@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -284,8 +286,20 @@ func rpcServer(t *testing.T, secret string) http.Handler {
 }
 
 // eachMethod calls fn with "/<service>/<method>" for every method of every
-// service in the contract, not only the ones written so far.
+// service in the contract, not only the ones written so far, but the public
+// ones, which are the anonymous mount's (public_test.go).
 func eachMethod(t *testing.T, fn func(method string)) {
+	t.Helper()
+	eachMethodOf(t, func(method string, access buzzv1.Access) {
+		if access != buzzv1.Access_ACCESS_PUBLIC {
+			fn(method)
+		}
+	})
+}
+
+// eachMethodOf calls fn with "/<service>/<method>" and the access level of every
+// method of every service in the contract.
+func eachMethodOf(t *testing.T, fn func(method string, access buzzv1.Access)) {
 	t.Helper()
 	calls := 0
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
@@ -293,7 +307,9 @@ func eachMethod(t *testing.T, fn func(method string)) {
 			sd := fd.Services().Get(i)
 			for j := range sd.Methods().Len() {
 				calls++
-				fn("/" + string(sd.FullName()) + "/" + string(sd.Methods().Get(j).Name()))
+				md := sd.Methods().Get(j)
+				access, _ := proto.GetExtension(md.Options(), buzzv1.E_Access).(buzzv1.Access)
+				fn("/"+string(sd.FullName())+"/"+string(md.Name()), access)
 			}
 		}
 		return true

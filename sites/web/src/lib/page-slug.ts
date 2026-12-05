@@ -14,7 +14,8 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * Every name a top-level URL already answers to. A published page at one of
  * these would be shadowed by the static route, or worse, shadow a metadata
  * file. tests/web/page-slug.test.ts and the Go service's slug test fail when a route folder is added without
- * being listed here.
+ * being listed here, or a path that vercel.toml rewrites to the backend (served
+ * by Go, so no folder holds it).
  */
 export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   "about",

@@ -25,8 +25,9 @@ type seat struct {
 // boardFromResults is the board as the latest published election decided it:
 // for each position, the approved candidate with the most ballots (everyone
 // tied at the top shares the seat), with their name and photo. A position
-// nobody voted in is an open seat. It returns nothing when no election has been
-// published.
+// nobody voted in is an open seat. It returns nil when no election has been
+// published, and a slice that is not nil (empty for an election with no
+// positions) when one has.
 func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 	electionID, err := q.LatestPublishedElection(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -44,7 +45,7 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 		return nil, err
 	}
 
-	var seats []seat
+	seats := []seat{}
 	for _, p := range positions {
 		var here []buzz.BoardCandidatesRow
 		var top int64
@@ -70,6 +71,35 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 		}
 	}
 	return seats, nil
+}
+
+// PublicSeat is a seat as the public board page lists it: no more than the page
+// shows. The one place an account id appears is the photo's address, as it did.
+type PublicSeat struct {
+	Position string
+	// Name is empty for an open seat.
+	Name string
+	// PhotoURL is empty when the holder has no uploaded headshot.
+	PhotoURL string
+}
+
+// PublicBoard is fetchBoard (sites/web/src/data/board.ts): the board as the
+// latest published election decided it, with only the member's own uploaded
+// headshot (never an account avatar). published is false when no election has
+// been published, and the page then lists its own people.
+func PublicBoard(ctx context.Context, q *buzz.Queries) (seats []PublicSeat, published bool, err error) {
+	all, err := boardFromResults(ctx, q)
+	if err != nil || all == nil {
+		return nil, false, err
+	}
+	for _, s := range all {
+		out := PublicSeat{Position: s.role, Name: s.name}
+		if s.userID != "" && s.photoVersion != "" {
+			out.PhotoURL = photoURL(s.userID, s.photoVersion)
+		}
+		seats = append(seats, out)
+	}
+	return seats, true, nil
 }
 
 // photoURL is headshotUrl: the public address of a member's photo. The version

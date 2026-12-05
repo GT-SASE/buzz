@@ -177,6 +177,10 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
+	if err := mountPublic(engine, live, publicTTL); err != nil {
+		slog.Error("public rpc setup failed", "err", err)
+		os.Exit(1)
+	}
 	// The bot has its own database and its own failures, and neither stops the rest.
 	botStore, stopBot := startBot(ctx, engine, secret)
 	defer stopBot()
@@ -184,6 +188,7 @@ func main() {
 	mountCron(engine, announcer, os.Getenv("CRON_SECRET"))
 	mountDrain(engine, announcer, secret)
 	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
+	mountImages(engine, live.pool)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}

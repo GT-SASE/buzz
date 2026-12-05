@@ -120,6 +120,31 @@ func TestReservedSlugsTrackTheAppRouter(t *testing.T) {
 	}
 }
 
+// A path the root vercel.toml rewrites to the backend is served by Go, and no
+// folder of sites/web holds it, so a page published at its first segment would be
+// shadowed all the same.
+func TestReservedSlugsCoverTheBackendRewrites(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "vercel.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewrite := regexp.MustCompile(`(?m)^source = "/([^"/(]+)[^"]*"\ndestination = \{ service = "backend" \}$`)
+	var segments []string
+	for _, m := range rewrite.FindAllStringSubmatch(string(src), -1) {
+		segments = append(segments, m[1])
+	}
+	for _, want := range []string{"api", "board", "page-image"} {
+		if !slices.Contains(segments, want) {
+			t.Fatalf("vercel.toml's backend rewrites have no source under /%s: %v", want, segments)
+		}
+	}
+	for _, name := range segments {
+		if !reservedSlugs[name] {
+			t.Errorf("vercel.toml rewrites /%s to the backend and it is not reserved", name)
+		}
+	}
+}
+
 // The Go list is a copy of the one the web editor and the public site use, in
 // sites/web/src/lib/page-slug.ts.
 func TestReservedSlugsMatchTheWebs(t *testing.T) {

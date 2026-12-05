@@ -33,6 +33,10 @@ const (
 	// ADMIN or SUPER_ADMIN.
 	Access_ACCESS_OFFICER     Access = 2
 	Access_ACCESS_SUPER_ADMIN Access = 3
+	// Anyone, signed in or not. Not above SUPER_ADMIN: it is a different mount.
+	// Only the anonymous mount (/api/public) serves such a method, and it serves
+	// no other; /rpc refuses to register one.
+	Access_ACCESS_PUBLIC Access = 4
 )
 
 // Enum value maps for Access.
@@ -42,12 +46,14 @@ var (
 		1: "ACCESS_MEMBER",
 		2: "ACCESS_OFFICER",
 		3: "ACCESS_SUPER_ADMIN",
+		4: "ACCESS_PUBLIC",
 	}
 	Access_value = map[string]int32{
 		"ACCESS_UNSPECIFIED": 0,
 		"ACCESS_MEMBER":      1,
 		"ACCESS_OFFICER":     2,
 		"ACCESS_SUPER_ADMIN": 3,
+		"ACCESS_PUBLIC":      4,
 	}
 )
 
@@ -99,12 +105,13 @@ var File_buzz_v1_options_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_options_proto_rawDesc = "" +
 	"\n" +
-	"\x15buzz/v1/options.proto\x12\abuzz.v1\x1a google/protobuf/descriptor.proto*_\n" +
+	"\x15buzz/v1/options.proto\x12\abuzz.v1\x1a google/protobuf/descriptor.proto*r\n" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rACCESS_MEMBER\x10\x01\x12\x12\n" +
 	"\x0eACCESS_OFFICER\x10\x02\x12\x16\n" +
-	"\x12ACCESS_SUPER_ADMIN\x10\x03:I\n" +
+	"\x12ACCESS_SUPER_ADMIN\x10\x03\x12\x11\n" +
+	"\rACCESS_PUBLIC\x10\x04:I\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x0f.buzz.v1.AccessR\x06accessB\x9b\x01\n" +
 	"\vcom.buzz.v1B\fOptionsProtoP\x01ZAgithub.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1;buzzv1\xa2\x02\x03BXX\xaa\x02\aBuzz.V1\xca\x02\aBuzz\\V1\xe2\x02\x13Buzz\\V1\\GPBMetadata\xea\x02\bBuzz::V1b\x06proto3"
 
