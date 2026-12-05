@@ -36,6 +36,19 @@ describe("appBuild", () => {
     expect(calls.some((c) => c.includes("--unshallow"))).toBe(true);
   });
 
+  it("deepens from the repository Vercel built, else from origin", () => {
+    const fetchedFrom = (env: Record<string, string>) => {
+      const { git, calls } = fakeGit("3", "true");
+      appBuild("2.5.0", git, env);
+      return calls.find((c) => c[0] === "fetch")?.[3];
+    };
+    expect(
+      fetchedFrom({ VERCEL_GIT_REPO_OWNER: "o", VERCEL_GIT_REPO_SLUG: "r" }),
+    ).toBe("https://github.com/o/r.git");
+    expect(fetchedFrom({})).toBe("origin");
+    expect(fetchedFrom({ VERCEL_GIT_REPO_OWNER: "o" })).toBe("origin");
+  });
+
   it("warns and reports the package version when counting fails", () => {
     const warn = vi.spyOn(console, "warn").mockReturnValue();
     const git = (...args: string[]) => {
