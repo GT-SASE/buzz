@@ -52,7 +52,7 @@ type board struct {
 
 // Board is getBoard (data/board.ts): who sits on the board, as the latest
 // published election decided it. The headshot is the member's own upload, at the
-// address the photo route serves, and no account id leaves with it. When no
+// address the photo route serves (which holds the member's id, as it did). When no
 // election has been published the answer says so and the page lists its own
 // people. A database error is an error: the web shows that list for it, as it
 // did, but decides itself.

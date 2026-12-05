@@ -8,8 +8,9 @@
 // Anyone on the internet can call a method here as often as they like, so each
 // reads through a memo: one query at a time, and its answer kept for the ttl New
 // is given. A ttl of 0 is the plain read. A read that takes a slug or an id has
-// a memo for each, and every query waits for one of maxReads slots, so a caller
-// who asks for a new key each time cannot take the connections /rpc shares.
+// a memo for each, and every query waits for a slot (fixedSlots, keyedSlots), so
+// a caller who asks for a new key each time cannot take the connections /rpc
+// shares, nor hold up the reads of the banner or the calendar.
 package public
 
 import (
@@ -65,18 +66,18 @@ func one[T any](row T, err error) (found[T], error) {
 // New serves from pool, keeping each answer for ttl. pool is not nil: a server
 // with no database does not mount the service.
 func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
-	g := newGate()
+	fixed, byKey := newGate(fixedSlots), newGate(keyedSlots)
 	return &Service{
 		q:            buzz.New(pool),
 		now:          time.Now,
-		announcement: newGated[found[buzz.GetAnnouncementRow]](ttl, g),
-		page:         newKeyed[found[buzz.PublicPageRow]](ttl, g),
-		pageList:     newGated[[]buzz.PublicPageListRow](ttl, g),
-		redirect:     newKeyed[string](ttl, g),
-		calendar:     newGated[calendar](ttl, g),
-		event:        newKeyed[found[buzz.PublicEventRow]](ttl, g),
-		cycles:       newGated[[]buzz.PublicRecentCommitteeCyclesRow](ttl, g),
-		board:        newGated[board](ttl, g),
+		announcement: newGated[found[buzz.GetAnnouncementRow]](ttl, fixed),
+		page:         newKeyed[found[buzz.PublicPageRow]](ttl, byKey),
+		pageList:     newGated[[]buzz.PublicPageListRow](ttl, fixed),
+		redirect:     newKeyed[string](ttl, byKey),
+		calendar:     newGated[calendar](ttl, fixed),
+		event:        newKeyed[found[buzz.PublicEventRow]](ttl, byKey),
+		cycles:       newGated[[]buzz.PublicRecentCommitteeCyclesRow](ttl, fixed),
+		board:        newGated[board](ttl, fixed),
 	}
 }
 

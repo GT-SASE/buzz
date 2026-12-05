@@ -5,7 +5,10 @@ import (
 	"sync"
 	"time"
 
+	"connectrpc.com/connect"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
 // queryTimeout bounds a read that callers share. It does not follow any one
@@ -13,20 +16,30 @@ import (
 // a millisecond in Connect-Timeout-Ms, and the others would fail with it.
 const queryTimeout = 5 * time.Second
 
-// maxReads is how many reads of this package hold a database connection at
-// once. The pool has five that /rpc shares, and a caller who asks for a different
-// slug or id each time gets a query of its own however long a memo keeps the
-// others, so the reads queue here and /rpc keeps the rest.
-const maxReads = 2
+// The reads of this package hold at most fixedSlots + keyedSlots database
+// connections between them. The pool has five that /rpc shares, so /rpc keeps
+// the rest. The reads of a fixed answer (the banner, the calendar) have a slot of
+// their own, and the reads that take a slug or an id the caller chose have
+// another: a caller who asks for a new key each time gets a query of its own
+// however long a memo keeps the others, and the queue it makes is its own, so it
+// cannot make a refresh of the banner wait behind it.
+const (
+	fixedSlots = 1
+	keyedSlots = 1
+)
 
 // maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
 // anonymous caller chose, so what is kept cannot grow with what they send.
 const maxKeys = 256
 
-// gate holds the slots of maxReads. A nil gate has no limit.
+// gate holds the slots of the reads that share it. A nil gate has no limit.
 type gate chan struct{}
 
-func newGate() gate { return make(gate, maxReads) }
+func newGate(slots int) gate { return make(gate, slots) }
+
+// busy is what a read answers when no slot came free in time: a refusal the
+// caller can retry, which logs as a warning and not as a fault.
+var busy = rpc.Refuse(connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 
 // enter waits for a slot until ctx is done.
 func (g gate) enter(ctx context.Context) error {
@@ -37,7 +50,7 @@ func (g gate) enter(ctx context.Context) error {
 	case g <- struct{}{}:
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return busy
 	}
 }
 

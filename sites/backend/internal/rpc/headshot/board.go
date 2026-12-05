@@ -73,8 +73,8 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 	return seats, nil
 }
 
-// PublicSeat is a seat as the public board page lists it: no account id, and
-// no more than the page shows.
+// PublicSeat is a seat as the public board page lists it: no more than the page
+// shows. The one place an account id appears is the photo's address, as it did.
 type PublicSeat struct {
 	Position string
 	// Name is empty for an open seat.

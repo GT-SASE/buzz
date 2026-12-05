@@ -8,6 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 )
 
 // clock is a time a test moves by hand.
@@ -175,10 +180,11 @@ func TestKeyedMemoKeepsEachKeyAndNoMoreThanMaxKeys(t *testing.T) {
 	}
 }
 
-// However many reads ask at once, no more than maxReads hold a slot, and one that
-// waits for a slot past its deadline fails and does not run.
+// However many reads ask at once, no more than a gate's slots run, and one that
+// waits for a slot past its deadline is refused as busy and does not run.
 func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
-	g := newGate()
+	const slots = 2
+	g := newGate(slots)
 	k := newKeyed[int](0, g)
 	var running, peak atomic.Int32
 	release := make(chan struct{})
@@ -191,28 +197,51 @@ func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 		return 1, nil
 	}
 	var wg sync.WaitGroup
-	for i := range 3 * maxReads {
+	for i := range 3 * slots {
 		wg.Go(func() { _, _ = k.get(t.Context(), fmt.Sprint("key", i), load) })
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for running.Load() < maxReads && time.Now().Before(deadline) {
+	for running.Load() < slots && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond) // the rest are queued by now
-	if got := running.Load(); got != maxReads {
-		t.Errorf("%d reads running with %d slots", got, maxReads)
+	if got := running.Load(); got != slots {
+		t.Errorf("%d reads running with %d slots", got, slots)
 	}
 
-	// Every slot is taken: a read with a deadline of its own gives up.
+	// Every slot is taken: a read with a deadline of its own is refused.
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	if err := g.enter(ctx); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("enter with no slot free = %v, want the deadline", err)
-	}
+	rpctest.Refused(t, "enter with no slot free", g.enter(ctx), connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 
 	close(release)
 	wg.Wait()
-	if peak.Load() > maxReads {
-		t.Errorf("peak of %d reads at once, want at most %d", peak.Load(), maxReads)
+	if peak.Load() > slots {
+		t.Errorf("peak of %d reads at once, want at most %d", peak.Load(), slots)
+	}
+}
+
+// A flood of reads of new keys queues in its own gate: a read of a fixed answer
+// goes by in a slot of its own, however long the queue of keys is.
+func TestAQueueOfKeyedReadsDoesNotHoldUpAFixedRead(t *testing.T) {
+	s := New(nil, 0)
+	hold := make(chan struct{})
+	defer close(hold)
+	started := make(chan struct{}, 4*keyedSlots)
+	for i := range 4 * keyedSlots {
+		go func() {
+			_, _ = s.event.get(t.Context(), fmt.Sprint("key", i), func(context.Context) (found[buzz.PublicEventRow], error) {
+				started <- struct{}{}
+				<-hold
+				return found[buzz.PublicEventRow]{}, nil
+			})
+		}()
+	}
+	for range keyedSlots {
+		<-started // the keyed slots are taken and more reads are queued behind them
+	}
+	got, err := s.board.get(t.Context(), func(context.Context) (board, error) { return board{published: true}, nil })
+	if err != nil || !got.published {
+		t.Errorf("a fixed read behind the queue of keys = %v, %v; want it answered", got, err)
 	}
 }
