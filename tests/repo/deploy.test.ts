@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
-import { site } from "~/data/site";
-
 type Service = {
   root: string;
   framework: string;
@@ -16,7 +14,7 @@ type Service = {
 type Vercel = {
   bunVersion: string;
   regions: string[];
-  env: { AUTH_REDIRECT_PROXY_URL?: string; PRIVATE_API_URL?: string };
+  env?: Record<string, string>;
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
   images?: {
@@ -46,15 +44,11 @@ function serviceFor(pathname: string): string | undefined {
 }
 
 describe("vercel deploy", () => {
-  it("pins Google's callback to the public origin", () => {
-    const proxy = `${site.url}/api/auth`;
-    expect(vercel.env.AUTH_REDIRECT_PROXY_URL).toBe(proxy);
-
-    const auth = readFileSync("packages/auth/src/index.ts", "utf8");
-    expect(auth).toContain(`"${proxy}"`);
-
-    const example = readFileSync(".env.example", "utf8");
-    expect(example).toContain(`AUTH_REDIRECT_PROXY_URL="${proxy}"`);
+  // Config lives in the project's variables and in Vercel's system variables
+  // (SITE_URL and the Auth.js proxy derive from them: tests/web/public-config
+  // .test.ts), so no value is written into this file.
+  it("sets no environment variables of its own", () => {
+    expect(vercel.env).toBeUndefined();
   });
 
   // Vercel skips a build when this exits 0 and builds when it exits 1.
@@ -185,13 +179,14 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, the two crons, the image routes and the calendar feed to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons, the image routes and the calendar feed to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
       "/board/photo/(.*)",
       "/page-image/(.*)",
+      "/api/public/(.*)",
       "/events.ics",
       "/(.*)",
     ]);
@@ -200,6 +195,9 @@ describe("vercel deploy", () => {
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
     expect(serviceFor("/board/photo/9f1c")).toBe("backend");
     expect(serviceFor("/page-image/9f1c")).toBe("backend");
+    expect(serviceFor("/api/public/buzz.v1.PublicService/Announcement")).toBe(
+      "backend",
+    );
     expect(serviceFor("/events.ics")).toBe("backend");
     // The feed is Go's, with no Next route left behind to answer if the rewrite goes.
     expect(
@@ -219,6 +217,8 @@ describe("vercel deploy", () => {
       "/",
       "/portal/signin",
       "/api/rpc/buzz.v1.EventService/GetById",
+      "/api/public",
+      "/api/publicity",
       // Discord's endpoint stays the Next relay (P30: A5 and A12 are unproven), and
       // reaches Go over the binding, never through a public rewrite.
       "/api/discord/interactions",
@@ -261,11 +261,29 @@ describe("vercel deploy", () => {
     }
   });
 
+  it("sends /api/public to the one mount that has no secret, and nothing else of the backend's is public RPC", () => {
+    // The rewrite is Go's rpc.PublicPrefix. Only PublicService is registered on
+    // it, and an ACCESS_PUBLIC method on no other mount (TestAccessGolden and
+    // cmd/server's TestPublicMountServesOnlyPublicMethodsAndRPCServesNone).
+    expect(readFileSync("sites/backend/internal/rpc/mux.go", "utf8")).toContain(
+      'const PublicPrefix = "/api/public"',
+    );
+    const sources = vercel.rewrites
+      .filter((rewrite) => rewrite.destination.service === "backend")
+      .map((rewrite) => rewrite.source);
+    expect(sources.filter((source) => source.includes("public"))).toEqual([
+      "/api/public/(.*)",
+    ]);
+    // And /rpc is still no rewrite's.
+    expect(serviceFor("/rpc/buzz.v1.PublicService/Announcement")).toBe(
+      "frontend",
+    );
+  });
+
   it("reaches the backend over the private binding only", () => {
     // Vercel injects PRIVATE_API_URL at runtime. A value set here would replace
     // the private address with a public one, and the session cookie and the
     // internal secret travel in the headers of every call.
-    expect(vercel.env).not.toHaveProperty("PRIVATE_API_URL");
     expect(frontend.bindings?.map((binding) => binding.env)).toEqual([
       "PRIVATE_API_URL",
     ]);

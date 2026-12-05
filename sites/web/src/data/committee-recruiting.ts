@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 import { pool } from "@buzz/auth/db";
 import { committees } from "~/data/committees";
 import { currentCommitteeCycle } from "~/lib/committee-cycle";
+import { CHAPTER_ZONE } from "~/lib/event-time";
 import { logLoadError } from "~/lib/log-error";
 import { semesterLabel } from "~/lib/terms";
 
@@ -16,7 +17,7 @@ const closesFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 // Throws on a database error: unstable_cache does not store a throw, so one

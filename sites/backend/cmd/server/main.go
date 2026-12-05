@@ -138,6 +138,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := siteurl.Check(os.Getenv); err != nil {
+		slog.Error("no site origin: links in messages would point at localhost", "err", err)
+		os.Exit(1)
+	}
+
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
 	secret := os.Getenv("BACKEND_INTERNAL_SECRET")
 	live := stack{cfg: rpc.Config{Log: os.Stdout, Internal: auth.Internal(secret)}}
@@ -170,6 +175,10 @@ func main() {
 	engine := newEngine(currentBuild(), checkDB)
 	if err := mountRPC(engine, live); err != nil {
 		slog.Error("rpc setup failed", "err", err)
+		os.Exit(1)
+	}
+	if err := mountPublic(engine, live, publicTTL); err != nil {
+		slog.Error("public rpc setup failed", "err", err)
 		os.Exit(1)
 	}
 	// The bot has its own database and its own failures, and neither stops the rest.

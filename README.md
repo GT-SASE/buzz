@@ -157,8 +157,9 @@ Everything below is what turns the **portal** on.
    - `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` — from a Google Cloud OAuth client
      of type "Web application". Google is the only way into the portal, local
      development included, so sign-in does nothing until these are set.
-   - `AUTH_REDIRECT_PROXY_URL` — `https://buzzsase.vercel.app/api/auth`. Pins
-     Google's callback to the one registered URI.
+   - `AUTH_REDIRECT_PROXY_URL` — `<production origin>/api/auth`. Pins Google's
+     callback to the one registered URI, which is how localhost signs in
+     through production. Unset, it is `http://localhost:3000/api/auth`.
 2. Start Postgres — `./scripts/start-database.sh` runs one in Docker. It reads the file
    from step 1, so that order matters.
 3. `bun run db:migrate` to apply the goose migrations under
@@ -200,14 +201,15 @@ to a scratch database on the runner's own Postgres and migrates it first.
 
 Google only needs the production callback. `AUTH_REDIRECT_PROXY_URL` sends
 every other origin (localhost, Vercel previews) through it, which is what stops
-`redirect_uri_mismatch`.
+`redirect_uri_mismatch`. On Vercel it is derived from the production domain
+(`SITE_URL`, below); locally you set it.
 
 ```
 Authorized JavaScript origins
-  https://buzzsase.vercel.app
+  <production origin>
 
 Authorized redirect URIs
-  https://buzzsase.vercel.app/api/auth/callback/google
+  <production origin>/api/auth/callback/google
 ```
 
 ### Vercel
@@ -219,8 +221,18 @@ DATABASE_URL         the same Postgres, or a separate one for previews
 AUTH_SECRET          same value on Production and Preview (the Google proxy signs with it)
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
-AUTH_REDIRECT_PROXY_URL  https://buzzsase.vercel.app/api/auth  (also set in vercel.toml)
 ```
+
+The public origin is `SITE_URL`: canonical URLs, the sitemap, QR codes, links in
+emails and Discord posts, and the Auth.js redirect proxy (`${SITE_URL}/api/auth`)
+all start with it. Set nothing: on Vercel it is the project's production domain
+(`VERCEL_PROJECT_PRODUCTION_URL`, so a preview names production too, which is what
+keeps Google's one callback working), and in dev `http://localhost:3000`. Set
+`SITE_URL` only if that domain is the wrong one. A build on Vercel with neither
+fails rather than print localhost. `/status` reads `NEXT_PUBLIC_UPTIME_URL`, which
+defaults to the `uptime-data` branch of the repository Vercel built from
+(`VERCEL_GIT_REPO_OWNER`, `VERCEL_GIT_REPO_SLUG`). The smoke and uptime workflows
+read the repository variable `SITE_URL`.
 
 The Discord bot runs in this project too, as the Go service. In Production only, the
 Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`,
@@ -232,12 +244,12 @@ them. The web app reads one of them, `DISCORD_PUBLIC_KEY`, per request in
 `DISCORD_BOT_DATABASE_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or
 `NOTIFY_DISCORD_WEBHOOK_URL`: only the Go service reads those.
 
-Set `AUTH_REDIRECT_PROXY_URL=https://buzzsase.vercel.app/api/auth` locally and
-on Vercel (Production, Preview, and Development). Google only has the
-production callback registered; Auth.js then sends every other origin through
-that URI and bounces back after Google returns. `@buzz/auth` falls back to
-this same value if the variable is missing. `AUTH_SECRET` must be the same on
-the machine that starts sign-in and on production, or the bounce-back fails.
+Locally, set `AUTH_REDIRECT_PROXY_URL=<production origin>/api/auth`. Google only
+has the production callback registered; Auth.js then sends every other origin
+through that URI and bounces back after Google returns. On Vercel there is
+nothing to set: `@buzz/auth` derives the same value from `SITE_URL`.
+`AUTH_SECRET` must be the same on the machine that starts sign-in and on
+production, or the bounce-back fails.
 
 The backend service's production build applies the goose migrations
 (`buzzctl migrate up buzz`) before it builds the Go server; the Next build does

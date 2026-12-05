@@ -6,7 +6,7 @@
  * (events, board, programs, sponsors) lives in `~/data/content`.
  *
  * Contact and socials are taken from the chapter's public site
- * (sites.gatech.edu/gtsase). Swap `url` if the chapter registers its own domain.
+ * (sites.gatech.edu/gtsase). `url` is the deployment's own origin (SITE_URL).
  */
 
 import { signInPath } from "../app/portal/_lib/paths";
@@ -21,9 +21,10 @@ export const site = {
     "The Georgia Tech chapter of the Society of Asian Scientists and Engineers. We prepare Asian heritage students for success in the global business world.",
   /**
    * Canonical origin, no trailing slash. Every canonical URL, the sitemap,
-   * robots.txt, and the OG image URLs are built from this.
+   * robots.txt, and the OG image URLs are built from this. next.config.ts sets
+   * it from SITE_URL (`public-config.ts`); the test preload sets it for tests.
    */
-  url: "https://buzzsase.vercel.app",
+  url: process.env.NEXT_PUBLIC_SITE_URL!,
   locality: "Atlanta",
   region: "GA",
   parentOrganization: "https://www.saseconnect.org/",

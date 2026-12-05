@@ -75,7 +75,7 @@ func uniqueViolation(err error) bool {
 
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
-// findCurrent is the cycle members see now (see currentCycle), found by date
+// findCurrent is the cycle members see now (see CurrentCycle), found by date
 // window rather than by Semester(now). Only cycles still open plus the one named
 // for this semester can win, so that is all the query reads.
 func (s *Service) findCurrent(ctx context.Context, now time.Time) (*buzz.BuzzCommitteeCycle, error) {
@@ -86,7 +86,7 @@ func (s *Service) findCurrent(ctx context.Context, now time.Time) (*buzz.BuzzCom
 	if err != nil {
 		return nil, err
 	}
-	return currentCycle(rows, now), nil
+	return CurrentCycle(rows, now), nil
 }
 
 // defaultCycleID is the cycle an officer screen shows when none is picked: the
@@ -421,7 +421,7 @@ func (s *Service) Cycles(ctx context.Context, _ *connect.Request[buzzv1.Committe
 		return nil, err
 	}
 	current := terms.Semester(now)
-	if c := currentCycle(cycles, now); c != nil {
+	if c := CurrentCycle(cycles, now); c != nil {
 		current = c.ID
 	}
 	res := &buzzv1.CommitteeServiceCyclesResponse{

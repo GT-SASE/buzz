@@ -21,6 +21,7 @@ import FaqPage, {
   metadata,
 } from "../../sites/web/src/app/(marketing)/faq/page";
 import { faqs } from "../../sites/web/src/data/faq";
+import { site } from "../../sites/web/src/data/site";
 
 afterEach(cleanup);
 
@@ -65,8 +66,6 @@ describe("/faq", () => {
   });
 
   it("has its own canonical URL", () => {
-    expect(metadata.alternates?.canonical).toBe(
-      "https://buzzsase.vercel.app/faq",
-    );
+    expect(metadata.alternates?.canonical).toBe(`${site.url}/faq`);
   });
 });

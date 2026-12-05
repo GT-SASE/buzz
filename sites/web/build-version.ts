@@ -21,6 +21,16 @@ function ownVersion(): string {
 }
 
 /**
+ * Where a shallow clone is deepened from: the public repository Vercel built
+ * from, or this checkout's own `origin` anywhere else.
+ */
+function deepenFrom(env: Record<string, string | undefined>) {
+  const owner = env.VERCEL_GIT_REPO_OWNER;
+  const slug = env.VERCEL_GIT_REPO_SLUG;
+  return owner && slug ? `https://github.com/${owner}/${slug}.git` : "origin";
+}
+
+/**
  * Build version `MAJOR.MINOR.PATCH`. MAJOR and MINOR are set by hand in this
  * package's package.json. PATCH counts merges into main since that version
  * line last changed, so every deploy adds one; at 100 it rolls into MINOR to
@@ -30,6 +40,7 @@ function ownVersion(): string {
 export function appBuild(
   version: string = ownVersion(),
   git: Git = runGit,
+  env: Record<string, string | undefined> = process.env,
 ): Build {
   const [major, minor] = version.split(".").map(Number);
   let commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "";
@@ -40,13 +51,7 @@ export function appBuild(
   }
   try {
     if (git("rev-parse", "--is-shallow-repository") === "true") {
-      git(
-        "fetch",
-        "--quiet",
-        "--unshallow",
-        "https://github.com/GT-SASE/buzz.git",
-        "HEAD",
-      );
+      git("fetch", "--quiet", "--unshallow", deepenFrom(env), "HEAD");
     }
     const base = git(
       "log",

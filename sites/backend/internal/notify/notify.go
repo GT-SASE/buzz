@@ -28,11 +28,9 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
-
-// siteURL is the deployment's public origin, for links in messages.
-const siteURL = "https://buzzsase.vercel.app"
 
 // postTimeout bounds the channel post, as AbortSignal.timeout(5000) does.
 const postTimeout = 5 * time.Second
@@ -62,15 +60,16 @@ var NoNotice = Notice{Channel: ChannelOff}
 // failed and an empty Webhook posts nothing.
 type Notifier struct {
 	Mail    *mail.Mailer
+	Site    string       // the public origin links in messages start with: SITE_URL
 	Webhook string       // NOTIFY_DISCORD_WEBHOOK_URL
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
 }
 
-// FromEnv reads the environment variables of mail.FromEnv and
-// NOTIFY_DISCORD_WEBHOOK_URL.
+// FromEnv reads the environment variables of mail.FromEnv, SITE_URL (see
+// internal/siteurl) and NOTIFY_DISCORD_WEBHOOK_URL.
 func FromEnv(getenv func(string) string) *Notifier {
-	return &Notifier{Mail: mail.FromEnv(getenv), Webhook: getenv("NOTIFY_DISCORD_WEBHOOK_URL")}
+	return &Notifier{Mail: mail.FromEnv(getenv), Site: siteurl.FromEnv(getenv), Webhook: getenv("NOTIFY_DISCORD_WEBHOOK_URL")}
 }
 
 func (n *Notifier) log() *slog.Logger {
@@ -147,7 +146,7 @@ func (n *Notifier) ApplicationDecision(ctx context.Context, applicant Applicant,
 	subject, text := "Your GT SASE committee application", ""
 	if decision == "accepted" {
 		subject = "Your GT SASE committee application: accepted"
-		text = greeting + "\n\nYou have been accepted to a GT SASE committee for " + term + ". An officer will follow up with next steps. Questions? Reply to this email.\n\nYour application: " + siteURL + "/portal/committees\n\nGT SASE"
+		text = greeting + "\n\nYou have been accepted to a GT SASE committee for " + term + ". An officer will follow up with next steps. Questions? Reply to this email.\n\nYour application: " + n.Site + "/portal/committees\n\nGT SASE"
 	} else {
 		text = greeting + "\n\nThank you for applying to a GT SASE committee for " + term + ". We are not able to offer you a place this cycle. You are always welcome at our events, and we hope you apply again next semester. Questions? Reply to this email.\n\nGT SASE"
 	}

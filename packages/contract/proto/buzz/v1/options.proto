@@ -13,6 +13,10 @@ enum Access {
   // ADMIN or SUPER_ADMIN.
   ACCESS_OFFICER = 2;
   ACCESS_SUPER_ADMIN = 3;
+  // Anyone, signed in or not. Not above SUPER_ADMIN: it is a different mount.
+  // Only the anonymous mount (/api/public) serves such a method, and it serves
+  // no other; /rpc refuses to register one.
+  ACCESS_PUBLIC = 4;
 }
 
 extend google.protobuf.MethodOptions {

@@ -1,19 +1,22 @@
 import "./load-root-env";
 import "./src/env";
-import "./src/server/auth-env";
 
 import type { NextConfig } from "next";
 
 import { appBuild } from "./build-version";
 import { contentSecurityPolicy } from "./csp";
+import { resolveSiteUrl, resolveUptimeUrl } from "./public-config";
 
 const isProd = process.env.NODE_ENV === "production";
 const build = appBuild();
+const uptimeUrl = resolveUptimeUrl(process.env);
 
 const config: NextConfig = {
   transpilePackages: ["@buzz/auth", "@buzz/contract"],
   poweredByHeader: false,
   env: {
+    NEXT_PUBLIC_SITE_URL: resolveSiteUrl(process.env),
+    ...(uptimeUrl ? { NEXT_PUBLIC_UPTIME_URL: uptimeUrl } : {}),
     NEXT_PUBLIC_APP_VERSION: build.version,
     NEXT_PUBLIC_APP_COMMIT: build.commit,
   },
@@ -60,7 +63,7 @@ const config: NextConfig = {
           ...base,
           {
             key: "Content-Security-Policy",
-            value: contentSecurityPolicy(isProd),
+            value: contentSecurityPolicy(isProd, uptimeUrl),
           },
         ],
       },
