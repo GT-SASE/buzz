@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
@@ -136,32 +137,14 @@ func Refused(t *testing.T, what string, err error, code connect.Code, message st
 	}
 }
 
-// freshMinuteMargin is how much of the current minute a test that counts
-// rate-limit hits needs left. The longest such test runs a few seconds on a
-// loaded machine.
-const freshMinuteMargin = 15 * time.Second
-
-// FreshMinute makes the rest of the test run inside one rate-limit window. The
-// limiter counts in fixed windows that start on a multiple of the interval, a
-// minute for every limit here, and keeps one row per key and window, so a test
-// that makes enough calls to reach a limit, or reads the count of a key, sees
-// its hits split over two rows when a minute boundary falls in the middle. When
-// less than freshMinuteMargin of the minute is left, FreshMinute waits for the
-// next one; otherwise it returns at once. Call it before the first hit.
-func FreshMinute(t testing.TB) {
-	t.Helper()
-	select {
-	case <-time.After(untilFreshMinute(time.Now())):
-	case <-t.Context().Done():
-	}
-}
-
-// untilFreshMinute is how long FreshMinute waits at now: nothing while the
-// minute has freshMinuteMargin or more left, else the rest of it and a moment.
-func untilFreshMinute(now time.Time) time.Duration {
-	left := now.Truncate(time.Minute).Add(time.Minute).Sub(now)
-	if left >= freshMinuteMargin {
-		return 0
-	}
-	return left + 50*time.Millisecond
+// Limiter is a rate limiter whose clock stands still in the middle of the
+// current minute. The limiter counts in fixed windows that start on a multiple
+// of the interval, a minute for every limit here, and keeps one row per key and
+// window, so a test that makes enough calls to reach a limit, or reads the
+// count of a key, would see its hits split over two rows if a minute boundary
+// fell in the middle. The clock stays within a minute of the real one, as every
+// limiter prunes the rows older than an hour before its own now.
+func Limiter(pool *pgxpool.Pool) *ratelimit.Limiter {
+	at := time.Now().Truncate(time.Minute).Add(30 * time.Second)
+	return ratelimit.NewAt(pool, func() time.Time { return at })
 }

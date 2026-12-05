@@ -724,7 +724,6 @@ func TestCancelOnAnEventWhoseLimitWasLiftedMovesEveryoneWaitingUp(t *testing.T) 
 // cancelRsvp share.
 func TestRsvpAndCancelShareTheCallersTwentyTokensUnderTheTypeScriptsKey(t *testing.T) {
 	f := setup(t)
-	rpctest.FreshMinute(t)
 	f.event(spec{id: "e", startsAt: clock.Add(day)})
 	ada := f.as("ada")
 	for i := range 10 {

@@ -171,7 +171,6 @@ func TestPeekSaysWhetherCheckInIsOpenForAnEventItFound(t *testing.T) {
 // ports: "event.peek ... rate limited so it cannot be used to guess codes"
 func TestPeekTakesOneOfTheCallersTenTokensAMinuteUnderTheCheckInKey(t *testing.T) {
 	f := peekDesk(t)
-	rpctest.FreshMinute(t)
 	code := live(t, "gbm", "SASEGT26", clock)
 	mustPeek(t, f.as("ada"), code)
 	mustPeek(t, f.as("ada"), "not a code at all")

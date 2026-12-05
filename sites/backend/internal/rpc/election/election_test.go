@@ -60,8 +60,10 @@ func newRig(t *testing.T) rig {
 	pool, _ := testdb.New(t)
 	r := rig{pool: pool, sent: electiontest.NewSender(pool)}
 	r.flow = flow.New(pool, r.sent)
+	svc := New(pool, r.flow)
+	svc.limit = rpctest.Limiter(pool)
 	r.srv = rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewElectionServiceHandler(New(pool, r.flow), opts...)
+		return buzzv1connect.NewElectionServiceHandler(svc, opts...)
 	})
 	return r
 }

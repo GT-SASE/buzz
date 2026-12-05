@@ -463,7 +463,6 @@ func TestAwardGroupPoints(t *testing.T) {
 func TestAwardRateLimit(t *testing.T) {
 	t.Run("awardPoints and awardGroupPoints share one limit of 30 a minute per officer, under the TypeScript key, and a call that finds nobody still counts", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		boss := r.officer(t, "officer-1")
 		bea := r.officer(t, "officer-2")
 		r.member(t, "ada", "Ada")

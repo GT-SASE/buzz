@@ -433,7 +433,8 @@ func TestOfficerDownloadIsForOfficersFromThisSite(t *testing.T) {
 		t.Fatalf("the service was called %v for a request that was refused: that would write an audit row", svc.calls)
 	}
 
-	for who, cookie := range map[string]string{"an admin": "officer", "a super admin": "super"} {
+	for _, c := range [][2]string{{"an admin", "officer"}, {"a super admin", "super"}} {
+		who, cookie := c[0], c[1]
 		rec := serve(routes, routeRequest(t, http.MethodGet, path, cookie))
 		if rec.Code != http.StatusOK || rec.Body.String() != "%PDF-1.4" || !strings.Contains(rec.Header().Get("Content-Disposition"), `filename="grace.pdf"`) {
 			t.Errorf("%s: got %d %q %v", who, rec.Code, rec.Body.String(), rec.Header())

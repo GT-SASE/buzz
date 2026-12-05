@@ -522,7 +522,6 @@ func TestLeaderboardPreference(t *testing.T) {
 
 	t.Run("spends the TypeScript key and refuses the 21st save in a minute", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		r.user(t, "ada", nil, "MEMBER")
 		r.user(t, "grace", nil, "MEMBER")
 		save := func(id string, hide bool) error {

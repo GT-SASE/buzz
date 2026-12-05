@@ -47,8 +47,10 @@ func newRig(t *testing.T) rig {
 	t.Helper()
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
+	svc := New(pool)
+	svc.limit = rpctest.Limiter(pool)
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewMentorshipServiceHandler(New(pool), opts...)
+		return buzzv1connect.NewMentorshipServiceHandler(svc, opts...)
 	})
 	year, term := when(time.Now())
 	return rig{pool, srv, year, term}
@@ -983,7 +985,6 @@ func TestMentorshipLeaveGroup(t *testing.T) {
 func TestMentorshipRateLimit(t *testing.T) {
 	t.Run("signup, withdraw, join and leave share one limit of 10 a minute per member, under the TypeScript key", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		ada := r.member(t, "ada", "Ada")
 		bea := r.member(t, "bea", "Bea")
 		calls := map[string]func() error{

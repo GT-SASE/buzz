@@ -33,7 +33,7 @@ func newDBRoutes(t *testing.T) dbRoutes {
 	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "")
 	pool, _ := testdb.New(t)
 	engine := newEngine(build{}, nil)
-	mountResume(engine, resume.New(pool), auth.NewSessions(pool).FromRequest)
+	mountResume(engine, resume.NewWithLimiter(pool, rpctest.Limiter(pool)), auth.NewSessions(pool).FromRequest)
 	return dbRoutes{pool, engine}
 }
 
@@ -188,7 +188,6 @@ func TestResumeRoutesKnowTheSessionByItsCookie(t *testing.T) {
 // and the ninth of a minute is a 429: the limit Upload and Remove share.
 func TestResumeUploadsAreLimitedPerMemberAndOnlyWhatReachesTheServiceCounts(t *testing.T) {
 	d := newDBRoutes(t)
-	rpctest.FreshMinute(t)
 	ada := d.session(t, "ada", "MEMBER", time.Hour)
 	grace := d.session(t, "grace", "MEMBER", time.Hour)
 	tokens := func() int {

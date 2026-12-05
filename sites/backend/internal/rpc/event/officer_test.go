@@ -398,7 +398,6 @@ func TestExportAttendanceFlagsTruncationOnceTheQueryComesBackFull(t *testing.T) 
 
 func TestExportAttendanceRateLimitsRepeatExportsPerOfficerUnderTheSharedKey(t *testing.T) {
 	f := attendanceDesk(t)
-	rpctest.FreshMinute(t)
 	f.user("olga", "ADMIN", "Olga")
 	exportOf(t, f, "e1")
 	if n := f.count(`SELECT count FROM buzz_rate_limit WHERE key = 'export-attendance:officer'`); n != 1 {

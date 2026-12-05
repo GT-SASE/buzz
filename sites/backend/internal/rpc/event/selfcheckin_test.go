@@ -729,7 +729,6 @@ func TestCheckInChecksInTheCallerAndNobodyElse(t *testing.T) {
 // call counts too, and peek's own key is another row.
 func TestCheckInTakesTheCallersTokensUnderTheTypeScriptsKey(t *testing.T) {
 	f := setup(t)
-	rpctest.FreshMinute(t)
 	f.door(spec{id: "gbm", startsAt: clock})
 	ada := f.as("ada")
 	for i := range 10 {

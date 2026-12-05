@@ -29,6 +29,7 @@ func newRig(t *testing.T) rig {
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
+	svc.limit = rpctest.Limiter(pool)
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewMemberServiceHandler(svc, opts...)
 	})

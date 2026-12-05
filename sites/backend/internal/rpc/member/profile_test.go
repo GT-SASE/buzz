@@ -60,7 +60,6 @@ func TestMemberProfile(t *testing.T) {
 
 	t.Run("refuses a year outside 2000 to 2100, in protovalidate and in the table", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		r.user(t, "member", nil, "MEMBER")
 		for _, body := range []string{
 			`{"graduationYear": 1999}`, `{"graduationYear": 2101}`, `{"graduationYear": 2028.5}`,
@@ -106,7 +105,6 @@ func TestMemberProfile(t *testing.T) {
 
 	t.Run("takes a rate limit token under the TypeScript key and refuses the 21st save in a minute", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		r.user(t, "ada", nil, "MEMBER")
 		r.user(t, "grace", nil, "MEMBER")
 		if _, err := setProfile(t, r.as("ada", "MEMBER"), ptr(int32(2028))); err != nil {

@@ -42,7 +42,13 @@ type Limiter struct {
 // New returns a limiter on the pool. Pass the pool, never a transaction: a
 // refused hit has to stay counted when the caller's own work rolls back.
 func New(pool *pgxpool.Pool) *Limiter {
-	return &Limiter{q: buzz.New(pool), now: time.Now}
+	return NewAt(pool, time.Now)
+}
+
+// NewAt is New with now as the clock, for a test that needs its hits to fall in
+// one window.
+func NewAt(pool *pgxpool.Pool, now func() time.Time) *Limiter {
+	return &Limiter{q: buzz.New(pool), now: now}
 }
 
 // Take counts one hit for key and reports whether it is within the limit. The

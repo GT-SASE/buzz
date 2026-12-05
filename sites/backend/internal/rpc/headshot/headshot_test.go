@@ -24,8 +24,10 @@ import (
 
 func serve(t *testing.T, pool *pgxpool.Pool) *rpctest.Server {
 	t.Helper()
+	svc := New(pool)
+	svc.limit = rpctest.Limiter(pool)
 	return rpctest.Start(t, func(o ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewHeadshotServiceHandler(New(pool), o...)
+		return buzzv1connect.NewHeadshotServiceHandler(svc, o...)
 	})
 }
 
@@ -280,7 +282,6 @@ func TestReserveUploadLimitsAMemberToSixAMinute(t *testing.T) {
 	pool := seeded(t)
 	srv := serve(t, pool)
 	winner := as(srv, "winner", "MEMBER")
-	rpctest.FreshMinute(t)
 
 	for i := range 6 {
 		if err := reserve(winner); err != nil {
