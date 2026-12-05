@@ -5,12 +5,9 @@
 // Each method is the read of one of the web's cached loaders (sites/web/src/data),
 // and keeps its rules.
 //
-// Anyone on the internet can call a method here as often as they like, and the
-// pool has five connections that /rpc shares, so a method reads through a
-// singleflight.Group: callers that arrive while its query runs share the answer,
-// and one query at a time is the most the anonymous mount asks of the pool.
-// There is no cache beyond that: an answer is as old as its query, and the web
-// keeps the page for as long as its own tags allow.
+// Anyone on the internet can call a method here as often as they like, so each
+// reads through a memo: one query at a time, and its answer kept for the ttl New
+// is given. A ttl of 0 is the plain read.
 package public
 
 import (
@@ -21,51 +18,53 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/sync/singleflight"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstime"
-	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 )
 
-// queryTimeout bounds a query that callers share. It does not follow any one
-// caller's context: the caller who starts it may hang up, or send a deadline of
-// a millisecond in Connect-Timeout-Ms, and the others would fail with it.
-const queryTimeout = 5 * time.Second
-
-// Service answers the public pages' reads. A nil pool answers Unavailable, so a
-// server that has no database does not panic on a call that needs no sign-in.
+// Service answers the public pages' reads.
 type Service struct {
-	pool   *pgxpool.Pool
-	q      *buzz.Queries
-	flight singleflight.Group
+	q            *buzz.Queries
+	announcement *memo[announced]
 }
 
-// New serves from pool.
-func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: buzz.New(pool)} }
+// announced is the banner's row, or none when the page has not been written.
+type announced struct {
+	row   buzz.GetAnnouncementRow
+	found bool
+}
+
+// New serves from pool, keeping each answer for ttl. pool is not nil: a server
+// with no database does not mount the service.
+func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
+	return &Service{q: buzz.New(pool), announcement: newMemo[announced](ttl)}
+}
 
 // Announcement is the banner of every public page (data/announcement.ts): the
 // row of the reserved slug through announcementFromRow, or no banner when there
 // is no row. A database error is an error, never an empty banner, so the web
 // does not cache a failure as "no banner".
 func (s *Service) Announcement(ctx context.Context, _ *connect.Request[buzzv1.PublicServiceAnnouncementRequest]) (*connect.Response[buzzv1.PublicServiceAnnouncementResponse], error) {
-	if s.pool == nil {
-		return nil, rpc.Refuse(connect.CodeUnavailable, "Service unavailable.")
-	}
-	v, err, _ := s.flight.Do("announcement", func() (any, error) {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
-		defer cancel()
-		return s.q.GetAnnouncement(ctx, announcement.Slug)
+	a, err := s.announcement.get(ctx, func(ctx context.Context) (announced, error) {
+		row, err := s.q.GetAnnouncement(ctx, announcement.Slug)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return announced{}, nil
+		case err != nil:
+			return announced{}, err
+		}
+		return announced{row: row, found: true}, nil
 	})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
 		return nil, err
 	}
 	res := &buzzv1.PublicServiceAnnouncementResponse{}
-	if err == nil {
-		res.Banner = banner(v.(buzz.GetAnnouncementRow))
+	if a.found {
+		res.Banner = banner(a.row)
 	}
 	return connect.NewResponse(res), nil
 }

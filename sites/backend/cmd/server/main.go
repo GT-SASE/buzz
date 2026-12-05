@@ -171,7 +171,7 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
-	if err := mountPublic(engine, live); err != nil {
+	if err := mountPublic(engine, live, publicTTL); err != nil {
 		slog.Error("public rpc setup failed", "err", err)
 		os.Exit(1)
 	}

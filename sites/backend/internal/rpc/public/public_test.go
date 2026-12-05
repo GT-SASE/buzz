@@ -70,7 +70,7 @@ func TestBannerDropsAHalfSetLink(t *testing.T) {
 
 func announce(t *testing.T, pool *pgxpool.Pool) *buzzv1.PublicServiceAnnouncementResponse {
 	t.Helper()
-	res, err := New(pool).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
+	res, err := New(pool, 0).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,16 +113,36 @@ func TestAnnouncementReadsTheRowOfTheReservedSlug(t *testing.T) {
 func TestAnnouncementFailsWhenTheDatabaseDoes(t *testing.T) {
 	pool, _ := testdb.New(t)
 	pool.Close()
-	if _, err := New(pool).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{})); err == nil {
+	if _, err := New(pool, 0).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{})); err == nil {
 		t.Fatal("a closed pool answered")
 	}
 }
 
-// A server with no database refuses a public call, and does not panic on it.
-func TestAnnouncementWithNoDatabaseIsUnavailable(t *testing.T) {
-	_, err := New(nil).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
-	if connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("err = %v, want unavailable", err)
+// A service with a ttl keeps what it read, so the callers it serves see a write
+// late, and one with none reads on every call and sees it at once.
+func TestAnnouncementIsKeptForTheTTLAndReadAgainWithNone(t *testing.T) {
+	pool, _ := testdb.New(t)
+	call := func(s *Service) *buzzv1.Banner {
+		t.Helper()
+		res, err := s.Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Banner
+	}
+	keeping, plain := New(pool, time.Hour), New(pool, 0)
+	if call(keeping) != nil || call(plain) != nil {
+		t.Fatal("with no row, a banner")
+	}
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO buzz_page (slug, title, published) VALUES ($1, 'Kickoff', true)`, announcement.Slug); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(keeping); got != nil {
+		t.Errorf("after a write, a service with a ttl answered %v, want what it kept (none)", got)
+	}
+	if got := call(plain); got.GetMessage() != "Kickoff" {
+		t.Errorf("after a write, a service with no ttl answered %v, want the new banner at once", got)
 	}
 }
 
@@ -133,7 +153,7 @@ func TestAnnouncementDoesNotFollowTheCallersContext(t *testing.T) {
 	pool, _ := testdb.New(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	res, err := New(pool).Announcement(ctx, connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
+	res, err := New(pool, 0).Announcement(ctx, connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
 	if err != nil || res.Msg == nil {
 		t.Fatalf("with a canceled context: %v, want an answer", err)
 	}
@@ -152,7 +172,7 @@ func TestCallersShareOneQueryAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := New(pool)
+	svc := New(pool, 0)
 	const callers = 10
 	var wg sync.WaitGroup
 	errs := make(chan error, callers)

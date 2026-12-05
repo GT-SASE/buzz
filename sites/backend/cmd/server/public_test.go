@@ -8,8 +8,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
@@ -21,8 +23,8 @@ const announcementPath = "/api/public/buzz.v1.PublicService/Announcement"
 
 // publicStack is the real routes with /rpc behind its secret and /api/public
 // beside it, over a stack whose Authenticate would make any caller a super admin
-// and counts how often it is asked.
-func publicStack(t *testing.T, asked *atomic.Int32, live stack) *gin.Engine {
+// and counts how often it is asked. The public mount keeps answers for ttl.
+func publicStack(t *testing.T, asked *atomic.Int32, live stack, ttl time.Duration) *gin.Engine {
 	t.Helper()
 	live.cfg.Internal = auth.Internal(testSecret)
 	live.cfg.Authenticate = func(context.Context, http.Header) (*rpc.Caller, error) {
@@ -33,10 +35,22 @@ func publicStack(t *testing.T, asked *atomic.Int32, live stack) *gin.Engine {
 	if err := mountRPC(engine, live); err != nil {
 		t.Fatal(err)
 	}
-	if err := mountPublic(engine, live); err != nil {
+	if err := mountPublic(engine, live, ttl); err != nil {
 		t.Fatal(err)
 	}
 	return engine
+}
+
+// unusedPool is a pool that has never dialed, for a test whose calls are all
+// refused before a handler could use it.
+func unusedPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
 }
 
 // credentials are everything a caller could bring to be taken for someone.
@@ -65,7 +79,7 @@ func send(t *testing.T, h http.Handler, method, path, body string, with ...func(
 // still the secret and a session.
 func TestPublicMountServesOnlyPublicMethodsAndRPCServesNone(t *testing.T) {
 	var asked atomic.Int32
-	engine := publicStack(t, &asked, stack{})
+	engine := publicStack(t, &asked, stack{pool: unusedPool(t)}, 0)
 	var public, private int
 	eachMethodOf(t, func(method string, access buzzv1.Access) {
 		if access == buzzv1.Access_ACCESS_PUBLIC {
@@ -95,7 +109,7 @@ func TestPublicMountServesOnlyPublicMethodsAndRPCServesNone(t *testing.T) {
 // cached. None of this needs a database: the handler is never reached.
 func TestPublicMountIsAnonymousPostOnlyAndSmall(t *testing.T) {
 	var asked atomic.Int32
-	engine := publicStack(t, &asked, stack{})
+	engine := publicStack(t, &asked, stack{pool: unusedPool(t)}, 0)
 
 	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions} {
 		rec := send(t, engine, method, announcementPath, "{}", credentials, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") })
@@ -140,7 +154,7 @@ func TestPublicMountIsAnonymousPostOnlyAndSmall(t *testing.T) {
 func TestPublicMountAnswersTheBannerToAnyone(t *testing.T) {
 	pool, _ := testdb.New(t)
 	var asked atomic.Int32
-	engine := publicStack(t, &asked, stack{pool: pool})
+	engine := publicStack(t, &asked, stack{pool: pool}, 0)
 
 	answer := func(with ...func(*http.Request)) *httptest.ResponseRecorder {
 		t.Helper()
@@ -193,6 +207,86 @@ func TestPublicMountAnswersTheBannerToAnyone(t *testing.T) {
 	}
 }
 
+// A server with no DATABASE_URL has no handler to build on a nil pool: the
+// mount is left out, so a call is a plain 404 and not a panic with a stack in the
+// log.
+func TestPublicMountIsSkippedWithoutADatabase(t *testing.T) {
+	var asked atomic.Int32
+	engine := publicStack(t, &asked, stack{}, 0)
+	if rec := send(t, engine, http.MethodPost, announcementPath, "{}"); rec.Code != http.StatusNotFound {
+		t.Errorf("got %d %s, want 404", rec.Code, rec.Body.String())
+	}
+}
+
+// The caller's own deadline never reaches a handler: connect-go would turn it
+// into the context's, and a millisecond of it fails every read the call starts.
+func TestPublicMountDropsTheCallersDeadline(t *testing.T) {
+	var seen http.Header
+	engine := gin.New()
+	engine.POST("/x", forAnonymous, func(c *gin.Context) { seen = c.Request.Header.Clone() })
+	rec := send(t, engine, http.MethodPost, "/x", "{}", func(r *http.Request) {
+		r.Header.Set("Connect-Timeout-Ms", "1")
+		r.Header.Set("Grpc-Timeout", "1n")
+		r.Header.Set("X-Other", "kept")
+	})
+	if seen.Get("Connect-Timeout-Ms") != "" || seen.Get("Grpc-Timeout") != "" || seen.Get("X-Other") != "kept" {
+		t.Errorf("handler saw %v, want no deadline header and the rest as sent", seen)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+}
+
+// With a deadline of a millisecond, a call is answered like any other and writes
+// nothing to the log, whatever the database takes.
+func TestPublicMountAnswersACallerWhoSetsAMillisecondDeadline(t *testing.T) {
+	pool, _ := testdb.New(t)
+	var asked atomic.Int32
+	var log strings.Builder
+	engine := publicStack(t, &asked, stack{pool: pool, cfg: rpc.Config{Log: &log}}, 0)
+	for _, header := range []string{"Connect-Timeout-Ms", "Grpc-Timeout"} {
+		rec := send(t, engine, http.MethodPost, announcementPath, "{}", func(r *http.Request) { r.Header.Set(header, "1") })
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "{}" {
+			t.Errorf("%s: got %d %s, want 200 {}", header, rec.Code, rec.Body.String())
+		}
+	}
+	if log.Len() != 0 {
+		t.Errorf("log = %q, want nothing", log.String())
+	}
+}
+
+// The public mount keeps an answer for its ttl, so a flood of calls is one query
+// and not a pool of them; a mount with no ttl sees a write at once. Only the
+// internet and a build see the one that keeps: nothing else is mounted on it.
+func TestPublicMountKeepsAnAnswerForItsTTL(t *testing.T) {
+	pool, _ := testdb.New(t)
+	var asked atomic.Int32
+	keeping := publicStack(t, &asked, stack{pool: pool}, time.Hour)
+	fresh := publicStack(t, &asked, stack{pool: pool}, 0)
+	body := func(engine *gin.Engine) string {
+		t.Helper()
+		rec := send(t, engine, http.MethodPost, announcementPath, "{}")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("got %d %s, want 200", rec.Code, rec.Body.String())
+		}
+		return strings.TrimSpace(rec.Body.String())
+	}
+
+	if got := body(keeping); got != "{}" {
+		t.Fatalf("with no banner: %s, want {}", got)
+	}
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO buzz_page (slug, title, published) VALUES ('site-banner', 'Kickoff', true)`); err != nil {
+		t.Fatal(err)
+	}
+	if got := body(keeping); got != "{}" {
+		t.Errorf("a mount with a ttl, after a write: %s, want the answer it kept", got)
+	}
+	if got := body(fresh); !strings.Contains(got, `"message":"Kickoff"`) {
+		t.Errorf("a mount with no ttl, after a write: %s, want the new banner at once", got)
+	}
+}
+
 // A database that fails is a 500 that says nothing about it, and the cause is in
 // the log; the web reads it as an error and keeps no empty banner.
 func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
@@ -200,7 +294,7 @@ func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
 	pool.Close()
 	var asked atomic.Int32
 	var log strings.Builder
-	engine := publicStack(t, &asked, stack{pool: pool, cfg: rpc.Config{Log: &log}})
+	engine := publicStack(t, &asked, stack{pool: pool, cfg: rpc.Config{Log: &log}}, 0)
 
 	rec := send(t, engine, http.MethodPost, announcementPath, "{}")
 	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Internal server error.") {
