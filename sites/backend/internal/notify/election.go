@@ -7,24 +7,25 @@ import (
 
 // electionLink is where every election message points, and the second line of the
 // channel post.
-const electionLink = siteURL + "/portal/elections"
+func electionLink(site string) string { return site + "/portal/elections" }
 
 // electionCopy is ELECTION_COPY of notify.ts: the subject and the text of the
 // message of a phase, or false for a phase nobody is told about. Closing the
 // polls is not announced, and neither is reopening nominations, which is a
 // correction (the flow does not call for it). The words are the TypeScript's,
-// byte for byte (TestElectionCopyIsByteIdenticalToTheTypeScripts).
-func electionCopy(phase, title string) (subject, text string, ok bool) {
+// byte for byte (TestElectionCopyIsByteIdenticalToTheTypeScripts). site is the
+// public origin the link starts with.
+func electionCopy(site, phase, title string) (subject, text string, ok bool) {
 	switch phase {
 	case "nominating":
 		return "Nominations are open: " + title,
-			"Nominations are open for " + title + ". Put your name forward for a position in the portal.\n\n" + electionLink, true
+			"Nominations are open for " + title + ". Put your name forward for a position in the portal.\n\n" + electionLink(site), true
 	case "voting":
 		return "Voting is open: " + title,
-			"Voting is open for " + title + ". Members who have checked in to an event this school year can vote in the portal.\n\n" + electionLink, true
+			"Voting is open for " + title + ". Members who have checked in to an event this school year can vote in the portal.\n\n" + electionLink(site), true
 	case "published":
 		return "Results are in: " + title,
-			"The results of " + title + " are published.\n\n" + electionLink, true
+			"The results of " + title + " are published.\n\n" + electionLink(site), true
 	}
 	return "", "", false
 }
@@ -52,7 +53,7 @@ func (n *Notifier) sendElection(ctx context.Context, to, subject, text string) b
 // told, the opt-outs, and the place kept between batches are the caller's: the
 // election flow's drain. Nothing here runs inside a transaction.
 func (n *Notifier) ElectionEmails(ctx context.Context, title, phase string, to []Recipient) (sent, failed int32) {
-	subject, text, ok := electionCopy(phase, title)
+	subject, text, ok := electionCopy(n.Site, phase, title)
 	if !ok {
 		return 0, 0
 	}
@@ -62,9 +63,9 @@ func (n *Notifier) ElectionEmails(ctx context.Context, title, phase string, to [
 // ElectionPost posts the announcement of phase to the chapter's channel: the
 // subject, a line break and the link to the portal.
 func (n *Notifier) ElectionPost(ctx context.Context, title, phase string) Channel {
-	subject, _, ok := electionCopy(phase, title)
+	subject, _, ok := electionCopy(n.Site, phase, title)
 	if !ok {
 		return ChannelOff
 	}
-	return n.PostToChannel(ctx, subject+"\n"+electionLink)
+	return n.PostToChannel(ctx, subject+"\n"+electionLink(n.Site))
 }

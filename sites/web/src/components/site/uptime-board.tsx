@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Eyebrow } from "~/components/site/layout";
+import { CHAPTER_ZONE } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 import {
   barDays,
@@ -52,7 +53,7 @@ function ago(date: Date, now: Date) {
 const clock = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
   timeZoneName: "short",
 });
 
@@ -68,10 +69,13 @@ function formatDay(date: string) {
 }
 
 export function UptimeBoard() {
-  const [summary, setSummary] = useState<UptimeSummary | "error" | null>(null);
+  const [summary, setSummary] = useState<UptimeSummary | "error" | null>(
+    uptimeDataUrl ? null : "error",
+  );
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!uptimeDataUrl) return;
     fetch(uptimeDataUrl, { cache: "no-store" })
       .then((response) => {
         if (!response.ok) throw new Error(String(response.status));

@@ -28,8 +28,18 @@ export const env = createEnv({
      * Google callback is pinned via AUTH_REDIRECT_PROXY_URL instead.
      */
     AUTH_URL: z.url().optional(),
-    /** Stable Auth.js path Google always returns to. */
+    /**
+     * Stable Auth.js path Google always returns to. Leave unset: packages/auth
+     * derives it as `${SITE_URL}/api/auth`. Set it to sign in locally through
+     * another origin.
+     */
     AUTH_REDIRECT_PROXY_URL: z.url().optional(),
+    /**
+     * The public origin, canonical for every URL the site prints. Leave unset:
+     * next.config.ts takes Vercel's production domain, or localhost in dev (see
+     * public-config.ts).
+     */
+    SITE_URL: z.url().optional(),
     DATABASE_URL: requirePortalSecrets ? z.url() : z.url().optional(),
     /**
      * Proves to the Go backend that a call came from this app. The backend
@@ -50,6 +60,12 @@ export const env = createEnv({
      * Console issues a token — do not commit one.
      */
     NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: z.string().min(1).optional(),
+    /**
+     * Where /status reads the uptime JSON. Leave unset: next.config.ts builds
+     * the raw.githubusercontent.com address of this repository's `uptime-data`
+     * branch from the Vercel or GitHub environment.
+     */
+    NEXT_PUBLIC_UPTIME_URL: z.url().optional(),
   },
 
   runtimeEnv: {
@@ -58,12 +74,14 @@ export const env = createEnv({
     AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
     AUTH_URL: process.env.AUTH_URL,
     AUTH_REDIRECT_PROXY_URL: process.env.AUTH_REDIRECT_PROXY_URL,
+    SITE_URL: process.env.SITE_URL,
     DATABASE_URL: process.env.DATABASE_URL,
     BACKEND_INTERNAL_SECRET: process.env.BACKEND_INTERNAL_SECRET,
     NODE_ENV: process.env.NODE_ENV,
     VERCEL_ENV: process.env.VERCEL_ENV,
     NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
       process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    NEXT_PUBLIC_UPTIME_URL: process.env.NEXT_PUBLIC_UPTIME_URL,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   emptyStringAsUndefined: true,

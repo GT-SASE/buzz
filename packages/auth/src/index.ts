@@ -3,10 +3,13 @@ import { cache } from "react";
 
 import { authConfig } from "./config";
 
-// Keep in sync with `site.url`. Google only has the production callback
-// registered; this makes every other origin (Vercel preview, localhost) send
-// that redirect_uri and then bounce back after Google returns.
-process.env.AUTH_REDIRECT_PROXY_URL ??= "https://buzzsase.vercel.app/api/auth";
+// Google only has the production callback registered. SITE_URL is the production
+// origin on Vercel, previews included (sites/web/public-config.ts), so a preview
+// sends that redirect_uri and then bounces back after Google returns. next.config.ts
+// puts the value in NEXT_PUBLIC_SITE_URL, which the build inlines here.
+if (process.env.NEXT_PUBLIC_SITE_URL) {
+  process.env.AUTH_REDIRECT_PROXY_URL ??= `${process.env.NEXT_PUBLIC_SITE_URL}/api/auth`;
+}
 
 const { auth: uncachedAuth, handlers, signIn, signOut } = NextAuth(authConfig);
 

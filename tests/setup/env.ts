@@ -15,3 +15,10 @@ if (testDatabaseUrl) {
 } else {
   delete process.env.DATABASE_URL;
 }
+
+/**
+ * next.config.ts sets the site's origin for the app (sites/web/public-config.ts);
+ * a test has no config, so it gets one fixed origin, whatever SITE_URL holds in
+ * the shell or in CI.
+ */
+process.env.NEXT_PUBLIC_SITE_URL = "https://buzz.example";

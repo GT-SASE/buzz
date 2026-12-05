@@ -18,9 +18,6 @@ qualities = [75]
 formats = ["image/webp"]
 minimumCacheTTL = 14400
 
-[env]
-AUTH_REDIRECT_PROXY_URL = "https://buzzsase.vercel.app/api/auth"
-
 # Both crons are routes of the Go backend (the rewrites below).
 [[crons]]
 path = "/api/cron/elections"

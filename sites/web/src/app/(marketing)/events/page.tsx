@@ -22,7 +22,7 @@ import { Badge } from "~/components/ui/badge";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
 import { discord, instagram, joinHref } from "~/data/site";
 import { googleCalendarUrl } from "~/lib/calendar";
-import { monthKeyOf } from "~/lib/event-time";
+import { CHAPTER_ZONE, monthKeyOf } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
 
 // Hourly: an event published in the portal appears without a deploy.
@@ -94,7 +94,7 @@ function ArchiveRow({ event }: { event: PublicEvent }) {
 
 const yearOf = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 /** Past rows arrive newest-first, so years come out newest-first too. */

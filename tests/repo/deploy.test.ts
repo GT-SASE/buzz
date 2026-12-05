@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
-import { site } from "~/data/site";
-
 type Service = {
   root: string;
   framework: string;
@@ -16,7 +14,7 @@ type Service = {
 type Vercel = {
   bunVersion: string;
   regions: string[];
-  env: { AUTH_REDIRECT_PROXY_URL?: string; PRIVATE_API_URL?: string };
+  env?: Record<string, string>;
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
   images?: {
@@ -46,15 +44,11 @@ function serviceFor(pathname: string): string | undefined {
 }
 
 describe("vercel deploy", () => {
-  it("pins Google's callback to the public origin", () => {
-    const proxy = `${site.url}/api/auth`;
-    expect(vercel.env.AUTH_REDIRECT_PROXY_URL).toBe(proxy);
-
-    const auth = readFileSync("packages/auth/src/index.ts", "utf8");
-    expect(auth).toContain(`"${proxy}"`);
-
-    const example = readFileSync(".env.example", "utf8");
-    expect(example).toContain(`AUTH_REDIRECT_PROXY_URL="${proxy}"`);
+  // Config lives in the project's variables and in Vercel's system variables
+  // (SITE_URL and the Auth.js proxy derive from them: tests/web/public-config
+  // .test.ts), so no value is written into this file.
+  it("sets no environment variables of its own", () => {
+    expect(vercel.env).toBeUndefined();
   });
 
   // Vercel skips a build when this exits 0 and builds when it exits 1.
@@ -279,7 +273,6 @@ describe("vercel deploy", () => {
     // Vercel injects PRIVATE_API_URL at runtime. A value set here would replace
     // the private address with a public one, and the session cookie and the
     // internal secret travel in the headers of every call.
-    expect(vercel.env).not.toHaveProperty("PRIVATE_API_URL");
     expect(frontend.bindings?.map((binding) => binding.env)).toEqual([
       "PRIVATE_API_URL",
     ]);

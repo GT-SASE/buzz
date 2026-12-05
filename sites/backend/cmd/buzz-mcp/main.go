@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -32,7 +33,7 @@ func run() error {
 		return err
 	}
 	r := repo{root}
-	server := newServer(r, env{git: runGit, gh: runGh, run: runBun, live: liveURL}, r.siteVersion(runGit))
+	server := newServer(r, env{git: runGit, gh: runGh, run: runBun, live: siteurl.Configured(os.Getenv)}, r.siteVersion(runGit))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
