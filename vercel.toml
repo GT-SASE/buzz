@@ -91,6 +91,17 @@ destination = { service = "backend" }
 source = "/api/cron/discord-reminders"
 destination = { service = "backend" }
 
+# The resume routes read the Auth.js session cookie themselves (cmd/server/resume.go).
+# The second pattern's group is a member id, one path segment: Gin answers 404 to
+# anything with more.
+[[rewrites]]
+source = "/api/portal/resume"
+destination = { service = "backend" }
+
+[[rewrites]]
+source = "/api/portal/admin/members/(.*)/resume"
+destination = { service = "backend" }
+
 [[rewrites]]
 source = "/(.*)"
 destination = { service = "frontend" }

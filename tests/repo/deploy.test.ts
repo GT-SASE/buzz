@@ -185,19 +185,28 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend and the two crons to the backend", () => {
+  it("sends only /api/backend, the two crons and the resume routes to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
+      "/api/portal/resume",
+      "/api/portal/admin/members/(.*)/resume",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
     expect(serviceFor("/api/cron/elections")).toBe("backend");
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
+    expect(serviceFor("/api/portal/resume")).toBe("backend");
+    expect(serviceFor("/api/portal/admin/members/m1/resume")).toBe("backend");
     for (const path of [
       "/",
       "/portal/signin",
+      "/portal/resume",
+      "/api/portal/headshot",
+      "/api/portal/resume/x",
+      "/api/portal/admin/members/m1",
+      "/api/portal/admin/members/m1/resume/x",
       "/api/rpc/buzz.v1.EventService/GetById",
       // Discord's endpoint stays the Next relay (P30: A5 and A12 are unproven), and
       // reaches Go over the binding, never through a public rewrite.
@@ -212,6 +221,22 @@ describe("vercel deploy", () => {
       source: "/(.*)",
       destination: { service: "frontend" },
     });
+  });
+
+  it("serves the resume routes from Go, with no Next route left to answer if the rewrite goes", () => {
+    // Both read the Auth.js cookie in Go (internal/auth, cmd/server/resume.go),
+    // so the Go route is the only one: a Next route behind a lost rewrite would
+    // answer with another rule set.
+    const routes = readFileSync("sites/backend/cmd/server/resume.go", "utf8");
+    expect(routes).toContain('"/api/portal/resume"');
+    expect(routes).toContain('"/api/portal/admin/members/:id/resume"');
+    for (const file of [
+      "sites/web/src/app/api/portal/resume/route.ts",
+      "sites/web/src/app/api/portal/admin/members/[id]/resume/route.ts",
+      "sites/web/src/lib/resume.ts",
+    ]) {
+      expect(existsSync(file), file).toBe(false);
+    }
   });
 
   it("keeps /rpc and /internal off the public rewrites", () => {
