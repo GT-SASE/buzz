@@ -8,9 +8,10 @@
 // Anyone on the internet can call a method here as often as they like, so each
 // reads through a memo: one query at a time, and its answer kept for the ttl New
 // is given. A ttl of 0 is the plain read. A read that takes a slug or an id has
-// a memo for each, and every query waits for a slot (fixedSlots, keyedSlots), so
-// a caller who asks for a new key each time cannot take the connections /rpc
-// shares, nor hold up the reads of the banner or the calendar.
+// a memo for each (a miss is not kept), and every query takes a slot (fixedSlots,
+// keyedSlots; a keyed read with none free is refused at once), so a caller who
+// asks for a new key each time cannot take the connections /rpc shares, nor hold
+// up the reads of the banner or the calendar.
 package public
 
 import (
@@ -52,6 +53,9 @@ type found[T any] struct {
 	ok  bool
 }
 
+// hit is whether a query found its row: the answer a keyed memo keeps.
+func hit[T any](f found[T]) bool { return f.ok }
+
 // one reads the result of a :one query: no row is not an error.
 func one[T any](row T, err error) (found[T], error) {
 	switch {
@@ -66,16 +70,16 @@ func one[T any](row T, err error) (found[T], error) {
 // New serves from pool, keeping each answer for ttl. pool is not nil: a server
 // with no database does not mount the service.
 func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
-	fixed, byKey := newGate(fixedSlots), newGate(keyedSlots)
+	fixed, byKey := newGate(fixedSlots, true), newGate(keyedSlots, false)
 	return &Service{
 		q:            buzz.New(pool),
 		now:          time.Now,
 		announcement: newGated[found[buzz.GetAnnouncementRow]](ttl, fixed),
-		page:         newKeyed[found[buzz.PublicPageRow]](ttl, byKey),
+		page:         newKeyed(ttl, byKey, hit[buzz.PublicPageRow]),
 		pageList:     newGated[[]buzz.PublicPageListRow](ttl, fixed),
-		redirect:     newKeyed[string](ttl, byKey),
+		redirect:     newKeyed(ttl, byKey, func(to string) bool { return to != "" }),
 		calendar:     newGated[calendar](ttl, fixed),
-		event:        newKeyed[found[buzz.PublicEventRow]](ttl, byKey),
+		event:        newKeyed(ttl, byKey, hit[buzz.PublicEventRow]),
 		cycles:       newGated[[]buzz.PublicRecentCommitteeCyclesRow](ttl, fixed),
 		board:        newGated[board](ttl, fixed),
 	}

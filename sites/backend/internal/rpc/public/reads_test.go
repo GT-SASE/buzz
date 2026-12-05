@@ -495,3 +495,33 @@ func TestNoPublicQueryNamesTheCheckInKeyOrSelectsEveryColumn(t *testing.T) {
 		t.Errorf("public.sql selects every column (%q): name them", star)
 	}
 }
+
+// A slug or an id nobody has is a key a caller made up: asked about, it is read
+// and answered, and not kept, so the memo of a real page stays where it is.
+func TestMissesAreNotKeptAndARealPageStays(t *testing.T) {
+	_, pool := served(t)
+	seedPages(t, pool)
+	seedOfficer(t, pool)
+	exec(t, pool, `INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById") VALUES ('real-event', 'Real', now(), 'ZQXKEY01', 'officer')`)
+	s := New(pool, time.Hour)
+	if pageOf(t, s, "live-page") == nil || call(t, s.Event, &buzzv1.PublicServiceEventRequest{Id: "real-event"}).Event == nil {
+		t.Fatal("the real page and event were not read")
+	}
+	for i := range 30 {
+		if p := pageOf(t, s, fmt.Sprintf("nobody-%d", i)); p != nil {
+			t.Fatalf("a made-up slug found %v", p)
+		}
+		if to := redirectOf(t, s, fmt.Sprintf("nobody-%d", i)); to != "" {
+			t.Fatalf("a made-up slug redirects to %q", to)
+		}
+		if e := call(t, s.Event, &buzzv1.PublicServiceEventRequest{Id: fmt.Sprintf("nobody-%d", i)}).Event; e != nil {
+			t.Fatalf("a made-up id found %v", e)
+		}
+	}
+	if n := len(s.page.memos); n != 1 {
+		t.Errorf("%d page memos after 30 misses, want only the real page's", n)
+	}
+	if n := len(s.redirect.memos) + len(s.event.memos); n != 1 {
+		t.Errorf("%d redirect and event memos after 30 misses, want only the real event's", n)
+	}
+}

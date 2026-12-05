@@ -157,10 +157,20 @@ func TestMemoReadIsNotTheCallers(t *testing.T) {
 	}
 }
 
-// Each key has a memo of its own: an answer kept for one slug is not another's,
-// and the table holds no more than maxKeys of them however many keys are asked.
-func TestKeyedMemoKeepsEachKeyAndNoMoreThanMaxKeys(t *testing.T) {
-	k := newKeyed[int](time.Hour, nil)
+// found is what the keyed tests read: 0 is a miss, anything else a real answer.
+func found0(v int) bool { return v != 0 }
+
+// A table whose clock the test moves, so the order of the reads is known.
+func newClockedKeyed(ttl time.Duration, g *gate) (*keyed[int], *clock) {
+	c := &clock{t: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
+	k := newKeyed(ttl, g, found0)
+	k.now = c.now
+	return k, c
+}
+
+// Each key has a memo of its own: an answer kept for one slug is not another's.
+func TestKeyedMemoKeepsEachKey(t *testing.T) {
+	k, _ := newClockedKeyed(time.Hour, nil)
 	var reads atomic.Int32
 	for _, key := range []string{"a", "b", "a", "b"} {
 		if _, err := k.get(t.Context(), key, counter(&reads)); err != nil {
@@ -170,22 +180,102 @@ func TestKeyedMemoKeepsEachKeyAndNoMoreThanMaxKeys(t *testing.T) {
 	if reads.Load() != 2 {
 		t.Errorf("%d reads for two keys asked twice, want 2", reads.Load())
 	}
-	for i := range 3 * maxKeys {
-		if _, err := k.get(t.Context(), fmt.Sprint("key", i), counter(&reads)); err != nil {
+}
+
+// What is kept never passes maxKeys, however many real keys are asked: when the
+// table is full the oldest answer goes, and an answer past its ttl goes before
+// that.
+func TestKeyedMemoHoldsNoMoreThanMaxKeysAndDropsTheOldestFirst(t *testing.T) {
+	k, c := newClockedKeyed(time.Hour, nil)
+	var reads atomic.Int32
+	read := func(key string) {
+		t.Helper()
+		if _, err := k.get(t.Context(), key, counter(&reads)); err != nil {
 			t.Fatal(err)
 		}
+		c.advance(time.Second)
+	}
+	for i := range maxKeys + 10 {
+		read(fmt.Sprint("key", i))
 		if n := len(k.memos); n > maxKeys {
 			t.Fatalf("%d memos after %d keys, want at most %d", n, i+1, maxKeys)
 		}
 	}
+	before := reads.Load()
+	read(fmt.Sprint("key", maxKeys+9)) // the newest is still there
+	if reads.Load() != before {
+		t.Error("the newest answer was dropped")
+	}
+	read("key0") // the oldest is not
+	if reads.Load() != before+1 {
+		t.Error("the oldest answer was kept")
+	}
 }
 
-// However many reads ask at once, no more than a gate's slots run, and one that
-// waits for a slot past its deadline is refused as busy and does not run.
+// A full table drops the answers past their ttl before it drops one still good,
+// even an older one than any of the good ones.
+func TestKeyedMemoDropsAnswersPastTheirTTLBeforeTheOldestGoodOne(t *testing.T) {
+	k, c := newClockedKeyed(time.Hour, nil)
+	var reads atomic.Int32
+	read := func(key string) {
+		t.Helper()
+		if _, err := k.get(t.Context(), key, counter(&reads)); err != nil {
+			t.Fatal(err)
+		}
+		c.advance(time.Second)
+	}
+	for i := range maxKeys / 2 {
+		read(fmt.Sprint("old", i))
+	}
+	c.advance(2 * time.Hour)
+	for i := range maxKeys / 2 {
+		read(fmt.Sprint("good", i))
+	}
+	if n := len(k.memos); n != maxKeys {
+		t.Fatalf("%d memos, want the table full", n)
+	}
+	read("one-more")
+	if n := len(k.memos); n != maxKeys/2+1 {
+		t.Errorf("%d memos, want the expired half gone and the good half and the new one kept", n)
+	}
+	for i := range maxKeys / 2 {
+		if _, ok := k.memos[fmt.Sprint("good", i)]; !ok {
+			t.Fatalf("good%d was dropped while expired answers could go", i)
+		}
+	}
+}
+
+// A miss is a key a caller made up: it is not kept, so a thousand of them leave a
+// real answer where it was, and neither is an error.
+func TestKeyedMemoDoesNotKeepAMissOrAnError(t *testing.T) {
+	k, _ := newClockedKeyed(time.Hour, nil)
+	var realReads atomic.Int32
+	if got, err := k.get(t.Context(), "real", counter(&realReads)); err != nil || got != 1 {
+		t.Fatalf("real = %d, %v", got, err)
+	}
+	for i := range 1000 {
+		got, err := k.get(t.Context(), fmt.Sprint("made-up-", i), func(context.Context) (int, error) { return 0, nil })
+		if err != nil || got != 0 {
+			t.Fatalf("a miss = %d, %v", got, err)
+		}
+	}
+	down := errors.New("connection refused")
+	if _, err := k.get(t.Context(), "failing", func(context.Context) (int, error) { return 0, down }); !errors.Is(err, down) {
+		t.Fatalf("err = %v, want the read's own", err)
+	}
+	if n := len(k.memos); n != 1 {
+		t.Errorf("%d memos after 1000 misses and an error, want only the real one", n)
+	}
+	if got, err := k.get(t.Context(), "real", counter(&realReads)); err != nil || got != 1 || realReads.Load() != 1 {
+		t.Errorf("real again = %d, %v after %d reads, want the answer kept", got, err, realReads.Load())
+	}
+}
+
+// However many reads ask at once, no more than a waiting gate's slots run, and
+// one that waits for a slot past its deadline is refused as busy and does not run.
 func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 	const slots = 2
-	g := newGate(slots)
-	k := newKeyed[int](0, g)
+	g := newGate(slots, true)
 	var running, peak atomic.Int32
 	release := make(chan struct{})
 	load := func(context.Context) (int, error) {
@@ -197,8 +287,9 @@ func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 		return 1, nil
 	}
 	var wg sync.WaitGroup
-	for i := range 3 * slots {
-		wg.Go(func() { _, _ = k.get(t.Context(), fmt.Sprint("key", i), load) })
+	for range 3 * slots {
+		m := newGated[int](0, g)
+		wg.Go(func() { _, _ = m.get(t.Context(), load) })
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for running.Load() < slots && time.Now().Before(deadline) {
@@ -221,27 +312,74 @@ func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 	}
 }
 
-// A flood of reads of new keys queues in its own gate: a read of a fixed answer
-// goes by in a slot of its own, however long the queue of keys is.
-func TestAQueueOfKeyedReadsDoesNotHoldUpAFixedRead(t *testing.T) {
+// A keyed read never waits for a slot: with the gate full it is refused at once,
+// whatever its deadline, and nothing queues behind the one that holds it. The
+// slot is free for the next read as soon as the first is done.
+func TestAKeyedReadWithNoSlotFreeIsRefusedAtOnce(t *testing.T) {
+	g := newGate(keyedSlots, false)
+	k, _ := newClockedKeyed(time.Hour, g)
+	started, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, err := k.get(t.Context(), "holder", func(context.Context) (int, error) {
+			close(started)
+			<-release
+			return 1, nil
+		})
+		done <- err
+	}()
+	<-started
+
+	begun := time.Now()
+	for i := range 50 {
+		_, err := k.get(t.Context(), fmt.Sprint("other", i), counter(new(atomic.Int32)))
+		rpctest.Refused(t, "a keyed read with the gate full", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	}
+	if took := time.Since(begun); took > time.Second {
+		t.Errorf("50 refused reads took %v, want them answered at once", took)
+	}
+	if n := len(k.memos); n != 1 {
+		t.Errorf("%d memos with the gate full, want only the holder's: a refused read leaves nothing", n)
+	}
+
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, err := k.get(t.Context(), "after", counter(new(atomic.Int32))); err != nil || got != 1 {
+		t.Errorf("after the slot was freed = %d, %v; want an answer", got, err)
+	}
+}
+
+// A flood of keyed reads never delays a fixed read: the fixed reads have a slot
+// of their own, and the keyed ones are refused rather than queued.
+func TestAFloodOfKeyedReadsDoesNotHoldUpAFixedRead(t *testing.T) {
 	s := New(nil, 0)
-	hold := make(chan struct{})
+	hold, started := make(chan struct{}), make(chan struct{})
 	defer close(hold)
-	started := make(chan struct{}, 4*keyedSlots)
-	for i := range 4 * keyedSlots {
-		go func() {
-			_, _ = s.event.get(t.Context(), fmt.Sprint("key", i), func(context.Context) (found[buzz.PublicEventRow], error) {
-				started <- struct{}{}
-				<-hold
-				return found[buzz.PublicEventRow]{}, nil
-			})
-		}()
+	go func() {
+		_, _ = s.event.get(t.Context(), "holder", func(context.Context) (found[buzz.PublicEventRow], error) {
+			close(started)
+			<-hold
+			return found[buzz.PublicEventRow]{}, nil
+		})
+	}()
+	<-started // the keyed slot is taken
+	for i := range 1000 {
+		_, err := s.event.get(t.Context(), fmt.Sprint("key", i), func(context.Context) (found[buzz.PublicEventRow], error) {
+			t.Error("a keyed read ran with the gate full")
+			return found[buzz.PublicEventRow]{}, nil
+		})
+		if err == nil {
+			t.Fatal("a keyed read was answered with the gate full")
+		}
 	}
-	for range keyedSlots {
-		<-started // the keyed slots are taken and more reads are queued behind them
-	}
+	begun := time.Now()
 	got, err := s.board.get(t.Context(), func(context.Context) (board, error) { return board{published: true}, nil })
 	if err != nil || !got.published {
-		t.Errorf("a fixed read behind the queue of keys = %v, %v; want it answered", got, err)
+		t.Errorf("a fixed read in the flood = %v, %v; want it answered", got, err)
+	}
+	if took := time.Since(begun); took > time.Second {
+		t.Errorf("the fixed read took %v", took)
 	}
 }
