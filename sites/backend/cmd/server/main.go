@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -57,14 +58,17 @@ const (
 // newEngine returns the engine every route is mounted on, with the three that
 // need nothing else. checkDB is the probe behind /healthz/db.
 //
-// It adds no middleware: the server has no access log, and a panic that
-// escapes a handler is still the http.Server's to recover. The two settings are
-// what net/http's mux did: a wrong method on a known path is 405, and a path
-// that ends in a slash its pattern does not is 404, not a redirect.
+// Its one middleware is plainPath. There is no access log, and a panic that
+// escapes a handler is still the http.Server's to recover. The settings are
+// what net/http's mux did: a wrong method on a known path is 405, a path that
+// ends in a slash its pattern does not is 404, not a redirect, and a path is
+// matched as it was sent, so an encoded slash is not a separator.
 func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 	engine := gin.New()
 	engine.HandleMethodNotAllowed = true
 	engine.RedirectTrailingSlash = false
+	engine.UseEscapedPath = true
+	engine.Use(plainPath)
 	getHead(engine, "/healthz", func(c *gin.Context) {
 		c.String(http.StatusOK, "ok")
 	})
@@ -83,6 +87,23 @@ func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 		_ = json.NewEncoder(c.Writer).Encode(b)
 	})
 	return engine
+}
+
+// plainPath answers 404 to a path that needs cleaning: an empty segment that is
+// not the last, a "." or ".." segment (also percent-encoded), or an encoded
+// slash. net/http's mux redirected the first kinds and did not match the last;
+// Gin would route them as sent, so /rpc/../api/backend/version would reach the
+// /rpc handler. Nothing is cleaned or redirected: the path is served as sent
+// or not at all.
+func plainPath(c *gin.Context) {
+	segments := strings.Split(strings.TrimPrefix(strings.ToLower(c.Request.URL.EscapedPath()), "/"), "/")
+	for i, segment := range segments {
+		switch dots := strings.ReplaceAll(segment, "%2e", "."); {
+		case dots == "." || dots == "..", segment == "" && i < len(segments)-1, strings.Contains(segment, "%2f"):
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+	}
 }
 
 // getHead routes GET and HEAD to handlers, as a "GET /path" pattern of net/http's

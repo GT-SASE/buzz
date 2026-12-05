@@ -118,6 +118,64 @@ func TestEngineRoutesAsTheNetHTTPMuxDid(t *testing.T) {
 	}
 }
 
+// A path that needs cleaning is 404 whatever the caller holds. Gin routes on the
+// path as sent, so without plainPath these would reach the handlers of /rpc,
+// /internal/discord, the drain and the cron, behind secrets this test supplies.
+func TestEngineRefusesPathsThatNeedCleaning(t *testing.T) {
+	engine := newEngine(build{}, nil)
+	if err := mountRPC(engine, stack{cfg: rpc.Config{Internal: auth.Internal(testSecret)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := mountBot(engine, nil, testSecret); err != nil {
+		t.Fatal(err)
+	}
+	cronSecret := strings.Repeat("c", 40)
+	mountCron(engine, nil, cronSecret)
+	mountDrain(engine, nil, testSecret)
+
+	serve := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(auth.InternalHeader, testSecret)
+		req.Header.Set("Authorization", "Bearer "+cronSecret)
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, path := range []string{
+		"/rpc/../api/backend/version", "/rpc/%2e%2e/api/backend/version", "/rpc/%2E%2E/healthz", "/rpc/.%2e/healthz",
+		"/rpc/./buzz.v1.AuthService/Whoami", "/rpc/%2e/buzz.v1.AuthService/Whoami",
+		"/rpc%2Fbuzz.v1.AuthService%2FWhoami", "/rpc%2fbuzz.v1.AuthService/Whoami", "/rpc/buzz.v1.AuthService%2FWhoami",
+		"/internal%2Fdiscord%2Fx", "/internal/discord%2Fx", "/internal/election%2Fannouncements/drain",
+		"/api/cron%2Felections", "/api/backend/../../rpc/x",
+		"//healthz", "/healthz//", "/./healthz", "/a/../healthz", "/rpc//x", "/rpc/buzz.v1.AuthService//Whoami",
+		"/internal/discord//interactions",
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			if rec := serve(method, path); rec.Code != http.StatusNotFound || rec.Header().Get("Location") != "" {
+				t.Errorf("%s %s: %d (Location %q), want 404", method, path, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+	}
+
+	// The same paths without the oddity are served: the check is on the path and nothing else.
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodGet, "/api/backend/version", http.StatusOK},
+		{http.MethodPost, "/rpc/buzz.v1.AuthService/Whoami", http.StatusUnauthorized},
+		{http.MethodPost, "/internal/discord/interactions", http.StatusUnauthorized},
+		{http.MethodPost, drainPath, http.StatusServiceUnavailable},
+		{http.MethodGet, electionsPath, http.StatusInternalServerError},
+	} {
+		if rec := serve(tc.method, tc.path); rec.Code != tc.want {
+			t.Errorf("%s %s: %d, want %d", tc.method, tc.path, rec.Code, tc.want)
+		}
+	}
+}
+
 func TestHealthzDB(t *testing.T) {
 	t.Parallel()
 	t.Run("answers ok when the probe passes", func(t *testing.T) {
