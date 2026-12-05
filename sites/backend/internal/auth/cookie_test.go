@@ -1,0 +1,119 @@
+package auth
+
+import (
+	"net/http"
+	"os"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+)
+
+// The web picks the session cookie's name by NODE_ENV in two places, the Auth.js
+// config that sets it and the Connect client that reads it, and Go reads it from
+// the browser's own request. A name that drifts in any of the three signs every
+// member out of the upload routes, so this reads the two sources.
+func TestSessionCookieNamesMatchTheWebs(t *testing.T) {
+	pick := regexp.MustCompile(`process\.env\.NODE_ENV\s*===\s*"production"\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"`)
+	for _, file := range []string{
+		"../../../../packages/auth/src/config.ts",
+		"../../../../packages/contract/src/client.ts",
+	} {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := pick.FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("%s: no `NODE_ENV === \"production\" ? secure : plain` pick of the cookie name", file)
+		}
+		secure, plain := string(m[1]), string(m[2])
+		// NODE_ENV is "production" in every deployment Vercel builds, previews
+		// included, and not in `vercel dev` or a local server.
+		for env, want := range map[string]string{"production": secure, "preview": secure, "development": plain, "": plain} {
+			if got := SessionCookieName(env); got != want {
+				t.Errorf("%s: SessionCookieName(%q) = %q, the web uses %q", file, env, got, want)
+			}
+		}
+	}
+}
+
+// The cookie is looked up as the header is: a live session is its user with their
+// current role, and an unknown or expired token, or a second cookie of the same
+// name behind a bad first, is anonymous (the web reads the first, too).
+func TestFromRequestResolvesTheSessionCookie(t *testing.T) {
+	t.Setenv("VERCEL_ENV", "")
+	r := newRig(t)
+	s := NewSessions(r.pool)
+	ada := r.user(t, "ada", "ADMIN", "Ada")
+	live := r.session(t, ada, time.Hour)
+	expired := r.session(t, ada, -time.Second)
+
+	from := func(values ...string) *rpc.Caller {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range values {
+			req.AddCookie(&http.Cookie{Name: plainSessionCookie, Value: v})
+		}
+		got, err := s.FromRequest(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	got := from(live)
+	if got == nil || got.ID != "ada" || got.Role != "ADMIN" || got.Name == nil || *got.Name != "Ada" {
+		t.Errorf("a live session: got %+v, want ada, ADMIN, Ada", got)
+	}
+	for name, values := range map[string][]string{
+		"an expired session": {expired},
+		"an unknown token":   {"not-a-session"},
+		"a bad cookie first": {"not-a-session", live},
+	} {
+		if got := from(values...); got != nil {
+			t.Errorf("%s: got %+v, want an anonymous request", name, got)
+		}
+	}
+
+	if _, err := r.pool.Exec(t.Context(), `UPDATE buzz_user SET role = 'MEMBER' WHERE id = 'ada'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := from(live); got == nil || got.Role != "MEMBER" {
+		t.Errorf("after a demotion: got %+v, want the role MEMBER on the next request", got)
+	}
+}
+
+func TestFromRequestReadsTheDeploymentsCookieOnly(t *testing.T) {
+	// No database: a request without the cookie never reaches a query.
+	for env, cookie := range map[string]string{"production": secureSessionCookie, "": plainSessionCookie} {
+		t.Setenv("VERCEL_ENV", env)
+		s := NewSessions(nil)
+		other := plainSessionCookie
+		if cookie == plainSessionCookie {
+			other = secureSessionCookie
+		}
+		for name, c := range map[string]*http.Cookie{
+			"none":                 nil,
+			"the other deployment": {Name: other, Value: "token"},
+			"an empty token":       {Name: cookie, Value: ""},
+		} {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c != nil {
+				req.AddCookie(c)
+			}
+			// The header the Next app copies a session into is not a way in here.
+			req.Header.Set(SessionHeader, "token")
+			if got, err := s.FromRequest(req); got != nil || err != nil {
+				t.Errorf("VERCEL_ENV=%q, %s: got %v, %v, want an anonymous request", env, name, got, err)
+			}
+		}
+	}
+}

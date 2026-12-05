@@ -24,6 +24,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 )
 
 // version is a fuller repo version than package.json has, when a build knows
@@ -151,7 +152,9 @@ func main() {
 		}
 		defer pool.Close()
 		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
-		live.cfg.Authenticate = auth.NewSessions(pool).Authenticate
+		sessions := auth.NewSessions(pool)
+		live.cfg.Authenticate = sessions.Authenticate
+		live.fromRequest = sessions.FromRequest
 		live.pool = pool
 	}
 
@@ -171,6 +174,7 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
+	mountResume(engine, resume.New(live.pool), live.fromRequest)
 	// The bot has its own database and its own failures, and neither stops the rest.
 	botStore, stopBot := startBot(ctx, engine, secret)
 	defer stopBot()

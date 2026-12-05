@@ -34,6 +34,10 @@ import (
 type stack struct {
 	cfg  rpc.Config
 	pool *pgxpool.Pool
+	// fromRequest is who a request from the browser is, by its session cookie, for
+	// the routes that are not RPCs (portal.go). Nil, like a nil cfg.Authenticate,
+	// makes every request anonymous.
+	fromRequest authenticateRequest
 }
 
 // newCommittee, newEvent and newFlow are committee.New, event.New and flow.New; a test swaps them to

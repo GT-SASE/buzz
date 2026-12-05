@@ -1,0 +1,243 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/gin-gonic/gin"
+
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
+)
+
+// The resume routes, which the web's route handlers under app/api/portal were.
+// The rules of the file and the limiter token are the service's (internal/rpc/resume);
+// the route reads the form, in the order the web did:
+//
+//   - a request with no Content-Length, or one that is not a number (411), or one
+//     well over the limit (413), is refused before its body is read;
+//   - a form with no file (400), and a file over the limit (400), are refused
+//     without calling the service, so they spend no limiter token: nothing is
+//     written, and the session check is all they cost.
+//
+// The service takes its token itself, before it looks at the file.
+const (
+	resumePath       = "/api/portal/resume"
+	memberResumePath = "/api/portal/admin/members/:id/resume"
+
+	// uploadFormSlack is what a multipart form adds to the file it carries, with
+	// room to spare.
+	uploadFormSlack = 64 * 1024
+
+	// maxMemberIDLen is the length of buzz_user.id, a varchar(255).
+	maxMemberIDLen = 255
+)
+
+// resumeService is what the routes call: *resume.Service.
+type resumeService interface {
+	Upload(context.Context, *connect.Request[buzzv1.ResumeServiceUploadRequest]) (*connect.Response[buzzv1.ResumeServiceUploadResponse], error)
+	Download(context.Context, *connect.Request[buzzv1.ResumeServiceDownloadRequest]) (*connect.Response[buzzv1.ResumeServiceDownloadResponse], error)
+	DownloadMember(context.Context, *connect.Request[buzzv1.ResumeServiceDownloadMemberRequest]) (*connect.Response[buzzv1.ResumeServiceDownloadMemberResponse], error)
+}
+
+// mountResume serves the resume routes on engine: a member uploads and downloads
+// their own file, and an officer downloads anyone's, which writes an audit row.
+// The cross-site check is on the two that change something or write a row; the
+// member's own download is a read of their own file.
+func mountResume(engine *gin.Engine, svc resumeService, authenticate authenticateRequest) {
+	engine.GET(resumePath, privateResponse, session(authenticate, "Sign in to download your resume."), downloadResume(svc))
+	engine.POST(resumePath, privateResponse, sameOrigin, session(authenticate, "Sign in to upload a resume."), uploadResume(svc))
+	engine.GET(memberResumePath, privateResponse, sameOrigin, session(authenticate, "Sign in required."), officer, downloadMemberResume(svc))
+}
+
+// contentLength is a Content-Length the upload accepts: digits only, at most 15.
+var contentLength = regexp.MustCompile(`^[0-9]{1,15}$`)
+
+// formUpload is the "file" entry of a form, as a browser's FormData gives it.
+type formUpload struct {
+	isFile      bool // the first entry named "file" has a file name, even an empty one
+	tooLarge    bool // it is over resume.MaxBytes: its bytes were not kept
+	name        string
+	contentType string
+	data        []byte
+}
+
+// readForm reads a whole multipart form. Any fault of the form (not multipart, no
+// boundary, a part that is cut short or malformed, a body over body's limit) is an
+// error, as it was for the web's formData(), which parsed all of it or none.
+func readForm(body io.Reader, contentType string) (formUpload, error) {
+	var f formUpload
+	mediaType, params, err := mime.ParseMediaType(contentType)
+	if err != nil || mediaType != "multipart/form-data" || params["boundary"] == "" {
+		return f, errors.New("not a multipart form")
+	}
+	form := multipart.NewReader(body, params["boundary"])
+	named := false
+	for {
+		// A raw part keeps its bytes as sent, as FormData does: no
+		// quoted-printable decoding.
+		part, err := form.NextRawPart()
+		//nolint:errorlint // only the bare EOF is the closing boundary: a form cut short is "multipart: NextPart: EOF", which wraps it
+		if err == io.EOF {
+			return f, nil
+		}
+		if err != nil {
+			return f, err
+		}
+		// The first entry of the name is the one FormData.get returns, whatever
+		// the later ones are.
+		if named || part.FormName() != "file" {
+			continue
+		}
+		named = true
+		_, disposition, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		if err != nil {
+			return f, err
+		}
+		f.name, f.isFile = disposition["filename"]
+		if !f.isFile {
+			continue
+		}
+		f.contentType = part.Header.Get("Content-Type")
+		data, err := io.ReadAll(io.LimitReader(part, resume.MaxBytes+1))
+		if err != nil {
+			return f, err
+		}
+		f.tooLarge = len(data) > resume.MaxBytes
+		if !f.tooLarge {
+			f.data = data
+		}
+	}
+}
+
+// uploadResume is POST /api/portal/resume. It answers the saved file's name, size
+// and time.
+func uploadResume(svc resumeService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// The length has to be known and small before the body is read, and a
+		// browser always sends it for a form. net/http drops the header of a
+		// chunked body, so that is a 411 too.
+		declared := c.GetHeader("Content-Length")
+		if !contentLength.MatchString(declared) {
+			refuse(c, http.StatusLengthRequired, "Send the file with a Content-Length.")
+			return
+		}
+		const most = resume.MaxBytes + uploadFormSlack
+		if n, _ := strconv.ParseInt(declared, 10, 64); n > most {
+			refuse(c, http.StatusRequestEntityTooLarge, resume.TooLarge)
+			return
+		}
+
+		// The cap holds however the request lied about its length.
+		form, err := readForm(http.MaxBytesReader(c.Writer, c.Request.Body, most), c.GetHeader("Content-Type"))
+		switch {
+		case err != nil || !form.isFile:
+			refuse(c, http.StatusBadRequest, "Choose a PDF to upload.")
+			return
+		case form.tooLarge:
+			refuse(c, http.StatusBadRequest, resume.TooLarge)
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(c.Request.Context(), callTimeout)
+		defer cancel()
+		res, err := svc.Upload(ctx, connect.NewRequest(&buzzv1.ResumeServiceUploadRequest{
+			FileName:    validUTF8(form.name),
+			ContentType: validUTF8(form.contentType),
+			Data:        form.data,
+		}))
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		writeJSON(c, http.StatusOK, struct {
+			FileName   string `json:"fileName"`
+			ByteSize   int32  `json:"byteSize"`
+			UploadedAt string `json:"uploadedAt"`
+		}{res.Msg.FileName, res.Msg.ByteSize, res.Msg.UploadedAt.AsTime().UTC().Format("2006-01-02T15:04:05.000Z")})
+	}
+}
+
+// validUTF8 is s with each run of bytes that are not UTF-8 replaced by U+FFFD, as
+// decoding a header made it for the web. A name or type is text from a header,
+// and Postgres refuses text that is not UTF-8.
+func validUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	return strings.ToValidUTF8(s, "�")
+}
+
+// downloadResume is GET /api/portal/resume: the member's own file.
+func downloadResume(svc resumeService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), callTimeout)
+		defer cancel()
+		res, err := svc.Download(ctx, connect.NewRequest(&buzzv1.ResumeServiceDownloadRequest{}))
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		sendResume(c, res.Msg.FileName, res.Msg.Data)
+	}
+}
+
+// downloadMemberResume is GET /api/portal/admin/members/:id/resume, for an
+// officer. The service writes the audit row before it returns the bytes, and
+// returns nothing when it cannot, so there is nothing to log here.
+func downloadMemberResume(svc resumeService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := memberID(c.Param("id"))
+		if !ok {
+			refuse(c, http.StatusNotFound, "Resume not found.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(c.Request.Context(), callTimeout)
+		defer cancel()
+		res, err := svc.DownloadMember(ctx, connect.NewRequest(&buzzv1.ResumeServiceDownloadMemberRequest{MemberId: id}))
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		sendResume(c, res.Msg.FileName, res.Msg.Data)
+	}
+}
+
+// memberID is the member a download names, from the path as the engine hands it
+// (still escaped, because it routes on the escaped path). An id has at most 255
+// bytes (the column), is UTF-8 and holds no control character; anything else
+// names nobody, and is not sent to the database.
+func memberID(escaped string) (string, bool) {
+	id, err := url.PathUnescape(escaped)
+	if err != nil || id == "" || len(id) > maxMemberIDLen || !utf8.ValidString(id) {
+		return "", false
+	}
+	for _, r := range id {
+		if r < ' ' || r == 0x7f {
+			return "", false
+		}
+	}
+	return id, true
+}
+
+// sendResume writes a stored file with its download headers.
+func sendResume(c *gin.Context, fileName string, data []byte) {
+	h := c.Writer.Header()
+	for key, values := range resume.DownloadHeaders(fileName) {
+		h[key] = values
+	}
+	h.Set("Content-Length", strconv.Itoa(len(data)))
+	c.Data(http.StatusOK, "application/pdf", data)
+}
+
+var _ resumeService = (*resume.Service)(nil)

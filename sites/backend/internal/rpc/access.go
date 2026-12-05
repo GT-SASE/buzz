@@ -56,6 +56,24 @@ type (
 	callerKey struct{}
 )
 
+// WithCaller is ctx with c as the user behind the call, for CallerFrom to read.
+// requireAccess does it for a Connect call. A route that calls a service
+// directly does it after it has resolved the session and passed Require itself:
+// the context is then the only thing that says who is calling.
+func WithCaller(ctx context.Context, c *Caller) context.Context {
+	return context.WithValue(ctx, callerKey{}, c)
+}
+
+// Require is nil when c's role reaches need, and else the refusal a method of
+// that level answers with ("Officer access required."). Every check of a
+// caller's role goes through it, so a route and a Connect method cannot differ.
+func Require(c *Caller, need buzzv1.Access) error {
+	if roleAccess[c.Role] < need {
+		return Refuse(connect.CodePermissionDenied, denied[need])
+	}
+	return nil
+}
+
 // call is what the interceptors share about one request. failures creates it
 // so that it can log the caller that access admitted.
 type call struct{ caller *Caller }
@@ -83,10 +101,10 @@ func requireAccess(authenticate Authenticate) connect.UnaryInterceptorFunc {
 			if c, ok := ctx.Value(callKey{}).(*call); ok {
 				c.caller = caller
 			}
-			if need := accessOf(md); roleAccess[caller.Role] < need {
-				return nil, Refuse(connect.CodePermissionDenied, denied[need])
+			if err := Require(caller, accessOf(md)); err != nil {
+				return nil, err
 			}
-			return next(context.WithValue(ctx, callerKey{}, caller), req)
+			return next(WithCaller(ctx, caller), req)
 		}
 	}
 }

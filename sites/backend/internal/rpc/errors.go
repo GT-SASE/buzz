@@ -129,6 +129,10 @@ func public(err error) *connect.Error {
 	return Refuse(connect.CodeInternal, "Internal server error.")
 }
 
+// Public is public for a route that calls a service without the Mux: what its
+// caller may be told of err, with the code the Connect client would have seen.
+func Public(err error) *connect.Error { return public(err) }
+
 // meantForClient reports whether ce carries a message written for the client.
 func meantForClient(ce *connect.Error) bool {
 	var s *shown

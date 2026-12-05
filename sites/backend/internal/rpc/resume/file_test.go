@@ -1,5 +1,5 @@
 // ports: tests/api/resume.test.ts (sanitizeResumeFileName and parseResumeUpload;
-// resumeDownloadHeaders stays in Next with the route handlers)
+// headers_test.go has resumeDownloadHeaders)
 package resume
 
 import (
@@ -75,16 +75,16 @@ func TestParseResumeUpload(t *testing.T) {
 		want       string
 	}{
 		"rejects a non-pdf":               {"photo.png", "image/png", []byte{137, 80, 78, 71}, "Upload a PDF."},
-		"rejects a pdf that is too large": {"resume.pdf", "application/pdf", pdfBytes(maxBytes), "Resumes must be a PDF of 2 MB or less."},
+		"rejects a pdf that is too large": {"resume.pdf", "application/pdf", pdfBytes(MaxBytes), "Resumes must be a PDF of 2 MB or less."},
 		"rejects an empty file":           {"resume.pdf", "application/pdf", nil, "The file is empty."},
 
 		// Go only: the rest of parseResumeUpload's branches.
-		"accepts exactly 2 MB":                   {"resume.pdf", "application/pdf", pdfBytes(maxBytes - 5), ""},
+		"accepts exactly 2 MB":                   {"resume.pdf", "application/pdf", pdfBytes(MaxBytes - 5), ""},
 		"accepts the type in any case":           {"resume.pdf", " Application/PDF ", pdfBytes(0), ""},
 		"rejects another declared type":          {"resume.pdf", "text/plain", pdfBytes(0), "Upload a PDF."},
 		"rejects a pdf type on other bytes":      {"resume.pdf", "application/pdf", []byte("PK\x03\x04 zip"), "Upload a PDF."},
 		"rejects bytes shorter than the magic":   {"resume.pdf", "", []byte("%PDF"), "Upload a PDF."},
-		"checks size before type":                {"resume.pdf", "image/png", pdfBytes(maxBytes), "Resumes must be a PDF of 2 MB or less."},
+		"checks size before type":                {"resume.pdf", "image/png", pdfBytes(MaxBytes), "Resumes must be a PDF of 2 MB or less."},
 		"rejects a dotted capital I in the type": {"resume.pdf", "applİcation/pdf", pdfBytes(0), "Upload a PDF."},
 	} {
 		t.Run(name, func(t *testing.T) {
