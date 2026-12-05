@@ -3,9 +3,10 @@ import type { DescService } from "@bufbuild/protobuf";
 
 import { ALLOWED, ROUTE_ONLY } from "~/rpc/services";
 
-// The one service the browser has no way to: `Whoami` is for the Go service's
-// own checks, and Auth.js's session answers the same question in the browser.
-const LEFT_OUT = new Set(["buzz.v1.AuthService"]);
+// The services the browser has no way to: `Whoami` is for the Go service's own
+// checks, and Auth.js's session answers the same question in the browser; and
+// PublicService has a mount of its own, /api/public, which asks for no session.
+const LEFT_OUT = new Set(["buzz.v1.AuthService", "buzz.v1.PublicService"]);
 
 const generated = [
   ...new Bun.Glob("*_pb.ts").scanSync("packages/contract/src/gen/buzz/v1"),

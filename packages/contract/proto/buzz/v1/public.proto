@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buzz/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// PublicService is what the public site reads with no session: the data of the
+// pages every visitor sees. Every method is ACCESS_PUBLIC and the service is
+// mounted at /api/public only, with no internal secret, no session and no cache.
+// Nothing here may return what a member or an officer is trusted with.
+service PublicService {
+  // Announcement is the site-wide banner, or an empty answer when it is off or
+  // has nothing to say.
+  rpc Announcement(PublicServiceAnnouncementRequest) returns (PublicServiceAnnouncementResponse) {
+    option (buzz.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+message PublicServiceAnnouncementRequest {}
+
+message PublicServiceAnnouncementResponse {
+  // Unset when there is no banner to show.
+  Banner banner = 1;
+}
+
+// Banner is the banner as the public site shows it, trimmed.
+message Banner {
+  // Never empty.
+  string message = 1;
+  // Both empty for no link, otherwise both set.
+  string link_label = 2;
+  string link_href = 3;
+  // The last save, in whole milliseconds. A visitor's dismissal is keyed on it.
+  google.protobuf.Timestamp updated_at = 4;
+}

@@ -16,10 +16,10 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// slug is the buzz_page row that holds the banner. It is reserved:
+// Slug is the buzz_page row that holds the banner. It is reserved:
 // ANNOUNCEMENT_SLUG in sites/web/src/lib/page-slug.ts, which the public site's
-// loader repeats.
-const slug = "site-banner"
+// loader repeats, and so does rpc/public, which serves the banner to visitors.
+const Slug = "site-banner"
 
 // Service reads and writes the banner. Both methods are officer only.
 type Service struct{ q *buzz.Queries }
@@ -30,7 +30,7 @@ func New(pool *pgxpool.Pool) *Service { return &Service{q: buzz.New(pool)} }
 
 // Get is the saved banner, or an empty one that is off.
 func (s *Service) Get(ctx context.Context, _ *connect.Request[buzzv1.AnnouncementServiceGetRequest]) (*connect.Response[buzzv1.AnnouncementServiceGetResponse], error) {
-	row, err := s.q.GetAnnouncement(ctx, slug)
+	row, err := s.q.GetAnnouncement(ctx, Slug)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&buzzv1.AnnouncementServiceGetResponse{}), nil
 	}
@@ -58,7 +58,7 @@ func (s *Service) Set(ctx context.Context, req *connect.Request[buzzv1.Announcem
 		return nil, err
 	}
 	updatedAt, err := s.q.SaveAnnouncement(ctx, buzz.SaveAnnouncementParams{
-		Slug:        slug,
+		Slug:        Slug,
 		Title:       in.message,
 		Description: in.linkLabel,
 		Body:        in.linkHref,

@@ -185,13 +185,14 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, the two crons and the image routes to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons and the image routes to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
       "/board/photo/(.*)",
       "/page-image/(.*)",
+      "/api/public/(.*)",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
@@ -199,6 +200,9 @@ describe("vercel deploy", () => {
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
     expect(serviceFor("/board/photo/9f1c")).toBe("backend");
     expect(serviceFor("/page-image/9f1c")).toBe("backend");
+    expect(serviceFor("/api/public/buzz.v1.PublicService/Announcement")).toBe(
+      "backend",
+    );
     for (const path of [
       // The board page itself stays Next's; only the photos under it are Go's.
       "/board",
@@ -208,6 +212,8 @@ describe("vercel deploy", () => {
       "/",
       "/portal/signin",
       "/api/rpc/buzz.v1.EventService/GetById",
+      "/api/public",
+      "/api/publicity",
       // Discord's endpoint stays the Next relay (P30: A5 and A12 are unproven), and
       // reaches Go over the binding, never through a public rewrite.
       "/api/discord/interactions",
@@ -248,6 +254,25 @@ describe("vercel deploy", () => {
     ]) {
       expect(serviceFor(path)).toBe("frontend");
     }
+  });
+
+  it("sends /api/public to the one mount that has no secret, and nothing else of the backend's is public RPC", () => {
+    // The rewrite is Go's rpc.PublicPrefix. Only PublicService is registered on
+    // it, and an ACCESS_PUBLIC method on no other mount (TestAccessGolden and
+    // cmd/server's TestPublicMountServesOnlyPublicMethodsAndRPCServesNone).
+    expect(readFileSync("sites/backend/internal/rpc/mux.go", "utf8")).toContain(
+      'const PublicPrefix = "/api/public"',
+    );
+    const sources = vercel.rewrites
+      .filter((rewrite) => rewrite.destination.service === "backend")
+      .map((rewrite) => rewrite.source);
+    expect(sources.filter((source) => source.includes("public"))).toEqual([
+      "/api/public/(.*)",
+    ]);
+    // And /rpc is still no rewrite's.
+    expect(serviceFor("/rpc/buzz.v1.PublicService/Announcement")).toBe(
+      "frontend",
+    );
   });
 
   it("reaches the backend over the private binding only", () => {
