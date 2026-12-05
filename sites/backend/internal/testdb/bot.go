@@ -141,8 +141,8 @@ func NewBot(t testing.TB) *Bot {
 
 // ensureBotTemplate makes the roles and the template database for the current
 // bot migrations, named by a hash of it, once per server: concurrent test binaries queue on
-// an advisory lock. The password is set every time, because another suite on a shared
-// server may have changed it.
+// an advisory lock. The roles and password are set once per process and server, so
+// runs that share a server need the same BOT_APP_PASSWORD.
 func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password string) (string, error) {
 	sum := sha256.Sum256([]byte(migrations.BotSQL + botRoles))
 	name := "bot_tpl_" + hex.EncodeToString(sum[:6])
