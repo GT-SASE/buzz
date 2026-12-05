@@ -157,6 +157,14 @@ func (b *syncBuffer) String() string {
 
 func newWorld(t *testing.T, discordData fakeData) *world {
 	t.Helper()
+	testdb.Parallel(t)
+	return buildWorld(t, discordData)
+}
+
+// buildWorld is newWorld for a test that cannot run in parallel, which sets the
+// environment.
+func buildWorld(t *testing.T, discordData fakeData) *world {
+	t.Helper()
 	b := testdb.NewBot(t)
 	cfg, err := pgxpool.ParseConfig(b.BotURL)
 	if err != nil {

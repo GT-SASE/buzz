@@ -672,7 +672,8 @@ func TestTheClientBuiltByLiveDependencies(t *testing.T) {
 		posts  int
 	}{{"active", 1}, {"removed", 0}, {"unavailable", 0}} {
 		t.Run("posts "+tt.status, func(t *testing.T) {
-			w := setupWorld(t, fakeData{})
+			w := buildWorld(t, fakeData{})
+			w.setConfig(&[]configRow{defaultConfig()}[0])
 			forum, thread := testsupport.FakeID(), testsupport.FakeID()
 			w.addChannel(forum, tt.status)
 			var posted atomic.Int64

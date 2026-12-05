@@ -44,6 +44,7 @@ const (
 // year and semester it falls in. The member's calls read the real clock.
 func newRigAt(t *testing.T, now time.Time) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
 	svc.now = func() time.Time { return now }

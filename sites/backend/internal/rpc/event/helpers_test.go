@@ -113,6 +113,7 @@ var webhook = strings.Join([]string{"https://discord.com", "api", "webhooks", "1
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	// Nothing a test does can reach a mail server or Discord: the notifier's
 	// transport and HTTP client are fakes.
@@ -240,8 +241,11 @@ func (f *fixture) users(n int) []string {
 	ids := make([]string, n)
 	for i := range ids {
 		ids[i] = "u" + strconv.Itoa(i+1)
-		f.user(ids[i], "MEMBER", "Member "+ids[i])
+		f.roles[ids[i]] = "MEMBER"
 	}
+	// One statement, not n round trips: the largest caller adds five thousand.
+	f.exec(`INSERT INTO buzz_user (id, email, role, name)
+	        SELECT id, id || '@gatech.edu', 'MEMBER', 'Member ' || id FROM unnest($1::text[]) AS id`, ids)
 	return ids
 }
 

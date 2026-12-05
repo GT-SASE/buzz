@@ -206,6 +206,7 @@ func TestAMemberNeverReadsOrWritesAnother(t *testing.T) {
 // check, so a token is what makes a call, as it is behind the Next app.
 func sessionServer(t *testing.T) (rig, func(token string) buzzv1connect.MemberServiceClient) {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
 	m := rpc.NewMux(rpc.Config{

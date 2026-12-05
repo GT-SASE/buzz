@@ -96,8 +96,7 @@ jobs:
       - run: bun x turbo run //#test
 
   # The Go service in sites/backend. setup-go reads the toolchain line of its
-  # go.mod. golangci-lint and govulncheck build from the module pinned in
-  # tools/go.mod; its go.sum keys the module and build caches.
+  # go.mod; its go.sum and tools/go.sum key the module and build caches.
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -130,7 +129,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
-          cache-dependency-path: sites/backend/tools/go.sum
+          cache-dependency-path: |
+            sites/backend/go.sum
+            sites/backend/tools/go.sum
+      # The tests make and drop a database each. None of it needs to survive a crash,
+      # so the server skips the syncs that make a commit wait for the disk.
+      - name: Postgres without fsync
+        run: |
+          until pg_isready -h localhost -U postgres; do sleep 1; done
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - run: go vet ./...
       - run: go build ./...
       # Both sets of goose migrations on a fresh database, as the owner (as in
@@ -165,6 +172,26 @@ jobs:
       - run: go test -race ./...
         env:
           PG_DUMP: docker exec -e PGPASSWORD ${{ job.services.postgres.id }} pg_dump
+
+  # The Go service's static checks, apart from the tests so that the two run at the
+  # same time. golangci-lint, govulncheck and sqlc build from the module pinned in
+  # tools/go.mod.
+  go-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sites/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: |
+            sites/backend/go.sum
+            sites/backend/tools/go.sum
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
       # sqlc builds without cgo (its parser runs as WebAssembly), so the first run

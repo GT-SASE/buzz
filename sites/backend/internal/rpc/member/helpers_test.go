@@ -26,6 +26,7 @@ type rig struct {
 
 func newRig(t *testing.T) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {

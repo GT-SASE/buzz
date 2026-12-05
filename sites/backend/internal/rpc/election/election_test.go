@@ -56,6 +56,7 @@ type rig struct {
 
 func newRig(t *testing.T) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	r := rig{pool: pool, sent: electiontest.NewSender(pool)}
 	r.flow = flow.New(pool, r.sent)

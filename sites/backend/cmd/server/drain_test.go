@@ -30,6 +30,7 @@ func callDrain(t *testing.T, h http.Handler, method, internal string) *httptest.
 // that had no budget to send in: its announcement is queued, and nothing is sent.
 func owedAnnouncement(t *testing.T) (*flow.Flow, *electiontest.Sender) {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	for _, id := range []string{"runner", "voter"} {
 		rpctest.User(t, pool, id, "MEMBER")

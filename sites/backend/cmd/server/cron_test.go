@@ -20,6 +20,7 @@ import (
 
 func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(t *testing.T) {
 	// ports: elections-v2 "the cron route refuses everyone without the secret and flips due elections with it"
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "runner", "MEMBER")
 	electiontest.CheckIn(t, pool, "runner", 1)
@@ -112,6 +113,7 @@ func (s *sink) Send(_ context.Context, m mail.Message) error {
 }
 
 func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	for _, id := range []string{"runner", "voter"} {
 		rpctest.User(t, pool, id, "MEMBER")
