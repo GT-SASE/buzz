@@ -118,6 +118,12 @@ destination = { service = "backend" }
 source = "/api/public/(.*)"
 destination = { service = "backend" }
 
+# The public calendar feed, which calendar apps subscribe to: read and written by
+# the backend, answered with s-maxage=3600.
+[[rewrites]]
+source = "/events.ics"
+destination = { service = "backend" }
+
 [[rewrites]]
 source = "/(.*)"
 destination = { service = "frontend" }

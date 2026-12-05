@@ -179,7 +179,7 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, /api/public, the two crons, the resume routes and the image routes to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons, the resume routes, the image routes and the calendar feed to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
@@ -189,6 +189,7 @@ describe("vercel deploy", () => {
       "/board/photo/(.*)",
       "/page-image/(.*)",
       "/api/public/(.*)",
+      "/events.ics",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
@@ -201,12 +202,22 @@ describe("vercel deploy", () => {
     expect(serviceFor("/api/public/buzz.v1.PublicService/Announcement")).toBe(
       "backend",
     );
+    expect(serviceFor("/events.ics")).toBe("backend");
+    // The feed is Go's, with no Next route left behind to answer if the rewrite goes.
+    expect(
+      readFileSync("sites/backend/cmd/server/events_ics.go", "utf8"),
+    ).toContain('"/events.ics"');
+    expect(existsSync("sites/web/src/app/events.ics")).toBe(false);
     for (const path of [
       // The board page itself stays Next's; only the photos under it are Go's.
       "/board",
       "/board/photo",
       "/board/photos/x",
       "/page-image",
+      // Only the feed itself: nothing below it, and no other page of /events.
+      "/events.ics/x",
+      "/events",
+      "/events/abc",
       "/",
       "/portal/signin",
       "/portal/resume",

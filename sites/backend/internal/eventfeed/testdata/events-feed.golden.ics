@@ -1,0 +1,170 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//GT SASE//Buzz Events//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:SASE at Georgia Tech events
+X-WR-CALDESC:Public events from SASE at Georgia Tech. Details and RSVP at h
+ ttps://buzzsase.vercel.app/events.
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:edge-in@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20260824T170000Z
+DTEND:20260824T183000Z
+SUMMARY:On the edge
+DESCRIPTION:https://buzzsase.vercel.app/events/edge-in
+URL:https://buzzsase.vercel.app/events/edge-in
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:recent@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20260825T170000Z
+DTEND:20260825T183000Z
+SUMMARY:Recent
+DESCRIPTION:https://buzzsase.vercel.app/events/recent
+URL:https://buzzsase.vercel.app/events/recent
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:11111111-1111-4111-8111-000000000004@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20261124T230000Z
+DTEND:20261125T003000Z
+SUMMARY:GBM 4
+LOCATION:Student Center\, Room 117
+DESCRIPTION:Bring a dish\, or just yourself.\n\nhttps://buzzsase.vercel.app
+ /events/11111111-1111-4111-8111-000000000004
+URL:https://buzzsase.vercel.app/events/11111111-1111-4111-8111-000000000004
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:22222222-2222-4222-8222-000000000001@buzzsase.vercel.app
+DTSTAMP:20261120T083015Z
+DTSTART:20261202T230000Z
+DTEND:20261203T003000Z
+SUMMARY:Résumé review\; bring ID\, a \\ backslash 😀
+LOCATION:Klaus\n 1116\nATTENDEE:mailto:x@example.org
+DESCRIPTION:Line one\nLine two\nLine three\nLine four\nfive\nsix\nseveneigh
+ tnineteneleventwelvethirteen	tabc1\nEND:VEVENT\nBEGIN:VEVENT\nSUMMARY:in
+ jected\n\nhttps://buzzsase.vercel.app/events/22222222-2222-4222-8222-00000
+ 0000001
+URL:https://buzzsase.vercel.app/events/22222222-2222-4222-8222-000000000001
+LAST-MODIFIED:20261120T083015Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:44444444-4444-4444-8444-000000000003@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART;VALUE=DATE:20261204
+DTEND;VALUE=DATE:20261205
+SUMMARY:Career Fair
+DESCRIPTION:https://buzzsase.vercel.app/events/44444444-4444-4444-8444-0000
+ 00000003
+URL:https://buzzsase.vercel.app/events/44444444-4444-4444-8444-000000000003
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:33333333-3333-4333-8333-000000000002@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20261209T220000Z
+DTEND:20261209T233000Z
+SUMMARY:é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é
+ 汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é
+ 汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é
+ 汉😀é汉😀é汉😀é汉😀é汉😀é汉😀é汉😀
+LOCATION:Klaus Advanced Computing Building\, Room 1116\, 266 Ferst Dr NW\, 
+ Atlanta\, GA 30332\; second floor lobby
+DESCRIPTION:Bring a laptop\; we build\, then eat. Bring a laptop\; we build
+ \, then eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we bui
+ ld\, then eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we b
+ uild\, then eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we
+  build\, then eat. Bring a laptop\; we build\, then eat. Bring a laptop\; 
+ we build\, then eat. Bring a laptop\; we build\, then eat. Bring a laptop\
+ ; we build\, then eat. Bring a laptop\; we build\, then eat. Bring a lapto
+ p\; we build\, then eat. Bring a laptop\; we build\, then eat. Bring a lap
+ top\; we build\, then eat. Bring a laptop\; we build\, then eat. Bring a l
+ aptop\; we build\, then eat. Bring a laptop\; we build\, then eat. Bring a
+  laptop\; we build\, then eat. Bring a laptop\; we build\, then eat. Bring
+  a laptop\; we build\, then eat. Bring a laptop\; we build\, then eat. Bri
+ ng a laptop\; we build\, then eat. Bring a laptop\; we build\, then eat. B
+ ring a laptop\; we build\, then eat. Bring a laptop\; we build\, then eat.
+  Bring a laptop\; we build\, then eat. Bring a laptop\; we build\, then ea
+ t. Bring a laptop\; we build\, then eat. Bring a laptop\; we build\, then 
+ eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we build\, the
+ n eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we build\, t
+ hen eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we build\,
+  then eat. Bring a laptop\; we build\, then eat. Bring a laptop\; we build
+ \, then eat. Bring a laptop\; we build\, then eat. \n\nhttps://buzzsase.ve
+ rcel.app/events/33333333-3333-4333-8333-000000000002
+URL:https://buzzsase.vercel.app/events/33333333-3333-4333-8333-000000000002
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:a-tie@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20261212T200000Z
+DTEND:20261212T213000Z
+SUMMARY:First by id
+DESCRIPTION:https://buzzsase.vercel.app/events/a-tie
+URL:https://buzzsase.vercel.app/events/a-tie
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:b-tie@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20261212T200000Z
+DTEND:20261212T213000Z
+SUMMARY:Second by id
+DESCRIPTION:https://buzzsase.vercel.app/events/b-tie
+URL:https://buzzsase.vercel.app/events/b-tie
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:odd/id with space\,comma\;semié'()!~*@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20261214T200000Z
+DTEND:20261214T213000Z
+SUMMARY:Odd id
+DESCRIPTION:https://buzzsase.vercel.app/events/odd%2Fid%20with%20space%2Cco
+ mma%3Bsemi%C3%A9'()!~*
+URL:https://buzzsase.vercel.app/events/odd%2Fid%20with%20space%2Ccomma%3Bse
+ mi%C3%A9'()!~*
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:55555555-5555-4555-8555-000000000006@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART:20270314T053000Z
+DTEND:20270314T070000Z
+SUMMARY:Hack night
+LOCATION:Van Leer
+DESCRIPTION:https://buzzsase.vercel.app/events/55555555-5555-4555-8555-0000
+ 00000006
+URL:https://buzzsase.vercel.app/events/55555555-5555-4555-8555-000000000006
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:44444444-4444-4444-8444-000000000005@buzzsase.vercel.app
+DTSTAMP:20261101T120000Z
+DTSTART;VALUE=DATE:20270330
+DTEND;VALUE=DATE:20270331
+SUMMARY:Info session
+DESCRIPTION:Hosted by campus.\n\nhttps://buzzsase.vercel.app/events/4444444
+ 4-4444-4444-8444-000000000005
+URL:https://buzzsase.vercel.app/events/44444444-4444-4444-8444-000000000005
+LAST-MODIFIED:20261101T120000Z
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
