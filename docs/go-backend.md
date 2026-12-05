@@ -15,6 +15,7 @@ The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are Gin 
 | `GET /healthz/db` | `SELECT 1` on the pool, 2 s at most, and the answer is reused for 15 s whatever the callers do, so a flood cannot keep Neon awake or use up the pool. `200 ok`, or `503 unavailable` with the cause only in the log. `503` as well when `DATABASE_URL` is unset |
 | `GET /api/cron/elections` | with `Authorization: Bearer $CRON_SECRET`, the scheduled election flips: JSON `{"flipped", "skipped"}`, see "The election cron". The root `vercel.toml` rewrites this one path to the backend, so Vercel Cron reaches it here |
 | `GET /api/cron/discord-reminders` | with `Authorization: Bearer $CRON_SECRET`, the bot's daily jobs, answering a fixed `ok` or `internal error`, see "The bot's reminders". The root `vercel.toml` rewrites this one path to the backend as well |
+| `GET /events.ics` | the public calendar feed, no secret: the events the site's calendar shows, read on each request and written as iCalendar (`internal/eventfeed`), `public, s-maxage=3600` so the CDN keeps it an hour. A read that fails is `503 unavailable` with `no-store` and the cause only in the log, never an empty calendar, which every subscriber's calendar would read as all of these events cancelled. The root `vercel.toml` rewrites this one path to the backend |
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
 
@@ -309,7 +310,7 @@ Go answers every command and every custom_id prefix of a button, select and moda
 | `POST /internal/discord/interactions` | `{"reply": <the JSON for Discord>, "deferred": "<sealed text>"}`. `deferred` is there when the route has work after the acknowledgement |
 | `POST /internal/discord/deferred` | the sealed text as the body; `204` once the work is done |
 
-Both sit under `/internal`, outside every path the public rewrites send here (`/api/backend` and the two cron paths), and answer only a caller that holds `BACKEND_INTERNAL_SECRET` (`x-buzz-internal`, checked before anything is routed or read, as for `/rpc`). P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/internal`.
+Both sit under `/internal`, outside every path the public rewrites send here (`/api/backend`, the two cron paths and `/events.ics`), and answer only a caller that holds `BACKEND_INTERNAL_SECRET` (`x-buzz-internal`, checked before anything is routed or read, as for `/rpc`). P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/internal`.
 
 **Go checks again.** The relay forwards the raw body and Discord's two signature headers. Go verifies the Ed25519 signature over those bytes, the five minute skew, the 64 KB limit, the application and the allowed servers itself, so a request that arrives with the secret but without a valid signature, or with an old one, is refused (`401`, `403`, `413`). Only `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS` are read, per request, and a missing one is a `500` that names the setting and never holds a value. Nothing of the request, its token or the sealed text is logged.
 

@@ -28,16 +28,18 @@ beforeEach(() => {
 });
 
 describe("revalidatePublicCalendar", () => {
-  it("expires the calendar tag every public event page and the feed are built from", async () => {
+  it("expires the calendar tag every public event page is built from", async () => {
     await revalidatePublicCalendar();
     expect(tags).toEqual([[CHAPTER_EVENTS_TAG, "max"]]);
   });
 
-  it("refreshes the pages people check right after saving, the feed and the sitemap", async () => {
+  it("refreshes the pages people check right after saving, and the sitemap", async () => {
     await revalidatePublicCalendar();
-    const refreshed = paths.map(([path]) => path);
-    for (const path of ["/", "/events", "/events.ics", "/sitemap.xml"])
-      expect(refreshed).toContain(path);
+    expect(paths.map(([path]) => path)).toEqual([
+      "/",
+      "/events",
+      "/sitemap.xml",
+    ]);
   });
 
   it("does nothing for someone who is not an officer", async () => {

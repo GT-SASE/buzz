@@ -185,17 +185,28 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend and the two crons to the backend", () => {
+  it("sends only /api/backend, the two crons and the calendar feed to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
+      "/events.ics",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
     expect(serviceFor("/api/cron/elections")).toBe("backend");
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
+    expect(serviceFor("/events.ics")).toBe("backend");
+    // The feed is Go's, with no Next route left behind to answer if the rewrite goes.
+    expect(
+      readFileSync("sites/backend/cmd/server/events_ics.go", "utf8"),
+    ).toContain('"/events.ics"');
+    expect(existsSync("sites/web/src/app/events.ics")).toBe(false);
     for (const path of [
+      // Only the feed itself: nothing below it, and no other page of /events.
+      "/events.ics/x",
+      "/events",
+      "/events/abc",
       "/",
       "/portal/signin",
       "/api/rpc/buzz.v1.EventService/GetById",

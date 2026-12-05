@@ -157,9 +157,9 @@ const loadChapterEvent = unstable_cache(
 
 /**
  * The calendar, or the database error. For routes whose output must not be
- * built from a failure: a feed that went out empty would wipe every
- * subscriber's calendar, and a static page that does not render keeps serving
- * its last good copy.
+ * built from a failure: a static page that does not render keeps serving its
+ * last good copy. (The .ics feed, which an empty answer would turn into every
+ * subscriber's calendar losing its events, is the Go backend's.)
  */
 export async function getChapterCalendar() {
   const payload = await loadChapterEvents();

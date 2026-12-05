@@ -1,6 +1,15 @@
 import { site } from "~/data/site";
 import { addDays, eventEnd, localDateKey } from "~/lib/event-time";
-import { icsDate, icsDateTime } from "~/lib/ics";
+
+/** `"20261124T230000Z"`, the UTC date-time Google's `dates` parameter reads. */
+const icsDateTime = (date: Date) =>
+  date
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z")
+    .replaceAll(/[-:]/g, "");
+
+/** `"2026-11-24"` to `"20261124"`. */
+const icsDate = (key: string) => key.replaceAll("-", "");
 
 /**
  * A Google Calendar "add event" link, prefilled. Works for any Gmail account.

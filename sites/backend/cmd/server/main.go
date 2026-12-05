@@ -24,6 +24,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
 // version is a fuller repo version than package.json has, when a build knows
@@ -178,6 +179,7 @@ func main() {
 	mountCron(engine, announcer, os.Getenv("CRON_SECRET"))
 	mountDrain(engine, announcer, secret)
 	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
+	mountEventsICS(engine, live.pool, siteurl.FromEnv(os.Getenv), clock)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}
