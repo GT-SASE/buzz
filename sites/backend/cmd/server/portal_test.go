@@ -9,12 +9,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/gin-gonic/gin"
 
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 )
@@ -201,16 +204,73 @@ func TestOfficerNeedsAnAdmin(t *testing.T) {
 	}
 }
 
-func TestPrivateResponseKeepsEveryAnswerOutOfCachesAndFrames(t *testing.T) {
-	engine := guarded(t, http.MethodGet, privateResponse, session(cookieCallers, "Sign in."))
-	for who, cookie := range map[string]string{"served": "member", "refused": ""} {
-		h := serve(engine, routeRequest(t, http.MethodGet, "/x", cookie)).Header()
-		for key, want := range map[string]string{"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"} {
-			if got := h.Get(key); got != want {
-				t.Errorf("%s: %s = %q, want %q", who, key, got, want)
+// webHeader is a header value next.config.ts sends on every route the web serves,
+// so the Go routes that replaced its handlers cannot drift from it.
+func webHeader(t *testing.T, key string) string {
+	t.Helper()
+	src, err := os.ReadFile("../../../../sites/web/next.config.ts") //nolint:gosec // G304: a fixed path of this repository.
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)key:\s*"` + regexp.QuoteMeta(key) + `",\s*value:\s*"([^"]+)"`).FindSubmatch(src)
+	if m == nil {
+		t.Fatalf("next.config.ts has no %s header", key)
+	}
+	return string(m[1])
+}
+
+func TestResponsesCarryTheHeadersOfTheWeb(t *testing.T) {
+	want := map[string]string{
+		"X-Content-Type-Options": webHeader(t, "X-Content-Type-Options"),
+		"X-Frame-Options":        webHeader(t, "X-Frame-Options"),
+		"Referrer-Policy":        webHeader(t, "Referrer-Policy"),
+		"Permissions-Policy":     webHeader(t, "Permissions-Policy"),
+		// Stricter than the web's: an answer here loads nothing, and it is not
+		// framed, which the web's policy says too (csp.ts).
+		"Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+	}
+	csp, err := os.ReadFile("../../../../sites/web/csp.ts") //nolint:gosec // G304: a fixed path of this repository.
+	if err != nil || !strings.Contains(string(csp), `"frame-ancestors 'none'"`) {
+		t.Fatalf("the web's policy no longer sets frame-ancestors 'none' (%v): this one must follow it", err)
+	}
+
+	// cache is what Cache-Control must be: a route that serves a file sets its own.
+	check := func(what, cache string, h http.Header) {
+		t.Helper()
+		if got := h.Values("Cache-Control"); len(got) != 1 || got[0] != cache {
+			t.Errorf("%s: Cache-Control = %q, want %q", what, got, cache)
+		}
+		for key, value := range want {
+			if got := h.Values(key); len(got) != 1 || got[0] != value {
+				t.Errorf("%s: %s = %q, want %q", what, key, got, value)
 			}
 		}
 	}
+
+	engine := guarded(t, http.MethodGet, privateResponse, session(cookieCallers, "Sign in."))
+	for who, cookie := range map[string]string{"served": "member", "refused": ""} {
+		check(who, "no-store", serve(engine, routeRequest(t, http.MethodGet, "/x", cookie)).Header())
+	}
+
+	file1 := func() (*buzzv1.ResumeServiceDownloadResponse, error) {
+		return &buzzv1.ResumeServiceDownloadResponse{FileName: "cv.pdf", Data: []byte("%PDF-1")}, nil
+	}
+	svc := &fakeResume{
+		upload:   saved("cv.pdf", 25),
+		download: file1,
+		downloadMember: func(string) (*buzzv1.ResumeServiceDownloadMemberResponse, error) {
+			return &buzzv1.ResumeServiceDownloadMemberResponse{FileName: "cv.pdf", Data: []byte("%PDF-1")}, nil
+		},
+	}
+	routes := resumeRoutes(svc)
+	form, ctype := encodeForm(t, file("cv.pdf", "application/pdf", pdf(25)))
+	officerPath := "/api/portal/admin/members/m2/resume"
+	check("an upload", "no-store", serve(routes, uploadRequest(t, form, ctype, "member")).Header())
+	check("an upload refused", "no-store", serve(routes, uploadRequest(t, form, ctype, "")).Header())
+	check("a download", "private, no-store", serve(routes, routeRequest(t, http.MethodGet, resumePath, "member")).Header())
+	check("a download refused", "no-store", serve(routes, routeRequest(t, http.MethodGet, resumePath, "")).Header())
+	check("an officer's download", "private, no-store", serve(routes, routeRequest(t, http.MethodGet, officerPath, "officer")).Header())
+	check("an officer's download refused", "no-store", serve(routes, routeRequest(t, http.MethodGet, officerPath, "member")).Header())
 }
 
 // fail gives the statuses and words of the web's goFailure: Go's sentence only

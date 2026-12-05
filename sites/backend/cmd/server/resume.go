@@ -8,7 +8,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -24,8 +23,10 @@ import (
 // The rules of the file and the limiter token are the service's (internal/rpc/resume);
 // the route reads the form, in the order the web did:
 //
-//   - a request with no Content-Length, or one that is not a number (411), or one
-//     well over the limit (413), is refused before its body is read;
+//   - a request whose Content-Length is well over the limit (413) is refused before
+//     its body is read, and a body of no known length (chunked) is read through a
+//     reader that stops at the same limit and answers 413 too (the web answered 411,
+//     which would refuse every upload if a proxy sent the form chunked);
 //   - a form with no file (400), and a file over the limit (400), are refused
 //     without calling the service, so they spend no limiter token: nothing is
 //     written, and the session check is all they cost.
@@ -59,9 +60,6 @@ func mountResume(engine *gin.Engine, svc resumeService, authenticate authenticat
 	engine.POST(resumePath, privateResponse, sameOrigin, session(authenticate, "Sign in to upload a resume."), uploadResume(svc))
 	engine.GET(memberResumePath, privateResponse, sameOrigin, session(authenticate, "Sign in required."), officer, downloadMemberResume(svc))
 }
-
-// contentLength is a Content-Length the upload accepts: digits only, at most 15.
-var contentLength = regexp.MustCompile(`^[0-9]{1,15}$`)
 
 // formUpload is the "file" entry of a form, as a browser's FormData gives it.
 type formUpload struct {
@@ -124,23 +122,22 @@ func readForm(body io.Reader, contentType string) (formUpload, error) {
 // and time.
 func uploadResume(svc resumeService) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// The length has to be known and small before the body is read, and a
-		// browser always sends it for a form. net/http drops the header of a
-		// chunked body, so that is a 411 too.
-		declared := c.GetHeader("Content-Length")
-		if !contentLength.MatchString(declared) {
-			refuse(c, http.StatusLengthRequired, "Send the file with a Content-Length.")
-			return
-		}
+		// net/http has parsed the Content-Length (it refuses one that is not a number
+		// before a handler runs) and is -1 for a body of no known length. A length
+		// over the limit is refused before the body is read; the cap below holds
+		// for any other, and for one that is not known.
 		const most = resume.MaxBytes + uploadFormSlack
-		if n, _ := strconv.ParseInt(declared, 10, 64); n > most {
+		if c.Request.ContentLength > most {
 			refuse(c, http.StatusRequestEntityTooLarge, resume.TooLarge)
 			return
 		}
 
-		// The cap holds however the request lied about its length.
 		form, err := readForm(http.MaxBytesReader(c.Writer, c.Request.Body, most), c.GetHeader("Content-Type"))
+		var overflow *http.MaxBytesError
 		switch {
+		case errors.As(err, &overflow):
+			refuse(c, http.StatusRequestEntityTooLarge, resume.TooLarge)
+			return
 		case err != nil || !form.isFile:
 			refuse(c, http.StatusBadRequest, "Choose a PDF to upload.")
 			return

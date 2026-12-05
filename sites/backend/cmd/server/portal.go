@@ -34,14 +34,28 @@ const callTimeout = 15 * time.Second
 // (*auth.Sessions).FromRequest. A nil caller is anonymous.
 type authenticateRequest func(*http.Request) (*rpc.Caller, error)
 
+// The response headers next.config.ts sent on every route the web served, which
+// these routes were before they moved, and TestResponsesCarryTheHeadersOfTheWeb
+// reads from there: Referrer-Policy and Permissions-Policy as the web has them. The
+// CSP is stricter than the web's, because an answer here is JSON or a file to
+// download and loads nothing.
+const (
+	referrerPolicy        = "strict-origin-when-cross-origin"
+	permissionsPolicy     = "camera=(self), microphone=(), geolocation=()"
+	contentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'"
+)
+
 // privateResponse marks the answer as one that belongs to its caller, so no cache
-// keeps it, and that a browser neither sniffs nor frames. A route that serves a
-// file sets its own Cache-Control over this.
+// keeps it, and that a browser neither sniffs, frames nor lets load anything. A
+// route that serves a file sets its own Cache-Control over this.
 func privateResponse(c *gin.Context) {
 	h := c.Writer.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", referrerPolicy)
+	h.Set("Permissions-Policy", permissionsPolicy)
+	h.Set("Content-Security-Policy", contentSecurityPolicy)
 }
 
 // writeJSON answers status with v as JSON.

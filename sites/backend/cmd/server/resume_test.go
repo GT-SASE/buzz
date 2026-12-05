@@ -127,6 +127,21 @@ func uploadRequest(t *testing.T, body []byte, contentType, cookie string, header
 	return req
 }
 
+// withLength is req as a server that read "Content-Length: n" hands it over.
+func withLength(req *http.Request, n int64) *http.Request {
+	req.Header.Set("Content-Length", strconv.FormatInt(n, 10))
+	req.ContentLength = n
+	return req
+}
+
+// chunked is req as a server hands over a body that has no length: net/http drops
+// the header and sets ContentLength to -1.
+func chunked(req *http.Request) *http.Request {
+	req.Header.Del("Content-Length")
+	req.ContentLength = -1
+	return req
+}
+
 func TestUploadSendsTheFileToTheServiceAsTheMember(t *testing.T) {
 	svc := &fakeResume{upload: saved("cv.pdf", 25)}
 	body, ctype := encodeForm(t, text("note", "hi"), file("cv.pdf", "application/pdf", pdf(25)))
@@ -200,23 +215,15 @@ func TestUploadRefusesBeforeTheServiceIsAsked(t *testing.T) {
 	})
 
 	t.Run("a length well over the limit, before the body is read", func(t *testing.T) {
-		req := uploadRequest(t, form, ctype, "member", "Content-Length", strconv.Itoa(tooBig))
+		req := withLength(uploadRequest(t, form, ctype, "member"), int64(tooBig))
 		req.Body = io.NopCloser(readFails{t})
 		wantError(t, "over", serve(routes, req), http.StatusRequestEntityTooLarge, resume.TooLarge)
 
 		// The most it lets through is a file of the limit and the form around it.
 		allowed := resumeRoutes(&fakeResume{upload: saved("cv.pdf", 25)})
-		req = uploadRequest(t, form, ctype, "member", "Content-Length", strconv.Itoa(tooBig-1))
+		req = withLength(uploadRequest(t, form, ctype, "member"), int64(tooBig-1))
 		if rec := serve(allowed, req); rec.Code != http.StatusOK {
 			t.Errorf("a length of limit and slack: got %d %s, want it read", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("no length, or one that is not a number, is a 411 and the body is not read", func(t *testing.T) {
-		for _, length := range []string{"", "abc", "-1", "1e3", "+5", "0x10", " 5", "5 ", "9999999999999999"} {
-			req := uploadRequest(t, form, ctype, "member", "Content-Length", length)
-			req.Body = io.NopCloser(readFails{t})
-			wantError(t, "length "+strconv.Quote(length), serve(routes, req), http.StatusLengthRequired, "Send the file with a Content-Length.")
 		}
 	})
 
@@ -269,8 +276,10 @@ func (r readFails) Read([]byte) (int, error) {
 	return 0, io.ErrUnexpectedEOF
 }
 
-// A file of exactly the limit goes through, and a body longer than it said is
-// cut off at the limit however it was sent.
+// A file of exactly the limit goes through, a body of no known length is read
+// like any other, and one that does not end is cut off at the limit with a 413,
+// however much it sends. (The web answered 411 to a body with no length; that
+// would refuse every upload if a proxy sent the form chunked.)
 func TestUploadBodyIsBoundedWhateverItClaims(t *testing.T) {
 	svc := &fakeResume{upload: saved("cv.pdf", resume.MaxBytes)}
 	routes := resumeRoutes(svc)
@@ -278,22 +287,43 @@ func TestUploadBodyIsBoundedWhateverItClaims(t *testing.T) {
 	if rec := serve(routes, uploadRequest(t, exact, exactType, "member")); rec.Code != http.StatusOK {
 		t.Errorf("a file of the limit: got %d %s", rec.Code, rec.Body.String())
 	}
-
-	// A file part that never ends, in a request that says 100 bytes: the server
-	// would stop at 100, and without that the route reads no more than limit and
-	// slack.
-	const boundary = "XBOUNDARYX"
-	opening := "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cv.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
-	req := uploadRequest(t, nil, "multipart/form-data; boundary="+boundary, "member", "Content-Length", "100")
-	counted := &countingReader{r: io.MultiReader(strings.NewReader(opening), io.LimitReader(zeros{}, 50<<20))}
-	req.Body = io.NopCloser(counted)
-	rec := serve(routes, req)
-	wantError(t, "an endless file", rec, http.StatusBadRequest, "Choose a PDF to upload.")
-	if counted.n > resume.MaxBytes+uploadFormSlack+1 {
-		t.Errorf("the route read %d bytes of a body it was told is 100", counted.n)
+	if rec := serve(routes, chunked(uploadRequest(t, exact, exactType, "member"))); rec.Code != http.StatusOK {
+		t.Errorf("a file of the limit, no length: got %d %s, want it read", rec.Code, rec.Body.String())
 	}
-	if len(svc.calls) != 1 {
-		t.Errorf("the service was called %v, want only the file of the limit", svc.calls)
+	small, smallType := encodeForm(t, file("cv.pdf", "application/pdf", pdf(20)))
+	if rec := serve(routes, chunked(uploadRequest(t, small, smallType, "member"))); rec.Code != http.StatusOK {
+		t.Errorf("a small file, no length: got %d %s, want it read", rec.Code, rec.Body.String())
+	}
+	if len(svc.calls) != 3 {
+		t.Errorf("the service was called %v, want three uploads", svc.calls)
+	}
+
+	const boundary = "XBOUNDARYX"
+	const opening = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cv.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
+	const textOpening = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\n"
+	for name, start := range map[string]string{
+		"a file that never ends":       opening,
+		"a text field that never ends": textOpening,
+		"no form at all, only bytes":   "",
+	} {
+		svc.calls = nil
+		req := chunked(uploadRequest(t, nil, "multipart/form-data; boundary="+boundary, "member"))
+		counted := &countingReader{r: io.MultiReader(strings.NewReader(start), io.LimitReader(zeros{}, 50<<20))}
+		req.Body = io.NopCloser(counted)
+		rec := serve(routes, req)
+		if start == "" {
+			// Bytes that are no part at all are not a form, and are refused
+			// without reading to the limit.
+			wantError(t, name, rec, http.StatusBadRequest, "Choose a PDF to upload.")
+		} else {
+			wantError(t, name, rec, http.StatusRequestEntityTooLarge, resume.TooLarge)
+		}
+		if counted.n > resume.MaxBytes+uploadFormSlack+1 {
+			t.Errorf("%s: the route read %d bytes, more than limit and slack", name, counted.n)
+		}
+		if len(svc.calls) != 0 {
+			t.Errorf("%s: the service was called %v", name, svc.calls)
+		}
 	}
 }
 
