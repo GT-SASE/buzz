@@ -64,10 +64,23 @@ func TestDownloadHeadersNameTheFileOnceAndEscapeNothingElse(t *testing.T) {
 		`C:\Users\ada\resume.PDF`: "resume.pdf",
 		`bad"name?.docx`:          "badname.docx.pdf",
 		"":                        "resume.pdf",
+		// A line break before the last backslash keeps it (the web's regular
+		// expression stopped at it); in a quoted string it would escape what
+		// follows, so the fallback has none.
+		"a\nb\\c.pdf":  "ab_c.pdf",
+		"a\rb\\\\.pdf": "ab__.pdf",
 	} {
 		if got := filename(in); got != want {
 			t.Errorf("filename(%q) = %q, want %q", in, got, want)
 		}
+	}
+	// The real name still travels whole, in filename*.
+	disposition := DownloadHeaders("a\nb\\c.pdf").Get("Content-Disposition")
+	if _, encoded, _ := strings.Cut(disposition, "filename*=UTF-8''"); encoded != "ab%5Cc.pdf" {
+		t.Errorf("filename* = %q, want ab%%5Cc.pdf", encoded)
+	}
+	if strings.Contains(strings.SplitN(disposition, `"; `, 2)[0], `\`) {
+		t.Errorf("the quoted fallback holds a backslash: %s", disposition)
 	}
 }
 

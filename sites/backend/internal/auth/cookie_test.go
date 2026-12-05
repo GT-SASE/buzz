@@ -30,10 +30,19 @@ func TestSessionCookieNamesMatchTheWebs(t *testing.T) {
 		}
 		secure, plain := string(m[1]), string(m[2])
 		// NODE_ENV is "production" in every deployment Vercel builds, previews
-		// included, and not in `vercel dev` or a local server.
-		for env, want := range map[string]string{"production": secure, "preview": secure, "development": plain, "": plain} {
-			if got := SessionCookieName(env); got != want {
-				t.Errorf("%s: SessionCookieName(%q) = %q, the web uses %q", file, env, got, want)
+		// included, and not in a local server. Anything that is not plainly http
+		// reads the secure name: a cookie an http page cannot plant.
+		for url, want := range map[string]string{
+			"https://buzz.example":  secure,
+			"https://x.vercel.app":  secure,
+			"HTTPS://BUZZ.EXAMPLE":  secure,
+			"":                      secure,
+			"not a url":             secure,
+			"http://localhost:3000": plain,
+			"HTTP://LOCALHOST:3000": plain,
+		} {
+			if got := SessionCookieName(url); got != want {
+				t.Errorf("%s: SessionCookieName(%q) = %q, the web uses %q", file, url, got, want)
 			}
 		}
 	}
@@ -43,7 +52,7 @@ func TestSessionCookieNamesMatchTheWebs(t *testing.T) {
 // current role, and an unknown or expired token, or a second cookie of the same
 // name behind a bad first, is anonymous (the web reads the first, too).
 func TestFromRequestResolvesTheSessionCookie(t *testing.T) {
-	t.Setenv("VERCEL_ENV", "")
+	localSite(t)
 	r := newRig(t)
 	s := NewSessions(r.pool)
 	ada := r.user(t, "ada", "ADMIN", "Ada")
@@ -90,8 +99,8 @@ func TestFromRequestResolvesTheSessionCookie(t *testing.T) {
 
 func TestFromRequestReadsTheDeploymentsCookieOnly(t *testing.T) {
 	// No database: a request without the cookie never reaches a query.
-	for env, cookie := range map[string]string{"production": secureSessionCookie, "": plainSessionCookie} {
-		t.Setenv("VERCEL_ENV", env)
+	for site, cookie := range map[string]string{"https://buzz.example": secureSessionCookie, "http://localhost:3000": plainSessionCookie} {
+		t.Setenv("SITE_URL", site)
 		s := NewSessions(nil)
 		other := plainSessionCookie
 		if cookie == plainSessionCookie {
@@ -112,8 +121,54 @@ func TestFromRequestReadsTheDeploymentsCookieOnly(t *testing.T) {
 			// The header the Next app copies a session into is not a way in here.
 			req.Header.Set(SessionHeader, "token")
 			if got, err := s.FromRequest(req); got != nil || err != nil {
-				t.Errorf("VERCEL_ENV=%q, %s: got %v, %v, want an anonymous request", env, name, got, err)
+				t.Errorf("SITE_URL=%q, %s: got %v, %v, want an anonymous request", site, name, got, err)
 			}
 		}
+	}
+}
+
+// localSite is a server that is not on Vercel and has no site URL: the plain cookie.
+func localSite(t *testing.T) {
+	t.Helper()
+	t.Setenv("SITE_URL", "")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "")
+}
+
+// The site is SITE_URL, else the production host Vercel sets on every deployment
+// (a preview's too), else a local server; and only a plainly http site reads the
+// plain cookie, so a deployment that lost its environment never trusts a cookie
+// that http or a sibling subdomain can set.
+func TestTheSiteURLComesFromTheEnvironmentInOrder(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env    map[string]string
+		site   string
+		cookie string
+	}{
+		"nothing is a local server":     {nil, "http://localhost:3000", plainSessionCookie},
+		"the site URL":                  {map[string]string{"SITE_URL": "https://buzz.example"}, "https://buzz.example", secureSessionCookie},
+		"the production host of Vercel": {map[string]string{"VERCEL_PROJECT_PRODUCTION_URL": "buzz.vercel.app"}, "https://buzz.vercel.app", secureSessionCookie},
+		"the site URL wins":             {map[string]string{"SITE_URL": "https://buzz.example", "VERCEL_PROJECT_PRODUCTION_URL": "buzz.vercel.app"}, "https://buzz.example", secureSessionCookie},
+		"a local site URL wins":         {map[string]string{"SITE_URL": "http://localhost:4000", "VERCEL_PROJECT_PRODUCTION_URL": "buzz.vercel.app"}, "http://localhost:4000", plainSessionCookie},
+		"VERCEL_ENV alone says nothing": {map[string]string{"VERCEL_ENV": "production"}, "http://localhost:3000", plainSessionCookie},
+	} {
+		getenv := func(key string) string { return tc.env[key] }
+		if got := siteURL(getenv); got != tc.site {
+			t.Errorf("%s: site = %q, want %q", name, got, tc.site)
+		}
+		if got := SessionCookieName(siteURL(getenv)); got != tc.cookie {
+			t.Errorf("%s: cookie = %q, want %q", name, got, tc.cookie)
+		}
+	}
+}
+
+// NewSessions reads the environment of the process, and says which cookie it chose.
+func TestNewSessionsChoosesTheCookieOfTheSite(t *testing.T) {
+	localSite(t)
+	if got := NewSessions(nil).CookieName(); got != plainSessionCookie {
+		t.Errorf("a local server: %q", got)
+	}
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "buzz.vercel.app")
+	if got := NewSessions(nil).CookieName(); got != secureSessionCookie {
+		t.Errorf("a Vercel deployment: %q", got)
 	}
 }

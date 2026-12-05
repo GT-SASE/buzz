@@ -430,7 +430,9 @@ func TestOfficerDownloadServesNothingWhenTheServiceFails(t *testing.T) {
 }
 
 // An id is sent to the database only when it can be one, and as the browser sent
-// it once decoded: the route is matched on the escaped path.
+// it decoded once: the route is matched on the escaped path and the engine hands
+// the segment over as it was sent, so a percent sign that was itself encoded
+// stays a percent sign (%252F is the three characters %2F, never a slash).
 func TestOfficerDownloadReadsTheMemberIDStrictly(t *testing.T) {
 	svc := &fakeResume{downloadMember: func(string) (*buzzv1.ResumeServiceDownloadMemberResponse, error) {
 		return &buzzv1.ResumeServiceDownloadMemberResponse{FileName: "a.pdf", Data: []byte("%PDF-1")}, nil
@@ -441,6 +443,10 @@ func TestOfficerDownloadReadsTheMemberIDStrictly(t *testing.T) {
 		"/api/portal/admin/members/" + id + "/resume":                       id,
 		"/api/portal/admin/members/a%20b/resume":                            "a b",
 		"/api/portal/admin/members/%E5%B1%A5/resume":                        "履",
+		"/api/portal/admin/members/a+b/resume":                              "a+b",
+		"/api/portal/admin/members/%252F/resume":                            "%2F",
+		"/api/portal/admin/members/%252e%252e/resume":                       "%2e%2e",
+		"/api/portal/admin/members/%2541/resume":                            "%41",
 		"/api/portal/admin/members/" + strings.Repeat("x", 255) + "/resume": strings.Repeat("x", 255),
 	} {
 		svc.calls = nil

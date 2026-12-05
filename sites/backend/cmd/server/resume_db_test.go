@@ -28,8 +28,9 @@ type dbRoutes struct {
 
 func newDBRoutes(t *testing.T) dbRoutes {
 	t.Helper()
-	// The cookie of a deployment that is not on Vercel.
-	t.Setenv("VERCEL_ENV", "")
+	// The cookie of a local server: no site URL, not on Vercel.
+	t.Setenv("SITE_URL", "")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "")
 	pool, _ := testdb.New(t)
 	engine := newEngine(build{}, nil)
 	mountResume(engine, resume.New(pool), auth.NewSessions(pool).FromRequest)

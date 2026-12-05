@@ -91,13 +91,18 @@ func parseUpload(name, contentType string, data []byte) (stored, error) {
 // attachment that is never cached or sniffed. It is resumeDownloadHeaders of the
 // web's former lib/resume.ts. The name is sanitized again, as it was there. A
 // header value has to be Latin-1, so the quoted form is an ASCII fallback with
-// one "_" for each UTF-16 unit outside printable ASCII, and the whole name
-// travels in filename*.
+// one "_" for each UTF-16 unit outside printable ASCII, and for a backslash, and
+// the whole name travels in filename*.
 func DownloadHeaders(fileName string) http.Header {
 	safe := sanitizeFileName(fileName)
 	var ascii strings.Builder
 	for _, r := range safe {
 		switch {
+		case r == '\\':
+			// The web's name kept one when a line break came before its last
+			// backslash (see directory), and a backslash in a quoted string escapes
+			// what follows. The real name is in filename*.
+			ascii.WriteByte('_')
 		case r >= ' ' && r <= '~':
 			ascii.WriteRune(r)
 		case r >= 0x10000:
@@ -108,8 +113,8 @@ func DownloadHeaders(fileName string) http.Header {
 	}
 	h := http.Header{}
 	h.Set("Content-Type", mimePDF)
-	// The name has no quote or backslash left (sanitizeFileName took them), so the
-	// quoted form needs no escaping.
+	// The fallback has no quote (sanitizeFileName took them) and no backslash (the
+	// loop above), so the quoted form needs no escaping.
 	h.Set("Content-Disposition", `attachment; filename="`+ascii.String()+`"; filename*=UTF-8''`+encodeURIComponent(safe))
 	h.Set("Cache-Control", "private, no-store")
 	h.Set("X-Content-Type-Options", "nosniff")

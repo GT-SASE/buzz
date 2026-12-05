@@ -63,12 +63,16 @@ const (
 // escapes a handler is still the http.Server's to recover. The settings are
 // what net/http's mux did: a wrong method on a known path is 405, a path that
 // ends in a slash its pattern does not is 404, not a redirect, and a path is
-// matched as it was sent, so an encoded slash is not a separator.
+// matched as it was sent, so an encoded slash is not a separator. A route
+// parameter is handed over as it was sent too (still escaped), and a handler
+// decodes it once: Gin would decode it, and a handler that decoded it again
+// would turn %252F into a slash.
 func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 	engine := gin.New()
 	engine.HandleMethodNotAllowed = true
 	engine.RedirectTrailingSlash = false
 	engine.UseEscapedPath = true
+	engine.UnescapePathValues = false
 	engine.Use(plainPath)
 	getHead(engine, "/healthz", func(c *gin.Context) {
 		c.String(http.StatusOK, "ok")
@@ -153,6 +157,7 @@ func main() {
 		defer pool.Close()
 		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
 		sessions := auth.NewSessions(pool)
+		slog.Info("session cookie", "name", sessions.CookieName())
 		live.cfg.Authenticate = sessions.Authenticate
 		live.fromRequest = sessions.FromRequest
 		live.pool = pool

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -26,15 +27,37 @@ const (
 	plainSessionCookie  = "authjs.session-token"
 )
 
-// SessionCookieName is the cookie Auth.js sets in a deployment whose VERCEL_ENV is
-// vercelEnv. The web picks the secure name when NODE_ENV is "production", which
-// is every deployment Vercel builds, a preview included, and not `vercel dev`
-// (VERCEL_ENV "development", where Next runs in development) or a local server.
-func SessionCookieName(vercelEnv string) string {
-	if vercelEnv == "production" || vercelEnv == "preview" {
-		return secureSessionCookie
+// localSiteURL is the site when nothing says otherwise: a local server.
+const localSiteURL = "http://localhost:3000"
+
+// siteURL is the origin of the site, from the environment: SITE_URL, else
+// https://$VERCEL_PROJECT_PRODUCTION_URL (Vercel sets it on every deployment, a
+// preview included), else a local server.
+//
+// This is the order of internal/siteurl, which is not on main yet: swap this for
+// it when it lands.
+func siteURL(getenv func(string) string) string {
+	if u := getenv("SITE_URL"); u != "" {
+		return u
 	}
-	return plainSessionCookie
+	if host := getenv("VERCEL_PROJECT_PRODUCTION_URL"); host != "" {
+		return "https://" + host
+	}
+	return localSiteURL
+}
+
+// SessionCookieName is the cookie Auth.js sets for a site at url: the __Secure-
+// name, which a browser accepts only from a secure origin, unless the site is
+// plain http (a local server). The web picks it by NODE_ENV, which is
+// "production" in every deployment Vercel builds, a preview included. Choosing
+// the secure name for anything not plainly http fails closed: a deployment whose
+// environment is not what this expects reads a cookie no one can plant, not one
+// that http, or a sibling subdomain, can set.
+func SessionCookieName(url string) string {
+	if strings.HasPrefix(strings.ToLower(url), "http://") {
+		return plainSessionCookie
+	}
+	return secureSessionCookie
 }
 
 // Sessions resolves a session token against buzz_session.
@@ -45,10 +68,13 @@ type Sessions struct {
 }
 
 // NewSessions reads sessions through pool, and a request's token from the cookie
-// this deployment's Auth.js sets (SessionCookieName of $VERCEL_ENV).
+// this site's Auth.js sets (SessionCookieName of the site's URL).
 func NewSessions(pool *pgxpool.Pool) *Sessions {
-	return &Sessions{q: buzz.New(pool), cookie: SessionCookieName(os.Getenv("VERCEL_ENV"))}
+	return &Sessions{q: buzz.New(pool), cookie: SessionCookieName(siteURL(os.Getenv))}
 }
+
+// CookieName is the name of the cookie FromRequest reads, for the startup log.
+func (s *Sessions) CookieName() string { return s.cookie }
 
 // Authenticate is an rpc.Authenticate: the token is the header the Next app
 // copies the cookie into. A missing, unknown or expired token is anonymous, not
