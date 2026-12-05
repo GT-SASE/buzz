@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/reminders"
@@ -81,7 +82,7 @@ type botRig struct {
 	b        *testdb.Bot
 	store    *bot.Store
 	stub     *discordStub
-	mux      *http.ServeMux
+	engine   *gin.Engine
 	threadID string
 	guildID  string
 }
@@ -119,18 +120,18 @@ func newBotRig(t *testing.T) *botRig {
 	t.Setenv("DISCORD_BOT_TOKEN", "unit-test-token")
 	t.Setenv("DISCORD_APP_ID", testsupport.FakeID())
 	t.Setenv("ALLOWED_GUILD_IDS", guildID)
-	mux := http.NewServeMux()
-	mountBotCron(mux, store, botSecret, &http.Client{Transport: stub})
-	return &botRig{b: b, store: store, stub: stub, mux: mux, threadID: threadID, guildID: guildID}
+	engine := newEngine(build{}, nil)
+	mountBotCron(engine, store, botSecret, &http.Client{Transport: stub})
+	return &botRig{b: b, store: store, stub: stub, engine: engine, threadID: threadID, guildID: guildID}
 }
 
-func callBot(mux http.Handler, method, target string, headers map[string]string) *httptest.ResponseRecorder {
+func callBot(h http.Handler, method, target string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(context.Background(), method, target, http.NoBody)
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
+	h.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -152,27 +153,27 @@ func TestBotCronRefusesBeforeAnyDatabaseOrDiscordCall(t *testing.T) {
 
 	// A secret that is unset or short refuses everything, whatever the header says.
 	for _, secret := range []string{"", strings.Repeat("c", 31)} {
-		mux := http.NewServeMux()
-		mountBotCron(mux, rig.store, secret, &http.Client{Transport: rig.stub})
-		refused(callBot(mux, http.MethodGet, remindersPath, bearer("undefined")))
-		refused(callBot(mux, http.MethodGet, remindersPath, bearer(secret)))
+		engine := newEngine(build{}, nil)
+		mountBotCron(engine, rig.store, secret, &http.Client{Transport: rig.stub})
+		refused(callBot(engine, http.MethodGet, remindersPath, bearer("undefined")))
+		refused(callBot(engine, http.MethodGet, remindersPath, bearer(secret)))
 	}
 
 	// A wrong secret, spoofed cron headers, and the secret in the query string.
-	refused(callBot(rig.mux, http.MethodGet, remindersPath, bearer(strings.Repeat("d", 40))))
-	refused(callBot(rig.mux, http.MethodGet, remindersPath, map[string]string{"x-vercel-cron": "1", "User-Agent": "vercel-cron/1.0"}))
-	refused(callBot(rig.mux, http.MethodGet, remindersPath+"?secret="+botSecret, nil))
-	refused(callBot(rig.mux, http.MethodGet, remindersPath+"?authorization=Bearer%20"+botSecret, nil))
+	refused(callBot(rig.engine, http.MethodGet, remindersPath, bearer(strings.Repeat("d", 40))))
+	refused(callBot(rig.engine, http.MethodGet, remindersPath, map[string]string{"x-vercel-cron": "1", "User-Agent": "vercel-cron/1.0"}))
+	refused(callBot(rig.engine, http.MethodGet, remindersPath+"?secret="+botSecret, nil))
+	refused(callBot(rig.engine, http.MethodGet, remindersPath+"?authorization=Bearer%20"+botSecret, nil))
 	// The bare secret is not the header's value.
-	refused(callBot(rig.mux, http.MethodGet, remindersPath, map[string]string{"Authorization": botSecret}))
+	refused(callBot(rig.engine, http.MethodGet, remindersPath, map[string]string{"Authorization": botSecret}))
 
 	// HEAD is refused as GET is, since a GET pattern serves it (as the Next route does).
-	refused(callBot(rig.mux, http.MethodHead, remindersPath, nil))
-	refused(callBot(rig.mux, http.MethodHead, remindersPath, bearer(strings.Repeat("d", 40))))
+	refused(callBot(rig.engine, http.MethodHead, remindersPath, nil))
+	refused(callBot(rig.engine, http.MethodHead, remindersPath, bearer(strings.Repeat("d", 40))))
 
 	// GET and nothing else.
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
-		if rec := callBot(rig.mux, method, remindersPath, bearer(botSecret)); rec.Code != http.StatusMethodNotAllowed {
+		if rec := callBot(rig.engine, method, remindersPath, bearer(botSecret)); rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("%s answered %d, want 405", method, rec.Code)
 		}
 	}
@@ -186,7 +187,7 @@ func TestBotCronAnswersHEADAsItDoesGET(t *testing.T) {
 	// has the secret runs the job, whichever of the two it is.
 	rig := newBotRig(t)
 
-	rec := callBot(rig.mux, http.MethodHead, remindersPath, bearer(botSecret))
+	rec := callBot(rig.engine, http.MethodHead, remindersPath, bearer(botSecret))
 
 	if rec.Code != http.StatusOK {
 		t.Errorf("answered %d, want 200", rec.Code)
@@ -207,7 +208,7 @@ func TestBotCronFinishesWhenTheClientHangsUpMidRun(t *testing.T) {
 	req := httptest.NewRequestWithContext(hungUp, http.MethodGet, remindersPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+botSecret)
 	rec := httptest.NewRecorder()
-	rig.mux.ServeHTTP(rec, req)
+	rig.engine.ServeHTTP(rec, req)
 
 	rows, err := rig.b.Admin.Query(t.Context(), `SELECT state::text FROM discord_bot.reminder_log`)
 	if err != nil {
@@ -243,7 +244,7 @@ func TestBotCronReturnsAFixedBody(t *testing.T) {
 				}
 			}
 
-			rec := callBot(rig.mux, http.MethodGet, remindersPath, bearer(botSecret))
+			rec := callBot(rig.engine, http.MethodGet, remindersPath, bearer(botSecret))
 
 			if rec.Code != http.StatusOK || rec.Body.String() != "ok" || rec.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("answered %d %q (%q)", rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
@@ -264,10 +265,10 @@ func TestBotCronGivesAFixedFiveHundredAndNoDetailWhenTheDatabaseFails(t *testing
 		t.Fatal(err)
 	}
 	t.Cleanup(broken.Close)
-	mux := http.NewServeMux()
-	mountBotCron(mux, broken, botSecret, &http.Client{Transport: rig.stub})
+	engine := newEngine(build{}, nil)
+	mountBotCron(engine, broken, botSecret, &http.Client{Transport: rig.stub})
 
-	rec := callBot(mux, http.MethodGet, remindersPath, bearer(botSecret))
+	rec := callBot(engine, http.MethodGet, remindersPath, bearer(botSecret))
 
 	if rec.Code != http.StatusInternalServerError || rec.Body.String() != "internal error" {
 		t.Errorf("answered %d %q, want a fixed 500", rec.Code, rec.Body.String())
@@ -277,7 +278,7 @@ func TestBotCronGivesAFixedFiveHundredAndNoDetailWhenTheDatabaseFails(t *testing
 	}
 
 	// No database configured at all: the same.
-	none := http.NewServeMux()
+	none := newEngine(build{}, nil)
 	mountBotCron(none, nil, botSecret, nil)
 	if rec := callBot(none, http.MethodGet, remindersPath, bearer(botSecret)); rec.Code != http.StatusInternalServerError || rec.Body.String() != "internal error" {
 		t.Errorf("with no store: %d %q", rec.Code, rec.Body.String())
@@ -285,9 +286,9 @@ func TestBotCronGivesAFixedFiveHundredAndNoDetailWhenTheDatabaseFails(t *testing
 }
 
 func TestTheBotCronRouteIsNotUnderRPC(t *testing.T) {
-	// The RPC mux has no cron.
+	// The RPC server has no cron.
 	if rec := callBot(rpcServer(t, testSecret), http.MethodGet, remindersPath, bearer(botSecret)); rec.Code != http.StatusNotFound {
-		t.Errorf("the RPC mux answered %d, want 404", rec.Code)
+		t.Errorf("the RPC server answered %d, want 404", rec.Code)
 	}
 	if rec := callBot(rpcServer(t, testSecret), http.MethodGet, "/rpc"+remindersPath, map[string]string{"x-buzz-internal": testSecret}); rec.Code != http.StatusNotFound {
 		t.Errorf("under /rpc: %d, want 404", rec.Code)
@@ -299,7 +300,7 @@ func TestBotCronDoesNotRememberARefusedTokenFromAnEarlierRun(t *testing.T) {
 	rig.stub.mu.Lock()
 	rig.stub.refuse = http.StatusUnauthorized
 	rig.stub.mu.Unlock()
-	callBot(rig.mux, http.MethodGet, remindersPath, bearer(botSecret))
+	callBot(rig.engine, http.MethodGet, remindersPath, bearer(botSecret))
 	if requests, _ := rig.stub.count(); requests != 1 {
 		t.Fatalf("%d requests with a refused token, want 1", requests)
 	}
@@ -311,7 +312,7 @@ func TestBotCronDoesNotRememberARefusedTokenFromAnEarlierRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The failed run left its row finished, so a second run starts.
-	callBot(rig.mux, http.MethodGet, remindersPath, bearer(botSecret))
+	callBot(rig.engine, http.MethodGet, remindersPath, bearer(botSecret))
 	if _, posts := rig.stub.count(); posts != 1 {
 		t.Errorf("%d messages sent by the next run, want 1", posts)
 	}
@@ -321,10 +322,10 @@ func TestBotCronChecksTheForumAgainJustBeforeItSends(t *testing.T) {
 	// The forum is removed after the run reads the task, while it looks up the thread.
 	rig := newBotRig(t)
 	hook := &removeForumOnLookup{inner: rig.stub, db: rig.b, guildID: rig.guildID}
-	mux := http.NewServeMux()
-	mountBotCron(mux, rig.store, botSecret, &http.Client{Transport: hook})
+	engine := newEngine(build{}, nil)
+	mountBotCron(engine, rig.store, botSecret, &http.Client{Transport: hook})
 
-	callBot(mux, http.MethodGet, remindersPath, bearer(botSecret))
+	callBot(engine, http.MethodGet, remindersPath, bearer(botSecret))
 
 	if requests, posts := rig.stub.count(); requests == 0 || posts != 0 {
 		t.Errorf("%d requests and %d messages, want it to have looked and not posted", requests, posts)

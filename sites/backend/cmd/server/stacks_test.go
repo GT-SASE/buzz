@@ -42,7 +42,7 @@ func TestTheStackIsGivenTheNotifier(t *testing.T) {
 	t.Cleanup(func() { newCommittee, newEvent = realCommittee, realEvent })
 
 	s := stack{cfg: rpc.Config{Internal: auth.Internal(testSecret)}}
-	if err := mountRPC(newMux(build{}, nil), s); err != nil {
+	if err := mountRPC(newEngine(build{}, nil), s); err != nil {
 		t.Fatal(err)
 	}
 

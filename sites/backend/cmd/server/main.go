@@ -1,5 +1,5 @@
-// Command server is the buzz backend: a stdlib net/http service that Vercel
-// runs from sites/backend and that listens on $PORT.
+// Command server is the buzz backend: a Gin service that Vercel runs from
+// sites/backend and that listens on $PORT.
 package main
 
 import (
@@ -7,14 +7,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"github.com/GT-SASE/buzz/sites/backend"
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
@@ -54,27 +56,61 @@ const (
 	dbCacheTTL = 15 * time.Second
 )
 
-// newMux serves the routes. checkDB is the probe behind /healthz/db.
-func newMux(b build, checkDB func(context.Context) error) *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, "ok")
+// newEngine returns the engine every route is mounted on, with the three that
+// need nothing else. checkDB is the probe behind /healthz/db.
+//
+// Its one middleware is plainPath. There is no access log, and a panic that
+// escapes a handler is still the http.Server's to recover. The settings are
+// what net/http's mux did: a wrong method on a known path is 405, a path that
+// ends in a slash its pattern does not is 404, not a redirect, and a path is
+// matched as it was sent, so an encoded slash is not a separator.
+func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
+	engine := gin.New()
+	engine.HandleMethodNotAllowed = true
+	engine.RedirectTrailingSlash = false
+	engine.UseEscapedPath = true
+	engine.Use(plainPath)
+	getHead(engine, "/healthz", func(c *gin.Context) {
+		c.String(http.StatusOK, "ok")
 	})
-	mux.HandleFunc("GET /healthz/db", func(w http.ResponseWriter, r *http.Request) {
-		if err := checkDB(r.Context()); err != nil {
+	getHead(engine, "/healthz/db", func(c *gin.Context) {
+		if err := checkDB(c.Request.Context()); err != nil {
 			// The cause stays in the log: a connection error names the host and
 			// the user, and this route sits behind no secret.
 			slog.Warn("database check failed", "err", err)
-			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			http.Error(c.Writer, "unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		_, _ = io.WriteString(w, "ok")
+		c.String(http.StatusOK, "ok")
 	})
-	mux.HandleFunc("GET /api/backend/version", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(b)
+	getHead(engine, "/api/backend/version", func(c *gin.Context) {
+		c.Header("Content-Type", "application/json")
+		_ = json.NewEncoder(c.Writer).Encode(b)
 	})
-	return mux
+	return engine
+}
+
+// plainPath answers 404 to a path that needs cleaning: an empty segment that is
+// not the last, a "." or ".." segment (also percent-encoded), or an encoded
+// slash. net/http's mux redirected the first kinds and did not match the last;
+// Gin would route them as sent, so /rpc/../api/backend/version would reach the
+// /rpc handler. Nothing is cleaned or redirected: the path is served as sent
+// or not at all.
+func plainPath(c *gin.Context) {
+	segments := strings.Split(strings.TrimPrefix(strings.ToLower(c.Request.URL.EscapedPath()), "/"), "/")
+	for i, segment := range segments {
+		switch dots := strings.ReplaceAll(segment, "%2e", "."); {
+		case dots == "." || dots == "..", segment == "" && i < len(segments)-1, strings.Contains(segment, "%2f"):
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+	}
+}
+
+// getHead routes GET and HEAD to handlers, as a "GET /path" pattern of net/http's
+// mux did.
+func getHead(routes gin.IRoutes, path string, handlers ...gin.HandlerFunc) {
+	routes.Match([]string{http.MethodGet, http.MethodHead}, path, handlers...)
 }
 
 // run serves h on ln until ctx is cancelled, then drains in-flight requests.
@@ -131,23 +167,28 @@ func main() {
 		slog.Error("listen failed", "addr", addr, "err", err)
 		os.Exit(1)
 	}
-	mux := newMux(currentBuild(), checkDB)
-	if err := mountRPC(mux, live); err != nil {
+	// Gin reads GIN_MODE itself and defaults to debug, which prints every route at
+	// startup; the server runs in release mode unless the variable says otherwise.
+	if os.Getenv(gin.EnvGinMode) == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	engine := newEngine(currentBuild(), checkDB)
+	if err := mountRPC(engine, live); err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
 	// The bot has its own database and its own failures, and neither stops the rest.
-	botStore, stopBot := startBot(ctx, mux, secret)
+	botStore, stopBot := startBot(ctx, engine, secret)
 	defer stopBot()
 	announcer := cronFlow(live.pool, notify.FromEnv(os.Getenv))
-	mountCron(mux, announcer, os.Getenv("CRON_SECRET"))
-	mountDrain(mux, announcer, secret)
-	mountBotCron(mux, botStore, os.Getenv("CRON_SECRET"), nil)
+	mountCron(engine, announcer, os.Getenv("CRON_SECRET"))
+	mountDrain(engine, announcer, secret)
+	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}
 	slog.Info("listening", "addr", ln.Addr().String())
-	if err := run(ctx, ln, mux); err != nil {
+	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}

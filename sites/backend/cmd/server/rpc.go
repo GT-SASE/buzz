@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"connectrpc.com/connect"
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
@@ -98,12 +99,13 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 	return nil
 }
 
-// mountRPC serves the Connect services under rpc.Prefix.
-func mountRPC(mux *http.ServeMux, live stack) error {
+// mountRPC serves the Connect services under rpc.Prefix. rpc.Mux is an
+// http.Handler that routes by the full path, so Gin hands it the whole subtree.
+func mountRPC(engine *gin.Engine, live stack) error {
 	m := rpc.NewMux(live.cfg)
 	if err := registerServices(m, live.pool, notify.FromEnv(os.Getenv)); err != nil {
 		return err
 	}
-	mux.Handle(rpc.Prefix+"/", m)
+	engine.Any(rpc.Prefix+"/*path", gin.WrapH(m))
 	return nil
 }
