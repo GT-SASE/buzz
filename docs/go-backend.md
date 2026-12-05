@@ -240,7 +240,7 @@ From `sites/backend`, or through `bun run --cwd sites/backend <script>`:
 | `typecheck` | `go vet ./... && go build ./...` |
 | `lint` | `go tool -modfile=tools/go.mod golangci-lint run` |
 | `test` | `go test -short ./...`, which skips the database tests |
-| `test:db` | `go test -count=1 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
+| `test:db` | `go test -count=1 -parallel 4 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
 
 `bun run check` from the repo root runs `lint`, `typecheck`, `test` and `test:db` here through turbo (inputs and env in `sites/backend/turbo.json`). The `go` job in `.github/workflows/ci.yml` runs the same checks with `-race` on tests against a Postgres 17 service (set to `fsync = off`: the databases are throwaway); the `go-lint` job runs at the same time and does golangci-lint, `go tool -modfile=tools/go.mod govulncheck ./...` and a check that sqlc's output is fresh. Before the tests the `go` job builds a database from zero with `buzzctl migrate up buzz` and `up bot` as `migration_owner` (twice, and two at once), so the baseline is what makes `bot_app`. The tests run with `PG_DUMP` set to the Postgres 17 container's `pg_dump`, which `internal/migrate`'s test reads the schema with. `go test -race` needs cgo, so on Windows point `CC` at a 64-bit gcc.
 
