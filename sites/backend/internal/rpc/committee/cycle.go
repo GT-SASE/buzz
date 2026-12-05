@@ -21,12 +21,12 @@ func isLocked(status string) bool { return slices.Contains(lockedStatuses, statu
 // isCycleOpen is true until the close instant, exclusive.
 func isCycleOpen(closesAt, now time.Time) bool { return now.Before(closesAt) }
 
-// currentCycle is the cycle members apply to at now: the newest one open
+// CurrentCycle is the cycle members apply to at now: the newest one open
 // (createdAt <= now < closesAt), else the one named for the current semester (a
 // closed cycle still shows its result), else none. Looking up Semester(now)
 // alone loses a spring cycle opened in December the moment January starts.
 // Of two cycles created at the same instant the earlier in cycles wins.
-func currentCycle(cycles []buzz.BuzzCommitteeCycle, now time.Time) *buzz.BuzzCommitteeCycle {
+func CurrentCycle(cycles []buzz.BuzzCommitteeCycle, now time.Time) *buzz.BuzzCommitteeCycle {
 	var newest *buzz.BuzzCommitteeCycle
 	for i := range cycles {
 		c := &cycles[i]

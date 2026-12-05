@@ -3,6 +3,7 @@ package public
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -148,5 +149,70 @@ func TestMemoReadIsNotTheCallers(t *testing.T) {
 	}
 	if left <= 0 || left > queryTimeout {
 		t.Errorf("the read has %v left, want a deadline within %v", left, queryTimeout)
+	}
+}
+
+// Each key has a memo of its own: an answer kept for one slug is not another's,
+// and the table holds no more than maxKeys of them however many keys are asked.
+func TestKeyedMemoKeepsEachKeyAndNoMoreThanMaxKeys(t *testing.T) {
+	k := newKeyed[int](time.Hour, nil)
+	var reads atomic.Int32
+	for _, key := range []string{"a", "b", "a", "b"} {
+		if _, err := k.get(t.Context(), key, counter(&reads)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if reads.Load() != 2 {
+		t.Errorf("%d reads for two keys asked twice, want 2", reads.Load())
+	}
+	for i := range 3 * maxKeys {
+		if _, err := k.get(t.Context(), fmt.Sprint("key", i), counter(&reads)); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(k.memos); n > maxKeys {
+			t.Fatalf("%d memos after %d keys, want at most %d", n, i+1, maxKeys)
+		}
+	}
+}
+
+// However many reads ask at once, no more than maxReads hold a slot, and one that
+// waits for a slot past its deadline fails and does not run.
+func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
+	g := newGate()
+	k := newKeyed[int](0, g)
+	var running, peak atomic.Int32
+	release := make(chan struct{})
+	load := func(context.Context) (int, error) {
+		n := running.Add(1)
+		for p := peak.Load(); n > p && !peak.CompareAndSwap(p, n); p = peak.Load() {
+		}
+		<-release
+		running.Add(-1)
+		return 1, nil
+	}
+	var wg sync.WaitGroup
+	for i := range 3 * maxReads {
+		wg.Go(func() { _, _ = k.get(t.Context(), fmt.Sprint("key", i), load) })
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for running.Load() < maxReads && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond) // the rest are queued by now
+	if got := running.Load(); got != maxReads {
+		t.Errorf("%d reads running with %d slots", got, maxReads)
+	}
+
+	// Every slot is taken: a read with a deadline of its own gives up.
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := g.enter(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("enter with no slot free = %v, want the deadline", err)
+	}
+
+	close(release)
+	wg.Wait()
+	if peak.Load() > maxReads {
+		t.Errorf("peak of %d reads at once, want at most %d", peak.Load(), maxReads)
 	}
 }

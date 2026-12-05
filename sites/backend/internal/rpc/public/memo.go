@@ -13,6 +13,40 @@ import (
 // a millisecond in Connect-Timeout-Ms, and the others would fail with it.
 const queryTimeout = 5 * time.Second
 
+// maxReads is how many reads of this package hold a database connection at
+// once. The pool has five that /rpc shares, and a caller who asks for a different
+// slug or id each time gets a query of its own however long a memo keeps the
+// others, so the reads queue here and /rpc keeps the rest.
+const maxReads = 2
+
+// maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
+// anonymous caller chose, so what is kept cannot grow with what they send.
+const maxKeys = 256
+
+// gate holds the slots of maxReads. A nil gate has no limit.
+type gate chan struct{}
+
+func newGate() gate { return make(gate, maxReads) }
+
+// enter waits for a slot until ctx is done.
+func (g gate) enter(ctx context.Context) error {
+	if g == nil {
+		return nil
+	}
+	select {
+	case g <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (g gate) leave() {
+	if g != nil {
+		<-g
+	}
+}
+
 // memo is one public read that costs the database one query per ttl, however
 // many callers ask: anyone on the internet can call a method of this package as
 // often as they like, and the pool has five connections that /rpc shares (the
@@ -22,8 +56,9 @@ const queryTimeout = 5 * time.Second
 // call asks again. A ttl of 0 keeps nothing: only the callers of one running
 // query share it.
 type memo[T any] struct {
-	ttl time.Duration
-	now func() time.Time
+	ttl  time.Duration
+	now  func() time.Time
+	gate gate
 
 	flight singleflight.Group
 	mu     sync.Mutex
@@ -32,6 +67,13 @@ type memo[T any] struct {
 }
 
 func newMemo[T any](ttl time.Duration) *memo[T] { return &memo[T]{ttl: ttl, now: time.Now} }
+
+// newGated is a memo whose query runs in a slot of g.
+func newGated[T any](ttl time.Duration, g gate) *memo[T] {
+	m := newMemo[T](ttl)
+	m.gate = g
+	return m
+}
 
 // get returns the answer of load, read at most once per ttl.
 func (m *memo[T]) get(ctx context.Context, load func(context.Context) (T, error)) (T, error) {
@@ -46,6 +88,10 @@ func (m *memo[T]) get(ctx context.Context, load func(context.Context) (T, error)
 		}
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
 		defer cancel()
+		if err := m.gate.enter(ctx); err != nil {
+			return nil, err
+		}
+		defer m.gate.leave()
 		v, err := load(ctx)
 		if err != nil {
 			return nil, err
@@ -71,4 +117,34 @@ func (m *memo[T]) fresh() (v T, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.v, !m.at.IsZero() && m.now().Sub(m.at) < m.ttl
+}
+
+// keyed is a memo for each key of a read that takes a slug or an id, at most
+// maxKeys of them. When the table is full it is emptied: what is lost is a
+// second query, which the gate bounds.
+type keyed[T any] struct {
+	ttl  time.Duration
+	gate gate
+
+	mu    sync.Mutex
+	memos map[string]*memo[T]
+}
+
+func newKeyed[T any](ttl time.Duration, g gate) *keyed[T] {
+	return &keyed[T]{ttl: ttl, gate: g, memos: map[string]*memo[T]{}}
+}
+
+// get returns the answer of load for key, read at most once per ttl.
+func (k *keyed[T]) get(ctx context.Context, key string, load func(context.Context) (T, error)) (T, error) {
+	k.mu.Lock()
+	m, ok := k.memos[key]
+	if !ok {
+		if len(k.memos) >= maxKeys {
+			clear(k.memos)
+		}
+		m = newGated[T](k.ttl, k.gate)
+		k.memos[key] = m
+	}
+	k.mu.Unlock()
+	return m.get(ctx, load)
 }

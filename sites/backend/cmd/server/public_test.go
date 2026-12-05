@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -308,5 +309,84 @@ func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), `"event":"rpc.error"`) || !strings.Contains(log.String(), "PublicService/Announcement") {
 		t.Errorf("log = %q, want one rpc.error line for the call", log.String())
+	}
+}
+
+// Every method of PublicService, as it is posted to /api/public: the same answer
+// to anyone, whatever they bring, never kept by a proxy, and holding nothing
+// private that sits in the same tables (a check-in key, a session, a draft, an
+// archived event, a pending candidate). A method added to the service is called
+// here with no change to this test, with an empty body unless it is given one;
+// the ones that take a slug or an id are asked about a row that exists, so the
+// answer is not an empty one that holds nothing.
+func TestEveryPublicMethodAnswersAnonymouslyAndHoldsNothingPrivate(t *testing.T) {
+	pool, _ := testdb.New(t)
+	for _, q := range []string{
+		`INSERT INTO buzz_user (id, email, role, name) VALUES ('officer', 'zqxofficer@example.test', 'SUPER_ADMIN', 'Boss'), ('seated', 'zqxseated@example.test', 'MEMBER', 'Seated')`,
+		`INSERT INTO buzz_session ("sessionToken", "userId", expires) VALUES ('ZQXSESSION', 'officer', now() + interval '1 day')`,
+		`INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById", "archivedAt") VALUES
+			('openevent', 'Open', now() + interval '1 day', 'ZQXKEY27', 'officer', null),
+			('goneevent', 'ZQXARCHIVED', now() + interval '1 day', 'ZQXKEY28', 'officer', now())`,
+		`INSERT INTO buzz_page (id, slug, title, body, published, "createdById") VALUES
+			('p1', 'open-page', 'Open page', 'Open body', true, 'officer'),
+			('p2', 'draft-page', 'ZQXDRAFT', 'ZQXDRAFT', false, 'officer')`,
+		`INSERT INTO buzz_page_redirect ("fromSlug", "pageId") VALUES ('old-address', 'p1')`,
+		`INSERT INTO buzz_committee_cycle (id, "closesAt", "createdById") VALUES ('fall-2026', now() + interval '1 day', 'officer')`,
+		`INSERT INTO buzz_election (id, year, title, phase) VALUES ('e', '9999-9999', 'Board', 'published')`,
+		`INSERT INTO buzz_election_position (id, "electionId", title) VALUES ('pos', 'e', 'President')`,
+		`INSERT INTO buzz_election_candidate (id, "positionId", "userId", statement, status) VALUES ('c', 'pos', 'seated', 'ZQXSTATEMENT', 'approved')`,
+		`INSERT INTO buzz_election_ballot (id, "positionId", "candidateId") VALUES ('b', 'pos', 'c')`,
+	} {
+		if _, err := pool.Exec(t.Context(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	var asked atomic.Int32
+	engine := publicStack(t, &asked, stack{pool: pool}, 0)
+
+	bodies := map[string]string{
+		"/buzz.v1.PublicService/Page":         `{"slug":"open-page"}`,
+		"/buzz.v1.PublicService/PageRedirect": `{"slug":"old-address"}`,
+		"/buzz.v1.PublicService/Event":        `{"id":"openevent"}`,
+	}
+	methods := 0
+	eachMethodOf(t, func(method string, access buzzv1.Access) {
+		if access != buzzv1.Access_ACCESS_PUBLIC {
+			return
+		}
+		methods++
+		body := cmp.Or(bodies[method], "{}")
+		ask := func(with ...func(*http.Request)) string {
+			t.Helper()
+			rec := send(t, engine, http.MethodPost, "/api/public"+method, body, with...)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s: got %d %s, want 200", method, rec.Code, rec.Body.String())
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("%s: Cache-Control = %q, want no-store", method, got)
+			}
+			return strings.TrimSpace(rec.Body.String())
+		}
+		anonymous := ask()
+		if anonymous == "{}" && method != "/buzz.v1.PublicService/Announcement" {
+			t.Errorf("%s: answered nothing for a row that exists", method)
+		}
+		if withEverything := ask(credentials); withEverything != anonymous {
+			t.Errorf("%s: with every credential %s, want the anonymous answer %s", method, withEverything, anonymous)
+		}
+		for _, private := range []string{"zqx", "example.test", "officer", "created"} {
+			if strings.Contains(strings.ToLower(anonymous), private) {
+				t.Errorf("%s holds %q: %s", method, private, anonymous)
+			}
+		}
+		if rec := send(t, engine, http.MethodPost, "/rpc"+method, body, credentials); rec.Code != http.StatusNotFound {
+			t.Errorf("/rpc%s: got %d, want 404", method, rec.Code)
+		}
+	})
+	if methods < 8 {
+		t.Fatalf("%d public methods in the registry, want the banner and the seven reads", methods)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("Authenticate ran %d times, want never", n)
 	}
 }

@@ -37,7 +37,7 @@ func TestCurrentCommitteeCycle(t *testing.T) {
 
 	t.Run("finds a spring cycle opened in December on both sides of January 1", func(t *testing.T) {
 		for _, now := range []string{"2026-12-21T17:00:00Z", "2027-01-02T17:00:00Z"} {
-			if got := id(currentCycle([]buzz.BuzzCommitteeCycle{fall, spring}, at(now))); got != "spring-2027" {
+			if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{fall, spring}, at(now))); got != "spring-2027" {
 				t.Errorf("at %s: got %s, want spring-2027", now, got)
 			}
 		}
@@ -46,22 +46,22 @@ func TestCurrentCommitteeCycle(t *testing.T) {
 	t.Run("prefers the newest cycle when two are open", func(t *testing.T) {
 		lateFall := fall
 		lateFall.ClosesAt = at("2027-01-15T05:00:00Z")
-		if got := id(currentCycle([]buzz.BuzzCommitteeCycle{lateFall, spring}, at("2026-12-21T17:00:00Z"))); got != "spring-2027" {
+		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{lateFall, spring}, at("2026-12-21T17:00:00Z"))); got != "spring-2027" {
 			t.Errorf("got %s, want spring-2027", got)
 		}
 	})
 
 	t.Run("falls back to this semester's closed cycle, then to none", func(t *testing.T) {
-		if got := id(currentCycle([]buzz.BuzzCommitteeCycle{fall, spring}, at("2026-10-01T12:00:00Z"))); got != "fall-2026" {
+		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{fall, spring}, at("2026-10-01T12:00:00Z"))); got != "fall-2026" {
 			t.Errorf("got %s, want fall-2026", got)
 		}
-		if got := id(currentCycle([]buzz.BuzzCommitteeCycle{fall}, at("2027-02-01T12:00:00Z"))); got != "none" {
+		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{fall}, at("2027-02-01T12:00:00Z"))); got != "none" {
 			t.Errorf("got %s, want none", got)
 		}
 	})
 
 	t.Run("a cycle not yet created is not open", func(t *testing.T) {
-		if got := id(currentCycle([]buzz.BuzzCommitteeCycle{spring}, at("2026-12-19T17:00:00Z"))); got != "none" {
+		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{spring}, at("2026-12-19T17:00:00Z"))); got != "none" {
 			t.Errorf("got %s, want none", got)
 		}
 	})
