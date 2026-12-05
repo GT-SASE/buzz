@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -29,7 +31,9 @@ import (
 //     which would refuse every upload if a proxy sent the form chunked);
 //   - a form with no file (400), and a file over the limit (400), are refused
 //     without calling the service, so they spend no limiter token: nothing is
-//     written, and the session check is all they cost.
+//     written, and the session check is all they cost;
+//   - a body that stops arriving (a slow link, a dropped connection) is 408, which
+//     is not the same as a form with no file.
 //
 // The service takes its token itself, before it looks at the file.
 const (
@@ -42,7 +46,19 @@ const (
 
 	// maxMemberIDLen is the length of buzz_user.id, a varchar(255).
 	maxMemberIDLen = 255
+
+	// uploadAnswerSlack is what the answer to an upload may take to be written,
+	// once the service has answered.
+	uploadAnswerSlack = 5 * time.Second
 )
+
+// uploadReadTimeout is how long a signed-in member's form has to arrive. The
+// server's own ReadTimeout (15 s, in run) covers a whole request and would cut a
+// file of 2 MB sent over a slow link, so the upload extends it. It is read time
+// and the service's call (callTimeout) together that have to fit in 60 s, the
+// least a maxDuration of the backend may be (tests/repo/deploy.test.ts), and
+// 45 s is 2 MB at about 370 kbit/s. A variable so that a test can shorten it.
+var uploadReadTimeout = 45 * time.Second
 
 // resumeService is what the routes call: *resume.Service.
 type resumeService interface {
@@ -118,6 +134,38 @@ func readForm(body io.Reader, contentType string) (formUpload, error) {
 	}
 }
 
+// allowSlowUpload moves the deadlines of this one request out to what an upload
+// needs: uploadReadTimeout to read the form, and after it the service's call and
+// the small answer, because the server's WriteTimeout runs from the headers too.
+// A server that cannot move them (not net/http's) keeps its own, and says so.
+func allowSlowUpload(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	now := time.Now()
+	if err := rc.SetReadDeadline(now.Add(uploadReadTimeout)); err != nil {
+		slog.Warn("resume upload keeps the server's read deadline", "err", err)
+		return
+	}
+	if err := rc.SetWriteDeadline(now.Add(uploadReadTimeout + callTimeout + uploadAnswerSlack)); err != nil {
+		slog.Warn("resume upload keeps the server's write deadline", "err", err)
+	}
+}
+
+// faultReader remembers the first error its reader gave other than the end, so a
+// failure of the connection can be told from a form that does not parse (which
+// multipart reports without saying which of the two it was).
+type faultReader struct {
+	io.ReadCloser
+	err error
+}
+
+func (f *faultReader) Read(p []byte) (int, error) {
+	n, err := f.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) && f.err == nil {
+		f.err = err
+	}
+	return n, err
+}
+
 // uploadResume is POST /api/portal/resume. It answers the saved file's name, size
 // and time.
 func uploadResume(svc resumeService) gin.HandlerFunc {
@@ -132,11 +180,19 @@ func uploadResume(svc resumeService) gin.HandlerFunc {
 			return
 		}
 
-		form, err := readForm(http.MaxBytesReader(c.Writer, c.Request.Body, most), c.GetHeader("Content-Type"))
+		allowSlowUpload(c.Writer)
+		body := &faultReader{ReadCloser: c.Request.Body}
+		form, err := readForm(http.MaxBytesReader(c.Writer, body, most), c.GetHeader("Content-Type"))
 		var overflow *http.MaxBytesError
 		switch {
 		case errors.As(err, &overflow):
 			refuse(c, http.StatusRequestEntityTooLarge, resume.TooLarge)
+			return
+		case body.err != nil:
+			// The connection failed, or the body did not arrive in time: not a
+			// fault of the form, so not the sentence of one.
+			slog.Warn("resume upload body failed", "err", body.err)
+			refuse(c, http.StatusRequestTimeout, "The upload did not finish. Check your connection and try again.")
 			return
 		case err != nil || !form.isFile:
 			refuse(c, http.StatusBadRequest, "Choose a PDF to upload.")
