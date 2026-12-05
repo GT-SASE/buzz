@@ -16,10 +16,12 @@ import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { RESUME_MAX_BYTES } from "~/lib/resume";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { resumeView, type ResumeView } from "~/rpc/shapes-a";
+
+/** What the file picker refuses over. Go enforces it, `resume.MaxBytes`, and a Go test holds the two equal. */
+const RESUME_MAX_BYTES = 2 * 1024 * 1024;
 
 const selectResume = (message: ResumeServiceMineResponse) =>
   resumeView(message.resume);

@@ -185,7 +185,7 @@ func TestResumeUpload(t *testing.T) {
 		}{
 			"empty":     {"cv.pdf", "application/pdf", nil, "The file is empty."},
 			"not a pdf": {"cv.png", "image/png", []byte{137, 80}, "Upload a PDF."},
-			"too large": {"cv.pdf", "application/pdf", pdfBytes(maxBytes), "Resumes must be a PDF of 2 MB or less."},
+			"too large": {"cv.pdf", "application/pdf", pdfBytes(MaxBytes), "Resumes must be a PDF of 2 MB or less."},
 		} {
 			_, err := ada.Upload(t.Context(), upload(tc.file, tc.mime, tc.data))
 			rpctest.Refused(t, name, err, connect.CodeInvalidArgument, tc.want)

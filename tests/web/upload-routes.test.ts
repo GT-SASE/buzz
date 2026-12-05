@@ -1,5 +1,5 @@
 /**
- * The routes that take a file (a resume, a board photo, a page image) check who
+ * The routes that take a file (a board photo, a page image) check who
  * is asking and where from, check the file, and leave every rule and every write
  * to the Go service. Go is a fake here: fetch, answering Connect's JSON, so the
  * generated client runs for real.
@@ -45,15 +45,11 @@ mock.module("../../sites/web/src/lib/page-image.ts", () => ({
     Promise.resolve({ error: "That image could not be read." }),
 }));
 
-const resume = await import("../../sites/web/src/app/api/portal/resume/route");
 const headshot =
   await import("../../sites/web/src/app/api/portal/headshot/route");
 const pageImage =
   await import("../../sites/web/src/app/api/admin/page-image/route");
-const memberResume =
-  await import("../../sites/web/src/app/api/portal/admin/members/[id]/resume/route");
 const { goFailure } = await import("../../sites/web/src/rpc/upload");
-const { RESUME_MAX_BYTES } = await import("../../sites/web/src/lib/resume");
 
 const SECRET = "s".repeat(40);
 const ORIGIN = "https://buzz.test";
@@ -81,36 +77,11 @@ function post(
   ) as never;
 }
 
-const get = (path: string, headers: Record<string, string> = SAME) =>
-  Object.assign(new Request(`${ORIGIN}${path}`, { headers }), {
-    nextUrl: new URL(ORIGIN),
-  }) as never;
-
-/** A form posted to the resume route as a browser sends it: its type and its length. */
-async function upload(body: FormData, headers: Record<string, string> = SAME) {
-  const encoded = new Response(body);
-  const bytes = await encoded.blob();
-  return post("/api/portal/resume", bytes, {
-    ...headers,
-    "content-type": encoded.headers.get("content-type") ?? "",
-    "content-length": String(bytes.size),
-  });
-}
-
 const form = (file?: File) => {
   const data = new FormData();
   if (file) data.set("file", file);
   return data;
 };
-
-const pdf = (size = 20) =>
-  new File(
-    [Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(size)])],
-    "cv.pdf",
-    {
-      type: "application/pdf",
-    },
-  );
 
 beforeEach(() => {
   session = MEMBER;
@@ -142,224 +113,6 @@ afterEach(() => {
 });
 
 const paths = () => sent.map((call) => call.path);
-
-describe("POST /api/portal/resume", () => {
-  it("sends the file to Go with the member's session and the internal secret", async () => {
-    goAnswers = () =>
-      ok({
-        fileName: "cv.pdf",
-        byteSize: 25,
-        uploadedAt: "2026-12-01T10:00:00Z",
-      });
-
-    const response = await resume.POST(
-      await upload(form(pdf()), {
-        ...SAME,
-        cookie: "authjs.session-token=tok",
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      fileName: "cv.pdf",
-      byteSize: 25,
-      uploadedAt: "2026-12-01T10:00:00.000Z",
-    });
-    expect(paths()).toEqual(["ResumeService/Upload"]);
-    expect(sent[0]?.headers).toMatchObject({
-      "x-buzz-internal": SECRET,
-      "x-buzz-session": "tok",
-    });
-    expect(sent[0]?.body).toMatchObject({ fileName: "cv.pdf" });
-  });
-
-  it("refuses a request from another site, and a signed-out caller, before Go hears of it", async () => {
-    const cross = await resume.POST(
-      await upload(form(pdf()), {
-        "sec-fetch-site": "cross-site",
-        origin: "https://evil.test",
-      }),
-    );
-    expect(cross.status).toBe(403);
-
-    session = null;
-    const out = await resume.POST(await upload(form(pdf())));
-    expect(out.status).toBe(401);
-    expect(sent).toEqual([]);
-  });
-
-  it("refuses a request that declares far more than the limit without reading it", async () => {
-    const response = await resume.POST(
-      post("/api/portal/resume", form(pdf()), {
-        ...SAME,
-        "content-length": String(RESUME_MAX_BYTES + 64 * 1024 + 1),
-      }),
-    );
-    expect(response.status).toBe(413);
-    expect(sent).toEqual([]);
-  });
-
-  it("answers 411 when the length is missing, and reads nothing", async () => {
-    // A Request built from a form carries no Content-Length, as a chunked body
-    // does not: formData() would buffer however much arrives.
-    const response = await resume.POST(
-      post("/api/portal/resume", form(pdf()), SAME),
-    );
-
-    expect(response.status).toBe(411);
-    expect(sent).toEqual([]);
-  });
-
-  it.each(["", "abc", "-1", "1e3", "+5", "0x10", "9".repeat(16)])(
-    "answers 411 when the length is %j",
-    async (length) => {
-      const response = await resume.POST(
-        post("/api/portal/resume", form(pdf()), {
-          ...SAME,
-          "content-length": length,
-        }),
-      );
-
-      expect(response.status).toBe(411);
-      expect(sent).toEqual([]);
-    },
-  );
-
-  it.each([
-    ["no file", () => form(), "Choose a PDF to upload."],
-    [
-      "a file over the limit",
-      () => form(pdf(RESUME_MAX_BYTES)),
-      "Resumes must be a PDF of 2 MB or less.",
-    ],
-  ])(
-    "refuses %s with its own words and never asks Go, so it spends no token",
-    async (_label, body, message) => {
-      const response = await resume.POST(await upload(body()));
-
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({ error: message });
-      expect(sent).toEqual([]);
-    },
-  );
-
-  it("answers 429 for a member who has used up their uploads", async () => {
-    goAnswers = () =>
-      refused(
-        "resource_exhausted",
-        "Too many requests. Try again shortly.",
-        429,
-      );
-
-    const response = await resume.POST(await upload(form(pdf())));
-
-    expect(response.status).toBe(429);
-    expect(await response.json()).toEqual({
-      error: "Too many requests. Try again shortly.",
-    });
-    expect(paths()).toEqual(["ResumeService/Upload"]);
-  });
-
-  it("passes on Go's sentence for a refused file, and no one else's for a fault", async () => {
-    goAnswers = () => refused("invalid_argument", "Upload a PDF.", 400);
-    const bad = await resume.POST(await upload(form(pdf())));
-    expect(bad.status).toBe(400);
-    expect(await bad.json()).toEqual({ error: "Upload a PDF." });
-
-    goAnswers = () =>
-      refused("internal", "pq: password for 10.0.0.9 failed", 500);
-    const broken = await resume.POST(await upload(form(pdf())));
-    expect(broken.status).toBe(500);
-    expect(JSON.stringify(await broken.json())).not.toContain("10.0.0.9");
-  });
-
-  it("answers 503 when Go cannot be reached or is not configured", async () => {
-    goAnswers = () => {
-      throw new TypeError("connect ECONNREFUSED 10.0.0.9:8080");
-    };
-    const down = await resume.POST(await upload(form(pdf())));
-    expect(down.status).toBe(503);
-    expect(JSON.stringify(await down.json())).not.toContain("10.0.0.9");
-
-    stubEnv("PRIVATE_API_URL", "ftp://backend.internal");
-    sent = [];
-    const unset = await resume.POST(await upload(form(pdf())));
-    expect(unset.status).toBe(503);
-    expect(sent).toEqual([]);
-  });
-});
-
-describe("GET /api/portal/resume", () => {
-  it("serves Go's bytes as an attachment that is never cached", async () => {
-    goAnswers = () =>
-      ok({
-        fileName: "cv.pdf",
-        data: Buffer.from("%PDF-1").toString("base64"),
-      });
-
-    const response = await resume.GET(get("/api/portal/resume"));
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe("%PDF-1");
-    expect(response.headers.get("content-type")).toBe("application/pdf");
-    expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("content-disposition")).toContain("cv.pdf");
-  });
-
-  it("answers 404 with Go's sentence when there is no resume, and 401 when signed out", async () => {
-    goAnswers = () => refused("not_found", "Resume not found.", 404);
-    const missing = await resume.GET(get("/api/portal/resume"));
-    expect(missing.status).toBe(404);
-    expect(await missing.json()).toEqual({ error: "Resume not found." });
-
-    session = null;
-    sent = [];
-    expect((await resume.GET(get("/api/portal/resume"))).status).toBe(401);
-    expect(sent).toEqual([]);
-  });
-});
-
-describe("GET /api/portal/admin/members/[id]/resume", () => {
-  const context = (id: string) => ({ params: Promise.resolve({ id }) });
-
-  it("lets only an officer ask, and from this site", async () => {
-    goAnswers = () => ok({ fileName: "a.pdf", data: "" });
-
-    expect((await memberResume.GET(get("/x"), context("m2"))).status).toBe(403);
-    session = null;
-    expect((await memberResume.GET(get("/x"), context("m2"))).status).toBe(401);
-    session = OFFICER;
-    expect(
-      (
-        await memberResume.GET(
-          get("/x", {
-            "sec-fetch-site": "cross-site",
-            origin: "https://evil.test",
-          }),
-          context("m2"),
-        )
-      ).status,
-    ).toBe(403);
-    expect(sent).toEqual([]);
-
-    const served = await memberResume.GET(get("/x"), context("m2"));
-    expect(served.status).toBe(200);
-    expect(sent[0]).toMatchObject({
-      path: "ResumeService/DownloadMember",
-      body: { memberId: "m2" },
-    });
-  });
-
-  it("serves nothing when Go refuses, since Go logs the download before it returns the bytes", async () => {
-    session = OFFICER;
-    goAnswers = () => refused("internal", "audit failed", 500);
-
-    const response = await memberResume.GET(get("/x"), context("m2"));
-
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "Something went wrong." });
-  });
-});
 
 describe("/api/portal/headshot", () => {
   it("counts the upload with Go before it looks at the file, so a file sharp refuses still counts", async () => {

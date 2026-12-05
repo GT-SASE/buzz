@@ -1,23 +1,21 @@
 import "server-only";
 
-import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { createBackendClient } from "@buzz/contract";
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
-import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { backendTarget, SECRET_REFUSED } from "./backend";
 import { CALL_TIMEOUT_MS } from "./shared";
 
 /**
- * What the upload routes (`/api/portal/resume`, `/api/portal/headshot`, the
- * officer's resume download and `/api/admin/page-image`) call Go with. A route
- * is not a page, so it cannot use the query client: it builds typed clients for
- * one request, from that request's `Cookie` header, and they send the caller's
- * session. Every call gives up after `CALL_TIMEOUT_MS`, which `goFailure`
- * answers as unavailable, so no call is left without an answer. Throws an
- * `Unavailable` error when the address or the secret is not set.
+ * What the upload routes that are still Next's (`/api/portal/headshot` and
+ * `/api/admin/page-image`) call Go with. A route is not a page, so it cannot use
+ * the query client: it builds typed clients for one request, from that request's
+ * `Cookie` header, and they send the caller's session. Every call gives up after
+ * `CALL_TIMEOUT_MS`, which `goFailure` answers as unavailable, so no call is left
+ * without an answer. Throws an `Unavailable` error when the address or the secret
+ * is not set. The resume routes are Go's own (`cmd/server/resume.go`).
  */
 export function goBackend(cookie: string | null) {
   const target = backendTarget();
@@ -27,15 +25,8 @@ export function goBackend(cookie: string | null) {
   const options = { ...target, cookie, timeoutMs: CALL_TIMEOUT_MS };
   return {
     page: createBackendClient(PageService, options),
-    resume: createBackendClient(ResumeService, options),
     headshot: createBackendClient(HeadshotService, options),
   };
-}
-
-/** A timestamp Go answered, as the ISO text the route's JSON carries. */
-export function isoOf(at: Timestamp | undefined): string {
-  if (!at) throw new Error("Go answered with no time.");
-  return timestampDate(at).toISOString();
 }
 
 type FailureMessages = {

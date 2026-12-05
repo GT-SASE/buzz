@@ -24,6 +24,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
@@ -63,12 +64,16 @@ const (
 // escapes a handler is still the http.Server's to recover. The settings are
 // what net/http's mux did: a wrong method on a known path is 405, a path that
 // ends in a slash its pattern does not is 404, not a redirect, and a path is
-// matched as it was sent, so an encoded slash is not a separator.
+// matched as it was sent, so an encoded slash is not a separator. A route
+// parameter is handed over as it was sent too (still escaped), and a handler
+// decodes it once: Gin would decode it, and a handler that decoded it again
+// would turn %252F into a slash.
 func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 	engine := gin.New()
 	engine.HandleMethodNotAllowed = true
 	engine.RedirectTrailingSlash = false
 	engine.UseEscapedPath = true
+	engine.UnescapePathValues = false
 	engine.Use(plainPath)
 	getHead(engine, "/healthz", func(c *gin.Context) {
 		c.String(http.StatusOK, "ok")
@@ -157,7 +162,10 @@ func main() {
 		}
 		defer pool.Close()
 		checkDB = newCachedProbe(func(ctx context.Context) error { return db.Check(ctx, pool, dbTimeout) }, dbCacheTTL).check
-		live.cfg.Authenticate = auth.NewSessions(pool).Authenticate
+		sessions := auth.NewSessions(pool)
+		slog.Info("session cookie", "name", sessions.CookieName())
+		live.cfg.Authenticate = sessions.Authenticate
+		live.fromRequest = sessions.FromRequest
 		live.pool = pool
 	}
 
@@ -177,6 +185,7 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
+	mountResume(engine, resume.New(live.pool), live.fromRequest)
 	if err := mountPublic(engine, live, publicTTL); err != nil {
 		slog.Error("public rpc setup failed", "err", err)
 		os.Exit(1)

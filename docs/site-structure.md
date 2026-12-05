@@ -45,7 +45,7 @@ flowchart LR
 
 `app/portal/(member)` needs a session. Its layout reads the session for the
 sidebar; each page that reads Go mounts the Connect client itself (`HydrateClient`),
-and the resume upload goes through its own route handler. `/portal/signin` sits outside it and is
+and the resume upload goes to a route Go serves itself. `/portal/signin` sits outside it and is
 prerendered: it reads `from` and redirects a signed-in visitor in the browser.
 
 ```mermaid
@@ -64,7 +64,7 @@ flowchart LR
 
   member --> pages
   pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
-  pages -- resume upload --> resumeApi["/api/portal/resume"]
+  pages -- resume upload --> resumeApi["/api/portal/resume<br/>Go route, rewritten"]
 ```
 
 ## Portal admin
@@ -89,7 +89,7 @@ flowchart LR
 
   admin --> pages
   pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
-  pages -- member resume download --> resumeApi["/api/portal/admin/members/[id]/resume"]
+  pages -- member resume download --> resumeApi["/api/portal/admin/members/[id]/resume<br/>Go route, rewritten"]
   pages -. event edits revalidate .-> cache["public calendar cache"]
 ```
 
@@ -119,7 +119,7 @@ access interceptor checks before a handler runs; the shared helpers live beside 
 flowchart TB
   proxy["/api/rpc<br/>browser proxy"] --> go
   pages["server components<br/>prefetch, load"] --> go
-  uploads["upload routes<br/>resume, headshot, page image"] --> go
+  uploads["upload routes<br/>headshot, page image"] --> go
 
   subgraph go["Go backend: Connect services, access level per method"]
     announcement["announcement<br/>get, set"]
@@ -145,8 +145,6 @@ Other route handlers:
 ```mermaid
 flowchart LR
   health["/api/health"] --> pool[("@buzz/auth/db<br/>pg pool")]
-  upload["/api/portal/resume"] --> resume["Go: resume.upload"]
-  download["/api/portal/admin/members/[id]/resume"] --> member["Go: resume.downloadMember"]
   discord["/api/discord/interactions"] --> bot["Go: /internal/discord/interactions"]
 ```
 

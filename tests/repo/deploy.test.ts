@@ -179,11 +179,13 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, /api/public, the two crons, the image routes and the calendar feed to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons, the resume routes, the image routes and the calendar feed to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
+      "/api/portal/resume",
+      "/api/portal/admin/members/(.*)/resume",
       "/board/photo/(.*)",
       "/page-image/(.*)",
       "/api/public/(.*)",
@@ -193,6 +195,8 @@ describe("vercel deploy", () => {
     expect(serviceFor("/api/backend/version")).toBe("backend");
     expect(serviceFor("/api/cron/elections")).toBe("backend");
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
+    expect(serviceFor("/api/portal/resume")).toBe("backend");
+    expect(serviceFor("/api/portal/admin/members/m1/resume")).toBe("backend");
     expect(serviceFor("/board/photo/9f1c")).toBe("backend");
     expect(serviceFor("/page-image/9f1c")).toBe("backend");
     expect(serviceFor("/api/public/buzz.v1.PublicService/Announcement")).toBe(
@@ -216,6 +220,11 @@ describe("vercel deploy", () => {
       "/events/abc",
       "/",
       "/portal/signin",
+      "/portal/resume",
+      "/api/portal/headshot",
+      "/api/portal/resume/x",
+      "/api/portal/admin/members/m1",
+      "/api/portal/admin/members/m1/resume/x",
       "/api/rpc/buzz.v1.EventService/GetById",
       "/api/public",
       "/api/publicity",
@@ -232,6 +241,22 @@ describe("vercel deploy", () => {
       source: "/(.*)",
       destination: { service: "frontend" },
     });
+  });
+
+  it("serves the resume routes from Go, with no Next route left to answer if the rewrite goes", () => {
+    // Both read the Auth.js cookie in Go (internal/auth, cmd/server/resume.go),
+    // so the Go route is the only one: a Next route behind a lost rewrite would
+    // answer with another rule set.
+    const routes = readFileSync("sites/backend/cmd/server/resume.go", "utf8");
+    expect(routes).toContain('"/api/portal/resume"');
+    expect(routes).toContain('"/api/portal/admin/members/:id/resume"');
+    for (const file of [
+      "sites/web/src/app/api/portal/resume/route.ts",
+      "sites/web/src/app/api/portal/admin/members/[id]/resume/route.ts",
+      "sites/web/src/lib/resume.ts",
+    ]) {
+      expect(existsSync(file), file).toBe(false);
+    }
   });
 
   it("serves the image routes from Go, with no Next route left behind", () => {

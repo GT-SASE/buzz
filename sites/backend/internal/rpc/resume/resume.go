@@ -1,7 +1,7 @@
 // Package resume is buzz.v1.ResumeService, a port of
 // packages/api/src/routers/resume.ts and of what the two resume route handlers
-// do with the database. Next keeps the multipart parsing and the download
-// headers; the rules about the file live here.
+// do with the database. The rules about the file and its download headers live
+// here; the routes that take and serve the file are cmd/server's (resume.go).
 package resume
 
 import (
@@ -119,7 +119,7 @@ func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.Resume
 		FileBytes: file.fileBytes,
 	})
 	if db.IsUndefinedTable(err) {
-		return nil, rpc.Refuse(connect.CodeUnavailable, "Resume storage is not ready yet.")
+		return nil, rpc.Refuse(connect.CodeUnavailable, NotReady)
 	}
 	if err != nil {
 		return nil, err
