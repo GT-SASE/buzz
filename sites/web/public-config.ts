@@ -23,7 +23,10 @@ export function resolveSiteUrl(env: Env): string {
   if (production) return `https://${production}`;
 
   // A deploy must never ship localhost canonicals, so it stops here instead.
-  if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview") {
+  // A deploy has a VERCEL_ENV (production or preview), or at least VERCEL=1;
+  // `vercel dev` (VERCEL_ENV=development) is dev.
+  const kind = value(env, "VERCEL_ENV");
+  if (kind !== "development" && (kind !== undefined || env.VERCEL === "1")) {
     throw new Error(
       "SITE_URL is not set and Vercel sent no VERCEL_PROJECT_PRODUCTION_URL. Set SITE_URL to the public origin, or turn on Automatically expose System Environment Variables.",
     );

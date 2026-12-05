@@ -38,7 +38,10 @@ func TestCheckStopsAVercelDeployWithNoOrigin(t *testing.T) {
 		{"production with a blank SITE_URL", map[string]string{"VERCEL_ENV": "production", "SITE_URL": " "}, true},
 		{"production with SITE_URL", map[string]string{"VERCEL_ENV": "production", "SITE_URL": "https://site.example"}, false},
 		{"preview with the production domain", map[string]string{"VERCEL_ENV": "preview", "VERCEL_PROJECT_PRODUCTION_URL": "chapter.example.edu"}, false},
+		{"VERCEL=1 with no VERCEL_ENV and nothing", map[string]string{"VERCEL": "1"}, true},
+		{"VERCEL=1 with no VERCEL_ENV and SITE_URL", map[string]string{"VERCEL": "1", "SITE_URL": "https://site.example"}, false},
 		{"vercel dev with nothing", map[string]string{"VERCEL_ENV": "development"}, false},
+		{"vercel dev with VERCEL=1 and nothing", map[string]string{"VERCEL": "1", "VERCEL_ENV": "development"}, false},
 		{"off Vercel with nothing", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

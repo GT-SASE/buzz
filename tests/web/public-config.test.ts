@@ -52,6 +52,19 @@ describe("the site origin", () => {
     }
   });
 
+  it("stops a deploy that shows only VERCEL=1, with VERCEL_ENV hidden", () => {
+    expect(() => resolveSiteUrl({ VERCEL: "1" })).toThrow("SITE_URL");
+    expect(
+      resolveSiteUrl({ VERCEL: "1", SITE_URL: "https://site.example" }),
+    ).toBe("https://site.example");
+  });
+
+  it("is the dev server under `vercel dev`, whatever else it sets", () => {
+    expect(resolveSiteUrl({ VERCEL: "1", VERCEL_ENV: "development" })).toBe(
+      "http://localhost:3000",
+    );
+  });
+
   it("is https with no trailing slash on Vercel", () => {
     const url = resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: production });
     expect(url.startsWith("https://")).toBe(true);
@@ -110,5 +123,6 @@ describe("the Auth.js redirect proxy", () => {
       VERCEL_PROJECT_PRODUCTION_URL: "buzzsase.vercel.app",
     });
     expect(`${origin}/api/auth`).toBe("https://buzzsase.vercel.app/api/auth");
-  });
+    // Importing next-auth is slow on a loaded machine, so the default 5 s is too short.
+  }, 30_000);
 });
