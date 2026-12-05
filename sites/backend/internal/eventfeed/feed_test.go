@@ -45,6 +45,38 @@ func TestEachEventHasOneUIDBuiltFromItsIDAndTheCanonicalHost(t *testing.T) {
 	}
 }
 
+// The TypeScript made the UID from new URL(site.url).hostname, which lowercases
+// and punycodes: an origin that differs only in case or spelling must not give
+// every subscriber's calendar a second copy of each event. Each want is what
+// new URL(origin).hostname answers in Bun.
+func TestTheUIDHostIsWhatNewURLCallsTheHostname(t *testing.T) {
+	for origin, want := range map[string]string{
+		"https://BUZZSASE.vercel.app": "buzzsase.vercel.app",
+		"https://site.example":        "site.example",
+		"https://Buzz.Example:8443":   "buzz.example",
+		"http://LOCALHOST:3000":       "localhost",
+		"https://BÜCHER.Example/x":    "xn--bcher-kva.example",
+		"https://café.example":        "xn--caf-dma.example",
+		"https://Straße.de":           "xn--strae-oqa.de",
+		"https://ドメイン.テスト":            "xn--eckwd4c7c.xn--zckzah",
+		"https://Ｂuzz.example":        "buzz.example",
+	} {
+		if err := CheckOrigin(origin); err != nil {
+			t.Errorf("CheckOrigin(%q) = %v", origin, err)
+			continue
+		}
+		// Unfolded: a long line is folded at 75 octets.
+		body := strings.ReplaceAll(Calendar([]Event{base}, now, origin), "\r\n ", "")
+		if wantUID := "UID:" + base.ID + "@" + want + "\r\n"; !strings.Contains(body, wantUID) {
+			t.Errorf("%q: no %q in\n%s", origin, wantUID, body)
+		}
+		// Only the UID is the canonical host. The links are the origin as it was given.
+		if wantLink := "URL:" + origin + "/events/" + base.ID + "\r\n"; !strings.Contains(body, wantLink) {
+			t.Errorf("%q: no %q in\n%s", origin, wantLink, body)
+		}
+	}
+}
+
 func TestTheSameEventsGiveTheSameBytes(t *testing.T) {
 	first := Calendar([]Event{base}, now, origin)
 	if second := Calendar([]Event{base}, now, origin); first != second {
@@ -159,7 +191,7 @@ func TestCheckOrigin(t *testing.T) {
 			t.Errorf("CheckOrigin(%q) = %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "buzz.example", "ftp://buzz.example", "https://", "https://%zz", "//buzz.example", "javascript:alert(1)"} {
+	for _, bad := range []string{"", "buzz.example", "ftp://buzz.example", "https://", "https://%zz", "//buzz.example", "javascript:alert(1)", "https://xn--9999999999.example"} {
 		if CheckOrigin(bad) == nil {
 			t.Errorf("CheckOrigin(%q) passed", bad)
 		}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"golang.org/x/net/idna"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ics"
@@ -74,16 +75,39 @@ func Load(ctx context.Context, q *buzz.Queries, now time.Time) ([]Event, error) 
 	return events, nil
 }
 
+// webHost is how a browser turns a domain into the host of a URL (the WHATWG
+// URL standard's domain to ASCII, which new URL(...).hostname applies): case
+// folded, mapped and punycoded, without the STD3 and hyphen rules.
+var webHost = idna.New(
+	idna.MapForLookup(),
+	idna.StrictDomainName(false),
+	idna.CheckHyphens(false),
+	idna.BidiRule(),
+	idna.Transitional(false),
+)
+
+// uidHost is the host a UID is made from: the origin's hostname as the former
+// TypeScript feed wrote it, new URL(site.url).hostname, so that an origin which
+// differs only in case or in how a name is spelled gives the same UIDs.
+func uidHost(origin string) (string, error) {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return "", fmt.Errorf("%q is not an http(s) origin", origin)
+	}
+	host, err := webHost.ToASCII(u.Hostname())
+	if err != nil {
+		return "", fmt.Errorf("%q has a host that is not a domain name: %w", origin, err)
+	}
+	return host, nil
+}
+
 // CheckOrigin reports whether origin can be the site's: an http(s) URL with a
 // host. A UID is made from that host, so a feed written for a wrong one would
 // make every subscriber's calendar add each event a second time once it is
 // right.
 func CheckOrigin(origin string) error {
-	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return fmt.Errorf("%q is not an http(s) origin", origin)
-	}
-	return nil
+	_, err := uidHost(origin)
+	return err
 }
 
 // Calendar is the feed for events: everything that starts at most PastDays
@@ -91,10 +115,7 @@ func CheckOrigin(origin string) error {
 // in, so the same input always gives the same bytes. origin is the site's, and
 // CheckOrigin has passed it.
 func Calendar(events []Event, now time.Time, origin string) string {
-	host := ""
-	if u, err := url.Parse(origin); err == nil {
-		host = u.Hostname()
-	}
+	host, _ := uidHost(origin)
 	since := jstime.Millis(now).Add(-PastDays * 24 * time.Hour)
 	shown := slices.DeleteFunc(slices.Clone(events), func(e Event) bool { return e.StartsAt.Before(since) })
 	// An id is a lowercase UUID, so its byte order is the locale's.
