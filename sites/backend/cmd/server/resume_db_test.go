@@ -71,7 +71,7 @@ func (d dbRoutes) count(t *testing.T, query string, args ...any) int {
 // as sends req with the session cookie token, as a browser on this site does.
 func (d dbRoutes) as(t *testing.T, token string, req *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
-	req.AddCookie(&http.Cookie{Name: "authjs.session-token", Value: token})
+	req.AddCookie(&http.Cookie{Name: "authjs.session-token", Value: token}) //nolint:gosec // G124: a request cookie of a test.
 	return serve(d.routes, req)
 }
 
@@ -163,7 +163,7 @@ func TestResumeRoutesKnowTheSessionByItsCookie(t *testing.T) {
 	wantError(t, "the session header and no cookie", serve(d.routes, header), http.StatusUnauthorized, signIn)
 	// The other deployment's cookie name is not this one's.
 	other := routeRequest(t, http.MethodGet, resumePath, "")
-	other.AddCookie(&http.Cookie{Name: "__Secure-authjs.session-token", Value: ada})
+	other.AddCookie(&http.Cookie{Name: "__Secure-authjs.session-token", Value: ada}) //nolint:gosec // G124: a request cookie of a test.
 	wantError(t, "a cookie of the other name", serve(d.routes, other), http.StatusUnauthorized, signIn)
 
 	if rec := d.get(t, boss, "/api/portal/admin/members/ada/resume"); rec.Code != http.StatusOK {

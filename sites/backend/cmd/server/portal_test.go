@@ -59,14 +59,18 @@ func routeRequest(t *testing.T, method, path, cookie string, headers ...string) 
 	req := httptest.NewRequestWithContext(t.Context(), method, path, http.NoBody)
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: testSessionCookie, Value: cookie})
+		req.AddCookie(&http.Cookie{Name: testSessionCookie, Value: cookie}) //nolint:gosec // G124: a request cookie of a test.
+	}
+	if len(headers)%2 != 0 {
+		t.Fatalf("headers are key, value pairs, got %d strings", len(headers))
 	}
 	for i := 0; i < len(headers); i += 2 {
-		if headers[i+1] == "" {
-			req.Header.Del(headers[i])
+		key, value := headers[i], headers[i+1] //nolint:gosec // G602: the count is even, checked above.
+		if value == "" {
+			req.Header.Del(key)
 			continue
 		}
-		req.Header.Set(headers[i], headers[i+1])
+		req.Header.Set(key, value)
 	}
 	return req
 }

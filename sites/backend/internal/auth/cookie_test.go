@@ -20,7 +20,7 @@ func TestSessionCookieNamesMatchTheWebs(t *testing.T) {
 		"../../../../packages/auth/src/config.ts",
 		"../../../../packages/contract/src/client.ts",
 	} {
-		src, err := os.ReadFile(file)
+		src, err := os.ReadFile(file) //nolint:gosec // G304: a fixed path of this repository.
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func TestFromRequestResolvesTheSessionCookie(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, v := range values {
-			req.AddCookie(&http.Cookie{Name: plainSessionCookie, Value: v})
+			req.AddCookie(&http.Cookie{Name: plainSessionCookie, Value: v}) //nolint:gosec // G124: a request cookie of a test, which a browser would send as it is.
 		}
 		got, err := s.FromRequest(req)
 		if err != nil {
@@ -99,8 +99,8 @@ func TestFromRequestReadsTheDeploymentsCookieOnly(t *testing.T) {
 		}
 		for name, c := range map[string]*http.Cookie{
 			"none":                 nil,
-			"the other deployment": {Name: other, Value: "token"},
-			"an empty token":       {Name: cookie, Value: ""},
+			"the other deployment": {Name: other, Value: "token"}, //nolint:gosec // G124: a request cookie of a test.
+			"an empty token":       {Name: cookie, Value: ""},     //nolint:gosec // G124: a request cookie of a test.
 		} {
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
 			if err != nil {
