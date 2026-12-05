@@ -4,7 +4,7 @@
 
 ## What exists
 
-The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are connect-go, protobuf-go and `connectrpc.com/validate` (which pulls in protovalidate), all for the RPC layer, and pgx for the database.
+The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are Gin for routing, connect-go, protobuf-go and `connectrpc.com/validate` (which pulls in protovalidate), all for the RPC layer, and pgx for the database.
 
 | Route | Answer |
 | --- | --- |
@@ -17,6 +17,8 @@ The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are conn
 | `GET /api/cron/discord-reminders` | with `Authorization: Bearer $CRON_SECRET`, the bot's daily jobs, answering a fixed `ok` or `internal error`, see "The bot's reminders". The root `vercel.toml` rewrites this one path to the backend as well |
 
 The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
+
+**Routing.** `cmd/server` routes with a `gin.New()` engine and no middleware: there is no access log, and a panic that escapes a handler is still the `http.Server`'s to recover. A route that net/http's mux wrote as `GET /path` is GET and HEAD. `HandleMethodNotAllowed` is on (a wrong method on a known path is 405 with `Allow`) and `RedirectTrailingSlash` is off (`/healthz/` is 404, not a redirect). `rpc.Mux` and the bot endpoint stay `http.Handler`s that check the secret before they route, as the Connect-generated handlers are, and Gin mounts them with `gin.WrapH` on the subtrees `/rpc/*path` and `/internal/discord/*path`. `main` runs Gin in release mode, which prints no route table, unless `GIN_MODE` is set; tests run it in test mode (`TestMain`).
 
 `version` is the repo version in `sites/backend/package.json` (MAJOR.MINOR.0, the line every workspace shares, `tests/repo/versions.test.ts`), which the root package `backend` (`sites/backend/version.go`) embeds, so Vercel's Go build reports it with no flags. The site's footer adds a patch counted from git history; the Go build on Vercel has no copy of that history, so the patch is not in it, and a build that has one can set `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`, which wins. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`, and it names the exact build; smoke compares it.
 
