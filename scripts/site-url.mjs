@@ -1,16 +1,16 @@
-import { readFileSync } from "node:fs";
-
 /**
- * The live site's origin, read from sites/web/src/data/site.ts so there is one
- * place to change it. `override` (an env var at the call site) wins.
+ * The live site's origin, from `SITE_URL`, or from Vercel's production domain
+ * where that is set. `override` (an env var at the call site) wins. A script
+ * that probes the live site has no sensible default, so it stops when nothing
+ * names one: run it with SITE_URL set (`SITE_URL=http://localhost:3000` for a
+ * dev server).
  */
-export function siteUrl(override) {
-  if (override) return override.replace(/\/$/, "");
-  const source = readFileSync(
-    new URL("../sites/web/src/data/site.ts", import.meta.url),
-    "utf8",
-  );
-  const match = /\burl:\s*"([^"]+)"/.exec(source);
-  if (!match) throw new Error("No url in sites/web/src/data/site.ts");
-  return match[1].replace(/\/$/, "");
+export function siteUrl(override, env = process.env) {
+  const production = env.VERCEL_PROJECT_PRODUCTION_URL;
+  const origin =
+    override ||
+    env.SITE_URL ||
+    (production ? `https://${production}` : undefined);
+  if (!origin) throw new Error("Set SITE_URL to the site's origin.");
+  return origin.replace(/\/+$/, "");
 }

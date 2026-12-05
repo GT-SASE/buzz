@@ -25,6 +25,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
 // version is a fuller repo version than package.json has, when a build knows
@@ -142,6 +143,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := siteurl.Check(os.Getenv); err != nil {
+		slog.Error("no site origin: links in messages would point at localhost", "err", err)
+		os.Exit(1)
+	}
+
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
 	secret := os.Getenv("BACKEND_INTERNAL_SECRET")
 	live := stack{cfg: rpc.Config{Log: os.Stdout, Internal: auth.Internal(secret)}}
@@ -180,6 +186,10 @@ func main() {
 		os.Exit(1)
 	}
 	mountResume(engine, resume.New(live.pool), live.fromRequest)
+	if err := mountPublic(engine, live, publicTTL); err != nil {
+		slog.Error("public rpc setup failed", "err", err)
+		os.Exit(1)
+	}
 	// The bot has its own database and its own failures, and neither stops the rest.
 	botStore, stopBot := startBot(ctx, engine, secret)
 	defer stopBot()

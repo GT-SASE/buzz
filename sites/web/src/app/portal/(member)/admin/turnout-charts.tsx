@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { formatDate } from "~/app/portal/_lib/format";
+import { CHAPTER_ZONE } from "~/lib/event-time";
 import type { Turnout } from "~/rpc/shapes-a";
 
 type TurnoutEvent = Turnout["events"][number];
@@ -30,7 +31,7 @@ const GAP = 2;
 const shortDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
-  timeZone: "America/New_York",
+  timeZone: CHAPTER_ZONE,
 });
 
 function useWidth<T extends HTMLElement>() {

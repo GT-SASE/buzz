@@ -510,7 +510,7 @@ func TestInviteICSIsByteIdenticalToTheTypeScripts(t *testing.T) {
 func TestEventChannelPostIsByteIdenticalToTheTypeScripts(t *testing.T) {
 	_, posts := golden(t)
 	for _, c := range posts {
-		if got := eventChannelPost(c.Event.event(t), Change(c.Change)); got != c.Content {
+		if got := eventChannelPost(testSite, c.Event.event(t), Change(c.Change)); got != c.Content {
 			t.Errorf("%s:\ngot  %q\nwant %q", c.Name, got, c.Content)
 		}
 	}

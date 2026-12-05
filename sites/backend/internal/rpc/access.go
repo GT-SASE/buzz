@@ -79,12 +79,14 @@ func Require(c *Caller, need buzzv1.Access) error {
 type call struct{ caller *Caller }
 
 // requireAccess denies by default: a call runs only when its method names an
-// access level and the caller's role reaches it. The messages match trpc.ts.
+// access level and the caller's role reaches it. The messages match trpc.ts. A
+// method that is ACCESS_PUBLIC is never run here: it belongs to the anonymous
+// mount (requirePublic), and roleAccess has no role that reaches it.
 func requireAccess(authenticate Authenticate) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			md, ok := req.Spec().Schema.(protoreflect.MethodDescriptor)
-			if !ok || accessOf(md) == buzzv1.Access_ACCESS_UNSPECIFIED {
+			if !ok || accessOf(md) == buzzv1.Access_ACCESS_UNSPECIFIED || accessOf(md) == buzzv1.Access_ACCESS_PUBLIC {
 				return nil, Refuse(connect.CodePermissionDenied, "No access rule for this method.")
 			}
 			var caller *Caller
@@ -105,6 +107,22 @@ func requireAccess(authenticate Authenticate) connect.UnaryInterceptorFunc {
 				return nil, err
 			}
 			return next(WithCaller(ctx, caller), req)
+		}
+	}
+}
+
+// requirePublic is requireAccess of the anonymous mount: a call runs only when
+// its method is ACCESS_PUBLIC, and nobody is asked who the caller is, so a
+// cookie or a header the request carries changes nothing and no handler has a
+// caller (CallerFrom fails).
+func requirePublic() connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			md, ok := req.Spec().Schema.(protoreflect.MethodDescriptor)
+			if !ok || accessOf(md) != buzzv1.Access_ACCESS_PUBLIC {
+				return nil, Refuse(connect.CodePermissionDenied, "No access rule for this method.")
+			}
+			return next(ctx, req)
 		}
 	}
 }

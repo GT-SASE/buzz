@@ -21,10 +21,6 @@ const maxSubjectRunes = 100
 // siteRepo is the GitHub repository the status reads.
 const siteRepo = "GT-SASE/buzz"
 
-// liveURL is the site whose footer version the status reads. It never touches
-// /api/health or any route that reads the database.
-const liveURL = "https://buzzsase.vercel.app/"
-
 // packageJSON is the part of a workspace's package.json the status reads.
 type packageJSON struct {
 	Name       string   `json:"name"`
@@ -308,8 +304,13 @@ func mainLine(gh ghFunc) (string, error) {
 
 var footerVersion = regexp.MustCompile(`v(?:<!-- -->)?(\d+\.\d+\.\d+)`)
 
-// liveVersion is the version in the live site's footer.
+// liveVersion is the version in the footer of the site at url: SITE_URL, which
+// never touches /api/health or any route that reads the database. An empty url
+// means SITE_URL is not set.
 func liveVersion(ctx context.Context, url string) string {
+	if url == "" {
+		return "live unknown (SITE_URL not set)"
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)

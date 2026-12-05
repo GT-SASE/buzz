@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
 // The web picks the session cookie's name by NODE_ENV in two places, the Auth.js
@@ -152,10 +153,10 @@ func TestTheSiteURLComesFromTheEnvironmentInOrder(t *testing.T) {
 		"VERCEL_ENV alone says nothing": {map[string]string{"VERCEL_ENV": "production"}, "http://localhost:3000", plainSessionCookie},
 	} {
 		getenv := func(key string) string { return tc.env[key] }
-		if got := siteURL(getenv); got != tc.site {
+		if got := siteurl.FromEnv(getenv); got != tc.site {
 			t.Errorf("%s: site = %q, want %q", name, got, tc.site)
 		}
-		if got := SessionCookieName(siteURL(getenv)); got != tc.cookie {
+		if got := SessionCookieName(siteurl.FromEnv(getenv)); got != tc.cookie {
 			t.Errorf("%s: cookie = %q, want %q", name, got, tc.cookie)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
 
 // SessionHeader carries the value of Auth.js's session cookie.
@@ -26,25 +27,6 @@ const (
 	secureSessionCookie = "__Secure-authjs.session-token"
 	plainSessionCookie  = "authjs.session-token"
 )
-
-// localSiteURL is the site when nothing says otherwise: a local server.
-const localSiteURL = "http://localhost:3000"
-
-// siteURL is the origin of the site, from the environment: SITE_URL, else
-// https://$VERCEL_PROJECT_PRODUCTION_URL (Vercel sets it on every deployment, a
-// preview included), else a local server.
-//
-// This is the order of internal/siteurl, which is not on main yet: swap this for
-// it when it lands.
-func siteURL(getenv func(string) string) string {
-	if u := getenv("SITE_URL"); u != "" {
-		return u
-	}
-	if host := getenv("VERCEL_PROJECT_PRODUCTION_URL"); host != "" {
-		return "https://" + host
-	}
-	return localSiteURL
-}
 
 // SessionCookieName is the cookie Auth.js sets for a site at url: the __Secure-
 // name, which a browser accepts only from a secure origin, unless the site is
@@ -70,7 +52,7 @@ type Sessions struct {
 // NewSessions reads sessions through pool, and a request's token from the cookie
 // this site's Auth.js sets (SessionCookieName of the site's URL).
 func NewSessions(pool *pgxpool.Pool) *Sessions {
-	return &Sessions{q: buzz.New(pool), cookie: SessionCookieName(siteURL(os.Getenv))}
+	return &Sessions{q: buzz.New(pool), cookie: SessionCookieName(siteurl.FromEnv(os.Getenv))}
 }
 
 // CookieName is the name of the cookie FromRequest reads, for the startup log.

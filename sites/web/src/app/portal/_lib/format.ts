@@ -6,7 +6,7 @@
  * laptop still set to another zone would otherwise see a different start time
  * than the one printed on the poster.
  */
-const ZONE = "America/New_York";
+import { CHAPTER_ZONE } from "~/lib/event-time";
 
 const dateAndTime = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -14,14 +14,14 @@ const dateAndTime = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 const dateOnly = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 function asRenderableDate(value: Date | string | number) {
@@ -36,12 +36,12 @@ const dateTimeAndYear = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 const yearOnly = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 export function formatEventTime(value: Date | string | number) {
@@ -60,7 +60,7 @@ const deadline = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 /** "Fri, May 1, 2026, 5:00 PM EDT", for close dates next to "(Atlanta time)" inputs. */
@@ -77,7 +77,7 @@ export function formatDate(value: Date | string | number) {
 const monthAndYear = new Intl.DateTimeFormat("en-US", {
   month: "long",
   year: "numeric",
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 /** "August 2026", for the membership card. */
@@ -93,7 +93,7 @@ const localInput = new Intl.DateTimeFormat("en-CA", {
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
 });
 
 /** For a datetime-local input, which wants "YYYY-MM-DDTHH:mm" in Atlanta time. */
@@ -107,7 +107,7 @@ export function toLocalInputValue(value: Date) {
 }
 
 const zoneParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: ZONE,
+  timeZone: CHAPTER_ZONE,
   hour12: false,
   year: "numeric",
   month: "2-digit",

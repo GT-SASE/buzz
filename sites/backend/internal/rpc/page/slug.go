@@ -65,3 +65,7 @@ func slugProblem(slug string) string {
 	}
 	return ""
 }
+
+// IsValidSlug is isValidPageSlug: whether a page could live at slug, which the
+// public reads check before they ask the database anything.
+func IsValidSlug(slug string) bool { return slugProblem(slug) == "" }

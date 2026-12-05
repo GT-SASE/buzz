@@ -223,3 +223,10 @@ func TestStatusSaysWhichPartIsUnavailable(t *testing.T) {
 		t.Errorf("status = %q", out)
 	}
 }
+
+func TestLiveSaysWhenNoSiteIsSet(t *testing.T) {
+	t.Parallel()
+	if got := liveVersion(context.Background(), ""); got != "live unknown (SITE_URL not set)" {
+		t.Errorf("liveVersion = %q", got)
+	}
+}

@@ -24,11 +24,26 @@ import (
 // the platform never routes an outside request to an RPC.
 const Prefix = "/rpc"
 
+// PublicPrefix is where the anonymous mount sits, the one path outside the Next
+// app's own that the public rewrites send here for an RPC (/api/public).
+const PublicPrefix = "/api/public"
+
 // maxReadBytes caps a request body. Vercel stops bodies at 4.5 MB first.
-const maxReadBytes = 5 << 20
+// publicMaxReadBytes caps one on the anonymous mount, whose requests are a few
+// short fields at most and whose caller is nobody in particular.
+const (
+	maxReadBytes       = 5 << 20
+	publicMaxReadBytes = 4 << 10
+)
 
 // Config wires a Mux to the rest of the server.
 type Config struct {
+	// Public makes this the anonymous mount, under PublicPrefix: it answers a
+	// request with no internal secret and no session, serves only ACCESS_PUBLIC
+	// methods, and refuses to register any other (the other Mux refuses to
+	// register those in turn). Internal and Authenticate are ignored: nothing
+	// the request carries says who it is from.
+	Public bool
 	// Internal says whether a request comes from the Next app. The Mux answers
 	// one that does not before it reads the path or the body. Nil refuses every
 	// request, so a Mux built without it serves no one.
@@ -47,32 +62,41 @@ type Mux struct {
 	files    *protoregistry.Files
 	internal func(http.Header) bool
 	log      io.Writer
+	prefix   string
+	public   bool
 }
 
 // NewMux returns an empty Mux. The interceptors run in this order: owing
 // (outermost, so it marks the error the client sees), failures (so it sees every
 // error), access, then protovalidate.
 func NewMux(cfg Config) *Mux {
-	return &Mux{
+	m := &Mux{
 		mux:      http.NewServeMux(),
 		files:    protoregistry.GlobalFiles,
 		internal: cfg.Internal,
 		log:      cfg.Log,
-		opts: []connect.HandlerOption{
-			connect.WithReadMaxBytes(maxReadBytes),
-			// No request compression. The cap above applies to the inflated
-			// bytes, but connect-go inflates the rest of an oversized body
-			// into io.Discard to report its size: a 4.5 MB gzip body would
-			// cost gigabytes of CPU before any interceptor runs.
-			connect.WithCompression("gzip", nil, nil),
-			connect.WithInterceptors(
-				owing(),
-				failures(cfg.Log),
-				requireAccess(cfg.Authenticate),
-				validate.NewInterceptor(),
-			),
-		},
+		prefix:   Prefix,
 	}
+	readMax, access := maxReadBytes, requireAccess(cfg.Authenticate)
+	if cfg.Public {
+		m.internal, m.prefix, m.public = nil, PublicPrefix, true
+		readMax, access = publicMaxReadBytes, requirePublic()
+	}
+	m.opts = []connect.HandlerOption{
+		connect.WithReadMaxBytes(readMax),
+		// No request compression. The cap above applies to the inflated
+		// bytes, but connect-go inflates the rest of an oversized body
+		// into io.Discard to report its size: a 4.5 MB gzip body would
+		// cost gigabytes of CPU before any interceptor runs.
+		connect.WithCompression("gzip", nil, nil),
+		connect.WithInterceptors(
+			owing(),
+			failures(cfg.Log),
+			access,
+			validate.NewInterceptor(),
+		),
+	}
+	return m
 }
 
 // Register mounts one service. newHandler is a generated NewXServiceHandler
@@ -91,17 +115,18 @@ func (m *Mux) Register(newHandler func(...connect.HandlerOption) (string, http.H
 	if !ok {
 		return fmt.Errorf("rpc: %s is not a service", name)
 	}
-	if err := checkAccess(sd); err != nil {
+	if err := errors.Join(checkAccess(sd), m.checkMount(sd)); err != nil {
 		return err
 	}
-	m.mux.Handle(Prefix+path, http.StripPrefix(Prefix, h))
+	m.mux.Handle(m.prefix+path, http.StripPrefix(m.prefix, h))
 	return nil
 }
 
 // ServeHTTP answers a request that is not from the Next app with Unauthenticated
-// before anything is routed or decoded, then hands the rest to the services.
+// before anything is routed or decoded, then hands the rest to the services. The
+// anonymous mount has no such check: it serves public methods only.
 func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if m.internal == nil || !m.internal(r.Header) {
+	if !m.public && (m.internal == nil || !m.internal(r.Header)) {
 		m.refuseOutsider(w, r)
 		return
 	}
@@ -129,6 +154,20 @@ func (m *Mux) refuseOutsider(w http.ResponseWriter, r *http.Request) {
 func accessOf(md protoreflect.MethodDescriptor) buzzv1.Access {
 	a, _ := proto.GetExtension(md.Options(), buzzv1.E_Access).(buzzv1.Access)
 	return a
+}
+
+// checkMount reports every method of sd that does not belong on this Mux: a
+// public method on the secret-gated one, where no role reaches it, or any other
+// on the anonymous one, where it would answer a caller nobody has identified.
+func (m *Mux) checkMount(sd protoreflect.ServiceDescriptor) error {
+	var errs []error
+	for i := range sd.Methods().Len() {
+		md := sd.Methods().Get(i)
+		if isPublic := accessOf(md) == buzzv1.Access_ACCESS_PUBLIC; isPublic != m.public {
+			errs = append(errs, fmt.Errorf("rpc: %s is %s and cannot be mounted under %s", md.FullName(), accessOf(md), m.prefix))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // checkAccess reports every method of sd that has no access option. Streaming

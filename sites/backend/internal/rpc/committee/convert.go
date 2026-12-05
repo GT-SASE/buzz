@@ -61,6 +61,19 @@ func committeeTexts(ids []buzzv1.CommitteeId) []string {
 	return out
 }
 
+// Offered is the committees of a cycle's column that the site knows, in
+// committeeIDs order, which is the order the public page lists them. An id
+// the site has no committee for is left out.
+func Offered(ids []string) []buzzv1.CommitteeId {
+	var out []buzzv1.CommitteeId
+	for _, id := range committeeIDs {
+		if slices.Contains(ids, id) {
+			out = append(out, committeeEnums[id])
+		}
+	}
+	return out
+}
+
 func textPtr(t pgtype.Text) *string {
 	if !t.Valid {
 		return nil

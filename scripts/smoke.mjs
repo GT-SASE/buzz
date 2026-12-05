@@ -2,8 +2,8 @@ import { siteUrl } from "./site-url.mjs";
 
 /**
  * Loads the pages people actually hit on the live site and exits non-zero if
- * any is down. The site URL comes from sites/web/src/data/site.ts so there is
- * one place to change it; SMOKE_URL overrides it.
+ * any is down. The site URL is SITE_URL (scripts/site-url.mjs); SMOKE_URL
+ * overrides it.
  */
 const base = siteUrl(process.env.SMOKE_URL);
 

@@ -11,7 +11,7 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file buzz/v1/options.proto.
  */
 export const file_buzz_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("ChVidXp6L3YxL29wdGlvbnMucHJvdG8SB2J1enoudjEqXwoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19NRU1CRVIQARISCg5BQ0NFU1NfT0ZGSUNFUhACEhYKEkFDQ0VTU19TVVBFUl9BRE1JThADOkkKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNGGAyABKA4yDy5idXp6LnYxLkFjY2Vzc1IGYWNjZXNzQpsBCgtjb20uYnV6ei52MUIMT3B0aW9uc1Byb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChVidXp6L3YxL29wdGlvbnMucHJvdG8SB2J1enoudjEqcgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19NRU1CRVIQARISCg5BQ0NFU1NfT0ZGSUNFUhACEhYKEkFDQ0VTU19TVVBFUl9BRE1JThADEhEKDUFDQ0VTU19QVUJMSUMQBDpJCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgOMg8uYnV6ei52MS5BY2Nlc3NSBmFjY2Vzc0KbAQoLY29tLmJ1enoudjFCDE9wdGlvbnNQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * Access is the lowest role that may call a method. The server refuses to
@@ -43,6 +43,15 @@ export enum Access {
    * @generated from enum value: ACCESS_SUPER_ADMIN = 3;
    */
   SUPER_ADMIN = 3,
+
+  /**
+   * Anyone, signed in or not. Not above SUPER_ADMIN: it is a different mount.
+   * Only the anonymous mount (/api/public) serves such a method, and it serves
+   * no other; /rpc refuses to register one.
+   *
+   * @generated from enum value: ACCESS_PUBLIC = 4;
+   */
+  PUBLIC = 4,
 }
 
 /**
