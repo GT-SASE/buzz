@@ -19,7 +19,9 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 // RESERVED_PAGE_SLUGS in sites/web/src/lib/page-slug.ts lists them. A page at
 // one of these would be shadowed by the static route, or would shadow a
 // metadata file. TestReservedSlugsMatchTheWebs and TestReservedSlugsTrackTheAppRouter
-// keep the two lists, and the route folders of sites/web, in step.
+// keep the two lists, and the route folders of sites/web, in step, and
+// TestReservedSlugsCoverTheBackendRewrites does the same for the paths that
+// vercel.toml sends to Go, which no folder holds.
 var reservedSlugs = map[string]bool{
 	"about":           true,
 	"api":             true,
