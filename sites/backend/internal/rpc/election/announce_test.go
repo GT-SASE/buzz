@@ -79,6 +79,7 @@ func (o *outbox) reset() {
 // a real notifier, as the server does. mailOn and hookOn say what is configured.
 func announcing(t *testing.T, mailOn, hookOn bool) (rig, *outbox) {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	out := &outbox{pool: pool}
 	n := &notify.Notifier{Site: "https://buzzsase.vercel.app", HTTP: &http.Client{Transport: out}}

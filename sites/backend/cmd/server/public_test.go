@@ -153,6 +153,7 @@ func TestPublicMountIsAnonymousPostOnlyAndSmall(t *testing.T) {
 // The banner over the wire: the same answer whoever asks and whatever they
 // bring, JSON that a browser or the web's own client can read, and never cached.
 func TestPublicMountAnswersTheBannerToAnyone(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	var asked atomic.Int32
 	engine := publicStack(t, &asked, stack{pool: pool}, 0)
@@ -241,6 +242,7 @@ func TestPublicMountDropsTheCallersDeadline(t *testing.T) {
 // With a deadline of a millisecond, a call is answered like any other and writes
 // nothing to the log, whatever the database takes.
 func TestPublicMountAnswersACallerWhoSetsAMillisecondDeadline(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	var asked atomic.Int32
 	var log strings.Builder
@@ -260,6 +262,7 @@ func TestPublicMountAnswersACallerWhoSetsAMillisecondDeadline(t *testing.T) {
 // and not a pool of them; a mount with no ttl sees a write at once. Only the
 // internet and a build see the one that keeps: nothing else is mounted on it.
 func TestPublicMountKeepsAnAnswerForItsTTL(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	var asked atomic.Int32
 	keeping := publicStack(t, &asked, stack{pool: pool}, time.Hour)
@@ -291,6 +294,7 @@ func TestPublicMountKeepsAnAnswerForItsTTL(t *testing.T) {
 // A database that fails is a 500 that says nothing about it, and the cause is in
 // the log; the web reads it as an error and keeps no empty banner.
 func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	pool.Close()
 	var asked atomic.Int32
@@ -320,6 +324,7 @@ func TestPublicMountFailsClosedAndQuietly(t *testing.T) {
 // the ones that take a slug or an id are asked about a row that exists, so the
 // answer is not an empty one that holds nothing.
 func TestEveryPublicMethodAnswersAnonymouslyAndHoldsNothingPrivate(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	for _, q := range []string{
 		`INSERT INTO buzz_user (id, email, role, name) VALUES ('officer', 'zqxofficer@example.test', 'SUPER_ADMIN', 'Boss'), ('seated', 'zqxseated@example.test', 'MEMBER', 'Seated')`,

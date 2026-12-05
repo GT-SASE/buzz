@@ -190,3 +190,19 @@ func migrateUp(ctx context.Context, rawURL, role string, set migrate.Set) error 
 	_, err = migrate.Up(ctx, conn, set)
 	return err
 }
+
+// Parallel is t.Parallel for a test that gets its database from this package: the
+// database belongs to the test alone, so the tests of a package can run side by
+// side. It is safe for a test that already called t.Parallel, or that makes more
+// than one database. A test that calls t.Setenv, or changes a package variable
+// another test reads, must not use it.
+func Parallel(t *testing.T) {
+	t.Helper()
+	defer func() {
+		// t.Parallel panics before it changes anything when it is called twice.
+		if r := recover(); r != nil && r != "testing: t.Parallel called multiple times" {
+			panic(r)
+		}
+	}()
+	t.Parallel()
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -62,16 +63,26 @@ type world struct {
 	logLines []string
 }
 
+// TestMain sets the Discord environment once: a test cannot call t.Setenv and run in
+// parallel, and these two values are the same for every test, whose Discord is a stand-in.
+func TestMain(m *testing.M) {
+	for name, value := range map[string]string{"DISCORD_BOT_TOKEN": "unit-test-token", "DISCORD_APP_ID": testsupport.FakeID()} {
+		if err := os.Setenv(name, value); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
+
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	testdb.Parallel(t)
 	b := testdb.NewBot(t)
 	store, err := bot.Open(t.Context(), b.BotURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(store.Close)
-	t.Setenv("DISCORD_BOT_TOKEN", "unit-test-token")
-	t.Setenv("DISCORD_APP_ID", testsupport.FakeID())
 	return &world{t: t, b: b, store: store, db: Store{Store: store}, channels: map[string]map[string]any{}}
 }
 

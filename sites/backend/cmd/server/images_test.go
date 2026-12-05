@@ -70,6 +70,7 @@ func imagePath(route, id string) string {
 // says, the stored row, and then the failure the case names.
 func seedImages(t *testing.T, id string, row *struct{ Bytes, Etag, ContentType string }, route, seat, db string) *pgxpool.Pool {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -267,6 +268,7 @@ func TestBoardPhotoAnswersAreAlikeWhateverFailed(t *testing.T) {
 // An id arrives percent-decoded, as Next gave it to the route, and an address that
 // cannot name an image is a 404 the answer to which is cached like any other miss.
 func TestImageRoutesReadTheIDAsSent(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	for _, id := range []string{"a b", "ü/€"} {
 		if _, err := pool.Exec(t.Context(),

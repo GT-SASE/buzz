@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -104,7 +105,7 @@ func NewBot(t testing.TB) *Bot {
 	if password == "" {
 		password = "bot-app-test" //nolint:gosec // G101: the login of a role on a disposable local server.
 	}
-	template, err := ensureBotTemplate(ctx, admin, base, password)
+	template, err := botTemplate(ctx, admin, base, password)
 	if err != nil {
 		t.Fatalf("build the bot template database: %v", err)
 	}
@@ -140,8 +141,8 @@ func NewBot(t testing.TB) *Bot {
 
 // ensureBotTemplate makes the roles and the template database for the current
 // bot migrations, named by a hash of it, once per server: concurrent test binaries queue on
-// an advisory lock. The password is set every time, because another suite on a shared
-// server may have changed it.
+// an advisory lock. The roles and password are set once per process and server, so
+// runs that share a server need the same BOT_APP_PASSWORD.
 func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password string) (string, error) {
 	sum := sha256.Sum256([]byte(migrations.BotSQL + botRoles))
 	name := "bot_tpl_" + hex.EncodeToString(sum[:6])
@@ -202,4 +203,32 @@ func buildBotTemplate(ctx context.Context, admin *pgx.Conn, base, name string) e
 	}
 	_, err = admin.Exec(ctx, "ALTER DATABASE "+quote(name)+" IS_TEMPLATE true")
 	return err
+}
+
+// botTemplates remembers the bot template this process has made ready, by server
+// and password. The roles, the template and bot_app's password are the same for
+// every test of a run, and ALTER ROLE on a shared catalog row is not free: each
+// one forced the next login of every connection to rebuild its caches.
+var botTemplates struct {
+	sync.Mutex
+	ready map[string]string
+}
+
+// botTemplate is ensureBotTemplate, once per server and password in this process.
+func botTemplate(ctx context.Context, admin *pgx.Conn, base, password string) (string, error) {
+	botTemplates.Lock()
+	defer botTemplates.Unlock()
+	key := base + "\x00" + password
+	if name, ok := botTemplates.ready[key]; ok {
+		return name, nil
+	}
+	name, err := ensureBotTemplate(ctx, admin, base, password)
+	if err != nil {
+		return "", err
+	}
+	if botTemplates.ready == nil {
+		botTemplates.ready = map[string]string{}
+	}
+	botTemplates.ready[key] = name
+	return name, nil
 }

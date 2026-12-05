@@ -45,6 +45,7 @@ type rig struct {
 
 func newRig(t *testing.T) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewMentorshipServiceHandler(New(pool), opts...)
