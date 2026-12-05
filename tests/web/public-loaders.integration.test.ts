@@ -62,11 +62,6 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
       `insert into buzz_page_redirect ("fromSlug", "pageId") values ($1, $2)`,
       [id("old-address"), id("renamed")],
     );
-    await pool.query(
-      `insert into buzz_page_image (id, "contentType", "byteSize", width, height, bytes, etag)
-       values ($1, 'image/webp', 3, 10, 10, 'AAEC', 'abc')`,
-      [id("image")],
-    );
 
     const day = 24 * 60 * 60 * 1000;
     const at = (days: number) => new Date(Date.now() + days * day);
@@ -131,9 +126,6 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     await pool.query(`delete from buzz_election where id = $1`, [electionId]);
     await pool.query(`delete from buzz_event where id = any($1)`, [eventIds]);
     await pool.query(`delete from buzz_page where slug = any($1)`, [pageSlugs]);
-    await pool.query(`delete from buzz_page_image where id = $1`, [
-      id("image"),
-    ]);
     await pool.query(`delete from buzz_committee_cycle where id = $1`, [
       cycleId,
     ]);
@@ -266,50 +258,5 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
 
     const seats = await boardFromResults();
     expect(seats?.filter((seat) => seat.role === "President")).toHaveLength(2);
-  });
-
-  it("serves a stored page image by id, and answers a revalidation with a 304", async () => {
-    const { GET } = await import("~/app/(marketing)/page-image/[id]/route");
-    const context = (imageId: string) => ({
-      params: Promise.resolve({ id: imageId }),
-    });
-    const url = "https://buzz.test/page-image/x";
-
-    const found = await GET(new Request(url), context(id("image")));
-    expect(found.status).toBe(200);
-    expect(found.headers.get("content-type")).toBe("image/webp");
-    expect(found.headers.get("etag")).toBe('"abc"');
-    expect(Buffer.from(await found.arrayBuffer())).toEqual(
-      Buffer.from("AAEC", "base64"),
-    );
-
-    const same = await GET(
-      new Request(url, { headers: { "if-none-match": '"abc"' } }),
-      context(id("image")),
-    );
-    expect(same.status).toBe(304);
-
-    expect((await GET(new Request(url), context(id("nope")))).status).toBe(404);
-  });
-
-  it("serves a board photo only for someone who holds a seat", async () => {
-    const { GET } = await import("~/app/(marketing)/board/photo/[id]/route");
-    const context = (userId: string) => ({
-      params: Promise.resolve({ id: userId }),
-    });
-    const url = "https://buzz.test/board/photo/x";
-
-    const seated = await GET(new Request(url), context(users[1]!));
-    expect(seated.status).toBe(200);
-    expect(seated.headers.get("etag")).toBe('"photo-etag"');
-    expect(seated.headers.get("content-type")).toBe("image/webp");
-
-    // A member with an uploaded photo who is not on the board is not served.
-    await pool.query(
-      `insert into buzz_board_photo ("userId", "contentType", "byteSize", bytes, etag)
-       values ($1, 'image/webp', 3, 'AAEC', 'other')`,
-      [users[2]!],
-    );
-    expect((await GET(new Request(url), context(users[0]!))).status).toBe(404);
   });
 });

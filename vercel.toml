@@ -91,6 +91,18 @@ destination = { service = "backend" }
 source = "/api/cron/discord-reminders"
 destination = { service = "backend" }
 
+# The public image routes (cmd/server/images.go): a stored page image, and the
+# board photo of someone who holds a seat. No folder of the web app holds
+# /page-image any more, so a rewrite source counts as a taken first segment
+# (tests/web/page-slug.test.ts, TestReservedSlugsTrackTheAppRouter).
+[[rewrites]]
+source = "/board/photo/(.*)"
+destination = { service = "backend" }
+
+[[rewrites]]
+source = "/page-image/(.*)"
+destination = { service = "backend" }
+
 # The public calendar feed, which calendar apps subscribe to: read and written by
 # the backend, answered with s-maxage=3600.
 [[rewrites]]
