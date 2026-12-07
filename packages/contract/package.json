@@ -22,7 +22,7 @@
     "@connectrpc/connect-web": "^2.3.0"
   },
   "devDependencies": {
-    "@bufbuild/buf": "^1.75.0",
+    "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "tsrs": "0.20.1-ts7.1.0-beta",
     "typescript-7": "npm:typescript@^7.0.0"
