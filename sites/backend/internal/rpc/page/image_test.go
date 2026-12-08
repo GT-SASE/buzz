@@ -117,7 +117,6 @@ func TestPageUploadImage(t *testing.T) {
 
 	t.Run("limits how fast one officer can reserve an upload", func(t *testing.T) {
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		var codes []connect.Code
 		for range 14 {
 			_, err := r.officer.ReserveImageUpload(t.Context(), connect.NewRequest(&buzzv1.PageServiceReserveImageUploadRequest{}))

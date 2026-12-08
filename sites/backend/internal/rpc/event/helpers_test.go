@@ -123,6 +123,7 @@ func setup(t *testing.T) *fixture {
 		HTTP: &http.Client{Transport: posted},
 		Log:  slog.New(slog.DiscardHandler),
 	})
+	svc.limit = rpctest.Limiter(pool)
 	svc.clock = func() time.Time { return clock }
 	svc.authSecret = func() string { return authSecret }
 	srv := rpctest.Start(t, func(o ...connect.HandlerOption) (string, http.Handler) {

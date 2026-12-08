@@ -47,6 +47,7 @@ func newRigAt(t *testing.T, now time.Time) rig {
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
+	svc.limit = rpctest.Limiter(pool)
 	svc.now = func() time.Time { return now }
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewMentorshipServiceHandler(svc, opts...)

@@ -25,8 +25,10 @@ import (
 
 func serve(t *testing.T, pool *pgxpool.Pool) *rpctest.Server {
 	t.Helper()
+	svc := New(pool)
+	svc.limit = rpctest.Limiter(pool)
 	return rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewPageServiceHandler(New(pool), opts...)
+		return buzzv1connect.NewPageServiceHandler(svc, opts...)
 	})
 }
 

@@ -67,7 +67,7 @@ var closes = at("2026-09-10T04:00:00Z")
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	tt = t
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	r := &rig{t: t, pool: pool, mail: &fakeMail{rejected: map[string]bool{}}, now: closes.Add(-24 * time.Hour)}
 	n := &notify.Notifier{
@@ -75,6 +75,7 @@ func newRig(t *testing.T) *rig {
 		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	svc := New(pool, n)
+	svc.limits = rpctest.Limiter(pool)
 	svc.now = func() time.Time { return r.now }
 	r.srv = rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewCommitteeServiceHandler(svc, opts...)
@@ -166,17 +167,21 @@ func treasury() *buzzv1.CommitteeServiceSubmitRequest {
 	}
 }
 
-// tt is the test that is running: ok reads it so that a call can be passed to
-// it whole, which Go does not allow beside another argument. The tests do not
-// run in parallel.
-var tt *testing.T
+// result is a call's response and error held as one value: Go does not allow
+// ok(t, call()) for a call that returns two, and ok needs the test beside it.
+type result[T any] struct {
+	res *connect.Response[T]
+	err error
+}
 
-func ok[T any](res *connect.Response[T], err error) *T {
-	tt.Helper()
-	if err != nil {
-		tt.Fatal(err)
+func of[T any](res *connect.Response[T], err error) result[T] { return result[T]{res, err} }
+
+func ok[T any](t testing.TB, r result[T]) *T {
+	t.Helper()
+	if r.err != nil {
+		t.Fatal(r.err)
 	}
-	return res.Msg
+	return r.res.Msg
 }
 
 const (
@@ -242,13 +247,12 @@ func TestOfficerProceduresRefuseAMember(t *testing.T) {
 // ports: tests/api/committee-router.test.ts "committee.mine"
 func TestMine(t *testing.T) {
 	t.Run("omits officer notes from the member payload", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		id := r.application("member-1", "submitted")
 		r.exec(`UPDATE buzz_committee_application SET "officerNotes" = 'do not leak this' WHERE id = $1`, id)
 
-		res := ok(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		res := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 		if res.Application.GetId() != id || res.Application.GetDiscordHandle() != "applicant" {
 			t.Errorf("application = %v", res.Application)
 		}
@@ -259,24 +263,22 @@ func TestMine(t *testing.T) {
 	})
 
 	t.Run("reports no cycle when officers have not opened one", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
-		res := ok(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		res := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 		if res.Cycle != nil || res.ClosesAt != nil || res.Open || res.Application != nil || res.Label != "Fall 2026" {
 			t.Errorf("got %v", res)
 		}
 	})
 
 	t.Run("a member never sees another member's application", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		r.application("member-2", "submitted")
-		res := ok(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		res := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 		if res.Application != nil {
 			t.Errorf("member-1 got %v", res.Application)
 		}
-		other := ok(r.member2().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		other := ok(t, of(r.member2().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 		if other.Application.GetUserId() != "member-2" {
 			t.Errorf("member-2 got %v", other.Application)
 		}
@@ -290,10 +292,9 @@ func TestSubmit(t *testing.T) {
 	}
 
 	t.Run("inserts a first-time treasury application", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
-		a := ok(submit(r, treasury()))
+		a := ok(t, of(submit(r, treasury())))
 		if a.UserId != "member-1" || a.Cycle != "fall-2026" || a.Status != buzzv1.CommitteeStatus_COMMITTEE_STATUS_SUBMITTED ||
 			!a.WantsTreasury || a.WantsEvents || a.GetTreasuryWhy() != "I want to learn how SASE handles money." {
 			t.Errorf("application = %v", a)
@@ -305,7 +306,6 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("refuses a committee the cycle is not taking", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes, "website")
 		_, err := submit(r, treasury())
@@ -316,7 +316,6 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("refuses to rewrite a row already in review", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		id := r.application("member-1", "interviewing")
@@ -328,7 +327,6 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("refuses after the cycle closes", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		r.now = closes
@@ -337,21 +335,19 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("refuses when no cycle is open this semester", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		_, err := submit(r, treasury())
 		rpctest.Refused(t, "call", err, connect.CodeInvalidArgument, "Committee applications are closed.")
 	})
 
 	t.Run("rewrites an application still in the inbox", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
-		first := ok(submit(r, treasury()))
+		first := ok(t, of(submit(r, treasury())))
 		again := treasury()
 		again.DiscordHandle = "  samanyu2  "
 		again.WantsEvents, again.EventsWhy = true, ptr("Run the socials.")
-		second := ok(submit(r, again))
+		second := ok(t, of(submit(r, again)))
 		if second.Id != first.Id || second.DiscordHandle != "samanyu2" || !second.WantsEvents || second.UpdatedAt == nil {
 			t.Errorf("second = %v", second)
 		}
@@ -361,20 +357,18 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("keeps a committee the member already saved after the cycle closes it", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
-		ok(submit(r, treasury()))
+		ok(t, of(submit(r, treasury())))
 		r.exec(`UPDATE buzz_committee_cycle SET committees = ARRAY['website']`)
 		again := treasury()
 		again.Comments = ptr("edited")
-		if got := ok(submit(r, again)).GetComments(); got != "edited" {
+		if got := ok(t, of(submit(r, again))).GetComments(); got != "edited" {
 			t.Errorf("comments = %q", got)
 		}
 	})
 
 	t.Run("recognises a second application to a cycle as a unique violation", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		q := buzz.New(r.pool)
@@ -388,7 +382,6 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("refuses an invalid application with the web's messages", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		_, err := submit(r, &buzzv1.CommitteeServiceSubmitRequest{DiscordHandle: "x", WantsEvents: true})
@@ -409,9 +402,7 @@ func TestSubmit(t *testing.T) {
 	})
 
 	t.Run("limits an applicant to 10 a minute on the key the TypeScript uses", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		r.cycle("fall-2026", closes)
 		for i := range 10 {
 			if _, err := submit(r, treasury()); err != nil {
@@ -429,18 +420,16 @@ func TestSubmit(t *testing.T) {
 // ports: tests/api/committee-router.test.ts "committee.withdraw"
 func TestWithdraw(t *testing.T) {
 	t.Run("marks a submitted row withdrawn", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		id := r.application("member-1", "submitted")
-		a := ok(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{})))
+		a := ok(t, of(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{}))))
 		if a.Id != id || a.Status != buzzv1.CommitteeStatus_COMMITTEE_STATUS_WITHDRAWN || a.UpdatedAt == nil {
 			t.Errorf("application = %v", a)
 		}
 	})
 
 	t.Run("is NOT_FOUND without an application", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		_, err := r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{}))
@@ -448,7 +437,6 @@ func TestWithdraw(t *testing.T) {
 	})
 
 	t.Run("refuses a row already in review", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.cycle("fall-2026", closes)
 		id := r.application("member-1", "accepted")
@@ -473,10 +461,9 @@ const (
 // ports: tests/api/committee-router.test.ts "committee.setStatus"
 func TestSetStatus(t *testing.T) {
 	t.Run("lets an officer move a row to interviewing", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
-		res := ok(setStatus(r, id, interviewing))
+		res := ok(t, of(setStatus(r, id, interviewing)))
 		if res.Status != interviewing || res.UpdatedAt == nil {
 			t.Errorf("application = %v", res)
 		}
@@ -486,10 +473,9 @@ func TestSetStatus(t *testing.T) {
 	})
 
 	t.Run("logs the decision with the status it replaced", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
-		ok(setStatus(r, id, accepted))
+		ok(t, of(setStatus(r, id, accepted)))
 		want := []auditRow{{
 			ActorID: "officer-1", Action: "committee.set_status", TargetType: "application",
 			TargetID: &id, TargetLabel: ptr("member-1@gatech.edu"),
@@ -502,10 +488,9 @@ func TestSetStatus(t *testing.T) {
 	})
 
 	t.Run("logs nothing when the status is the one it already had", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "accepted")
-		res := ok(setStatus(r, id, accepted))
+		res := ok(t, of(setStatus(r, id, accepted)))
 		if rows := r.audit(); len(rows) != 0 {
 			t.Errorf("audit = %+v", rows)
 		}
@@ -519,7 +504,6 @@ func TestSetStatus(t *testing.T) {
 	})
 
 	t.Run("is NOT_FOUND, and logs nothing, for an application that is not there", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		_, err := setStatus(r, "missing", accepted)
 		rpctest.Refused(t, "call", err, connect.CodeNotFound, notFoundMsg)
@@ -529,7 +513,6 @@ func TestSetStatus(t *testing.T) {
 	})
 
 	t.Run("refuses a status the contract does not have", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		for _, s := range []buzzv1.CommitteeStatus{buzzv1.CommitteeStatus_COMMITTEE_STATUS_UNSPECIFIED, 99} {
@@ -547,7 +530,6 @@ func TestSetStatus(t *testing.T) {
 // ports: tests/integration/notifications.integration.test.ts "application decisions"
 func TestApplicationDecisions(t *testing.T) {
 	t.Run("email the applicant, and only once the decision has committed", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.exec(`UPDATE buzz_user SET name = 'Ada Lovelace' WHERE id = 'member-1'`)
 		id := r.application("member-1", "submitted")
@@ -561,7 +543,7 @@ func TestApplicationDecisions(t *testing.T) {
 			return s
 		}
 
-		res := ok(setStatus(r, id, accepted))
+		res := ok(t, of(setStatus(r, id, accepted)))
 		if n := res.Notice; n.Sent != 1 || n.Failed != 0 || n.Skipped != 0 || n.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF {
 			t.Errorf("notice = %v", n)
 		}
@@ -575,24 +557,22 @@ func TestApplicationDecisions(t *testing.T) {
 	})
 
 	t.Run("are sent even to a member who switched every optional email off", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.exec(`INSERT INTO buzz_notification_preference ("userId", "eventEmails", "electionEmails") VALUES ('member-1', false, false)`)
 		id := r.application("member-1", "submitted")
-		res := ok(setStatus(r, id, declined))
+		res := ok(t, of(setStatus(r, id, declined)))
 		if res.Notice.Sent != 1 || len(r.mail.sent) != 1 || r.mail.sent[0].To != "member-1@gatech.edu" {
 			t.Errorf("notice = %v, sent = %+v", res.Notice, r.mail.sent)
 		}
 	})
 
 	t.Run("say nothing for a status that is not a decision, or one already set", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
-		interview := ok(setStatus(r, id, interviewing))
-		ok(setStatus(r, id, accepted))
+		interview := ok(t, of(setStatus(r, id, interviewing)))
+		ok(t, of(setStatus(r, id, accepted)))
 		r.mail.sent = nil
-		again := ok(setStatus(r, id, accepted))
+		again := ok(t, of(setStatus(r, id, accepted)))
 		for name, n := range map[string]*buzzv1.Notice{"interviewing": interview.Notice, "again": again.Notice} {
 			if n.Sent != 0 || n.Failed != 0 || n.Channel != buzzv1.NoticeChannel_NOTICE_CHANNEL_OFF {
 				t.Errorf("%s: notice = %v, want none", name, n)
@@ -604,11 +584,10 @@ func TestApplicationDecisions(t *testing.T) {
 	})
 
 	t.Run("keep the decision when the email bounces, and report it", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		r.mail.rejected["member-1@gatech.edu"] = true
-		res := ok(setStatus(r, id, accepted))
+		res := ok(t, of(setStatus(r, id, accepted)))
 		if res.Status != accepted || res.Notice.Failed != 1 || res.Notice.Sent != 0 {
 			t.Errorf("response = %v", res)
 		}
@@ -618,7 +597,6 @@ func TestApplicationDecisions(t *testing.T) {
 	})
 
 	t.Run("keep the decision when email is not configured, and report it", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		svc := New(r.pool, &notify.Notifier{Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -627,14 +605,13 @@ func TestApplicationDecisions(t *testing.T) {
 			return buzzv1connect.NewCommitteeServiceHandler(svc, opts...)
 		})
 		c := buzzv1connect.NewCommitteeServiceClient(http.DefaultClient, srv.URL, rpctest.As("officer-1", "ADMIN"))
-		res := ok(c.SetStatus(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetStatusRequest{Id: id, Status: declined})))
+		res := ok(t, of(c.SetStatus(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetStatusRequest{Id: id, Status: declined}))))
 		if res.Notice.Failed != 1 || r.status(id) != "declined" || len(r.mail.sent) != 0 {
 			t.Errorf("notice = %v, status = %s", res.Notice, r.status(id))
 		}
 	})
 
 	t.Run("send nothing when the decision rolls back", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		// The audit row is written inside the transaction; refuse it.
@@ -653,12 +630,11 @@ func TestApplicationDecisions(t *testing.T) {
 // ports: tests/api/committee-router.test.ts "committee.exportCycle"
 func TestExportCycle(t *testing.T) {
 	t.Run("logs the export with its cycle and row count", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.exec(`UPDATE buzz_user SET name = 'Ada' WHERE id = 'member-1'`)
 		r.application("member-1", "submitted")
 		r.application("member-2", "submitted")
-		res := ok(r.officer().ExportCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceExportCycleRequest{Cycle: ptr("fall-2026")})))
+		res := ok(t, of(r.officer().ExportCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceExportCycleRequest{Cycle: ptr("fall-2026")}))))
 		if len(res.Rows) != 2 || res.Truncated || res.Cycle != "fall-2026" {
 			t.Fatalf("response = %v", res)
 		}
@@ -677,13 +653,11 @@ func TestExportCycle(t *testing.T) {
 	})
 
 	t.Run("takes the default cycle and limits an officer to 5 a minute", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
-		rpctest.FreshMinute(t)
 		r.cycle("fall-2026", closes)
 		r.application("member-1", "submitted")
 		for i := range 5 {
-			res := ok(r.officer().ExportCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceExportCycleRequest{})))
+			res := ok(t, of(r.officer().ExportCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceExportCycleRequest{}))))
 			if res.Cycle != "fall-2026" || len(res.Rows) != 1 {
 				t.Fatalf("call %d: %v", i+1, res)
 			}
@@ -699,7 +673,6 @@ func TestExportCycle(t *testing.T) {
 // ports: committee.list, committee.byId and committee.setNotes of committee.ts
 func TestOfficerReads(t *testing.T) {
 	t.Run("list is one cycle newest first, with who applied", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.exec(`UPDATE buzz_user SET name = 'Ada' WHERE id = 'member-1'`)
 		first := r.application("member-1", "submitted")
@@ -707,7 +680,7 @@ func TestOfficerReads(t *testing.T) {
 		r.exec(`UPDATE buzz_committee_application SET "submittedAt" = now() - interval '1 day' WHERE id = $1`, first)
 		r.exec(`INSERT INTO buzz_committee_application ("userId", cycle, "wantsEvents", "discordHandle") VALUES ('officer-1', 'spring-2027', true, 'x')`)
 
-		res := ok(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{Cycle: ptr("fall-2026")})))
+		res := ok(t, of(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{Cycle: ptr("fall-2026")}))))
 		if len(res.Rows) != 2 || res.Rows[0].Id != second || res.Rows[1].Id != first {
 			t.Fatalf("rows = %v", res.Rows)
 		}
@@ -720,27 +693,25 @@ func TestOfficerReads(t *testing.T) {
 	})
 
 	t.Run("list with no cycle takes the current one, else the latest to close", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		r.exec(`INSERT INTO buzz_committee_application ("userId", cycle, "wantsEvents", "discordHandle") VALUES ('member-1', 'spring-2020', true, 'x')`)
 		r.cycle("spring-2020", at("2020-02-01T00:00:00Z"))
-		res := ok(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{})))
+		res := ok(t, of(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{}))))
 		if len(res.Rows) != 1 {
 			t.Errorf("rows = %v, want the latest cycle's", res.Rows)
 		}
 		r.cycle("fall-2026", closes)
-		res = ok(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{})))
+		res = ok(t, of(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{}))))
 		if len(res.Rows) != 0 {
 			t.Errorf("rows = %v, want the current cycle's (none)", res.Rows)
 		}
 	})
 
 	t.Run("byId is the application with its notes, or NOT_FOUND", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		r.exec(`UPDATE buzz_committee_application SET "officerNotes" = 'strong' WHERE id = $1`, id)
-		res := ok(r.officer().ById(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceByIdRequest{Id: id})))
+		res := ok(t, of(r.officer().ById(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceByIdRequest{Id: id}))))
 		if res.GetOfficerNotes() != "strong" || res.Email != "member-1@gatech.edu" {
 			t.Errorf("application = %v", res)
 		}
@@ -749,23 +720,22 @@ func TestOfficerReads(t *testing.T) {
 	})
 
 	t.Run("setNotes trims, clears on empty, and is NOT_FOUND for a missing row", func(t *testing.T) {
-		tt = t
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
 		set := func(s *string) (*connect.Response[buzzv1.CommitteeServiceSetNotesResponse], error) {
 			return r.officer().SetNotes(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetNotesRequest{Id: id, OfficerNotes: s}))
 		}
-		if got := ok(set(ptr("  call back  "))); got.GetOfficerNotes() != "call back" || got.UpdatedAt == nil {
+		if got := ok(t, of(set(ptr("  call back  ")))); got.GetOfficerNotes() != "call back" || got.UpdatedAt == nil {
 			t.Errorf("got %v", got)
 		}
-		if got := ok(set(ptr("   "))); got.OfficerNotes != nil {
+		if got := ok(t, of(set(ptr("   ")))); got.OfficerNotes != nil {
 			t.Errorf("notes = %q, want cleared", got.GetOfficerNotes())
 		}
 		if got := r.queryString(`SELECT coalesce("officerNotes", 'NULL') FROM buzz_committee_application WHERE id = $1`, id); got != "NULL" {
 			t.Errorf("column = %q, want NULL", got)
 		}
-		ok(set(ptr("x")))
-		if got := ok(set(nil)); got.OfficerNotes != nil {
+		ok(t, of(set(ptr("x"))))
+		if got := ok(t, of(set(nil))); got.OfficerNotes != nil {
 			t.Errorf("an omitted notes field left %q", got.GetOfficerNotes())
 		}
 		_, err := set(ptr(strings.Repeat("n", 4001)))
@@ -787,11 +757,10 @@ func TestCommitteeCycles(t *testing.T) {
 		return c.OpenCycle(t.Context(), connect.NewRequest(req))
 	}
 	mine := func(c buzzv1connect.CommitteeServiceClient) *buzzv1.CommitteeServiceMineResponse {
-		return ok(c.Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		return ok(t, of(c.Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 	}
 
 	t.Run("refuses applications before officers open the semester", func(t *testing.T) {
-		tt = t
 		got := mine(r.member())
 		if got.Cycle != nil || got.Label != "Spring 2091" || got.Open {
 			t.Errorf("mine = %v", got)
@@ -801,7 +770,6 @@ func TestCommitteeCycles(t *testing.T) {
 	})
 
 	t.Run("keeps opening cycles to officers and future dates", func(t *testing.T) {
-		tt = t
 		_, err := open(r.member(), &buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(closesAt)})
 		rpctest.Refused(t, "call", err, connect.CodePermissionDenied, officerOnly)
 		_, err = open(r.officer(), &buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(now.Add(-time.Second))})
@@ -811,8 +779,7 @@ func TestCommitteeCycles(t *testing.T) {
 	})
 
 	t.Run("opens this semester once, then takes applications", func(t *testing.T) {
-		tt = t
-		opened := ok(open(r.officer(), &buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(closesAt)}))
+		opened := ok(t, of(open(r.officer(), &buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(closesAt)})))
 		if opened.Id != cycle || opened.GetCreatedById() != "officer-1" || len(opened.Committees) != 4 || opened.UpdatedAt == nil {
 			t.Errorf("opened = %v", opened)
 		}
@@ -824,24 +791,23 @@ func TestCommitteeCycles(t *testing.T) {
 		if got := mine(r.member()); got.GetCycle() != cycle || !got.Open {
 			t.Errorf("mine = %v", got)
 		}
-		applied := ok(r.member().Submit(t.Context(), connect.NewRequest(treasury())))
+		applied := ok(t, of(r.member().Submit(t.Context(), connect.NewRequest(treasury()))))
 		if applied.Cycle != cycle || applied.Status != buzzv1.CommitteeStatus_COMMITTEE_STATUS_SUBMITTED {
 			t.Errorf("applied = %v", applied)
 		}
 
-		listed := ok(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{Cycle: ptr(cycle)})))
+		listed := ok(t, of(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{Cycle: ptr(cycle)}))))
 		if len(listed.Rows) != 1 || listed.Rows[0].UserId != "member-1" {
 			t.Errorf("listed = %v", listed.Rows)
 		}
-		cycles := ok(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{})))
+		cycles := ok(t, of(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{}))))
 		if cycles.Current != cycle || len(cycles.Cycles) != 1 || !cycles.Cycles[0].Open || cycles.Cycles[0].Applications != 1 || cycles.Cycles[0].Label != "Spring 2091" {
 			t.Errorf("cycles = %v", cycles)
 		}
 	})
 
 	t.Run("closes early when an officer moves the date to now", func(t *testing.T) {
-		tt = t
-		moved := ok(r.officer().SetCycleCloses(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleClosesRequest{Id: cycle, ClosesAt: timestamppb.New(now)})))
+		moved := ok(t, of(r.officer().SetCycleCloses(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleClosesRequest{Id: cycle, ClosesAt: timestamppb.New(now)}))))
 		if moved.UpdatedAt == nil || !moved.ClosesAt.AsTime().Equal(now) {
 			t.Errorf("moved = %v", moved)
 		}
@@ -863,13 +829,12 @@ func TestCommitteeCycleOpenedInDecember(t *testing.T) {
 		return r.officer().OpenCycle(t.Context(), connect.NewRequest(req))
 	}
 	mine := func() *buzzv1.CommitteeServiceMineResponse {
-		return ok(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+		return ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 	}
 
 	t.Run("names the cycle for the semester it recruits, not the day it opened", func(t *testing.T) {
-		tt = t
 		r.now = at("2094-12-20T17:00:00Z")
-		if got := ok(open(&buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(closesAt)})).Id; got != "spring-2095" {
+		if got := ok(t, of(open(&buzzv1.CommitteeServiceOpenCycleRequest{ClosesAt: timestamppb.New(closesAt)}))).Id; got != "spring-2095" {
 			t.Errorf("id = %q, want spring-2095", got)
 		}
 		if got := mine(); got.GetCycle() != "spring-2095" || !got.Open {
@@ -878,44 +843,42 @@ func TestCommitteeCycleOpenedInDecember(t *testing.T) {
 	})
 
 	t.Run("keeps taking applications after January 1", func(t *testing.T) {
-		tt = t
 		r.now = at("2095-01-02T17:00:00Z")
 		if got := mine(); got.GetCycle() != "spring-2095" || got.Label != "Spring 2095" || !got.Open {
 			t.Errorf("mine = %v", got)
 		}
-		applied := ok(r.member().Submit(t.Context(), connect.NewRequest(treasury())))
+		applied := ok(t, of(r.member().Submit(t.Context(), connect.NewRequest(treasury()))))
 		if applied.Cycle != "spring-2095" || applied.Status != buzzv1.CommitteeStatus_COMMITTEE_STATUS_SUBMITTED {
 			t.Errorf("applied = %v", applied)
 		}
 		if got := mine(); got.Application.GetCycle() != "spring-2095" {
 			t.Errorf("mine = %v", got)
 		}
-		cycles := ok(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{})))
+		cycles := ok(t, of(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{}))))
 		if cycles.Current != "spring-2095" || cycles.Cycles[0].Id != "spring-2095" || !cycles.Cycles[0].Open || cycles.Cycles[0].Applications != 1 {
 			t.Errorf("cycles = %v", cycles)
 		}
-		listed := ok(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{})))
+		listed := ok(t, of(r.officer().List(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceListRequest{}))))
 		if len(listed.Rows) != 1 {
 			t.Errorf("listed = %v", listed.Rows)
 		}
-		withdrawn := ok(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{})))
+		withdrawn := ok(t, of(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{}))))
 		if withdrawn.Cycle != "spring-2095" || withdrawn.Status != buzzv1.CommitteeStatus_COMMITTEE_STATUS_WITHDRAWN {
 			t.Errorf("withdrawn = %v", withdrawn)
 		}
 	})
 
 	t.Run("takes an explicit semester when the close date falls in the other one", func(t *testing.T) {
-		tt = t
 		r.now = at("2095-12-20T17:00:00Z")
 		// Closes December 31, which is still fall by the calendar.
-		got := ok(open(&buzzv1.CommitteeServiceOpenCycleRequest{Semester: ptr("spring-2096"), ClosesAt: timestamppb.New(at("2096-01-01T04:00:00Z"))}))
+		got := ok(t, of(open(&buzzv1.CommitteeServiceOpenCycleRequest{Semester: ptr("spring-2096"), ClosesAt: timestamppb.New(at("2096-01-01T04:00:00Z"))})))
 		if got.Id != "spring-2096" {
 			t.Errorf("id = %q", got.Id)
 		}
 		_, err := open(&buzzv1.CommitteeServiceOpenCycleRequest{Semester: ptr("spring-2099"), ClosesAt: timestamppb.New(at("2096-01-01T04:00:00Z"))})
 		rpctest.Refused(t, "call", err, connect.CodeInvalidArgument, "Open applications for this semester or the next one.")
 
-		cycles := ok(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{})))
+		cycles := ok(t, of(r.officer().Cycles(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceCyclesRequest{}))))
 		var ids []string
 		for _, o := range cycles.Openable {
 			ids = append(ids, o.Id)
@@ -936,17 +899,15 @@ func TestOpenCycleCommittees(t *testing.T) {
 	)
 
 	t.Run("stores the committees in canonical order, once each", func(t *testing.T) {
-		tt = t
-		got := ok(r.officer().OpenCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceOpenCycleRequest{
+		got := ok(t, of(r.officer().OpenCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceOpenCycleRequest{
 			ClosesAt: timestamppb.New(at("2091-02-15T05:00:00Z")), Committees: list(website, events, website),
-		})))
+		}))))
 		if !reflect.DeepEqual(got.Committees, []buzzv1.CommitteeId{events, website}) {
 			t.Errorf("committees = %v", got.Committees)
 		}
 	})
 
 	t.Run("refuses an empty list that was sent", func(t *testing.T) {
-		tt = t
 		_, err := r.officer().OpenCycle(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceOpenCycleRequest{
 			Semester: ptr("fall-2091"), ClosesAt: timestamppb.New(at("2091-09-15T05:00:00Z")), Committees: list(),
 		}))
@@ -956,10 +917,9 @@ func TestOpenCycleCommittees(t *testing.T) {
 	})
 
 	t.Run("setCycleCommittees replaces them, and is NOT_FOUND for a cycle that is not there", func(t *testing.T) {
-		tt = t
-		got := ok(r.officer().SetCycleCommittees(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleCommitteesRequest{
+		got := ok(t, of(r.officer().SetCycleCommittees(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleCommitteesRequest{
 			Id: "spring-2091", Committees: list(buzzv1.CommitteeId_COMMITTEE_ID_TREASURY),
-		})))
+		}))))
 		if !reflect.DeepEqual(got.Committees, []buzzv1.CommitteeId{buzzv1.CommitteeId_COMMITTEE_ID_TREASURY}) || got.UpdatedAt == nil {
 			t.Errorf("cycle = %v", got)
 		}
@@ -970,7 +930,6 @@ func TestOpenCycleCommittees(t *testing.T) {
 	})
 
 	t.Run("setCycleCommittees refuses an empty list at committees too", func(t *testing.T) {
-		tt = t
 		_, err := r.officer().SetCycleCommittees(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleCommitteesRequest{
 			Id: "spring-2091", Committees: list(),
 		}))
@@ -978,7 +937,6 @@ func TestOpenCycleCommittees(t *testing.T) {
 	})
 
 	t.Run("rejects a malformed semester id", func(t *testing.T) {
-		tt = t
 		for _, id := range []string{"", "fall2026", "winter-2026", "fall-26", "fall-2026\n"} {
 			_, err := r.officer().SetCycleCloses(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleClosesRequest{Id: id, ClosesAt: timestamppb.Now()}))
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -994,7 +952,7 @@ func TestWithoutTheCommitteeTables(t *testing.T) {
 	r := newRig(t)
 	r.exec(`DROP TABLE buzz_committee_application, buzz_committee_cycle CASCADE`)
 
-	mine := ok(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{})))
+	mine := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
 	if mine.Cycle != nil || mine.Application != nil || mine.Open {
 		t.Errorf("mine = %v", mine)
 	}
@@ -1002,7 +960,7 @@ func TestWithoutTheCommitteeTables(t *testing.T) {
 		"no cycle named": {},
 		"a cycle named":  {Cycle: ptr("fall-2026")},
 	} {
-		if list := ok(r.officer().List(t.Context(), connect.NewRequest(req))); len(list.Rows) != 0 {
+		if list := ok(t, of(r.officer().List(t.Context(), connect.NewRequest(req)))); len(list.Rows) != 0 {
 			t.Errorf("%s: rows = %v", name, list.Rows)
 		}
 	}
