@@ -27,18 +27,14 @@ func codes(t *testing.T) Codes {
 
 func at(ms int64) time.Time { return time.UnixMilli(ms) }
 
-// What the TypeScript implementation made for these, frozen when it was deleted.
+// Window 0's code, frozen from the TypeScript; every code is now window 0's.
 var vectors = []struct {
 	eventID, key string
 	at           int64
 	want         string
 }{
-	{eventID: "event-1", key: "ABCD2345", at: 1795561200000, want: "ABCD2345BMMFG2N8"},
-	{eventID: "event-1", key: "ABCD2345", at: 1795561230000, want: "ABCD2345EAAMCTDZ"},
-	{eventID: "event-2", key: "ABCD2345", at: 1795561200000, want: "ABCD2345F487C63N"},
-	{eventID: "5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", key: "SASEGT26", at: 1800037829999, want: "SASEGT26K4V3E7N5"},
-	{eventID: "5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", key: "SASEGT26", at: 1800037830000, want: "SASEGT26FB9CX8ZK"},
 	{eventID: "e", key: "K", at: 0, want: "K7PQCHEKV"},
+	{eventID: "e", key: "K", at: 1795561200000, want: "K7PQCHEKV"},
 }
 
 func TestCodesMatchTheFrozenVectors(t *testing.T) {
@@ -48,7 +44,7 @@ func TestCodesMatchTheFrozenVectors(t *testing.T) {
 			t.Errorf("For(%q, %q, %d) = %q, want %q", v.eventID, v.key, v.at, got, v.want)
 		}
 		if !c.IsCurrent(v.eventID, v.key, v.want, at(v.at)) {
-			t.Errorf("the vector %q is not accepted in its own window", v.want)
+			t.Errorf("the vector %q is not accepted", v.want)
 		}
 	}
 }
@@ -67,37 +63,17 @@ func TestIsTheStoredKeyFollowedByAMACOfTheWindow(t *testing.T) {
 	}
 }
 
-func TestIsTheSameInsideOneWindowAndChangesAtItsEdge(t *testing.T) {
-	c := codes(t)
-	win := Window.Milliseconds()
-	if c.For("event-1", "ABCD2345", at(t0)) != c.For("event-1", "ABCD2345", at(t0+win-1)) {
-		t.Error("the code changed inside a window")
-	}
-	if c.For("event-1", "ABCD2345", at(t0)) == c.For("event-1", "ABCD2345", at(t0+win)) {
-		t.Error("the code did not change at the edge of the window")
-	}
-	if got := WindowEnd(at(t0)); !got.Equal(at(t0 + win)) {
-		t.Errorf("WindowEnd = %v", got)
-	}
-	if got := WindowEnd(at(t0 + win - 1)); !got.Equal(at(t0 + win)) {
-		t.Errorf("WindowEnd at the last millisecond = %v", got)
-	}
-}
-
-func TestIsAcceptedInItsOwnWindowAndTheNextButNotTheOneAfter(t *testing.T) {
+func TestIsStaticAndAcceptedAtAnyTime(t *testing.T) {
 	c := codes(t)
 	win := Window.Milliseconds()
 	code := c.For("event-1", "ABCD2345", at(t0))
-	for _, ms := range []int64{t0, t0 + win - 1, t0 + win, t0 + 2*win - 1} {
+	for _, ms := range []int64{t0 - 1, t0, t0 + win, t0 + 100*win, t0 + 1_000_000*win} {
+		if got := c.For("event-1", "ABCD2345", at(ms)); got != code {
+			t.Errorf("code changed at +%d ms", ms-t0)
+		}
 		if !c.IsCurrent("event-1", "ABCD2345", code, at(ms)) {
 			t.Errorf("refused at +%d ms", ms-t0)
 		}
-	}
-	if c.IsCurrent("event-1", "ABCD2345", code, at(t0+2*win)) {
-		t.Error("accepted two windows later")
-	}
-	if c.IsCurrent("event-1", "ABCD2345", code, at(t0-1)) {
-		t.Error("accepted before its window")
 	}
 }
 

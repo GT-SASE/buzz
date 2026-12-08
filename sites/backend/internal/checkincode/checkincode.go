@@ -1,9 +1,9 @@
-// Package checkincode is the rotating check-in code.
+// Package checkincode is the static check-in code.
 //
 // A code is `<key><mac>`: key is the event's stored checkInCode, which only
 // finds the row, and mac is MACLength characters of HMAC-SHA256 over
-// "<event id>:<window>", in Alphabet. The stored key alone admits nobody. A code
-// is valid in the 30 second window it was issued for and the one before it.
+// "<event id>:0", in Alphabet. The stored key alone admits nobody. A code does
+// not rotate: it stays the same until the event's key is regenerated.
 // The MAC key is derived from AUTH_SECRET, so there is no variable of its own, and
 // a secret shorter than MinSecretLen is refused as an unset one is.
 package checkincode
@@ -26,8 +26,8 @@ import (
 // Window is how long one code is on screen.
 const Window = 30 * time.Second
 
-// windowsAccepted is the windows a code is accepted in, counting its own.
-const windowsAccepted = 2
+// staticWindow is the one window every code is made for, so codes do not rotate.
+const staticWindow = 0
 
 // Alphabet is Crockford-style base32 without I, L, O, U, 0 and 1: members read
 // these codes off a projector and type them on a phone. The stored key uses it
@@ -102,24 +102,17 @@ func (c Codes) mac(eventID string, window int64) string {
 
 // For is the code to show for the window that contains at.
 func (c Codes) For(eventID, storedKey string, at time.Time) string {
-	return storedKey + c.mac(eventID, WindowAt(at))
+	return storedKey + c.mac(eventID, staticWindow)
 }
 
-// IsCurrent reports whether submitted, already Normalize'd, is a code the event
-// accepts at the given time: its key followed by the MAC of the current or the
-// previous window. Every window is compared, so the time taken does not say
-// which one matched.
-func (c Codes) IsCurrent(eventID, storedKey, submitted string, at time.Time) bool {
+// IsCurrent reports whether submitted, already Normalize'd, is the event's code:
+// its key followed by the static MAC. The time is ignored; codes do not rotate.
+func (c Codes) IsCurrent(eventID, storedKey, submitted string, _ time.Time) bool {
 	if !strings.HasPrefix(submitted, storedKey) {
 		return false
 	}
 	given := []byte(submitted[len(storedKey):])
-	current := WindowAt(at)
-	ok := 0
-	for back := range int64(windowsAccepted) {
-		ok |= subtle.ConstantTimeCompare(given, []byte(c.mac(eventID, current-back)))
-	}
-	return ok == 1
+	return subtle.ConstantTimeCompare(given, []byte(c.mac(eventID, staticWindow))) == 1
 }
 
 // Normalize is normalizeCode: "  ab-cd ef " is "ABCDEF". Members retype these,
