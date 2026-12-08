@@ -457,7 +457,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 <RotatingCheckInQr
                   eventId={event.id}
                   className="size-48 rounded-lg bg-white p-3 sm:size-52"
-                  barClassName="max-w-52"
                 />
               </div>
             ) : (
@@ -471,8 +470,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             )}
           </div>
           <p className="relative mt-4 text-sm text-white/75">
-            The QR changes every 30 seconds, and a code stops working about a
-            minute after it was shown. Revoke if someone filmed the screen live.
+            The QR stays the same for the whole event. Revoke it if a photo of
+            it gets shared.
           </p>
           <div className="relative mt-4">
             <ConfirmDialog

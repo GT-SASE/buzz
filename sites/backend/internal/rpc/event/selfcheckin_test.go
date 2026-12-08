@@ -507,33 +507,20 @@ func TestCheckInIsNotFoundForACodeNoEventHolds(t *testing.T) {
 	}
 }
 
-// ports: events-v2b "admits the code on screen now, the previous window's, and
-// nothing older", with codes the TypeScript made: the frozen vectors that
-// internal/checkincode holds too.
-func TestCheckInAcceptsTheCurrentAndThePreviousWindowsCodeAndNothingOlder(t *testing.T) {
+// The code is static: the one on screen is accepted in any later window.
+func TestCheckInAcceptsTheStaticCodeAtAnyTime(t *testing.T) {
 	f := setup(t)
 	win := checkincode.Window
-	// What the TypeScript shows for event-1, key ABCD2345, in the window that starts
-	// at 1795561200000 ms and in the one after it.
 	t0 := time.UnixMilli(1795561200000)
-	shown, next := "ABCD2345BMMFG2N8", "ABCD2345EAAMCTDZ"
+	shown := live(t, "event-1", "ABCD2345", t0)
 	f.door(spec{id: "event-1", key: "ABCD2345", startsAt: t0.Add(-hour)})
 
-	// Window N: the code on screen.
 	f.at(t0.Add(2 * time.Second))
 	mustCheckIn(t, f.as("ada"), shown)
-	// Window N+1: the previous window's code still works, and the new one does.
 	f.at(t0.Add(win))
 	mustCheckIn(t, f.as("bob"), shown)
-	mustCheckIn(t, f.as("cy"), next)
-	// Window N+2: too old, and the message says why.
-	f.at(t0.Add(2 * win))
-	f.user("dee", "MEMBER", "Dee")
-	_, err := checkIn(f.as("dee"), shown)
-	failedWith(t, "the code of two windows ago", err, connect.CodeNotFound, "expired")
-	// The last millisecond of N+1 still takes it; the first of N+2 does not.
-	f.at(t0.Add(2*win - time.Millisecond))
-	mustCheckIn(t, f.as("dee"), shown)
+	f.at(t0.Add(10 * win))
+	mustCheckIn(t, f.as("cy"), shown)
 }
 
 func TestCheckInRefusesAnotherEventsCodeAndACodeOfTheRightKeyAndTheWrongMAC(t *testing.T) {

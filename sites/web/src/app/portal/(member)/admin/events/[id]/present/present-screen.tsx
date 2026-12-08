@@ -125,7 +125,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
               Scan to check in
             </p>
             <p className="shrink-0 text-[clamp(0.875rem,1.4vw,1.25rem)] text-white/55">
-              The code changes every 30 seconds. A photo of it stops working.
+              The code stays the same for the whole event.
             </p>
           </div>
         ) : null}

@@ -1,6 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -96,44 +96,14 @@ describe("the rotating check-in QR", () => {
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
     expect(presentCode).toHaveBeenCalledTimes(1);
     expect(presentCode.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });
-    expect(screen.getByTestId("qr-timer")).toBeTruthy();
   });
 
-  it("counts the window down on the server's clock, not the laptop's", async () => {
-    // The laptop is a minute behind the server, so a window the server says ends
-    // in 30 s ends at a time this clock has not reached for 90 s.
-    presentCode.mockImplementation(() => {
-      const serverNow = Date.now() + 60_000;
-      return {
-        code: "ABCD2345EFGH6789",
-        windowEndsAt: serverNow + 30_000,
-        windowMs: 30_000,
-        serverNow,
-      };
-    });
+  it("does not ask again on a timer: the code is static", async () => {
     render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
 
-    const timer = await screen.findByTestId("qr-timer");
-    await waitFor(() => {
-      const ms = Number.parseInt(timer.style.transitionDuration, 10);
-      expect(ms).toBeGreaterThan(29_000);
-      expect(ms).toBeLessThanOrEqual(30_000);
-    });
-    expect(presentCode).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks again just after the window ends, and shows the new code", async () => {
-    presentCode.mockImplementationOnce(() => ({
-      code: "AAAABBBBCCCCDDDD",
-      windowEndsAt: Date.now() + 100,
-      windowMs: 30_000,
-      serverNow: Date.now(),
-    }));
-    render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
-
-    expect(await screen.findByText("AAAA BBBB CCCC DDDD")).toBeTruthy();
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
-    expect(presentCode).toHaveBeenCalledTimes(2);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(presentCode).toHaveBeenCalledTimes(1);
   });
 });
 

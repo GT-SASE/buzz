@@ -86,7 +86,7 @@ func TestPeekUppercasesAndStripsSeparatorsBeforeTheLookup(t *testing.T) {
 	}
 }
 
-func TestPeekAcceptsTheCodeOfTheWindowBeforeButNotTheOneBeforeThat(t *testing.T) {
+func TestPeekAcceptsTheStaticCodeInLaterWindows(t *testing.T) {
 	f := peekDesk(t)
 	win := checkincode.Window
 	shown := live(t, "gbm", "SASEGT26", clock)
@@ -99,7 +99,7 @@ func TestPeekAcceptsTheCodeOfTheWindowBeforeButNotTheOneBeforeThat(t *testing.T)
 	}{
 		{"its own window", clock, true},
 		{"the next window", checkincode.WindowEnd(clock), true},
-		{"the one after that", checkincode.WindowEnd(clock).Add(win), false},
+		{"much later", checkincode.WindowEnd(clock).Add(100 * win), true},
 	} {
 		f.svc.clock = func() time.Time { return c.at }
 		if got := mustPeek(t, ada, shown); (got != nil) != c.want {

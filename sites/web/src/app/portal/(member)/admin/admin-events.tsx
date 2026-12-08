@@ -510,7 +510,7 @@ function EventDialog({
           <DialogDescription>
             {event
               ? "Attendance already recorded keeps the points it was stamped with."
-              : "Check-in opens two hours before it starts, with a QR that changes every 30 seconds."}
+              : "Check-in opens two hours before it starts, with a check-in QR."}
           </DialogDescription>
         </DialogHeader>
         <EventForm event={event} onDone={() => setOpen(false)} />

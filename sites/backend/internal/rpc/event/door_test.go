@@ -522,9 +522,9 @@ func TestPresentCodeIsTheCodeTheDoorAccepts(t *testing.T) {
 	}
 }
 
-// The code Go shows is the one the TypeScript implementation showed, so a code
-// on a projector survives the deploy: the vectors are the ones in
-// internal/checkincode, frozen.
+// The code Go shows is static: window 0's MAC, whatever the time. A code
+// on a projector never changes until the key is regenerated. Window 0 matches
+// the TypeScript's frozen vector.
 func TestPresentCodeIsWhatTheTypeScriptShowed(t *testing.T) {
 	f := setup(t)
 	officer := f.as("officer")
@@ -533,11 +533,11 @@ func TestPresentCodeIsWhatTheTypeScriptShowed(t *testing.T) {
 		at           int64
 		want         string
 	}{
-		{"event-1", "ABCD2345", 1795561200000, "ABCD2345BMMFG2N8"},
-		{"event-1", "ABCD2345", 1795561230000, "ABCD2345EAAMCTDZ"},
-		{"event-2", "ABCD2345", 1795561200000, "ABCD2345F487C63N"},
-		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037829999, "SASEGT26K4V3E7N5"},
-		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037830000, "SASEGT26FB9CX8ZK"},
+		{"event-1", "ABCD2345", 1795561200000, "ABCD23452362MKB6"},
+		{"event-1", "ABCD2345", 1795561230000, "ABCD23452362MKB6"},
+		{"event-2", "ABCD2345", 1795561200000, "ABCD2345MC3E3K83"},
+		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037829999, "SASEGT2624BMESFE"},
+		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037830000, "SASEGT2624BMESFE"},
 		{"e", "K", 0, "K7PQCHEKV"},
 	} {
 		f.exec(`DELETE FROM buzz_event`)
