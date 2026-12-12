@@ -97,6 +97,109 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("/portal/check-in?code=A\tB")).toBe("/portal");
   });
 
+  /**
+   * `from` is followed with no click for a signed-in visitor, so a cross-site
+   * link to `/portal/signin?from=/api/portal/admin/members/<id>/resume` made an
+   * officer's browser fetch that route as a same-origin request, past the Go
+   * backend's own `sameOrigin` guard. Only pages are a place to send someone.
+   */
+  it("refuses the backend routes vercel.toml rewrites away from the web app", () => {
+    for (const path of [
+      "/api/portal/admin/members/x/resume",
+      "/api/portal/resume",
+      "/api/rpc/buzz.v1.EventService/GetById",
+      "/api/auth/signout",
+      "/api/cron/elections",
+      "/api/public/buzz.v1.PublicService/Announcement",
+      "/api/backend/version",
+      "/api",
+      "/api/",
+      "/board/photo/9f1c",
+      "/page-image/1",
+      "/events.ics",
+      "/events.ics/",
+      "/events/abc/calendar.ics",
+      "/events/abc/calendar.ics/",
+      "/events//calendar.ics",
+      "/events/a/b/calendar.ics",
+    ]) {
+      expect(safeRedirectPath(path), path).toBe("/portal");
+      expect(safeRedirectPath(`${path}?x=1`), `${path}?x=1`).toBe("/portal");
+    }
+  });
+
+  /**
+   * The browser resolves the path before it sends it, and a server may match
+   * the decoded form, so the written form proves nothing.
+   */
+  it("refuses a backend route written another way", () => {
+    for (const path of [
+      // Percent-encoding of the prefix, whole or in part.
+      "/%61pi/portal/resume",
+      "/%61%70%69/portal/resume",
+      "/api%2Fportal%2Fresume",
+      "/page%2Dimage/1",
+      "/events%2Eics",
+      // Case.
+      "/API/portal/resume",
+      "/Api/portal/resume",
+      "/PAGE-IMAGE/1",
+      "/Events.ICS",
+      "/events/abc/Calendar.ICS",
+      // Dot segments, plain, encoded and with a backslash.
+      "/./api/portal/resume",
+      "/portal/../api/portal/resume",
+      "/portal/./../api/portal/resume",
+      "/portal/%2e%2e/api/portal/resume",
+      "/portal/%2E%2E/api/portal/resume",
+      "/portal/..\\api/portal/resume",
+      "/events/abc/../../page-image/1",
+      "/portal/..%2Fapi/portal/resume",
+      // A decoded `?` or `#` would end the path and hide the dot segment.
+      "/x%3F/..%2Fapi/portal/resume",
+      "/x%23/..%2Fapi/portal/resume",
+      // A second layer of encoding.
+      "/%2561pi/portal/resume",
+      "/portal/%252e%252e/api/portal/resume",
+      "/portal/..%2fapi/portal/resume",
+      // An empty segment, which a server may collapse.
+      "/portal/..//api/portal/resume",
+      "/api//portal/resume",
+      // A malformed escape the rest of which a lenient server decodes.
+      "/%61pi/portal/%E0%A4%A",
+    ]) {
+      expect(safeRedirectPath(path), path).toBe("/portal");
+    }
+  });
+
+  it("keeps the pages, with their query", () => {
+    for (const path of [
+      "/portal/admin",
+      "/portal/admin/members",
+      "/portal/events?event=evt-1",
+      "/events/abc?rsvp=1",
+      "/events/abc",
+      "/events/abc/card?v=1",
+      "/events/month/2026-11",
+      "/events",
+      "/about",
+      "/board",
+      "/some-cms-page",
+      "/",
+      // A path that only reads like a backend one, and a query that does.
+      "/apis",
+      "/api-keys",
+      "/events.ical",
+      "/events/calendar.ics",
+      "/portal/events?from=/api/x",
+      "/portal/events?next=%2Fapi%2Fx",
+      // An id with reserved characters, as `eventPagePath` encodes it.
+      "/events/a%26b%3Dc",
+    ]) {
+      expect(safeRedirectPath(path), path).toBe(path);
+    }
+  });
+
   it("refuses anything that is not a path", () => {
     expect(safeRedirectPath(undefined)).toBe("/portal");
     expect(safeRedirectPath("")).toBe("/portal");
