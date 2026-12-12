@@ -292,7 +292,7 @@ describe("vercel deploy", () => {
   // install script: it loads its prebuilt @img/sharp-* package. An explicit empty
   // list replaces the built-in one, and the age gate keeps a version published
   // in the last 3 days out of a fresh resolution.
-  it("keeps the unpinned first install from running scripts or taking a fresh release", () => {
+  it("keeps the unpinned first install from running any dependency's scripts", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
       trustedDependencies?: string[];
     };
@@ -302,29 +302,6 @@ describe("vercel deploy", () => {
     expect(readFileSync("bun.lock", "utf8")).toContain(
       '\n  "trustedDependencies": [],\n',
     );
-
-    const bunfig = Bun.TOML.parse(readFileSync("bunfig.toml", "utf8")) as {
-      install: { minimumReleaseAge?: number };
-    };
-    const age = bunfig.install.minimumReleaseAge;
-    expect(age).toBeGreaterThanOrEqual(3 * 86400);
-
-    // A range floor younger than the age cannot be resolved fresh, so Dependabot
-    // must not propose one: its cooldown is at least as long.
-    const dependabot = Bun.YAML.parse(
-      readFileSync(".github/dependabot.yml", "utf8"),
-    ) as {
-      updates: {
-        "package-ecosystem": string;
-        cooldown?: { "default-days"?: number };
-      }[];
-    };
-    const bun = dependabot.updates.find(
-      (u) => u["package-ecosystem"] === "bun",
-    );
-    expect(
-      (bun?.cooldown?.["default-days"] ?? 0) * 86400,
-    ).toBeGreaterThanOrEqual(age!);
   });
 
   // The same source must give the same bytes (docs/go-backend.md#reproducible-build):

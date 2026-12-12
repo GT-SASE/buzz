@@ -6,8 +6,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    # bunfig.toml's minimumReleaseAge is 3 days: a range floor younger than that
-    # cannot be resolved fresh, which is how Vercel's first install runs.
+    # A release gets a few days in the open before it is proposed, as gomod does.
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
