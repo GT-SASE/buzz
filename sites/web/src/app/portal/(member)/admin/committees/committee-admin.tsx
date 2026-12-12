@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import {
   formatDeadline,
@@ -297,7 +298,7 @@ export function CommitteeAdmin() {
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (cycles.error) {
-    return <p className="text-destructive">{errorText(cycles.error)}</p>;
+    return <QueryError query={cycles} />;
   }
 
   const data = cycles.data;

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -11,11 +12,12 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 )
 
-var updateSeriesGolden = flag.Bool("update-series", false, "rewrite testdata/series-update.golden.json")
+var updateSeriesGolden = flag.Bool("update-series", false, "rewrite testdata/series-update.golden.json and testdata/series-archive.golden.json")
 
 // What an edit of a series answers and leaves in the database, for one seed with
 // every kind of occurrence an edit meets: seats full and free, no seats, a line
@@ -24,7 +26,7 @@ var updateSeriesGolden = flag.Bool("update-series", false, "rewrite testdata/ser
 // statements as they were sent one occurrence at a time; a change to how Update
 // asks the database must leave it as it is.
 //
-// Regenerate with: go test ./internal/rpc/event -run TestUpdateOfASeriesAnswers -update-series
+// Regenerate with: go test ./internal/rpc/event -run 'TestUpdateOfASeriesAnswers|TestSetArchivedOfASeriesAnswers' -update-series
 
 // goldenSeat is a member at an event and when they joined.
 type goldenSeat struct {
@@ -113,7 +115,7 @@ func seedGoldenSeries(f *fixture) {
 	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 7 WHERE id IN ('g1', 'g2', 'g3')`)
 }
 
-func goldenStateOf(f *fixture, res *buzzv1.EventServiceUpdateResponse) goldenState {
+func goldenStateOf(f *fixture, res proto.Message) goldenState {
 	f.t.Helper()
 	var state goldenState
 	raw, err := protojson.MarshalOptions{EmitUnpopulated: true}.Marshal(res)
@@ -214,14 +216,19 @@ func TestUpdateOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T) {
 			})
 		}
 	})
+	checkGolden(t, "testdata/series-update.golden.json", got, len(cases))
+}
+
+// checkGolden compares what the cases left with the file, or rewrites the file
+// when -update-series is given.
+func checkGolden(t *testing.T, path string, got map[string]goldenState, cases int) {
+	t.Helper()
 	if t.Failed() {
 		return
 	}
-	if len(got) < len(cases) {
+	if len(got) < cases {
 		t.Skip("the cases need a database, and go test -short has none")
 	}
-
-	const path = "testdata/series-update.golden.json"
 	gotJSON, err := json.MarshalIndent(got, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -233,13 +240,63 @@ func TestUpdateOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T) {
 		}
 		return
 	}
-	want, err := os.ReadFile(path)
+	want, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(want) != string(gotJSON) {
-		t.Errorf("the edit of the series no longer answers and writes what the golden says; diff the two:\n%s", firstDifference(string(want), string(gotJSON)))
+		t.Errorf("%s: the call no longer answers and writes what the golden says; diff the two:\n%s", path, firstDifference(string(want), string(gotJSON)))
 	}
+}
+
+// What archiving or restoring a series answers and leaves, for the seed of the
+// edits above. A restore gives the seats freed while the occurrences were
+// archived to the members in line, and the golden is the answer of the statements
+// as they were sent one occurrence at a time: a change to how SetArchived asks
+// the database must leave it as it is.
+func TestSetArchivedOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T) {
+	// Seats freed while the series was archived. g1's line is longer than the two
+	// seats and holds a member who had a seat, g3 has a seat left over, g2 has no
+	// limit, g4 was archived from the start, and g5 has started so gives none away.
+	free := func(f *fixture) {
+		f.exec(`DELETE FROM buzz_event_rsvp WHERE ("eventId" = 'g1' AND "userId" IN ('u1', 'u2')) OR ("eventId" = 'g3' AND "userId" = 'u1')`)
+	}
+	cases := []struct {
+		name    string
+		archive bool // the call under test
+		freed   bool
+		scope   buzzv1.EventScope
+		target  string
+	}{
+		{"archive the series", true, false, future, "g1"},
+		{"archive one", true, false, one, "g3"},
+		{"restore the series after seats were freed", false, true, future, "g1"},
+		{"restore one after seats were freed", false, true, one, "g3"},
+		{"restore the series with nothing freed", false, false, future, "g1"},
+	}
+	got := map[string]goldenState{}
+	var mu sync.Mutex
+	t.Run("cases", func(t *testing.T) {
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				f := setup(t)
+				seedGoldenSeries(f)
+				officer := f.as("officer")
+				if !c.archive {
+					setArchived(t, officer, "g1", true, future)
+					if c.freed {
+						free(f)
+					}
+					f.mail.reset()
+				}
+				state := goldenStateOf(f, setArchived(t, officer, c.target, c.archive, c.scope))
+				mu.Lock()
+				got[c.name] = state
+				mu.Unlock()
+			})
+		}
+	})
+	checkGolden(t, "testdata/series-archive.golden.json", got, len(cases))
 }
 
 // firstDifference shows the lines around where two texts first part.

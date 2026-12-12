@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { seatsLabel } from "~/app/portal/(member)/mentorship/kin-groups";
@@ -230,7 +231,7 @@ export function KinGroupManager({
     return <Skeleton className="h-24 w-full rounded-xl" />;
   }
   if (groups.error) {
-    return <p className="text-destructive">{errorText(groups.error)}</p>;
+    return <QueryError query={groups} />;
   }
 
   const all = groups.data ?? [];

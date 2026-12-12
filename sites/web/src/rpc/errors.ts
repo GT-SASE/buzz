@@ -58,3 +58,18 @@ export function isNotFound(error: unknown): boolean {
 export function isUnauthenticated(error: unknown): boolean {
   return ConnectError.from(error).code === Code.Unauthenticated;
 }
+
+/**
+ * Whether asking again could change the answer. It cannot when the thing is not
+ * there, the member may not see it, the input is wrong, or the session is gone
+ * (sign-in is the answer to that one).
+ */
+export function isRetryable(error: unknown): boolean {
+  const { code } = ConnectError.from(error);
+  return (
+    code !== Code.NotFound &&
+    code !== Code.PermissionDenied &&
+    code !== Code.InvalidArgument &&
+    code !== Code.Unauthenticated
+  );
+}

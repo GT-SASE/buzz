@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
@@ -36,7 +37,13 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { dateOf, eventDetail, exportRows, type RosterRow } from "~/rpc/events";
+import {
+  dateOf,
+  doorIsShut,
+  eventDetail,
+  exportRows,
+  type RosterRow,
+} from "~/rpc/events";
 import { errorText, isNotFound } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
@@ -311,14 +318,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       // check-ins show within a poll of the doors opening, not every 15 s for
       // hours before.
       refetchInterval: ({ state: { data } }) => {
-        if (
-          !data?.event ||
-          data.event.archivedAt !== undefined ||
-          !data.event.checkInEnabled ||
-          data.isPast
-        ) {
-          return false;
-        }
+        if (!data || doorIsShut(data)) return false;
         if (!data.notYetOpen) return DOOR_POLL_MS;
         const untilOpen = dateOf(data.opensAt).getTime() - Date.now();
         return Math.min(
@@ -373,9 +373,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   // screen, and the next one fills it in again.
   if (detail.error && !detail.data) {
     return (
-      <Alert variant="destructive" className="border-hairline">
-        <AlertDescription>{errorText(detail.error)}</AlertDescription>
-      </Alert>
+      <QueryError query={detail} variant="card" className="border-hairline" />
     );
   }
 

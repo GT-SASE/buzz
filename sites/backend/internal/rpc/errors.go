@@ -123,6 +123,13 @@ func gone(ctx context.Context, shown *connect.Error, ran time.Duration) bool {
 	return shown.Code() == connect.CodeCanceled && errors.Is(ctx.Err(), context.Canceled) && ran < goneWithin
 }
 
+// Gone is gone for a route that does not run through the Mux: whether err, which
+// ended a request that had run for ran, is its caller leaving. The same rule
+// decides, so such a route logs a caller that left at the level the Mux does.
+func Gone(ctx context.Context, err error, ran time.Duration) bool {
+	return gone(ctx, public(err), ran)
+}
+
 // recovered calls next and returns a panic in it as an error.
 func recovered(ctx context.Context, req connect.AnyRequest, next connect.UnaryFunc) (res connect.AnyResponse, err error) {
 	defer func() {

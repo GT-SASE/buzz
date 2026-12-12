@@ -2,7 +2,7 @@ module github.com/GT-SASE/buzz/sites/backend/tools
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 tool (
 	github.com/golangci/golangci-lint/v2/cmd/golangci-lint

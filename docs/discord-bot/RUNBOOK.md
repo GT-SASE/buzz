@@ -119,7 +119,7 @@ Every command and the daily reminders run in the Go service. `internal/bot/handl
 
    ```sh
    cd sites/backend
-   go test ./internal/db/bot/... ./internal/bot/...
+   go test ./internal/db/bot/... ./internal/bot/... ./tests/bot/...
    ```
 
    Only tests that pin the schema should fail, such as exact audit values or anything that assumes which migration is last. Read each failure. If real code fails, split the change in two: add the new thing in one release, and remove the old thing in a later one.

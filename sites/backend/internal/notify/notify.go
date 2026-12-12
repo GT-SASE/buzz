@@ -8,8 +8,8 @@
 //   - Nothing here fails. A failed send is logged and counted in the Notice the
 //     officer sees; it never undoes the change that triggered it.
 //   - Nothing here runs inside a transaction. Call after the commit.
-//   - Email goes through internal/mail (Gmail; unconfigured means not sent). The
-//     Discord post is a plain channel webhook, skipped silently when
+//   - Email goes through internal/mail (Resend or Gmail; unconfigured means not
+//     sent). The Discord post is a plain channel webhook, skipped silently when
 //     NOTIFY_DISCORD_WEBHOOK_URL is unset.
 package notify
 

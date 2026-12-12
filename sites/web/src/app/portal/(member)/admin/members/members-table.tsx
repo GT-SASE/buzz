@@ -11,13 +11,13 @@ import { useRef, useState } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatDate } from "~/app/portal/_lib/format";
 import { roleLabel } from "~/app/portal/_lib/roles";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -481,10 +481,12 @@ export function MembersTable() {
 
       <div className="mt-8" aria-busy={stale}>
         {listing.error ? (
-          <Alert variant="destructive" className="border-hairline">
-            <AlertTitle>Could not load members.</AlertTitle>
-            <AlertDescription>{errorText(listing.error)}</AlertDescription>
-          </Alert>
+          <QueryError
+            query={listing}
+            variant="card"
+            title="Could not load members."
+            className="border-hairline"
+          />
         ) : listing.isPending ? (
           // inert as well as hidden: the sort headers are real buttons, and a
           // focusable control inside an aria-hidden subtree is a trap.

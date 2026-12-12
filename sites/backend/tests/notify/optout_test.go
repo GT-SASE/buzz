@@ -1,4 +1,4 @@
-package notify
+package notify_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
@@ -29,8 +30,8 @@ func TestOptedOutOf(t *testing.T) {
 	}
 
 	t.Run("returns the ids that turned the category off", func(t *testing.T) {
-		for category, want := range map[Category]string{CategoryEvent: "a", CategoryElection: "b"} {
-			got, err := OptedOutOf(t.Context(), q, category)
+		for category, want := range map[notify.Category]string{notify.CategoryEvent: "a", notify.CategoryElection: "b"} {
+			got, err := notify.OptedOutOf(t.Context(), q, category)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,7 +45,7 @@ func TestOptedOutOf(t *testing.T) {
 		if _, err := pool.Exec(t.Context(), `DROP TABLE buzz_notification_preference`); err != nil {
 			t.Fatal(err)
 		}
-		got, err := OptedOutOf(t.Context(), q, CategoryEvent)
+		got, err := notify.OptedOutOf(t.Context(), q, notify.CategoryEvent)
 		if err != nil || len(got) != 0 {
 			t.Errorf("got %v, %v, want an empty set", got, err)
 		}
@@ -53,7 +54,7 @@ func TestOptedOutOf(t *testing.T) {
 	t.Run("lets any other database error through", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := OptedOutOf(ctx, q, CategoryEvent); !errors.Is(err, context.Canceled) {
+		if _, err := notify.OptedOutOf(ctx, q, notify.CategoryEvent); !errors.Is(err, context.Canceled) {
 			t.Errorf("err = %v, want the cancellation", err)
 		}
 	})

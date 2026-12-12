@@ -2,7 +2,9 @@ package mail
 
 import (
 	"bufio"
+	"cmp"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -216,9 +218,24 @@ type received struct{ auth, from, rcpt, data string }
 // machine. It records the conversation and answers 250 to everything.
 func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 	t.Helper()
+	return fakeSMTPAt(t, nil, nil)
+}
+
+// fakeSMTPAt is fakeSMTP that speaks TLS from the first byte, as port 465 does,
+// when tlsConf is not nil. refuse, when not nil, is asked about the greeting
+// (cmd ""), each command line and the end of the message (cmd "."), and a reply it
+// returns is sent in place of the usual one.
+func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, refuse func(cmd string) string) (addr string, got <-chan received) {
+	t.Helper()
+	if refuse == nil {
+		refuse = func(string) string { return "" }
+	}
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if tlsConf != nil {
+		ln = tls.NewListener(ln, tlsConf)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
 	out := make(chan received, 1)
@@ -231,13 +248,17 @@ func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 		reply := func(s string) { _, _ = io.WriteString(conn, s+"\r\n") }
 		r := bufio.NewReader(conn)
 		var rec received
-		reply("220 fake ESMTP")
+		reply(cmp.Or(refuse(""), "220 fake ESMTP"))
 		for {
 			line, err := r.ReadString('\n')
 			if err != nil {
 				return
 			}
 			cmd := strings.TrimRight(line, "\r\n")
+			if refusal := refuse(cmd); refusal != "" {
+				reply(refusal)
+				continue
+			}
 			switch {
 			case strings.HasPrefix(cmd, "EHLO"):
 				reply("250-fake")
@@ -264,7 +285,7 @@ func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 					data.WriteString(strings.TrimPrefix(l, "."))
 				}
 				rec.data = data.String()
-				reply("250 ok")
+				reply(cmp.Or(refuse("."), "250 ok"))
 			case cmd == "QUIT":
 				reply("221 bye")
 				out <- rec

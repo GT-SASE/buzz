@@ -6,13 +6,16 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
+import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
+import { isReminder } from "~/lib/event-time";
 import { useInvalidate } from "~/rpc/invalidate";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 
@@ -42,7 +45,9 @@ function EventRow({
         );
       } else {
         toast.success(
-          result.invited ? "You're in. Calendar invite sent." : "You're in.",
+          result.invited
+            ? "You're in. Calendar invite sent."
+            : "You're in. Add it to your calendar below.",
         );
       }
       await refresh();
@@ -155,6 +160,9 @@ function EventRow({
                   : "RSVP"}
             </SoftButton>
           ))}
+        {event.rsvpedAt && (
+          <AddToCalendar event={{ ...event, reminder: isReminder(event) }} />
+        )}
       </div>
     </li>
   );
@@ -183,7 +191,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
           <Skeleton className="h-36 w-full rounded-xl" />
         </div>
       ) : upcoming.error ? (
-        <p className="text-destructive mt-8">{errorText(upcoming.error)}</p>
+        <QueryError query={upcoming} className="mt-8" />
       ) : upcoming.data.length === 0 ? (
         <p className="text-ink-muted text-body mt-10">
           Nothing on the calendar yet.

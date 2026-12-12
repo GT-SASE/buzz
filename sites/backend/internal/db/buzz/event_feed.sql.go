@@ -74,3 +74,43 @@ func (q *Queries) EventFeed(ctx context.Context, cutoff pgtype.Timestamptz) ([]E
 	}
 	return items, nil
 }
+
+const eventFeedByID = `-- name: EventFeedByID :one
+SELECT
+  id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
+  "createdAt", "updatedAt"
+FROM buzz_event
+WHERE id = $1 AND "archivedAt" IS NULL
+`
+
+type EventFeedByIDRow struct {
+	ID             string
+	Title          string
+	Description    pgtype.Text
+	Location       pgtype.Text
+	StartsAt       time.Time
+	PointsValue    int32
+	CheckInEnabled bool
+	CreatedAt      time.Time
+	UpdatedAt      pgtype.Timestamptz
+}
+
+// One event of the public calendar, for its own .ics download: the columns of
+// EventFeed, for an event that is not archived (what the public event page shows).
+// checkInCode, the bearer credential, is not a column here.
+func (q *Queries) EventFeedByID(ctx context.Context, id string) (EventFeedByIDRow, error) {
+	row := q.db.QueryRow(ctx, eventFeedByID, id)
+	var i EventFeedByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.Location,
+		&i.StartsAt,
+		&i.PointsValue,
+		&i.CheckInEnabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

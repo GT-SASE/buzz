@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
 import { noticeToast } from "~/app/portal/_lib/notice";
@@ -469,7 +470,7 @@ export function ElectionAdmin({ currentYear }: { currentYear: string }) {
       {list.isPending ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : list.error ? (
-        <p className="text-destructive">{errorText(list.error)}</p>
+        <QueryError query={list} />
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
           {readOnly

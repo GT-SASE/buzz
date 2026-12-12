@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
@@ -22,11 +23,7 @@ export function LeaderboardSettings() {
     );
   }
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 pb-14">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-14" />;
   }
   return <LeaderboardFields saved={mine.data.hideName} />;
 }

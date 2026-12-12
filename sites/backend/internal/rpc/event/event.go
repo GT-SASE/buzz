@@ -404,7 +404,7 @@ func (s *Service) Peek(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		return nil, err
 	}
 	now := s.now()
-	ev, ok, err := s.eventForCode(ctx, req.Msg.Code, now)
+	ev, ok, err := s.eventForCode(ctx, req.Msg.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -421,11 +421,11 @@ func (s *Service) Peek(ctx context.Context, req *connect.Request[buzzv1.EventSer
 	return connect.NewResponse(res), nil
 }
 
-// eventForCode is the event a submitted code admits to right now. The code is
-// the event's stored key followed by a MAC of the current time window, so a code
-// that was once right, a poster, and a guess at the key are all the same answer:
-// not valid. The row it returns holds the stored key; nothing sends it on.
-func (s *Service) eventForCode(ctx context.Context, raw string, now time.Time) (buzz.EventByCheckInKeyRow, bool, error) {
+// eventForCode is the event a submitted code admits to. The code is the event's
+// stored key followed by a MAC of the event, so a code issued before the key was
+// regenerated, the bare key, and a guess at the MAC are all the same answer: not
+// valid. The row it returns holds the stored key; nothing sends it on.
+func (s *Service) eventForCode(ctx context.Context, raw string) (buzz.EventByCheckInKeyRow, bool, error) {
 	code := checkincode.Normalize(raw)
 	if len(code) <= codeLength {
 		return buzz.EventByCheckInKeyRow{}, false, nil
@@ -442,7 +442,7 @@ func (s *Service) eventForCode(ctx context.Context, raw string, now time.Time) (
 		// Fail closed: a constant in its place would make every code forgeable.
 		return buzz.EventByCheckInKeyRow{}, false, rpc.Refuse(connect.CodeInternal, "Check-in is not configured on this deployment.")
 	}
-	return ev, codes.IsCurrent(ev.ID, ev.CheckInCode, code, now), nil
+	return ev, codes.Valid(ev.ID, ev.CheckInCode, code), nil
 }
 
 // semesterNow is the points of the semester now falls in, from the ledger: the
