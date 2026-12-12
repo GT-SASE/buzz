@@ -228,6 +228,23 @@ func TestGetByIdLoadsWithoutTheWaitlistTable(t *testing.T) {
 	}
 }
 
+// The projector asks for one row, the fewest the contract allows, and shows the
+// count: it must still be of every check-in, and the row the newest.
+func TestGetByIdWithALimitOfOneStillCountsEveryCheckIn(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "e", startsAt: clock.Add(-day)})
+	for i, id := range f.users(5) {
+		f.checkIn("e", id, 10, clock.Add(-time.Duration(i)*time.Minute))
+	}
+	res, err := f.as("officer").GetById(t.Context(), req(&buzzv1.EventServiceGetByIdRequest{Id: "e", Limit: ptr(int32(1))}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := idsOf(res.Msg.Roster, (*buzzv1.EventCheckInRow).GetUserId), []string{"u1"}; !slices.Equal(got, want) || res.Msg.RosterTotal != 5 {
+		t.Errorf("roster = %v of %d, want %v of 5", got, res.Msg.RosterTotal, want)
+	}
+}
+
 func TestGetByIdPagesTheRoster(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "e", startsAt: clock.Add(-day)})

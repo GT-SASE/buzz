@@ -151,6 +151,16 @@ export function eventDetail(answer: EventServiceGetByIdResponse) {
   };
 }
 
+/**
+ * What the projector asks `getById` for: one door-list row, the fewest the
+ * contract allows. The wall shows `rosterTotal`, which counts every check-in
+ * whatever the page size, so the other ninety-nine names and emails the default
+ * page carries would cross the wire every poll for nothing. The server render
+ * and the browser hook both take their input from here, so their query keys
+ * match and the hydrated answer is the one the hook finds.
+ */
+export const projectorInput = (id: string) => ({ id, limit: 1 });
+
 /** The officer's event list, newest start first. */
 export const listedEvents = (answer: EventServiceListAllResponse) => ({
   events: answer.events.map(listedEvent),
