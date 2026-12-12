@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
@@ -45,6 +47,34 @@ func floodPaths(route string) []string {
 		paths[i] = fmt.Sprintf("%s?n=%d", route, i)
 	}
 	return paths
+}
+
+// floodHeld sends n requests at once, each one get(i) answers, while lock holds up
+// every read of the table it locks (a locked table stands for a slow database). It
+// rolls lock back when the first request has been refused, which is when the
+// lookups are taken and the line for them full, and not after a time chosen for a
+// quick machine; and after ten seconds if none is, which is a failure for the
+// caller to report. It returns the replies in order.
+func floodHeld(t *testing.T, lock pgx.Tx, n int, get func(i int) reply) []reply {
+	t.Helper()
+	replies := make([]reply, n)
+	var refused atomic.Int32
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			replies[i] = get(i)
+			if replies[i].status == http.StatusServiceUnavailable {
+				refused.Add(1)
+			}
+		})
+	}
+	for end := time.Now().Add(10 * time.Second); refused.Load() == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+	}
+	if err := lock.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	return replies
 }
 
 // tally counts the statuses of replies.
@@ -176,10 +206,10 @@ func TestAFloodOfPhotoIdsCostsNoBoardReadWhenTheSharedSeatReadFails(t *testing.T
 
 // A page image is read from its row with nothing in front of it, and the biggest
 // is 1 MiB. Anyone can ask for as many as they like, so with every read held up
-// (a locked table stands for a slow database) the lookups take no more than the
-// slots of the public package, the line for them is short, and a request that finds
-// it full is refused at once with a 503 the caller can retry, instead of waiting
-// for one of the pool's connections.
+// (a locked table stands for a slow database) the lookups hold one connection, the
+// line for the lookups is short, and a request that finds it full is refused at
+// once with a 503 the caller can retry, instead of waiting for one of the pool's
+// connections.
 func TestAFloodOfPageImagesHoldsAFewConnectionsAndRefusesTheRest(t *testing.T) {
 	setup, dbURL := testdb.New(t)
 	pageText, pageSize := randomBase64(t, 1<<20)
@@ -207,23 +237,14 @@ func TestAFloodOfPageImagesHoldsAFewConnectionsAndRefusesTheRest(t *testing.T) {
 	}
 
 	paths := floodPaths(pageImageDir + "pg1")
-	replies := make([]reply, len(paths))
-	var wg sync.WaitGroup
-	for i, path := range paths {
-		wg.Go(func() { replies[i] = fetch(t, srv, http.MethodGet, path, nil) })
-	}
-	// Every request has come to its lookup by now: those the line has no place for
-	// are answered, and the rest are held by the lock.
-	time.Sleep(300 * time.Millisecond)
-	if err := lock.Rollback(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	wg.Wait()
+	replies := floodHeld(t, lock, len(paths), func(i int) reply { return fetch(t, srv, http.MethodGet, paths[i], nil) })
 
 	counts := tally(replies)
 	t.Logf("%d requests for a page image with every read held up: statuses %v, peak %d queries at once", floodSize, counts, m.peakInFlight())
-	if peak := m.peakInFlight(); peak > anonymousBudget {
-		t.Errorf("%d queries at once, want at most %d", peak, anonymousBudget)
+	// The lookups hold one of the two keyed slots, so a cold page or event always has
+	// the other (TestColdKeyedReadsAreAnsweredWhileTheLookupLineIsFull).
+	if peak := m.peakInFlight(); peak > 1 {
+		t.Errorf("%d queries at once, want at most 1: the lookups hold one keyed slot", peak)
 	}
 	if counts[http.StatusServiceUnavailable] == 0 {
 		t.Errorf("no request was refused out of %d: statuses %v", floodSize, counts)

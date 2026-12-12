@@ -86,26 +86,34 @@ type need struct {
 // needs none. It returns pgx.ErrNoRows when there is none to serve.
 type finder func(ctx context.Context, id string, n need) (storedImage, error)
 
+// lookups is the slots of the anonymous routes that look up one row by an id the
+// caller chose, as *public.Service has them.
+type lookups interface {
+	// Lookup runs the read of one row in a slot, or refuses it when none comes free
+	// (public.IsBusy): the routes are anonymous, and what they read must not take
+	// the connections the rest of the server shares.
+	Lookup(ctx context.Context, read func(context.Context) error) error
+}
+
 // seats is who holds a seat on the current board, as *public.Service knows it, and
 // the slots its reads share.
 type seats interface {
+	lookups
 	// Seated answers from the read of the board that every caller shares, which is
 	// up to the service's ttl old and may fail on a deadline of its own. It also
 	// ends with ctx, whatever the read is doing: a caller that is gone, or out of
 	// time, gets ctx's error and the read goes on for the others.
 	Seated(ctx context.Context, userID string) (bool, error)
-	// SeatedNow reads the board for userID, under ctx, in a slot of the keyed reads,
-	// and keeps a "no" for a moment (public.Service.SeatedNow).
+	// SeatedNow reads the board for userID in a slot of the lookups, and keeps a
+	// "no" for a moment (public.Service.SeatedNow). Like a shared read it runs on a
+	// context of its own, under the service's query timeout, and ctx only ends the
+	// wait for it.
 	SeatedNow(ctx context.Context, userID string) (bool, error)
-	// ImageRead runs the lookup of one stored image in a slot, or refuses it when
-	// none comes free (public.IsBusy): the routes are anonymous, and what they read
-	// must not take the connections the rest of the server shares.
-	ImageRead(ctx context.Context, read func(context.Context) error) error
 }
 
 // slotted runs read, one lookup of a stored image, in a slot of pub.
-func slotted[T any](ctx context.Context, pub seats, read func(context.Context) (T, error)) (row T, err error) {
-	err = pub.ImageRead(ctx, func(ctx context.Context) (err error) {
+func slotted[T any](ctx context.Context, pub lookups, read func(context.Context) (T, error)) (row T, err error) {
+	err = pub.Lookup(ctx, func(ctx context.Context) (err error) {
 		row, err = read(ctx)
 		return err
 	})

@@ -34,20 +34,26 @@ const queryTimeout = 5 * time.Second
 // refused at once. So a flood of made-up keys holds a few reads for a moment and
 // refuses the rest without a query, and no queue grows with it.
 //
-// The two image routes (cmd/server/images.go) are readers of the keyed slots too,
-// since the id of an image is the caller's: ImageRead takes one of the same slots
-// for each row it reads, and SeatedNow for its read of the board. Neither adds a
-// slot, so the budget stays what it was. A page asks for a dozen images at once,
-// and each is one read of a row up to a megabyte, so the line for a slot is
-// longer, and the wait for one longer, than a keyed memo's (imageLine,
-// imageWait): past it a request is refused at once, as any other.
+// The anonymous routes that look up one row by an id the caller chose (the two
+// image routes, one event's calendar file; cmd/server) are readers of the keyed
+// slots too, through Lookup, and so is SeatedNow with its read of the board.
+// Neither adds a slot, so the budget stays what it was. But a lookup reads a row
+// of up to a megabyte, and the slots are a first-come queue, so a line of them
+// would keep a cold page or event from either slot for longer than keyedWait: the
+// lookups have a gate of their own, of lookupSlots, that a lookup takes before its
+// keyed slot. At most lookupSlots of them hold a keyed slot at once, and the other
+// is always for the memo reads. A page asks for a dozen images at once, so the
+// line for the lookups is longer, and the wait for a place longer, than a keyed
+// memo's (lookupLine, lookupWait): past it a request is refused at once, as any
+// other.
 const (
-	fixedSlots = 1
-	keyedSlots = 2
-	keyedLine  = 4
-	keyedWait  = 250 * time.Millisecond
-	imageLine  = 16
-	imageWait  = time.Second
+	fixedSlots  = 1
+	keyedSlots  = 2
+	keyedLine   = 4
+	keyedWait   = 250 * time.Millisecond
+	lookupSlots = 1
+	lookupLine  = 16
+	lookupWait  = time.Second
 )
 
 // maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
@@ -64,6 +70,10 @@ type gate struct {
 	// refused at once. It is nil for a gate whose waiting reads are few by
 	// construction: there is one fixed read for each memo.
 	line chan struct{}
+	// under, when set, is the gate whose slot a read takes once it has one of this
+	// gate's, and holds with it: reads of this gate hold no more of under's slots
+	// than this gate has.
+	under *gate
 }
 
 // newGate is a gate of slots, where a read waits for one for wait and at most
@@ -81,14 +91,27 @@ func newGate(slots int, wait time.Duration, line int) *gate {
 var busy = rpc.Refuse(connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 
 // IsBusy is whether err is that refusal, for a caller that is not an RPC (the
-// image routes answer it with a 503 and Retry-After).
+// routes that call Lookup answer it with a 503 and Retry-After).
 func IsBusy(err error) bool { return errors.Is(err, busy) }
 
-// enter takes a slot, or refuses the read as busy.
+// enter takes a slot, and one of the gate under it if there is one, or refuses
+// the read as busy.
 func (g *gate) enter(ctx context.Context) error {
 	if g == nil {
 		return nil
 	}
+	if err := g.take(ctx); err != nil {
+		return err
+	}
+	if err := g.under.enter(ctx); err != nil {
+		<-g.slots
+		return err
+	}
+	return nil
+}
+
+// take takes a slot of g itself.
+func (g *gate) take(ctx context.Context) error {
 	select {
 	case g.slots <- struct{}{}:
 		return nil
@@ -115,15 +138,9 @@ func (g *gate) enter(ctx context.Context) error {
 	}
 }
 
-// queue is a gate on the slots of g with a line of its own: its reads wait for a
-// slot as wait and line say, and hold the same ones, so the connections in use
-// stay what g allows.
-func (g *gate) queue(wait time.Duration, line int) *gate {
-	return &gate{slots: g.slots, wait: wait, line: make(chan struct{}, line)}
-}
-
 func (g *gate) leave() {
 	if g != nil {
+		g.under.leave()
 		<-g.slots
 	}
 }

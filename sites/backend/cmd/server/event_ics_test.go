@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
@@ -59,8 +60,17 @@ Line two', 'Student Center', '2026-11-24T23:00:00Z', 'SECRETCODE', 'officer', '2
 func calEngine(pool *pgxpool.Pool, origin string) *gin.Engine {
 	engine := newEngine(build{}, nil)
 	mountEventsICS(engine, pool, origin, feedClock)
-	mountEventICS(engine, pool, origin, feedClock)
+	mountEventICS(engine, pool, lookupsOn(pool), origin, feedClock)
 	return engine
+}
+
+// lookupsOn is the public service over pool, which main mounts the routes with, and
+// nothing when there is no pool.
+func lookupsOn(pool *pgxpool.Pool) lookups {
+	if pool == nil {
+		return nil
+	}
+	return public.New(pool, 0)
 }
 
 func calGet(t *testing.T, engine *gin.Engine, method, target string) *httptest.ResponseRecorder {
@@ -374,6 +384,55 @@ func TestEventICSStopsReadingForACallerThatHungUp(t *testing.T) {
 	}
 	if n := m.count("EventFeedByID"); n > 1 {
 		t.Errorf("the read ran %d times", n)
+	}
+}
+
+// One event's file is a lookup of a primary key for any id a caller makes up, and a
+// query string gets past the CDN, so it takes the same place the image lookups do:
+// with every read held up, one connection is used, the line for a place is short,
+// and a caller that finds it full is refused at once with a 503 and Retry-After
+// (before, every request held a connection of the pool of its own).
+func TestAFloodOfCalendarFilesHoldsOneConnectionAndRefusesTheRest(t *testing.T) {
+	setup, dbURL := calRig(t)
+	metered, m := meteredPool(t, dbURL)
+	engine := calEngine(metered, calOrigin)
+	if rec := calGet(t, engine, http.MethodGet, calPath(calPublic)); rec.Code != http.StatusOK { // a warm connection
+		t.Fatalf("GET = %d, want 200", rec.Code)
+	}
+
+	lock, err := setup.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Rollback(t.Context()) }()
+	if _, err := lock.Exec(t.Context(), `LOCK TABLE buzz_event IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+
+	paths := floodPaths(calPath(calPublic))
+	replies := floodHeld(t, lock, len(paths), func(i int) reply {
+		rec := calGet(t, engine, http.MethodGet, paths[i])
+		return reply{rec.Code, rec.Header(), rec.Body.Bytes()}
+	})
+
+	counts := tally(replies)
+	t.Logf("%d requests for a calendar file with every read held up: statuses %v, peak %d queries at once", floodSize, counts, m.peakInFlight())
+	if peak := m.peakInFlight(); peak > 1 {
+		t.Errorf("%d queries at once, want at most 1: the lookups hold one keyed slot", peak)
+	}
+	if counts[http.StatusServiceUnavailable] == 0 {
+		t.Errorf("no request was refused out of %d: statuses %v", floodSize, counts)
+	}
+	if counts[http.StatusOK]+counts[http.StatusServiceUnavailable] != floodSize {
+		t.Errorf("statuses %v, want only 200 and 503", counts)
+	}
+	for _, r := range replies {
+		if r.status != http.StatusServiceUnavailable {
+			continue
+		}
+		if r.header.Get("Retry-After") == "" || r.header.Get("Cache-Control") != "no-store" {
+			t.Errorf("a refused request has Retry-After %q and Cache-Control %q, want a retry time and no-store", r.header.Get("Retry-After"), r.header.Get("Cache-Control"))
+		}
 	}
 }
 

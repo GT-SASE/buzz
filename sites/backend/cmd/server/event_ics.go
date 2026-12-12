@@ -14,6 +14,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/eventfeed"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 )
 
 const (
@@ -61,10 +62,13 @@ var eventIDShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,255}$`)
 //
 // A read costs the database one lookup of a primary key, made on the caller's own
 // context: a caller that hangs up takes its read with it, and nothing is shared
-// with another caller to hold up. A read that fails is a 503 that says nothing of
+// with another caller to hold up. Any caller can ask for any id, and a query string
+// gets past the CDN, so the lookup takes a slot of pub (public.Service.Lookup),
+// as an image's does, and a caller who finds the line for one full is refused at
+// once with a 503 and Retry-After. A read that fails is a 503 that says nothing of
 // why, as the feed's is. now is the clock, and origin the site's own address
 // (siteurl.FromEnv).
-func mountEventICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now func() time.Time) {
+func mountEventICS(engine *gin.Engine, pool *pgxpool.Pool, pub lookups, origin string, now func() time.Time) {
 	// The feed logs a bad origin once at its own mount.
 	originErr := eventfeed.CheckOrigin(origin)
 	var q *buzz.Queries
@@ -85,11 +89,24 @@ func mountEventICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now fu
 		}
 		ctx, cancel := context.WithTimeout(c.Request.Context(), eventICSTimeout)
 		defer cancel()
-		event, ok, err := eventfeed.LoadOne(ctx, q, id)
+		var (
+			event eventfeed.Event
+			ok    bool
+		)
+		err := pub.Lookup(ctx, func(ctx context.Context) (err error) {
+			event, ok, err = eventfeed.LoadOne(ctx, q, id)
+			return err
+		})
 		if err != nil {
 			if errors.Is(c.Request.Context().Err(), context.Canceled) {
 				// The caller hung up, and the read went with it. Nobody reads the answer.
 				c.Status(499)
+				return
+			}
+			if public.IsBusy(err) {
+				// No slot came free, and nothing was read: say when to ask again.
+				c.Header("Retry-After", "1")
+				feedUnavailable(c)
 				return
 			}
 			// A connection error names the host and the user: it stays in the log.
