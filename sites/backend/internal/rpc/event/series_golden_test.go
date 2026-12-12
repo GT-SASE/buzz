@@ -92,7 +92,11 @@ func seedGoldenSeries(f *fixture) {
 	wait("g0", "u3")
 	rsvp("g1", "u1", "u2")
 	f.wait("g1", "u1", at(5)) // in line and holding a seat: inert, never promoted
-	wait("g1", "u3", "u4", "u5")
+	wait("g1", "u3")
+	// Two joined in the same instant, and only one seat is left for them once
+	// the seats go up: the line breaks the tie by member id.
+	f.wait("g1", "u5", at(20))
+	f.wait("g1", "u4", at(20))
 	f.checkIn("g1", "u1", 10, at(30))
 	rsvp("g2", "u1", "u2", "u3")
 	wait("g2", "u4", "u5")
