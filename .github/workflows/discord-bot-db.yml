@@ -44,7 +44,7 @@ env:
 
 jobs:
   concurrency:
-    name: The bot's role and concurrent writes on Postgres 17
+    name: The bot's role and concurrent writes on Postgres 18
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Throwaway passwords for a database that lives only as long as this job.
@@ -53,9 +53,11 @@ jobs:
       PGPASSWORD: ci-postgres
       OWNER_PASSWORD: ci-owner
       BOT_APP_PASSWORD: ci-bot-app
+    # Postgres 18, one major ahead of production (Neon runs 17) on purpose; see the
+    # go job in ci.yml for the warning and for how to move the digest.
     services:
       postgres:
-        image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_PASSWORD: ci-postgres
         ports:

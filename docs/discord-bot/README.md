@@ -179,7 +179,7 @@ No system is unhackable, and this one makes no such claim. The aim is to keep th
 - The bot logs in as `bot_app`, a role that owns nothing, belongs to no role and cannot create anything. The Go service reaches Neon through a pgx pool on the pooled host. Its tables and migration record live in their own schema, `discord_bot`, inside buzz's database. `bot_app` has no privilege on buzz's tables in `public`, and buzz's own migrations never touch `discord_bot`. No statement relies on `search_path`: each names `discord_bot`.
 - `bot_app` has no `DELETE` or `TRUNCATE` anywhere, apart from deleting day-old rows of `interaction_claims`. It can read the app's tables and insert and update them: `events` and `tasks` as a whole, every other table only in the columns its writes change. The writes that check a version, a claim or a limit are Go in `internal/db/bot`, run in a transaction that takes the row locks and checks what it read, and config changes also write an audit row. The database has no triggers: the row history, the task and reassignment quotas, a deleted row staying deleted, a closed event staying closed, a new event's steps and the time zone check are all the bot's code. What it enforces whoever writes is every constraint and key, the column grants and row-level security.
 - The bot copies every changed row of the main tables into `discord_bot.row_versions` as it writes, which `bot_app` can add to but not change or remove.
-- Deletes are soft. The one hard delete is the daily expiry of interaction claims, which removes day-old ones, short-lived tokens rather than club data. CI checks the grants on Postgres 17.
+- Deletes are soft. The one hard delete is the daily expiry of interaction claims, which removes day-old ones, short-lived tokens rather than club data. CI checks the grants on Postgres 18 (Neon runs 17).
 
 **Outgoing messages**
 
@@ -214,7 +214,7 @@ These stay true with every control working:
 - **Dependencies.** A compromised dependency would run with full access to the secrets. Pinning and cooldowns lower the odds only.
 - **Backups.** How far back Neon can restore depends on its plan. A former member's text stays in that history and in exports until they expire or are deleted.
 - **Short logs.** Hobby keeps logs for one hour, which limits what can be learned after an incident.
-- **Unproved.** Grants are tested on Postgres 17 in CI, not on Neon, and no restore has been tried on Neon. See [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md).
+- **Unproved.** Grants are tested on Postgres 18 in CI, not on Neon (which runs 17), and no restore has been tried on Neon. See [STAGING_CHECKLIST.md](STAGING_CHECKLIST.md).
 
 ## Local development
 
@@ -235,13 +235,13 @@ There is no local bot. Discord needs a public HTTPS URL, so tests stand in for i
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `bun run check`                                                  | At the repository root: lint, typecheck, format, and the tests of every workspace, the Go service's included, through Turborepo, replaying any whose inputs are unchanged | A disposable Postgres in `TEST_DATABASE_URL` for the database tests, which skip without it |
 | `go test -short ./internal/bot/...` (in `sites/backend`)         | The bot's unit tests, with Discord and the database stood in for                                                                                              | Nothing                                                                                    |
-| `go test ./internal/db/bot/...`                                  | The database layer as `bot_app`: migrations, grants, the access layer and the races (`concurrency_test.go`, `race_test.go`)                                   | `TEST_DATABASE_URL` to a local Postgres 17 superuser. `BOT_APP_PASSWORD` sets `bot_app`'s password, and a throwaway server gets a fixed one |
+| `go test ./internal/db/bot/...`                                  | The database layer as `bot_app`: migrations, grants, the access layer and the races (`concurrency_test.go`, `race_test.go`)                                   | `TEST_DATABASE_URL` to a local Postgres 18 superuser (17 or later). `BOT_APP_PASSWORD` sets `bot_app`'s password, and a throwaway server gets a fixed one |
 | `go test ./internal/bot/handlers -run TestRoutesGolden -update`  | Rewrites `testdata/routes.golden.json`, the commands and custom_id prefixes the router answers                                                                | Nothing                                                                                    |
 | `go run ./cmd/buzzctl migrate up bot` (in `sites/backend`)       | Applies new goose files in `sites/backend/db/migrations/bot`, in order, one run at a time                                                                     | `DATABASE_URL` for the database's owner role, never `bot_app`                              |
 
 Tests are Go tests next to the code (`*_test.go`). A file ported from the TypeScript bot opens with a `// ports:` line naming the TypeScript test it came from (deleted), and keeps that test's case titles. To run one test, name it: `go test ./internal/bot/handlers -run TestRoutesGolden` from `sites/backend`.
 
-The database tests make their own databases from the goose migrations, as `migration_owner`, and log in as `bot_app` (`testdb.NewBot`). `internal/testdb.Guard` refuses a `TEST_DATABASE_URL` that is not local. CI's database workflow runs `go test -race ./internal/db/bot/...` on Postgres 17: it makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests as `bot_app`.
+The database tests make their own databases from the goose migrations, as `migration_owner`, and log in as `bot_app` (`testdb.NewBot`). `internal/testdb.Guard` refuses a `TEST_DATABASE_URL` that is not local. CI's database workflow runs `go test -race ./internal/db/bot/...` on Postgres 18: it makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests as `bot_app`.
 
 Gitleaks scans every commit on every ref, as CI does. You need a full clone.
 
@@ -250,7 +250,7 @@ test ! -e .gitleaksignore
 .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
 ```
 
-The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. [Discord bot database](../../.github/workflows/discord-bot-db.yml) runs the bot's database tests on Postgres 17, only when the database layer, the migrations or `buzzctl` change.
+The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. [Discord bot database](../../.github/workflows/discord-bot-db.yml) runs the bot's database tests on Postgres 18, only when the database layer, the migrations or `buzzctl` change.
 
 ### Commits
 

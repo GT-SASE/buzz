@@ -78,6 +78,7 @@ CI caches besides turbo's `.turbo/cache`: the `go` and `go-lint` jobs set `cache
 
 - The repo-root `.env` is the PRODUCTION database. Never run tests, migrations or scripts against it. `bunfig.toml` sets `env = false` so Bun does not auto-load it.
 - Test against a disposable Postgres and export both `DATABASE_URL` and `TEST_DATABASE_URL` to it before `db:migrate` and `check`.
+- CI and `scripts/start-database.sh` run Postgres 18, one major ahead of production (Neon runs 17). Write no SQL that only 18 has (`uuidv7()`, virtual generated columns, `RETURNING OLD/NEW`) until Neon moves: the suite would pass and production would fail.
 - `bun run check` and `buzz_check test` run the Go service's `test:db` suite, which creates the `migration_owner`, `other_role` and `bot_app` roles and sets `bot_app`'s password on the whole server, because roles belong to the server and not to a database. So `TEST_DATABASE_URL` must point at a disposable pgx server (`pgx create <name>`), never a Postgres that serves anything else, even on localhost.
 - Never probe `/api/health` or any DB-backed route for uptime or liveness; it wakes and loads the production database. Check the footer version on `/` instead (`buzz_status`).
 - Do not paste secrets into commits, PRs or logs.
