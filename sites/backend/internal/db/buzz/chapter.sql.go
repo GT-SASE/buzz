@@ -13,9 +13,11 @@ import (
 )
 
 const chapterAttendanceSeries = `-- name: ChapterAttendanceSeries :many
-SELECT e.id, e.title, e."startsAt", count(c.id)::int AS check_ins
+SELECT e.id, e.title, e."startsAt", n.check_ins
 FROM buzz_event e
-LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS check_ins FROM buzz_event_check_in c WHERE c."eventId" = e.id
+) n
 WHERE e."startsAt" < $1::timestamptz
   AND ($2::timestamptz IS NULL OR e."startsAt" >= $2::timestamptz)
   AND (
@@ -24,7 +26,6 @@ WHERE e."startsAt" < $1::timestamptz
     OR EXISTS (SELECT 1 FROM buzz_event_check_in any_check_in WHERE any_check_in."eventId" = e.id)
   )
   AND e."archivedAt" IS NULL
-GROUP BY e.id
 ORDER BY e."startsAt" DESC
 LIMIT 48
 `
@@ -41,7 +42,8 @@ type ChapterAttendanceSeriesRow struct {
 	CheckIns int32
 }
 
-// The newest 48 countable past events.
+// The newest 48 countable past events. The count runs for those 48 (a LEFT JOIN
+// with GROUP BY counted every countable event's before the LIMIT).
 func (q *Queries) ChapterAttendanceSeries(ctx context.Context, arg ChapterAttendanceSeriesParams) ([]ChapterAttendanceSeriesRow, error) {
 	rows, err := q.db.Query(ctx, chapterAttendanceSeries, arg.Now, arg.Since)
 	if err != nil {
@@ -175,11 +177,12 @@ func (q *Queries) ChapterMemberCount(ctx context.Context) (int32, error) {
 
 const chapterNextEvent = `-- name: ChapterNextEvent :one
 SELECT e.id, e.title, e."startsAt", e.location, e."checkInEnabled",
-  count(c.id)::int AS current_check_ins, e."maxCheckIns"
+  n.current_check_ins, e."maxCheckIns"
 FROM buzz_event e
-LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS current_check_ins FROM buzz_event_check_in c WHERE c."eventId" = e.id
+) n
 WHERE e."archivedAt" IS NULL AND e."startsAt" >= $1::timestamptz
-GROUP BY e.id
 ORDER BY e."startsAt" ASC
 LIMIT 1
 `
@@ -195,7 +198,8 @@ type ChapterNextEventRow struct {
 }
 
 // The soonest upcoming live event. currentCheckIns is counted from the rows,
-// not read from the column of that name.
+// not read from the column of that name, for the one event that is returned
+// (a LEFT JOIN with GROUP BY counted every upcoming event's before the LIMIT).
 func (q *Queries) ChapterNextEvent(ctx context.Context, now pgtype.Timestamptz) (ChapterNextEventRow, error) {
 	row := q.db.QueryRow(ctx, chapterNextEvent, now)
 	var i ChapterNextEventRow

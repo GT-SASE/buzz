@@ -112,6 +112,23 @@ func TestManualCheckInReadsTheEmailAsZodDoes(t *testing.T) {
 	}
 }
 
+// buzz_user_email_lower_idx makes an address unique by its lower-case form, and the
+// lookup uses it: a member stored with capitals (the sign-in that stores it
+// lower-case runs after the row exists) is the one the officer typed.
+func TestManualCheckInFindsAMemberStoredWithCapitals(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "gbm", startsAt: clock})
+	f.exec(`INSERT INTO buzz_user (id, email, role, name) VALUES ('grace', 'Grace.Hopper@GaTech.edu', 'MEMBER', 'Grace Hopper')`)
+
+	res, err := manualCheckIn(f.as("officer"), "gbm", "grace.hopper@gatech.edu")
+	if err != nil || res.GetName() != "Grace Hopper" {
+		t.Fatalf("manual check-in of a stored-in-capitals address: %v, %v", res, err)
+	}
+	if got := f.checkedIn("gbm"); len(got) != 1 || got[0] != "grace" {
+		t.Errorf("checked in = %v, want grace", got)
+	}
+}
+
 func TestManualCheckInRefusesADuplicateAndLeavesNoSecondRowOfAnyKind(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "twice", startsAt: clock, seats: 5})
