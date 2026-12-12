@@ -74,11 +74,15 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 }
 
 // PublicSeat is a seat as the public board page lists it: no more than the page
-// shows. The one place an account id appears is the photo's address, as it did.
+// shows. The one place an account id appears in what the page gets is the photo's
+// address, as it did.
 type PublicSeat struct {
 	Position string
 	// Name is empty for an open seat.
 	Name string
+	// UserID is the holder's account id, empty for an open seat. It is for the
+	// photo route's check of who holds a seat, and never goes on the wire as it is.
+	UserID string
 	// PhotoURL is empty when the holder has no uploaded headshot.
 	PhotoURL string
 }
@@ -93,7 +97,7 @@ func PublicBoard(ctx context.Context, q *buzz.Queries) (seats []PublicSeat, publ
 		return nil, false, err
 	}
 	for _, s := range all {
-		out := PublicSeat{Position: s.role, Name: s.name}
+		out := PublicSeat{Position: s.role, Name: s.name, UserID: s.userID}
 		if s.userID != "" && s.photoVersion != "" {
 			out.PhotoURL = photoURL(s.userID, s.photoVersion)
 		}
