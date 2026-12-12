@@ -4,8 +4,8 @@ import { unstable_cache } from "next/cache";
 
 import { pool } from "@buzz/auth/db";
 import { announcementFromRow } from "~/lib/announcement";
-import { logLoadError } from "~/lib/log-error";
 import { ANNOUNCEMENT_SLUG } from "~/lib/page-slug";
+import { loadForRender } from "~/lib/render-load";
 
 export const ANNOUNCEMENT_TAG = "announcement";
 
@@ -40,12 +40,12 @@ const loadAnnouncement = unstable_cache(
   },
 );
 
-/** The banner to show on every public page, or null for none or on a database error. */
-export async function getAnnouncement() {
-  try {
-    return await loadAnnouncement();
-  } catch (error) {
-    logLoadError("announcement.load", error);
-    return null;
-  }
+/**
+ * The banner to show on every public page, or null for none. Throws on a
+ * database error (see `loadForRender`): the banner sits in the layout of every
+ * static page, so a blip would otherwise strip it from each page regenerated
+ * during it.
+ */
+export function getAnnouncement() {
+  return loadForRender("announcement.load", loadAnnouncement, null);
 }

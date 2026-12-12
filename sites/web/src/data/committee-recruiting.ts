@@ -6,7 +6,7 @@ import { pool } from "@buzz/auth/db";
 import { committees } from "~/data/committees";
 import { currentCommitteeCycle } from "~/lib/committee-cycle";
 import { CHAPTER_ZONE } from "~/lib/event-time";
-import { logLoadError } from "~/lib/log-error";
+import { loadForRender } from "~/lib/render-load";
 import { semesterLabel } from "~/lib/terms";
 
 export const COMMITTEE_RECRUITING_TAG = "committee-recruiting";
@@ -66,16 +66,15 @@ export function listNames(names: readonly string[]) {
  * officers have not opened it. `open` is computed per request, so a cached row
  * still closes on time, but /join and /website-team are prerendered and served
  * for up to an hour: they wrap the notice in `RecruitingGate`, which hides it
- * once `closesAt` passes on the visitor's clock.
+ * once `closesAt` passes on the visitor's clock. Throws on a database error
+ * (see `loadForRender`), so a blip does not publish /join without the notice.
  */
 export async function getCommitteeRecruiting(now = new Date()) {
-  let rows: Awaited<ReturnType<typeof fetchRecentCycles>>;
-  try {
-    rows = await loadRecentCycles();
-  } catch (error) {
-    logLoadError("committee.recruiting", error);
-    return null;
-  }
+  const rows = await loadForRender(
+    "committee.recruiting",
+    loadRecentCycles,
+    [],
+  );
   const cycle = currentCommitteeCycle(
     rows.map((row) => ({
       ...row,

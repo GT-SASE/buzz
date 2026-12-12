@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 
 import { boardFromResults } from "~/data/board-seats";
 import { board as handWritten, type BoardMember } from "~/data/content";
+import { loadForRender } from "~/lib/render-load";
 
 export const BOARD_TAG = "board";
 
@@ -36,15 +37,12 @@ const loadBoard = unstable_cache(fetchBoard, [BOARD_TAG, "v2"], {
 
 /**
  * Who the board page lists: the latest published election's winners, or the
- * hand-written list when no election has been published. A preview runs this
- * code against the production database before migration 0017, where the
- * election tables have a different shape: any database error shows the
- * hand-written list instead of failing the page.
+ * hand-written list when no election has been published. Throws on a database
+ * error (see `loadForRender`): the hand-written list is for "nothing
+ * published", not for a blip, which would otherwise replace the elected board
+ * on /board and the home page for the revalidate window.
  */
 export async function getBoard(): Promise<BoardMember[]> {
-  try {
-    return (await loadBoard()) ?? handWritten;
-  } catch {
-    return handWritten;
-  }
+  const elected = await loadForRender("board.load", loadBoard, null);
+  return elected ?? handWritten;
 }
