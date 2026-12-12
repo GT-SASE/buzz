@@ -22,8 +22,11 @@ plugins:
   - local: protoc-gen-es
     out: src/gen
     opt: target=ts
-    # The generated messages import buf/validate/validate_pb, so it is
-    # generated beside them.
-    include_imports: true
+    # The protovalidate rules are options on the schema, so the descriptors
+    # would carry the 71 kB validate.proto into every portal route, for a
+    # browser that never validates. Go still sees them. The one type the web
+    # reads, buf.validate.Violations, comes from buf.gen.violations.yaml.
+    exclude_types:
+      - buf.validate.**
 inputs:
   - directory: proto

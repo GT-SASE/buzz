@@ -15,6 +15,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -203,6 +204,9 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
           <div className="hidden md:block">
             <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
               <Table label="Committee applications">
+                <TableCaption className="sr-only">
+                  Committee applications
+                </TableCaption>
                 <TableHeader className="bg-cream/40 border-hairline border-b">
                   <TableRow>
                     <TableHead className="text-ink-muted font-semibold">

@@ -48,7 +48,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app')
      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-                     WHERE m.roleid = 'bot_app'::regrole AND m.member = 'migration_owner'::regrole AND m.admin_option) THEN
+                     WHERE m.roleid = to_regrole('bot_app') AND m.member = to_regrole('migration_owner') AND m.admin_option) THEN
     GRANT bot_app TO migration_owner WITH ADMIN OPTION;
   END IF;
 END;

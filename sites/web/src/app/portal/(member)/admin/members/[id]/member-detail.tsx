@@ -38,6 +38,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -91,6 +92,7 @@ function Figure({
 function HistoryTable({ children }: { children: React.ReactNode }) {
   return (
     <Table label="Check-in history" className="min-w-[34rem] text-left">
+      <TableCaption className="sr-only">Check-in history</TableCaption>
       <TableHeader className="bg-cream/40 border-hairline border-b">
         <TableRow className="border-hairline">
           <TableHead className={cn(columnHeading, "w-full pr-6 font-semibold")}>

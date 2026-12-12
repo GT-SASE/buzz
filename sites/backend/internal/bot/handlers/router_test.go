@@ -98,7 +98,7 @@ func newTestRouter(t *testing.T) *testRouter {
 		Routes: []*Route{
 			CommandRoute(CommandInput{
 				Path: "ping", Gate: NoRow(lib.ActionPing),
-				Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return Refusal(), nil },
+				Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return refusalReply, nil },
 			}),
 			CommandRoute(CommandInput{Path: "config.admin", Gate: NoRow(lib.ActionConfigView), Finish: finishing("admin", lit("hi"))}),
 			CommandRoute(CommandInput{
@@ -220,7 +220,7 @@ func TestNewRouterFails(t *testing.T) {
 				Commands: []CommandDefinition{{Name: "task", Description: "x"}},
 				Routes: []*Route{CommandRoute(CommandInput{
 					Path: "task", Gate: TierOnly(lib.ActionTaskEdit),
-					Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return Refusal(), nil },
+					Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return refusalReply, nil },
 				})},
 			}}
 		}, "checks no row"},
@@ -254,7 +254,7 @@ func TestNewRouterFails(t *testing.T) {
 			return []Handler{{Commands: []CommandDefinition{{Name: "ping", Description: "x"}}}}
 		}, "has no route"},
 		{"a route with no command", func() []Handler {
-			return []Handler{{Routes: []*Route{CommandRoute(CommandInput{Path: "ping", Gate: NoRow(lib.ActionPing), Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return Refusal(), nil }})}}}
+			return []Handler{{Routes: []*Route{CommandRoute(CommandInput{Path: "ping", Gate: NoRow(lib.ActionPing), Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return refusalReply, nil }})}}}
 		}, "has no registered command"},
 	} {
 		t.Run("fails on "+tt.name, func(t *testing.T) {
@@ -654,7 +654,7 @@ func TestAutocomplete(t *testing.T) {
 func TestNewRouterRefusesAnAutocompleteOnACommandWithNoPicker(t *testing.T) {
 	_, err := NewRouter(Handler{
 		Commands:      []CommandDefinition{{Name: "ping", Description: "x"}},
-		Routes:        []*Route{CommandRoute(CommandInput{Path: "ping", Gate: NoRow(lib.ActionPing), Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return Refusal(), nil }})},
+		Routes:        []*Route{CommandRoute(CommandInput{Path: "ping", Gate: NoRow(lib.ActionPing), Reply: func(*RouteContext) (discord.Body[discord.DirectResponse], error) { return refusalReply, nil }})},
 		Autocompletes: []*AutocompleteRoute{{Path: "ping", Action: lib.ActionPing}},
 	})
 	if err == nil || !strings.Contains(err.Error(), "cannot use autocomplete") {

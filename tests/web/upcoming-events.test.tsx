@@ -180,6 +180,29 @@ describe("the member's upcoming events", () => {
     await waitFor(() => expect(listed).toHaveBeenCalledTimes(2));
   });
 
+  it("keeps the member's place on the button through the RSVP, which then reads Cancel RSVP", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    rsvp.mockImplementationOnce(async (request) => {
+      await gate;
+      events = [{ ...events[0]!, rsvpedAt: soon }];
+      return { eventId: request.eventId, rsvped: true, invited: true };
+    });
+    mount();
+    const button = await screen.findByRole("button", { name: "RSVP" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("button", { name: "Saving..." });
+    expect(document.activeElement).toBe(button);
+    await user.keyboard("{Enter}");
+    expect(rsvp).toHaveBeenCalledTimes(1);
+
+    release();
+    const cancel = await screen.findByRole("button", { name: "Cancel RSVP" });
+    expect(document.activeElement).toBe(cancel);
+  });
+
   it("tells a member who landed on the waitlist their number", async () => {
     const user = userEvent.setup();
     events = [

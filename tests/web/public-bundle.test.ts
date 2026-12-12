@@ -15,6 +15,7 @@ const src = join(import.meta.dir, "../../sites/web/src");
 const lean = [
   "components/site/site-nav-shell.tsx",
   "components/site/error-alert.tsx",
+  "components/site/recruiting-gate.tsx",
   "app/(marketing)/error.tsx",
   "app/portal/error.tsx",
   "app/portal/signin/sign-in-card.tsx",
@@ -37,6 +38,13 @@ const serverOnly = [
   "app/(marketing)/sponsors/page.tsx",
 ];
 
+const specifiers = (file: string) =>
+  [
+    ...readFileSync(join(src, file), "utf8").matchAll(
+      /(?:from|import)\s+"([^"]+)"/g,
+    ),
+  ].map((match) => match[1]);
+
 describe("public client bundle", () => {
   it.each(lean)("%s imports no icon library, cn or ui kit", (file) => {
     expect(readFileSync(join(src, file), "utf8")).not.toMatch(heavy);
@@ -55,13 +63,6 @@ describe("public client bundle", () => {
  * may import nothing beyond React and its own fetch helpers.
  */
 describe("RSVP island", () => {
-  const specifiers = (file: string) =>
-    [
-      ...readFileSync(join(src, file), "utf8").matchAll(
-        /(?:from|import)\s+"([^"]+)"/g,
-      ),
-    ].map((match) => match[1]);
-
   it("imports only React and its fetch helpers", () => {
     expect(specifiers("components/site/rsvp.tsx").sort()).toEqual([
       "react",
@@ -114,5 +115,19 @@ describe("ui-sdk stylesheet", () => {
     );
     expect(users.length).toBeGreaterThan(0);
     for (const file of users) expect(file.startsWith(member), file).toBe(true);
+  });
+});
+
+/**
+ * The recruiting gate ships on /join and /website-team and hides a notice the
+ * hourly prerender can leave up past its close time. The notice itself stays
+ * server markup, passed in as `children`, so the gate may import React and
+ * nothing else.
+ */
+describe("recruiting gate", () => {
+  it("imports only React", () => {
+    expect(specifiers("components/site/recruiting-gate.tsx")).toEqual([
+      "react",
+    ]);
   });
 });

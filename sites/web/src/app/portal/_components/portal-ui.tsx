@@ -1,7 +1,5 @@
 import { SaseDino } from "~/components/site";
-import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
-import { signOutOfPortal } from "./auth-actions";
 
 /** Portal masthead. Quieter than the marketing `PageHeader` on purpose. */
 export function PortalHeader({
@@ -65,18 +63,4 @@ export function EmptyState({
   );
 }
 
-/** Sign out. A form post, so it works with JavaScript still loading. */
-export function SignOutButton() {
-  return (
-    <form action={signOutOfPortal}>
-      <Button
-        type="submit"
-        variant="ghost"
-        size="sm"
-        className="text-ink-muted hover:text-navy hover:bg-cream text-body-sm min-h-11 rounded-md font-semibold"
-      >
-        Sign out
-      </Button>
-    </form>
-  );
-}
+export { SignOutButton } from "./sign-out-button";

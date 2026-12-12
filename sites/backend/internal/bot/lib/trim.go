@@ -20,9 +20,6 @@ func IsSpace(r rune) bool {
 // trim removes what JavaScript's String.prototype.trim removes.
 func trim(s string) string { return strings.TrimFunc(s, IsSpace) }
 
-// Trim is what JavaScript's String.prototype.trim gives.
-func Trim(s string) string { return trim(s) }
-
 // IsBlank says whether s is empty once JavaScript's String.prototype.trim has
 // run, which is what the TypeScript bot checks before it sends any text.
 func IsBlank(s string) bool {

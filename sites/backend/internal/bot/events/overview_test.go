@@ -240,9 +240,17 @@ func TestChecklist(t *testing.T) {
 		if !slices.Equal(texts(got), want) {
 			t.Fatalf("got\n%s\nwant\n%s", strings.Join(texts(got), "\n"), strings.Join(want, "\n"))
 		}
-		line, err := StepLine(workflow(nil, nil, ""), foodPickup)
-		if err != nil || line.String() != "⬜ Food pickup: time not set, nobody assigned" {
-			t.Fatalf("food pickup line %q, %v", line.String(), err)
+	})
+
+	t.Run("says when food pickup has no time and nobody assigned", func(t *testing.T) {
+		t.Parallel()
+		got, err := ChecklistLines(workflow(nil, nil, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := texts(got)
+		if last, want := lines[len(lines)-1], "⬜ Food pickup: time not set, nobody assigned"; last != want {
+			t.Fatalf("last line %q, want %q", last, want)
 		}
 	})
 

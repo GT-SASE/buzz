@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { cache } from "react";
 
 import { requireOfficer } from "~/app/portal/_lib/session";
+import { projectorInput } from "~/rpc/events";
 import { HydrateClient } from "~/rpc/hydrate";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
 import { PresentScreen } from "./present-screen";
 
 const eventForPage = cache((id: string) =>
-  load(EventService.method.getById, { id }),
+  load(EventService.method.getById, projectorInput(id)),
 );
 
 export async function generateMetadata({

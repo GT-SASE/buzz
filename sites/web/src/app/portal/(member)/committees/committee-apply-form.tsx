@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -463,7 +464,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
           </div>
 
           {canEdit && (
-            <Button
+            <SoftButton
               type="submit"
               disabled={apply.isPending || !pickedCommittee}
               className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
@@ -473,7 +474,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                 : row
                   ? "Update application"
                   : "Submit application"}
-            </Button>
+            </SoftButton>
           )}
         </form>
       )}
@@ -486,14 +487,14 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
           danger
           onConfirm={() => withdraw.mutate({})}
         >
-          <Button
+          <SoftButton
             type="button"
             variant="ghost"
             disabled={withdraw.isPending}
             className="text-ink-muted mt-4 h-11 px-0"
           >
             {withdraw.isPending ? "Withdrawing..." : "Withdraw application"}
-          </Button>
+          </SoftButton>
         </ConfirmDialog>
       )}
 
