@@ -29,6 +29,11 @@ const DefaultBudget = 8 * time.Second
 // keeps sending past the web's abort and no member goes without the email.
 const DefaultCeiling = 45 * time.Second
 
+// DefaultLookup is how long one read of who to tell (an occurrence's RSVPs, or the
+// opt-outs) may take, well under DefaultCeiling: the reads run beside the messages
+// that need no read, and one that hangs must not use up the time the others need.
+const DefaultLookup = 10 * time.Second
+
 // answerSlack is what a request keeps for its answer when its own deadline, the
 // one the web sent, is nearer than the budget.
 const answerSlack = time.Second
@@ -71,35 +76,61 @@ func detach(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithDeadline(ctx, d)
 }
 
-// fanOut runs send for each item, sendBatch at a time, and counts the ones that
-// did not go out. A worker takes the next item as soon as its own send is done, so
-// one slow send holds back nobody else. Once ctx has ended no more are started,
-// and they count as failed with the ones that failed.
-func fanOut[T any](ctx context.Context, log *slog.Logger, items []T, send func(context.Context, T) bool) (sent, failed int32) {
-	var next, went, lost atomic.Int32
+// job is one message and the context it goes out under. Messages that answer to
+// different deadlines (a member's own, and the promotions that must not be lost)
+// can share one set of senders.
+type job struct {
+	ctx  context.Context
+	send func(context.Context) bool
+}
+
+// sendAll runs the jobs of queue on sendBatch senders, each taking the next job as
+// soon as its own send is done, so one slow send holds back nobody else, and at most
+// sendBatch messages are on the wire at once however many sources fed the queue. It
+// returns when queue is closed and every job has been taken, and counts the ones
+// that did not go out. A job whose context has ended when a sender reaches it is
+// not started, and counts as failed with the ones that failed. Whoever fills the
+// queue must close it, and may keep filling it while the senders run.
+func sendAll(log *slog.Logger, queue <-chan job) (sent, failed int32) {
+	var went, lost, unstarted atomic.Int32
 	var wg sync.WaitGroup
-	for range min(sendBatch, len(items)) {
+	for range sendBatch {
 		wg.Go(func() {
-			for ctx.Err() == nil {
-				i := int(next.Add(1)) - 1
-				if i >= len(items) {
-					return
-				}
-				if send(ctx, items[i]) {
+			for j := range queue {
+				switch {
+				case j.ctx.Err() != nil:
+					lost.Add(1)
+					unstarted.Add(1)
+				case j.send(j.ctx):
 					went.Add(1)
-				} else {
+				default:
 					lost.Add(1)
 				}
 			}
 		})
 	}
 	wg.Wait()
-	unstarted := items[min(int(next.Load()), len(items)):]
-	for range unstarted {
-		lost.Add(1)
-	}
-	if len(unstarted) > 0 {
-		log.WarnContext(ctx, "Messages not sent: the time for them ran out", "unsent", len(unstarted), "total", len(items))
+	if n := unstarted.Load(); n > 0 {
+		log.Warn("Messages not sent: the time for them ran out", "unsent", n, "total", went.Load()+lost.Load())
 	}
 	return went.Load(), lost.Load()
+}
+
+// fanOut runs send for each item under ctx through sendAll. Once ctx has ended no
+// more are started.
+func fanOut[T any](ctx context.Context, log *slog.Logger, items []T, send func(context.Context, T) bool) (sent, failed int32) {
+	queue := make(chan job, len(items))
+	for _, item := range items {
+		queue <- job{ctx, func(ctx context.Context) bool { return send(ctx, item) }}
+	}
+	close(queue)
+	return sendAll(log, queue)
+}
+
+// within runs look under its own timeout, so a lookup that hangs ends at d and
+// not at the deadline of the messages that wait for it.
+func within[T any](ctx context.Context, d time.Duration, look func(context.Context) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	return look(ctx)
 }

@@ -350,13 +350,13 @@ func TestEventChange(t *testing.T) {
 
 // ports: events-v2b.integration "promotes the first waiter when a seat is freed,
 // and tells them even if event emails are off"
-func TestWaitlistPromotion(t *testing.T) {
+func TestMemberChangePromotions(t *testing.T) {
 	two := []Recipient{{ID: "c", Email: "c@example.com"}, {ID: "d", Email: "d@example.com"}}
 
 	t.Run("sends each member the entry for their seat, whatever they chose about event emails", func(t *testing.T) {
 		// It takes no database: there is no opt-out to read.
 		r := newRig()
-		got := r.n.WaitlistPromotion(t.Context(), fallGBM, two[:1])
+		got := r.n.MemberChange(t.Context(), fallGBM, nil, two[:1])
 		if got != (Notice{Sent: 1, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
@@ -372,7 +372,7 @@ func TestWaitlistPromotion(t *testing.T) {
 	t.Run("posts nothing to the channel", func(t *testing.T) {
 		r := newRig()
 		r.n.Webhook = webhook
-		r.n.WaitlistPromotion(t.Context(), fallGBM, two)
+		r.n.MemberChange(t.Context(), fallGBM, nil, two)
 		if len(r.web.posts) != 0 {
 			t.Errorf("posted %d times", len(r.web.posts))
 		}
@@ -380,7 +380,7 @@ func TestWaitlistPromotion(t *testing.T) {
 
 	t.Run("says nothing when nobody moved", func(t *testing.T) {
 		r := newRig()
-		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, nil); got != NoNotice || len(r.m.sent) != 0 {
+		if got := r.n.MemberChange(t.Context(), fallGBM, nil, nil); got != NoNotice || len(r.m.sent) != 0 {
 			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
 		}
 	})
@@ -388,11 +388,11 @@ func TestWaitlistPromotion(t *testing.T) {
 	t.Run("counts a bounce and an unconfigured mailer", func(t *testing.T) {
 		r := newRig()
 		r.m.rejected["d@example.com"] = true
-		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, two); got != (Notice{Sent: 1, Failed: 1, Channel: ChannelOff}) {
+		if got := r.n.MemberChange(t.Context(), fallGBM, nil, two); got != (Notice{Sent: 1, Failed: 1, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
 		r.n.Mail = nil
-		if got := r.n.WaitlistPromotion(t.Context(), fallGBM, two); got != (Notice{Failed: 2, Channel: ChannelOff}) {
+		if got := r.n.MemberChange(t.Context(), fallGBM, nil, two); got != (Notice{Failed: 2, Channel: ChannelOff}) {
 			t.Errorf("notice = %+v", got)
 		}
 	})

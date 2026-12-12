@@ -67,8 +67,9 @@ type Notifier struct {
 	// Budget is how long a member's own message of an RSVP or cancel gets (see
 	// WithBudget); zero is DefaultBudget. Ceiling is how long an officer's edit, and
 	// the members an RSVP or cancel moved onto a seat, get (see WithCeiling); zero is
-	// DefaultCeiling.
-	Budget, Ceiling time.Duration
+	// DefaultCeiling. Lookup is how long one read of who to tell gets; zero is
+	// DefaultLookup.
+	Budget, Ceiling, Lookup time.Duration
 }
 
 // FromEnv reads the environment variables of mail.FromEnv, SITE_URL (see

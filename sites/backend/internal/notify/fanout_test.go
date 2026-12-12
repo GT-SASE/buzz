@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,11 +31,13 @@ type slowMail struct {
 	started int
 	live    int
 	mostIn  int
+	order   []string // who each send was for, in the order they started
 }
 
 func (s *slowMail) Send(ctx context.Context, m mail.Message) error {
 	s.mu.Lock()
 	s.started++
+	s.order = append(s.order, m.To)
 	s.live++
 	s.mostIn = max(s.mostIn, s.live)
 	s.mu.Unlock()
@@ -310,14 +313,98 @@ func TestEventChangeSendsTheInvitesWhileAPromotionIsStillGoing(t *testing.T) {
 	}
 }
 
-func TestWaitlistPromotionEndsWithItsDeadlineToo(t *testing.T) {
-	r := rigWith(&slowMail{latency: func(string) time.Duration { return time.Hour }})
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+// hangs is a lookup that never answers: it ends only with the context it is given.
+func hangs(ctx context.Context) ([]Recipient, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// The members an edit moved onto a seat do not depend on any lookup: they are queued
+// and sent before one, and while one hangs. A lookup that runs to the deadline of the
+// messages must not leave them unsent, for nothing tells them later.
+func TestEventChangeTellsThePromotedMembersWhileALookupHangsUntilTheDeadline(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	r := newRig()
+	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
 	defer cancel()
+	seated := []Promotion{{Event: fallGBM, Members: []Recipient{{ID: "p0", Email: "p0@example.com"}, {ID: "p1", Email: "p1@example.com"}, {ID: "p2", Email: "p2@example.com"}}}}
+
+	start := time.Now()
+	got := r.n.EventChange(ctx, q, Moved, one(fallGBM, hangs), seated, false)
+
+	if wall := time.Since(start); wall > 2*time.Second {
+		t.Errorf("took %v for a deadline of 400ms", wall)
+	}
+	// The lookup failed, which counts as one, and the three promotions went out.
+	if got != (Notice{Failed: 1, Channel: ChannelOff}) {
+		t.Errorf("notice = %+v", got)
+	}
+	if sent := tos(r.m.sent); !slices.Equal(sent, []string{"p0@example.com", "p1@example.com", "p2@example.com"}) {
+		t.Errorf("sent to %v, want the three promoted members", sent)
+	}
+}
+
+// A lookup has its own time, well under the deadline of the messages. The one that
+// hangs costs the occurrences after it that time, and they are still told.
+func TestEventChangeLooksUpTheOccurrencesAfterOneThatHangs(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	r := newRig()
+	r.n.Lookup = 100 * time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	later := fallGBM
+	later.ID = "evt-2"
+	occurrences := []Occurrence{{Event: fallGBM, Recipients: hangs}, {Event: later, Recipients: members(3)}}
+
+	start := time.Now()
+	got := r.n.EventChange(ctx, q, Moved, occurrences, nil, false)
+
+	if wall := time.Since(start); wall > 3*time.Second {
+		t.Errorf("took %v: the lookup that hangs should end at its own 100ms", wall)
+	}
+	if got != (Notice{Sent: 3, Failed: 1, Channel: ChannelOff}) {
+		t.Errorf("notice = %+v, want the second occurrence's 3 sent and the first's lookup failed", got)
+	}
+}
+
+// A member's own message and the promotions share one set of senders: never more
+// than sendBatch on the wire, and the member's own is among the first to start, not
+// behind a line of promotions.
+func TestMemberChangeKeepsToSendBatchOnTheWireAndSendsTheMembersOwnFirst(t *testing.T) {
+	mailer := &slowMail{latency: func(string) time.Duration { return 100 * time.Millisecond }}
+	r := rigWith(mailer)
+	var line []Recipient
+	for i := range 12 {
+		line = append(line, Recipient{ID: fmt.Sprintf("p%d", i), Email: fmt.Sprintf("p%d@example.com", i)})
+	}
+	var ownSent bool
+	own := func(ctx context.Context) bool {
+		ownSent = r.n.PromotionInvite(ctx, fallGBM, "own@example.com")
+		return ownSent
+	}
+
+	got := r.n.MemberChange(t.Context(), fallGBM, own, line)
+
+	if !ownSent || got != (Notice{Sent: 12, Channel: ChannelOff}) {
+		t.Errorf("own sent %v, notice = %+v, want the 12 promotions sent and own too", ownSent, got)
+	}
+	if mailer.mostIn != sendBatch {
+		t.Errorf("%d sends on the wire at once, want %d: the member's own message is one of them", mailer.mostIn, sendBatch)
+	}
+	if i := slices.Index(mailer.order, "own@example.com"); i < 0 || i >= sendBatch {
+		t.Errorf("own message started %dth, want among the first %d: %v", i+1, sendBatch, mailer.order)
+	}
+}
+
+func TestMemberChangePromotionsEndWithTheCeiling(t *testing.T) {
+	r := rigWith(&slowMail{latency: func(string) time.Duration { return time.Hour }})
+	r.n.Ceiling = 100 * time.Millisecond
 	promoted := []Recipient{{ID: "a", Email: "a@example.com"}, {ID: "b", Email: "b@example.com"}}
 
 	start := time.Now()
-	got := r.n.WaitlistPromotion(ctx, fallGBM, promoted)
+	got := r.n.MemberChange(t.Context(), fallGBM, nil, promoted)
 
 	if got != (Notice{Failed: 2, Channel: ChannelOff}) || time.Since(start) > 2*time.Second {
 		t.Errorf("notice = %+v after %v", got, time.Since(start))

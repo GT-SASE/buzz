@@ -345,6 +345,35 @@ func TestRsvpTellsAWholeLongLineItMovedUpPastTheCallersBudget(t *testing.T) {
 	}
 }
 
+// Gmail throttles parallel connections, so one request has at most five sends on the
+// wire: the member's own message among them, not a sixth beside a full set of
+// senders for the promotions, and it starts at once, not behind the line.
+func TestRsvpKeepsToFiveSendsOnTheWireAndSendsTheCallersMessageFirst(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	u := f.users(7)
+	f.event(spec{id: "line", startsAt: clock.Add(day), seats: 8})
+	f.rsvp("line", "ada", clock.Add(-9*hour))
+	for i, id := range u[:6] {
+		f.wait("line", id, clock.Add(time.Duration(i-8)*hour))
+	}
+	f.mail.reset()
+	f.mail.started = nil
+	f.mail.delay = 200 * time.Millisecond
+
+	res := mustRsvp(t, f.as(u[6]), "line")
+
+	if !res.Rsvped || !res.Invited || f.seatMessages() != 6 {
+		t.Fatalf("answer = %v, %d seat messages, want the caller invited and 6 members told", res, f.seatMessages())
+	}
+	if f.mail.mostIn != 5 {
+		t.Errorf("%d sends on the wire at once, want 5: the caller's message is one of them", f.mail.mostIn)
+	}
+	if i := slices.Index(f.mail.started, u[6]+"@gatech.edu"); i < 0 || i >= 5 {
+		t.Errorf("the caller's message started %dth, want among the first 5: %v", i+1, f.mail.started)
+	}
+}
+
 func TestCancelRsvpTellsTheWaiterItMovedUpEvenWhenTheCallersBudgetIsSpent(t *testing.T) {
 	f := setup(t)
 	f.ticking()
