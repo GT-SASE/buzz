@@ -55,21 +55,30 @@ SELECT * FROM buzz_event
 WHERE id = $1
 FOR SHARE;
 
--- name: EventEdit :one
--- The form of an event. A later occurrence is written with its own values for
--- what the edit did not change. currentCheckIns is recounted by the caller when
--- the event has seats, and left alone otherwise.
-UPDATE buzz_event SET
-  title = @title,
-  description = @description,
-  location = @location,
-  "startsAt" = @starts_at,
-  "pointsValue" = @points_value,
-  "maxCheckIns" = @max_check_ins,
-  "currentCheckIns" = COALESCE(sqlc.narg(current_check_ins)::int, "currentCheckIns"),
+-- name: EventEditMany :many
+-- The form of every event an edit wrote, in one statement. @edits is a JSON array
+-- with one object for each event, as it should be: id, title, description,
+-- location, startsAt, pointsValue and maxCheckIns, null where there is none. A
+-- later occurrence is written with its own values for what the edit did not
+-- change. An event with seats has its counter recounted from the check-ins that
+-- exist (the caller holds its row, so none arrive meanwhile), and one without
+-- keeps it. Answers the rows as they are now, in no order.
+UPDATE buzz_event e SET
+  title = v.title,
+  description = v.description,
+  location = v.location,
+  "startsAt" = v."startsAt",
+  "pointsValue" = v."pointsValue",
+  "maxCheckIns" = v."maxCheckIns",
+  "currentCheckIns" = CASE WHEN v."maxCheckIns" IS NULL THEN e."currentCheckIns"
+    ELSE (SELECT count(*)::int FROM buzz_event_check_in c WHERE c."eventId" = e.id) END,
   "updatedAt" = now()
-WHERE id = @id
-RETURNING *;
+FROM jsonb_to_recordset(@edits::jsonb) AS v(
+  id text, title text, description text, location text,
+  "startsAt" timestamptz, "pointsValue" int, "maxCheckIns" int
+)
+WHERE e.id = v.id
+RETURNING e.*;
 
 -- name: EventStartsAt :one
 SELECT "startsAt" FROM buzz_event WHERE id = $1;
@@ -149,6 +158,37 @@ WHERE "eventId" = @event_id AND "userId" = ANY(@user_ids::text[]);
 INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
 SELECT @event_id::text, u, @at::timestamptz FROM unnest(@user_ids::text[]) AS u
 ON CONFLICT DO NOTHING;
+
+-- name: EventPromoteWaitlists :many
+-- EventRsvpTotal, EventWaitlistHead, EventWaitlistDrop and EventRsvpAdd for many
+-- events at once: each event's line is moved up onto its free seats, first in
+-- line first, as many as the seats the event has left (all of them for an
+-- event with no limit), never more than @max_rows. Answers who moved, by event
+-- and in line order. The caller asks only for events that are neither archived
+-- nor started.
+WITH picked AS (
+  SELECT e.id AS event_id, w."userId" AS user_id, w."createdAt" AS created_at, w.email
+  FROM buzz_event e
+  CROSS JOIN LATERAL (
+    SELECT q."userId", q."createdAt", u.email
+    FROM buzz_event_waitlist q
+    JOIN buzz_user u ON u.id = q."userId"
+    WHERE q."eventId" = e.id
+      AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = q."eventId" AND r."userId" = q."userId")
+    ORDER BY q."createdAt" ASC, q."userId" ASC
+    LIMIT CASE WHEN e."maxCheckIns" IS NULL THEN @max_rows::int
+      ELSE least(@max_rows::int, greatest(e."maxCheckIns" - (SELECT count(*)::int FROM buzz_event_rsvp t WHERE t."eventId" = e.id), 0)) END
+  ) w
+  WHERE e.id = ANY(@event_ids::text[])
+), dropped AS (
+  DELETE FROM buzz_event_waitlist d USING picked p
+  WHERE d."eventId" = p.event_id AND d."userId" = p.user_id
+), added AS (
+  INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
+  SELECT event_id, user_id, @at::timestamptz FROM picked
+  ON CONFLICT DO NOTHING
+)
+SELECT event_id, user_id AS id, email FROM picked ORDER BY event_id, created_at, user_id;
 
 -- name: EventRsvpRecipients :many
 -- Who RSVPed: the members told when an event changes or is cancelled.

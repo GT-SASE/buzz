@@ -22,6 +22,12 @@ import (
 // promoteMax is how many members one promotion moves at most.
 const promoteMax = 1000
 
+// canPromote is whether an event can give a seat away: not archived, and not
+// started, in whole milliseconds as the TypeScript's Date counts them.
+func canPromote(e buzz.BuzzEvent, now time.Time) bool {
+	return !e.ArchivedAt.Valid && e.StartsAt.UnixMilli() > now.UnixMilli()
+}
+
 // promoteWaitlist moves waitlisted members onto free seats, first in line first,
 // and returns who it moved so the caller can tell them once the transaction has
 // committed. Call it with the event row locked, after whatever freed a seat. It
@@ -32,7 +38,7 @@ const promoteMax = 1000
 // Date there, and a row stored with microseconds counts one short in its waitlist
 // place (see the notes on the event reads).
 func promoteWaitlist(ctx context.Context, q *buzz.Queries, e buzz.BuzzEvent, now time.Time) ([]notify.Recipient, error) {
-	if e.ArchivedAt.Valid || e.StartsAt.UnixMilli() <= now.UnixMilli() {
+	if !canPromote(e, now) {
 		return nil, nil
 	}
 	// No cap: it was lifted, so everyone waiting gets in.
@@ -79,6 +85,49 @@ func (s *Service) promoteInSavepoint(ctx context.Context, tx pgx.Tx, e buzz.Buzz
 	var moved []notify.Recipient
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) (err error) {
 		moved, err = promoteWaitlist(ctx, s.q.WithTx(sp), e, now)
+		return err
+	})
+	if db.IsUndefinedTable(err) {
+		return nil, nil
+	}
+	return moved, err
+}
+
+// promoteMany is promoteWaitlist for several events at once, the rows of an edit
+// of a series, in one statement: the same rule for each event, with all of their
+// rows locked by the caller. It returns who moved, by event id, in line order.
+func promoteMany(ctx context.Context, q *buzz.Queries, events []buzz.BuzzEvent, now time.Time) (map[string][]notify.Recipient, error) {
+	var ids []string
+	for _, e := range events {
+		if canPromote(e, now) {
+			ids = append(ids, e.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := q.EventPromoteWaitlists(ctx, buzz.EventPromoteWaitlistsParams{
+		EventIds: ids,
+		MaxRows:  promoteMax,
+		At:       pgtype.Timestamptz{Time: now, Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	moved := map[string][]notify.Recipient{}
+	for _, r := range rows {
+		moved[r.EventID] = append(moved[r.EventID], notify.Recipient{ID: r.ID, Email: r.Email})
+	}
+	return moved, nil
+}
+
+// promoteManyInSavepoint is promoteMany inside a savepoint of tx, for the reason
+// promoteInSavepoint gives: it answers nobody when the waitlist table does not
+// exist yet.
+func (s *Service) promoteManyInSavepoint(ctx context.Context, tx pgx.Tx, events []buzz.BuzzEvent, now time.Time) (map[string][]notify.Recipient, error) {
+	var moved map[string][]notify.Recipient
+	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) (err error) {
+		moved, err = promoteMany(ctx, s.q.WithTx(sp), events, now)
 		return err
 	})
 	if db.IsUndefinedTable(err) {
