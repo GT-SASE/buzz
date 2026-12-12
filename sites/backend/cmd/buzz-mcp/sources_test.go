@@ -285,7 +285,8 @@ func TestTablesLeaveOutWhatALaterMigrationDrops(t *testing.T) {
 
 // An index that a later buzz migration creates is listed with the table's others,
 // in the form the baseline writes them, and one it drops is not; one in a Down
-// section, or on a table the baseline does not have, is not listed. The baseline's
+// section, or on a table the baseline does not have, is not listed. Names a
+// migration leaves unqualified are in public. The baseline's
 // own lines stay where they were.
 func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
 	t.Parallel()
@@ -305,6 +306,7 @@ func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
 		"CREATE TABLE public.buzz_kept (", "    id text NOT NULL,", "    owner text NOT NULL", ");",
 		"CREATE INDEX buzz_kept_old_idx ON public.buzz_kept USING btree (id);",
 		"CREATE INDEX buzz_kept_replaced_idx ON public.buzz_kept USING btree (id);",
+		"CREATE INDEX buzz_kept_bare_dropped_idx ON public.buzz_kept USING btree (owner);",
 		"",
 	}, "\n"))
 	write("buzz/00002_index.sql", strings.Join([]string{
@@ -313,6 +315,8 @@ func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
 		"CREATE INDEX IF NOT EXISTS buzz_kept_owner_idx ON public.buzz_kept USING btree (owner);",
 		"CREATE INDEX buzz_nowhere_idx ON public.buzz_nowhere USING btree (id);",
 		"DROP INDEX IF EXISTS public.buzz_kept_replaced_idx;",
+		"CREATE INDEX buzz_kept_bare_idx ON buzz_kept USING btree (owner);",
+		"DROP INDEX buzz_kept_bare_dropped_idx;",
 		"",
 		"-- +goose Down",
 		"CREATE INDEX buzz_kept_down_idx ON public.buzz_kept USING btree (id);",
@@ -325,12 +329,12 @@ func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := detail(t, tables, "buzz_kept")
-	for _, want := range []string{"buzz_kept_old_idx", "buzz_kept_owner_idx"} {
+	for _, want := range []string{"buzz_kept_old_idx", "buzz_kept_owner_idx", "buzz_kept_bare_idx"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("buzz_kept does not list %s:\n%s", want, got)
 		}
 	}
-	for _, not := range []string{"buzz_kept_commented_idx", "buzz_kept_down_idx", "buzz_nowhere_idx", "buzz_kept_replaced_idx"} {
+	for _, not := range []string{"buzz_kept_commented_idx", "buzz_kept_down_idx", "buzz_nowhere_idx", "buzz_kept_replaced_idx", "buzz_kept_bare_dropped_idx"} {
 		if strings.Contains(got, not) {
 			t.Errorf("buzz_kept lists %s:\n%s", not, got)
 		}

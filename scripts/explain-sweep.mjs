@@ -32,6 +32,15 @@ const value = (name) => args[args.indexOf(name) + 1];
 
 const guard = guardTestDatabase(process.env);
 if (!guard.ok) throw new Error(guard.reason);
+// Bun SQL reads a `path` query key as a Unix socket and ignores the host, and
+// sends every other key to the server, so a query string could point this past
+// the guard (a socket forwarded to a remote server). Only sslmode may stay.
+const extra = [...new URL(process.env.TEST_DATABASE_URL).searchParams.keys()];
+if (extra.some((key) => key !== "sslmode")) {
+  throw new Error(
+    `TEST_DATABASE_URL may carry only sslmode, not ${extra.join(", ")}`,
+  );
+}
 const sql = new SQL(process.env.TEST_DATABASE_URL);
 
 // The same id the seed writes: md5 read as a uuid, e.g. id("u", 5) is user 5.
@@ -46,6 +55,15 @@ async function seed() {
   const tables = (
     await sql`select tablename from pg_tables where schemaname = 'public' and tablename like 'buzz\\_%'`
   ).map((t) => `public.${t.tablename}`);
+  // Last line of defence before emptying anything: a scratch database holds
+  // nothing but this seed's members, so any other address means a real one.
+  const [{ real }] =
+    await sql`select count(*)::int as real from buzz_user where email !~ '^member[0-9]+@gatech[.]edu$'`;
+  if (real > 0) {
+    throw new Error(
+      `refusing to empty a database with ${real} member(s) this seed did not write`,
+    );
+  }
   await sql.unsafe(`truncate ${tables.join(", ")} cascade`);
   // The outbox of election announcements stays empty: only Go may name it
   // (tests/repo/go-only-tables.test.ts), and it holds a few rows at most.

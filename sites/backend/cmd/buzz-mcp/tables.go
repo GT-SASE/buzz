@@ -68,10 +68,20 @@ var (
 
 func unquote(s string) string { return strings.ReplaceAll(s, `"`, "") }
 
-// splitName is "schema.name" as (schema, name).
+// splitName is "schema.name" as (schema, name). A bare name is in public, as
+// Postgres resolves it, so a later migration need not qualify its names.
 func splitName(qualified string) (string, string) {
-	schema, name, _ := strings.Cut(unquote(qualified), ".")
+	schema, name, ok := strings.Cut(unquote(qualified), ".")
+	if !ok {
+		return "public", schema
+	}
 	return schema, name
+}
+
+// tableKey is the byName key of a possibly unqualified table name.
+func tableKey(raw string) string {
+	schema, name := splitName(raw)
+	return schema + "." + name
 }
 
 // parseDump reads the statements of a pg_dump --schema-only file that describe
@@ -132,12 +142,12 @@ func (o *dbObjects) add(stmt []string, line int, byName map[string]*dbTable) {
 		o.domains = append(o.domains, dbDomain{schema, name, strings.TrimSuffix(m[2], ";")})
 	case reAddConstr.MatchString(flat):
 		m := reAddConstr.FindStringSubmatch(flat)
-		if t := byName[unquote(m[1])]; t != nil {
+		if t := byName[tableKey(m[1])]; t != nil {
 			t.constraints = append(t.constraints, dbConstraint{unquote(m[2]), m[3]})
 		}
 	case reIdentity.MatchString(flat):
 		m := reIdentity.FindStringSubmatch(flat)
-		if t := byName[unquote(m[1])]; t != nil {
+		if t := byName[tableKey(m[1])]; t != nil {
 			for i := range t.cols {
 				if t.cols[i].name == unquote(m[2]) {
 					t.cols[i].identity = true
@@ -151,7 +161,7 @@ func (o *dbObjects) add(stmt []string, line int, byName map[string]*dbTable) {
 		}
 	case reIndex.MatchString(flat):
 		m := reIndex.FindStringSubmatch(flat)
-		if t := byName[unquote(m[3])]; t != nil {
+		if t := byName[tableKey(m[3])]; t != nil {
 			t.indexes = append(t.indexes, dbIndex{unquote(m[2]), strings.TrimSuffix(flat, ";"), m[1] != ""})
 		}
 	}
