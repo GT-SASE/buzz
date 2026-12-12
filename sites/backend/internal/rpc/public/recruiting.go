@@ -54,8 +54,8 @@ type board struct {
 // published election decided it. The headshot is the member's own upload, at the
 // address the photo route serves (which holds the member's id, as it did). When no
 // election has been published the answer says so and the page lists its own
-// people. A database error is an error: the web shows that list for it, as it
-// did, but decides itself.
+// people. A database error is an error, and the web throws on it too, so the
+// page it last rendered stays up rather than the hand-written list.
 func (s *Service) Board(ctx context.Context, _ *connect.Request[buzzv1.PublicServiceBoardRequest]) (*connect.Response[buzzv1.PublicServiceBoardResponse], error) {
 	b, err := s.board.get(ctx, func(ctx context.Context) (board, error) {
 		seats, published, err := headshot.PublicBoard(ctx, s.q)
