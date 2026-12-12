@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -611,5 +612,37 @@ func TestMissesAreNotKeptAndARealPageStays(t *testing.T) {
 	}
 	if n := len(s.redirect.memos) + len(s.event.memos); n != 1 {
 		t.Errorf("%d redirect and event memos after 30 misses, want only the real event's", n)
+	}
+}
+
+// Two visitors who open two different pages that nobody has read lately, at the
+// same moment, both get theirs. Nothing is kept, so each round reads both again,
+// and a read refused for a slot the other holds fails the round.
+func TestTwoColdPagesAskedAtOnceAreBothServed(t *testing.T) {
+	s, pool := served(t)
+	seedPages(t, pool)
+	for round := range 50 {
+		start := make(chan struct{})
+		slugs := []string{"live-page", "renamed-page"}
+		answers := make([]*buzzv1.PublicServicePageResponse_Page, len(slugs))
+		errs := make([]error, len(slugs))
+		var wg sync.WaitGroup
+		for i, slug := range slugs {
+			wg.Go(func() {
+				<-start
+				res, err := s.Page(t.Context(), connect.NewRequest(&buzzv1.PublicServicePageRequest{Slug: slug}))
+				if err == nil {
+					answers[i] = res.Msg.GetPage()
+				}
+				errs[i] = err
+			})
+		}
+		close(start)
+		wg.Wait()
+		for i, slug := range slugs {
+			if errs[i] != nil || answers[i] == nil {
+				t.Fatalf("round %d: Page(%q) = %v, %v; want the page, as both were asked for at once", round, slug, answers[i], errs[i])
+			}
+		}
 	}
 }

@@ -156,34 +156,17 @@ const loadChapterEvent = unstable_cache(
 );
 
 /**
- * The calendar, or the database error. For routes whose output must not be
- * built from a failure: a static page that does not render keeps serving its
- * last good copy. (The .ics feed, which an empty answer would turn into every
+ * The calendar. Throws on a database error: a static page that does not render
+ * keeps serving its last good copy, instead of publishing an empty calendar
+ * over it. (The .ics feed, which an empty answer would turn into every
  * subscriber's calendar losing its events, is the Go backend's.)
  */
-export async function getChapterCalendar() {
+export async function getChapterEvents() {
   const payload = await loadChapterEvents();
   return {
     upcoming: payload.upcoming.map(revive),
     past: payload.past.map(revive),
   };
-}
-
-/** The calendar for pages that would rather show nothing than fail. */
-export async function getChapterEvents() {
-  try {
-    return await getChapterCalendar();
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        event: "chapter.calendar",
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return { upcoming: [], past: [] };
-  }
 }
 
 /** Ids are UUIDs; anything that cannot be one never reaches the database. */
@@ -198,7 +181,7 @@ const EVENT_ID = /^[A-Za-z0-9_-]{1,255}$/;
 export async function getChapterEvent(id: string) {
   if (!EVENT_ID.test(id)) return null;
   // The list is already cached and holds nearly every event anyone links to.
-  const { upcoming, past } = await getChapterCalendar();
+  const { upcoming, past } = await getChapterEvents();
   const listed = [...upcoming, ...past].find((event) => event.id === id);
   if (listed) return listed;
   const row = await loadChapterEvent(id);

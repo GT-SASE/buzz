@@ -5,7 +5,7 @@ import { eventMonthPath } from "~/app/portal/_lib/paths";
 import { EventsToolbar } from "~/components/site/events-toolbar";
 import { MonthGrid } from "~/components/site/month-grid";
 import { PageHeader, Section } from "~/components/site";
-import { getChapterCalendar, getChapterEvents } from "~/data/chapter-events";
+import { getChapterEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import {
   isMonthKey,
@@ -59,7 +59,7 @@ export default async function EventsMonthPage({ params }: Params) {
   const { month } = await params;
   if (!isMonthKey(month)) notFound();
 
-  const { upcoming, past } = await getChapterCalendar();
+  const { upcoming, past } = await getChapterEvents();
   const events = [...past, ...upcoming];
   const now = new Date();
   const { first, last } = monthBounds(events, now);

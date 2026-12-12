@@ -128,6 +128,9 @@ export async function proxyRpc(
   }
   if (!target) return unavailable();
 
+  // The method as Go's `rpc.error` line names it, so the two lines of one call
+  // can be found together. It is in `ALLOWED`, so it is no text of the browser's.
+  const path = `${service}/${method}`;
   // One deadline for the whole call, the body's arrival included, and a browser
   // that goes away ends it too.
   const deadline = AbortSignal.any([
@@ -160,11 +163,26 @@ export async function proxyRpc(
       },
     );
   } catch (error) {
+    if (req.signal.aborted) {
+      // The browser went away. React Query aborts a query when its page does, so
+      // every navigation lands here. Nobody reads the answer, and 499 is the HTTP
+      // status Connect gives canceled, so it adds to no count of 5xx faults.
+      console.info(
+        JSON.stringify({
+          level: "info",
+          event: "rpc.proxy",
+          path,
+          error: "canceled",
+        }),
+      );
+      return refuse(499, "canceled", "Request canceled.");
+    }
     // Only the name of the failure is logged: the message can hold the address.
     console.error(
       JSON.stringify({
         level: "error",
         event: "rpc.proxy",
+        path,
         error: error instanceof Error ? error.name : "unknown",
       }),
     );

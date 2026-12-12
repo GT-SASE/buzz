@@ -8,7 +8,17 @@ import { stubEnv, unstubAllEnvs } from "../helpers/env";
 
 // Read when the module loads, so it is set before the import below.
 stubEnv("NEXT_PUBLIC_UPTIME_URL", "https://uptime.test/history.json");
-const { UptimeBoard } = await import("~/components/site/uptime-board");
+const { UptimeBoard: Board } = await import("~/components/site/uptime-board");
+
+// The page renders the two section headings and passes them in.
+function UptimeBoard() {
+  return (
+    <Board
+      responseHeading={<h3>Response time, last 24 hours</h3>}
+      dailyHeading={<h3>Daily uptime, last 90 days</h3>}
+    />
+  );
+}
 
 const realFetch = globalThis.fetch;
 

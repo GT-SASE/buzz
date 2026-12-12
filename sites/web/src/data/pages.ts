@@ -3,7 +3,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { pool } from "@buzz/auth/db";
-import { logLoadError } from "~/lib/log-error";
 import {
   ANNOUNCEMENT_SLUG,
   isValidPageSlug,
@@ -60,29 +59,27 @@ const loadPublishedList = unstable_cache(
   },
 );
 
-/** Every published page's slug and last edit, for the sitemap. Empty on a database error. */
+/**
+ * Every published page's slug and last edit, for the sitemap. Throws on a
+ * database error, so a blip does not become a sitemap without pages: Next
+ * drops a render that throws and keeps the last good copy.
+ */
 export async function getPublishedPageList() {
-  try {
-    const rows = await loadPublishedList();
-    return rows.map((row) => ({
-      slug: row.slug,
-      updatedAt: new Date(row.updatedAt),
-    }));
-  } catch (error) {
-    logLoadError("pages.list", error);
-    return [];
-  }
+  const rows = await loadPublishedList();
+  return rows.map((row) => ({
+    slug: row.slug,
+    updatedAt: new Date(row.updatedAt),
+  }));
 }
 
-/** A published page's content, or null for a draft, a missing slug, or no database. */
+/**
+ * A published page's content, or null for a draft, a missing slug, or no
+ * database. Throws on a database error rather than answering "not found", so
+ * a blip does not become a cached 404.
+ */
 export async function getPublishedPage(slug: string) {
   if (!isValidPageSlug(slug)) return null;
-  try {
-    return await loadPage(slug);
-  } catch (error) {
-    logLoadError("pages.load", error);
-    return null;
-  }
+  return loadPage(slug);
 }
 
 /**
@@ -126,15 +123,10 @@ const loadRedirect = unstable_cache(
 
 /**
  * The current address of a page that used to live at `slug`, or null (no
- * redirect, a live page owns the slug, no database, or the redirect table is
- * not there yet).
+ * redirect, a live page owns the slug, or no database). Throws on a database
+ * error, like `getPublishedPage`: the answer decides between a 308 and a 404.
  */
 export async function getPageRedirect(slug: string) {
   if (!process.env.DATABASE_URL || !isValidPageSlug(slug)) return null;
-  try {
-    return await loadRedirect(slug);
-  } catch (error) {
-    logLoadError("pages.redirect", error);
-    return null;
-  }
+  return loadRedirect(slug);
 }

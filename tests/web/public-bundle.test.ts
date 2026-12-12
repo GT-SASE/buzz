@@ -7,10 +7,12 @@ const src = join(import.meta.dir, "../../sites/web/src");
 /**
  * These client files load on every public page: the nav shell and the
  * marketing error boundary in the page's own JS, the sign-in card and the
- * portal error boundary because every Join link prefetches that route. `cn` brings tailwind-merge (~28 kB decoded), `Button`
- * and `Alert` bring cva and Slot, lucide-react brings its icon runtime, and the
- * `~/components/site` barrel brings all of them. Static markup belongs on the
- * server, passed in as a prop, as `SiteNav` and the sign-in page do.
+ * portal error boundary because every Join link prefetches that route. The
+ * uptime board loads on /status. `cn` brings tailwind-merge (~28 kB decoded),
+ * `Button` and `Alert` bring cva and Slot, lucide-react brings its icon
+ * runtime, and the `~/components/site` barrel brings all of them. Static
+ * markup belongs on the server, passed in as a prop, as `SiteNav`, the sign-in
+ * page and the status page do.
  */
 const lean = [
   "components/site/site-nav-shell.tsx",
@@ -19,9 +21,10 @@ const lean = [
   "app/(marketing)/error.tsx",
   "app/portal/error.tsx",
   "app/portal/signin/sign-in-card.tsx",
+  "components/site/uptime-board.tsx",
 ];
 const heavy =
-  /from "(lucide-react|~\/lib\/utils|~\/components\/ui\/[^"]+|~\/components\/site)"/;
+  /from "(lucide-react|~\/lib\/utils|~\/components\/ui\/[^"]+|~\/components\/site(?:\/layout)?)"/;
 
 /**
  * Public additions that must stay server markup: the announcement banner (its
