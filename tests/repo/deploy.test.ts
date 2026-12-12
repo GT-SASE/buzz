@@ -1,4 +1,14 @@
-import { existsSync, readFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 
 type Service = {
@@ -41,6 +51,76 @@ function serviceFor(pathname: string): string | undefined {
     if (new RegExp(`^${source}$`).test(pathname)) return destination.service;
   }
   return undefined;
+}
+
+/**
+ * A `go` that appends each call to a log, as the environment the build exported
+ * and one [argument] each, and exits 1 when its first argument is $FAIL_ON. It
+ * uses shell builtins only, so a PATH holding just its directory has no other
+ * command, sha256sum included. `run` executes the backend's buildCommand under
+ * sh with it first on the PATH.
+ */
+function fakeGoBuild() {
+  const dir = mkdtempSync(join(tmpdir(), "backend-build-"));
+  mkdirSync(join(dir, "out"));
+  const log = join(dir, "calls.log");
+  const out = join(dir, "out", "server");
+  writeFileSync(
+    join(dir, "go"),
+    [
+      "#!/bin/sh",
+      `printf '%s' "$GOTOOLCHAIN $GOWORK $CGO_ENABLED $GOFLAGS:" >> '${log}'`,
+      `for a in "$@"; do printf '[%s]' "$a" >> '${log}'; done`,
+      `echo >> '${log}'`,
+      'if [ "$1" = "$FAIL_ON" ]; then exit 1; fi',
+      'if [ "$1" = build ]; then while [ $# -gt 0 ]; do',
+      '  if [ "$1" = -o ]; then echo bytes > "$2"; fi',
+      "  shift; done; fi",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(dir, "go"), 0o755);
+
+  const command = backend.buildCommand!;
+  const toolchain = /export GOTOOLCHAIN=(\S+)/.exec(command)?.[1];
+  const env = `${toolchain} off 0 -mod=readonly:`;
+  return {
+    dir,
+    out,
+    env,
+    // What runs before the migration, which is the same in every environment.
+    setup: [
+      `${env}[version]`,
+      `${env}[env][GOARCH][GOAMD64]`,
+      `${env}[mod][verify]`,
+    ],
+    build: `${env}[build][-trimpath][-ldflags=-s -w][-buildvcs=false][-o][${out}][./cmd/server]`,
+    run(opts: { vercelEnv?: string; failOn?: string; path?: string }) {
+      rmSync(log, { force: true });
+      rmSync(out, { force: true });
+      const env: Record<string, string | undefined> = {
+        ...process.env,
+        PATH: opts.path ?? `${dir}:${process.env.PATH}`,
+        VERCEL_OUTPUT_FILE: out,
+        VERCEL_ENV: opts.vercelEnv,
+        FAIL_ON: opts.failOn,
+      };
+      for (const name of ["VERCEL_ENV", "FAIL_ON"]) {
+        if (env[name] === undefined) delete env[name];
+      }
+      const result = Bun.spawnSync([Bun.which("sh")!, "-c", command], { env });
+      return {
+        exitCode: result.exitCode,
+        stdout: result.stdout.toString(),
+        stderr: result.stderr.toString(),
+        calls: existsSync(log)
+          ? readFileSync(log, "utf8").trimEnd().split("\n")
+          : [],
+        built: existsSync(out),
+      };
+    },
+    remove: () => rmSync(dir, { recursive: true, force: true }),
+  };
 }
 
 describe("vercel deploy", () => {
@@ -114,6 +194,12 @@ describe("vercel deploy", () => {
     expect(backend.buildCommand).toContain(migrate + "; fi && " + build);
     expect(backend.buildCommand).toContain("./cmd/server");
     expect(backend.buildCommand).toContain("VERCEL_OUTPUT_FILE");
+    // Stripped and path-free: half the zip Vercel stores and loads on a cold start.
+    expect(backend.buildCommand).toContain(
+      'go build -trimpath -ldflags="-s -w" ',
+    );
+    // A second -ldflags would replace the first and drop -s -w.
+    expect(backend.buildCommand?.match(/-ldflags/g)).toHaveLength(1);
     expect(frontend.buildCommand).not.toContain("migrate");
 
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
@@ -135,6 +221,111 @@ describe("vercel deploy", () => {
       expect(existsSync(dir), dir).toBe(false);
     }
   });
+
+  // The same source must give the same bytes (docs/go-backend.md#reproducible-build):
+  // the Go is exact, the build sees one module and no C compiler, and the binary
+  // holds no path and no commit. The go-repro job in ci.yml builds twice with the
+  // same environment and flags and compares the sha256.
+  it("pins the backend's Go and flags so the same source builds the same binary", () => {
+    const command = backend.buildCommand ?? "";
+    const toolchain = (file: string) =>
+      /^toolchain (go\S+)$/m.exec(readFileSync(file, "utf8"))?.[1];
+    const env = "GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly";
+    const pinned = /^export GOTOOLCHAIN=(go\d+\.\d+\.\d+)/.exec(command)?.[1];
+
+    // An exact version: the toolchain line is only a minimum under `auto`, so a
+    // newer Go on Vercel's image would win without it.
+    expect(pinned).toBeDefined();
+    expect(pinned).toBe(toolchain("sites/backend/go.mod"));
+    expect(pinned).toBe(toolchain("sites/backend/tools/go.mod"));
+    expect(command).toContain(` ${env};`);
+
+    // The module cache is checked before anything is compiled, and the binary
+    // carries no commit, time or dirty flag (nothing reads debug.ReadBuildInfo;
+    // the commit is VERCEL_GIT_COMMIT_SHA at runtime).
+    expect(command.indexOf("go mod verify")).toBeGreaterThan(-1);
+    expect(command.indexOf("go mod verify")).toBeLessThan(
+      command.indexOf("go run"),
+    );
+    expect(command).toContain(
+      'go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$OUT" ./cmd/server',
+    );
+    // Only a log line: it runs after the migration, so it must not fail a
+    // deploy, and the braces keep a failed build failing.
+    expect(command).toEndWith('&& { sha256sum "$OUT" || true; }');
+    expect(readFileSync("sites/backend/cmd/server/main.go", "utf8")).toContain(
+      "VERCEL_GIT_COMMIT_SHA",
+    );
+
+    // CI builds with the same environment and flags, and the Go of go.mod.
+    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(ci).toContain(` ${env}`);
+    expect(ci).toContain(
+      'go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd"',
+    );
+    expect(ci).toContain("sed -n 's/^toolchain //p' go.mod");
+    expect(ci).toContain("go mod verify");
+  });
+
+  // Runs the command under sh with a `go` that records each call, so what is
+  // pinned here is what the shell really passes: one -ldflags argument, the
+  // environment every call sees, and a migration in production only.
+  it.skipIf(
+    process.platform === "win32" || !Bun.which("sh") || !Bun.which("sha256sum"),
+  )("runs the backend build in order, migrating in production only", () => {
+    const fake = fakeGoBuild();
+    try {
+      for (const vercelEnv of ["production", "preview", undefined]) {
+        const result = fake.run({ vercelEnv });
+        expect(result.exitCode, result.stderr).toBe(0);
+        const migrate =
+          vercelEnv === "production"
+            ? [`${fake.env}[run][./cmd/buzzctl][migrate][up][buzz]`]
+            : [];
+        expect(result.calls).toEqual([...fake.setup, ...migrate, fake.build]);
+        // The last line is sha256sum of the binary the build made. A preview
+        // shares the production database and never migrates.
+        expect(result.stdout).toContain(`  ${fake.out}\n`);
+      }
+    } finally {
+      fake.remove();
+    }
+  });
+
+  // The steps are joined with && so that a failure stops the build, and the
+  // sha256 line, which comes last and only informs, never fails it. A missing
+  // sha256sum is run with a PATH that holds nothing but the fake go.
+  it.skipIf(process.platform === "win32" || !Bun.which("sh"))(
+    "stops the backend build at the first failing step, and a missing sha256sum fails nothing",
+    () => {
+      const fake = fakeGoBuild();
+      const migrate = `${fake.env}[run][./cmd/buzzctl][migrate][up][buzz]`;
+      try {
+        for (const [vercelEnv, failOn, ran] of [
+          ["production", "mod", fake.setup],
+          ["preview", "mod", fake.setup],
+          ["production", "run", [...fake.setup, migrate]],
+          ["production", "build", [...fake.setup, migrate, fake.build]],
+          ["preview", "build", [...fake.setup, fake.build]],
+        ] as const) {
+          const result = fake.run({ vercelEnv, failOn });
+          const name = `${vercelEnv} with go ${failOn} failing`;
+          expect(result.exitCode, name).not.toBe(0);
+          expect(result.calls, name).toEqual([...ran]);
+          // No later step ran, and no hash was printed for a binary that is not there.
+          expect(result.built, name).toBe(false);
+          expect(result.stdout, name).toBe("");
+        }
+
+        const noSha = fake.run({ vercelEnv: "preview", path: fake.dir });
+        expect(noSha.exitCode, noSha.stderr).toBe(0);
+        expect(noSha.calls).toEqual([...fake.setup, fake.build]);
+        expect(noSha.built).toBe(true);
+      } finally {
+        fake.remove();
+      }
+    },
+  );
 
   it("builds the web app and the Go backend as two services in cle1", () => {
     expect(Object.keys(vercel.services).sort()).toEqual([
