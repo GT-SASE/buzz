@@ -58,6 +58,7 @@ const at = (iso: string) => timestampFromDate(new Date(iso));
 
 let current: Current;
 let listed: Listed;
+let seats: { userId: string; name: string; role: string; hasPhoto: boolean }[];
 const handlers = {
   current: vi.fn(),
   nominate: vi.fn(),
@@ -73,6 +74,7 @@ beforeEach(() => {
   toastWarning.mockReset();
   toastError.mockReset();
   revalidateBoard.mockClear();
+  seats = [];
   for (const handler of Object.values(handlers)) handler.mockReset();
   handlers.nominate.mockReturnValue({ id: "c9" });
   handlers.setPhase.mockImplementation((request: { phase: ElectionPhase }) => ({
@@ -96,7 +98,16 @@ beforeEach(() => {
       },
       years: () => ({ years: ["2026-2027", "2025-2026"] }),
     });
-    service(HeadshotService, { seats: () => ({ seats: [] }) });
+    service(HeadshotService, {
+      seats: () => ({ seats }),
+      // Go deletes the photo; the next read of the seats shows none.
+      remove: (request) => {
+        seats = seats.map((seat) =>
+          seat.userId === request.userId ? { ...seat, hasPhoto: false } : seat,
+        );
+        return { userId: request.userId };
+      },
+    });
   }));
 });
 afterEach(cleanup);
@@ -384,6 +395,30 @@ describe("the officer's elections page", () => {
     );
     expect(toastError).not.toHaveBeenCalled();
     expect(handlers.setPhase).toHaveBeenCalledTimes(1);
+  });
+
+  it("still says the photo is gone and reads the seats again when the board's cache action throws", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.PUBLISHED, {});
+    seats = [{ userId: "u1", name: "Ada", role: "President", hasPhoto: true }];
+    revalidateBoard.mockRejectedValueOnce(new Error("server action failed"));
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Remove photo" }),
+    );
+    await user.click(await confirmButton("Remove photo"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Photo removed. The board shows their initials.",
+      ),
+    );
+    expect(await screen.findByText(/no photo yet/)).toBeTruthy();
+    expect(toastWarning).toHaveBeenCalledWith(
+      "The public board may take a moment to update.",
+    );
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it("clears a time the officer blanks with its switch, and sends one they set", async () => {

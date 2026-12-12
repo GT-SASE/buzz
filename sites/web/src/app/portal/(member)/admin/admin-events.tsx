@@ -60,6 +60,7 @@ import {
   type Scope,
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
@@ -68,6 +69,8 @@ import {
   visibleEvents,
   type AdminEventFilter,
 } from "./visible-events";
+
+const CALENDAR_STALE = "The public calendar may take a moment to update.";
 
 type AdminEvent = ListedEvent;
 
@@ -192,7 +195,7 @@ function EventForm({
         ChapterService.method.attendance,
         ChapterService.method.turnout,
       ),
-      revalidatePublicCalendar(),
+      dropCache(revalidatePublicCalendar, CALENDAR_STALE),
     ]);
     onDone();
   };
@@ -612,7 +615,7 @@ function EventActions({ event }: { event: AdminEvent }) {
         EventService.method.myEvents,
         ElectionService.method.current,
       ),
-      revalidatePublicCalendar(),
+      dropCache(revalidatePublicCalendar, CALENDAR_STALE),
     ]);
   };
 
