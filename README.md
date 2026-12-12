@@ -221,11 +221,17 @@ Production sends a Google code back only to an origin it knows
 `http://127.0.0.1` on any port, and this project's Vercel deployments
 (`buzz-<hash>-sasegt.vercel.app`, `buzz-git-<branch>-sasegt.vercel.app`; the
 project name is Vercel's `VERCEL_PROJECT_NAME`). A sign-in that names any other
-origin lands on the Auth.js "AccessDenied" page. A branch pusher's preview is one
-of the known origins, so push access to this repository is also access to the
-codes of members who sign in on that preview. List another domain that serves
-sign-in, such as a second production domain, in `AUTH_PROXY_ALLOWED_ORIGINS`
-(comma separated, exact origins).
+origin, or whose state cannot be read, lands on the Auth.js "AccessDenied" page.
+That includes the production alias `<project>-<scope>.vercel.app`, Vercel's
+author URLs and truncated branch URLs: list such an origin, or another domain
+that serves sign-in such as a second production domain, in
+`AUTH_PROXY_ALLOWED_ORIGINS` (comma separated, exact origins).
+
+One risk stays open. A preview of a branch is a known origin, so whoever can push
+a branch can have its build read Preview's `AUTH_SECRET`, seal a state naming its
+own preview and send any member a crafted Google link. A member who has consented
+to the app before sees no prompt and never visits the preview. Push access to this
+repository is access to members' sign-ins.
 
 ### Vercel
 

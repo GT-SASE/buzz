@@ -1,0 +1,99 @@
+/**
+ * The route handlers `@buzz/auth` really exports: NextAuth built from the real
+ * config, with the proxy guard in front. The guard must use the secret Auth.js
+ * uses (here only AUTH_SECRET_1 is set, which Auth.js accepts and a guard that
+ * read AUTH_SECRET would miss) and the site URL the app was built with.
+ */
+import { encode } from "@auth/core/jwt";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+
+import { stubEnv, unsetEnv, unstubAllEnvs } from "../helpers/env";
+
+const SECRET = "k".repeat(40);
+const SITE = "https://chapter.example.edu";
+const CODE = "4/0AVictimCode";
+const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
+
+unsetEnv("AUTH_SECRET");
+unsetEnv("NEXTAUTH_SECRET");
+unsetEnv("AUTH_URL");
+unsetEnv("AUTH_REDIRECT_PROXY_URL");
+stubEnv("AUTH_SECRET_1", SECRET);
+stubEnv("AUTH_GOOGLE_ID", "id");
+stubEnv("AUTH_GOOGLE_SECRET", "secret");
+stubEnv("NEXT_PUBLIC_SITE_URL", SITE);
+const { handlers } = await import("../../packages/auth/src/index");
+
+afterAll(unstubAllEnvs);
+
+beforeEach(() => {
+  spyOn(console, "warn").mockImplementation(() => undefined);
+  spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterEach(() => mock.restore());
+
+const callback = (origin: string) => `${origin}/api/auth/callback/google`;
+
+const sealed = (origin: string) =>
+  encode({
+    secret: SECRET,
+    salt: "encodedState",
+    token: { origin: callback(origin), random: "r" },
+    maxAge: 60 * 15,
+  });
+
+/** The route handler takes a NextRequest; a plain Request is all it reads. */
+type RouteRequest = Parameters<typeof handlers.GET>[0];
+
+const get = async (origin: string) =>
+  handlers.GET(
+    new Request(
+      `${SITE}/api/auth/callback/google?${new URLSearchParams({
+        code: CODE,
+        state: await sealed(origin),
+      })}`,
+    ) as RouteRequest,
+  );
+
+it("refuses a state naming a foreign origin, sealed with the secret Auth.js uses", async () => {
+  const res = await get("https://attacker.example");
+  expect(res.status).toBe(302);
+  expect(res.headers.get("Location")).toBe(ERROR_PAGE);
+  expect(JSON.stringify([...res.headers])).not.toContain(CODE);
+});
+
+it("refuses the production origin of another build", async () => {
+  const res = await get("https://buzz.example");
+  expect(res.headers.get("Location")).toBe(ERROR_PAGE);
+});
+
+it("sends a code on to a preview of this project", async () => {
+  const res = await get("https://buzz-git-fix-sasegt.vercel.app");
+  expect(res.headers.get("Location")).toStartWith(
+    `${callback("https://buzz-git-fix-sasegt.vercel.app")}?code=`,
+  );
+});
+
+it("sends a code on to localhost", async () => {
+  const res = await get("http://localhost:3000");
+  expect(res.headers.get("Location")).toStartWith(
+    `${callback("http://localhost:3000")}?code=`,
+  );
+});
+
+it("lets the build's own site URL on to Auth.js, which does not forward it", async () => {
+  const res = await get(SITE);
+  const location = res.headers.get("Location") ?? "";
+  expect(location).not.toBe(ERROR_PAGE);
+  expect(location).toContain("/api/auth/error");
+  expect(location).not.toContain(CODE);
+});

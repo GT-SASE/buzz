@@ -13,8 +13,10 @@ import { decode } from "@auth/core/jwt";
  * before Auth.js can forward anything.
  *
  * Residual, accepted: a preview of a branch is an allowed origin by design, so
- * someone who can push a branch to this repository can still receive the code
- * of a member they lure to a sign-in that names that preview.
+ * someone who can push a branch to this repository can still get a member's
+ * code. Its build can read Preview's AUTH_SECRET, seal a state naming its own
+ * preview and send any member a crafted Google link; a member who has consented
+ * to the app before sees no prompt, and never visits the preview.
  */
 
 /** The salt Auth.js seals the state with (lib/actions/callback/oauth/checks.js). */
@@ -68,10 +70,19 @@ function vercelHost(env: Env) {
 /**
  * Whether the proxy may send a code to `value`, the `origin` a state carries
  * (in practice the preview's whole callback URL; only its origin counts):
- * production itself, a local dev server, this project's Vercel deployments, and
- * any exact origin listed in AUTH_PROXY_ALLOWED_ORIGINS (comma separated).
+ * production itself (`siteUrl`), a local dev server, this project's Vercel
+ * deployments, and any exact origin listed in AUTH_PROXY_ALLOWED_ORIGINS
+ * (comma separated).
+ *
+ * `siteUrl` is a parameter because it is NEXT_PUBLIC_SITE_URL, which Next
+ * inlines only where the literal `process.env.NEXT_PUBLIC_SITE_URL` is written
+ * (index.ts does); read through `env` it is undefined at runtime on Vercel.
  */
-export function isAllowedProxyOrigin(value: string, env: Env = process.env) {
+export function isAllowedProxyOrigin(
+  value: string,
+  siteUrl: string | undefined,
+  env: Env = process.env,
+) {
   let url: URL;
   try {
     url = new URL(value);
@@ -86,7 +97,7 @@ export function isAllowedProxyOrigin(value: string, env: Env = process.env) {
     return true;
   }
   const listed = [
-    env.NEXT_PUBLIC_SITE_URL ?? "",
+    siteUrl ?? "",
     ...(env.AUTH_PROXY_ALLOWED_ORIGINS?.split(",") ?? []),
   ].map(originOf);
   if (listed.includes(url.origin)) return true;
@@ -97,70 +108,92 @@ export function isAllowedProxyOrigin(value: string, env: Env = process.env) {
   );
 }
 
-/** The `origin` of a sealed state, or undefined when it carries none or will not decode. */
-async function stateOrigin(state: string): Promise<unknown> {
-  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!secret) return undefined;
+export interface ProxyGuardOptions {
+  /**
+   * The secret(s) Auth.js seals states with: `config.secret` once `NextAuth`
+   * has run, which fills it from AUTH_SECRET, NEXTAUTH_SECRET or
+   * AUTH_SECRET_1..3. A guard that read the environment itself could hold a
+   * different secret from Auth.js and then decode nothing.
+   */
+  secret: string | string[] | undefined;
+  /** Production's origin: the literal `process.env.NEXT_PUBLIC_SITE_URL`. */
+  siteUrl: string | undefined;
+}
+
+/** Why the sealed `state` may not reach Auth.js, or undefined when it may. */
+async function refusal(state: string, { secret, siteUrl }: ProxyGuardOptions) {
+  let origin: unknown;
   try {
-    const payload = await decode({ secret, token: state, salt: STATE_SALT });
-    return payload?.origin;
+    if (!secret?.length) throw new Error("no secret");
+    origin = (await decode({ secret, token: state, salt: STATE_SALT }))?.origin;
   } catch {
-    // Auth.js rejects a state it cannot decode, as it always has.
+    // Auth.js fails a state it cannot decode, so refusing it costs a
+    // legitimate sign-in nothing, and the guard does not depend on reading the
+    // state exactly as Auth.js does.
+    return "a state it could not read";
+  }
+  // Auth.js forwards only for a truthy origin.
+  if (!origin) return undefined;
+  if (typeof origin === "string" && isAllowedProxyOrigin(origin, siteUrl)) {
     return undefined;
   }
+  return `the state origin ${JSON.stringify(origin)}`;
 }
 
 /**
- * Google returns the state in the query. A provider with response_mode
- * form_post returns it in the body, so a POST is read as well.
+ * Every `state` value the request carries. Google returns it in the query; a
+ * provider with response_mode form_post returns it in the body, so a POST is
+ * read as well.
  */
-async function requestState(req: Request) {
-  const fromQuery = new URL(req.url).searchParams.get("state");
-  if (fromQuery) return fromQuery;
+async function requestStates(req: Request) {
+  const states = new URL(req.url).searchParams.getAll("state");
   if (
-    req.method !== "POST" ||
-    !req.headers
+    req.method === "POST" &&
+    req.headers
       .get("content-type")
       ?.startsWith("application/x-www-form-urlencoded")
   ) {
-    return null;
+    try {
+      for (const value of (await req.clone().formData()).getAll("state")) {
+        if (typeof value === "string") states.push(value);
+      }
+    } catch {
+      // Not a form after all: no state in it.
+    }
   }
-  try {
-    const fromBody = (await req.clone().formData()).get("state");
-    return typeof fromBody === "string" ? fromBody : null;
-  } catch {
-    return null;
-  }
+  return states;
 }
 
 /**
  * Wraps an Auth.js route handler. A request whose state names an origin that
- * is not allowed is sent to the Auth.js error page and never reaches Auth.js,
- * so no code is forwarded. Every other request, a state with no origin (an
- * ordinary production sign-in) or one that does not decode included, goes
- * through untouched. The path is not inspected: whatever route Auth.js would
- * parse the callback from, the state is checked.
+ * is not allowed, that cannot be read, or that is given more than once is sent
+ * to the Auth.js error page and never reaches Auth.js, so no code is forwarded.
+ * Several values are refused because Auth.js reads the last one
+ * (`Object.fromEntries(url.searchParams)`), so a first value that looks harmless
+ * must not hide a second. A request with no state, or a state with no origin
+ * (an ordinary production sign-in), goes through untouched. The path is not
+ * inspected: whatever route Auth.js would parse the callback from, the state is
+ * checked.
  */
 export function guardRedirectProxy<R extends Request>(
   handler: (req: R) => Promise<Response>,
+  options: ProxyGuardOptions,
 ) {
   return async (req: R): Promise<Response> => {
-    const state = await requestState(req);
-    if (state) {
-      const origin = await stateOrigin(state);
-      // Auth.js forwards only for a truthy origin.
-      if (
-        origin &&
-        (typeof origin !== "string" || !isAllowedProxyOrigin(origin))
-      ) {
-        console.warn(
-          `[auth] redirect proxy refused state origin ${JSON.stringify(origin)}`,
-        );
-        return new Response(null, {
-          status: 302,
-          headers: { Location: ERROR_PAGE, "Cache-Control": "no-store" },
-        });
-      }
+    const states = await requestStates(req);
+    // An empty state is no state to Auth.js.
+    const why =
+      states.length > 1
+        ? "several states"
+        : states[0]
+          ? await refusal(states[0], options)
+          : undefined;
+    if (why) {
+      console.warn(`[auth] redirect proxy refused ${why}`);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: ERROR_PAGE, "Cache-Control": "no-store" },
+      });
     }
     return handler(req);
   };

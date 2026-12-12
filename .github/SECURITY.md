@@ -41,8 +41,17 @@ hours, and there is no bounty programme.
 `AUTH_SECRET`, `AUTH_GOOGLE_SECRET`, and `DATABASE_URL` live only in Vercel's
 environment settings and in an untracked local `.env` at the repo root. If one is
 exposed, rotate it in Vercel or the Google Cloud console first, then redeploy.
-Rotating `AUTH_SECRET` does not sign anyone out: sessions are database rows
-(`buzz_session`), not signed cookies. After it, delete the rows (`DELETE FROM
-buzz_session`, or `member.revokeSessions` for the accounts at risk), which signs
-everyone out, the intended effect. If `AUTH_SECRET` leaked, rotate
-`AUTH_GOOGLE_SECRET` as well and treat the whole Google sign-in as exposed.
+
+If `AUTH_SECRET` leaked, rotating it is the step that closes the hole. In order:
+
+1. Set a new `AUTH_SECRET`, the same value on Production, on Preview and in every
+   local `.env` that signs in through the redirect proxy. A mismatch breaks
+   sign-in on previews and on localhost.
+2. Delete every session: `DELETE FROM buzz_session`. Rotating does not sign
+   anyone out, because sessions are database rows, not signed cookies, and after
+   a leak there is no telling which members were hit. This signs everyone out,
+   the intended effect.
+3. The Go service derives the check-in code key from `AUTH_SECRET`, so the codes
+   on display end with the old value and officers must present new ones.
+4. Rotate `AUTH_GOOGLE_SECRET` as well, as a precaution. It does not close the
+   hole on its own.

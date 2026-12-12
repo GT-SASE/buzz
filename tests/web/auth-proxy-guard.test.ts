@@ -33,7 +33,7 @@ const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
 const callback = (origin: string) => `${origin}/api/auth/callback/google`;
 
 /** A state as Auth.js seals it: salt `encodedState`, payload `{ origin, random }`. */
-function seal(origin: unknown, { secret = SECRET }: { secret?: string } = {}) {
+function seal(origin: unknown, { secret = SECRET } = {}) {
   return encode({
     secret,
     salt: "encodedState",
@@ -53,7 +53,8 @@ const inner = async (req: Request) => {
   innerCalls.push(req);
   return new Response("inner");
 };
-const guarded = guardRedirectProxy(inner);
+const options = { secret: SECRET, siteUrl: PRODUCTION };
+const guarded = guardRedirectProxy(inner, options);
 
 function expectRefused(res: Response) {
   expect(res.status).toBe(302);
@@ -64,8 +65,6 @@ function expectRefused(res: Response) {
 
 beforeEach(() => {
   innerCalls = [];
-  stubEnv("AUTH_SECRET", SECRET);
-  stubEnv("NEXT_PUBLIC_SITE_URL", PRODUCTION);
   stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", "");
   stubEnv("VERCEL_PROJECT_NAME", "");
   spyOn(console, "warn").mockImplementation(() => undefined);
@@ -224,30 +223,15 @@ describe("guardRedirectProxy leaves everything else to Auth.js", () => {
     expect(innerCalls).toEqual([req]);
   });
 
-  it("a state that does not decode", async () => {
-    const res = await guarded(callbackRequest("not-a-sealed-state"));
-    expect(await res.text()).toBe("inner");
-    expect(innerCalls).toHaveLength(1);
-  });
-
-  it("a state sealed with another secret, which Auth.js cannot read either", async () => {
-    const state = await seal(callback("https://attacker.example"), {
-      secret: "x".repeat(40),
-    });
-    expect(await (await guarded(callbackRequest(state))).text()).toBe("inner");
-  });
-
   it("a request with no state", async () => {
     const req = new Request(`${PRODUCTION}/api/auth/session`);
     expect(await (await guarded(req)).text()).toBe("inner");
     expect(innerCalls).toEqual([req]);
   });
 
-  it("a state when AUTH_SECRET is unset", async () => {
-    const state = await seal(callback("https://attacker.example"));
-    delete process.env.AUTH_SECRET;
-    delete process.env.NEXTAUTH_SECRET;
-    expect(await (await guarded(callbackRequest(state))).text()).toBe("inner");
+  it("an empty state, which Auth.js takes for none", async () => {
+    const req = new Request(`${PRODUCTION}/api/auth/callback/google?state=`);
+    expect(await (await guarded(req)).text()).toBe("inner");
   });
 
   it("a POST whose body is not a form", async () => {
@@ -257,6 +241,142 @@ describe("guardRedirectProxy leaves everything else to Auth.js", () => {
       body: "{}",
     });
     expect(await (await guarded(req)).text()).toBe("inner");
+  });
+});
+
+describe("guardRedirectProxy refuses a state it cannot read", () => {
+  // Auth.js fails these too; refusing keeps the guard from depending on
+  // reading a state the way Auth.js does.
+  it("one that is not sealed at all", async () => {
+    expectRefused(await guarded(callbackRequest("not-a-sealed-state")));
+  });
+
+  it("one sealed with another secret", async () => {
+    const state = await seal(callback("https://attacker.example"), {
+      secret: "x".repeat(40),
+    });
+    expectRefused(await guarded(callbackRequest(state)));
+  });
+
+  it("any state when there is no secret", async () => {
+    const state = await seal(callback(PRODUCTION));
+    for (const secret of [undefined, "", []]) {
+      innerCalls = [];
+      const noSecret = guardRedirectProxy(inner, { ...options, secret });
+      expectRefused(await noSecret(callbackRequest(state)));
+    }
+  });
+
+  it("an expired state", async () => {
+    const state = await encode({
+      secret: SECRET,
+      salt: "encodedState",
+      token: { origin: callback(PRODUCTION), random: "r" },
+      maxAge: -60,
+    });
+    expectRefused(await guarded(callbackRequest(state)));
+  });
+
+  it("reads every secret Auth.js has, as it rotates them", async () => {
+    const rotated = guardRedirectProxy(inner, {
+      ...options,
+      secret: ["n".repeat(40), SECRET],
+    });
+    const ok = callbackRequest(await seal(callback(PRODUCTION)));
+    expect(await (await rotated(ok)).text()).toBe("inner");
+    innerCalls = [];
+    expectRefused(
+      await rotated(
+        callbackRequest(await seal(callback("https://attacker.example"))),
+      ),
+    );
+  });
+});
+
+describe("guardRedirectProxy refuses a state given twice", () => {
+  // Auth.js reads Object.fromEntries(url.searchParams): the last value wins.
+  const evil = () => seal(callback("https://attacker.example"));
+  const callbackWith = (pairs: [string, string][]) =>
+    new Request(
+      `${PRODUCTION}/api/auth/callback/google?${new URLSearchParams(pairs)}`,
+    );
+  const form = (pairs: [string, string][]) =>
+    new Request(`${PRODUCTION}/api/auth/callback/google`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(pairs),
+    });
+
+  it("a harmless one first and a forged one last", async () => {
+    expectRefused(
+      await guarded(
+        callbackWith([
+          ["code", CODE],
+          ["state", "junk"],
+          ["state", await evil()],
+        ]),
+      ),
+    );
+  });
+
+  it("a good one first and a forged one last", async () => {
+    expectRefused(
+      await guarded(
+        callbackWith([
+          ["code", CODE],
+          ["state", await seal(callback(PRODUCTION))],
+          ["state", await evil()],
+        ]),
+      ),
+    );
+  });
+
+  it("a forged one first and a harmless one last", async () => {
+    expectRefused(
+      await guarded(
+        callbackWith([
+          ["code", CODE],
+          ["state", await evil()],
+          ["state", await seal(undefined)],
+        ]),
+      ),
+    );
+  });
+
+  it("the same good state twice", async () => {
+    const good = await seal(callback(PRODUCTION));
+    expectRefused(
+      await guarded(
+        callbackWith([
+          ["state", good],
+          ["state", good],
+        ]),
+      ),
+    );
+  });
+
+  it("one in the query and one in a form body", async () => {
+    const good = await seal(callback(PRODUCTION));
+    expectRefused(
+      await guarded(
+        new Request(`${PRODUCTION}/api/auth/callback/google?state=${good}`, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ state: await evil() }),
+        }),
+      ),
+    );
+  });
+
+  it("two in a form body", async () => {
+    expectRefused(
+      await guarded(
+        form([
+          ["state", "junk"],
+          ["state", await evil()],
+        ]),
+      ),
+    );
   });
 });
 
@@ -285,11 +405,37 @@ describe("with the real Auth.js callback", () => {
 
   it("refuses the same request guarded, with the code nowhere in the answer", async () => {
     const state = await seal(callback("https://attacker.example"));
-    const res = await guardRedirectProxy(auth)(callbackRequest(state));
+    const res = await guardRedirectProxy(auth, options)(callbackRequest(state));
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe(ERROR_PAGE);
     expect(JSON.stringify([...res.headers])).not.toContain(CODE);
     expect(await res.text()).not.toContain(CODE);
+  });
+
+  it("refuses a good state first and a forged one last, which Auth.js reads last", async () => {
+    const url = `${PRODUCTION}/api/auth/callback/google?${new URLSearchParams([
+      ["code", CODE],
+      ["state", await seal(callback(PRODUCTION))],
+      ["state", await seal(callback("https://attacker.example"))],
+    ])}`;
+    // Unguarded, Auth.js forwards to the last state's origin.
+    const unguarded = await auth(new Request(url));
+    expect(unguarded.headers.get("Location")).toStartWith(
+      `${callback("https://attacker.example")}?code=`,
+    );
+    const res = await guardRedirectProxy(auth, options)(new Request(url));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(ERROR_PAGE);
+  });
+
+  it("refuses a junk state first and a forged one last", async () => {
+    const url = `${PRODUCTION}/api/auth/callback/google?${new URLSearchParams([
+      ["code", CODE],
+      ["state", "junk"],
+      ["state", await seal(callback("https://attacker.example"))],
+    ])}`;
+    const res = await guardRedirectProxy(auth, options)(new Request(url));
+    expect(res.headers.get("Location")).toBe(ERROR_PAGE);
   });
 
   it("still forwards to a preview and to localhost", async () => {
@@ -298,7 +444,10 @@ describe("with the real Auth.js callback", () => {
       "http://localhost:3000",
     ]) {
       const state = await seal(callback(origin));
-      const res = await guardRedirectProxy(auth)(callbackRequest(state));
+      const res = await guardRedirectProxy(
+        auth,
+        options,
+      )(callbackRequest(state));
       expect(res.headers.get("Location")).toStartWith(
         `${callback(origin)}?code=`,
       );
@@ -307,31 +456,36 @@ describe("with the real Auth.js callback", () => {
 });
 
 describe("isAllowedProxyOrigin", () => {
-  it("reads production from NEXT_PUBLIC_SITE_URL, trailing slash or not", () => {
-    const env = { NEXT_PUBLIC_SITE_URL: "https://chapter.example.edu/" };
-    expect(
-      isAllowedProxyOrigin(callback("https://chapter.example.edu"), env),
-    ).toBe(true);
-    expect(
-      isAllowedProxyOrigin(callback("http://chapter.example.edu"), env),
-    ).toBe(false);
-    expect(isAllowedProxyOrigin(callback(PRODUCTION), env)).toBe(false);
+  it("reads production from the site URL it is given, trailing slash or not", () => {
+    const site = "https://chapter.example.edu/";
+    const check = (origin: string) =>
+      isAllowedProxyOrigin(callback(origin), site, {});
+    expect(check("https://chapter.example.edu")).toBe(true);
+    expect(check("http://chapter.example.edu")).toBe(false);
+    expect(check(PRODUCTION)).toBe(false);
   });
 
-  it("knows no production origin when none is set", () => {
-    expect(isAllowedProxyOrigin(callback(PRODUCTION), {})).toBe(false);
-    expect(isAllowedProxyOrigin(callback("http://localhost:3000"), {})).toBe(
-      true,
+  it("knows no production origin when none is given", () => {
+    expect(isAllowedProxyOrigin(callback(PRODUCTION), undefined, {})).toBe(
+      false,
+    );
+    expect(
+      isAllowedProxyOrigin(callback("http://localhost:3000"), undefined, {}),
+    ).toBe(true);
+  });
+
+  it("does not read the site URL from the environment", () => {
+    const env = { NEXT_PUBLIC_SITE_URL: PRODUCTION };
+    expect(isAllowedProxyOrigin(callback(PRODUCTION), undefined, env)).toBe(
+      false,
     );
   });
 
   it("escapes the project name it puts in the pattern", () => {
     const env = { VERCEL_PROJECT_NAME: "my.app" };
-    expect(
-      isAllowedProxyOrigin("https://my.app-abc123def-sasegt.vercel.app", env),
-    ).toBe(true);
-    expect(
-      isAllowedProxyOrigin("https://myxapp-abc123def-sasegt.vercel.app", env),
-    ).toBe(false);
+    const check = (origin: string) =>
+      isAllowedProxyOrigin(origin, undefined, env);
+    expect(check("https://my.app-abc123def-sasegt.vercel.app")).toBe(true);
+    expect(check("https://myxapp-abc123def-sasegt.vercel.app")).toBe(false);
   });
 });
