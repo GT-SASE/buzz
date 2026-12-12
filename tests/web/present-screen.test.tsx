@@ -3,6 +3,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { notifyManager } from "@tanstack/react-query";
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -182,6 +183,9 @@ describe("the projector's poll", () => {
   // moved onto a microtask so a run of awaits settles it.
   beforeAll(() => {
     notifyManager.setScheduler((notify) => queueMicrotask(notify));
+  });
+  afterAll(() => {
+    notifyManager.setScheduler((notify) => setTimeout(notify, 0));
   });
   const tick = (ms: number) =>
     act(async () => {

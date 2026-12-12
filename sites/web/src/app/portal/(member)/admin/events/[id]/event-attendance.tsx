@@ -17,6 +17,7 @@ import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatClock } from "~/lib/event-time";
 import { Eyebrow } from "~/components/site";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Alert, AlertDescription } from "~/components/ui/alert";
@@ -35,7 +36,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { eventDetail, exportRows, type RosterRow } from "~/rpc/events";
+import { dateOf, eventDetail, exportRows, type RosterRow } from "~/rpc/events";
 import { errorText, isNotFound } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
@@ -284,6 +285,11 @@ function EventSkeleton() {
 
 /** How often the door list is asked for again while the door can still fill. */
 const DOOR_POLL_MS = 15_000;
+/**
+ * The longest wait before asking again for a door that is not open yet: long
+ * enough not to chatter for hours, short enough to read a moved start time.
+ */
+const SCHEDULED_POLL_MAX_MS = 5 * 60_000;
 
 export function EventAttendance({ eventId }: { eventId: string }) {
   const invalidate = useInvalidate();
@@ -301,13 +307,25 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       // Only while the door can still fill: an archived, switched-off or past
       // event no longer changes under the officer. React Query leaves a hidden
       // tab alone, so a forgotten tab costs nothing.
-      refetchInterval: ({ state: { data } }) =>
-        data?.event &&
-        data.event.archivedAt === undefined &&
-        data.event.checkInEnabled &&
-        !data.isPast
-          ? DOOR_POLL_MS
-          : false,
+      // A door that opens later is asked about when it opens, so the first
+      // check-ins show within a poll of the doors opening, not every 15 s for
+      // hours before.
+      refetchInterval: ({ state: { data } }) => {
+        if (
+          !data?.event ||
+          data.event.archivedAt !== undefined ||
+          !data.event.checkInEnabled ||
+          data.isPast
+        ) {
+          return false;
+        }
+        if (!data.notYetOpen) return DOOR_POLL_MS;
+        const untilOpen = dateOf(data.opensAt).getTime() - Date.now();
+        return Math.min(
+          Math.max(untilOpen || 0, DOOR_POLL_MS),
+          SCHEDULED_POLL_MAX_MS,
+        );
+      },
       select: eventDetail,
     },
   );
@@ -593,6 +611,18 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               {rosterTotal} checked in
               {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
             </h2>
+            {/* The last roster stays up when a poll fails, so say how old it is:
+                an expired session or a lost connection would otherwise freeze
+                the list with no sign. Gone with the next good answer. */}
+            {detail.isRefetchError && (
+              <p
+                role="status"
+                className="text-destructive text-body-sm mt-1 font-medium"
+              >
+                Couldn&apos;t refresh. Showing the roster as of{" "}
+                {formatClock(new Date(detail.dataUpdatedAt))}.
+              </p>
+            )}
           </div>
           {rosterTotal > 0 && (
             <Button
