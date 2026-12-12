@@ -8,7 +8,11 @@ import {
   type AuditServiceLedgerRequest,
   type AuditServiceLogRequest,
 } from "../../packages/contract/src/gen/buzz/v1/audit_pb";
+import { holdTimers } from "../helpers/held-timer";
 import { renderWithRpc } from "../helpers/rpc";
+
+/** How many ledger rows Go says match: two is one page, more is paged. */
+let ledgerTotal = 2;
 
 /** What each list was last asked for. */
 const asked: {
@@ -111,7 +115,7 @@ function renderAudit() {
         asked.ledger.push(request);
         // A search nobody matches, so the empty state offers the clear button.
         if (request.search === "zzz") return { total: 0, net: 0, rows: [] };
-        return ledgerAnswer;
+        return { ...ledgerAnswer, total: ledgerTotal };
       },
       actors: () => ({
         actors: [
@@ -127,6 +131,7 @@ afterEach(() => {
   cleanup();
   asked.log = [];
   asked.ledger = [];
+  ledgerTotal = 2;
 });
 
 const last = <T,>(list: T[]) => list[list.length - 1]!;
@@ -310,6 +315,48 @@ describe("AuditView points ledger", () => {
     await pause();
 
     expect(asked.ledger).toHaveLength(before);
+  });
+
+  it("follows the box when a keystroke lands before the last search has rendered", async () => {
+    ledgerTotal = 60;
+    const timers = holdTimers(250);
+    try {
+      renderAudit();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Points ledger" }),
+      );
+      await screen.findAllByText("+10");
+
+      // "ada" settles and is sent, and the box is emptied before React has
+      // committed that: the keystroke runs against the render that still has
+      // no search.
+      fireEvent.change(screen.getByLabelText("Member"), {
+        target: { value: "ada" },
+      });
+      timers.fire();
+      fireEvent.change(screen.getByLabelText("Member"), {
+        target: { value: "" },
+      });
+      await waitFor(() =>
+        expect(last(asked.ledger)).toMatchObject({ search: "ada", offset: 0 }),
+      );
+      await screen.findByText(/^Showing 1-2 of 60/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await screen.findByText(/^Showing 26-27 of 60/);
+
+      // The box says nothing, so the ledger must stop searching "ada" and go
+      // back to the first page.
+      timers.fire();
+      await waitFor(() => expect(last(asked.ledger).search ?? "").toBe(""));
+      expect(last(asked.ledger)).toMatchObject({ offset: 0 });
+      expect((screen.getByLabelText("Member") as HTMLInputElement).value).toBe(
+        "",
+      );
+      expect(await screen.findByText(/^Showing 1-2 of 60/)).toBeTruthy();
+    } finally {
+      timers.release();
+    }
   });
 
   it("drops a search still waiting when the filters are cleared", async () => {

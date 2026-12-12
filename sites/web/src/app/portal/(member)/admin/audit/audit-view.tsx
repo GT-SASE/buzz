@@ -482,17 +482,20 @@ function LedgerPanel() {
   const [offset, setOffset] = useState(0);
 
   const pending = useRef<number | undefined>(undefined);
+  // The term the timer last handed to `term`; the roster search says why the
+  // timer does not compare against `term` itself.
+  const applied = useRef("");
 
   // The query follows `term`, which trails `search` by a pause in typing. The
   // offset resets with the term in the same commit, as the roster search does.
-  // `term` here is current: it only changes from this timer or from clear, and
-  // both cancel the timer before it can fire with a stale one.
+  // `applied` only changes from this timer or from clear.
   const typeSearch = (value: string) => {
     setSearch(value);
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
       const next = value.trim();
-      if (next === term) return;
+      if (next === applied.current) return;
+      applied.current = next;
       setTerm(next);
       setOffset(0);
     }, DEBOUNCE_MS);
@@ -528,6 +531,7 @@ function LedgerPanel() {
 
   const clear = () => {
     window.clearTimeout(pending.current);
+    applied.current = "";
     setSearch("");
     setTerm("");
     setSource("");

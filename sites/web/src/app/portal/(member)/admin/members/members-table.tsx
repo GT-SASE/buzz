@@ -296,19 +296,25 @@ export function MembersTable() {
   const transport = useTransport();
 
   const pending = useRef<number | undefined>(undefined);
+  // The term the timer last handed to `term`, for the check below. Not `term`
+  // itself: a keystroke that lands after the timer fired and before React
+  // committed it runs against the render that still has the old term, and a
+  // timer that compared against that would drop the update, leaving the box and
+  // the query disagreeing.
+  const applied = useRef("");
 
   // The query follows `term`, which trails `search` by a pause in typing. The
   // offset resets with the term, in the same commit: a page 3 left behind by a
   // narrower search renders as "no members found". Only on a real change, so a
-  // typed-then-deleted character does not throw away the page. `term` here is
-  // current: it only changes from this timer or from clearSearch, and both
-  // cancel the timer before it can fire with a stale one.
+  // typed-then-deleted character does not throw away the page. `applied` only
+  // changes from this timer or from clearSearch.
   const typeSearch = (value: string) => {
     setSearch(value);
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
       const next = value.trim();
-      if (next === term) return;
+      if (next === applied.current) return;
+      applied.current = next;
       setTerm(next);
       setOffset(0);
       setExportStatus("");
@@ -357,6 +363,7 @@ export function MembersTable() {
   // again beside a count of the 3 that a later search matched.
   const clearSearch = () => {
     window.clearTimeout(pending.current);
+    applied.current = "";
     setSearch("");
     setTerm("");
     setOffset(0);

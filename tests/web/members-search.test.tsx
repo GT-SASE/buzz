@@ -6,6 +6,7 @@ import {
   type MemberServiceListRequest,
 } from "../../packages/contract/src/gen/buzz/v1/member_pb";
 import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
+import { holdTimers } from "../helpers/held-timer";
 import { renderWithRpc } from "../helpers/rpc";
 
 mock.module("next/link", () => ({
@@ -108,6 +109,38 @@ describe("the roster search", () => {
 
     expect(asked).toHaveLength(before);
     expect(screen.getByText(/Showing 26-26 of 60 members/)).toBeTruthy();
+  });
+
+  it("follows the box when a keystroke lands before the last search has rendered", async () => {
+    const timers = holdTimers(250);
+    try {
+      renderRoster();
+      await screen.findAllByText("Ada Lovelace");
+
+      // "ada" settles and is sent, and the box is emptied before React has
+      // committed that: the keystroke runs against the render that still has
+      // no search.
+      fireEvent.change(searchBox(), { target: { value: "ada" } });
+      timers.fire();
+      fireEvent.change(searchBox(), { target: { value: "" } });
+      await waitFor(() =>
+        expect(asked.at(-1)).toMatchObject({ search: "ada", offset: 0 }),
+      );
+      await screen.findByText(/Showing 1-1 of 60 members/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await screen.findByText(/Showing 26-26 of 60 members/);
+
+      // The box says nothing, so the roster must stop searching "ada" and go
+      // back to the first page.
+      timers.fire();
+      await waitFor(() => expect(asked.at(-1)?.search ?? "").toBe(""));
+      expect(asked.at(-1)).toMatchObject({ offset: 0 });
+      expect((searchBox() as HTMLInputElement).value).toBe("");
+      expect(await screen.findByText(/Showing 1-1 of 60 members/)).toBeTruthy();
+    } finally {
+      timers.release();
+    }
   });
 
   it("goes back to the first page when the search really changes", async () => {
