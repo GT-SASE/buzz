@@ -94,63 +94,65 @@ func (q *Queries) EventDropCheckIn(ctx context.Context, arg EventDropCheckInPara
 	return i, err
 }
 
-const eventEdit = `-- name: EventEdit :one
-UPDATE buzz_event SET
-  title = $1,
-  description = $2,
-  location = $3,
-  "startsAt" = $4,
-  "pointsValue" = $5,
-  "maxCheckIns" = $6,
-  "currentCheckIns" = COALESCE($7::int, "currentCheckIns"),
+const eventEditMany = `-- name: EventEditMany :many
+UPDATE buzz_event e SET
+  title = v.title,
+  description = v.description,
+  location = v.location,
+  "startsAt" = v."startsAt",
+  "pointsValue" = v."pointsValue",
+  "maxCheckIns" = v."maxCheckIns",
+  "currentCheckIns" = CASE WHEN v."maxCheckIns" IS NULL THEN e."currentCheckIns"
+    ELSE (SELECT count(*)::int FROM buzz_event_check_in c WHERE c."eventId" = e.id) END,
   "updatedAt" = now()
-WHERE id = $8
-RETURNING id, title, description, location, "startsAt", "pointsValue", "checkInCode", "checkInEnabled", "maxCheckIns", "currentCheckIns", "archivedAt", "createdById", "createdAt", "updatedAt"
+FROM jsonb_to_recordset($1::jsonb) AS v(
+  id text, title text, description text, location text,
+  "startsAt" timestamptz, "pointsValue" int, "maxCheckIns" int
+)
+WHERE e.id = v.id
+RETURNING e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue", e."checkInCode", e."checkInEnabled", e."maxCheckIns", e."currentCheckIns", e."archivedAt", e."createdById", e."createdAt", e."updatedAt"
 `
 
-type EventEditParams struct {
-	Title           string
-	Description     pgtype.Text
-	Location        pgtype.Text
-	StartsAt        time.Time
-	PointsValue     int32
-	MaxCheckIns     pgtype.Int4
-	CurrentCheckIns pgtype.Int4
-	ID              string
-}
-
-// The form of an event. A later occurrence is written with its own values for
-// what the edit did not change. currentCheckIns is recounted by the caller when
-// the event has seats, and left alone otherwise.
-func (q *Queries) EventEdit(ctx context.Context, arg EventEditParams) (BuzzEvent, error) {
-	row := q.db.QueryRow(ctx, eventEdit,
-		arg.Title,
-		arg.Description,
-		arg.Location,
-		arg.StartsAt,
-		arg.PointsValue,
-		arg.MaxCheckIns,
-		arg.CurrentCheckIns,
-		arg.ID,
-	)
-	var i BuzzEvent
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.Description,
-		&i.Location,
-		&i.StartsAt,
-		&i.PointsValue,
-		&i.CheckInCode,
-		&i.CheckInEnabled,
-		&i.MaxCheckIns,
-		&i.CurrentCheckIns,
-		&i.ArchivedAt,
-		&i.CreatedById,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+// The form of every event an edit wrote, in one statement. @edits is a JSON array
+// with one object for each event, as it should be: id, title, description,
+// location, startsAt, pointsValue and maxCheckIns, null where there is none. A
+// later occurrence is written with its own values for what the edit did not
+// change. An event with seats has its counter recounted from the check-ins that
+// exist (the caller holds its row, so none arrive meanwhile), and one without
+// keeps it. Answers the rows as they are now, in no order.
+func (q *Queries) EventEditMany(ctx context.Context, edits []byte) ([]BuzzEvent, error) {
+	rows, err := q.db.Query(ctx, eventEditMany, edits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BuzzEvent
+	for rows.Next() {
+		var i BuzzEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Description,
+			&i.Location,
+			&i.StartsAt,
+			&i.PointsValue,
+			&i.CheckInCode,
+			&i.CheckInEnabled,
+			&i.MaxCheckIns,
+			&i.CurrentCheckIns,
+			&i.ArchivedAt,
+			&i.CreatedById,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const eventInsert = `-- name: EventInsert :one
@@ -314,6 +316,70 @@ func (q *Queries) EventPresentKey(ctx context.Context, id string) (EventPresentK
 	var i EventPresentKeyRow
 	err := row.Scan(&i.ID, &i.CheckInCode)
 	return i, err
+}
+
+const eventPromoteWaitlists = `-- name: EventPromoteWaitlists :many
+WITH picked AS (
+  SELECT e.id AS event_id, w."userId" AS user_id, w."createdAt" AS created_at, w.email
+  FROM buzz_event e
+  CROSS JOIN LATERAL (
+    SELECT q."userId", q."createdAt", u.email
+    FROM buzz_event_waitlist q
+    JOIN buzz_user u ON u.id = q."userId"
+    WHERE q."eventId" = e.id
+      AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = q."eventId" AND r."userId" = q."userId")
+    ORDER BY q."createdAt" ASC, q."userId" ASC
+    LIMIT CASE WHEN e."maxCheckIns" IS NULL THEN $1::int
+      ELSE least($1::int, greatest(e."maxCheckIns" - (SELECT count(*)::int FROM buzz_event_rsvp t WHERE t."eventId" = e.id), 0)) END
+  ) w
+  WHERE e.id = ANY($2::text[])
+), dropped AS (
+  DELETE FROM buzz_event_waitlist d USING picked p
+  WHERE d."eventId" = p.event_id AND d."userId" = p.user_id
+), added AS (
+  INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
+  SELECT event_id, user_id, $3::timestamptz FROM picked
+  ON CONFLICT DO NOTHING
+)
+SELECT event_id, user_id AS id, email FROM picked ORDER BY event_id, created_at, user_id
+`
+
+type EventPromoteWaitlistsParams struct {
+	MaxRows  int32
+	EventIds []string
+	At       pgtype.Timestamptz
+}
+
+type EventPromoteWaitlistsRow struct {
+	EventID string
+	ID      string
+	Email   string
+}
+
+// EventRsvpTotal, EventWaitlistHead, EventWaitlistDrop and EventRsvpAdd for many
+// events at once: each event's line is moved up onto its free seats, first in
+// line first, as many as the seats the event has left (all of them for an
+// event with no limit), never more than @max_rows. Answers who moved, by event
+// and in line order. The caller asks only for events that are neither archived
+// nor started.
+func (q *Queries) EventPromoteWaitlists(ctx context.Context, arg EventPromoteWaitlistsParams) ([]EventPromoteWaitlistsRow, error) {
+	rows, err := q.db.Query(ctx, eventPromoteWaitlists, arg.MaxRows, arg.EventIds, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EventPromoteWaitlistsRow
+	for rows.Next() {
+		var i EventPromoteWaitlistsRow
+		if err := rows.Scan(&i.EventID, &i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const eventRekey = `-- name: EventRekey :one

@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -217,6 +218,18 @@ type edit struct {
 	promoted    []notify.Recipient
 }
 
+// editRow is an event as an update writes it, one element of what EventEditMany
+// reads: its keys are the names that query gives its columns.
+type editRow struct {
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	Description *string   `json:"description"`
+	Location    *string   `json:"location"`
+	StartsAt    time.Time `json:"startsAt"`
+	PointsValue int32     `json:"pointsValue"`
+	MaxCheckIns *int32    `json:"maxCheckIns"`
+}
+
 // Update edits an event, or this one and the later ones of its series. The event
 // named takes the whole form. A later one takes only what changed, so a location
 // fixed on one week and a title changed for all of them do not undo each other.
@@ -258,6 +271,8 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			points:      f.points != target.PointsValue,
 			seats:       pgInt(f.seats) != target.MaxCheckIns,
 		}
+		var before []buzz.BuzzEvent // what each event written was
+		var writes []editRow        // what each becomes
 		for _, current := range locked {
 			next, touched := current, false
 			if current.ID == id {
@@ -288,42 +303,58 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			if !touched {
 				continue
 			}
-
-			// Uncapped check-ins skip the counter entirely, because a shared
-			// counter is a row every scanner has to serialise on. So the moment a
-			// capacity is added the counter may be stale, and the gate it feeds
-			// would admit past the limit. Recomputing it from the rows that
-			// actually exist, under the row lock, is what makes the fast path
-			// safe to turn back off.
-			var recount pgtype.Int4
-			if next.MaxCheckIns.Valid {
-				n, err := q.EventRosterCount(ctx, current.ID)
-				if err != nil {
-					return err
-				}
-				recount = pgtype.Int4{Int32: n, Valid: true}
-			}
-			row, err := q.EventEdit(ctx, buzz.EventEditParams{
-				ID: current.ID, Title: next.Title, Description: next.Description, Location: next.Location,
-				StartsAt: next.StartsAt, PointsValue: next.PointsValue, MaxCheckIns: next.MaxCheckIns, CurrentCheckIns: recount,
+			before = append(before, current)
+			writes = append(writes, editRow{
+				ID: next.ID, Title: next.Title, Description: textOf(next.Description), Location: textOf(next.Location),
+				StartsAt: next.StartsAt, PointsValue: next.PointsValue, MaxCheckIns: intOf(next.MaxCheckIns),
 			})
-			if err != nil {
-				return err
-			}
+		}
 
-			// Whoever has been waiting longest gets the free seats now: seats added or the
-			// limit lifted, an event that had started moved to a time that has not, or
-			// seats freed while it could not give them away. Nothing moves for an event
-			// that is over or archived, or when no seat is free or nobody waits, so every
-			// edit may ask.
-			e := edit{before: current, row: row}
-			if current.ID == id {
-				mine = len(results)
+		// The rows stay locked until the commit, so what happens from here to it is
+		// the time every scan, RSVP and officer at these events waits. Each step is
+		// one statement for all the occurrences, not a few for each of them.
+		//
+		// Uncapped check-ins skip the counter entirely, because a shared counter is a
+		// row every scanner has to serialise on. So the moment a capacity is added
+		// the counter may be stale, and the gate it feeds would admit past the limit.
+		// Recomputing it from the rows that actually exist, under the row lock (the
+		// write does it for every event that has seats), is what makes the fast path
+		// safe to turn back off.
+		payload, err := json.Marshal(writes)
+		if err != nil {
+			return err
+		}
+		wrote, err := q.EventEditMany(ctx, payload)
+		if err != nil {
+			return err
+		}
+		written := make(map[string]buzz.BuzzEvent, len(wrote))
+		for _, row := range wrote {
+			written[row.ID] = row
+		}
+		rows := make([]buzz.BuzzEvent, len(before))
+		for i, was := range before {
+			row, ok := written[was.ID]
+			if !ok {
+				return pgx.ErrNoRows // the row is locked, so it cannot have gone
 			}
-			if e.promoted, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
-				return err
+			rows[i] = row
+		}
+
+		// Whoever has been waiting longest gets the free seats now: seats added or the
+		// limit lifted, an event that had started moved to a time that has not, or
+		// seats freed while it could not give them away. Nothing moves for an event
+		// that is over or archived, or when no seat is free or nobody waits, so every
+		// edit may ask.
+		promoted, err := s.promoteManyInSavepoint(ctx, tx, rows, s.now())
+		if err != nil {
+			return err
+		}
+		for i, was := range before {
+			if was.ID == id {
+				mine = i
 			}
-			results = append(results, e)
+			results = append(results, edit{before: was, row: rows[i], promoted: promoted[was.ID]})
 		}
 
 		return auditUpdate(ctx, q, caller.ID, results[mine], changed, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1, len(results))
