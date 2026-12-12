@@ -25,9 +25,11 @@ const FAILURES_BEFORE_NOTICE = 3;
 /**
  * The event's check-in QR. The code comes from the server (it is signed with a
  * secret the browser never sees) and is static: it stays the same until an
- * officer revokes it. While there is no code to show it says so: a labelled
- * placeholder to begin with, and once the load keeps failing, a notice that it
- * is still trying.
+ * officer revokes it. While there is no code to show it says so, in one status
+ * region that stays mounted from the first render, so a screen reader that
+ * announces changes to a region (and not a region that arrives with its text)
+ * reads the notice: a labelled placeholder to begin with, then "No connection"
+ * when the browser is offline, or that the load keeps failing.
  */
 export function RotatingCheckInQr({
   eventId,
@@ -44,7 +46,7 @@ export function RotatingCheckInQr({
   /** The size of the notice that the code could not be loaded. */
   statusClassName?: string;
 }) {
-  const { data, failureCount } = useQuery(
+  const { data, failureCount, fetchStatus } = useQuery(
     EventService.method.presentCode,
     { id: eventId },
     { refetchOnWindowFocus: true, retry: true },
@@ -54,26 +56,37 @@ export function RotatingCheckInQr({
   // officer revokes it, and a QR that vanished on one dropped request would take
   // the door down with it.
   if (!data) {
-    if (failureCount >= FAILURES_BEFORE_NOTICE) {
-      return (
-        <div
-          role="status"
-          className={cn(
-            "text-navy flex aspect-square items-center justify-center bg-white p-4 text-center text-sm font-semibold",
-            className,
-            statusClassName,
-          )}
-        >
-          Could not load the check-in code. Retrying…
-        </div>
-      );
-    }
+    // Offline, React Query waits before the first try, so no try has failed and
+    // the count stays at 0: `paused` is how that shows. It comes first because
+    // it is the cause of any failures that came before it.
+    const notice =
+      fetchStatus === "paused"
+        ? "No connection. Retrying…"
+        : failureCount >= FAILURES_BEFORE_NOTICE
+          ? "Could not load the check-in code. Retrying…"
+          : null;
     return (
-      <Skeleton
+      <div
         role="status"
-        aria-label="Loading the check-in code"
-        className={cn("aspect-square rounded-none bg-white/10", className)}
-      />
+        className={cn("aspect-square bg-white p-4", className)}
+      >
+        {notice ? (
+          <p
+            className={cn(
+              "text-navy flex size-full items-center justify-center text-center text-sm font-semibold",
+              statusClassName,
+            )}
+          >
+            {notice}
+          </p>
+        ) : (
+          <Skeleton
+            role="img"
+            aria-label="Loading the check-in code"
+            className="bg-navy/10 size-full rounded-none"
+          />
+        )}
+      </div>
     );
   }
 

@@ -1,8 +1,15 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { notifyManager } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { notifyManager, onlineManager } from "@tanstack/react-query";
 import {
   afterAll,
   afterEach,
@@ -159,9 +166,9 @@ describe("a check-in code that is slow or cannot be loaded", () => {
       return codeAnswer();
     });
 
-    const placeholder = screen.getByRole("status", {
-      name: "Loading the check-in code",
-    });
+    const placeholder = within(screen.getByRole("status")).getByLabelText(
+      "Loading the check-in code",
+    );
     expect(placeholder.getAttribute("data-slot")).toBe("skeleton");
 
     slow.release();
@@ -177,10 +184,17 @@ describe("a check-in code that is slow or cannot be loaded", () => {
       return codeAnswer();
     });
 
+    // The one region the placeholder sat in: a status that arrives with its
+    // text already inside is often not read out, one whose text changes is.
+    const region = screen.getByRole("status");
     const notice = await screen.findByText(
       "Could not load the check-in code. Retrying…",
     );
-    expect(notice.getAttribute("role")).toBe("status");
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region.contains(notice)).toBe(true);
+    expect(
+      within(region).queryByLabelText("Loading the check-in code"),
+    ).toBeNull();
     expect(screen.queryByText("ABCD 2345 EFGH 6789")).toBeNull();
 
     slow.release();
@@ -201,12 +215,54 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     await waitFor(() => expect(view.calls()).toBe(3));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(
-      screen.getByRole("status", { name: "Loading the check-in code" }),
+      within(screen.getByRole("status")).getByLabelText(
+        "Loading the check-in code",
+      ),
     ).toBeTruthy();
     expect(document.body.textContent).not.toContain("Could not load");
 
     slow.release();
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+  });
+
+  describe("with the browser offline", () => {
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it("says there is no connection, in the same region, instead of loading forever, and loads the code when the connection returns", async () => {
+      onlineManager.setOnline(false);
+      const view = mountWith(async () => codeAnswer());
+
+      // React Query does not make the first try offline, so no try has failed.
+      const region = screen.getByRole("status");
+      const notice = await screen.findByText("No connection. Retrying…");
+      expect(screen.getByRole("status")).toBe(region);
+      expect(region.contains(notice)).toBe(true);
+      expect(view.calls()).toBe(0);
+
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+      expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+      expect(view.calls()).toBe(1);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("keeps the code on screen when the connection drops after it loaded", async () => {
+      const view = mountWith(async () => codeAnswer());
+      expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+
+      onlineManager.setOnline(false);
+      act(() => {
+        void view.queryClient.invalidateQueries();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(screen.getByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+      expect(screen.queryByText("No connection. Retrying…")).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+    });
   });
 
   it("keeps the code on screen when a later refresh fails: it stays valid until an officer revokes it", async () => {
