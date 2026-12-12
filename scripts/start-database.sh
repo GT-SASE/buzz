@@ -102,10 +102,13 @@ if [ "$DB_PASSWORD" = "password" ]; then
   fi
 fi
 
+# Postgres 18, the image CI runs (same digest as .github/workflows/ci.yml; production's
+# Neon is on 17). A container made earlier keeps its version: `docker rm -fv
+# $DB_CONTAINER_NAME` to get this one.
 $DOCKER_CMD run -d \
   --name $DB_CONTAINER_NAME \
   -e POSTGRES_USER="postgres" \
   -e POSTGRES_PASSWORD="$DB_PASSWORD" \
   -e POSTGRES_DB="$DB_NAME" \
   -p "$DB_PORT":5432 \
-  docker.io/postgres:16 && echo "Database container '$DB_CONTAINER_NAME' was successfully created"
+  docker.io/postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 && echo "Database container '$DB_CONTAINER_NAME' was successfully created"
