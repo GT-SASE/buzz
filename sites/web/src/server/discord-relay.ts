@@ -21,6 +21,8 @@ import { backendTarget, type Target } from "~/rpc/backend";
 
 const INTERACTIONS_PATH = "/internal/discord/interactions";
 const DEFERRED_PATH = "/internal/discord/deferred";
+// The interaction webhook: its token, in the path, is the only credential.
+const DISCORD_API = "https://discord.com/api/v10";
 
 const MAX_BODY_BYTES = 64 * 1024;
 // Discord drops an interaction that is not answered in 3 seconds. Go's own read
@@ -28,6 +30,8 @@ const MAX_BODY_BYTES = 64 * 1024;
 const REPLY_TIMEOUT_MS = 2_500;
 // Go stops its deferred work at 55 seconds, inside the function's limit of 60.
 const DEFERRED_TIMEOUT_MS = 58_000;
+// One call to Discord, made only after the deferred work has already failed.
+const NOTICE_TIMEOUT_MS = 3_000;
 const MAX_TIMESTAMP_SKEW_MS = 5 * 60 * 1000;
 
 // Either case decodes to the same bytes, so one signature has more than one
@@ -53,6 +57,16 @@ const TRY_AGAIN = {
 
 const PONG = { type: 1 };
 
+// An autocomplete interaction (type 4) is answered with a callback of type 8,
+// the suggested choices, and not with a message: a message there shows the
+// member "Loading options failed". No choices is the answer that changes nothing.
+const AUTOCOMPLETE_INTERACTION = 4;
+const NO_CHOICES = { type: 8, data: { choices: [] } };
+// The acknowledgement that shows "thinking...": private, so the message that
+// later replaces it is private too.
+const DEFERRED_REPLY = 5;
+const SUPPRESS_EMBEDS = 4;
+
 const json = (body: object) =>
   new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json" },
@@ -74,6 +88,16 @@ export function isDirectPayload(payload: unknown): boolean {
     (flags & 64) !== 0
   );
 }
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/** What Discord is told when Go cannot answer: the fixed reply the interaction can take. */
+const cannotAnswer = (payload: unknown) =>
+  field(payload, "type") === AUTOCOMPLETE_INTERACTION ? NO_CHOICES : TRY_AGAIN;
 
 type GoAnswer = { reply: object; deferred?: string };
 
@@ -186,17 +210,84 @@ async function askGo(
   }
 }
 
+/** What it takes to edit the "thinking" message: both come from the signed payload. */
+type Notice = { applicationId: string; token: string };
+
+/**
+ * Where to tell the member that deferred work failed, or nowhere. Only for the
+ * private "thinking" reply: a deferred update has no loading state, and its
+ * message is not ours to replace.
+ */
+function noticeFor(payload: unknown, reply: object): Notice | undefined {
+  const applicationId = field(payload, "application_id");
+  const token = field(payload, "token");
+  if (
+    field(reply, "type") !== DEFERRED_REPLY ||
+    typeof applicationId !== "string" ||
+    !/^\d{1,20}$/.test(applicationId) ||
+    typeof token !== "string" ||
+    // "." and ".." would turn into path traversal in the request URL.
+    ["", ".", ".."].includes(token)
+  ) {
+    return undefined;
+  }
+  return { applicationId, token };
+}
+
+/**
+ * Replaces the member's "thinking" message with the fixed "try again" text, for
+ * work that Go did not finish. Never rejects, and is not repeated.
+ */
+async function sayTryAgain(
+  { applicationId, token }: Notice,
+  send: typeof fetch,
+) {
+  try {
+    const response = await send(
+      `${DISCORD_API}/webhooks/${applicationId}/${encodeURIComponent(token)}/messages/@original`,
+      {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          // Discord asks for a name and a URL, as the Go client gives.
+          "user-agent": "DiscordBot (https://github.com/GT-SASE/buzz)",
+        },
+        // flags 64 is not editable and the message is private already.
+        body: JSON.stringify({
+          content: TRY_AGAIN.data.content,
+          allowed_mentions: TRY_AGAIN.data.allowed_mentions,
+          flags: SUPPRESS_EMBEDS,
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(NOTICE_TIMEOUT_MS),
+      },
+    );
+    await response.body?.cancel();
+    if (!response.ok) {
+      console.error(
+        `Discord answered ${String(response.status)} to the failure notice`,
+      );
+    }
+  } catch (error) {
+    failure("The failure notice to Discord", error);
+  }
+}
+
 /**
  * Asks Go to do the work it deferred, with the sealed text it handed over, and
  * waits for it, so that `after` keeps this invocation alive meanwhile. Never
- * rejects. If it fails the member's "thinking" message stays until Discord drops
- * it, because only Go holds the token that could change it.
+ * rejects. Go answers 204 once it has edited the reply itself. Anything else
+ * means Go did not, so the "thinking" message would stay until Discord drops it
+ * fifteen minutes later: the token that can change it is in the payload, so the
+ * notice is sent from here.
  */
 async function relayDeferred(
   target: Target,
   sealed: string,
   send: typeof fetch,
+  notice: Notice | undefined,
 ) {
+  let finished = false;
   try {
     const response = await send(target.baseUrl + DEFERRED_PATH, {
       method: "POST",
@@ -209,7 +300,8 @@ async function relayDeferred(
       signal: AbortSignal.timeout(DEFERRED_TIMEOUT_MS),
     });
     await response.body?.cancel();
-    if (response.status !== 204) {
+    finished = response.status === 204;
+    if (!finished) {
       console.error(
         `The Go service answered ${String(response.status)} to deferred work`,
       );
@@ -217,6 +309,7 @@ async function relayDeferred(
   } catch (error) {
     failure("Deferred work for the Go service", error);
   }
+  if (!finished && notice) await sayTryAgain(notice, send);
 }
 
 type RelayDeps = {
@@ -282,7 +375,7 @@ export async function relayInteraction(
 
   if (!target) {
     console.error("The Go service is not configured");
-    return json(TRY_AGAIN);
+    return json(cannotAnswer(payload));
   }
   const { answer, status } = await askGo(
     target,
@@ -291,10 +384,11 @@ export async function relayInteraction(
   );
   // Go refuses an interaction from a server or application that is not ours.
   if (status === 403) return new Response("forbidden", { status: 403 });
-  if (!answer) return json(TRY_AGAIN);
+  if (!answer) return json(cannotAnswer(payload));
   if (answer.deferred !== undefined) {
     const sealed = answer.deferred;
-    defer(() => relayDeferred(target, sealed, send));
+    const notice = noticeFor(payload, answer.reply);
+    defer(() => relayDeferred(target, sealed, send, notice));
   }
   return json(answer.reply);
 }
