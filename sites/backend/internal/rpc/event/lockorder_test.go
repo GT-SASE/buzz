@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 )
@@ -533,6 +534,90 @@ func TestAGoWriterAndATypeScriptWriterHealAStuckEventWithoutADeadlock(t *testing
 				return tsRsvp(ctx, f.pool, id, who)
 			})
 		check(id, 4)
+	}
+}
+
+// The restore of a series takes the rows of every occurrence together, in start
+// order, before it writes or promotes anything, and moves every line up in one
+// statement: the order an edit of the series, an RSVP and a cancel (Go's and the
+// TypeScript's) already take, so each queues behind the others at an event and
+// none meets another halfway. Twelve members and three officers work on the
+// events of one series at once, over several rounds, and no call may end in a
+// deadlock or leave an event with more members going than seats.
+func TestARestoreOfASeriesQueuesWithRsvpsCancelsAndEditsWithoutADeadlock(t *testing.T) {
+	f := setup(t)
+	members := f.users(12)
+	const occurrences, seats = 6, 4
+	broken := func(err error) bool {
+		switch connect.CodeOf(err) {
+		case connect.CodeInternal, connect.CodeUnknown, connect.CodeUnavailable, connect.CodeAborted:
+			return err != nil
+		}
+		return deadlocked(err)
+	}
+	for round := range 5 {
+		prefix := fmt.Sprintf("flip%d", round)
+		first := f.seedSeries(prefix, occurrences, seats, 2, 4)
+		event := func(i int) string { return fmt.Sprintf("%s-%d", prefix, i%occurrences) }
+		officer := f.as("officer")
+		setArchived(t, officer, first.ID, true, future)
+
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		run := func(what string, call func() error) {
+			wg.Go(func() {
+				<-start
+				if err := call(); broken(err) {
+					t.Errorf("round %d, %s: %v (deadlock: %v)", round, what, err, deadlocked(err))
+				}
+			})
+		}
+		// The series is restored while another officer cancels it again and a third
+		// call raises its seats.
+		run("restore", func() error {
+			_, err := officer.SetArchived(t.Context(), req(&buzzv1.EventServiceSetArchivedRequest{Id: first.ID, Archived: ptr(false), Scope: future}))
+			return err
+		})
+		run("archive", func() error {
+			_, err := officer.SetArchived(t.Context(), req(&buzzv1.EventServiceSetArchivedRequest{Id: event(2), Archived: ptr(true), Scope: future}))
+			return err
+		})
+		run("edit", func() error {
+			_, err := officer.Update(t.Context(), req(editing(first, future, func(r *buzzv1.EventServiceUpdateRequest) { r.MaxCheckIns = ptr(int32(seats + 2)) })))
+			return err
+		})
+		// Each member asks for a seat at one occurrence and gives one up at another,
+		// the odd ones through the TypeScript's statements.
+		for i, who := range members {
+			run("rsvp "+who, func() error {
+				if i%2 == 1 {
+					return tsRsvp(t.Context(), f.pool, event(i), who)
+				}
+				_, err := rsvp(f.as(who), event(i))
+				if connect.CodeOf(err) == connect.CodeInvalidArgument || connect.CodeOf(err) == connect.CodeNotFound {
+					return nil // full, started, or archived at that moment
+				}
+				return err
+			})
+			run("cancel "+who, func() error {
+				if i%2 == 1 {
+					return tsCancel(t.Context(), f.pool, event(i+1), who)
+				}
+				_, err := cancelRsvp(f.as(who), event(i+1))
+				return err
+			})
+		}
+		close(start)
+		wg.Wait()
+
+		for i := range occurrences {
+			var going int32
+			var limit *int32
+			f.scan(`SELECT (SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = e.id)::int, e."maxCheckIns" FROM buzz_event e WHERE e.id = $1`, []any{event(i)}, &going, &limit)
+			if limit != nil && going > *limit {
+				t.Errorf("round %d: %s has %d going for %d seats", round, event(i), going, *limit)
+			}
+		}
 	}
 }
 

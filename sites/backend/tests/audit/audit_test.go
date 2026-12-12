@@ -1,9 +1,10 @@
-package audit
+package audit_test
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/audit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -20,12 +21,12 @@ func TestRecord(t *testing.T) {
 	q := buzz.New(pool)
 
 	long := strings.Repeat("x", 300)
-	for _, e := range []Entry{
+	for _, e := range []audit.Entry{
 		{ActorID: "ada", Action: "export.roster", TargetType: "roster"},
 		{ActorID: "ada", Action: "member.setRole", TargetType: "member", TargetID: long, TargetLabel: long,
 			Before: map[string]any{"role": "MEMBER"}, After: map[string]any{"role": "ADMIN"}},
 	} {
-		if err := Record(t.Context(), q, e); err != nil {
+		if err := audit.Record(t.Context(), q, e); err != nil {
 			t.Fatal(err)
 		}
 	}

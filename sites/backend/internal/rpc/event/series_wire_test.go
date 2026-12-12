@@ -78,6 +78,67 @@ func TestUpdateOfASeriesAsksTheDatabaseTheSameNumberOfTimesHoweverLongTheSeriesI
 	}
 }
 
+// A restore holds every occurrence's row until it commits, as an edit does, and
+// gives the seats freed while the series was archived to the line of each. What it
+// sends besides the write of each row (one statement for each, which an archive
+// sends too) does not grow with the length of the series: one promotion for all of
+// them, in one savepoint, and not a count, a look at the line, a delete and an
+// insert for each.
+func TestSetArchivedRestoreOfASeriesPromotesAllItsOccurrencesInOneStatement(t *testing.T) {
+	f, w, as := tracedDesk(t)
+	f.users(12)
+	// begin, the lock's three, savepoint, promotion, release, audit, commit, and after
+	// it the two reads of who to tell: the opt-outs and who RSVPed to all of them.
+	const most = 11
+	var shapes [][]string
+	for _, n := range []int{2, 10, 26} {
+		prefix := fmt.Sprintf("back%d", n)
+		first := f.seedSeries(prefix, n, 8, 5, 3)
+		setArchived(t, as("officer"), first.ID, true, future)
+		w.take()
+
+		res := setArchived(t, as("officer"), first.ID, false, future)
+
+		if int(res.Occurrences) != n {
+			t.Fatalf("%d occurrences: answered %d", n, res.Occurrences)
+		}
+		for i := range n {
+			if got, want := f.going(fmt.Sprintf("%s-%d", prefix, i)), []string{"u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8"}; !slices.Equal(got, want) {
+				t.Fatalf("%d occurrences: occurrence %d going = %v, want the line moved up onto the free seats %v", n, i, got, want)
+			}
+		}
+		names := statementNames(w.take())
+		var rest []string
+		writes := 0
+		for _, name := range names {
+			if name == "EventSetArchivedAt" {
+				writes++
+				continue
+			}
+			rest = append(rest, name)
+		}
+		t.Logf("%d occurrences: %d statements, %d besides the %d writes", n, len(names), len(rest), writes)
+		if writes != n {
+			t.Errorf("%d occurrences: %d writes, want one for each", n, writes)
+		}
+		if len(rest) > most {
+			t.Errorf("%d occurrences: %d statements besides the writes, want at most %d; the first %d: %v", n, len(rest), most, most, rest[:min(len(rest), most)])
+		}
+		if lock, write := slices.Index(names, "EventLockMany"), slices.Index(names, "EventSetArchivedAt"); lock < 0 || write < lock {
+			t.Errorf("%d occurrences: the first write is at %d and the lock at %d; the rows must be locked before anything is written", n, write, lock)
+		}
+		if promote, release := slices.Index(names, "EventPromoteWaitlists"), slices.Index(names, "release"); promote < 0 || release < promote {
+			t.Errorf("%d occurrences: the promotion is at %d and the release of its savepoint at %d", n, promote, release)
+		}
+		shapes = append(shapes, rest)
+	}
+	for _, other := range shapes[1:] {
+		if !slices.Equal(shapes[0], other) {
+			t.Errorf("a series of 2 sent %d statements besides its writes and a longer one sent %d: they should send the same", len(shapes[0]), len(other))
+		}
+	}
+}
+
 // A promotion moves at most a thousand members onto the seats of one event, the
 // next thousand at the next edit.
 func TestUpdatePromotesAtMostAThousandMembersOfALine(t *testing.T) {
