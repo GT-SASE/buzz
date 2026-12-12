@@ -64,9 +64,10 @@ type Notifier struct {
 	Webhook string       // NOTIFY_DISCORD_WEBHOOK_URL
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
-	// Budget is how long one request's messages get (see WithBudget); zero is
-	// DefaultBudget.
-	Budget time.Duration
+	// Budget is how long a member's RSVP or cancel sends for (see WithBudget); zero
+	// is DefaultBudget. Ceiling is the same for an officer's edit (see WithCeiling);
+	// zero is DefaultCeiling.
+	Budget, Ceiling time.Duration
 }
 
 // FromEnv reads the environment variables of mail.FromEnv, SITE_URL (see

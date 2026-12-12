@@ -13,20 +13,29 @@ import (
 // parallel connections (SEND_BATCH).
 const sendBatch = 5
 
-// DefaultBudget is how long the messages of one request get, from the moment its
-// change has committed. The web gives up on a call after 15 s (CALL_TIMEOUT_MS in
+// DefaultBudget is how long the messages of one member's RSVP or cancel get, from
+// the moment the change has committed: their own message and the promotions it
+// frees, a few at most. The web gives up on a call after 15 s (CALL_TIMEOUT_MS in
 // sites/web/src/rpc/shared.ts, which TestDefaultBudgetIsUnderTheWebsCallTimeout
 // reads), and the time before the commit and the answer come out of the same 15 s.
 const DefaultBudget = 8 * time.Second
+
+// DefaultCeiling is the longest an officer's edit keeps sending. It sits under the
+// 60 s WriteTimeout of the server (cmd/server/main.go, which
+// TestDefaultCeilingIsUnderTheServersWriteTimeout reads), so a mail server that has
+// hung cannot hold the handler past it. It is not a budget to answer in: an edit can
+// reach every member of a series, more than fit in the web's 15 s, so the handler
+// keeps sending past the web's abort and no member goes without the email.
+const DefaultCeiling = 45 * time.Second
 
 // answerSlack is what a request keeps for its answer when its own deadline, the
 // one the web sent, is nearer than the budget.
 const answerSlack = time.Second
 
-// WithBudget is ctx for every message one request sends after its change has
-// committed: it ends after the notifier's Budget (DefaultBudget when zero), or a
-// second before the request's own deadline when that comes first, so the officer
-// or member gets an answer inside the web's 15 s. The request's cancellation does
+// WithBudget is ctx for every message one member's RSVP or cancel sends after its
+// change has committed: it ends after the notifier's Budget (DefaultBudget when
+// zero), or a second before the request's own deadline when that comes first, so
+// the member gets an answer inside the web's 15 s. The request's cancellation does
 // not reach it, because the change has committed and must still be announced. A
 // message not sent when it ends counts as failed in the Notice.
 func (n *Notifier) WithBudget(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -37,9 +46,19 @@ func (n *Notifier) WithBudget(ctx context.Context) (context.Context, context.Can
 	return context.WithDeadline(context.WithoutCancel(ctx), end)
 }
 
+// WithCeiling is ctx for every message an officer's edit sends after it has
+// committed: it ends after the notifier's Ceiling (DefaultCeiling when zero). The
+// request's cancellation and its own deadline, the web's 15 s, do not reach it:
+// the edit has committed, and every member it moved must still be told. A message
+// not sent when it ends counts as failed in the Notice.
+func (n *Notifier) WithCeiling(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(n.Ceiling, DefaultCeiling))
+}
+
 // detach is ctx for a send that outlives its request: the change has committed,
 // so a request that is cancelled now must not drop the message. It keeps the
-// deadline, which is the request's budget when the caller set one (WithBudget).
+// deadline, which is the request's budget or ceiling when the caller set one
+// (WithBudget, WithCeiling).
 func detach(ctx context.Context) (context.Context, context.CancelFunc) {
 	d, ok := ctx.Deadline()
 	ctx = context.WithoutCancel(ctx)

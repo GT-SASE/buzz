@@ -210,13 +210,19 @@ func TestEventChange(t *testing.T) {
 		}
 	})
 
-	t.Run("reports a failed opt-out lookup as one failure too", func(t *testing.T) {
+	t.Run("reports a failed opt-out lookup as every member it would have told", func(t *testing.T) {
 		closed, _ := testdb.New(t)
 		closed.Close()
 		r := newRig()
-		got := r.n.EventChange(t.Context(), buzz.New(closed), Moved, one(fallGBM, members(2)), true)
-		if got != (Notice{Failed: 1, Channel: ChannelOff}) || len(r.m.sent) != 0 {
-			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
+		var series []Occurrence
+		for i := range 3 {
+			e := fallGBM
+			e.ID = fmt.Sprintf("evt-%d", i)
+			series = append(series, one(e, members(4))...)
+		}
+		got := r.n.EventChange(t.Context(), buzz.New(closed), Moved, series, true)
+		if got != (Notice{Failed: 12, Channel: ChannelOff}) || len(r.m.sent) != 0 {
+			t.Errorf("notice = %+v, sent %d, want 12 failed (4 members of 3 occurrences) and nothing sent", got, len(r.m.sent))
 		}
 	})
 

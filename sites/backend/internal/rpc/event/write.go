@@ -348,9 +348,11 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		}
 		moved = append(moved, notify.Occurrence{Event: inviteEvent(r.row), Recipients: s.recipients(r.row.ID, r.promoted)})
 	}
-	// Every message of the edit shares one deadline, under the web's 15 s. The
-	// members who got a seat go first: they hold one they do not know of until told.
-	ctx, cancel := s.notify.WithBudget(ctx)
+	// Every member the edit moved is told, however long the mail server takes: the
+	// handler keeps sending past the web's 15 s abort. One ceiling, under the
+	// server's WriteTimeout, ends a server that hung. The members who got a seat go
+	// first: they hold one they do not know of until told.
+	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
 	var promoted int32
 	for _, r := range results {
@@ -550,8 +552,8 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		}
 		told = append(told, notify.Occurrence{Event: inviteEvent(row), Recipients: s.recipients(row.ID, promoted[i])})
 	}
-	// One deadline for every message, under the web's 15 s; promotions first, as in Update.
-	ctx, cancel := s.notify.WithBudget(ctx)
+	// Every member is told, as in Update, with the same ceiling and the promotions first.
+	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
 	for i, row := range changes {
 		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])

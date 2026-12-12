@@ -68,9 +68,20 @@ type fakeMail struct {
 	// the call under test.
 	delay time.Duration
 	hang  bool
+	// live is how many sends are under way, and mostIn the most there were at once.
+	live, mostIn int
 }
 
 func (f *fakeMail) Send(ctx context.Context, m mail.Message) error {
+	f.mu.Lock()
+	f.live++
+	f.mostIn = max(f.mostIn, f.live)
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.live--
+		f.mu.Unlock()
+	}()
 	if f.hang || f.delay > 0 {
 		select {
 		case <-time.After(cmp.Or(f.delay, time.Hour)):

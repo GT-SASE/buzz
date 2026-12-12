@@ -91,7 +91,7 @@ type Occurrence struct {
 // messages. A member who switched event emails off keeps the old entry; that is
 // looked up once for the whole edit. All the messages of the edit go out through
 // one set of senders, occurrence by occurrence, under ctx's deadline (see
-// WithBudget). The channel post is about the first occurrence, goes out whoever
+// WithCeiling). The channel post is about the first occurrence, goes out whoever
 // RSVPed, and only when post is set: an edit that moved many occurrences posts
 // once. It runs beside the emails, so a slow mail server cannot use up its time.
 // Call it after the change has committed, never inside its transaction.
@@ -113,8 +113,10 @@ func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, change Chan
 }
 
 // inviteRSVPs sends each occurrence's invite to the members who RSVPed and have
-// not opted out of event emails, and tells the officer how it went. A lookup that
-// fails counts as one failure so the officer is still told.
+// not opted out of event emails, and tells the officer how it went. An occurrence
+// whose RSVPs cannot be loaded counts as one failure, since how many members it
+// holds is not known. When the opt-outs cannot be read nobody is told, since an
+// opted-out member must not be, and every member loaded counts as failed.
 func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence) Notice {
 	method := Request
 	if change == Cancelled {
@@ -122,7 +124,7 @@ func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Chan
 	}
 	notice := Notice{Channel: ChannelOff}
 	rsvped := make([][]Recipient, len(occurrences))
-	var anybody bool
+	var loaded int
 	for i, o := range occurrences {
 		rs, err := o.Recipients(ctx)
 		if err != nil {
@@ -130,14 +132,14 @@ func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Chan
 			notice.Failed++
 			continue
 		}
-		rsvped[i], anybody = rs, anybody || len(rs) > 0
+		rsvped[i], loaded = rs, loaded+len(rs)
 	}
 	var optedOut map[string]bool
-	if anybody {
+	if loaded > 0 {
 		var err error
 		if optedOut, err = OptedOutOf(ctx, q, CategoryEvent); err != nil {
 			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
-			notice.Failed++
+			notice.Failed += int32(loaded) //nolint:gosec // G115: a list of the members of a few dozen events, far below 2^31.
 			return notice
 		}
 	}

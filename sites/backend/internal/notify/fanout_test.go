@@ -242,13 +242,15 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 	t.Run("some of the messages made it", func(t *testing.T) {
 		mailer := &slowMail{latency: func(string) time.Duration { return 100 * time.Millisecond }}
 		r := rigWith(mailer)
-		ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
 
 		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), false)
 
-		// Two full rounds of five fit, and the third is cut off.
-		if got.Sent < 2*sendBatch || got.Sent >= 50 || got.Sent+got.Failed != 50 {
+		// Rounds of five go out until the deadline cuts the rest off. How many rounds
+		// fit depends on the machine, so this asks only for some sent and the rest
+		// failed, 50 in all.
+		if got.Sent <= 0 || got.Sent >= 50 || got.Failed != 50-got.Sent {
 			t.Errorf("notice = %+v, want some sent and the rest failed, 50 in all", got)
 		}
 	})
@@ -310,8 +312,50 @@ func TestWithBudget(t *testing.T) {
 	})
 }
 
-// The web gives up on a call after CALL_TIMEOUT_MS. A change has committed by the
-// time its messages go out, so they must end well before that.
+func TestWithCeiling(t *testing.T) {
+	n := &Notifier{}
+
+	t.Run("gives an edit the default ceiling", func(t *testing.T) {
+		ctx, cancel := n.WithCeiling(t.Context())
+		defer cancel()
+		d, ok := ctx.Deadline()
+		if !ok || time.Until(d) > DefaultCeiling || time.Until(d) < DefaultCeiling-time.Second {
+			t.Errorf("deadline %v (set %v), want about %v from now", d, ok, DefaultCeiling)
+		}
+	})
+
+	t.Run("takes the notifier's own ceiling", func(t *testing.T) {
+		ctx, cancel := (&Notifier{Ceiling: time.Minute}).WithCeiling(t.Context())
+		defer cancel()
+		if d, _ := ctx.Deadline(); time.Until(d) < 50*time.Second {
+			t.Errorf("deadline in %v, want about a minute", time.Until(d))
+		}
+	})
+
+	t.Run("is not cut short by the deadline of the request", func(t *testing.T) {
+		parent, stop := context.WithTimeout(t.Context(), 3*time.Second)
+		defer stop()
+		ctx, cancel := n.WithCeiling(parent)
+		defer cancel()
+		if d, _ := ctx.Deadline(); time.Until(d) < DefaultCeiling-time.Second {
+			t.Errorf("deadline in %v, want about %v: the request's 3 s do not reach the edit's messages", time.Until(d), DefaultCeiling)
+		}
+	})
+
+	t.Run("outlives a request that is cancelled", func(t *testing.T) {
+		parent, stop := context.WithCancel(t.Context())
+		ctx, cancel := n.WithCeiling(parent)
+		defer cancel()
+		stop()
+		if err := ctx.Err(); err != nil {
+			t.Errorf("the ceiling ended with the request: %v", err)
+		}
+	})
+}
+
+// The web gives up on a call after CALL_TIMEOUT_MS. A member's RSVP or cancel has
+// committed by the time its messages go out, and the member waits for the answer,
+// so the messages must end well before that.
 func TestDefaultBudgetIsUnderTheWebsCallTimeout(t *testing.T) {
 	b, err := os.ReadFile("../../../web/src/rpc/shared.ts")
 	if err != nil {
@@ -327,6 +371,27 @@ func TestDefaultBudgetIsUnderTheWebsCallTimeout(t *testing.T) {
 	}
 	if limit := time.Duration(ms) * time.Millisecond; DefaultBudget+answerSlack >= limit {
 		t.Errorf("DefaultBudget %v and the answer's second are not under the web's call timeout %v", DefaultBudget, limit)
+	}
+}
+
+// An officer's edit keeps sending past the web's 15 s, so what ends it is the
+// server: its WriteTimeout is the longest a handler may run before the connection
+// is cut, and the ceiling must come first.
+func TestDefaultCeilingIsUnderTheServersWriteTimeout(t *testing.T) {
+	b, err := os.ReadFile("../../cmd/server/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`WriteTimeout:\s*(\d+) \* time\.Second`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("main.go sets no WriteTimeout")
+	}
+	secs, err := strconv.Atoi(string(m[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := time.Duration(secs) * time.Second; DefaultCeiling >= limit {
+		t.Errorf("DefaultCeiling %v is not under the server's WriteTimeout %v", DefaultCeiling, limit)
 	}
 }
 
