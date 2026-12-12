@@ -6,12 +6,15 @@ export function checkInQrUrl(origin: string, code: string) {
 /**
  * True black on white, with a wide quiet zone. Navy-on-cream on a projector
  * washes out under room lights and phones refuse the code until the lights
- * go off. An SVG with a viewBox and no width, so CSS sizes it.
+ * go off. The width gives the SVG the 1024 px intrinsic size the PNG had:
+ * the projector sizes the image `h-full w-auto` inside a box with no height,
+ * so without one the browser falls back to its 300x150 default.
  */
 export const CHECK_IN_QR_RENDER = {
   type: "svg" as const,
   errorCorrectionLevel: "M" as const,
   margin: 4,
+  width: 1024,
   color: { dark: "#000000ff", light: "#ffffffff" },
 };
 

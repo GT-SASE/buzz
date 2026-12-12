@@ -200,6 +200,21 @@ describe("the officer's door QR in the server-rendered HTML", () => {
     expect(asked("EventService/PresentCode")).toEqual([]);
   });
 
+  it("keeps the code off the projector before the door opens, which shows no QR then", async () => {
+    getById = { ...openEvent, notYetOpen: true };
+
+    const html = await serverHtml(wallPage);
+
+    expect(qrSvgIn(html)).toBeNull();
+    expect(html).not.toContain("ABCD");
+    expect(asked("EventService/PresentCode")).toEqual([]);
+  });
+
+  it("gives the QR the PNG's intrinsic size, so the projector's h-full w-auto box does not shrink it", async () => {
+    const svg = qrSvgIn(await serverHtml(wallPage));
+    expect(svg).toContain('width="1024" height="1024"');
+  });
+
   it("leaves the QR to the browser when Go cannot give the code, and the page still renders", async () => {
     presentCode = null;
 

@@ -36,8 +36,9 @@ export default async function PresentPage({
   const { id } = await params;
   await requireOfficer(`/portal/admin/events/${id}/present`);
   const event = await orNotFound(eventForPage(id));
-  // The QR the wall shows is drawn here, so it is in the first HTML.
-  if (!doorIsShut(event)) await seedDoorQr(id);
+  // The QR the wall shows is drawn here, so it is in the first HTML. Before
+  // the door opens the wall shows no QR, so the code stays off the page.
+  if (!doorIsShut(event) && !event.notYetOpen) await seedDoorQr(id);
 
   return (
     <HydrateClient>
