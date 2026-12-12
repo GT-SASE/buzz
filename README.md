@@ -241,8 +241,9 @@ Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN
 them. The web app reads one of them, `DISCORD_PUBLIC_KEY`, per request in
 `/api/discord/interactions` (never through `src/env.ts`), and needs none of
 `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN`,
-`DISCORD_BOT_DATABASE_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or
-`NOTIFY_DISCORD_WEBHOOK_URL`: only the Go service reads those.
+`DISCORD_BOT_DATABASE_URL`, `RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`,
+`GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or `NOTIFY_DISCORD_WEBHOOK_URL`: only the Go
+service reads those.
 
 Locally, set `AUTH_REDIRECT_PROXY_URL=<production origin>/api/auth`. Google only
 has the production callback registered; Auth.js then sends every other origin

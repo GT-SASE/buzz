@@ -3,6 +3,7 @@ package mail
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -216,9 +217,19 @@ type received struct{ auth, from, rcpt, data string }
 // machine. It records the conversation and answers 250 to everything.
 func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 	t.Helper()
+	return fakeSMTPAt(t, nil, "235 ok")
+}
+
+// fakeSMTPAt is fakeSMTP that speaks TLS from the first byte, as port 465 does,
+// when tlsConf is not nil, and answers a login with authReply.
+func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, authReply string) (addr string, got <-chan received) {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if tlsConf != nil {
+		ln = tls.NewListener(ln, tlsConf)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
 	out := make(chan received, 1)
@@ -245,7 +256,7 @@ func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 			case strings.HasPrefix(cmd, "AUTH PLAIN "):
 				b, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(cmd, "AUTH PLAIN "))
 				rec.auth = strings.ReplaceAll(string(b), "\x00", "|")
-				reply("235 ok")
+				reply(authReply)
 			case strings.HasPrefix(cmd, "MAIL FROM:"):
 				rec.from = strings.TrimPrefix(cmd, "MAIL FROM:")
 				reply("250 ok")

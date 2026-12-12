@@ -22,6 +22,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/auth"
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
@@ -202,6 +203,9 @@ func main() {
 	mountEventsICS(engine, live.pool, siteurl.FromEnv(os.Getenv), clock)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
+	}
+	if w := mail.EnvWarning(os.Getenv); w != "" {
+		slog.Warn(w)
 	}
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {

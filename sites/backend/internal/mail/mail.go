@@ -1,13 +1,14 @@
-// Package mail sends the chapter's own email through its Gmail account. It
-// ports packages/api/src/mail.ts: the same environment variables, the same
-// sender name, and "not configured" means "not sent", never an error, so a
-// deployment without credentials (a preview, a laptop) still saves everything
-// it was asked to.
+// Package mail sends the chapter's own email over SMTP, through Resend when
+// RESEND_API_KEY and MAIL_FROM are set and through the chapter's Gmail account
+// otherwise. It ports packages/api/src/mail.ts: the same sender name, and "not
+// configured" means "not sent", never an error, so a deployment without
+// credentials (a preview, a laptop) still saves everything it was asked to.
 package mail
 
 import (
 	"context"
 	"net/mail"
+	"strings"
 	"time"
 )
 
@@ -38,27 +39,66 @@ type Message struct {
 // off.
 type Invite struct{ Method, Content string }
 
-// Transport delivers a Message. Gmail's is the only one in production; a test
+// Transport delivers a Message. SMTP is the only one in production; a test
 // passes a fake, and no test ever reaches the network.
 type Transport interface {
 	Send(ctx context.Context, m Message) error
 }
 
-// Mailer is the chapter's Gmail account.
+// Mailer is the chapter's mail account.
 type Mailer struct {
-	User      string // GMAIL_USER, the address messages are sent from
+	User      string // the address messages are sent from: MAIL_FROM, or GMAIL_USER
 	ReplyTo   string // MAIL_REPLY_TO, empty for none
 	Transport Transport
 }
 
-// FromEnv reads GMAIL_USER, GMAIL_APP_PASSWORD and MAIL_REPLY_TO. It returns
-// nil when the account is not configured: callers treat that as "not sent".
+// FromEnv picks the account from the environment. RESEND_API_KEY with a MAIL_FROM
+// that is one bare address sends through Resend from MAIL_FROM. Otherwise
+// GMAIL_USER with GMAIL_APP_PASSWORD sends through Gmail, as before. MAIL_REPLY_TO
+// applies to both. It returns nil when neither is configured: callers treat that
+// as "not sent". A half-set Resend is not used, and EnvWarning says why.
 func FromEnv(getenv func(string) string) *Mailer {
+	m, _ := fromEnv(getenv)
+	return m
+}
+
+// EnvWarning is what to log once at start when Resend is half set up, or "" when
+// there is nothing to say. It names the setting and never a value, the API key
+// least of all.
+func EnvWarning(getenv func(string) string) string {
+	_, warning := fromEnv(getenv)
+	return warning
+}
+
+func fromEnv(getenv func(string) string) (*Mailer, string) {
+	key, from, replyTo := getenv("RESEND_API_KEY"), getenv("MAIL_FROM"), getenv("MAIL_REPLY_TO")
+	var warning string
+	switch {
+	case key == "" && from == "":
+	case key == "":
+		warning = "MAIL_FROM is set but RESEND_API_KEY is not. Resend is not used."
+	case from == "":
+		warning = "RESEND_API_KEY is set but MAIL_FROM is not. Resend is not used."
+	case !bareAddress(from):
+		warning = "RESEND_API_KEY is set but MAIL_FROM is not one bare email address. Resend is not used."
+	default:
+		return &Mailer{User: from, ReplyTo: replyTo, Transport: newSMTP(resendHost, resendUser, key)}, ""
+	}
 	user, pass := getenv("GMAIL_USER"), getenv("GMAIL_APP_PASSWORD")
 	if user == "" || pass == "" {
-		return nil
+		return nil, warning
 	}
-	return &Mailer{User: user, ReplyTo: getenv("MAIL_REPLY_TO"), Transport: gmail(user, pass)}
+	return &Mailer{User: user, ReplyTo: replyTo, Transport: newSMTP(gmailHost, user, pass)}, warning
+}
+
+// bareAddress reports whether s is one address and nothing else: no display name,
+// no angle brackets, no comment, no line break.
+func bareAddress(s string) bool {
+	if strings.ContainsAny(s, "\r\n") {
+		return false
+	}
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Name == "" && a.Address == s
 }
 
 // Send sends one message. The error is the transport's; a caller logs it and
