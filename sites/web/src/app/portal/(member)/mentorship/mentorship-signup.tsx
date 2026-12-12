@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { KinCard } from "~/app/portal/_components/kin-card";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -55,11 +56,7 @@ export function MentorshipSignup({
   }
 
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 py-10" />;
   }
 
   return <MentorshipSignupForm name={name} term={term} row={mine.data} />;

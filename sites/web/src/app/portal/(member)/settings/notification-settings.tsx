@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
@@ -31,11 +32,7 @@ export function NotificationSettings() {
   }
 
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 pb-10">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-10" />;
   }
 
   return <SettingsFields saved={mine.data} />;

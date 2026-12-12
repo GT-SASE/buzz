@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -394,9 +395,7 @@ export function ElectionsView() {
   }
   if (current.error) {
     return (
-      <p className="text-destructive mx-auto max-w-2xl px-5 py-10">
-        {errorText(current.error)}
-      </p>
+      <QueryError query={current} className="mx-auto max-w-2xl px-5 py-10" />
     );
   }
 

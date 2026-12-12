@@ -10,6 +10,7 @@ import {
   type ResumeServiceMineResponse,
 } from "@buzz/contract/gen/buzz/v1/resume_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Alert, AlertDescription } from "~/components/ui/alert";
@@ -50,11 +51,7 @@ export function ResumeUploadForm() {
   }
 
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 py-10" />;
   }
 
   return <ResumeFields row={mine.data} />;
