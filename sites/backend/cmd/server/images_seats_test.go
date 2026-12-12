@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
@@ -147,5 +151,94 @@ func TestAPhotoIsServedWhenTheSharedSeatReadFails(t *testing.T) {
 		if res := get(id); res.status != http.StatusNotFound || res.header.Get("Cache-Control") != noStore {
 			t.Errorf("GET of %s with the board unreadable = %d (Cache-Control %q), want 404 that nothing keeps", id, res.status, res.header.Get("Cache-Control"))
 		}
+	}
+}
+
+// A visitor who leaves while the shared read of the seats runs is not waited for:
+// the handler ends when the request's context does, where it used to hold the
+// request, and the connection under it, until that read ended (five seconds at
+// most). Nothing failed, so nothing is logged as a failed lookup.
+func TestAPhotoRequestThatIsGivenUpDoesNotWaitForTheSharedSeatRead(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	setup, dbURL := testdb.New(t)
+	publishBoard(t, setup, "2999-3000", "chair")
+	lock, err := setup.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Rollback(context.WithoutCancel(t.Context())) }()
+	if _, err := lock.Exec(t.Context(), `LOCK TABLE buzz_election IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+
+	pool, _ := meteredPool(t, dbURL)
+	engine := newEngine(build{}, nil)
+	ended := make(chan struct{}, 1)
+	engine.Use(func(c *gin.Context) {
+		c.Next()
+		ended <- struct{}{}
+	})
+	mountImages(engine, pool, public.New(pool, time.Hour))
+	srv := httptest.NewServer(engine)
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+boardPhotoDir+"chair", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		if res, err := srv.Client().Do(req); err == nil {
+			_ = res.Body.Close()
+		}
+	}()
+	var waiting bool
+	for end := time.Now().Add(5 * time.Second); !waiting && time.Now().Before(end); time.Sleep(time.Millisecond) {
+		err := setup.QueryRow(t.Context(),
+			`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !waiting {
+		t.Fatal("the shared read of the seats never waited for the lock")
+	}
+
+	cancel() // the visitor leaves
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the handler still waits for the shared read of the seats, two seconds after its visitor left")
+	}
+	if strings.Contains(logs.String(), "image lookup failed") {
+		t.Errorf("a visitor who left was logged as a failed lookup: %s", logs.String())
+	}
+}
+
+// deadlineSeats is a public service whose shared read of the board ends on the
+// caller's deadline, as the read of a call with less time than it needs does.
+type deadlineSeats struct{ *public.Service }
+
+func (deadlineSeats) Seated(context.Context, string) (bool, error) {
+	return false, context.DeadlineExceeded
+}
+
+// A shared read that gave up on a deadline is a failed read like any other: the
+// photo of a member who holds a seat is served from a read made for the request,
+// which has the request's own time.
+func TestAPhotoIsServedWhenTheSharedSeatReadEndsOnADeadline(t *testing.T) {
+	setup, dbURL := testdb.New(t)
+	publishBoard(t, setup, "2999-3000", "chair")
+	pool, _ := meteredPool(t, dbURL)
+	engine := newEngine(build{}, nil)
+	mountImages(engine, pool, deadlineSeats{public.New(pool, time.Hour)})
+	srv := httptest.NewServer(engine)
+	t.Cleanup(srv.Close)
+	if res := fetch(t, srv, http.MethodGet, boardPhotoDir+"chair", nil); res.status != http.StatusOK || res.header.Get("Cache-Control") != storedCache {
+		t.Errorf("GET of the chair = %d (Cache-Control %q), want 200", res.status, res.header.Get("Cache-Control"))
 	}
 }
