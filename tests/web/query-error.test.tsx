@@ -44,7 +44,10 @@ describe("QueryError", () => {
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Could not load members.");
     expect(alert.textContent).toContain("Something went wrong.");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    // Outside the alert, so its label turning to "Retrying..." is not read out
+    // again as part of it.
+    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(alert.contains(retry)).toBe(false);
   });
 
   it("asks the query again when Retry is pressed", async () => {
@@ -70,6 +73,40 @@ describe("QueryError", () => {
     await userEvent.setup().click(button);
 
     expect(refetch).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("offers no Retry for what asking again cannot change", () => {
+    for (const code of [
+      Code.NotFound,
+      Code.PermissionDenied,
+      Code.InvalidArgument,
+    ]) {
+      const { unmount } = render(
+        <QueryError
+          query={{
+            error: new ConnectError("Nothing here.", code),
+            isFetching: false,
+            refetch: vi.fn(),
+          }}
+        />,
+      );
+      expect(screen.getByRole("alert").textContent).toBe("Nothing here.");
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("link")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("leaves focus on Retry when the page has no main landmark", async () => {
+    render(
+      <QueryError
+        query={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Retry" });
+    button.focus();
+    await userEvent.setup().click(button);
     expect(document.activeElement).toBe(button);
   });
 
@@ -113,6 +150,43 @@ describe("a portal screen whose query failed", () => {
     expect(await screen.findByText("Event changes")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(calls).toBe(2);
+  });
+
+  it("keeps focus in the page while the retry runs, though Retry is gone", async () => {
+    const user = userEvent.setup();
+    const gate = Promise.withResolvers<void>();
+    let calls = 0;
+    renderWithRpc(
+      <main id="content" tabIndex={-1}>
+        <NotificationSettings />
+      </main>,
+      (router) => {
+        router.service(NotificationService, {
+          mine: async () => {
+            calls += 1;
+            if (calls > 1) await gate.promise;
+            if (calls === 2)
+              return { eventEmails: true, electionEmails: false };
+            throw failed;
+          },
+        });
+      },
+    );
+    const main = screen.getByRole("main");
+
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    retry.focus();
+    await user.click(retry);
+
+    // No data was cached, so the query went back to pending: the button the
+    // member pressed is gone, and focus must not have gone with it to <body>.
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(document.activeElement).toBe(main);
+
+    gate.resolve();
+    expect(await screen.findByText("Event changes")).toBeTruthy();
+    expect(document.activeElement).toBe(main);
   });
 
   it("announces the failure again when Retry fails too", async () => {
