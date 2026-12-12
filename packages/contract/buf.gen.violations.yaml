@@ -1,0 +1,15 @@
+version: v2
+# The error details a failed call carries are buf.validate.Violations. This
+# generates only that message, not all of validate.proto, so sites/web/src/rpc
+# can read it without the rules. A module input is the only way: buf refuses
+# `types` for a type declared in an import. `generate` runs this after the main
+# template; the commit is buf.lock's, and tests/repo/contract-pin.test.ts keeps
+# the two equal.
+plugins:
+  - local: protoc-gen-es
+    out: src/gen
+    opt: target=ts
+inputs:
+  - module: buf.build/bufbuild/protovalidate:511051f7f4374c3ca873b53ae68a9288
+    types:
+      - buf.validate.Violations
