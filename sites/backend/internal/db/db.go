@@ -95,6 +95,20 @@ func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
 	}
 	cfg.MaxConns = 5
 	cfg.MaxConnIdleTime = 10 * time.Second
+	// A connection idle for over a second is pinged before it is handed out. One
+	// the network dropped while the function was frozen never answers, and with no
+	// timeout the ping holds the caller until its deadline. After this long the
+	// pool destroys it and takes the next idle connection, or dials a new one.
+	cfg.PingTimeout = time.Second
+	// A connection whose ping timed out is closed in the background, which waits
+	// 15 s for a server that will not answer, and its pool slot stays taken until
+	// then. With every slot taken that way the redial waits too. Closing the
+	// socket ends the wait.
+	cfg.BeforeClose = func(c *pgx.Conn) {
+		if c.IsClosed() {
+			_ = c.PgConn().Conn().Close()
+		}
+	}
 	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
 	// Neon's -pooler endpoint is PgBouncer in transaction mode, which hands each
 	// transaction a different server connection, so a named prepared statement
