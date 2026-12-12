@@ -12,33 +12,21 @@ import { decode } from "@auth/core/jwt";
  * front of the handlers and refuses a state whose origin is not one of ours,
  * before Auth.js can forward anything.
  *
- * Residual, accepted: a preview of a branch is an allowed origin by design, so
- * someone who can push a branch to this repository can still get a member's
- * code. Its build can read Preview's AUTH_SECRET, seal a state naming its own
- * preview and send any member a crafted Google link; a member who has consented
- * to the app before sees no prompt, and never visits the preview.
+ * No Vercel host is allowed on its own. A pattern over a team's deployment
+ * hosts cannot tell this project's apart from another project's on the same
+ * team (any project named `buzz-git-...` gets hosts of the same shape), so an
+ * origin is allowed only when it is production, a local dev server or listed
+ * exactly in AUTH_PROXY_ALLOWED_ORIGINS. A preview signs in through production
+ * only if the owner lists it and it seals states with production's AUTH_SECRET,
+ * since production refuses a state it cannot decode.
  */
 
 /** The salt Auth.js seals the state with (lib/actions/callback/oauth/checks.js). */
 const STATE_SALT = "encodedState";
 
-/**
- * The Vercel project and team behind this site. Vercel names every deployment
- * `<project>-<hash>-<team>.vercel.app` and every branch
- * `<project>-git-<branch>-<team>.vercel.app`
- * (https://vercel.com/docs/deployments/generated-urls). It exposes the project's
- * name to a deployment as VERCEL_PROJECT_NAME and the team's slug nowhere.
- */
-const DEFAULT_VERCEL_PROJECT = "buzz";
-const VERCEL_TEAM = "sasegt";
-
 const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
 
 type Env = Record<string, string | undefined>;
-
-function escapeRegExp(text: string) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** The origin of an http(s) URL, or undefined for anything else. */
 function originOf(value: string) {
@@ -53,26 +41,10 @@ function originOf(value: string) {
 }
 
 /**
- * Hosts Vercel gives this project's deployments, anchored at both ends. The
- * hash is nine lowercase letters and digits and a branch is a DNS label, so
- * `buzz-x-sasegt.vercel.app.evil.example` and `evilbuzz-...` do not match.
- */
-function vercelHost(env: Env) {
-  const named = env.VERCEL_PROJECT_NAME?.trim();
-  const project = escapeRegExp(
-    named === undefined || named === "" ? DEFAULT_VERCEL_PROJECT : named,
-  );
-  return new RegExp(
-    `^${project}-(?:[a-z0-9]{9}|git-[a-z0-9-]+)-${VERCEL_TEAM}\\.vercel\\.app$`,
-  );
-}
-
-/**
  * Whether the proxy may send a code to `value`, the `origin` a state carries
- * (in practice the preview's whole callback URL; only its origin counts):
- * production itself (`siteUrl`), a local dev server, this project's Vercel
- * deployments, and any exact origin listed in AUTH_PROXY_ALLOWED_ORIGINS
- * (comma separated).
+ * (in practice the sender's whole callback URL; only its origin counts):
+ * production itself (`siteUrl`), a local dev server, and any exact origin
+ * listed in AUTH_PROXY_ALLOWED_ORIGINS (comma separated).
  *
  * `siteUrl` is a parameter because it is NEXT_PUBLIC_SITE_URL, which Next
  * inlines only where the literal `process.env.NEXT_PUBLIC_SITE_URL` is written
@@ -100,12 +72,7 @@ export function isAllowedProxyOrigin(
     siteUrl ?? "",
     ...(env.AUTH_PROXY_ALLOWED_ORIGINS?.split(",") ?? []),
   ].map(originOf);
-  if (listed.includes(url.origin)) return true;
-  return (
-    url.protocol === "https:" &&
-    url.port === "" &&
-    vercelHost(env).test(url.hostname)
-  );
+  return listed.includes(url.origin);
 }
 
 export interface ProxyGuardOptions {

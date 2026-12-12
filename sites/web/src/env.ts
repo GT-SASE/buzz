@@ -42,10 +42,11 @@ export const env = createEnv({
     /**
      * Extra origins production's Google redirect proxy may send a code to,
      * comma separated, each an exact origin (`https://staging.example.edu`).
-     * Leave unset: production, `http://localhost` and `http://127.0.0.1` on any
-     * port, and this project's Vercel deployments are always allowed
-     * (packages/auth/src/proxy-guard.ts). Set it for a domain that serves
-     * sign-in and is none of those.
+     * Leave unset: production, and `http://localhost` and `http://127.0.0.1` on
+     * any port, are always allowed (packages/auth/src/proxy-guard.ts). Set it
+     * for any other origin that signs in through production, such as a second
+     * domain. A Vercel preview can sign in this way only if it shares
+     * production's AUTH_SECRET, which the repo advises against.
      */
     AUTH_PROXY_ALLOWED_ORIGINS: z
       .string()

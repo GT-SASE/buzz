@@ -39,7 +39,10 @@ beforeEach(() => {
   spyOn(console, "error").mockImplementation(() => undefined);
 });
 
-afterEach(() => mock.restore());
+afterEach(() => {
+  mock.restore();
+  unsetEnv("AUTH_PROXY_ALLOWED_ORIGINS");
+});
 
 const callback = (origin: string) => `${origin}/api/auth/callback/google`;
 
@@ -76,11 +79,25 @@ it("refuses the production origin of another build", async () => {
   expect(res.headers.get("Location")).toBe(ERROR_PAGE);
 });
 
-it("sends a code on to a preview of this project", async () => {
-  const res = await get("https://buzz-git-fix-sasegt.vercel.app");
-  expect(res.headers.get("Location")).toStartWith(
-    `${callback("https://buzz-git-fix-sasegt.vercel.app")}?code=`,
-  );
+it("refuses a Vercel preview host, however it is named", async () => {
+  for (const origin of [
+    "https://buzz-abc123def-sasegt.vercel.app",
+    "https://buzz-git-feat-x-sasegt.vercel.app",
+    "https://buzz-git-evil-sasegt.vercel.app",
+  ]) {
+    const res = await get(origin);
+    expect(res.headers.get("Location")).toBe(ERROR_PAGE);
+    expect(JSON.stringify([...res.headers])).not.toContain(CODE);
+  }
+});
+
+it("sends a code on to a Vercel preview only when it is listed exactly", async () => {
+  const preview = "https://buzz-git-feat-x-sasegt.vercel.app";
+  stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", preview);
+  const res = await get(preview);
+  expect(res.headers.get("Location")).toStartWith(`${callback(preview)}?code=`);
+  const other = await get("https://buzz-git-evil-sasegt.vercel.app");
+  expect(other.headers.get("Location")).toBe(ERROR_PAGE);
 });
 
 it("sends a code on to localhost", async () => {

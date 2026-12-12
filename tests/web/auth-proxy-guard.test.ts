@@ -1,8 +1,8 @@
 /**
  * Production is the Google redirect proxy: Auth.js forwards the code to the
  * `origin` inside the sealed state, whatever it is. The guard in front of the
- * handlers refuses any origin that is not production, localhost or one of this
- * project's Vercel deployments. States here are sealed with Auth.js's own
+ * handlers refuses any origin that is not production, localhost or listed
+ * exactly in AUTH_PROXY_ALLOWED_ORIGINS. States here are sealed with Auth.js's own
  * `encode`, as a holder of AUTH_SECRET would, and the control cases run the
  * real Auth.js callback so the refusals cannot pass by an unreadable state.
  */
@@ -66,7 +66,6 @@ function expectRefused(res: Response) {
 beforeEach(() => {
   innerCalls = [];
   stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", "");
-  stubEnv("VERCEL_PROJECT_NAME", "");
   spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
@@ -97,6 +96,18 @@ describe("guardRedirectProxy refuses a state whose origin is not ours", () => {
     [
       "a hash of the wrong length",
       callback("https://buzz-abc-sasegt.vercel.app"),
+    ],
+    [
+      "a deployment URL of the team",
+      callback("https://buzz-abc123def-sasegt.vercel.app"),
+    ],
+    [
+      "a branch URL of the team",
+      callback("https://buzz-git-feat-x-sasegt.vercel.app"),
+    ],
+    [
+      "a branch URL another project of the team could own",
+      callback("https://buzz-git-evil-sasegt.vercel.app"),
     ],
     [
       "a deployment host on another port",
@@ -146,17 +157,6 @@ describe("guardRedirectProxy refuses a state whose origin is not ours", () => {
     );
     expectRefused(res);
   });
-
-  it("when the project is renamed, for the old name", async () => {
-    stubEnv("VERCEL_PROJECT_NAME", "buzzsase");
-    expectRefused(
-      await guarded(
-        callbackRequest(
-          await seal(callback("https://buzz-abc123def-sasegt.vercel.app")),
-        ),
-      ),
-    );
-  });
 });
 
 describe("guardRedirectProxy lets an allowed origin through to Auth.js", () => {
@@ -165,11 +165,6 @@ describe("guardRedirectProxy lets an allowed origin through to Auth.js", () => {
     ["localhost on any port", callback("http://localhost:3000")],
     ["localhost with no port", callback("http://localhost")],
     ["127.0.0.1 on any port", callback("http://127.0.0.1:4173")],
-    ["a deployment URL", callback("https://buzz-abc123def-sasegt.vercel.app")],
-    [
-      "a branch URL",
-      callback("https://buzz-git-fix-auth-proxy-sasegt.vercel.app"),
-    ],
   ] as const;
 
   for (const [name, origin] of allowed) {
@@ -207,12 +202,20 @@ describe("guardRedirectProxy lets an allowed origin through to Auth.js", () => {
     );
   });
 
-  it("deployments of the project Vercel names", async () => {
-    stubEnv("VERCEL_PROJECT_NAME", "buzzsase");
-    const ok = callbackRequest(
-      await seal(callback("https://buzzsase-git-x-sasegt.vercel.app")),
-    );
+  it("a Vercel host only when it is listed exactly", async () => {
+    const listed = "https://buzz-git-feat-x-sasegt.vercel.app";
+    stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", listed);
+    const ok = callbackRequest(await seal(callback(listed)));
     expect(await (await guarded(ok)).text()).toBe("inner");
+    innerCalls = [];
+    for (const other of [
+      "https://buzz-git-evil-sasegt.vercel.app",
+      "https://buzz-abc123def-sasegt.vercel.app",
+    ]) {
+      expectRefused(
+        await guarded(callbackRequest(await seal(callback(other)))),
+      );
+    }
   });
 });
 
@@ -438,9 +441,10 @@ describe("with the real Auth.js callback", () => {
     expect(res.headers.get("Location")).toBe(ERROR_PAGE);
   });
 
-  it("still forwards to a preview and to localhost", async () => {
+  it("still forwards to localhost and to a listed origin", async () => {
+    stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", "https://staging.example.edu");
     for (const origin of [
-      "https://buzz-git-fix-sasegt.vercel.app",
+      "https://staging.example.edu",
       "http://localhost:3000",
     ]) {
       const state = await seal(callback(origin));
@@ -481,11 +485,17 @@ describe("isAllowedProxyOrigin", () => {
     );
   });
 
-  it("escapes the project name it puts in the pattern", () => {
-    const env = { VERCEL_PROJECT_NAME: "my.app" };
-    const check = (origin: string) =>
-      isAllowedProxyOrigin(origin, undefined, env);
-    expect(check("https://my.app-abc123def-sasegt.vercel.app")).toBe(true);
-    expect(check("https://myxapp-abc123def-sasegt.vercel.app")).toBe(false);
+  it("allows no Vercel host of the team unless it is listed exactly", () => {
+    const hosts = [
+      "https://buzz-abc123def-sasegt.vercel.app",
+      "https://buzz-git-feat-x-sasegt.vercel.app",
+      "https://buzz-git-evil-sasegt.vercel.app",
+    ];
+    for (const host of hosts) {
+      expect(isAllowedProxyOrigin(host, PRODUCTION, {})).toBe(false);
+      const env = { AUTH_PROXY_ALLOWED_ORIGINS: host };
+      expect(isAllowedProxyOrigin(host, PRODUCTION, env)).toBe(true);
+      expect(isAllowedProxyOrigin(`${host}:8443`, PRODUCTION, env)).toBe(false);
+    }
   });
 });

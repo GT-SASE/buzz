@@ -44,11 +44,12 @@ exposed, rotate it in Vercel or the Google Cloud console first, then redeploy.
 
 If `AUTH_SECRET` leaked, rotating it is the step that closes the hole. In order:
 
-1. Set a new `AUTH_SECRET`, the same value on Production, on Preview and in every
-   local `.env` that signs in through the redirect proxy, then redeploy
-   Production and Preview: a new value only takes effect in a new deployment,
-   and until then the old secret still opens sign-ins. A mismatch breaks
-   sign-in on previews and on localhost.
+1. Set a new `AUTH_SECRET`, the same value on Production and in every local
+   `.env` that signs in through the redirect proxy, then redeploy Production: a
+   new value only takes effect in a new deployment, and until then the old
+   secret still opens sign-ins. A mismatch breaks sign-in on localhost. If
+   Preview holds a copy of production's old value, give it a value of its own
+   and redeploy Preview.
 2. Once the redeploy is live, delete every session: `DELETE FROM buzz_session`. Rotating does not sign
    anyone out, because sessions are database rows, not signed cookies, and after
    a leak there is no telling which members were hit. This signs everyone out,
