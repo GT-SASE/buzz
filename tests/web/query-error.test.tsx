@@ -221,6 +221,117 @@ describe("QueryError", () => {
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
 
+  it("moves focus from Retry to Sign in when cached data stays and the error becomes an auth error", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("button", { name: "Retry" }).focus();
+
+    rerender(
+      <Screen
+        failedQuery={{ error: expired, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    await settle();
+
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: "Sign in" }),
+    );
+  });
+
+  it("moves focus from Sign in to Retry when the auth error becomes a retryable one", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: expired, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("link", { name: "Sign in" }).focus();
+
+    rerender(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    await settle();
+
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Retry" }),
+    );
+  });
+
+  it("keeps focus on the error itself when the new error has no action", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("button", { name: "Retry" }).focus();
+
+    rerender(
+      <Screen
+        failedQuery={{
+          error: new ConnectError("Nothing here.", Code.NotFound),
+          isFetching: false,
+          refetch: vi.fn(),
+        }}
+      />,
+    );
+    await settle();
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Nothing here.");
+    expect(document.activeElement).toBe(alert.parentElement);
+    expect(document.activeElement).not.toBe(screen.getByRole("main"));
+  });
+
+  it("does not take focus from elsewhere when the action changes", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+        extra={<input aria-label="Search" />}
+      />,
+    );
+    const search = screen.getByRole("textbox", { name: "Search" });
+    search.focus();
+
+    rerender(
+      <Screen
+        failedQuery={{ error: expired, isFetching: false, refetch: vi.fn() }}
+        extra={<input aria-label="Search" />}
+      />,
+    );
+    await settle();
+
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("moves focus once, to the page, when the root and its action leave together", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    const main = screen.getByRole("main");
+    screen.getByRole("button", { name: "Retry" }).focus();
+    const focusMain = vi.spyOn(main, "focus");
+    const landed: EventTarget[] = [];
+    const record = (event: Event) => landed.push(event.target as EventTarget);
+    document.addEventListener("focusin", record);
+
+    rerender(<Screen failedQuery={null} />);
+    await settle();
+    document.removeEventListener("focusin", record);
+
+    expect(focusMain).toHaveBeenCalledTimes(1);
+    expect(landed).toEqual([main]);
+    expect(document.activeElement).toBe(main);
+  });
+
   it("does not take focus from elsewhere when it leaves", async () => {
     const { rerender } = render(
       <Screen
