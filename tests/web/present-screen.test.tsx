@@ -27,6 +27,8 @@ import {
   type EventServiceGetByIdResponseSchema,
 } from "../../packages/contract/src/gen/buzz/v1/event_pb";
 import { rpcWrapper } from "../helpers/rpc";
+import { checkInQrKey, checkInQrUrl } from "~/app/portal/_lib/check-in-qr";
+import { site } from "~/data/site";
 
 mock.module("next/link", () => ({
   default: ({
@@ -118,6 +120,38 @@ describe("the rotating check-in QR", () => {
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
     expect(presentCode).toHaveBeenCalledTimes(1);
     expect(presentCode.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });
+  });
+
+  it("draws a new QR when an officer revokes the code, though the first one came with the page", async () => {
+    let current = "ABCD2345EFGH6789";
+    const served = rpcWrapper(({ service }) => {
+      service(EventService, { presentCode: () => ({ code: current }) });
+    });
+    // What the page's server render hands over: the QR for the code it sent.
+    served.queryClient.setQueryData(
+      checkInQrKey(checkInQrUrl(site.url, current)),
+      "<svg>from the server</svg>",
+    );
+    render(<RotatingCheckInQr eventId="e1" showCode />, {
+      wrapper: served.wrapper,
+    });
+    const src = () =>
+      decodeURIComponent(
+        screen.getByAltText("Check-in QR code").getAttribute("src") ?? "",
+      );
+
+    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(src()).toContain("from the server");
+
+    // The revoke handler's refresh: ask for the code again.
+    current = "WXYZ6789ABCD2345";
+    act(() => {
+      void served.queryClient.invalidateQueries();
+    });
+
+    expect(await screen.findByText("WXYZ 6789 ABCD 2345")).toBeTruthy();
+    await waitFor(() => expect(src()).not.toContain("from the server"));
+    expect(src()).toContain("<svg");
   });
 
   it("does not ask again on a timer: the code is static", async () => {

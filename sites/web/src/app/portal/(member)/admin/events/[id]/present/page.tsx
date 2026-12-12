@@ -2,8 +2,9 @@ import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import type { Metadata } from "next";
 import { cache } from "react";
 
+import { seedDoorQr } from "~/app/portal/_lib/door-qr";
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { projectorInput } from "~/rpc/events";
+import { doorIsShut, projectorInput } from "~/rpc/events";
 import { HydrateClient } from "~/rpc/hydrate";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
@@ -34,7 +35,10 @@ export default async function PresentPage({
 }) {
   const { id } = await params;
   await requireOfficer(`/portal/admin/events/${id}/present`);
-  await orNotFound(eventForPage(id));
+  const event = await orNotFound(eventForPage(id));
+  // The QR the wall shows is drawn here, so it is in the first HTML. Before
+  // the door opens the wall shows no QR, so the code stays off the page.
+  if (!doorIsShut(event) && !event.notYetOpen) await seedDoorQr(id);
 
   return (
     <HydrateClient>

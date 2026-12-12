@@ -4,7 +4,7 @@ import { codeFromScan } from "~/app/portal/(member)/check-in/scanner";
 import {
   checkInQrUrl,
   CHECK_IN_QR_RENDER,
-} from "~/app/portal/_components/check-in-qr";
+} from "~/app/portal/_lib/check-in-qr";
 import { tiers, tierFor, mentorshipTierFor } from "~/data/portal";
 import { site } from "~/data/site";
 
