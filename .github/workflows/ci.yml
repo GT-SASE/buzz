@@ -136,7 +136,8 @@ jobs:
     # run the same bytes. Dependabot does not read a service image: to move it,
     # take the `digest` of
     # https://hub.docker.com/v2/repositories/library/postgres/tags/18 and change
-    # every `postgres:18@sha256:` (here twice, discord-bot-db.yml, start-database.sh).
+    # every `postgres:18@sha256:` (here three times: go, test and axe-data; discord-bot-db.yml;
+    # start-database.sh). tests/repo/postgres-image.test.ts holds them to one digest.
     # Throwaway password for a database that lives only as long as this job. The
     # database tests make their own databases in it from a template; the image is
     # the one the bot's concurrency job runs.
