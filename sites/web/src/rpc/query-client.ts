@@ -1,13 +1,51 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   defaultShouldDehydrateQuery,
+  environmentManager,
   QueryClient,
 } from "@tanstack/react-query";
 import SuperJSON from "superjson";
+
+/** The retries a failed query gets, after its first try. */
+const MAX_RETRIES = 2;
+
+/**
+ * The codes a second try can answer differently. `Unavailable` is the proxy's
+ * 503 (backend unconfigured or down) and a gateway's 502/503/504,
+ * `DeadlineExceeded` is the proxy's 504, `Aborted` is a lost race in Go, and
+ * `Unknown` is a fetch that failed (a `TypeError`) or a body that is not
+ * Connect's. Every other code is Go's answer to the call itself and repeats.
+ * `ResourceExhausted`, a rate limit or the proxy's 413, only gets worse for
+ * asking. `isRetryable` in `errors.ts` is another question, whether to offer
+ * the member a Retry button, and says yes to more.
+ */
+const TRANSIENT: ReadonlySet<Code> = new Set([
+  Code.Unavailable,
+  Code.DeadlineExceeded,
+  Code.Aborted,
+  Code.Unknown,
+]);
+
+export function isTransient(error: unknown): boolean {
+  return TRANSIENT.has(ConnectError.from(error).code);
+}
+
+/**
+ * The `retry` of every query. React Query's own default is 3 retries with
+ * back-off for any error, which held a not-found or not-allowed page on its
+ * skeleton for 7 s before it showed the answer.
+ */
+export function retryTransient(failureCount: number, error: unknown): boolean {
+  return failureCount < MAX_RETRIES && isTransient(error);
+}
 
 export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
+        // Not on the server, where React Query's own default is none: a render
+        // would wait out the back-off before it streamed.
+        retry: environmentManager.isServer() ? false : retryTransient,
         // Prefetched RSC data should survive tab switches without a refetch.
         // Mutations still invalidate the keys they write.
         staleTime: 2 * 60 * 1000,

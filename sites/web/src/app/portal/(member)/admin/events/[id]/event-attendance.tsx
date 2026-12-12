@@ -44,7 +44,7 @@ import {
   exportRows,
   type RosterRow,
 } from "~/rpc/events";
-import { errorText, isNotFound } from "~/rpc/errors";
+import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type DoorState = "open" | "scheduled" | "closed" | "archived";
@@ -307,7 +307,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     EventService.method.getById,
     { id: eventId },
     {
-      retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
       // Members check in on their own phones, and the portal keeps an answer
       // fresh for two minutes, so without a poll the officer at the door would
       // watch a roster and a count that stop at what the page loaded with.

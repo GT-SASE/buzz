@@ -425,12 +425,7 @@ export function MemberDetail({
   const detail = useQuery(
     MemberService.method.byId,
     { id: memberId },
-    {
-      select: memberDetail,
-      // A stale or hand-typed id is not a transient failure, so retrying it only
-      // holds the skeleton on screen for several seconds before the same answer.
-      retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
-    },
+    { select: memberDetail },
   );
   const revoke = useMutation(MemberService.method.revokeSessions, {
     onSuccess: async () => {
