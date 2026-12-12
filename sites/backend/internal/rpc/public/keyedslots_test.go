@@ -1,0 +1,190 @@
+package public
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db"
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+)
+
+// holder is the query of a read that stays in it until the test lets the reads
+// go, and counts how many are in their query at once.
+type holder struct {
+	release       chan struct{}
+	once          sync.Once
+	running, peak atomic.Int32
+}
+
+func newHolder(t *testing.T) *holder {
+	h := &holder{release: make(chan struct{})}
+	t.Cleanup(h.free)
+	return h
+}
+
+func (h *holder) free() { h.once.Do(func() { close(h.release) }) }
+
+func holding[T any](h *holder) func(context.Context) (T, error) {
+	return func(ctx context.Context) (T, error) {
+		n := h.running.Add(1)
+		for p := h.peak.Load(); n > p && !h.peak.CompareAndSwap(p, n); p = h.peak.Load() {
+		}
+		defer h.running.Add(-1)
+		var none T
+		select {
+		case <-h.release:
+			return none, nil
+		case <-ctx.Done():
+			return none, ctx.Err()
+		}
+	}
+}
+
+// Two visitors open two pages that nobody has read lately, at the same moment:
+// both get theirs. One of them used to be refused, "Too many requests. Try again
+// shortly.", because every keyed read shared one slot.
+func TestTwoColdKeysAskedAtOnceAreBothAnswered(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	answers := make(chan error, 2)
+	go func() {
+		_, err := s.page.get(t.Context(), "about-us", holding[found[buzz.PublicPageRow]](h))
+		answers <- err
+	}()
+	go func() {
+		_, err := s.event.get(t.Context(), "spring-mixer", holding[found[buzz.PublicEventRow]](h))
+		answers <- err
+	}()
+	// Both in their query at once, or one was refused and answered already.
+	for end := time.Now().Add(5 * time.Second); h.running.Load() < 2 && len(answers) == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+	}
+	h.free()
+	for range 2 {
+		if err := <-answers; err != nil {
+			t.Errorf("a cold key asked with another at once = %v, want it answered", err)
+		}
+	}
+	if got := h.peak.Load(); got != 2 {
+		t.Errorf("%d reads in their query at once, want the two keys read side by side", got)
+	}
+}
+
+// A burst of more cold keys than there are keyed slots is answered too: the
+// extra one waits for a slot to come free.
+func TestABurstOfColdKeysPastTheSlotsIsAnswered(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	const keys = keyedSlots + 1
+	answers := make(chan error, keys)
+	ask := func(i int) {
+		go func() {
+			_, err := s.page.get(t.Context(), fmt.Sprint("page-", i), holding[found[buzz.PublicPageRow]](h))
+			answers <- err
+		}()
+	}
+	for i := range keyedSlots {
+		ask(i)
+	}
+	eventually(t, "the slots to be taken", func() bool { return int(h.running.Load()) == keyedSlots })
+	ask(keyedSlots)
+	// The extra key waits for a slot, so nothing is answered while they are taken.
+	select {
+	case err := <-answers:
+		t.Fatalf("a cold key in a burst of %d = %v with every slot taken, want it to wait for one", keys, err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	h.free()
+	for range keys {
+		if err := <-answers; err != nil {
+			t.Errorf("a cold key in a burst of %d = %v, want it answered", keys, err)
+		}
+	}
+}
+
+// A flood of made-up keys, with every keyed slot taken, never holds up a fixed
+// read: the banner is read and answered at once, and the reads of the flood that
+// get no place in the line are refused without a query.
+func TestAFloodOfKeyedReadsDoesNotHoldUpAFixedRead(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	for i := range keyedSlots {
+		go func() {
+			_, _ = s.event.get(t.Context(), fmt.Sprint("holder", i), holding[found[buzz.PublicEventRow]](h))
+		}()
+	}
+	eventually(t, "the keyed slots to be taken", func() bool { return int(h.running.Load()) == keyedSlots })
+
+	const flood = 1000
+	var wg sync.WaitGroup
+	var answered atomic.Int32
+	for i := range flood {
+		wg.Go(func() {
+			_, err := s.event.get(t.Context(), fmt.Sprint("key", i), func(context.Context) (found[buzz.PublicEventRow], error) {
+				t.Error("a keyed read ran with every keyed slot taken")
+				return found[buzz.PublicEventRow]{}, nil
+			})
+			if err == nil {
+				answered.Add(1)
+			}
+		})
+	}
+	begun := time.Now()
+	got, err := s.board.get(t.Context(), func(context.Context) (board, error) { return board{published: true}, nil })
+	if err != nil || !got.published {
+		t.Errorf("a fixed read in the flood = %v, %v; want it answered", got, err)
+	}
+	if took := time.Since(begun); took > keyedWait {
+		t.Errorf("the fixed read took %v, longer than a keyed read waits", took)
+	}
+	wg.Wait()
+	if n := answered.Load(); n != 0 {
+		t.Errorf("%d reads of the flood were answered with every keyed slot taken", n)
+	}
+}
+
+// However many reads ask, fixed and keyed, the package has no more queries in
+// flight than it has slots, and that leaves /rpc a share of the pool.
+func TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var wg sync.WaitGroup
+	// The keyed reads of three methods, each of many keys, and every fixed read.
+	for i := range 20 {
+		key := fmt.Sprint("key-", i)
+		wg.Go(func() { _, _ = s.page.get(t.Context(), key, holding[found[buzz.PublicPageRow]](h)) })
+		wg.Go(func() { _, _ = s.redirect.get(t.Context(), key, holding[string](h)) })
+		wg.Go(func() { _, _ = s.event.get(t.Context(), key, holding[found[buzz.PublicEventRow]](h)) })
+	}
+	wg.Go(func() { _, _ = s.announcement.get(t.Context(), holding[found[buzz.GetAnnouncementRow]](h)) })
+	wg.Go(func() { _, _ = s.pageList.get(t.Context(), holding[[]buzz.PublicPageListRow](h)) })
+	wg.Go(func() { _, _ = s.calendar.get(t.Context(), holding[calendar](h)) })
+	wg.Go(func() { _, _ = s.cycles.get(t.Context(), holding[[]buzz.PublicRecentCommitteeCyclesRow](h)) })
+	wg.Go(func() { _, _ = s.board.get(t.Context(), holding[board](h)) })
+
+	const budget = fixedSlots + keyedSlots
+	eventually(t, "every slot to be taken", func() bool { return int(h.running.Load()) == budget })
+	time.Sleep(100 * time.Millisecond) // a read past the budget would have started by now
+	if got := h.running.Load(); got != budget {
+		t.Errorf("%d queries in flight, want %d: a slot for the fixed reads and %d for the keyed", got, budget, keyedSlots)
+	}
+	h.free()
+	wg.Wait()
+	if got := h.peak.Load(); got != budget {
+		t.Errorf("peak of %d queries in flight, want at most %d", got, budget)
+	}
+
+	// Connect does not dial, so the pool's size can be read without a server.
+	pool, err := db.Connect(t.Context(), "postgres://u:p@localhost:1/buzz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	const rpcKeeps = 2
+	if left := int(pool.Config().MaxConns) - budget; left < rpcKeeps {
+		t.Errorf("the pool of %d has %d left for /rpc with the package holding %d, want at least %d", pool.Config().MaxConns, left, budget, rpcKeeps)
+	}
+}

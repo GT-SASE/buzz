@@ -20,13 +20,21 @@ const queryTimeout = 5 * time.Second
 // connections between them. The pool has five that /rpc shares, so /rpc keeps
 // the rest. The reads of a fixed answer (the banner, the calendar) have a slot of
 // their own, and the reads that take a slug or an id the caller chose have
-// another: a caller who asks for a new key each time gets a query of its own
-// however long a memo keeps the others, and the reads it makes never wait in a
-// queue (a keyed read with no slot free is refused at once), so they cannot make
-// a refresh of the banner wait, nor pile up goroutines.
+// others: a caller who asks for a new key each time gets a query of its own
+// however long a memo keeps the others, and the reads it makes cannot make a
+// refresh of the banner wait.
+//
+// Two visitors who open two pages nobody has read for ten seconds ask for two
+// keys at once, and both must be answered, so there are keyedSlots of them. A
+// burst of more finds the slots taken and waits for one, but only for keyedWait,
+// and only keyedLine reads wait at a time: a read that finds the line full is
+// refused at once. So a flood of made-up keys holds a few reads for a moment and
+// refuses the rest without a query, and no queue grows with it.
 const (
 	fixedSlots = 1
-	keyedSlots = 1
+	keyedSlots = 2
+	keyedLine  = 4
+	keyedWait  = 250 * time.Millisecond
 )
 
 // maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
@@ -36,12 +44,24 @@ const maxKeys = 256
 // gate holds the slots of the reads that share it. A nil gate has no limit.
 type gate struct {
 	slots chan struct{}
-	// wait makes a read with no slot free wait for one until its deadline. Without
-	// it the read is refused at once.
-	wait bool
+	// wait is how long a read with no slot free waits for one, never past its own
+	// deadline. With none the read is refused at once.
+	wait time.Duration
+	// line holds a place for each read that waits, and a read that finds none is
+	// refused at once. It is nil for a gate whose waiting reads are few by
+	// construction: there is one fixed read for each memo.
+	line chan struct{}
 }
 
-func newGate(slots int, wait bool) *gate { return &gate{slots: make(chan struct{}, slots), wait: wait} }
+// newGate is a gate of slots, where a read waits for one for wait and at most
+// line reads wait at a time (line 0: any number may).
+func newGate(slots int, wait time.Duration, line int) *gate {
+	g := &gate{slots: make(chan struct{}, slots), wait: wait}
+	if line > 0 {
+		g.line = make(chan struct{}, line)
+	}
+	return g
+}
 
 // busy is what a read answers when no slot came free in time: a refusal the
 // caller can retry, which logs as a warning and not as a fault.
@@ -52,18 +72,28 @@ func (g *gate) enter(ctx context.Context) error {
 	if g == nil {
 		return nil
 	}
-	if g.wait {
-		select {
-		case g.slots <- struct{}{}:
-			return nil
-		case <-ctx.Done():
-			return busy
-		}
-	}
 	select {
 	case g.slots <- struct{}{}:
 		return nil
 	default:
+	}
+	if g.wait <= 0 {
+		return busy
+	}
+	if g.line != nil {
+		select {
+		case g.line <- struct{}{}:
+			defer func() { <-g.line }()
+		default:
+			return busy
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, g.wait)
+	defer cancel()
+	select {
+	case g.slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
 		return busy
 	}
 }
