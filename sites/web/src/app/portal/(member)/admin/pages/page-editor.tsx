@@ -12,6 +12,7 @@ import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
@@ -31,6 +32,8 @@ type Draft = {
 };
 
 const blank: Draft = { title: "", slug: "", description: "", body: "" };
+
+const STALE = "The public site may take a moment to update.";
 
 export function PageEditor({ pageId }: { pageId?: string }) {
   const existing = useQuery(
@@ -70,6 +73,9 @@ function PageForm({ saved }: { saved: Page | null }) {
       : blank,
   );
   const slugEdited = useRef(saved !== null);
+  // The page `create` made on a new form. A retry after a failed publish saves
+  // this page; it must not create a second one, which Go refuses as a taken URL.
+  const createdId = useRef<string>(undefined);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -83,7 +89,9 @@ function PageForm({ saved }: { saved: Page | null }) {
 
   const refresh = (slugs: string[] = []) =>
     Promise.all([
-      ...(slugs.length > 0 ? [revalidatePages(slugs)] : []),
+      ...(slugs.length > 0
+        ? [dropCache(() => revalidatePages(slugs), STALE)]
+        : []),
       invalidate(
         PageService.method.list,
         PageService.method.byId,
@@ -93,11 +101,10 @@ function PageForm({ saved }: { saved: Page | null }) {
 
   const fail = (error: unknown) => toast.error(errorText(error));
 
-  const create = useMutation(PageService.method.create, { onError: fail });
-  const saveDraft = useMutation(PageService.method.saveDraft, {
-    onError: fail,
-  });
-  const publish = useMutation(PageService.method.publish, { onError: fail });
+  // `submit` shows the error of these three.
+  const create = useMutation(PageService.method.create);
+  const saveDraft = useMutation(PageService.method.saveDraft);
+  const publish = useMutation(PageService.method.publish);
   const unpublish = useMutation(PageService.method.unpublish, {
     onSuccess: async ({ revalidate }) => {
       toast.success("Page taken down. It is a draft again.");
@@ -109,7 +116,7 @@ function PageForm({ saved }: { saved: Page | null }) {
     onSuccess: async ({ revalidate }) => {
       toast.success("Page deleted.");
       await Promise.all([
-        revalidatePages(revalidate),
+        dropCache(() => revalidatePages(revalidate), STALE),
         invalidate(PageService.method.list),
       ]);
       router.replace("/portal/admin/pages");
@@ -128,10 +135,13 @@ function PageForm({ saved }: { saved: Page | null }) {
   const submit = async (andPublish: boolean) => {
     if (invalid) return;
     try {
-      let id = saved?.id;
+      let id = saved?.id ?? createdId.current;
       let published: { slug: string; revalidate: string[] } | undefined;
       if (id) await saveDraft.mutateAsync({ id, ...fields() });
-      else id = (await create.mutateAsync(fields())).id;
+      else {
+        id = (await create.mutateAsync(fields())).id;
+        createdId.current = id;
+      }
       if (andPublish) {
         published = await publish.mutateAsync({ id });
         toast.success(`Published at /${published.slug}.`);
@@ -140,8 +150,8 @@ function PageForm({ saved }: { saved: Page | null }) {
       }
       await refresh(published?.revalidate);
       if (!saved) router.replace(`/portal/admin/pages/${id}`);
-    } catch {
-      // The mutation's onError already showed the message.
+    } catch (error) {
+      fail(error);
     }
   };
 

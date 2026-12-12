@@ -353,6 +353,39 @@ describe("the officer's elections page", () => {
     });
   });
 
+  it("still says the results are published and drops the Publish button when the board's cache action throws", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.CLOSED, {});
+    // Go moves the phase; the next list shows it.
+    handlers.setPhase.mockImplementation(
+      (request: { phase: ElectionPhase }) => {
+        listed = election(request.phase, {});
+        return { id: "el1", phase: request.phase };
+      },
+    );
+    revalidateBoard.mockRejectedValueOnce(new Error("server action failed"));
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Publish results" }),
+    );
+    await user.click(await confirmButton("Publish results"));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Election updated."),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Publish results" })).toBe(
+        null,
+      ),
+    );
+    expect(toastWarning).toHaveBeenCalledWith(
+      "Results published. The public board may take a moment to update.",
+    );
+    expect(toastError).not.toHaveBeenCalled();
+    expect(handlers.setPhase).toHaveBeenCalledTimes(1);
+  });
+
   it("clears a time the officer blanks with its switch, and sends one they set", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING, {

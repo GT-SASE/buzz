@@ -38,6 +38,7 @@ import {
   type AdminElection,
 } from "~/rpc/elections";
 import { toNotice } from "~/rpc/common";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { timestampOrUnset } from "~/rpc/events";
 import {
@@ -223,14 +224,20 @@ function ElectionPanel({
   const onError = (error: unknown) => toast.error(errorText(error));
   const setPhase = useMutation(ElectionService.method.setPhase, {
     onSuccess: async ({ notice, phase }) => {
-      // Published results decide who the public board lists.
-      if (phase === phaseEnum("published")) await revalidateBoard();
       const { kind, message } = noticeToast(
         toNotice(notice),
         electionNotice("Election updated."),
       );
       toast[kind](message);
       await refresh();
+      // Published results decide who the public board lists. Go has already
+      // moved the phase, so a failed cache drop only delays the board.
+      if (phase === phaseEnum("published")) {
+        await dropCache(
+          revalidateBoard,
+          "Results published. The public board may take a moment to update.",
+        );
+      }
     },
     onError,
   });
