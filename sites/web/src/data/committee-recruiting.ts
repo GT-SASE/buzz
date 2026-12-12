@@ -64,7 +64,9 @@ export function listNames(names: readonly string[]) {
 /**
  * The current committee recruiting (see `currentCommitteeCycle`), or null when
  * officers have not opened it. `open` is computed per request, so a cached row
- * still closes on time.
+ * still closes on time, but /join and /website-team are prerendered and served
+ * for up to an hour: they wrap the notice in `RecruitingGate`, which hides it
+ * once `closesAt` passes on the visitor's clock.
  */
 export async function getCommitteeRecruiting(now = new Date()) {
   let rows: Awaited<ReturnType<typeof fetchRecentCycles>>;
