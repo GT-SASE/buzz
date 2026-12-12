@@ -74,18 +74,28 @@ export function UptimeBoard() {
   );
   const [selected, setSelected] = useState<string | null>(null);
 
+  // Library-free on purpose: this page ships no QueryClient, and react-query
+  // would add its runtime to /status. The abort ends the request on unmount
+  // and keeps a late answer from setting state.
   useEffect(() => {
     if (!uptimeDataUrl) return;
-    fetch(uptimeDataUrl, { cache: "no-store" })
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    fetch(uptimeDataUrl, { cache: "no-store", signal })
       .then((response) => {
         if (!response.ok) throw new Error(String(response.status));
         return response.json() as Promise<UptimeHistory>;
       })
       .then((history) => {
         if (history.version !== 2) throw new Error("Unknown uptime format");
-        setSummary(summarize(history, new Date()));
+        if (!signal.aborted) setSummary(summarize(history, new Date()));
       })
-      .catch(() => setSummary("error"));
+      .catch(() => {
+        if (!signal.aborted) setSummary("error");
+      });
+
+    return () => controller.abort();
   }, []);
 
   if (summary === null) {
