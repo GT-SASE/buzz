@@ -2,6 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -9,8 +10,11 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { notifyManager } from "@tanstack/react-query";
 import {
+  afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -300,5 +304,194 @@ describe("an event's attendance screen", () => {
     // A failure that is not a missing event is retried after a second.
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(getById).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an open door's roster", () => {
+  const DOOR_POLL_MS = 15_000;
+  const grace = {
+    userId: "u9",
+    name: "Grace Hopper",
+    email: "grace@gatech.edu",
+    method: EventCheckInMethod.CODE,
+    pointsEarned: 10,
+    checkedInAt: at("2026-10-14T18:09:00Z"),
+  };
+  const withGrace = (more: Partial<Detail> = {}) => {
+    const base = detail(more);
+    return { ...base, roster: [grace, ...(base.roster ?? [])], rosterTotal: 2 };
+  };
+  const event = (more: Partial<NonNullable<Detail["event"]>> = {}) => ({
+    id: "e1",
+    title: "GBM 4",
+    startsAt: at("2026-10-14T18:00:00Z"),
+    pointsValue: 10,
+    checkInEnabled: true,
+    ...more,
+  });
+
+  // Mounted under fake clocks, so a minute of polling takes no time. The load
+  // itself needs no clock, so the first answer is flushed before the test goes on.
+  const mountOnClock = async () => {
+    vi.useFakeTimers();
+    mount();
+    await tick(0);
+  };
+  // Bun's fake clock moves in one synchronous step, and the answer then travels
+  // by promises, which a run of awaits lets through. React Query hands it to the
+  // screen on a zero-delay timer, which this clock would never fire between two
+  // steps, so it is told to use a microtask here.
+  beforeAll(() => {
+    notifyManager.setScheduler((notify) => queueMicrotask(notify));
+  });
+  // The default hand-off, so the next suite in this process sees React Query
+  // as it ships.
+  afterAll(() => {
+    notifyManager.setScheduler((notify) => setTimeout(notify, 0));
+  });
+  const tick = (ms: number) =>
+    act(async () => {
+      vi.advanceTimersByTime(ms);
+      for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+    });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows a member who checks in after the page loaded, without a reload", async () => {
+    await mountOnClock();
+    expect(screen.queryByText("Grace Hopper")).toBeNull();
+    expect(getById).toHaveBeenCalledTimes(1);
+
+    answer = withGrace;
+    await tick(DOOR_POLL_MS);
+
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText("Grace Hopper").length).toBeGreaterThan(0);
+    expect(document.body.textContent).toContain("2 checked in");
+  });
+
+  it("asks once every interval, not sooner", async () => {
+    await mountOnClock();
+
+    await tick(DOOR_POLL_MS - 1);
+    expect(getById).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(getById).toHaveBeenCalledTimes(2);
+    await tick(DOOR_POLL_MS);
+    expect(getById).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["an archived event", { archivedAt: at("2026-10-10T18:00:00Z") }, {}],
+    ["an event with check-in switched off", { checkInEnabled: false }, {}],
+    ["a past event", {}, { isPast: true }],
+  ])("does not ask again for %s", async (_name, eventFields, more) => {
+    answer = () => detail({ event: event(eventFields), ...more });
+    await mountOnClock();
+
+    await tick(DOOR_POLL_MS * 4);
+
+    expect(getById).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops asking once the door closes, and keeps the last roster", async () => {
+    await mountOnClock();
+
+    answer = () => detail({ isPast: true });
+    await tick(DOOR_POLL_MS);
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Check-in closed")).toBeTruthy();
+
+    await tick(DOOR_POLL_MS * 4);
+    expect(getById).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the roster on screen when one poll fails, and recovers on the next", async () => {
+    await mountOnClock();
+
+    answer = () => {
+      throw new ConnectError("Backend unavailable.", Code.Unavailable);
+    };
+    // The failed poll is retried after one second, and once more after two,
+    // and only then is it a failure.
+    await tick(DOOR_POLL_MS);
+    await tick(1_000);
+    await tick(2_000);
+    expect(getById).toHaveBeenCalledTimes(4);
+    expect(screen.queryByText("Backend unavailable.")).toBeNull();
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+
+    answer = withGrace;
+    await tick(DOOR_POLL_MS);
+    expect(screen.getAllByText("Grace Hopper").length).toBeGreaterThan(0);
+  });
+
+  it("says the roster is stale when a poll fails, and clears it on the next good one", async () => {
+    await mountOnClock();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    answer = () => {
+      throw new ConnectError("Backend unavailable.", Code.Unavailable);
+    };
+    await tick(DOOR_POLL_MS);
+    await tick(1_000);
+    await tick(2_000);
+
+    const note = screen.getByRole("status");
+    expect(note.textContent).toMatch(
+      /^Couldn.t refresh\. Showing the roster as of \d{1,2}:\d{2} [AP]M\.$/,
+    );
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+
+    answer = withGrace;
+    await tick(DOOR_POLL_MS);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getAllByText("Grace Hopper").length).toBeGreaterThan(0);
+  });
+
+  describe("before check-in opens", () => {
+    const opensIn = (ms: number) =>
+      timestampFromDate(new Date(Date.now() + ms));
+    const scheduled = (ms: number) => () =>
+      detail({ notYetOpen: true, opensAt: opensIn(ms) });
+
+    it("asks next when the door opens, not every interval", async () => {
+      answer = scheduled(2 * 60_000);
+      await mountOnClock();
+      expect(screen.getByText(/^Opens /)).toBeTruthy();
+
+      await tick(2 * 60_000 - 2_000);
+      expect(getById).toHaveBeenCalledTimes(1);
+
+      answer = () => detail();
+      await tick(3_000);
+      expect(getById).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Check-in open")).toBeTruthy();
+
+      await tick(DOOR_POLL_MS);
+      expect(getById).toHaveBeenCalledTimes(3);
+    });
+
+    it("still looks again within five minutes when the door opens much later", async () => {
+      answer = scheduled(3 * 60 * 60_000);
+      await mountOnClock();
+
+      await tick(5 * 60_000 - 1_000);
+      expect(getById).toHaveBeenCalledTimes(1);
+      await tick(1_000);
+      expect(getById).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not go faster than the interval when it opens any second now", async () => {
+      answer = scheduled(1_000);
+      await mountOnClock();
+
+      await tick(DOOR_POLL_MS - 1_000);
+      expect(getById).toHaveBeenCalledTimes(1);
+      await tick(1_000);
+      expect(getById).toHaveBeenCalledTimes(2);
+    });
   });
 });

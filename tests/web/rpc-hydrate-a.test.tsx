@@ -27,6 +27,12 @@ mock.module("react", () => ({
 }));
 
 mock.module("server-only", () => ({}));
+mock.module("~/app/portal/_lib/session", () => ({
+  requireOfficer: () => Promise.resolve({}),
+}));
+mock.module("~/app/portal/_lib/missing", () => ({
+  orNotFound: <T,>(answer: Promise<T>) => answer,
+}));
 mock.module("next/headers", () => ({
   headers: () =>
     Promise.resolve(new Headers({ cookie: "authjs.session-token=tok" })),
@@ -61,6 +67,8 @@ const { AuditService } =
   await import("../../packages/contract/src/gen/buzz/v1/audit_pb");
 const { ChapterService } =
   await import("../../packages/contract/src/gen/buzz/v1/chapter_pb");
+const { default: PresentPage } =
+  await import("../../sites/web/src/app/portal/(member)/admin/events/[id]/present/page");
 const { HeadshotService } =
   await import("../../packages/contract/src/gen/buzz/v1/headshot_pb");
 const { MemberService } =
@@ -163,6 +171,24 @@ const answers: Record<string, unknown> = {
       },
     ],
   },
+  // An archived event: the wall shows the count and no QR, so no code is asked for.
+  "buzz.v1.EventService/GetById": {
+    event: {
+      id: "e1",
+      title: "Fall GBM",
+      startsAt: "2026-10-14T18:00:00Z",
+      checkInEnabled: true,
+      archivedAt: "2026-10-10T18:00:00Z",
+    },
+    roster: [
+      {
+        userId: "u150",
+        email: "z@gatech.edu",
+        checkedInAt: "2026-10-14T18:30:00Z",
+      },
+    ],
+    rosterTotal: 150,
+  },
   "buzz.v1.HeadshotService/Mine": { roles: ["President"] },
   "buzz.v1.MemberService/GraduationYears": { years: { m1: 2028 } },
   "buzz.v1.MemberService/LeaderboardPreference": { hideName: false },
@@ -206,13 +232,23 @@ const answers: Record<string, unknown> = {
 };
 
 let urls: string[];
+let bodies: string[];
 beforeEach(() => {
   memo = new Map();
   urls = [];
+  bodies = [];
   stubEnv("PRIVATE_API_URL", "http://backend.internal:8080");
   stubEnv("BACKEND_INTERNAL_SECRET", "s".repeat(40));
-  spyOn(globalThis, "fetch").mockImplementation(((url: string) => {
+  spyOn(globalThis, "fetch").mockImplementation(((
+    url: string,
+    init?: RequestInit,
+  ) => {
     urls.push(url);
+    bodies.push(
+      typeof init?.body === "string"
+        ? init.body
+        : new TextDecoder().decode(init?.body as Uint8Array),
+    );
     const method = /\/rpc\/(.+)$/.exec(url)?.[1] ?? "";
     const body = answers[method];
     return Promise.resolve(
@@ -238,6 +274,14 @@ const browserCalls = () =>
   urls
     .filter((url) => url.includes("/api/rpc/"))
     .map((url) => url.split("/api/rpc/buzz.v1.")[1]);
+
+/** What the server's calls to one method asked, as the JSON they sent. */
+const askedOf = (method: string) =>
+  urls.flatMap((url, at) =>
+    url.includes("/api/rpc/") || !url.endsWith(method)
+      ? []
+      : [JSON.parse(bodies[at]!) as unknown],
+  );
 
 describe("a page that prefetches, and the client components that read it", () => {
   it("settings: the four sections read the prefetch with no call of their own", async () => {
@@ -336,6 +380,14 @@ describe("a page that prefetches, and the client components that read it", () =>
     expect(
       (await screen.findByRole("link", { name: /April GBM/ })).textContent,
     ).toContain("17");
+    expect(browserCalls()).toEqual([]);
+  });
+
+  it("projector: the page asks for one door-list row, and the wall reads that answer and the full count from it", async () => {
+    render(await PresentPage({ params: Promise.resolve({ id: "e1" }) }));
+
+    expect(await screen.findByText("150 checked in")).toBeTruthy();
+    expect(askedOf("EventService/GetById")).toEqual([{ id: "e1", limit: 1 }]);
     expect(browserCalls()).toEqual([]);
   });
 

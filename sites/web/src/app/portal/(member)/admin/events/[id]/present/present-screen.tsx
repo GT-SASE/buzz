@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
-import { eventDetail } from "~/rpc/events";
+import { eventDetail, projectorInput } from "~/rpc/events";
 
 export function PresentScreen({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -59,10 +59,11 @@ export function PresentScreen({ eventId }: { eventId: string }) {
   }, [router, eventPath]);
 
   // Polled: the count on the wall is the only feedback an officer gets that the
-  // door is working, and a stale zero looks like a broken QR.
+  // door is working, and a stale zero looks like a broken QR. The wall reads
+  // the count, not the names, so it asks for the smallest door-list page.
   const detail = useQuery(
     EventService.method.getById,
-    { id: eventId },
+    projectorInput(eventId),
     { refetchInterval: 10_000, select: eventDetail },
   );
 
@@ -88,7 +89,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
         </h1>
         {detail.data && (
           <Badge className="bg-gold-bright text-navy border-transparent px-5 py-1.5 text-[clamp(1.125rem,1.9vw,2.25rem)] leading-none font-bold tabular-nums">
-            {`${detail.data.roster.length} checked in`}
+            {`${detail.data.rosterTotal} checked in`}
           </Badge>
         )}
       </header>

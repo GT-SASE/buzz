@@ -6,7 +6,7 @@
     "typecheck": "go vet ./... && go build ./...",
     "lint": "go tool -modfile=tools/go.mod golangci-lint run",
     "test": "go test -short ./...",
-    "test:db": "go test -count=1 -parallel 4 ./...",
+    "test:db": "go test -count=1 -p 4 -parallel 4 ./...",
     "db:migrate": "go run ./cmd/buzzctl migrate up buzz",
     "dev": "go run ./cmd/server",
     "mcp": "go run ./cmd/buzz-mcp"

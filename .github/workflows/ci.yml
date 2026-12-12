@@ -318,7 +318,7 @@ jobs:
         with:
           path: sites/web/.next/cache
           key: ${{ steps.next-cache.outputs.cache-primary-key }}
-      # Gzipped JS and CSS per prerendered route against scripts/bundle-budget.mjs.
+      # Gzipped JS and CSS per prerendered route and per member portal route against scripts/bundle-budget.mjs.
       - run: bun scripts/bundle-budget.mjs
       # axe on the built marketing routes; serious and critical violations fail.
       # The runner image ships Chrome, which playwright-core drives.
