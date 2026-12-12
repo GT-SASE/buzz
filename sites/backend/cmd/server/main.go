@@ -30,8 +30,9 @@ import (
 
 // version is a fuller repo version than package.json has, when a build knows
 // one (the site's footer counts a patch from git history). It is set with
-// go build -ldflags "-X main.version=3.0.12" ./cmd/server and is empty
-// otherwise, so the version is the one in package.json (backend.Version).
+// go build -ldflags "-s -w -X main.version=3.0.12" ./cmd/server and is empty
+// otherwise, so the version is the one in package.json (backend.Version). Keep
+// one -ldflags: a second one replaces the first, and vercel.toml's has -s -w.
 var version string
 
 type build struct {
