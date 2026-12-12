@@ -82,22 +82,24 @@ export function Button({
 }
 
 /**
- * Inline "read more" link with an arrow that slides on hover. A `download` link
- * is a plain `<a>`: a file is not a page, so it must not be routed or prefetched.
+ * Inline "read more" link with an arrow that slides on hover. A `plain` link is
+ * a bare `<a>` that is not routed or prefetched: for an address that is a file
+ * Go serves, not a page of this app, which a prefetch would send to Go with RSC
+ * headers.
  */
 export function TextLink({
   href,
   children,
   tone = "navy",
   external = false,
-  download = false,
+  plain = false,
   className,
 }: {
   href: string;
   children: React.ReactNode;
   tone?: "navy" | "gold";
   external?: boolean;
-  download?: boolean;
+  plain?: boolean;
   className?: string;
 }) {
   const classes = cn(
@@ -109,12 +111,11 @@ export function TextLink({
     <>
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
-      {download && <span className="sr-only"> (downloads a file)</span>}
       <ArrowRight className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
     </>
   );
 
-  if (isRouterHref(href, external) && !download) {
+  if (isRouterHref(href, external) && !plain) {
     return (
       <Link href={href} className={classes}>
         {content}
@@ -126,7 +127,6 @@ export function TextLink({
     <a
       href={href}
       className={classes}
-      {...(download ? { download: true } : {})}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {content}

@@ -134,7 +134,7 @@ func TestEventICSServesOneEventAsADownload(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"Content-Type":           "text/calendar; charset=utf-8",
-		"Content-Disposition":    `attachment; filename="gbm-4-with-food-bring-a-dish.ics"`,
+		"Content-Disposition":    `inline; filename="gbm-4-with-food-bring-a-dish.ics"`,
 		"Cache-Control":          "public, s-maxage=300",
 		"X-Content-Type-Options": "nosniff",
 	} {

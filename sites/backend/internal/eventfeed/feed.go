@@ -161,10 +161,10 @@ func Listed(e Event, now time.Time) bool {
 	return !e.StartsAt.Before(jstime.Millis(now).Add(-PastDays * 24 * time.Hour))
 }
 
-// Single is the calendar of one event, to be downloaded and opened in a calendar
-// app: the very entry Calendar writes for it (the same UID, so importing it and
-// subscribing to the feed leave one entry), in a calendar that carries no name
-// and no refresh hint: both are for a subscription, and a download is not one.
+// Single is the calendar of one event, to be opened in a calendar app: the very
+// entry Calendar writes for it (the same UID, so importing it and subscribing to
+// the feed leave one entry), in a calendar that carries no name and no refresh
+// hint: both are for a subscription, and a single file is not one.
 // origin is the site's, and CheckOrigin has passed it.
 func Single(e Event, origin string) string {
 	host, _ := uidHost(origin)

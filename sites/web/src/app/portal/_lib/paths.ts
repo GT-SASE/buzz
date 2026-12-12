@@ -96,7 +96,7 @@ export function eventCardPath(eventId: string, modifiedAt: Date) {
 }
 
 /**
- * One event's calendar file, to download and open in Apple Calendar or Outlook.
+ * One event's calendar file, which Apple Calendar and Outlook open.
  * The Go backend serves it (vercel.toml rewrites it there), for the events the
  * public feed carries.
  */

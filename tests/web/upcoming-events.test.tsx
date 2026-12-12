@@ -39,7 +39,7 @@ mock.module("next/link", () => ({
     href: string;
     children: ReactNode;
   }) => (
-    <a href={href} {...props}>
+    <a href={href} data-next-link="" {...props}>
       {children}
     </a>
   ),
@@ -190,10 +190,12 @@ describe("the member's upcoming events", () => {
     await user.click(await screen.findByRole("button", { name: "RSVP" }));
 
     const file = await screen.findByRole("link", {
-      name: /Apple \/ Outlook \(\.ics\) for GBM 4/,
+      name: /Add to Apple Calendar or Outlook \(\.ics\) for GBM 4/,
     });
     expect(file.getAttribute("href")).toBe("/events/e1/calendar.ics");
-    expect(file.hasAttribute("download")).toBe(true);
+    expect(file.hasAttribute("download")).toBe(false);
+    // A bare anchor: a Next Link would route to it and prefetch it.
+    expect(file.hasAttribute("data-next-link")).toBe(false);
     const google = screen.getByRole("link", {
       name: /Add to Google Calendar for GBM 4/,
     });

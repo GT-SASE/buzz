@@ -42,10 +42,16 @@ const (
 // address of any other shape is not looked up.
 var eventIDShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,255}$`)
 
-// mountEventICS serves one event of the public calendar as an iCalendar file to
-// download, to anyone: GET and HEAD, with no secret. It answers for the events
-// /events.ics carries, and only those: an event that does not exist, is archived
-// or has fallen out of the feed's window is a 404 that says nothing more.
+// mountEventICS serves one event of the public calendar as an iCalendar file, to
+// anyone: GET and HEAD, with no secret. It answers for the events the feed would
+// list (not archived, starting within the last 90 days), without the feed's size
+// caps: an event that does not exist, is archived or is older is a 404 that says
+// nothing more.
+//
+// The file is sent inline, as /events.ics is: iOS Safari opens an inline
+// text/calendar file in its Add to Calendar sheet, and saves an attachment to
+// Files instead. A desktop browser cannot show it and saves it; macOS Safari and
+// Outlook open it.
 //
 // The entry is the one the feed writes (eventfeed.Single), METHOD:PUBLISH and the
 // same UID, so a calendar that has the feed does not add the event a second time.
@@ -95,7 +101,7 @@ func mountEventICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now fu
 			eventICSNotFound(c)
 			return
 		}
-		c.Header("Content-Disposition", `attachment; filename="`+icsFileName(event.Title)+`"`)
+		c.Header("Content-Disposition", `inline; filename="`+icsFileName(event.Title)+`"`)
 		c.Header("Cache-Control", eventICSFound)
 		c.Data(http.StatusOK, "text/calendar; charset=utf-8", []byte(eventfeed.Single(event, origin)))
 	})
@@ -106,7 +112,7 @@ func eventICSNotFound(c *gin.Context) {
 	c.String(http.StatusNotFound, "not found")
 }
 
-// icsFileName is the name a download is saved under: the title in lower-case
+// icsFileName is the name the file is saved under: the title in lower-case
 // ASCII letters and digits joined by single hyphens, at most fileNameMax
 // characters, and "event" when no letter or digit is left. Nothing else gets into
 // a header.
