@@ -13,7 +13,7 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Alert, AlertDescription } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
@@ -172,13 +172,13 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
           </FileInput>
         </div>
 
-        <Button
+        <SoftButton
           type="submit"
           disabled={busy || !file}
           className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
         >
           {busy ? "Saving..." : row ? "Replace resume" : "Upload resume"}
-        </Button>
+        </SoftButton>
       </form>
 
       {row && (
@@ -189,14 +189,14 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
           danger
           onConfirm={() => remove.mutate({})}
         >
-          <Button
+          <SoftButton
             type="button"
             variant="ghost"
             disabled={remove.isPending}
             className="text-ink-muted mt-4 h-11 px-0"
           >
             {remove.isPending ? "Removing..." : "Remove resume"}
-          </Button>
+          </SoftButton>
         </ConfirmDialog>
       )}
 

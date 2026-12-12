@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -79,7 +79,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
             inputMode="numeric"
             placeholder="2028"
             value={text}
-            disabled={save.isPending}
+            readOnly={save.isPending}
             aria-invalid={invalid}
             onChange={(event) => setText(event.target.value)}
             className="max-w-40 text-base tabular-nums"
@@ -93,13 +93,13 @@ function ProfileFields({ saved }: { saved: number | null }) {
             </p>
           )}
         </div>
-        <Button
+        <SoftButton
           type="submit"
           disabled={save.isPending || !changed || invalid}
           className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
         >
           {save.isPending ? "Saving..." : "Save about you"}
-        </Button>
+        </SoftButton>
       </form>
     </div>
   );

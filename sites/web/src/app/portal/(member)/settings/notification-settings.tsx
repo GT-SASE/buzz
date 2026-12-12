@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -127,13 +127,13 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           </p>
         </div>
 
-        <Button
+        <SoftButton
           type="submit"
           disabled={save.isPending || !changed}
           className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
         >
           {save.isPending ? "Saving..." : "Save email settings"}
-        </Button>
+        </SoftButton>
       </form>
     </div>
   );
