@@ -83,13 +83,17 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h localhost -U postgres"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
     steps:
+      # The health check passes once the entrypoint's socket-only server is up; wait
+      # for TCP, which the steps use.
       - name: Postgres version
-        run: psql "$DATABASE_URL" -tAc "select version()"
+        run: |
+          until pg_isready -h localhost -U postgres; do sleep 1; done
+          psql "$DATABASE_URL" -tAc "select version()"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -147,7 +151,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h localhost -U postgres"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
