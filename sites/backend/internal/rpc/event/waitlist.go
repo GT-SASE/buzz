@@ -75,27 +75,10 @@ func promoteWaitlist(ctx context.Context, q *buzz.Queries, e buzz.BuzzEvent, now
 	return moved, nil
 }
 
-// promoteInSavepoint is promoteWaitlist inside a savepoint of tx, which answers
-// nobody when the waitlist table does not exist yet. A preview build runs against
-// the production database before its migration has; without the savepoint, one
-// missing table would abort the whole edit (Postgres refuses every later
-// statement in a transaction that failed) and break it on every capped event
-// there.
-func (s *Service) promoteInSavepoint(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, now time.Time) ([]notify.Recipient, error) {
-	var moved []notify.Recipient
-	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) (err error) {
-		moved, err = promoteWaitlist(ctx, s.q.WithTx(sp), e, now)
-		return err
-	})
-	if db.IsUndefinedTable(err) {
-		return nil, nil
-	}
-	return moved, err
-}
-
 // promoteMany is promoteWaitlist for several events at once, the rows of an edit
-// of a series, in one statement: the same rule for each event, with all of their
-// rows locked by the caller. It returns who moved, by event id, in line order.
+// or a restore of a series, in one statement: the same rule for each event, with
+// all of their rows locked by the caller. It returns who moved, by event id, in
+// line order.
 func promoteMany(ctx context.Context, q *buzz.Queries, events []buzz.BuzzEvent, now time.Time) (map[string][]notify.Recipient, error) {
 	var ids []string
 	for _, e := range events {
@@ -121,9 +104,12 @@ func promoteMany(ctx context.Context, q *buzz.Queries, events []buzz.BuzzEvent, 
 	return moved, nil
 }
 
-// promoteManyInSavepoint is promoteMany inside a savepoint of tx, for the reason
-// promoteInSavepoint gives: it answers nobody when the waitlist table does not
-// exist yet.
+// promoteManyInSavepoint is promoteMany inside a savepoint of tx, which answers
+// nobody when the waitlist table does not exist yet. A preview build runs against
+// the production database before its migration has; without the savepoint, one
+// missing table would abort the whole edit (Postgres refuses every later
+// statement in a transaction that failed) and break it on every capped event
+// there.
 func (s *Service) promoteManyInSavepoint(ctx context.Context, tx pgx.Tx, events []buzz.BuzzEvent, now time.Time) (map[string][]notify.Recipient, error) {
 	var moved map[string][]notify.Recipient
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) (err error) {

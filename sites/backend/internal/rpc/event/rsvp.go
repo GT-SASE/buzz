@@ -215,7 +215,7 @@ func (s *Service) leaveLine(ctx context.Context, tx pgx.Tx, eventID, userID stri
 
 // leaveSeat takes the member off the waitlist and, when they gave up a seat,
 // moves the next in line onto it. It runs in a savepoint and answers nobody when
-// the waitlist table does not exist yet, as promoteInSavepoint does.
+// the waitlist table does not exist yet, as promoteManyInSavepoint does.
 func (s *Service) leaveSeat(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, userID string, hadSeat bool, now time.Time) ([]notify.Recipient, error) {
 	var moved []notify.Recipient
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
