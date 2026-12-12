@@ -78,7 +78,7 @@ func one[T any](row T, err error) (found[T], error) {
 // New serves from pool, keeping each answer for ttl. pool is not nil: a server
 // with no database does not mount the service.
 func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
-	fixed, byKey := newGate(fixedSlots, queryTimeout, 0), newGate(keyedSlots, keyedWait, keyedLine)
+	fixed, byKey := newGate(fixedSlots, fixedWait, 0), newGate(keyedSlots, keyedWait, keyedLine)
 	lookups := newGate(lookupSlots, lookupWait, lookupLine)
 	lookups.under = byKey
 	return &Service{
@@ -108,7 +108,11 @@ const recentShare = 10
 // still has a slot of its own. A lookup takes a place of its own first, waits for
 // it a moment in a line of lookupLine, and is refused past that (IsBusy) without
 // running read. read runs on ctx, the request's own: a lookup that is not shared
-// with anyone stops when its caller does.
+// with anyone stops when its caller does. Unlike a memo read it has no timeout of
+// its own for the query, which would otherwise be cut short by the wait for the
+// place: the deadline of ctx is the one budget of the whole request (10 s, which
+// the longest wait for a place, lookupWait + keyedWait, leaves more than half of),
+// and a row read by its key takes milliseconds of it.
 func (s *Service) Lookup(ctx context.Context, read func(context.Context) error) error {
 	if err := s.lookups.enter(ctx); err != nil {
 		return err

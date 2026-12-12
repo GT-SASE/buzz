@@ -14,9 +14,16 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// queryTimeout bounds a read that callers share. It does not follow any one
-// caller's context: the caller who starts it may hang up, or send a deadline of
-// a millisecond in Connect-Timeout-Ms, and the others would fail with it.
+// queryTimeout bounds the query of a read that callers share, from the moment it
+// holds its slot, so a read that waited for the slot has all of it. It does not
+// follow any one caller's context: the caller who starts it may hang up, or send a
+// deadline of a millisecond in Connect-Timeout-Ms, and the others would fail with
+// it. The wait for the slot has the bound of the gate it waits at, so a read ends
+// within that and queryTimeout together: at most fixedWait + queryTimeout (7 s)
+// for a fixed read, keyedWait + queryTimeout (5.25 s) for a keyed one, and
+// lookupWait + keyedWait + queryTimeout (9.25 s) for SeatedNow, which waits at the
+// lookups and then at the keyed slots. The routes that wait for these reads give
+// up on their own context, 10 s for a request, and the read goes on for the others.
 const queryTimeout = 5 * time.Second
 
 // The reads of this package hold at most fixedSlots + keyedSlots database
@@ -48,10 +55,11 @@ const queryTimeout = 5 * time.Second
 // database, so the line for the lookups is much longer, and the wait for a place
 // much longer, than a keyed memo's (lookupLine, lookupWait). A place in the line
 // costs a parked goroutine and no connection, and the wait is inside the
-// timeouts of the routes (10 s) and of a memo read (queryTimeout): past it a
-// request is refused at once, as any other.
+// timeouts of the routes (10 s): past it a request is refused at once, as any
+// other.
 const (
 	fixedSlots  = 1
+	fixedWait   = 2 * time.Second
 	keyedSlots  = 2
 	keyedLine   = 4
 	keyedWait   = 250 * time.Millisecond
@@ -162,6 +170,8 @@ type memo[T any] struct {
 	ttl  time.Duration
 	now  func() time.Time
 	gate *gate
+	// timeout bounds load once the slot is held: queryTimeout, which a test shortens.
+	timeout time.Duration
 	// ended, when set, is told how each read ended, by the read and not by the
 	// callers that waited for it, who may have left.
 	ended func(v T, err error)
@@ -172,7 +182,9 @@ type memo[T any] struct {
 	v      T
 }
 
-func newMemo[T any](ttl time.Duration) *memo[T] { return &memo[T]{ttl: ttl, now: time.Now} }
+func newMemo[T any](ttl time.Duration) *memo[T] {
+	return &memo[T]{ttl: ttl, now: time.Now, timeout: queryTimeout}
+}
 
 // newGated is a memo whose query runs in a slot of g.
 func newGated[T any](ttl time.Duration, g *gate) *memo[T] {
@@ -221,9 +233,7 @@ func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error
 	if v, ok := m.fresh(); ok {
 		return v, nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
-	defer cancel()
-	v, err := m.query(ctx, load)
+	v, err := m.query(context.WithoutCancel(ctx), load)
 	if m.ended != nil {
 		m.ended(v, err)
 	}
@@ -233,13 +243,18 @@ func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error
 	return v, nil
 }
 
-// query runs load in a slot of the gate and keeps its answer.
+// query runs load in a slot of the gate and keeps its answer. The wait for the
+// slot ends with the gate's own wait, and the timeout of load starts when the slot
+// is held: a read that waited at the end of a line has all of queryTimeout for its
+// query, as the one that waited for nothing has.
 func (m *memo[T]) query(ctx context.Context, load func(context.Context) (T, error)) (T, error) {
 	var none T
 	if err := m.gate.enter(ctx); err != nil {
 		return none, err
 	}
 	defer m.gate.leave()
+	ctx, cancel := context.WithTimeout(ctx, m.timeout)
+	defer cancel()
 	v, err := load(ctx)
 	if err != nil {
 		return none, err

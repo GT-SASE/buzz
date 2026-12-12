@@ -65,9 +65,9 @@ func (s *Service) readBoard(ctx context.Context) (board, error) {
 // page of them, which this answers from the one read of the board. An error,
 // including a database that has no election tables yet, is returned and not read
 // as an empty board: the route answers an unreadable board as it answers a failed
-// query. The answer is up to ttl old, and the read it comes from has a deadline of
-// its own (queryTimeout) that includes the wait for its slot; SeatedNow is the
-// answer to ask for when either matters.
+// query. The answer is up to ttl old, and the read it comes from has limits of its
+// own, a wait for its slot (fixedWait) and then queryTimeout for its query, 7 s
+// together; SeatedNow is the answer to ask for when either matters.
 func (s *Service) Seated(ctx context.Context, userID string) (bool, error) {
 	b, err := s.readBoard(ctx)
 	if err != nil {

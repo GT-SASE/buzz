@@ -115,8 +115,8 @@ func (failingSeats) Seated(context.Context, string) (bool, error) {
 	return false, errors.New("Too many requests. Try again shortly.")
 }
 
-// The shared read runs under a deadline of its own (five seconds, waiting for its
-// slot included), where the request has ten. When it fails, the photo of a member
+// The shared read runs under limits of its own (two seconds for its slot, then five
+// for its query), where the request has ten. When it fails, the photo of a member
 // who holds a seat is still served, from a read made for the request, and the
 // others get the answers they got: the 404 of a lookup that failed when the board
 // cannot be read at all, and the 404 of a member with no seat otherwise.
@@ -156,7 +156,7 @@ func TestAPhotoIsServedWhenTheSharedSeatReadFails(t *testing.T) {
 
 // A visitor who leaves while the shared read of the seats runs is not waited for:
 // the handler ends when the request's context does, where it used to hold the
-// request, and the connection under it, until that read ended (five seconds at
+// request, and the connection under it, until that read ended (seven seconds at
 // most). Nothing failed, so nothing is logged as a failed lookup.
 func TestAPhotoRequestThatIsGivenUpDoesNotWaitForTheSharedSeatRead(t *testing.T) {
 	var logs bytes.Buffer

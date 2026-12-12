@@ -100,7 +100,8 @@ type lookups interface {
 type seats interface {
 	lookups
 	// Seated answers from the read of the board that every caller shares, which is
-	// up to the service's ttl old and may fail on a deadline of its own. It also
+	// up to the service's ttl old and may fail on the limits of its own read (a wait
+	// for its slot, then a query timeout). It also
 	// ends with ctx, whatever the read is doing: a caller that is gone, or out of
 	// time, gets ctx's error and the read goes on for the others.
 	Seated(ctx context.Context, userID string) (bool, error)
@@ -146,9 +147,9 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub seats) {
 		// of that time, as a stored photo is kept by caches for a year (storedCache)
 		// once it has been served. It is not trusted to say no: it can be up to ttl
 		// old, and a 404 is kept by caches for a minute, so the photo of a seat given
-		// since would stay missing long after; and its read has a deadline of its own,
-		// with the wait for its slot in it, so it can fail where this request has the
-		// time to ask again. So a no, or a failure, for a photo that is stored is asked
+		// since would stay missing long after; and its read has limits of its own (a
+		// wait for its slot, then a query timeout), so it can fail where this request
+		// has the time to ask again. So a no, or a failure, for a photo that is stored is asked
 		// again for this id (SeatedNow).
 		//
 		// Anyone can ask for any id, so the body, the one big column, is read last,
