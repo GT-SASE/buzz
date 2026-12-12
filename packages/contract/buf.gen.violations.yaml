@@ -3,7 +3,7 @@ version: v2
 # generates only that message, not all of validate.proto, so sites/web/src/rpc
 # can read it without the rules. A module input is the only way: buf refuses
 # `types` for a type declared in an import. `generate` runs this after the main
-# template; the commit is buf.lock's, and tests/repo/contract-pin.test.ts keeps
+# template; the commit is buf.lock's, and tests/contract/violations.test.ts keeps
 # the two equal.
 plugins:
   - local: protoc-gen-es
