@@ -59,7 +59,10 @@ const baseAdapter = DrizzleAdapter(db, {
  * `user.id` is a fresh random UUID), but `linkAccount` always gets it as
  * `userId`. So the check lives here: a user who already has an account from this provider refuses a
  * second one. Without it, a stolen session cookie signs in with the thief's own
- * Google account and keeps access after the session rows are revoked.
+ * Google account and keeps access after the session rows are revoked. Auth.js
+ * wraps adapter errors, so the visitor lands on its generic
+ * `/api/auth/error?error=Configuration` page and the log says AdapterError; no
+ * session is created and the existing one is left as it was.
  */
 const linkAccount: NonNullable<Adapter["linkAccount"]> = async (account) => {
   const [existing] = await db
@@ -129,9 +132,14 @@ export const authConfig = {
   callbacks: {
     // Auth.js never reads Google's email_verified; the email-linking above
     // trusts the address, so this is where it is checked. Runs for every Google
-    // sign-in, linked or not.
+    // sign-in, linked or not. The id_token carries a boolean, but Google's own
+    // examples show the string "true", and refusing that would lock every
+    // member out, so both count.
     signIn: ({ account, profile }) =>
-      account?.provider === "google" ? profile?.email_verified === true : true,
+      account?.provider === "google"
+        ? profile?.email_verified === true ||
+          (profile?.email_verified as unknown) === "true"
+        : true,
     // Database sessions, so `user` is the freshly-read row: carrying the role
     // here costs no extra query, and a revoked officer loses access on their
     // next request rather than whenever a token happens to expire.

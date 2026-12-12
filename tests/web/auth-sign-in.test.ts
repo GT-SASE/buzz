@@ -26,10 +26,14 @@ describe("signIn callback", () => {
     ).toBe(true);
   });
 
+  it("takes the string 'true' too, so a string claim does not lock members out", () => {
+    expect(signIn("google", { email_verified: "true" })).toBe(true);
+  });
+
   it.each([
     ["false", { email_verified: false }],
     ["missing", {}],
-    ["the string 'true'", { email_verified: "true" }],
+    ["the string 'false'", { email_verified: "false" }],
     ["null", { email_verified: null }],
     ["no profile at all", undefined],
   ])("refuses a Google profile whose email_verified is %s", (_, profile) => {
