@@ -139,11 +139,13 @@ func Refused(t *testing.T, what string, err error, code connect.Code, message st
 
 // Limiter is a rate limiter whose clock stands still in the middle of the
 // current minute. The limiter counts in fixed windows that start on a multiple
-// of the interval, a minute for every limit here, and keeps one row per key and
-// window, so a test that makes enough calls to reach a limit, or reads the
-// count of a key, would see its hits split over two rows if a minute boundary
-// fell in the middle. The clock stays within a minute of the real one, as every
-// limiter prunes the rows older than an hour before its own now.
+// of the interval, a minute for every limit here but ratelimit.MemberInviteMail's
+// hour, and keeps one row per key and window, so a test that makes enough calls
+// to reach a limit, or reads the count of a key, would see its hits split over
+// two rows if a window boundary fell in the middle. A frozen clock is in one
+// window of each length for the whole test. It stays within a minute of the
+// real one, as every limiter prunes the rows older than an hour before its own
+// now.
 func Limiter(pool *pgxpool.Pool) *ratelimit.Limiter {
 	at := time.Now().Truncate(time.Minute).Add(30 * time.Second)
 	return ratelimit.NewAt(pool, func() time.Time { return at })

@@ -7,6 +7,7 @@ package event
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +19,9 @@ import (
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 )
 
@@ -739,11 +742,329 @@ func TestRsvpAndCancelShareTheCallersTwentyTokensUnderTheTypeScriptsKey(t *testi
 	if n != 22 {
 		t.Errorf("the row of rsvp:ada counts %d, want 22", n)
 	}
-	if got := f.count(`SELECT count(*) FROM buzz_rate_limit WHERE key <> 'rsvp:ada'`); got != 0 {
+	// The only other key is the hourly budget of the emails these actions send
+	// (see TestRsvpAndCancelSendOnlyFourCalendarEmailsAnHourButKeepWorking), one hit for each of
+	// the 20 that got past the first limit.
+	if got := f.count(`SELECT count(*) FROM buzz_rate_limit WHERE key NOT IN ('rsvp:ada', 'invite-mail:ada')`); got != 0 {
 		t.Errorf("%d rows of other keys", got)
+	}
+	f.scan(`SELECT sum(count) FROM buzz_rate_limit WHERE key = 'invite-mail:ada'`, nil, &n)
+	if n != 20 {
+		t.Errorf("the row of invite-mail:ada counts %d, want 20", n)
+	}
+	if got := len(f.mail.messages()); got != ratelimit.MemberInviteMail.Limit {
+		t.Errorf("%d emails for 20 calls, want %d", got, ratelimit.MemberInviteMail.Limit)
 	}
 	// Another member has tokens of their own.
 	mustRsvp(t, f.as("bob"), "e")
+}
+
+// logLines is a log a handler writes while a test reads it.
+type logLines struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *logLines) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logLines) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// cycles is n RSVPs and cancels of eventID by the member, each of which sends one
+// email while the member has budget.
+func cycles(t *testing.T, c buzzv1connect.EventServiceClient, eventID string, n int) {
+	t.Helper()
+	for range n {
+		mustRsvp(t, c, eventID)
+		mustCancel(t, c, eventID)
+	}
+}
+
+// A member can make RSVP and cancel as often as the first limit allows, and each
+// one that changes something sends the chapter's mail account to work. The emails
+// have a budget of their own (ratelimit.MemberInviteMail, 4 an hour): past it the
+// RSVP or cancel still happens and the answer says no email went out.
+func TestRsvpAndCancelSendOnlyFourCalendarEmailsAnHourButKeepWorking(t *testing.T) {
+	f := setup(t)
+	logs := &logLines{}
+	f.svc.notify.Log = slog.New(slog.NewTextHandler(logs, nil))
+	f.event(spec{id: "e", startsAt: clock.Add(day)})
+	ada := f.as("ada")
+
+	for i := range 2 {
+		if res := mustRsvp(t, ada, "e"); !res.Rsvped || !res.Invited {
+			t.Fatalf("rsvp %d answered %v, want an email", i+1, res)
+		}
+		if res := mustCancel(t, ada, "e"); !res.Uninvited {
+			t.Fatalf("cancel %d answered %v, want an email", i+1, res)
+		}
+	}
+	if got := len(f.mail.messages()); got != 4 {
+		t.Fatalf("%d emails for two cycles, want 4", got)
+	}
+	if strings.Contains(logs.String(), "withheld") {
+		t.Errorf("a member with budget left was logged as over it:\n%s", logs)
+	}
+
+	// The budget is spent. The seat still comes and goes, and nothing is sent.
+	for i := range 3 {
+		res := mustRsvp(t, ada, "e")
+		if !res.Rsvped || res.Waitlisted || res.Invited {
+			t.Errorf("rsvp %d past the budget answered %v, want a seat and no email", i+1, res)
+		}
+		if !f.holds("e", "ada") {
+			t.Errorf("rsvp %d past the budget left no seat", i+1)
+		}
+		if res := mustCancel(t, ada, "e"); res.Uninvited {
+			t.Errorf("cancel %d past the budget answered %v, want no email", i+1, res)
+		}
+		if f.holds("e", "ada") {
+			t.Errorf("cancel %d past the budget left the seat", i+1)
+		}
+	}
+	if got := f.mail.messages(); len(got) != 4 {
+		t.Errorf("%d emails after the budget was spent, want still 4: %+v", len(got), got)
+	}
+
+	// One line for each withheld email, with who and which, and no address.
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 6 {
+		t.Fatalf("%d log lines for 6 withheld emails:\n%s", len(lines), logs)
+	}
+	for _, line := range lines {
+		if !strings.Contains(line, "invite email withheld") || !strings.Contains(line, "member=ada") || strings.Contains(line, "@") || strings.Contains(line, "gatech.edu") {
+			t.Errorf("log line %q", line)
+		}
+	}
+	if !strings.Contains(lines[0], "kind=REQUEST") || !strings.Contains(lines[1], "kind=CANCEL") {
+		t.Errorf("the first two lines are for a REQUEST and a CANCEL:\n%s", logs)
+	}
+}
+
+// The budget is the member's own: one member spending it takes nothing from
+// another, and an RSVP of theirs is not held back by it.
+func TestTheCalendarEmailBudgetIsPerMember(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "e", startsAt: clock.Add(day)})
+	cycles(t, f.as("ada"), "e", 2)
+	if res := mustRsvp(t, f.as("ada"), "e"); res.Invited {
+		t.Fatalf("ada's fifth email went out: %v", res)
+	}
+
+	if res := mustRsvp(t, f.as("bob"), "e"); !res.Invited {
+		t.Errorf("bob's RSVP answered %v, want his email", res)
+	}
+	if res := mustCancel(t, f.as("bob"), "e"); !res.Uninvited {
+		t.Errorf("bob's cancel answered %v, want his email", res)
+	}
+	sent := f.mail.messages()
+	if len(sent) != 6 || sent[4].To != "bob@gatech.edu" || sent[5].To != "bob@gatech.edu" {
+		t.Errorf("sent %d emails, want ada's 4 and bob's 2: %+v", len(sent), sent)
+	}
+}
+
+// Only an email that would go out takes from the budget: a repeat RSVP, a
+// cancel that removed nothing, joining the line and leaving it send nothing, so
+// they cost nothing.
+func TestOnlyAnEmailThatWouldBeSentSpendsTheCalendarEmailBudget(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "open", startsAt: clock.Add(day)})
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1})
+	f.rsvp("full", "cy", clock.Add(-hour))
+	ada := f.as("ada")
+
+	mustRsvp(t, ada, "open")
+	mustRsvp(t, ada, "open")   // a repeat
+	mustCancel(t, ada, "open") // sends the cancellation
+	mustCancel(t, ada, "open") // removes nothing
+	if res := mustRsvp(t, ada, "full"); !res.Waitlisted {
+		t.Fatalf("answer = %v, want a place in line", res)
+	}
+	mustCancel(t, ada, "full") // leaves the line
+	mustCancel(t, ada, "nowhere")
+
+	var n int
+	f.scan(`SELECT coalesce(sum(count), 0) FROM buzz_rate_limit WHERE key = 'invite-mail:ada'`, nil, &n)
+	if n != 2 {
+		t.Errorf("the budget of ada was hit %d times, want 2 for her two emails", n)
+	}
+}
+
+// spend uses up the member's budget of that kind for the hour, as that many emails
+// would have.
+func (f *fixture) spend(b mailBudget, memberID string) {
+	f.t.Helper()
+	for range b.limit.Limit {
+		if ok, err := f.svc.limit.Take(f.t.Context(), b.prefix+memberID, b.limit); err != nil || !ok {
+			f.t.Fatalf("spending %s%s: %v %v", b.prefix, memberID, ok, err)
+		}
+	}
+}
+
+// to is the messages sent to the member.
+func (f *fixture) to(memberID string) []mail.Message {
+	var out []mail.Message
+	for _, m := range f.mail.messages() {
+		if m.To == memberID+"@gatech.edu" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// A member who asks for a seat that the line gives them is told by the notice of
+// the promotion, which has the budget of those and not the one for RSVPs. Another
+// member waits behind bob, as in TestRsvpFromTheHeadOfTheLineTakesAFreeSeat, so the
+// line gives bob the seat and the message is the notice of it, not a plain RSVP's.
+func TestASeatTheLineGivesTheCallerIsUnderThePromotionBudget(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "head", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("head", "ada", clock.Add(-3*hour))
+	f.wait("head", "bob", clock.Add(-2*hour))
+	f.wait("head", "cy", clock.Add(-hour))
+	f.spend(promotionMail, "bob")
+	f.mail.reset()
+
+	res := mustRsvp(t, f.as("bob"), "head")
+	if !res.Rsvped || res.Waitlisted || res.Invited {
+		t.Errorf("answer = %v, want a seat and no email", res)
+	}
+	if got := f.going("head"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.waiting("head"); !slices.Equal(got, []string{"cy"}) {
+		t.Errorf("waiting = %v", got)
+	}
+	if got := f.mail.messages(); len(got) != 0 {
+		t.Errorf("sent %+v, want nothing", got)
+	}
+}
+
+// A member's own RSVPs and cancels never use up the budget that tells them a seat
+// opened, however many they make: that notice is the only way they learn the seat
+// is theirs, and the members behind them lose it if they never claim it. Here bob
+// spends all of his own, and is promoted by another member's cancel and then by
+// his own RSVP, and is told both times.
+func TestAMembersOwnEmailsNeverSilenceTheNoticeThatTheLineGaveThemASeat(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "other", startsAt: clock.Add(day)})
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "head", startsAt: clock.Add(day), seats: 2})
+	f.rsvp("head", "ada", clock.Add(-3*hour))
+	f.wait("head", "bob", clock.Add(-2*hour))
+	f.wait("head", "cy", clock.Add(-hour))
+	mustRsvp(t, f.as("ada"), "full")
+	mustRsvp(t, f.as("bob"), "full") // in line
+	cycles(t, f.as("bob"), "other", 2)
+	if res := mustRsvp(t, f.as("bob"), "other"); res.Invited {
+		t.Fatalf("bob's own budget is not spent: %v", res)
+	}
+	f.mail.reset()
+
+	mustCancel(t, f.as("ada"), "full")
+	if got := f.to("bob"); len(got) != 1 || !strings.Contains(got[0].Subject, "A seat opened") {
+		t.Errorf("bob was sent %+v after another member's cancel, want the notice of his seat", got)
+	}
+
+	f.mail.reset()
+	if res := mustRsvp(t, f.as("bob"), "head"); !res.Rsvped || res.Waitlisted || !res.Invited {
+		t.Errorf("answer = %v, want a seat and the notice of it", res)
+	}
+	if got := f.to("bob"); len(got) != 1 || !strings.Contains(got[0].Subject, "A seat opened") {
+		t.Errorf("bob was sent %+v after his own RSVP, want the notice of his seat", got)
+	}
+}
+
+// A member whose budget for the notice of a seat is spent still gets the seat, only
+// the email is skipped, and the one who cancelled is told of their own cancel.
+func TestASpentPromotionBudgetSkipsTheNoticeAndNeverTheSeat(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1})
+	mustRsvp(t, f.as("ada"), "full")
+	mustRsvp(t, f.as("bob"), "full") // in line
+	f.spend(promotionMail, "bob")
+	f.mail.reset()
+
+	mustCancel(t, f.as("ada"), "full")
+	if got := f.going("full"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v, want the seat with bob", got)
+	}
+	if got := f.to("bob"); len(got) != 0 {
+		t.Errorf("bob was sent %+v, want nothing", got)
+	}
+	if got := f.to("ada"); len(got) != 1 {
+		t.Errorf("ada was sent %+v, want the cancellation", got)
+	}
+}
+
+// The budget a promotion draws on is the promoted member's, not the one who
+// caused it. A cancel by a member with none left still moves the next in line onto
+// the seat and tells them, because the one who waits did nothing to deserve silence.
+func TestACancelWithoutBudgetStillTellsTheWaiterItPromotes(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "other", startsAt: clock.Add(day)})
+	f.event(spec{id: "full", startsAt: clock.Add(day), seats: 1})
+	cycles(t, f.as("ada"), "other", 2)
+	mustRsvp(t, f.as("ada"), "full")
+	mustRsvp(t, f.as("bob"), "full") // in line
+	f.mail.reset()
+
+	if res := mustCancel(t, f.as("ada"), "full"); res.Uninvited {
+		t.Errorf("answer = %v, want no email to ada", res)
+	}
+	if got := f.going("full"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("going = %v", got)
+	}
+	if got := f.mail.messages(); len(got) != 1 || got[0].To != "bob@gatech.edu" || !strings.Contains(got[0].Subject, "A seat opened") {
+		t.Errorf("sent %+v, want only the notice of the seat to bob", got)
+	}
+}
+
+// Two accounts can pass one seat back and forth: each cancel promotes the other,
+// who is told, and each RSVP into the full event joins the line and sends nothing.
+// With the notice of a seat outside the budget that is an email for every call at
+// the first limit, the rate the budget was made to end. Charged to the member it
+// goes to, the two send no more than their budgets together (each account's own
+// emails and its notices of a seat), and the seat still changes hands every time.
+func TestTwoAccountsPassingASeatBackAndForthSendNoMoreThanTheirBudgets(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "one", startsAt: clock.Add(day), seats: 1})
+	holder, waiter := "ada", "bob"
+	mustRsvp(t, f.as(holder), "one")
+	mustRsvp(t, f.as(waiter), "one") // in line
+
+	for round := range 16 { // 17 calls each at most, under the 20 a minute
+		mustCancel(t, f.as(holder), "one")
+		if got := f.going("one"); !slices.Equal(got, []string{waiter}) {
+			t.Fatalf("round %d: going = %v, want the seat with %s", round, got, waiter)
+		}
+		if res := mustRsvp(t, f.as(holder), "one"); !res.Waitlisted {
+			t.Fatalf("round %d: %s's RSVP answered %v, want a place in line", round, holder, res)
+		}
+		holder, waiter = waiter, holder
+	}
+
+	perAccount := ratelimit.MemberInviteMail.Limit + ratelimit.MemberPromotionMail.Limit
+	if sent := f.mail.messages(); len(sent) > 2*perAccount {
+		t.Errorf("%d emails in the hour, want at most %d", len(sent), 2*perAccount)
+	}
+	for _, id := range []string{"ada", "bob"} {
+		if got := len(f.to(id)); got > perAccount {
+			t.Errorf("%s got %d emails, want at most %d", id, got, perAccount)
+		}
+	}
 }
 
 // A member's RSVP is theirs: no request names anyone else, so what the caller
