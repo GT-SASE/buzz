@@ -3169,16 +3169,24 @@ func (x *EventServicePresentCodeRequest) GetId() string {
 
 type EventServicePresentCodeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What to show: the event's key and a MAC of this window, which admits
-	// whoever has it until the window after next begins.
+	// What to show: the event's key and a MAC of the event, which admits whoever
+	// has it until an officer regenerates the key.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	// When the window ends, in milliseconds since the epoch. A double holds one
-	// exactly, and a JavaScript number is what the screen reads.
+	// There is no window to end: the code stopped changing. Still set, to 30 s
+	// after server_now, for a portal tab opened before that, which asks again when
+	// this comes and, given a zero, would ask every 400 ms. Nothing current reads
+	// it. Milliseconds since the epoch.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	WindowEndsAt float64 `protobuf:"fixed64,2,opt,name=window_ends_at,json=windowEndsAt,proto3" json:"window_ends_at,omitempty"`
-	// How long a window is, in milliseconds.
+	// There is no window. Still set, to 30000, for the same old tabs.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	WindowMs int32 `protobuf:"varint,3,opt,name=window_ms,json=windowMs,proto3" json:"window_ms,omitempty"`
-	// The server's clock when it answered, in milliseconds since the epoch, so the
-	// screen can correct for a wrong clock on the laptop driving the projector.
+	// Nothing current reads the server's clock here. Still set, to the clock at the
+	// answer in milliseconds since the epoch, for the same old tabs.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	ServerNow     float64 `protobuf:"fixed64,4,opt,name=server_now,json=serverNow,proto3" json:"server_now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3221,6 +3229,7 @@ func (x *EventServicePresentCodeResponse) GetCode() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServicePresentCodeResponse) GetWindowEndsAt() float64 {
 	if x != nil {
 		return x.WindowEndsAt
@@ -3228,6 +3237,7 @@ func (x *EventServicePresentCodeResponse) GetWindowEndsAt() float64 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServicePresentCodeResponse) GetWindowMs() int32 {
 	if x != nil {
 		return x.WindowMs
@@ -3235,6 +3245,7 @@ func (x *EventServicePresentCodeResponse) GetWindowMs() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServicePresentCodeResponse) GetServerNow() float64 {
 	if x != nil {
 		return x.ServerNow
@@ -4274,13 +4285,13 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\"EventServiceRegenerateCodeResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"9\n" +
 	"\x1eEventServicePresentCodeRequest\x12\x17\n" +
-	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\x97\x01\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\xa3\x01\n" +
 	"\x1fEventServicePresentCodeResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\x12$\n" +
-	"\x0ewindow_ends_at\x18\x02 \x01(\x01R\fwindowEndsAt\x12\x1b\n" +
-	"\twindow_ms\x18\x03 \x01(\x05R\bwindowMs\x12\x1d\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12(\n" +
+	"\x0ewindow_ends_at\x18\x02 \x01(\x01B\x02\x18\x01R\fwindowEndsAt\x12\x1f\n" +
+	"\twindow_ms\x18\x03 \x01(\x05B\x02\x18\x01R\bwindowMs\x12!\n" +
 	"\n" +
-	"server_now\x18\x04 \x01(\x01R\tserverNow\"\\\n" +
+	"server_now\x18\x04 \x01(\x01B\x02\x18\x01R\tserverNow\"\\\n" +
 	" EventServiceManualCheckInRequest\x12\"\n" +
 	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\"[\n" +

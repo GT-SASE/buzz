@@ -69,7 +69,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[buzzv1.Event
 	}
 
 	// The code index settles "no such event" without taking a row lock.
-	found, ok, err := s.eventForCode(ctx, req.Msg.Code, s.now())
+	found, ok, err := s.eventForCode(ctx, req.Msg.Code)
 	if err != nil {
 		return nil, err
 	}

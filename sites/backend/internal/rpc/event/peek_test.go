@@ -1,6 +1,6 @@
-// ports: tests/integration/events-v2b.integration.test.ts (the rotating code:
-// "refuses the old static code and another event's code", the stale window and
-// the typed code), tests/api/event-router.test.ts "normalizeCode (through
+// ports: tests/integration/events-v2b.integration.test.ts (the code of an event:
+// "refuses the old static code and another event's code" and the typed code),
+// tests/api/event-router.test.ts "normalizeCode (through
 // event.checkIn)", and the rate limit and the open flag of event.peek.
 package event
 
@@ -27,10 +27,10 @@ func codesFor(t *testing.T) checkincode.Codes {
 	return c
 }
 
-// live is the code the projector shows for the event at the given time.
-func live(t *testing.T, id, key string, at time.Time) string {
+// live is the code the projector shows for the event.
+func live(t *testing.T, id, key string) string {
 	t.Helper()
-	return codesFor(t).For(id, key, at)
+	return codesFor(t).For(id, key)
 }
 
 func peek(c buzzv1connect.EventServiceClient, code string) (*buzzv1.EventPeek, error) {
@@ -61,7 +61,7 @@ func peekDesk(t *testing.T) *fixture {
 
 func TestPeekNamesTheEventTheCodeBelongsToWithoutItsKey(t *testing.T) {
 	f := peekDesk(t)
-	got := mustPeek(t, f.as("ada"), live(t, "gbm", "SASEGT26", clock))
+	got := mustPeek(t, f.as("ada"), live(t, "gbm", "SASEGT26"))
 	if got == nil || got.Title != "GBM 4" || got.GetLocation() != "Klaus 1456" || got.PointsValue != 12 ||
 		!got.CheckInOpen || !got.StartsAt.AsTime().Equal(clock.Add(-hour)) {
 		t.Errorf("peek = %v", got)
@@ -76,7 +76,7 @@ func TestPeekNamesTheEventTheCodeBelongsToWithoutItsKey(t *testing.T) {
 // events-v2b "typed with spaces and dashes, in lower case, the code still reads".
 func TestPeekUppercasesAndStripsSeparatorsBeforeTheLookup(t *testing.T) {
 	f := peekDesk(t)
-	code := live(t, "gbm", "SASEGT26", clock)
+	code := live(t, "gbm", "SASEGT26")
 	typed := strings.ToLower(code[:4] + "-" + code[4:8] + " " + code[8:12] + "-" + code[12:])
 	if got := mustPeek(t, f.as("ada"), typed); got == nil || got.Title != "GBM 4" {
 		t.Errorf("peek %q = %v", typed, got)
@@ -86,10 +86,9 @@ func TestPeekUppercasesAndStripsSeparatorsBeforeTheLookup(t *testing.T) {
 	}
 }
 
-func TestPeekAcceptsTheStaticCodeInLaterWindows(t *testing.T) {
+func TestPeekAcceptsTheStaticCodeAtAnyLaterTime(t *testing.T) {
 	f := peekDesk(t)
-	win := checkincode.Window
-	shown := live(t, "gbm", "SASEGT26", clock)
+	shown := live(t, "gbm", "SASEGT26")
 	ada := f.as("ada")
 
 	for _, c := range []struct {
@@ -97,9 +96,9 @@ func TestPeekAcceptsTheStaticCodeInLaterWindows(t *testing.T) {
 		at   time.Time
 		want bool
 	}{
-		{"its own window", clock, true},
-		{"the next window", checkincode.WindowEnd(clock), true},
-		{"much later", checkincode.WindowEnd(clock).Add(100 * win), true},
+		{"when it was shown", clock, true},
+		{"half a minute later", clock.Add(30 * time.Second), true},
+		{"much later", clock.Add(50 * time.Minute), true},
 	} {
 		f.svc.clock = func() time.Time { return c.at }
 		if got := mustPeek(t, ada, shown); (got != nil) != c.want {
@@ -113,14 +112,14 @@ func TestPeekAcceptsTheStaticCodeInLaterWindows(t *testing.T) {
 func TestPeekRefusesTheStaticKeyAnotherEventsCodeAGuessAndAShortCode(t *testing.T) {
 	f := peekDesk(t)
 	ada := f.as("ada")
-	other := live(t, "other", "QWER5678", clock)
+	other := live(t, "other", "QWER5678")
 	for name, code := range map[string]string{
 		"the bare stored key":    "SASEGT26",
 		"the key and no MAC":     "SASEGT26 ",
 		"right key, other MAC":   "SASEGT26" + other[8:],
 		"a guess at the MAC":     "SASEGT2622222222",
-		"a MAC cut short":        live(t, "gbm", "SASEGT26", clock)[:15],
-		"a key nobody holds":     "ZZZZ2345" + live(t, "gbm", "SASEGT26", clock)[8:],
+		"a MAC cut short":        live(t, "gbm", "SASEGT26")[:15],
+		"a key nobody holds":     "ZZZZ2345" + live(t, "gbm", "SASEGT26")[8:],
 		"nine characters of 2s":  "222222222",
 		"four characters":        "ABCD",
 		"only separators":        "----    ----",
@@ -137,11 +136,11 @@ func TestPeekRefusesTheStaticKeyAnotherEventsCodeAGuessAndAShortCode(t *testing.
 func TestPeekRefusesAnotherEventsCodeEvenWithTheRightKeyForTheEventItNames(t *testing.T) {
 	f := peekDesk(t)
 	// other's MAC under gbm's key.
-	crossed := "SASEGT26" + live(t, "other", "QWER5678", clock)[8:]
+	crossed := "SASEGT26" + live(t, "other", "QWER5678")[8:]
 	if got := mustPeek(t, f.as("ada"), crossed); got != nil {
 		t.Errorf("peek = %v", got)
 	}
-	if got := mustPeek(t, f.as("ada"), live(t, "other", "QWER5678", clock)); got == nil || got.Title != "Event other" {
+	if got := mustPeek(t, f.as("ada"), live(t, "other", "QWER5678")); got == nil || got.Title != "Event other" {
 		t.Errorf("the other event's own code names it, got %v", got)
 	}
 }
@@ -161,7 +160,7 @@ func TestPeekSaysWhetherCheckInIsOpenForAnEventItFound(t *testing.T) {
 		{spec{id: "late", key: "LATE2345", startsAt: clock.Add(-day)}, true},
 	} {
 		f.event(c.spec)
-		if got := mustPeek(t, f.as("ada"), live(t, c.id, c.key, clock)); got == nil || got.CheckInOpen != c.want {
+		if got := mustPeek(t, f.as("ada"), live(t, c.id, c.key)); got == nil || got.CheckInOpen != c.want {
 			t.Errorf("%s: peek = %v, want checkInOpen %v", c.id, got, c.want)
 		}
 		f.exec(`DELETE FROM buzz_rate_limit`)
@@ -171,7 +170,7 @@ func TestPeekSaysWhetherCheckInIsOpenForAnEventItFound(t *testing.T) {
 // ports: "event.peek ... rate limited so it cannot be used to guess codes"
 func TestPeekTakesOneOfTheCallersTenTokensAMinuteUnderTheCheckInKey(t *testing.T) {
 	f := peekDesk(t)
-	code := live(t, "gbm", "SASEGT26", clock)
+	code := live(t, "gbm", "SASEGT26")
 	mustPeek(t, f.as("ada"), code)
 	mustPeek(t, f.as("ada"), "not a code at all")
 	if n := f.count(`SELECT sum(count)::int FROM buzz_rate_limit WHERE key = 'check-in-peek:ada'`); n != 2 {
@@ -211,7 +210,7 @@ func TestPeekChecksTheLengthInCodePointsBeforeItTakesAToken(t *testing.T) {
 // forgeable. Nothing is refused for it until a code names an event.
 func TestPeekFailsClosedWithoutAuthSecret(t *testing.T) {
 	f := peekDesk(t)
-	code := live(t, "gbm", "SASEGT26", clock)
+	code := live(t, "gbm", "SASEGT26")
 	f.svc.authSecret = func() string { return "" }
 
 	_, err := peek(f.as("ada"), code)
@@ -223,9 +222,9 @@ func TestPeekFailsClosedWithoutAuthSecret(t *testing.T) {
 
 func TestPeekIsForSignedInMembers(t *testing.T) {
 	f := peekDesk(t)
-	_, err := peek(f.anonymous(), live(t, "gbm", "SASEGT26", clock))
+	_, err := peek(f.anonymous(), live(t, "gbm", "SASEGT26"))
 	rpctest.Refused(t, "anonymous", err, connect.CodeUnauthenticated, "UNAUTHORIZED")
-	if got := mustPeek(t, f.as("officer"), live(t, "gbm", "SASEGT26", clock)); got == nil {
+	if got := mustPeek(t, f.as("officer"), live(t, "gbm", "SASEGT26")); got == nil {
 		t.Error("an officer is a member too")
 	}
 }

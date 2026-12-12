@@ -380,7 +380,7 @@ func TestRegenerateCodeKillsEveryCodeIssuedSoFarAndWritesAnAuditRow(t *testing.T
 	f := setup(t)
 	f.event(spec{id: "gbm", title: "GBM 7", key: "OLDKEY23", startsAt: clock.Add(-hour)})
 	f.user("late", "MEMBER", "Late")
-	old := live(t, "gbm", "OLDKEY23", clock)
+	old := live(t, "gbm", "OLDKEY23")
 	if mustPeek(t, f.as("ada"), old) == nil {
 		t.Fatal("the code was not accepted before it was revoked, so this checks nothing")
 	}
@@ -397,7 +397,7 @@ func TestRegenerateCodeKillsEveryCodeIssuedSoFarAndWritesAnAuditRow(t *testing.T
 	if key == "OLDKEY23" {
 		t.Fatal("the stored key did not change")
 	}
-	if got := mustPeek(t, f.as("late"), live(t, "gbm", key, clock)); got == nil || got.Title != "GBM 7" {
+	if got := mustPeek(t, f.as("late"), live(t, "gbm", key)); got == nil || got.Title != "GBM 7" {
 		t.Errorf("the new code names %v", got)
 	}
 	logged := f.audit("event.revoke_codes", "gbm")
@@ -427,7 +427,7 @@ func TestRegenerateCodeDrawsAFreshKeyOfTheAlphabetEveryTime(t *testing.T) {
 		seen[key] = true
 	}
 	if len(seen) != 12 {
-		t.Errorf("%d distinct keys of 12 calls: rotation has to rotate", len(seen))
+		t.Errorf("%d distinct keys of 12 calls: regenerating has to draw a new key", len(seen))
 	}
 }
 
@@ -505,25 +505,35 @@ func TestPresentCodeIsTheCodeTheDoorAccepts(t *testing.T) {
 		t.Fatal(err)
 	}
 	shown := res.Msg
-	if want := live(t, "present", "PRESENT2", clock); shown.Code != want {
+	if want := live(t, "present", "PRESENT2"); shown.Code != want {
 		t.Errorf("code = %q, want %q", shown.Code, want)
 	}
 	if got := mustPeek(t, f.as("ada"), shown.Code); got == nil || got.Title != "GBM 8" || !got.CheckInOpen {
 		t.Errorf("the door answers %v for the code on the screen", got)
 	}
+}
 
-	now := float64(clock.UnixMilli())
-	if shown.ServerNow != now || shown.WindowMs != 30000 || shown.WindowEndsAt <= now || shown.WindowEndsAt-now > 30000 {
-		t.Errorf("serverNow %v, windowEndsAt %v, windowMs %d; want the clock %v, a window end within 30 s of it", shown.ServerNow, shown.WindowEndsAt, shown.WindowMs, now)
+// The deprecated fields of PresentCode still answer, for a portal tab opened
+// before the code went static: it asks again when windowEndsAt comes, so a zero
+// there would make it ask every 400 ms for as long as the tab stays open.
+//
+//nolint:staticcheck // SA1019: reads the deprecated fields, which is the point.
+func TestPresentCodeStillAnswersTheDeprecatedWindowFieldsForAnOldTab(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "present", key: "PRESENT2", startsAt: clock})
+	res, err := f.as("officer").PresentCode(t.Context(), req(&buzzv1.EventServicePresentCodeRequest{Id: "present"}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if int64(shown.WindowEndsAt)%30000 != 0 {
-		t.Errorf("windowEndsAt %v is not on a window boundary", shown.WindowEndsAt)
+	shown := res.Msg
+	now := float64(clock.UnixMilli())
+	if shown.ServerNow != now || shown.WindowMs != 30000 || shown.WindowEndsAt != now+30000 {
+		t.Errorf("serverNow %v, windowEndsAt %v, windowMs %d; want the clock %v, 30 s after it, and 30000", shown.ServerNow, shown.WindowEndsAt, shown.WindowMs, now)
 	}
 }
 
-// The code Go shows is static: window 0's MAC, whatever the time. A code
-// on a projector never changes until the key is regenerated. Window 0 matches
-// the TypeScript's frozen vector.
+// The code Go shows is static: the same MAC whatever the time, until the key is
+// regenerated. The vectors are the ones the TypeScript returned, frozen.
 func TestPresentCodeIsWhatTheTypeScriptShowed(t *testing.T) {
 	f := setup(t)
 	officer := f.as("officer")

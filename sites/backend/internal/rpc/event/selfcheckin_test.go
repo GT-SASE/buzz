@@ -18,7 +18,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/checkincode"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
@@ -46,10 +45,10 @@ func (f *fixture) door(s spec) string {
 	return f.event(s)
 }
 
-// shown is the code the projector shows for the event now, by the fixture's clock.
+// shown is the code the projector shows for the event.
 func (f *fixture) shown(id string) string {
 	f.t.Helper()
-	return live(f.t, id, f.storedKey(id), f.svc.clock())
+	return live(f.t, id, f.storedKey(id))
 }
 
 func (f *fixture) at(t time.Time) { f.svc.clock = func() time.Time { return t } }
@@ -507,19 +506,18 @@ func TestCheckInIsNotFoundForACodeNoEventHolds(t *testing.T) {
 	}
 }
 
-// The code is static: the one on screen is accepted in any later window.
+// The code is static: the one on screen is accepted at any later time.
 func TestCheckInAcceptsTheStaticCodeAtAnyTime(t *testing.T) {
 	f := setup(t)
-	win := checkincode.Window
 	t0 := time.UnixMilli(1795561200000)
-	shown := live(t, "event-1", "ABCD2345", t0)
+	shown := live(t, "event-1", "ABCD2345")
 	f.door(spec{id: "event-1", key: "ABCD2345", startsAt: t0.Add(-hour)})
 
 	f.at(t0.Add(2 * time.Second))
 	mustCheckIn(t, f.as("ada"), shown)
-	f.at(t0.Add(win))
+	f.at(t0.Add(30 * time.Second))
 	mustCheckIn(t, f.as("bob"), shown)
-	f.at(t0.Add(10 * win))
+	f.at(t0.Add(5 * time.Minute))
 	mustCheckIn(t, f.as("cy"), shown)
 }
 

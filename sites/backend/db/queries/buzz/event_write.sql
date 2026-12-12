@@ -103,7 +103,7 @@ RETURNING id, title;
 
 -- name: EventPresentKey :one
 -- What the projector's code is made of. Sent to nobody: PresentCode answers the
--- code of the window, an officer's, never this.
+-- code, an officer's, never this.
 SELECT id, "checkInCode" FROM buzz_event WHERE id = $1;
 
 -- name: EventUserByEmail :one

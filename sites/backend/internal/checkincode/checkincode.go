@@ -2,8 +2,9 @@
 //
 // A code is `<key><mac>`: key is the event's stored checkInCode, which only
 // finds the row, and mac is MACLength characters of HMAC-SHA256 over
-// "<event id>:0", in Alphabet. The stored key alone admits nobody. A code does
-// not rotate: it stays the same until the event's key is regenerated.
+// "<event id>:0", in Alphabet. The stored key alone admits nobody. A code never
+// changes: it stays the same, whatever the time, until an officer regenerates
+// the event's key.
 // The MAC key is derived from AUTH_SECRET, so there is no variable of its own, and
 // a secret shorter than MinSecretLen is refused as an unset one is.
 package checkincode
@@ -15,19 +16,11 @@ import (
 	"crypto/subtle"
 	"errors"
 	"math/big"
-	"strconv"
 	"strings"
-	"time"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
-
-// Window is how long one code is on screen.
-const Window = 30 * time.Second
-
-// staticWindow is the one window every code is made for, so codes do not rotate.
-const staticWindow = 0
 
 // Alphabet is Crockford-style base32 without I, L, O, U, 0 and 1: members read
 // these codes off a projector and type them on a phone. The stored key uses it
@@ -81,17 +74,12 @@ func New(authSecret string) (Codes, error) {
 	return Codes{key: h.Sum(nil)}, nil
 }
 
-// WindowAt is the number of the window that contains at.
-func WindowAt(at time.Time) int64 { return at.UnixMilli() / Window.Milliseconds() }
-
-// WindowEnd is when the window that contains at ends.
-func WindowEnd(at time.Time) time.Time {
-	return time.UnixMilli((WindowAt(at) + 1) * Window.Milliseconds())
-}
-
-func (c Codes) mac(eventID string, window int64) string {
+// mac is the MAC of an event's code. The ":0" is the window number the codes were
+// made from before they stopped changing. It stays in the message, byte for byte:
+// dropping it would change every code on screen.
+func (c Codes) mac(eventID string) string {
 	h := hmac.New(sha256.New, c.key)
-	h.Write([]byte(eventID + ":" + strconv.FormatInt(window, 10)))
+	h.Write([]byte(eventID + ":0"))
 	digest := h.Sum(nil)
 	out := make([]byte, MACLength)
 	for i := range out {
@@ -100,19 +88,19 @@ func (c Codes) mac(eventID string, window int64) string {
 	return string(out)
 }
 
-// For is the code to show for the window that contains at.
-func (c Codes) For(eventID, storedKey string, at time.Time) string {
-	return storedKey + c.mac(eventID, staticWindow)
+// For is the code to show for an event: its stored key followed by the MAC.
+func (c Codes) For(eventID, storedKey string) string {
+	return storedKey + c.mac(eventID)
 }
 
-// IsCurrent reports whether submitted, already Normalize'd, is the event's code:
-// its key followed by the static MAC. The time is ignored; codes do not rotate.
-func (c Codes) IsCurrent(eventID, storedKey, submitted string, _ time.Time) bool {
+// Valid reports whether submitted, already Normalize'd, is the event's code: its
+// key followed by the MAC. It does not depend on the time.
+func (c Codes) Valid(eventID, storedKey, submitted string) bool {
 	if !strings.HasPrefix(submitted, storedKey) {
 		return false
 	}
 	given := []byte(submitted[len(storedKey):])
-	return subtle.ConstantTimeCompare(given, []byte(c.mac(eventID, staticWindow))) == 1
+	return subtle.ConstantTimeCompare(given, []byte(c.mac(eventID))) == 1
 }
 
 // Normalize is normalizeCode: "  ab-cd ef " is "ABCDEF". Members retype these,
