@@ -2,6 +2,8 @@ package public
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -111,11 +113,15 @@ func (g *gate) leave() {
 // that arrive while the query runs share it, and an answer is reused for ttl. An
 // error is shared by the callers that waited for it and never kept, so the next
 // call asks again. A ttl of 0 keeps nothing: only the callers of one running
-// query share it.
+// query share it. A caller waits for the query no longer than its own context
+// lasts, and the query goes on without it.
 type memo[T any] struct {
 	ttl  time.Duration
 	now  func() time.Time
 	gate *gate
+	// ended, when set, is told how each read ended, by the read and not by the
+	// callers that waited for it, who may have left.
+	ended func(v T, err error)
 
 	flight singleflight.Group
 	mu     sync.Mutex
@@ -132,39 +138,75 @@ func newGated[T any](ttl time.Duration, g *gate) *memo[T] {
 	return m
 }
 
-// get returns the answer of load, read at most once per ttl.
+// get returns the answer of load, read at most once per ttl. It waits for the
+// read only while ctx lasts: a caller whose deadline passes or who hangs up gets
+// ctx's error (rpc.Public maps it to DeadlineExceeded or Canceled) and the read
+// goes on for the others, and is kept as any other when it ends.
 func (m *memo[T]) get(ctx context.Context, load func(context.Context) (T, error)) (T, error) {
+	var none T
 	if v, ok := m.fresh(); ok {
 		return v, nil
 	}
-	r, err, _ := m.flight.Do("load", func() (any, error) {
-		// A caller that missed just as another's read finished comes here as a flight
-		// of its own. It takes that answer, and does not read again.
-		if v, ok := m.fresh(); ok {
-			return v, nil
+	res := m.flight.DoChan("load", func() (any, error) { return m.read(ctx, load) })
+	select {
+	case r := <-res:
+		if r.Err != nil {
+			return none, r.Err
 		}
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
-		defer cancel()
-		if err := m.gate.enter(ctx); err != nil {
-			return nil, err
+		return r.Val.(T), nil
+	case <-ctx.Done():
+		return none, ctx.Err()
+	}
+}
+
+// read is the query the callers of get share. DoChan runs it on a goroutine of
+// its own, where nothing can recover a panic and the process would end, so a
+// panic in load is returned as an error with its stack, and ends the read as any
+// error does.
+func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error)) (_ any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("public read panicked: %v\n%s", p, debug.Stack())
+			if m.ended != nil {
+				var none T
+				m.ended(none, err)
+			}
 		}
-		defer m.gate.leave()
-		v, err := load(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if m.ttl > 0 {
-			m.mu.Lock()
-			m.at, m.v = m.now(), v
-			m.mu.Unlock()
-		}
+	}()
+	// A caller that missed just as another's read finished comes here as a flight
+	// of its own. It takes that answer, and does not read again.
+	if v, ok := m.fresh(); ok {
 		return v, nil
-	})
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
+	defer cancel()
+	v, err := m.query(ctx, load)
+	if m.ended != nil {
+		m.ended(v, err)
+	}
 	if err != nil {
-		var none T
+		return nil, err
+	}
+	return v, nil
+}
+
+// query runs load in a slot of the gate and keeps its answer.
+func (m *memo[T]) query(ctx context.Context, load func(context.Context) (T, error)) (T, error) {
+	var none T
+	if err := m.gate.enter(ctx); err != nil {
 		return none, err
 	}
-	return r.(T), nil
+	defer m.gate.leave()
+	v, err := load(ctx)
+	if err != nil {
+		return none, err
+	}
+	if m.ttl > 0 {
+		m.mu.Lock()
+		m.at, m.v = m.now(), v
+		m.mu.Unlock()
+	}
+	return v, nil
 }
 
 func (m *memo[T]) fresh() (v T, ok bool) {
@@ -211,14 +253,19 @@ func (k *keyed[T]) get(ctx context.Context, key string, load func(context.Contex
 		k.makeRoom()
 		m = newGated[T](k.ttl, k.gate)
 		m.now = k.now
+		// Whether an answer stays is decided once, when the read ends, and not by each
+		// caller that waited for it: a caller that left on its own context must neither
+		// drop the memo of a read that still runs nor leave one that found nothing
+		// worth keeping.
+		m.ended = func(v T, err error) {
+			if err != nil || k.ttl <= 0 || !k.keep(v) {
+				k.forget(key, m)
+			}
+		}
 		k.memos[key] = m
 	}
 	k.mu.Unlock()
-	v, err := m.get(ctx, load)
-	if err != nil || k.ttl <= 0 || !k.keep(v) {
-		k.forget(key, m)
-	}
-	return v, err
+	return m.get(ctx, load)
 }
 
 // forget drops m from key, unless a newer memo has taken the place.

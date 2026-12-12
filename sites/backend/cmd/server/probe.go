@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -32,6 +34,10 @@ func newCachedProbe(probe func(context.Context) error, ttl time.Duration) *cache
 	return &cachedProbe{probe: probe, ttl: ttl, now: time.Now}
 }
 
+// check returns the probe's answer, run at most once per ttl. A caller waits for
+// the probe no longer than its own context lasts: one that hangs up is answered
+// with its context's error at once and the probe goes on, so the next call finds
+// its answer.
 func (c *cachedProbe) check(ctx context.Context) error {
 	if fresh, err := c.cached(); fresh {
 		return err
@@ -39,20 +45,37 @@ func (c *cachedProbe) check(ctx context.Context) error {
 	if c.beforeFlight != nil {
 		c.beforeFlight()
 	}
-	_, err, _ := c.flight.Do("probe", func() (any, error) {
+	res := c.flight.DoChan("probe", func() (any, error) {
 		// A caller that missed the cache just as another's probe finished comes here as a
 		// flight of its own. It takes that answer, and does not probe again.
 		if fresh, err := c.cached(); fresh {
 			return nil, err
 		}
 		// The caller that starts the probe may hang up while others wait on it.
-		err := c.probe(context.WithoutCancel(ctx))
+		err := c.run(context.WithoutCancel(ctx))
 		c.mu.Lock()
 		c.at, c.err = c.now(), err
 		c.mu.Unlock()
 		return nil, err
 	})
-	return err
+	select {
+	case r := <-res:
+		return r.Err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// run is the probe. DoChan runs it on a goroutine of its own, where nothing can
+// recover a panic and the process would end, so a panic is returned as an error
+// with its stack, and is kept as any failure is.
+func (c *cachedProbe) run(ctx context.Context) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("database probe panicked: %v\n%s", p, debug.Stack())
+		}
+	}()
+	return c.probe(ctx)
 }
 
 func (c *cachedProbe) cached() (fresh bool, err error) {

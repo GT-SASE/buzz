@@ -1,0 +1,984 @@
+{
+  "archive one": {
+    "answer": {
+      "archivedAt": "2026-11-29T18:00:00Z",
+      "id": "g3",
+      "invites": {
+        "channel": "NOTICE_CHANNEL_OFF",
+        "failed": 0,
+        "sent": 2,
+        "skipped": 0
+      },
+      "occurrences": 1
+    },
+    "events": [
+      {
+        "id": "g0",
+        "title": "Event g0",
+        "startsAt": "2026-11-30T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g1",
+        "title": "Event g1",
+        "startsAt": "2026-12-01T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 1,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:05:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:20:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Event g2",
+        "startsAt": "2026-12-02T18:00:00.000Z",
+        "seats": null,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 3,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:02:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:11:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g3",
+        "title": "Event g3",
+        "startsAt": "2026-12-03T18:00:00.000Z",
+        "seats": 3,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g4",
+        "title": "Event g4",
+        "startsAt": "2026-12-04T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g5",
+        "title": "Event g5",
+        "startsAt": "2026-11-29T17:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      }
+    ],
+    "audit": [
+      {
+        "action": "event.archive",
+        "target": "g3",
+        "before": null,
+        "after": {
+          "archived": true
+        }
+      }
+    ],
+    "mail": [
+      "u1@gatech.edu: Cancelled: Event g3",
+      "u2@gatech.edu: Cancelled: Event g3"
+    ],
+    "channelPosts": 0
+  },
+  "archive the series": {
+    "answer": {
+      "archivedAt": "2026-11-29T18:00:00Z",
+      "id": "g1",
+      "invites": {
+        "channel": "NOTICE_CHANNEL_OFF",
+        "failed": 0,
+        "sent": 7,
+        "skipped": 0
+      },
+      "occurrences": 4
+    },
+    "events": [
+      {
+        "id": "g0",
+        "title": "Event g0",
+        "startsAt": "2026-11-30T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g1",
+        "title": "Event g1",
+        "startsAt": "2026-12-01T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 1,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:05:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:20:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Event g2",
+        "startsAt": "2026-12-02T18:00:00.000Z",
+        "seats": null,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 3,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:02:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:11:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g3",
+        "title": "Event g3",
+        "startsAt": "2026-12-03T18:00:00.000Z",
+        "seats": 3,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g4",
+        "title": "Event g4",
+        "startsAt": "2026-12-04T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g5",
+        "title": "Event g5",
+        "startsAt": "2026-11-29T17:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      }
+    ],
+    "audit": [
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": true,
+          "occurrences": 4
+        }
+      }
+    ],
+    "mail": [
+      "u1@gatech.edu: Cancelled: Event g1",
+      "u1@gatech.edu: Cancelled: Event g2",
+      "u1@gatech.edu: Cancelled: Event g3",
+      "u2@gatech.edu: Cancelled: Event g1",
+      "u2@gatech.edu: Cancelled: Event g2",
+      "u2@gatech.edu: Cancelled: Event g3",
+      "u3@gatech.edu: Cancelled: Event g2"
+    ],
+    "channelPosts": 0
+  },
+  "restore one after seats were freed": {
+    "answer": {
+      "archivedAt": null,
+      "id": "g3",
+      "invites": {
+        "channel": "NOTICE_CHANNEL_OFF",
+        "failed": 0,
+        "sent": 1,
+        "skipped": 0
+      },
+      "occurrences": 1
+    },
+    "events": [
+      {
+        "id": "g0",
+        "title": "Event g0",
+        "startsAt": "2026-11-30T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g1",
+        "title": "Event g1",
+        "startsAt": "2026-12-01T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 1,
+        "going": null,
+        "waiting": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:05:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:20:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Event g2",
+        "startsAt": "2026-12-02T18:00:00.000Z",
+        "seats": null,
+        "currentCheckIns": 7,
+        "archived": true,
+        "checkIns": 3,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:02:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:11:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g3",
+        "title": "Event g3",
+        "startsAt": "2026-12-03T18:00:00.000Z",
+        "seats": 3,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g4",
+        "title": "Event g4",
+        "startsAt": "2026-12-04T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g5",
+        "title": "Event g5",
+        "startsAt": "2026-11-29T17:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": true,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      }
+    ],
+    "audit": [
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": true,
+          "occurrences": 4
+        }
+      },
+      {
+        "action": "event.archive",
+        "target": "g3",
+        "before": null,
+        "after": {
+          "archived": false
+        }
+      }
+    ],
+    "mail": [
+      "u2@gatech.edu: Back on: Event g3",
+      "u4@gatech.edu: A seat opened: you're going to Event g3"
+    ],
+    "channelPosts": 0
+  },
+  "restore the series after seats were freed": {
+    "answer": {
+      "archivedAt": null,
+      "id": "g1",
+      "invites": {
+        "channel": "NOTICE_CHANNEL_OFF",
+        "failed": 0,
+        "sent": 5,
+        "skipped": 0
+      },
+      "occurrences": 5
+    },
+    "events": [
+      {
+        "id": "g0",
+        "title": "Event g0",
+        "startsAt": "2026-11-30T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g1",
+        "title": "Event g1",
+        "startsAt": "2026-12-01T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 1,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-29T18:00:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:20:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Event g2",
+        "startsAt": "2026-12-02T18:00:00.000Z",
+        "seats": null,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 3,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:02:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-29T18:00:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g3",
+        "title": "Event g3",
+        "startsAt": "2026-12-03T18:00:00.000Z",
+        "seats": 3,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g4",
+        "title": "Event g4",
+        "startsAt": "2026-12-04T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g5",
+        "title": "Event g5",
+        "startsAt": "2026-11-29T17:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      }
+    ],
+    "audit": [
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": true,
+          "occurrences": 4
+        }
+      },
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": false,
+          "occurrences": 5
+        }
+      }
+    ],
+    "mail": [
+      "u1@gatech.edu: A seat opened: you're going to Event g1",
+      "u1@gatech.edu: Back on: Event g2",
+      "u1@gatech.edu: Back on: Event g4",
+      "u2@gatech.edu: Back on: Event g2",
+      "u2@gatech.edu: Back on: Event g3",
+      "u3@gatech.edu: A seat opened: you're going to Event g1",
+      "u3@gatech.edu: A seat opened: you're going to Event g4",
+      "u3@gatech.edu: Back on: Event g2",
+      "u4@gatech.edu: A seat opened: you're going to Event g2",
+      "u4@gatech.edu: A seat opened: you're going to Event g3",
+      "u5@gatech.edu: A seat opened: you're going to Event g2"
+    ],
+    "channelPosts": 0
+  },
+  "restore the series with nothing freed": {
+    "answer": {
+      "archivedAt": null,
+      "id": "g1",
+      "invites": {
+        "channel": "NOTICE_CHANNEL_OFF",
+        "failed": 0,
+        "sent": 8,
+        "skipped": 0
+      },
+      "occurrences": 5
+    },
+    "events": [
+      {
+        "id": "g0",
+        "title": "Event g0",
+        "startsAt": "2026-11-30T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g1",
+        "title": "Event g1",
+        "startsAt": "2026-12-01T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 1,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:05:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:10:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-28T18:20:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-28T18:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Event g2",
+        "startsAt": "2026-12-02T18:00:00.000Z",
+        "seats": null,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 3,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-28T18:02:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-29T18:00:00.000Z"
+          },
+          {
+            "user": "u5",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g3",
+        "title": "Event g3",
+        "startsAt": "2026-12-03T18:00:00.000Z",
+        "seats": 3,
+        "currentCheckIns": 7,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:01:00.000Z"
+          },
+          {
+            "user": "u4",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g4",
+        "title": "Event g4",
+        "startsAt": "2026-12-04T18:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          },
+          {
+            "user": "u3",
+            "at": "2026-11-29T18:00:00.000Z"
+          }
+        ],
+        "waiting": null
+      },
+      {
+        "id": "g5",
+        "title": "Event g5",
+        "startsAt": "2026-11-29T17:00:00.000Z",
+        "seats": 2,
+        "currentCheckIns": 0,
+        "archived": false,
+        "checkIns": 0,
+        "going": [
+          {
+            "user": "u1",
+            "at": "2026-11-28T18:00:00.000Z"
+          }
+        ],
+        "waiting": [
+          {
+            "user": "u2",
+            "at": "2026-11-28T18:10:00.000Z"
+          }
+        ]
+      }
+    ],
+    "audit": [
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": true,
+          "occurrences": 4
+        }
+      },
+      {
+        "action": "event.archive_series",
+        "target": "g1",
+        "before": null,
+        "after": {
+          "archived": false,
+          "occurrences": 5
+        }
+      }
+    ],
+    "mail": [
+      "u1@gatech.edu: Back on: Event g1",
+      "u1@gatech.edu: Back on: Event g2",
+      "u1@gatech.edu: Back on: Event g3",
+      "u1@gatech.edu: Back on: Event g4",
+      "u2@gatech.edu: Back on: Event g1",
+      "u2@gatech.edu: Back on: Event g2",
+      "u2@gatech.edu: Back on: Event g3",
+      "u3@gatech.edu: A seat opened: you're going to Event g4",
+      "u3@gatech.edu: Back on: Event g2",
+      "u4@gatech.edu: A seat opened: you're going to Event g2",
+      "u4@gatech.edu: A seat opened: you're going to Event g3",
+      "u5@gatech.edu: A seat opened: you're going to Event g2"
+    ],
+    "channelPosts": 0
+  }
+}

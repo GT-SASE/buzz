@@ -31,8 +31,9 @@ import (
 
 // version is a fuller repo version than package.json has, when a build knows
 // one (the site's footer counts a patch from git history). It is set with
-// go build -ldflags "-X main.version=3.0.12" ./cmd/server and is empty
-// otherwise, so the version is the one in package.json (backend.Version).
+// go build -ldflags "-s -w -X main.version=3.0.12" ./cmd/server and is empty
+// otherwise, so the version is the one in package.json (backend.Version). Keep
+// one -ldflags: a second one replaces the first, and vercel.toml's has -s -w.
 var version string
 
 type build struct {
@@ -80,7 +81,11 @@ func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 		c.String(http.StatusOK, "ok")
 	})
 	getHead(engine, "/healthz/db", func(c *gin.Context) {
+		begun := time.Now()
 		if err := checkDB(c.Request.Context()); err != nil {
+			if callerLeft(c, err, begun) {
+				return
+			}
 			// The cause stays in the log: a connection error names the host and
 			// the user, and this route sits behind no secret.
 			slog.Warn("database check failed", "err", err)
@@ -94,6 +99,30 @@ func newEngine(b build, checkDB func(context.Context) error) *gin.Engine {
 		_ = json.NewEncoder(c.Writer).Encode(b)
 	})
 	return engine
+}
+
+// statusCallerLeft is what a caller that hung up is answered, as Connect and the
+// web's proxy answer a canceled call. Nobody reads it, the caller is gone; it is
+// not a 5xx, so nothing in front counts the call as a failure of ours.
+const statusCallerLeft = 499
+
+// callerLeft ends the request of a caller that hung up while a shared read ran,
+// when err says so (rpc.Gone: its context was canceled and it had waited less than
+// a few seconds, as a navigation does). That is no fault of ours, so it is a
+// line at info and not the error of a read that failed, and it answers
+// statusCallerLeft with nothing a client could take for the answer. It reports
+// whether it did. A cancellation late in the request is slow work the caller gave
+// up on, and a deadline is never gone: both stay what the handler logs for any
+// failure.
+func callerLeft(c *gin.Context, err error, begun time.Time) bool {
+	ran := time.Since(begun)
+	if !rpc.Gone(c.Request.Context(), err, ran) {
+		return false
+	}
+	slog.InfoContext(c.Request.Context(), "caller left", "route", c.FullPath(), "after", ran)
+	c.Header("Cache-Control", "no-store")
+	c.Status(statusCallerLeft)
+	return true
 }
 
 // plainPath answers 404 to a path that needs cleaning: an empty segment that is

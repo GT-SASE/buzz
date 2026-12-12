@@ -575,15 +575,22 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 			if err != nil {
 				return err
 			}
-			// A cancel while it was archived freed seats it could not give away, so a
-			// restore gives them to whoever has waited longest.
-			var moved []notify.Recipient
-			if !archive {
-				if moved, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
-					return err
-				}
+			changes = append(changes, row)
+		}
+
+		// A cancel while it was archived freed seats it could not give away, so a
+		// restore gives them to whoever has waited longest. The rows stay locked
+		// until the commit, so as in Update the line of every occurrence is moved by
+		// one statement in one savepoint, once all of them are written.
+		promoted = make([][]notify.Recipient, len(changes))
+		if !archive && len(changes) > 0 {
+			moved, err := s.promoteManyInSavepoint(ctx, tx, changes, s.now())
+			if err != nil {
+				return err
 			}
-			changes, promoted = append(changes, row), append(promoted, moved)
+			for i, row := range changes {
+				promoted[i] = moved[row.ID]
+			}
 		}
 
 		if len(changes) > 0 {
