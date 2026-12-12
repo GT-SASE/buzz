@@ -8,7 +8,6 @@ import {
   isValidPageSlug,
   pageSlugProblem,
 } from "~/lib/page-slug";
-import { loadForRender } from "~/lib/render-load";
 
 export const PAGES_TAG = "pages";
 
@@ -62,11 +61,11 @@ const loadPublishedList = unstable_cache(
 
 /**
  * Every published page's slug and last edit, for the sitemap. Throws on a
- * database error (see `loadForRender`), so a blip does not become a sitemap
- * without pages.
+ * database error, so a blip does not become a sitemap without pages: Next
+ * drops a render that throws and keeps the last good copy.
  */
 export async function getPublishedPageList() {
-  const rows = await loadForRender("pages.list", loadPublishedList, []);
+  const rows = await loadPublishedList();
   return rows.map((row) => ({
     slug: row.slug,
     updatedAt: new Date(row.updatedAt),
@@ -76,11 +75,11 @@ export async function getPublishedPageList() {
 /**
  * A published page's content, or null for a draft, a missing slug, or no
  * database. Throws on a database error rather than answering "not found", so
- * a blip does not become a cached 404 (see `loadForRender`).
+ * a blip does not become a cached 404.
  */
 export async function getPublishedPage(slug: string) {
   if (!isValidPageSlug(slug)) return null;
-  return loadForRender("pages.load", () => loadPage(slug), null);
+  return loadPage(slug);
 }
 
 /**
@@ -129,5 +128,5 @@ const loadRedirect = unstable_cache(
  */
 export async function getPageRedirect(slug: string) {
   if (!process.env.DATABASE_URL || !isValidPageSlug(slug)) return null;
-  return loadForRender("pages.redirect", () => loadRedirect(slug), null);
+  return loadRedirect(slug);
 }

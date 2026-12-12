@@ -5,7 +5,6 @@ import { unstable_cache } from "next/cache";
 import { pool } from "@buzz/auth/db";
 
 import { CHAPTER_ZONE, EVENT_SETTLE_MS } from "~/lib/event-time";
-import { loadForRender } from "~/lib/render-load";
 
 export const CHAPTER_EVENTS_TAG = "chapter-events";
 
@@ -156,27 +155,18 @@ const loadChapterEvent = unstable_cache(
   cacheOptions,
 );
 
-/** The calendar, or the database error. */
-async function getChapterCalendar() {
+/**
+ * The calendar. Throws on a database error: a static page that does not render
+ * keeps serving its last good copy, instead of publishing an empty calendar
+ * over it. (The .ics feed, which an empty answer would turn into every
+ * subscriber's calendar losing its events, is the Go backend's.)
+ */
+export async function getChapterEvents() {
   const payload = await loadChapterEvents();
   return {
     upcoming: payload.upcoming.map(revive),
     past: payload.past.map(revive),
   };
-}
-
-/**
- * The calendar for a page, the sitemap or a `generateStaticParams`. Throws on a
- * database error (see `loadForRender`): a static page that does not render
- * keeps serving its last good copy, instead of publishing an empty calendar
- * over it. (The .ics feed, which an empty answer would turn into every
- * subscriber's calendar losing its events, is the Go backend's.)
- */
-export function getChapterEvents() {
-  return loadForRender("chapter.calendar", getChapterCalendar, {
-    upcoming: [],
-    past: [],
-  });
 }
 
 /** Ids are UUIDs; anything that cannot be one never reaches the database. */
@@ -191,7 +181,7 @@ const EVENT_ID = /^[A-Za-z0-9_-]{1,255}$/;
 export async function getChapterEvent(id: string) {
   if (!EVENT_ID.test(id)) return null;
   // The list is already cached and holds nearly every event anyone links to.
-  const { upcoming, past } = await getChapterCalendar();
+  const { upcoming, past } = await getChapterEvents();
   const listed = [...upcoming, ...past].find((event) => event.id === id);
   if (listed) return listed;
   const row = await loadChapterEvent(id);
