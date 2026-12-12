@@ -31,6 +31,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, url := testdb.New(t)
 	r := &rig{Limiter: New(pool), pool: pool, url: url, clock: &atomic.Int64{}}
 	r.clock.Store(start.UnixMilli())

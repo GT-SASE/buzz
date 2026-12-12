@@ -1,7 +1,35 @@
+/* The `ui-sdk` layer is declared first, so it is the lowest layer on every page
+   and the site's Preflight and utilities win. Its stylesheet (`ui-sdk.css`, 94 kB)
+   loads on member pages only (AGENTS.md "ui-sdk"). */
 @layer ui-sdk;
 @import "tailwindcss";
-@import "@ui-sdk/core/web.css" layer(ui-sdk);
 @import "tw-animate-css";
+
+/* What public pages took from that stylesheet before it moved: link underline
+   offset, tap tuning on controls, the site nav's Buttons (`<a
+   data-slot="button">`) not being selectable, and the grey of a Markdown rule.
+   Copied, same layer and values, so those pages look and behave as they did. */
+@layer ui-sdk {
+  a {
+    text-underline-offset: 0.1875rem;
+  }
+
+  :where(a, button, input, select, textarea, label, summary, [data-slot]) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-slot="button"] {
+    user-select: none;
+  }
+
+  /* Preflight's base layer wins on height and border, but sets no background,
+     so a CMS page's `---` rule showed web.css's grey through its faint border.
+     The light value of --ui-border; the site forces color-scheme light. */
+  hr {
+    background: oklch(0.919 0 0);
+  }
+}
 
 /* Pins `dark:` to an explicit class. Without this Tailwind v4 maps it to
    prefers-color-scheme, and the dark: utilities baked into every Watermelon

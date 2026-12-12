@@ -107,7 +107,12 @@ func buzzBeside(t *testing.T, b *testdb.Bot) (*testdb.Bot, []map[string]any) {
 		}
 	}
 	publicBefore := snapshotPublic(t, conn)
-	if _, err := conn.Exec(ctx, migrations.BotSQL); err != nil {
+	// The baseline alters bot_app, which every test of the server shares.
+	release, err := testdb.LockBotRoles(ctx, b.AdminURL)
+	noError(t, err)
+	_, err = conn.Exec(ctx, migrations.BotSQL)
+	release()
+	if err != nil {
 		t.Fatalf("apply the bot migrations: %v", err)
 	}
 

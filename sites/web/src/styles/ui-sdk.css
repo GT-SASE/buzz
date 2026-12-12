@@ -1,0 +1,6 @@
+/* ui-sdk's stylesheet, 94 kB raw. The member layout imports it, so only portal
+   pages load it: globals.css loads on every page, and the vendored UI's
+   `data-slot` parts (Dialog, Select, Button, Input) draw on these rules too, so
+   every member page needs them, not only the two that render ui-sdk components.
+   `layer(ui-sdk)` joins the layer globals.css declares first, the lowest. */
+@import "@ui-sdk/core/web.css" layer(ui-sdk);

@@ -31,13 +31,15 @@ WHERE e."archivedAt" IS NULL;
 
 -- name: ChapterNextEvent :one
 -- The soonest upcoming live event. currentCheckIns is counted from the rows,
--- not read from the column of that name.
+-- not read from the column of that name, for the one event that is returned
+-- (a LEFT JOIN with GROUP BY counted every upcoming event's before the LIMIT).
 SELECT e.id, e.title, e."startsAt", e.location, e."checkInEnabled",
-  count(c.id)::int AS current_check_ins, e."maxCheckIns"
+  n.current_check_ins, e."maxCheckIns"
 FROM buzz_event e
-LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS current_check_ins FROM buzz_event_check_in c WHERE c."eventId" = e.id
+) n
 WHERE e."archivedAt" IS NULL AND e."startsAt" >= @now::timestamptz
-GROUP BY e.id
 ORDER BY e."startsAt" ASC
 LIMIT 1;
 
@@ -59,10 +61,13 @@ WHERE e."startsAt" < @now::timestamptz
   AND e."archivedAt" IS NULL;
 
 -- name: ChapterAttendanceSeries :many
--- The newest 48 countable past events.
-SELECT e.id, e.title, e."startsAt", count(c.id)::int AS check_ins
+-- The newest 48 countable past events. The count runs for those 48 (a LEFT JOIN
+-- with GROUP BY counted every countable event's before the LIMIT).
+SELECT e.id, e.title, e."startsAt", n.check_ins
 FROM buzz_event e
-LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS check_ins FROM buzz_event_check_in c WHERE c."eventId" = e.id
+) n
 WHERE e."startsAt" < @now::timestamptz
   AND (sqlc.narg('since')::timestamptz IS NULL OR e."startsAt" >= sqlc.narg('since')::timestamptz)
   AND (
@@ -71,7 +76,6 @@ WHERE e."startsAt" < @now::timestamptz
     OR EXISTS (SELECT 1 FROM buzz_event_check_in any_check_in WHERE any_check_in."eventId" = e.id)
   )
   AND e."archivedAt" IS NULL
-GROUP BY e.id
 ORDER BY e."startsAt" DESC
 LIMIT 48;
 

@@ -3,7 +3,7 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { AuditAction, PointsSource } from "./actions";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
@@ -19,6 +19,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -344,6 +345,7 @@ function AuditLogPanel() {
             </ul>
             <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
               <Table label="Audit log" className="min-w-[48rem] text-left">
+                <TableCaption className="sr-only">Audit log</TableCaption>
                 <TableHeader className="bg-cream/40 border-hairline border-b">
                   <TableRow className="border-hairline">
                     <TableHead className={cn(columnHeading, "pr-6")}>
@@ -481,17 +483,25 @@ function LedgerPanel() {
   const [to, setTo] = useState("");
   const [offset, setOffset] = useState(0);
 
-  // The offset resets with the term in the same commit, as the roster search does.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
-      if (next === term) return;
+  const pending = useRef<number | undefined>(undefined);
+  // The term the timer last handed to `term`; the roster search says why the
+  // timer does not compare against `term` itself.
+  const applied = useRef("");
+
+  // The query follows `term`, which trails `search` by a pause in typing. The
+  // offset resets with the term in the same commit, as the roster search does.
+  // `applied` only changes from this timer or from clear.
+  const typeSearch = (value: string) => {
+    setSearch(value);
+    window.clearTimeout(pending.current);
+    pending.current = window.setTimeout(() => {
+      const next = value.trim();
+      if (next === applied.current) return;
+      applied.current = next;
       setTerm(next);
       setOffset(0);
     }, DEBOUNCE_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [search, term]);
+  };
 
   const range = dateRange(from, to);
 
@@ -522,6 +532,8 @@ function LedgerPanel() {
   };
 
   const clear = () => {
+    window.clearTimeout(pending.current);
+    applied.current = "";
     setSearch("");
     setTerm("");
     setSource("");
@@ -538,7 +550,7 @@ function LedgerPanel() {
             id="ledger-member"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => typeSearch(event.target.value)}
             placeholder="Name or email"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -597,6 +609,7 @@ function LedgerPanel() {
             </ul>
             <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
               <Table label="Points ledger" className="min-w-[48rem] text-left">
+                <TableCaption className="sr-only">Points ledger</TableCaption>
                 <TableHeader className="bg-cream/40 border-hairline border-b">
                   <TableRow className="border-hairline">
                     <TableHead className={cn(columnHeading, "pr-6")}>

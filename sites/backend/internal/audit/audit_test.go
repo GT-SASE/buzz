@@ -12,6 +12,7 @@ import (
 // after as NULL, text cut to 255 UTF-16 units, and the id and time from the
 // column defaults.
 func TestRecord(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_user (id, email, role) VALUES ('ada', 'ada@gatech.edu', 'ADMIN')`); err != nil {
 		t.Fatal(err)

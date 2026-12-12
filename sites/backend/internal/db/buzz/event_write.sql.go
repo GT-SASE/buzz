@@ -541,7 +541,7 @@ func (q *Queries) EventStartsAt(ctx context.Context, id string) (time.Time, erro
 }
 
 const eventUserByEmail = `-- name: EventUserByEmail :one
-SELECT id, name, email FROM buzz_user WHERE email = $1
+SELECT id, name, email FROM buzz_user WHERE lower(email) = lower($1)
 `
 
 type EventUserByEmailRow struct {
@@ -550,8 +550,9 @@ type EventUserByEmailRow struct {
 	Email string
 }
 
-// An exact match, as the TypeScript's eq(users.email, email) is. The caller has
-// lower-cased the address.
+// The caller has lower-cased the address. lower(email) is what buzz_user_email_lower_idx
+// indexes and what makes an address unique, so this reads one index entry
+// instead of every user, and finds a member whose address was stored in capitals.
 func (q *Queries) EventUserByEmail(ctx context.Context, email string) (EventUserByEmailRow, error) {
 	row := q.db.QueryRow(ctx, eventUserByEmail, email)
 	var i EventUserByEmailRow

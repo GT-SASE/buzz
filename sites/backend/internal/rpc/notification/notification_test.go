@@ -24,6 +24,7 @@ type rig struct {
 
 func newRig(t *testing.T) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	svc := New(pool)
 	svc.limit = rpctest.Limiter(pool)

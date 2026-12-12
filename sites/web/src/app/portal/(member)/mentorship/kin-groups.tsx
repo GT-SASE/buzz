@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -134,14 +134,14 @@ export function KinGroups({
             danger
             onConfirm={() => leave.mutate({})}
           >
-            <Button
+            <SoftButton
               type="button"
               variant="ghost"
               disabled={busy}
               className="text-ink-muted mt-3 h-11 px-0"
             >
               {leave.isPending ? "Leaving..." : "Leave this group"}
-            </Button>
+            </SoftButton>
           </ConfirmDialog>
         </section>
       )}
@@ -221,14 +221,14 @@ export function KinGroups({
                     </p>
                   )}
                   {canJoin && (
-                    <Button
+                    <SoftButton
                       type="button"
                       disabled={busy}
                       onClick={() => join.mutate({ groupId: group.id })}
                       className="bg-navy hover:bg-navy-deep mt-4 min-h-11 font-semibold text-white"
                     >
                       Join {group.name}
-                    </Button>
+                    </SoftButton>
                   )}
                 </li>
               );

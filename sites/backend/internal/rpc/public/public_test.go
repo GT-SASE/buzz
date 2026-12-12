@@ -78,6 +78,7 @@ func announce(t *testing.T, pool *pgxpool.Pool) *buzzv1.PublicServiceAnnouncemen
 }
 
 func TestAnnouncementReadsTheRowOfTheReservedSlug(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	if got := announce(t, pool); got.Banner != nil {
 		t.Fatalf("with no row: %v, want no banner", got)
@@ -111,6 +112,7 @@ func TestAnnouncementReadsTheRowOfTheReservedSlug(t *testing.T) {
 // A database that fails is an error and never "no banner": the web does not
 // cache a throw, and it would cache an empty answer for the hour.
 func TestAnnouncementFailsWhenTheDatabaseDoes(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	pool.Close()
 	if _, err := New(pool, 0).Announcement(t.Context(), connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{})); err == nil {
@@ -121,6 +123,7 @@ func TestAnnouncementFailsWhenTheDatabaseDoes(t *testing.T) {
 // A service with a ttl keeps what it read, so the callers it serves see a write
 // late, and one with none reads on every call and sees it at once.
 func TestAnnouncementIsKeptForTheTTLAndReadAgainWithNone(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	call := func(s *Service) *buzzv1.Banner {
 		t.Helper()
@@ -150,6 +153,7 @@ func TestAnnouncementIsKeptForTheTTLAndReadAgainWithNone(t *testing.T) {
 // reaches the query, which others may be waiting on, so a call that is already
 // over still reads the row and is not logged as a fault.
 func TestAnnouncementDoesNotFollowTheCallersContext(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -161,6 +165,8 @@ func TestAnnouncementDoesNotFollowTheCallersContext(t *testing.T) {
 
 // Callers that arrive while the query runs share it: with the table locked so the
 // query waits, ten callers put one query on the database, however many they are.
+// Not parallel: it waits a fixed 300 ms for the callers to join, which a loaded
+// machine running other tests beside it could cut short.
 func TestCallersShareOneQueryAtATime(t *testing.T) {
 	pool, _ := testdb.New(t)
 	lock, err := pool.Begin(t.Context())
@@ -257,6 +263,7 @@ func TestNoMessageOfPublicServiceHasAFieldForAPrivateValue(t *testing.T) {
 // With a member, a session, a draft page and an event with its check-in key all
 // in the database, the answer holds none of them.
 func TestAnnouncementReturnsNothingElseFromTheDatabase(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "zqxofficer", "SUPER_ADMIN")
 	for _, q := range []string{
