@@ -258,7 +258,7 @@ jobs:
             next-
       - run: bun install --frozen-lockfile
       - run: bun run vercel-build
-      # Gzipped JS and CSS per prerendered route against scripts/bundle-budget.mjs.
+      # Gzipped JS and CSS per prerendered route and per member portal route against scripts/bundle-budget.mjs.
       - run: bun scripts/bundle-budget.mjs
       # axe on the built marketing routes; serious and critical violations fail.
       # The runner image ships Chrome, which playwright-core drives.
