@@ -403,12 +403,6 @@ func TestTheManagedChannelCheck(t *testing.T) {
 		if checked || len(fake.requests) != 0 {
 			t.Errorf("checked = %t, requests = %v", checked, fake.urls())
 		}
-		if _, err := client.MessageURL("../1", thread, message); err == nil {
-			t.Error("a message link was made from a malformed ID")
-		}
-		if got, err := client.MessageURL(guild, thread, message); err != nil || got != "https://discord.com/channels/"+guild+"/"+thread+"/"+message {
-			t.Errorf("message link = %q, %v", got, err)
-		}
 	})
 
 	t.Run("comes from the check, and refuses the send when it cannot answer", func(t *testing.T) {

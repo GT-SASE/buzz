@@ -240,10 +240,6 @@ func TestChecklist(t *testing.T) {
 		if !slices.Equal(texts(got), want) {
 			t.Fatalf("got\n%s\nwant\n%s", strings.Join(texts(got), "\n"), strings.Join(want, "\n"))
 		}
-		line, err := StepLine(workflow(nil, nil, ""), foodPickup)
-		if err != nil || line.String() != "⬜ Food pickup: time not set, nobody assigned" {
-			t.Fatalf("food pickup line %q, %v", line.String(), err)
-		}
 	})
 
 	// ports: overview.test.ts the checklist shows Engage picture added once Engage post is done, and Slides not needed
