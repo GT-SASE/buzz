@@ -75,10 +75,12 @@ env = "PRIVATE_API_URL"
 #                 function and file:line; only a debugger needs DWARF
 #   -buildvcs=false no commit, time or dirty flag stamped in. Nothing reads
 #                 debug.ReadBuildInfo; the commit is VERCEL_GIT_COMMIT_SHA at runtime
+# The sha256 is for the log only: it comes after the migration, so a missing
+# sha256sum must not fail the deploy (the braces keep a failed build failing).
 [services.backend]
 root = "sites/backend/"
 framework = "go"
-buildCommand = 'export GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly; OUT="${VERCEL_OUTPUT_FILE:-bin/server}"; go version && go env GOARCH GOAMD64 && go mod verify && if [ "$VERCEL_ENV" = production ]; then go run ./cmd/buzzctl migrate up buzz; fi && go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$OUT" ./cmd/server && sha256sum "$OUT"'
+buildCommand = 'export GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly; OUT="${VERCEL_OUTPUT_FILE:-bin/server}"; go version && go env GOARCH GOAMD64 && go mod verify && if [ "$VERCEL_ENV" = production ]; then go run ./cmd/buzzctl migrate up buzz; fi && go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$OUT" ./cmd/server && { sha256sum "$OUT" || true; }'
 ignoreCommand = 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; *) exit 1;; esac'
 
 # The first match wins, and a request routed into a service is never retried on

@@ -151,7 +151,7 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
-      # A restored cache is not trusted: every module in it must still match go.sum.
+      # A restored cache is not trusted: the modules this build uses must still match go.sum.
       - run: go mod verify
       # The tests make and drop a database each. None of it needs to survive a crash,
       # so the server skips the syncs that make a commit wait for the disk.
@@ -234,7 +234,10 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+      # The lint tools run from the restored cache too: the modules of the service
+      # and of tools/go.mod must both still match their go.sum.
       - run: go mod verify
+      - run: go mod verify -modfile=tools/go.mod
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
       # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
@@ -311,10 +314,11 @@ jobs:
       - name: The two builds are the same bytes
         run: |
           status=0
+          goroot=$(go env GOROOT)
           for cmd in server buzzctl; do
             sum_a=$(sha256sum "/tmp/repro-a/$cmd" | cut -d ' ' -f 1)
             sum_b=$(sha256sum "/tmp/repro-b/$cmd" | cut -d ' ' -f 1)
-            echo "$cmd $sum_a" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "- $cmd $sum_a" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ "$sum_a" != "$sum_b" ]; then
               echo "::error::$cmd differs between the two builds: $sum_a and $sum_b"
               go version -m "/tmp/repro-a/$cmd"
@@ -322,7 +326,7 @@ jobs:
               status=1
             fi
             for tree in a b; do
-              for path in "$GITHUB_WORKSPACE" "$HOME" /home/builder; do
+              for path in "$GITHUB_WORKSPACE" "$HOME" /home/builder "$goroot"; do
                 if grep -aqF -- "$path" "/tmp/repro-$tree/$cmd"; then
                   echo "::error::$cmd built in $tree holds the path $path"
                   status=1
