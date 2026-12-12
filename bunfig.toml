@@ -16,6 +16,11 @@ publicHoistPattern = ["*eslint*", "*prettier*"]
 # Links each peer from the tree (as pnpm did); off, typescript-eslint falls
 # through to the hidden hoist and loads TypeScript 7, which it rejects.
 peer = true
+# A fresh resolution (no lockfile, or a Bun that cannot read this one, as on
+# Vercel's first install: vercel.toml) skips a version published in the last 3
+# days. A locked install ignores it. Every range floor in a package.json has to
+# be older than this, or a fresh resolve fails: dependabot.yml waits as long.
+minimumReleaseAge = 259200
 
 [test]
 preload = ["./tests/setup/env.ts"]

@@ -39,7 +39,11 @@ framework = "nextjs"
 # read bun.lock (lockfileVersion 3), resolves from scratch and saves a different
 # lockfile over it. So this install first puts the committed bun.lock back, then
 # runs the Bun that wrote it, the packageManager one. A test keeps the two the
-# same.
+# same. That first install is the one unpinned step: no lockfile, so it takes
+# whatever npm serves. Two settings in the repo cover it. package.json's empty
+# `trustedDependencies` runs no dependency's lifecycle script (Bun's own default
+# list would have run @bufbuild/buf's), and bunfig.toml's minimumReleaseAge skips
+# a version published in the last 3 days. A test pins both.
 installCommand = "cd ../.. && git checkout -- bun.lock && bun x bun@1.4.5 install --frozen-lockfile"
 buildCommand = "cd ../.. && bun run vercel-build"
 # Dependabot's branches would each build a preview and use up the 100 deployments

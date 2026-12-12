@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 
+import { turboBuildCommand } from "../../scripts/vercel-build.mjs";
+
 type Service = {
   root: string;
   framework: string;
@@ -184,7 +186,9 @@ describe("vercel deploy", () => {
     // goose owns the migrations (P33), so the Next build no longer applies any.
     const script = readFileSync("scripts/vercel-build.mjs", "utf8");
     expect(script).not.toContain("db:migrate");
-    expect(script).toContain("turbo run build --filter=@buzz/web");
+    expect(turboBuildCommand({})).toBe(
+      "bun x turbo run build --filter=@buzz/web",
+    );
 
     // The backend's own build replaces the Go preset's, so it migrates in
     // production only (a preview shares the production database), before it
@@ -221,6 +225,106 @@ describe("vercel deploy", () => {
     ]) {
       expect(existsSync(dir), dir).toBe(false);
     }
+  });
+
+  // Turbo's Remote Cache is unsigned (`remoteCache.signature` stays off), so an
+  // entry is trusted by its hash alone, and the token that writes it is in the
+  // same-repo PR CI jobs and in every preview build, which runs branch code. A
+  // production build must not replay one: `--cache=local:rw` is no remote read
+  // and no remote write. Every other environment keeps the Remote Cache.
+  it("builds production without the Remote Cache and every other environment with it", () => {
+    const base = "bun x turbo run build --filter=@buzz/web";
+    expect(turboBuildCommand({ VERCEL_ENV: "production" })).toBe(
+      `${base} --cache=local:rw`,
+    );
+    for (const env of [
+      {},
+      { VERCEL_ENV: "preview" },
+      { VERCEL_ENV: "development" },
+    ]) {
+      expect(turboBuildCommand(env)).toBe(base);
+    }
+  });
+
+  it("runs the turbo command as a script, with the flag only in production", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vercel-build-"));
+    try {
+      // A `bun` that only records its arguments, first on the PATH of the
+      // `sh -c` that the script's execSync starts.
+      const log = join(dir, "calls.log");
+      writeFileSync(
+        join(dir, "bun"),
+        ["#!/bin/sh", `echo "$*" >> '${log}'`, ""].join("\n"),
+      );
+      chmodSync(join(dir, "bun"), 0o755);
+
+      const run = (vercelEnv: string | undefined) => {
+        rmSync(log, { force: true });
+        const env: Record<string, string | undefined> = {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          VERCEL_ENV: vercelEnv,
+        };
+        if (vercelEnv === undefined) delete env.VERCEL_ENV;
+        const result = Bun.spawnSync(
+          [process.execPath, "scripts/vercel-build.mjs"],
+          { env },
+        );
+        expect(result.exitCode).toBe(0);
+        return readFileSync(log, "utf8").trimEnd().split("\n");
+      };
+
+      expect(run("production")).toEqual([
+        "x turbo run build --filter=@buzz/web --cache=local:rw",
+      ]);
+      expect(run("preview")).toEqual(["x turbo run build --filter=@buzz/web"]);
+      expect(run(undefined)).toEqual(["x turbo run build --filter=@buzz/web"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Vercel's first `bun install` (see the comment on installCommand in
+  // vercel.toml) has no lockfile it can read, so it takes whatever npm serves
+  // and would run the lifecycle script of any package on Bun's built-in trust
+  // list: today @bufbuild/buf's postinstall (it only checks the platform binary,
+  // which bin/buf finds without it). sharp is on that list too, but 0.35 has no
+  // install script: it loads its prebuilt @img/sharp-* package. An explicit empty
+  // list replaces the built-in one, and the age gate keeps a version published
+  // in the last 3 days out of a fresh resolution.
+  it("keeps the unpinned first install from running scripts or taking a fresh release", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+      trustedDependencies?: string[];
+    };
+    expect(pkg.trustedDependencies).toEqual([]);
+    // bun.lock records it (Bun 1.4 writes the field), so a lock made without it
+    // is stale.
+    expect(readFileSync("bun.lock", "utf8")).toContain(
+      '\n  "trustedDependencies": [],\n',
+    );
+
+    const bunfig = Bun.TOML.parse(readFileSync("bunfig.toml", "utf8")) as {
+      install: { minimumReleaseAge?: number };
+    };
+    const age = bunfig.install.minimumReleaseAge;
+    expect(age).toBeGreaterThanOrEqual(3 * 86400);
+
+    // A range floor younger than the age cannot be resolved fresh, so Dependabot
+    // must not propose one: its cooldown is at least as long.
+    const dependabot = Bun.YAML.parse(
+      readFileSync(".github/dependabot.yml", "utf8"),
+    ) as {
+      updates: {
+        "package-ecosystem": string;
+        cooldown?: { "default-days"?: number };
+      }[];
+    };
+    const bun = dependabot.updates.find(
+      (u) => u["package-ecosystem"] === "bun",
+    );
+    expect(
+      (bun?.cooldown?.["default-days"] ?? 0) * 86400,
+    ).toBeGreaterThanOrEqual(age!);
   });
 
   // The same source must give the same bytes (docs/go-backend.md#reproducible-build):

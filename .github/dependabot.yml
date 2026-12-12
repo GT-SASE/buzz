@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # bunfig.toml's minimumReleaseAge is 3 days: a range floor younger than that
+    # cannot be resolved fresh, which is how Vercel's first install runs.
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     groups:
       react:
