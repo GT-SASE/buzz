@@ -142,7 +142,13 @@ export function SiteNavShell({
         aria-label="Primary"
         className="max-w-content mx-auto flex items-center justify-between gap-3 px-5 py-3 sm:gap-6 sm:px-6 sm:py-4"
       >
-        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center">
+        <Link
+          href="/"
+          // On the home page this link points at itself; prefetching it
+          // refetches the page the visitor is already on.
+          prefetch={pathname === "/" ? false : undefined}
+          className="inline-flex min-h-11 shrink-0 items-center"
+        >
           {brand}
         </Link>
 

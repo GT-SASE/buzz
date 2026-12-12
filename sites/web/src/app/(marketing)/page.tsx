@@ -130,13 +130,16 @@ export default async function Home() {
       <Marquee items={marqueeItems} />
 
       {/* The photograph is decorative, so it takes an empty alt and sits behind
-          a scrim that holds the gold at AA for large text. */}
+          a scrim that holds the gold at AA for large text. Opacity and scrim
+          leave about 4% of it showing, so `sizes` asks a phone for a fraction
+          of the slot: 25vw picks the 384w candidate on a 2x to 3x phone, not
+          the 1200w one that 100vw picks at 412px and 2.6x. */}
       <section className="bg-navy relative overflow-hidden px-5 py-14 sm:px-6 sm:py-24">
         <Image
           src={homePhotos.generalBody.src}
           alt=""
           fill
-          sizes="100vw"
+          sizes="(min-width: 1024px) 100vw, 25vw"
           placeholder="blur"
           className="object-cover object-center opacity-25"
         />

@@ -58,6 +58,13 @@ const components: Components = {
       />
     );
   },
+  // Officers embed these by URL or upload, and the page body has no stored
+  // dimensions, so there is no width/height to reserve space with yet. Lazy and
+  // async keep a large image off the critical path of the scripts.
+  img: ({ node: _node, ...props }) => (
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- alt comes from the Markdown source through props
+    <img {...props} loading="lazy" decoding="async" />
+  ),
   code: ({ node: _node, ...props }) => (
     <code {...props} className="bg-cream rounded px-1.5 py-0.5 text-[0.9em]" />
   ),
