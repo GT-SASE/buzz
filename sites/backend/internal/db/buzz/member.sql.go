@@ -98,32 +98,6 @@ func (q *Queries) GraduationYears(ctx context.Context, userIds []string) ([]Grad
 	return items, nil
 }
 
-const hiddenNames = `-- name: HiddenNames :many
-SELECT "userId" FROM buzz_leaderboard_preference
-WHERE "userId" = ANY($1::text[]) AND "hideName"
-`
-
-// Which of these members have hidden their name on the board.
-func (q *Queries) HiddenNames(ctx context.Context, userIds []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, hiddenNames, userIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var userId string
-		if err := rows.Scan(&userId); err != nil {
-			return nil, err
-		}
-		items = append(items, userId)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const hideName = `-- name: HideName :one
 SELECT "hideName" FROM buzz_leaderboard_preference WHERE "userId" = $1
 `
@@ -156,9 +130,11 @@ WITH totals AS (
   FROM totals t
 )
 SELECT r.user_id, r.rank::int AS rank, r.position::int AS position, u.name,
-       r.total_points::int AS total_points, r.total_events::int AS total_events
+       r.total_points::int AS total_points, r.total_events::int AS total_events,
+       coalesce(p."hideName", false) AS hide_name
 FROM ranked r
 JOIN buzz_user u ON u.id = r.user_id
+LEFT JOIN buzz_leaderboard_preference p ON p."userId" = r.user_id
 WHERE r.position <= $1::int OR r.user_id = $2::text
 ORDER BY r.position ASC
 LIMIT $3::int
@@ -179,6 +155,7 @@ type LeaderboardRow struct {
 	Name        pgtype.Text
 	TotalPoints int32
 	TotalEvents int32
+	HideName    bool
 }
 
 // The standings of the events that started in [from_at, to_at), or of all of
@@ -191,7 +168,8 @@ type LeaderboardRow struct {
 // rank is the competition rank (1, 1, 1, 4). position is the place in the
 // stable listing order (points, earlier first row, id), which the limit cuts
 // at. Only the first top_n positions and the viewer's own row leave the
-// database.
+// database. hide_name is whether the member chose to hide their name; one who
+// never saved a choice is shown.
 func (q *Queries) Leaderboard(ctx context.Context, arg LeaderboardParams) ([]LeaderboardRow, error) {
 	rows, err := q.db.Query(ctx, leaderboard,
 		arg.TopN,
@@ -214,6 +192,7 @@ func (q *Queries) Leaderboard(ctx context.Context, arg LeaderboardParams) ([]Lea
 			&i.Name,
 			&i.TotalPoints,
 			&i.TotalEvents,
+			&i.HideName,
 		); err != nil {
 			return nil, err
 		}

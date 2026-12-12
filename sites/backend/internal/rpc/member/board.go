@@ -3,7 +3,6 @@ package member
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -93,20 +92,10 @@ func (s *Service) Leaderboard(ctx context.Context, req *connect.Request[buzzv1.M
 		return nil, err
 	}
 
-	ids := make([]string, len(ranked))
-	for i, r := range ranked {
-		ids[i] = r.UserID
-	}
-	hidden, err := s.q.HiddenNames(ctx, ids)
-	// A preview built before the preference table: nobody can have opted out.
-	if err != nil && !db.IsUndefinedTable(err) {
-		return nil, err
-	}
-
 	rows := make([]boardRow, len(ranked))
 	for i, r := range ranked {
 		rows[i] = boardRow{
-			userID: r.UserID, rank: r.Rank, position: r.Position, hidden: slices.Contains(hidden, r.UserID),
+			userID: r.UserID, rank: r.Rank, position: r.Position, hidden: r.HideName,
 			totalPoints: r.TotalPoints, totalEvents: r.TotalEvents,
 		}
 		if r.Name.Valid {

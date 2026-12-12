@@ -127,16 +127,16 @@ func seedMemberReads(f *fixture) []string {
 }
 
 // roundTrips is what each read sends the server for each member: Home,
-// Upcoming and RsvpState, in that order. A member who waits in line at N events
-// costs N more statements (EventWaitlistAhead, one for each): Home is 7 + N,
-// Upcoming and RsvpState 4 + N, and one fewer of each for a member who waits
-// nowhere (u2).
+// Upcoming and RsvpState, in that order. It is the same for every member, however
+// many lines they stand in. Before the seats were counted in the queries that
+// list the events, it was 7 + N, 4 + N and 4 + N for the N events a member waits
+// on (ada: 11, 8, 8).
 var roundTrips = map[string][3]int{
-	"ada": {11, 8, 8},
-	"bob": {8, 5, 5},
-	"cy":  {8, 5, 5},
-	"u1":  {8, 5, 5},
-	"u2":  {7, 4, 4},
+	"ada": {3, 1, 1},
+	"bob": {3, 1, 1},
+	"cy":  {3, 1, 1},
+	"u1":  {3, 1, 1},
+	"u2":  {3, 1, 1},
 }
 
 // inIdOrder is an RsvpState answer with each list sorted by event id. The lists
