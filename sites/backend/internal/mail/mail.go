@@ -71,7 +71,8 @@ func EnvWarning(getenv func(string) string) string {
 }
 
 func fromEnv(getenv func(string) string) (*Mailer, string) {
-	key, from, replyTo := getenv("RESEND_API_KEY"), getenv("MAIL_FROM"), getenv("MAIL_REPLY_TO")
+	// A key pasted into Vercel with a trailing newline would fail every login.
+	key, from, replyTo := strings.TrimSpace(getenv("RESEND_API_KEY")), getenv("MAIL_FROM"), getenv("MAIL_REPLY_TO")
 	var warning string
 	switch {
 	case key == "" && from == "":
@@ -82,7 +83,7 @@ func fromEnv(getenv func(string) string) (*Mailer, string) {
 	case !bareAddress(from):
 		warning = "RESEND_API_KEY is set but MAIL_FROM is not one bare email address. Resend is not used."
 	default:
-		return &Mailer{User: from, ReplyTo: replyTo, Transport: newSMTP(resendHost, resendUser, key)}, ""
+		return &Mailer{User: from, ReplyTo: replyTo, Transport: newResend(key)}, ""
 	}
 	user, pass := getenv("GMAIL_USER"), getenv("GMAIL_APP_PASSWORD")
 	if user == "" || pass == "" {
@@ -92,10 +93,14 @@ func fromEnv(getenv func(string) string) (*Mailer, string) {
 }
 
 // bareAddress reports whether s is one address and nothing else: no display name,
-// no angle brackets, no comment, no line break.
+// no angle brackets, no comment, no space or line break, and ASCII only:
+// net/mail takes any non-ASCII rune, U+0085 and U+2028 too, as part of an address,
+// and the envelope goes out without SMTPUTF8.
 func bareAddress(s string) bool {
-	if strings.ContainsAny(s, "\r\n") {
-		return false
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x21 || s[i] > 0x7e {
+			return false
+		}
 	}
 	a, err := mail.ParseAddress(s)
 	return err == nil && a.Name == "" && a.Address == s

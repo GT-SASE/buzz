@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -217,13 +218,18 @@ type received struct{ auth, from, rcpt, data string }
 // machine. It records the conversation and answers 250 to everything.
 func fakeSMTP(t *testing.T) (addr string, got <-chan received) {
 	t.Helper()
-	return fakeSMTPAt(t, nil, "235 ok")
+	return fakeSMTPAt(t, nil, nil)
 }
 
 // fakeSMTPAt is fakeSMTP that speaks TLS from the first byte, as port 465 does,
-// when tlsConf is not nil, and answers a login with authReply.
-func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, authReply string) (addr string, got <-chan received) {
+// when tlsConf is not nil. refuse, when not nil, is asked about the greeting
+// (cmd ""), each command line and the end of the message (cmd "."), and a reply it
+// returns is sent in place of the usual one.
+func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, refuse func(cmd string) string) (addr string, got <-chan received) {
 	t.Helper()
+	if refuse == nil {
+		refuse = func(string) string { return "" }
+	}
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -242,13 +248,17 @@ func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, authReply string) (addr strin
 		reply := func(s string) { _, _ = io.WriteString(conn, s+"\r\n") }
 		r := bufio.NewReader(conn)
 		var rec received
-		reply("220 fake ESMTP")
+		reply(cmp.Or(refuse(""), "220 fake ESMTP"))
 		for {
 			line, err := r.ReadString('\n')
 			if err != nil {
 				return
 			}
 			cmd := strings.TrimRight(line, "\r\n")
+			if refusal := refuse(cmd); refusal != "" {
+				reply(refusal)
+				continue
+			}
 			switch {
 			case strings.HasPrefix(cmd, "EHLO"):
 				reply("250-fake")
@@ -256,7 +266,7 @@ func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, authReply string) (addr strin
 			case strings.HasPrefix(cmd, "AUTH PLAIN "):
 				b, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(cmd, "AUTH PLAIN "))
 				rec.auth = strings.ReplaceAll(string(b), "\x00", "|")
-				reply(authReply)
+				reply("235 ok")
 			case strings.HasPrefix(cmd, "MAIL FROM:"):
 				rec.from = strings.TrimPrefix(cmd, "MAIL FROM:")
 				reply("250 ok")
@@ -275,7 +285,7 @@ func fakeSMTPAt(t *testing.T, tlsConf *tls.Config, authReply string) (addr strin
 					data.WriteString(strings.TrimPrefix(l, "."))
 				}
 				rec.data = data.String()
-				reply("250 ok")
+				reply(cmp.Or(refuse("."), "250 ok"))
 			case cmd == "QUIT":
 				reply("221 bye")
 				out <- rec

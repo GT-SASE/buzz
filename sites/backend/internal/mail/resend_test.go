@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"net"
 	"net/mail"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,11 @@ type account struct{ host, login, pass, from string }
 
 func accountOf(t *testing.T, m *Mailer) account {
 	t.Helper()
-	tr, ok := m.Transport.(*smtpTransport)
+	next := m.Transport
+	if paced, ok := next.(*pacedTransport); ok {
+		next = paced.next
+	}
+	tr, ok := next.(*smtpTransport)
 	if !ok {
 		t.Fatalf("transport is %T, want the SMTP transport", m.Transport)
 	}
@@ -68,6 +73,11 @@ func TestFromEnvPicksTheProvider(t *testing.T) {
 		{"MAIL_FROM without a key falls back to gmail", merged(gmailVars, map[string]string{"MAIL_FROM": testFrom}), viaGmail, "RESEND_API_KEY"},
 		{"MAIL_FROM with an empty key falls back to gmail", merged(gmailVars, map[string]string{"RESEND_API_KEY": "", "MAIL_FROM": testFrom}), viaGmail, "RESEND_API_KEY"},
 		{"MAIL_FROM without a key and no gmail is not configured", map[string]string{"MAIL_FROM": testFrom}, nil, "RESEND_API_KEY"},
+		// A paste into Vercel can leave white space around the key, which would fail
+		// every login with a 535.
+		{"a key with a trailing newline is trimmed", map[string]string{"RESEND_API_KEY": testKey + "\n", "MAIL_FROM": testFrom}, viaResend, ""},
+		{"a key with spaces around it is trimmed", map[string]string{"RESEND_API_KEY": "  " + testKey + " \r\n", "MAIL_FROM": testFrom}, viaResend, ""},
+		{"a key of white space is no key", merged(gmailVars, map[string]string{"RESEND_API_KEY": " \n", "MAIL_FROM": testFrom}), viaGmail, "RESEND_API_KEY"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// MAIL_REPLY_TO applies to whichever account sends.
@@ -108,8 +118,13 @@ func TestFromEnvPicksTheProvider(t *testing.T) {
 		"ada@example.org\r\nBcc: bob@example.org",
 		"ada@example.org\n",
 		" ada@example.org",
+		// net/mail takes any non-ASCII rune as part of an address, and the envelope
+		// has no SMTPUTF8.
+		"ada\u0085@example.org",
+		"ada\u2028@example.org",
+		"ädä@exämple.org",
 	} {
-		t.Run("invalid MAIL_FROM "+strings.NewReplacer("\r", `\r`, "\n", `\n`).Replace(from), func(t *testing.T) {
+		t.Run("invalid MAIL_FROM "+strconv.QuoteToASCII(from), func(t *testing.T) {
 			bad := map[string]string{"RESEND_API_KEY": testKey, "MAIL_FROM": from}
 			withGmail := env(merged(bad, gmailVars))
 			if m := FromEnv(withGmail); m == nil || accountOf(t, m) != *viaGmail {
@@ -180,13 +195,15 @@ func TestResendTransportSpeaksSMTP(t *testing.T) {
 
 	for _, method := range []string{"REQUEST", "CANCEL"} {
 		t.Run(method, func(t *testing.T) {
-			addr, got := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, "235 ok")
+			addr, got := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil)
 			m := FromEnv(env(map[string]string{
 				"RESEND_API_KEY": testKey, "MAIL_FROM": testFrom, "MAIL_REPLY_TO": "officers@example.com",
 				// Gmail's account must not leak into a Resend send.
 				"GMAIL_USER": testUser, "GMAIL_APP_PASSWORD": testPass,
 			}))
-			tr := m.Transport.(*smtpTransport)
+			paced := m.Transport.(*pacedTransport)
+			paced.pacer = newPacer(0) // the shared pacer would make this test wait
+			tr := paced.next.(*smtpTransport)
 			if tr.host != resendHost {
 				t.Fatalf("host = %q, want %q", tr.host, resendHost)
 			}
@@ -258,7 +275,7 @@ func TestResendTransportSpeaksSMTP(t *testing.T) {
 func TestTLSIsCheckedAgainstTheHostItDials(t *testing.T) {
 	cert, pool := testCert(t, resendHost)
 	serve := func() string {
-		addr, _ := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, "235 ok")
+		addr, _ := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil)
 		return addr
 	}
 
@@ -303,7 +320,7 @@ func TestTLSIsCheckedAgainstTheHostItDials(t *testing.T) {
 // out of the error that notify logs.
 func TestARefusedLoginDoesNotPutTheKeyInTheError(t *testing.T) {
 	cert, pool := testCert(t, resendHost)
-	addr, _ := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, "535 5.7.8 Authentication failed")
+	addr, _ := fakeSMTPAt(t, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, refusing("AUTH", "535 5.7.8 Authentication failed"))
 	tr := newSMTP(resendHost, resendUser, testKey)
 	tr.dial = dialTLS(tr.host, addr, pool)
 	err := (&Mailer{User: testFrom, Transport: tr}).Send(t.Context(), "ada@example.com", "Hello", "Body")
