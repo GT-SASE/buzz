@@ -124,7 +124,12 @@ export function PortalSidebar({
 
 function Brand() {
   return (
-    <Link href="/" className="inline-flex min-h-11 shrink-0 items-center">
+    <Link
+      href="/"
+      // Every portal page would otherwise prefetch the marketing home page.
+      prefetch={false}
+      className="inline-flex min-h-11 shrink-0 items-center"
+    >
       <Wordmark tone="dark" />
     </Link>
   );

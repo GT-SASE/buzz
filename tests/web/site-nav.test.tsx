@@ -3,19 +3,25 @@ import userEvent from "@testing-library/user-event";
 import type { MouseEvent, ReactNode } from "react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
+let pathname = "/events";
+mock.module("next/navigation", () => ({ usePathname: () => pathname }));
+
 mock.module("next/link", () => ({
   default: ({
     href,
     children,
     onClick,
+    prefetch,
     ...props
   }: {
     href: string;
     children: ReactNode;
     onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+    prefetch?: boolean;
   }) => (
     <a
       href={href}
+      data-prefetch={String(prefetch)}
       onClick={(event) => {
         onClick?.(event);
         event.preventDefault();
@@ -27,8 +33,8 @@ mock.module("next/link", () => ({
   ),
 }));
 
-import { SiteNav } from "~/components/site/site-nav";
-import { navGroups } from "~/data/site";
+const { SiteNav } = await import("~/components/site/site-nav");
+const { navGroups } = await import("~/data/site");
 
 /** Where the page is scrolled to, and the scroll event the browser would fire. */
 function scrollTo(y: number) {
@@ -41,6 +47,7 @@ function scrollTo(y: number) {
 afterEach(() => {
   cleanup();
   scrollTo(0);
+  pathname = "/events";
 });
 
 const group = navGroups.find(
@@ -91,5 +98,21 @@ describe("site nav scroll tint", () => {
     });
     const { container } = render(<SiteNav />);
     expect(tinted(container)).toBe(false);
+  });
+});
+
+describe("site nav home link", () => {
+  const homeLink = (container: HTMLElement) =>
+    container.querySelector('nav a[href="/"]')!;
+
+  it("does not prefetch the page it is already on", () => {
+    pathname = "/";
+    const { container } = render(<SiteNav />);
+    expect(homeLink(container).getAttribute("data-prefetch")).toBe("false");
+  });
+
+  it("keeps Next's default prefetch from every other page", () => {
+    const { container } = render(<SiteNav />);
+    expect(homeLink(container).getAttribute("data-prefetch")).toBe("undefined");
   });
 });

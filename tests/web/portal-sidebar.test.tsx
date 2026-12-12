@@ -7,19 +7,22 @@ mock.module("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch,
     ...props
   }: {
     href: string;
     children: ReactNode;
+    prefetch?: boolean;
   }) => (
-    <a href={href} {...props}>
+    <a href={href} data-prefetch={String(prefetch)} {...props}>
       {children}
     </a>
   ),
 }));
 
-import { SidebarContents } from "~/app/portal/_components/portal-sidebar";
-import { adminNav, portalNav } from "~/data/portal";
+const { SidebarContents } =
+  await import("~/app/portal/_components/portal-sidebar");
+const { adminNav, portalNav } = await import("~/data/portal");
 
 afterEach(cleanup);
 
@@ -102,6 +105,16 @@ describe("portal sidebar", () => {
     expect(
       nav.getByRole("link", { name: "Check in" }).getAttribute("aria-current"),
     ).toBe("page");
+  });
+
+  it("does not prefetch the marketing home page from the logo link", () => {
+    const nav = renderAt("/portal", false);
+    const logo = document.querySelector('a[href="/"]')!;
+    expect(logo.getAttribute("data-prefetch")).toBe("false");
+    // The nav links keep Next's default prefetch.
+    for (const link of nav.getAllByRole("link")) {
+      expect(link.getAttribute("data-prefetch")).toBe("undefined");
+    }
   });
 
   it("closes the menu on any link, the page already open included", async () => {
