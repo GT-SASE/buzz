@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -58,8 +60,12 @@ func mountEventsICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now f
 			feedUnavailable(c)
 			return
 		}
+		begun := time.Now()
 		body, err := memo.get(c.Request.Context())
 		if err != nil {
+			if callerLeft(c, err, begun) {
+				return
+			}
 			// A connection error names the host and the user: it stays in the log.
 			slog.ErrorContext(c.Request.Context(), "events feed failed", "err", err)
 			feedUnavailable(c)
@@ -81,7 +87,9 @@ func feedUnavailable(c *gin.Context) {
 // cachedProbe does for /healthz/db: callers that arrive while a read runs share
 // its answer. Only a success is kept. A failure is passed to the callers that
 // were waiting and the next caller reads again, so one blip never becomes a
-// minute of 503s, and a failure is never taken for the calendar.
+// minute of 503s, and a failure is never taken for the calendar. A caller waits
+// for the read no longer than its own context lasts, and the read goes on
+// without it.
 type feedMemo struct {
 	render func(context.Context, time.Time) ([]byte, error)
 	ttl    time.Duration
@@ -97,33 +105,54 @@ func newFeedMemo(render func(context.Context, time.Time) ([]byte, error), ttl ti
 	return &feedMemo{render: render, ttl: ttl, now: now}
 }
 
+// get returns the feed, read at most once per ttl. A caller whose context ends
+// first is answered with its error at once: a calendar app that hangs up must not
+// hold its request, and the connection under it, for as long as the database
+// takes (eventsICSTimeout at most). The read goes on for the callers still
+// waiting, and is kept when it ends, so the next call finds it.
 func (m *feedMemo) get(ctx context.Context) ([]byte, error) {
 	if body, ok := m.fresh(); ok {
 		return body, nil
 	}
-	v, err, _ := m.flight.Do("feed", func() (any, error) {
-		// A caller that missed the memo just as another's read finished comes here as a
-		// flight of its own. It takes that answer, and does not read again.
-		if body, ok := m.fresh(); ok {
-			return body, nil
+	res := m.flight.DoChan("feed", func() (any, error) { return m.read(ctx) })
+	select {
+	case r := <-res:
+		if r.Err != nil {
+			return nil, r.Err
 		}
-		// The caller that starts the read may hang up while others wait on it.
-		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventsICSTimeout)
-		defer cancel()
-		at := m.now()
-		body, err := m.render(rctx, at)
-		if err != nil {
-			return nil, err
-		}
-		m.mu.Lock()
-		m.at, m.body = at, body
-		m.mu.Unlock()
+		body, _ := r.Val.([]byte)
 		return body, nil
-	})
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// read is the read the callers of get share. DoChan runs it on a goroutine of its
+// own, where nothing can recover a panic and the process would end, so a panic in
+// render is returned as an error with its stack, and ends the read as any error
+// does.
+func (m *feedMemo) read(ctx context.Context) (_ any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("events feed render panicked: %v\n%s", p, debug.Stack())
+		}
+	}()
+	// A caller that missed the memo just as another's read finished comes here as a
+	// flight of its own. It takes that answer, and does not read again.
+	if body, ok := m.fresh(); ok {
+		return body, nil
+	}
+	// The caller that starts the read may hang up while others wait on it.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventsICSTimeout)
+	defer cancel()
+	at := m.now()
+	body, err := m.render(rctx, at)
 	if err != nil {
 		return nil, err
 	}
-	body, _ := v.([]byte)
+	m.mu.Lock()
+	m.at, m.body = at, body
+	m.mu.Unlock()
 	return body, nil
 }
 

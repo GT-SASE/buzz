@@ -65,7 +65,8 @@ func TestCachedProbeCachesAFailureToo(t *testing.T) {
 }
 
 // A flood arriving together shares one probe, and a caller that hangs up does
-// not cancel it for the rest.
+// not cancel it for the rest: it leaves with its own error, and the others get the
+// probe's answer.
 func TestCachedProbeSharesOneProbeAmongConcurrentCallers(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int64
@@ -80,14 +81,18 @@ func TestCachedProbeSharesOneProbeAmongConcurrentCallers(t *testing.T) {
 	}, 15*time.Second)
 
 	first, hangUp := context.WithCancel(t.Context())
-	errs := make(chan error, 50)
-	var wg sync.WaitGroup
-	wg.Go(func() { errs <- p.check(first) })
+	left := make(chan error, 1)
+	go func() { left <- p.check(first) }()
 	<-started
+	errs := make(chan error, 49)
+	var wg sync.WaitGroup
 	for range 49 {
 		wg.Go(func() { errs <- p.check(t.Context()) })
 	}
 	hangUp()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Errorf("the caller that hung up got %v, want its own Canceled", err)
+	}
 	close(release)
 	wg.Wait()
 	close(errs)
