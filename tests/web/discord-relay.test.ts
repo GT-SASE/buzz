@@ -30,6 +30,8 @@ const APPLICATION_ID = "2".repeat(18);
 const ORIGINAL_REPLY = `https://discord.com/api/v10/webhooks/${APPLICATION_ID}/${INTERACTION_TOKEN}/messages/@original`;
 const TRY_AGAIN =
   "Something went wrong. Nothing else was changed. Please try again in a moment.";
+const MAYBE_SAVED =
+  "Something went wrong and this may or may not have been saved. Check before trying again.";
 const PONG = { type: 4, data: { content: "Pong!", flags: 68 } };
 const ACK = { type: 5, data: { flags: 64 } };
 const NO_CHOICES = { type: 8, data: { choices: [] } };
@@ -274,7 +276,7 @@ describe("work Go deferred and did not finish", () => {
       expect(url).toBe(ORIGINAL_REPLY);
       expect(init.method).toBe("PATCH");
       expect(JSON.parse(init.body as string)).toEqual({
-        content: TRY_AGAIN,
+        content: MAYBE_SAVED,
         allowed_mentions: { parse: [], users: [] },
         flags: 4,
       });

@@ -55,6 +55,12 @@ const TRY_AGAIN = {
   },
 };
 
+// What a member reads when deferred work failed. Go may already have saved the
+// change before the hand-off broke, so this cannot say nothing changed: the same
+// words as Go's maybeSavedText for a failed change.
+const MAYBE_SAVED =
+  "Something went wrong and this may or may not have been saved. Check before trying again.";
+
 const PONG = { type: 1 };
 
 // An autocomplete interaction (type 4) is answered with a callback of type 8,
@@ -235,10 +241,11 @@ function noticeFor(payload: unknown, reply: object): Notice | undefined {
 }
 
 /**
- * Replaces the member's "thinking" message with the fixed "try again" text, for
- * work that Go did not finish. Never rejects, and is not repeated.
+ * Replaces the member's "thinking" message with the fixed "may or may not have
+ * been saved" text, for work that Go did not confirm. Never rejects, and is not
+ * repeated.
  */
-async function sayTryAgain(
+async function sayMaybeSaved(
   { applicationId, token }: Notice,
   send: typeof fetch,
 ) {
@@ -254,7 +261,7 @@ async function sayTryAgain(
         },
         // flags 64 is not editable and the message is private already.
         body: JSON.stringify({
-          content: TRY_AGAIN.data.content,
+          content: MAYBE_SAVED,
           allowed_mentions: TRY_AGAIN.data.allowed_mentions,
           flags: SUPPRESS_EMBEDS,
         }),
@@ -309,7 +316,7 @@ async function relayDeferred(
   } catch (error) {
     failure("Deferred work for the Go service", error);
   }
-  if (!finished && notice) await sayTryAgain(notice, send);
+  if (!finished && notice) await sayMaybeSaved(notice, send);
 }
 
 type RelayDeps = {
