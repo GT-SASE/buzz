@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,8 +157,12 @@ func TestAPhotoIsServedWhenTheSharedSeatReadFails(t *testing.T) {
 // A visitor who leaves while the shared read of the seats runs is not waited for:
 // the handler ends when the request's context does, where it used to hold the
 // request, and the connection under it, until that read ended (five seconds at
-// most).
+// most). Nothing failed, so nothing is logged as a failed lookup.
 func TestAPhotoRequestThatIsGivenUpDoesNotWaitForTheSharedSeatRead(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	setup, dbURL := testdb.New(t)
 	publishBoard(t, setup, "2999-3000", "chair")
 	lock, err := setup.Begin(t.Context())
@@ -206,6 +213,9 @@ func TestAPhotoRequestThatIsGivenUpDoesNotWaitForTheSharedSeatRead(t *testing.T)
 	case <-ended:
 	case <-time.After(2 * time.Second):
 		t.Fatal("the handler still waits for the shared read of the seats, two seconds after its visitor left")
+	}
+	if strings.Contains(logs.String(), "image lookup failed") {
+		t.Errorf("a visitor who left was logged as a failed lookup: %s", logs.String())
 	}
 }
 

@@ -293,6 +293,22 @@ func tableLen[T any](k *keyed[T]) int {
 	return len(k.memos)
 }
 
+// A read that panics ends like one that failed: its memo leaves the table, so
+// keys that make a read panic cannot fill it past maxKeys (a memo with no answer
+// is never evicted).
+func TestKeyedMemoPanicInAReadLeavesNothingBehind(t *testing.T) {
+	k, _ := newClockedKeyed(time.Hour, nil)
+	for i := range maxKeys + 50 {
+		_, err := k.get(t.Context(), fmt.Sprint("panics-", i), func(context.Context) (int, error) { panic("no such column") })
+		if err == nil {
+			t.Fatalf("key %d: a read that panicked answered", i)
+		}
+	}
+	if n := tableLen(k); n != 0 {
+		t.Errorf("%d memos after %d reads that panicked, want none", n, maxKeys+50)
+	}
+}
+
 // The caller who started the read of a key may hang up while it runs. Its memo
 // stays the key's, so the next caller for the key joins the read and the answer
 // is kept: it is not a second read of the same key.

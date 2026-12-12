@@ -89,7 +89,9 @@ type finder func(ctx context.Context, id string, n need) (storedImage, error)
 // seats is who holds a seat on the current board, as *public.Service knows it.
 type seats interface {
 	// Seated answers from the read of the board that every caller shares, which is
-	// up to the service's ttl old and may fail on a deadline of its own.
+	// up to the service's ttl old and may fail on a deadline of its own. It also
+	// ends with ctx, whatever the read is doing: a caller that is gone, or out of
+	// time, gets ctx's error and the read goes on for the others.
 	Seated(ctx context.Context, userID string) (bool, error)
 	// SeatedNow reads the board for this call alone, on ctx.
 	SeatedNow(ctx context.Context, userID string) (bool, error)
@@ -234,9 +236,12 @@ func serveImage(dir string, find finder) gin.HandlerFunc {
 }
 
 // failed answers a lookup that went wrong with a 404 nothing may keep. The cause
-// stays in the log: it can name the database host and user.
+// stays in the log: it can name the database host and user. A visitor who left
+// while the lookup ran is no failure, and leaves no line.
 func failed(c *gin.Context, err error) {
-	slog.WarnContext(c.Request.Context(), "image lookup failed", "route", c.FullPath(), "err", err)
+	if c.Request.Context().Err() == nil {
+		slog.WarnContext(c.Request.Context(), "image lookup failed", "route", c.FullPath(), "err", err)
+	}
 	c.Header("Cache-Control", noStore)
 	c.Status(http.StatusNotFound)
 }

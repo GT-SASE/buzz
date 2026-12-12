@@ -161,11 +161,16 @@ func (m *memo[T]) get(ctx context.Context, load func(context.Context) (T, error)
 
 // read is the query the callers of get share. DoChan runs it on a goroutine of
 // its own, where nothing can recover a panic and the process would end, so a
-// panic in load is returned as an error with its stack.
+// panic in load is returned as an error with its stack, and ends the read as any
+// error does.
 func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error)) (_ any, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("public read panicked: %v\n%s", p, debug.Stack())
+			if m.ended != nil {
+				var none T
+				m.ended(none, err)
+			}
 		}
 	}()
 	// A caller that missed just as another's read finished comes here as a flight
