@@ -26,8 +26,10 @@ hours, and there is no bounty programme.
 
 ## Out of scope
 
-- Check-in codes shared by members with each other. Revoking exists for this;
-  the officer tools regenerate a code and kill a photographed slide.
+- Check-in codes shared by members with each other. The code is static: it
+  works for the whole check-in window (2 hours before the start to 24 hours
+  after) until an officer revokes it. Revoking exists for this; the officer
+  tools regenerate a code and kill a photographed slide.
 - The public site (`/`, `/about`, `/events`, …). It reads no session, only the
   public event calendar, and is meant to be fully public.
 - Any Google account being able to sign in and become a member. That is a

@@ -45,7 +45,7 @@ func (f *fixture) door(s spec) string {
 	return f.event(s)
 }
 
-// shown is the code the projector shows for the event now, by the fixture's clock.
+// shown is the code the projector shows for the event.
 func (f *fixture) shown(id string) string {
 	f.t.Helper()
 	return live(f.t, id, f.storedKey(id))

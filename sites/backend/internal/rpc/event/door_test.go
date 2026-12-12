@@ -511,7 +511,6 @@ func TestPresentCodeIsTheCodeTheDoorAccepts(t *testing.T) {
 	if got := mustPeek(t, f.as("ada"), shown.Code); got == nil || got.Title != "GBM 8" || !got.CheckInOpen {
 		t.Errorf("the door answers %v for the code on the screen", got)
 	}
-
 }
 
 // The deprecated fields of PresentCode still answer, for a portal tab opened
