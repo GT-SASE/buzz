@@ -108,6 +108,8 @@ type rig struct {
 	reached atomic.Int32
 }
 
+// Tests that can run beside the others call testdb.Parallel before this; one that uses
+// t.Setenv (cookie_test.go) cannot, so it stays out of the helper.
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	pool, _ := testdb.New(t)
@@ -216,6 +218,7 @@ const (
 // member sees their own row. A missing, unknown or expired token is
 // Unauthenticated.
 func TestWhoami(t *testing.T) {
+	testdb.Parallel(t)
 	r := newRig(t)
 	ada := r.user(t, "ada", "ADMIN", "Ada")
 	grace := r.user(t, "grace", "MEMBER", "")
@@ -260,6 +263,7 @@ func jsonEqual(a, b map[string]any) bool {
 // Each role reaches its level and the ones below, and is refused above it
 // before the handler runs, with the messages trpc.ts sends.
 func TestRoleGates(t *testing.T) {
+	testdb.Parallel(t)
 	r := newRig(t)
 	const ok = ""
 	for _, tc := range []struct {
@@ -299,6 +303,7 @@ func TestRoleGates(t *testing.T) {
 // A demotion takes effect on the caller's very next call, because the role is
 // read from the database each time, not carried in the session.
 func TestDemotionTakesEffectOnTheNextCall(t *testing.T) {
+	testdb.Parallel(t)
 	r := newRig(t)
 	id := r.user(t, "officer", "ADMIN", "")
 	token := r.session(t, id, time.Hour)
@@ -318,6 +323,7 @@ func TestDemotionTakesEffectOnTheNextCall(t *testing.T) {
 // member.revokeSessions deletes the member's session rows. Every token then
 // stops working on the next call, and another member's session is untouched.
 func TestRevokedSessionsStopWorkingOnTheNextCall(t *testing.T) {
+	testdb.Parallel(t)
 	r := newRig(t)
 	id := r.user(t, "revoked", "MEMBER", "")
 	other := r.user(t, "bystander", "MEMBER", "")
@@ -343,6 +349,7 @@ func TestRevokedSessionsStopWorkingOnTheNextCall(t *testing.T) {
 // A database that cannot answer is not "anonymous": the caller gets an internal
 // error, and the log keeps the cause but never the session token or the secret.
 func TestDatabaseFailureIsNotAnonymous(t *testing.T) {
+	testdb.Parallel(t)
 	r := newRig(t)
 	token := r.session(t, r.user(t, "ada", "MEMBER", ""), time.Hour)
 	refused(t, "officer method as a member", r.call(t, officer, token), "permission_denied", "Officer access required.")

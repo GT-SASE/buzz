@@ -14,6 +14,7 @@ import (
 // one statement, nothing for no members, a reason cut to 255 units, and NULL for
 // an event or an officer left out.
 func TestRecordPoints(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	for _, id := range []string{"ada", "bea", "boss"} {
 		if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_user (id, email, role) VALUES ($1::text, $1::text || '@gatech.edu', 'MEMBER')`, id); err != nil {

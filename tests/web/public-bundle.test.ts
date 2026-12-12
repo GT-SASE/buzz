@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const src = join(import.meta.dir, "../../sites/web/src");
@@ -72,6 +72,49 @@ describe("RSVP island", () => {
 
   it("keeps the fetch helpers free of imports", () => {
     expect(specifiers("lib/rsvp-client.ts")).toEqual([]);
+  });
+});
+
+/**
+ * ui-sdk's stylesheet is 94 kB raw. `globals.css` loads on every page, so an
+ * `@import` of it there is render-blocking CSS for every visitor. It lives in
+ * `styles/ui-sdk.css`, which only the member layout imports (the vendored UI's
+ * `data-slot` parts lean on its rules, so all member pages need it, not just
+ * the ones that render a ui-sdk component).
+ */
+describe("ui-sdk stylesheet", () => {
+  const read = (file: string) => readFileSync(join(src, file), "utf8");
+  const sources = (readdirSync(src, { recursive: true }) as string[]).filter(
+    (file) => /\.tsx?$/.test(file),
+  );
+  const member = "app/portal/(member)/";
+
+  it("is not imported by globals.css", () => {
+    expect(read("styles/globals.css")).not.toMatch(/@import\s+"@ui-sdk\//);
+  });
+
+  it("keeps the ui-sdk layer lowest on every page and puts web.css in it", () => {
+    expect(read("styles/globals.css")).toMatch(
+      /^@layer ui-sdk;\n@import "tailwindcss";$/m,
+    );
+    expect(read("styles/ui-sdk.css")).toMatch(
+      /^@import "@ui-sdk\/core\/web\.css" layer\(ui-sdk\);$/m,
+    );
+  });
+
+  it("is imported by the member layout and nothing else", () => {
+    const importers = sources.filter((file) =>
+      /^import "~\/styles\/ui-sdk\.css";$/m.test(read(file)),
+    );
+    expect(importers).toEqual([`${member}layout.tsx`]);
+  });
+
+  it("is only needed under the member layout", () => {
+    const users = sources.filter((file) =>
+      read(file).includes('from "@ui-sdk/react'),
+    );
+    expect(users.length).toBeGreaterThan(0);
+    for (const file of users) expect(file.startsWith(member), file).toBe(true);
   });
 });
 

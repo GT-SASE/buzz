@@ -6,7 +6,7 @@ import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -826,6 +826,7 @@ function EventCard({ event }: { event: AdminEvent }) {
 }
 
 export function AdminEvents() {
+  const tableHeadingId = useId();
   const [filter, setFilter] = useState<AdminEventFilter>("Open");
   // Cap matches the procedure max so the filter still sees the chapter.
   const listing = useQuery(
@@ -906,7 +907,10 @@ export function AdminEvents() {
           <>
             {/* What am I looking at, and how much of it. */}
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-              <h2 className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+              <h2
+                id={tableHeadingId}
+                className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
+              >
                 {filter === "All" ? "All events" : `${filter} events`}
               </h2>
               <p className="text-ink-muted text-body-sm tabular-nums">
@@ -925,7 +929,7 @@ export function AdminEvents() {
 
             <div className="hidden md:block">
               <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
-                <Table label="Events">
+                <Table label="Events" aria-labelledby={tableHeadingId}>
                   <TableHeader className="bg-cream/40 border-hairline border-b">
                     <TableRow>
                       <TableHead className="text-ink-muted font-semibold">

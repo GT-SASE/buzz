@@ -12,8 +12,10 @@ import (
 
 // The tables come from the baseline migrations, which are a pg_dump of what the
 // Drizzle migrations made, so nothing here boots a database. Of the buzz migrations
-// after the baseline only the DROP TABLE statements are read: a table one drops is not
-// listed. Anything else a later migration does to a table has to be read here too.
+// after the baseline only the DROP TABLE, CREATE INDEX and DROP INDEX statements are
+// read: a table one drops is not listed, and an index one creates or drops is, or is not,
+// among the table's others. Anything else a later migration does to a table has to be
+// read here too.
 const (
 	buzzSchemaFile = "sites/backend/db/migrations/buzz/00001_baseline.sql"
 	botSchemaFile  = "sites/backend/db/migrations/bot/00001_baseline.sql"
@@ -58,17 +60,28 @@ var (
 	reCreateType  = regexp.MustCompile(`^CREATE TYPE (\S+) AS ENUM \((.*)\);$`)
 	reDomain      = regexp.MustCompile(`^CREATE DOMAIN (\S+) AS (\S+)`)
 	reAddConstr   = regexp.MustCompile(`^ALTER TABLE ONLY (\S+) ADD CONSTRAINT (\S+) (.*);$`)
+	reDropIndex   = regexp.MustCompile(`^DROP INDEX (?:IF EXISTS )?(\S+);$`)
 	reIdentity    = regexp.MustCompile(`^ALTER TABLE (\S+) ALTER COLUMN (\S+) ADD GENERATED`)
-	reIndex       = regexp.MustCompile(`^CREATE (UNIQUE )?INDEX (\S+) ON (\S+) USING (.*);$`)
+	reIndex       = regexp.MustCompile(`^CREATE (UNIQUE )?INDEX (?:IF NOT EXISTS )?(\S+) ON (\S+) USING (.*);$`)
 	spaces        = regexp.MustCompile(`\s+`)
 )
 
 func unquote(s string) string { return strings.ReplaceAll(s, `"`, "") }
 
-// splitName is "schema.name" as (schema, name).
+// splitName is "schema.name" as (schema, name). A bare name is in public, as
+// Postgres resolves it, so a later migration need not qualify its names.
 func splitName(qualified string) (string, string) {
-	schema, name, _ := strings.Cut(unquote(qualified), ".")
+	schema, name, ok := strings.Cut(unquote(qualified), ".")
+	if !ok {
+		return "public", schema
+	}
 	return schema, name
+}
+
+// tableKey is the byName key of a possibly unqualified table name.
+func tableKey(raw string) string {
+	schema, name := splitName(raw)
+	return schema + "." + name
 }
 
 // parseDump reads the statements of a pg_dump --schema-only file that describe
@@ -129,21 +142,26 @@ func (o *dbObjects) add(stmt []string, line int, byName map[string]*dbTable) {
 		o.domains = append(o.domains, dbDomain{schema, name, strings.TrimSuffix(m[2], ";")})
 	case reAddConstr.MatchString(flat):
 		m := reAddConstr.FindStringSubmatch(flat)
-		if t := byName[unquote(m[1])]; t != nil {
+		if t := byName[tableKey(m[1])]; t != nil {
 			t.constraints = append(t.constraints, dbConstraint{unquote(m[2]), m[3]})
 		}
 	case reIdentity.MatchString(flat):
 		m := reIdentity.FindStringSubmatch(flat)
-		if t := byName[unquote(m[1])]; t != nil {
+		if t := byName[tableKey(m[1])]; t != nil {
 			for i := range t.cols {
 				if t.cols[i].name == unquote(m[2]) {
 					t.cols[i].identity = true
 				}
 			}
 		}
+	case reDropIndex.MatchString(flat):
+		_, name := splitName(reDropIndex.FindStringSubmatch(flat)[1])
+		for _, t := range o.tables {
+			t.indexes = slices.DeleteFunc(t.indexes, func(i dbIndex) bool { return i.name == name })
+		}
 	case reIndex.MatchString(flat):
 		m := reIndex.FindStringSubmatch(flat)
-		if t := byName[unquote(m[3])]; t != nil {
+		if t := byName[tableKey(m[3])]; t != nil {
 			t.indexes = append(t.indexes, dbIndex{unquote(m[2]), strings.TrimSuffix(flat, ";"), m[1] != ""})
 		}
 	}
@@ -294,11 +312,11 @@ func (t *dbTable) botDetail() string {
 // reDropTable is a DROP TABLE statement at the start of a line, up to its `;`.
 var reDropTable = regexp.MustCompile(`(?im)^[ 	]*DROP TABLE (?:IF EXISTS )?([^;]+);`)
 
-// droppedBuzzTables is the tables, as "schema.name", that the Up sections of the buzz
-// migrations after the baseline drop. A Down section and a commented line drop nothing.
-func (r repo) droppedBuzzTables() ([]string, error) {
+// laterBuzzUps is the Up section of each buzz migration after the baseline, in version
+// order. A Down section is not part of what a migration does.
+func (r repo) laterBuzzUps() ([]string, error) {
 	dir := strings.Split(path.Dir(buzzSchemaFile), "/")
-	var dropped []string
+	var ups []string
 	for _, name := range r.list(dir...) {
 		if !strings.HasSuffix(name, ".sql") || name == path.Base(buzzSchemaFile) {
 			continue
@@ -307,7 +325,17 @@ func (r repo) droppedBuzzTables() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, m := range reDropTable.FindAllStringSubmatch(migrations.Up(text), -1) {
+		ups = append(ups, migrations.Up(text))
+	}
+	return ups, nil
+}
+
+// droppedBuzzTables is the tables, as "schema.name", that the given Up sections of the
+// buzz migrations after the baseline drop. A commented line drops nothing.
+func droppedBuzzTables(ups []string) []string {
+	var dropped []string
+	for _, up := range ups {
+		for _, m := range reDropTable.FindAllStringSubmatch(up, -1) {
 			list := strings.Fields(m[1])
 			if n := len(list); n > 0 && (strings.EqualFold(list[n-1], "CASCADE") || strings.EqualFold(list[n-1], "RESTRICT")) {
 				list = list[:n-1]
@@ -321,7 +349,7 @@ func (r repo) droppedBuzzTables() ([]string, error) {
 			}
 		}
 	}
-	return dropped, nil
+	return dropped
 }
 
 // tables is the buzz database's tables, then the bot's tables, enums and
@@ -332,11 +360,14 @@ func (r repo) tables() ([]entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
-	dropped, err := r.droppedBuzzTables()
+	ups, err := r.laterBuzzUps()
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
-	for _, t := range parseDump(buzz).tables {
+	dropped := droppedBuzzTables(ups)
+	// The later files follow the baseline, so the lines the entries point at are
+	// the baseline's, and a CREATE INDEX of a later file joins its table's indexes.
+	for _, t := range parseDump(buzz + "\n" + strings.Join(ups, "\n")).tables {
 		if slices.Contains(dropped, t.schema+"."+t.name) {
 			continue
 		}

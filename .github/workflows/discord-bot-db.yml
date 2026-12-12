@@ -37,6 +37,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # A cache download that stalls on one segment waits 10 minutes by default. Past
+  # 2 minutes setup-go warns and the job carries on with a cold cache.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+
 jobs:
   concurrency:
     name: The bot's role and concurrent writes on Postgres 17
@@ -78,10 +83,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
-          # The module the suite builds, and the tools module ci.yml keys its cache on.
-          cache-dependency-path: |
-            sites/backend/go.sum
-            sites/backend/tools/go.sum
+          # setup-go's own cache, keyed on the module the suite builds.
+          cache-dependency-path: sites/backend/go.sum
       - name: Apply the migrations as the owner
         working-directory: sites/backend
         run: |

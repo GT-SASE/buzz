@@ -7,17 +7,22 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -147,6 +152,19 @@ type reply struct {
 	body   []byte
 }
 
+// mountImagesOn mounts the routes over pool as main does, with the public service
+// that knows who holds a seat.
+func mountImagesOn(engine *gin.Engine, pool *pgxpool.Pool) {
+	mountImagesWithTTL(engine, pool, publicTTL)
+}
+
+// mountImagesWithTTL is mountImagesOn with the service keeping the board for ttl.
+// A test that counts the seat reads passes a ttl no run reaches, so that it does
+// not depend on how long the machine takes.
+func mountImagesWithTTL(engine *gin.Engine, pool *pgxpool.Pool, ttl time.Duration) {
+	mountImages(engine, pool, public.New(pool, ttl))
+}
+
 // headersOf is a response's headers as the golden has them (lower-case names),
 // without the two the transport sets: Date, and Content-Length, which the golden
 // cannot hold because a Response in Node has none until it is sent.
@@ -168,7 +186,7 @@ func TestImageRoutesAnswerAsTheNextRoutesDid(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			pool := seedImages(t, g.ID, c.Row, c.Route, c.Seat, c.DB)
 			engine := newEngine(build{}, nil)
-			mountImages(engine, pool)
+			mountImagesOn(engine, pool)
 			srv := httptest.NewServer(engine)
 			t.Cleanup(srv.Close)
 			path := imagePath(c.Route, g.ID)
@@ -221,7 +239,7 @@ func TestBoardPhotoAnswersAreAlikeWhateverFailed(t *testing.T) {
 	answer := func(row *struct{ Bytes, Etag, ContentType string }, seat string) reply {
 		pool := seedImages(t, id, row, "board-photo", seat, "ok")
 		engine := newEngine(build{}, nil)
-		mountImages(engine, pool)
+		mountImagesOn(engine, pool)
 		srv := httptest.NewServer(engine)
 		t.Cleanup(srv.Close)
 		return fetch(t, srv, http.MethodGet, imagePath("board-photo", id), nil)
@@ -277,7 +295,7 @@ func TestImageRoutesReadTheIDAsSent(t *testing.T) {
 		}
 	}
 	engine := newEngine(build{}, nil)
-	mountImages(engine, pool)
+	mountImagesOn(engine, pool)
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
@@ -323,7 +341,7 @@ func TestImageRoutesReadTheIDAsSent(t *testing.T) {
 // Anything but GET and HEAD is refused, and tells the caller which are allowed.
 func TestImageRoutesAnswerGetAndHeadOnly(t *testing.T) {
 	engine := newEngine(build{}, nil)
-	mountImages(engine, nil)
+	mountImages(engine, nil, nil)
 	for _, path := range []string{"/board/photo/x", "/page-image/x"} {
 		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions} {
 			rec := httptest.NewRecorder()
@@ -338,7 +356,7 @@ func TestImageRoutesAnswerGetAndHeadOnly(t *testing.T) {
 // With no database a lookup fails, and a failure is a 404 nothing keeps.
 func TestImageRoutesWithoutADatabase(t *testing.T) {
 	engine := newEngine(build{}, nil)
-	mountImages(engine, nil)
+	mountImages(engine, nil, nil)
 	for _, path := range []string{"/board/photo/x", "/page-image/x"} {
 		rec := httptest.NewRecorder()
 		engine.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
@@ -379,7 +397,7 @@ func TestValidID(t *testing.T) {
 	}
 }
 
-func TestHolds(t *testing.T) {
+func TestHeldEtags(t *testing.T) {
 	const etag = `"e1"`
 	for name, tc := range map[string]struct {
 		values []string
@@ -396,8 +414,48 @@ func TestHolds(t *testing.T) {
 		"without the quote": {[]string{`e1`}, false},
 		"a prefix":          {[]string{`"e1`}, false},
 	} {
-		if got := holds(tc.values, etag); got != tc.want {
-			t.Errorf("%s: holds(%q) = %v, want %v", name, tc.values, got, tc.want)
+		held := heldEtags(tc.values)
+		if got := slices.Contains(held, etag); got != tc.want {
+			t.Errorf("%s: heldEtags(%q) = %q, holds %s: %v, want %v", name, tc.values, held, etag, got, tc.want)
 		}
+	}
+}
+
+// Only an entry that can be the etag of a stored image is kept, and only the
+// first heldMax of those: the list becomes a database parameter.
+func TestHeldEtagsKeepOnlyWhatCanBeAnEtag(t *testing.T) {
+	hex32 := strings.Repeat("ab12", 8)
+	for name, tc := range map[string]struct {
+		values []string
+		want   []string
+	}{
+		"the etag the writers make": {[]string{`"` + hex32 + `"`}, []string{`"` + hex32 + `"`}},
+		"invalid UTF-8":             {[]string{"\"\xff\xfe\", \"e1\""}, []string{`"e1"`}},
+		"a NUL":                     {[]string{"\"a\x00b\", \"e1\""}, []string{`"e1"`}},
+		"a space or a control":      {[]string{"\"a b\", \"a\tb\", \"e1\""}, []string{`"e1"`}},
+		"a character beyond ASCII":  {[]string{`"é", "e1"`}, []string{`"e1"`}},
+		"longer than the column":    {[]string{`"` + hex32 + `0", "e1"`}, []string{`"e1"`}},
+		"empty":                     {[]string{`"", "e1"`}, []string{`"e1"`}},
+		"a lone quote":              {[]string{`", "e1"`}, []string{`"e1"`}},
+		"weak and star":             {[]string{`W/"e1", *, "e2"`}, []string{`"e2"`}},
+		"none":                      {nil, []string{}},
+	} {
+		if got := heldEtags(tc.values); !slices.Equal(got, tc.want) || got == nil {
+			t.Errorf("%s: heldEtags(%q) = %q, want %q", name, tc.values, got, tc.want)
+		}
+	}
+
+	// A header of any length keeps the first heldMax, across its lines.
+	var lines []string
+	for line := range 5 {
+		var entries []string
+		for i := range 2000 {
+			entries = append(entries, fmt.Sprintf(`"%032x"`, line*2000+i))
+		}
+		lines = append(lines, strings.Join(entries, ", "))
+	}
+	got := heldEtags(lines)
+	if len(got) != heldMax || got[0] != fmt.Sprintf(`"%032x"`, 0) || got[heldMax-1] != fmt.Sprintf(`"%032x"`, heldMax-1) {
+		t.Errorf("heldEtags of 10000 entries = %q, want the first %d", got, heldMax)
 	}
 }

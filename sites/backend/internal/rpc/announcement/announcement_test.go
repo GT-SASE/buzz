@@ -250,6 +250,7 @@ func bannerRows(t *testing.T, pool *pgxpool.Pool) (rows []row) {
 }
 
 func TestSetStoresTheBannerInThePageRow(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "ada", "ADMIN")
 	officer := as(serve(t, pool), "ada", "ADMIN")
@@ -273,6 +274,7 @@ func TestSetStoresTheBannerInThePageRow(t *testing.T) {
 }
 
 func TestSetSavesASwitchedOffBannerWithoutALink(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "ada", "ADMIN")
 	officer := as(serve(t, pool), "ada", "ADMIN")
@@ -287,6 +289,7 @@ func TestSetSavesASwitchedOffBannerWithoutALink(t *testing.T) {
 }
 
 func TestGetBeforeAndAfterASave(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "ada", "ADMIN")
 	officer := as(serve(t, pool), "ada", "ADMIN")
@@ -328,6 +331,7 @@ func TestGetBeforeAndAfterASave(t *testing.T) {
 // Every save is a new version and the row stays one, however many saves and by
 // whoever: the first saver stays its creator.
 func TestEverySaveIsANewVersionOfOneRow(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "ada", "ADMIN")
 	rpctest.User(t, pool, "grace", "SUPER_ADMIN")

@@ -27,6 +27,7 @@ var noon = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 // served is a Service over a fresh database that reads at noon and keeps nothing.
 func served(t *testing.T) (*Service, *pgxpool.Pool) {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	s := New(pool, 0)
 	s.now = func() time.Time { return noon }
@@ -377,6 +378,93 @@ func TestBoardIsTheLatestPublishedElectionsWinnersTopVoteGetterHoldsTheSeat(t *t
 	}
 	if want := []string{"Winner|/board/photo/winner?v=photo-etag", "Officer|"}; !slices.Equal(shared, want) {
 		t.Errorf("President seats = %q, want %q", shared, want)
+	}
+}
+
+// Seated is the board's holders and nobody else: the winner, and everyone tied at
+// the top, hold a seat; a runner-up, a candidate who was not approved, a member
+// who stood for nothing, an empty id and a board that is not published do not.
+// A board that cannot be read is an error, not an empty board.
+func TestSeatedIsWhoHoldsASeatOnTheBoard(t *testing.T) {
+	s, pool := served(t)
+	seated := func(id string) bool {
+		t.Helper()
+		got, err := s.Seated(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	seedElection(t, pool, "voting")
+	if seated("winner") {
+		t.Error("winner is seated while the election is still voting")
+	}
+	exec(t, pool, `UPDATE buzz_election SET phase = 'published'`)
+	for id, want := range map[string]bool{"winner": true, "runner-up": false, "nobody": false, "stranger": false, "": false} {
+		if got := seated(id); got != want {
+			t.Errorf("seated(%q) = %v, want %v", id, got, want)
+		}
+	}
+	exec(t, pool, `INSERT INTO buzz_election_ballot (id, "positionId", "candidateId") VALUES ('b4', 'president', 'c-runner')`)
+	if !seated("runner-up") || !seated("winner") {
+		t.Error("everyone tied at the top holds the seat")
+	}
+
+	exec(t, pool, `DROP TABLE buzz_election CASCADE`)
+	if _, err := s.Seated(t.Context(), "winner"); err == nil {
+		t.Error("an unreadable board answered, want an error")
+	}
+}
+
+// Board and Seated read the board once between them, however many ask: a page of
+// photos asks Seated for each, and the page itself asks Board.
+func TestSeatedAndBoardShareOneReadOfTheBoard(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := New(pool, time.Minute)
+	seedElection(t, pool, "published")
+	if _, err := s.Board(t.Context(), connect.NewRequest(&buzzv1.PublicServiceBoardRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	// Nothing the database holds can change the answers now: they come from the memo.
+	exec(t, pool, `DROP TABLE buzz_election CASCADE`)
+	if got, err := s.Seated(t.Context(), "winner"); err != nil || !got {
+		t.Errorf("Seated after Board = %v, %v, want true from the read Board made", got, err)
+	}
+	if got, err := s.Seated(t.Context(), "runner-up"); err != nil || got {
+		t.Errorf("Seated(runner-up) = %v, %v, want false", got, err)
+	}
+}
+
+// SeatedNow answers from the database as it is, where Seated answers from the
+// read the memo kept: a seat given since that read is held for the one and not
+// for the other, and asking does not change what the other says.
+func TestSeatedNowReadsTheBoardAsItIsAndLeavesTheKeptAnswerAlone(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := New(pool, time.Hour)
+	seedElection(t, pool, "published")
+	if got, err := s.Seated(t.Context(), "winner"); err != nil || !got {
+		t.Fatalf("Seated(winner) = %v, %v, want true", got, err)
+	}
+	// The memo holds the board as it was; "nobody" takes the seat after it.
+	exec(t, pool, `INSERT INTO buzz_election (id, year, title, phase) VALUES ('later', '9999-9999', 'Board', 'published')`)
+	exec(t, pool, `INSERT INTO buzz_election_position (id, "electionId", title, "sortOrder") VALUES ('chair', 'later', 'Chair', 0)`)
+	exec(t, pool, `INSERT INTO buzz_election_candidate (id, "positionId", "userId", statement, status) VALUES ('c-later', 'chair', 'nobody', 's', 'approved')`)
+	exec(t, pool, `INSERT INTO buzz_election_ballot (id, "positionId", "candidateId") VALUES ('b-later', 'chair', 'c-later')`)
+
+	for id, want := range map[string]bool{"nobody": true, "winner": false, "runner-up": false, "": false} {
+		if got, err := s.SeatedNow(t.Context(), id); err != nil || got != want {
+			t.Errorf("SeatedNow(%q) = %v, %v, want %v", id, got, err, want)
+		}
+	}
+	for id, want := range map[string]bool{"nobody": false, "winner": true} {
+		if got, err := s.Seated(t.Context(), id); err != nil || got != want {
+			t.Errorf("Seated(%q) after SeatedNow = %v, %v, want %v (the kept board)", id, got, err, want)
+		}
+	}
+
+	exec(t, pool, `DROP TABLE buzz_election CASCADE`)
+	if _, err := s.SeatedNow(t.Context(), "winner"); err == nil {
+		t.Error("an unreadable board answered SeatedNow, want an error")
 	}
 }
 
