@@ -9,9 +9,9 @@
 // reads through a memo: one query at a time, and its answer kept for the ttl New
 // is given. A ttl of 0 is the plain read. A read that takes a slug or an id has
 // a memo for each (a miss is not kept), and every query takes a slot (fixedSlots,
-// keyedSlots; a keyed read with none free is refused at once), so a caller who
-// asks for a new key each time cannot take the connections /rpc shares, nor hold
-// up the reads of the banner or the calendar.
+// keyedSlots; a keyed read with none free waits briefly in a short line and is
+// refused past it), so a caller who asks for a new key each time cannot take the
+// connections /rpc shares, nor hold up the reads of the banner or the calendar.
 package public
 
 import (
@@ -70,7 +70,7 @@ func one[T any](row T, err error) (found[T], error) {
 // New serves from pool, keeping each answer for ttl. pool is not nil: a server
 // with no database does not mount the service.
 func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
-	fixed, byKey := newGate(fixedSlots, true), newGate(keyedSlots, false)
+	fixed, byKey := newGate(fixedSlots, queryTimeout, 0), newGate(keyedSlots, keyedWait, keyedLine)
 	return &Service{
 		q:            buzz.New(pool),
 		now:          time.Now,
