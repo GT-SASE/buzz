@@ -27,6 +27,7 @@ var noon = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 // served is a Service over a fresh database that reads at noon and keeps nothing.
 func served(t *testing.T) (*Service, *pgxpool.Pool) {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	s := New(pool, 0)
 	s.now = func() time.Time { return noon }

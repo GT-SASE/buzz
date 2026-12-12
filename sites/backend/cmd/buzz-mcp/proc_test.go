@@ -86,7 +86,8 @@ func assertStopped(t *testing.T, beat string) {
 	if first == nil {
 		t.Fatal("the grandchild never ran")
 	}
-	time.Sleep(time.Second)
+	// A live process beats about six times in this long.
+	time.Sleep(6 * beatEvery)
 	second, _ := os.ReadFile(beat) //nolint:gosec // a file of this test's temp directory
 	if string(first) != string(second) {
 		t.Errorf("the grandchild is still running: its heartbeat went from %s to %s", first, second)

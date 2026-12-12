@@ -277,6 +277,7 @@ func ids(events []Event) []string {
 }
 
 func TestLoadReadsTheEventsTheSiteCalendarShowsAndNoArchivedOne(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	insertUser(t, pool)
 	day := 24 * time.Hour
@@ -303,6 +304,7 @@ func TestLoadReadsTheEventsTheSiteCalendarShowsAndNoArchivedOne(t *testing.T) {
 }
 
 func TestLoadNeverReadsACheckInCode(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	insertUser(t, pool)
 	insertEvent(t, pool, "next", now.Add(24*time.Hour), false, 10, true)
@@ -322,6 +324,7 @@ func TestLoadNeverReadsACheckInCode(t *testing.T) {
 }
 
 func TestLoadMarksADateOnlyListingAsAReminderAndKeepsTheLastWrite(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	insertUser(t, pool)
 	insertEvent(t, pool, "campus", now.Add(24*time.Hour), false, 0, false)
@@ -356,6 +359,7 @@ func TestLoadMarksADateOnlyListingAsAReminderAndKeepsTheLastWrite(t *testing.T) 
 }
 
 func TestLoadTakesTheNext80UpcomingAndTheLast200Past(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	insertUser(t, pool)
 	if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById")
@@ -402,6 +406,7 @@ func last(s []string) string {
 }
 
 func TestLoadReturnsTheDatabaseErrorAndNoEvents(t *testing.T) {
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	insertUser(t, pool)
 	insertEvent(t, pool, "next", now.Add(24*time.Hour), false, 10, true)
