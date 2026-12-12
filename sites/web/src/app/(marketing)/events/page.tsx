@@ -14,6 +14,7 @@ import {
   Section,
   TextLink,
 } from "~/components/site";
+import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { EventsToolbar } from "~/components/site/events-toolbar";
 import { JsonLd } from "~/components/site/json-ld";
 import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
@@ -21,7 +22,6 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
 import { discord, instagram, joinHref } from "~/data/site";
-import { googleCalendarUrl } from "~/lib/calendar";
 import { CHAPTER_ZONE, monthKeyOf } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
 
@@ -153,9 +153,7 @@ export default async function EventsPage() {
                   <TextLink href={eventPagePath(event.id)}>
                     Event details
                   </TextLink>
-                  <TextLink href={googleCalendarUrl(event)} external>
-                    Add to Google Calendar
-                  </TextLink>
+                  <AddToCalendar event={event} />
                 </EventCard>
               ))}
             </div>

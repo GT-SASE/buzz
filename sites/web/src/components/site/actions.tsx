@@ -81,18 +81,25 @@ export function Button({
   );
 }
 
-/** Inline "read more" link with an arrow that slides on hover. */
+/**
+ * Inline "read more" link with an arrow that slides on hover. A `plain` link is
+ * a bare `<a>` that is not routed or prefetched: for an address that is a file
+ * Go serves, not a page of this app, which a prefetch would send to Go with RSC
+ * headers.
+ */
 export function TextLink({
   href,
   children,
   tone = "navy",
   external = false,
+  plain = false,
   className,
 }: {
   href: string;
   children: React.ReactNode;
   tone?: "navy" | "gold";
   external?: boolean;
+  plain?: boolean;
   className?: string;
 }) {
   const classes = cn(
@@ -108,7 +115,7 @@ export function TextLink({
     </>
   );
 
-  if (isRouterHref(href, external)) {
+  if (isRouterHref(href, external) && !plain) {
     return (
       <Link href={href} className={classes}>
         {content}

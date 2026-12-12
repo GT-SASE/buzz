@@ -39,7 +39,7 @@ mock.module("next/link", () => ({
     href: string;
     children: ReactNode;
   }) => (
-    <a href={href} {...props}>
+    <a href={href} data-next-link="" {...props}>
       {children}
     </a>
   ),
@@ -178,6 +178,89 @@ describe("the member's upcoming events", () => {
       expect.objectContaining({ eventId: "e1" }),
     );
     await waitFor(() => expect(listed).toHaveBeenCalledTimes(2));
+  });
+
+  it("puts the event on the member's calendar links once they are going, with no reload", async () => {
+    const user = userEvent.setup();
+    rsvp.mockImplementationOnce((request) => {
+      events = [{ ...events[0]!, rsvpedAt: soon }];
+      return { eventId: request.eventId, rsvped: true, invited: false };
+    });
+    mount();
+    await user.click(await screen.findByRole("button", { name: "RSVP" }));
+
+    const file = await screen.findByRole("link", {
+      name: /Add to Apple Calendar or Outlook \(\.ics\) for GBM 4/,
+    });
+    expect(file.getAttribute("href")).toBe("/events/e1/calendar.ics");
+    expect(file.hasAttribute("download")).toBe(false);
+    // A bare anchor: a Next Link would route to it and prefetch it.
+    expect(file.hasAttribute("data-next-link")).toBe(false);
+    const google = screen.getByRole("link", {
+      name: /Add to Google Calendar for GBM 4/,
+    });
+    const href = new URL(google.getAttribute("href")!);
+    expect(href.searchParams.get("text")).toBe("GBM 4");
+    expect(href.searchParams.get("location")).toBe("Klaus 1443");
+    // Not invited by email, so the toast sends the member to the links.
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "You're in. Add it to your calendar below.",
+    );
+  });
+
+  it("offers no calendar links to a member who has not RSVPed or is on the waitlist", async () => {
+    events = [
+      { id: "open", title: "Open", startsAt: soon, rsvpOpen: true },
+      {
+        id: "line",
+        title: "Waiting",
+        startsAt: soon,
+        full: true,
+        rsvpOpen: true,
+        waitlistPosition: 2,
+        seatsLeft: 0,
+        maxCheckIns: 5,
+      },
+    ];
+    mount();
+    await screen.findByText("Open");
+    expect(screen.queryAllByRole("link", { name: /calendar|\.ics/i })).toEqual(
+      [],
+    );
+  });
+
+  it("reads a date-only listing (no points, no check-in) as a whole day for Google", async () => {
+    events = [
+      {
+        id: "fair",
+        title: "Career Fair",
+        startsAt: timestampFromDate(new Date("2026-12-04T15:00:00.000Z")),
+        rsvpedAt: soon,
+        rsvpOpen: true,
+        pointsValue: 0,
+        checkInEnabled: false,
+      },
+      {
+        id: "gbm",
+        title: "Timed",
+        startsAt: timestampFromDate(new Date("2026-12-04T15:00:00.000Z")),
+        rsvpedAt: soon,
+        rsvpOpen: true,
+        pointsValue: 10,
+        checkInEnabled: true,
+      },
+    ];
+    mount();
+    const dates = async (title: string) =>
+      new URL(
+        (
+          await screen.findByRole("link", {
+            name: new RegExp(`Add to Google Calendar for ${title}`),
+          })
+        ).getAttribute("href")!,
+      ).searchParams.get("dates");
+    expect(await dates("Career Fair")).toBe("20261204/20261205");
+    expect(await dates("Timed")).toBe("20261204T150000Z/20261204T163000Z");
   });
 
   it("keeps the member's place on the button through the RSVP, which then reads Cancel RSVP", async () => {
