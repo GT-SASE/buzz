@@ -170,22 +170,34 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		moved := promoted[i]
 		self, promoted = &moved, slices.Delete(promoted, i, i+1)
 	}
-	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
 
 	res := &buzzv1.EventServiceRsvpResponse{EventId: event.ID}
-	if position != nil {
+	// The caller's own message goes out with the promotions through one set of
+	// senders, first, under the budget that has the answer inside the web's 15 s. The
+	// members moved up hold a seat the line gave them and do not know it until told, so
+	// they are not under it (see MemberChange): a slow mail server and a long line can
+	// hold the answer past the web's 15 s, as they can an edit.
+	var own func(context.Context) bool
+	if position == nil {
+		res.Rsvped = true
+		switch {
+		case self != nil:
+			own = func(ctx context.Context) bool {
+				res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email)
+				return res.Invited
+			}
+		// After the commit, and only for the RSVP that was new: the calendar entry says
+		// "you're going", which a repeat has already said.
+		case added && c.Email != "":
+			own = func(ctx context.Context) bool {
+				res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email)
+				return res.Invited
+			}
+		}
+	} else {
 		res.Waitlisted, res.WaitlistPosition = true, position
-		return connect.NewResponse(res), nil
 	}
-	res.Rsvped = true
-	switch {
-	case self != nil:
-		res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email)
-	// After the commit, and only for the RSVP that was new: the calendar entry says
-	// "you're going", which a repeat has already said.
-	case added && c.Email != "":
-		res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email)
-	}
+	s.notify.MemberChange(ctx, inviteEvent(event), own, promoted)
 	return connect.NewResponse(res), nil
 }
 
@@ -203,7 +215,7 @@ func (s *Service) leaveLine(ctx context.Context, tx pgx.Tx, eventID, userID stri
 
 // leaveSeat takes the member off the waitlist and, when they gave up a seat,
 // moves the next in line onto it. It runs in a savepoint and answers nobody when
-// the waitlist table does not exist yet, as promoteInSavepoint does.
+// the waitlist table does not exist yet, as promoteManyInSavepoint does.
 func (s *Service) leaveSeat(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, userID string, hadSeat bool, now time.Time) ([]notify.Recipient, error) {
 	var moved []notify.Recipient
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
@@ -268,9 +280,16 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 	if !found {
 		return connect.NewResponse(res), nil
 	}
+	// The member's cancellation and the promotions of the waiters go out through one
+	// set of senders, as in Rsvp: the member's own message first, under the budget,
+	// and the waiters who got a seat under the ceiling.
+	var own func(context.Context) bool
 	if removed && c.Email != "" {
-		res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email)
+		own = func(ctx context.Context) bool {
+			res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email)
+			return res.Uninvited
+		}
 	}
-	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
+	s.notify.MemberChange(ctx, inviteEvent(event), own, promoted)
 	return connect.NewResponse(res), nil
 }

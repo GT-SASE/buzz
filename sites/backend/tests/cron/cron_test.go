@@ -1,7 +1,7 @@
 // ports: sites/discord-bot/src/lib/env.test.ts (describe "isCronAuthorized", the 11
 // cases of packages/api/src/cron-auth.ts), and the refusals of the route in
 // tests/integration/elections-v2.integration.test.ts (describe "the cron route")
-package cron
+package cron_test
 
 import (
 	"context"
@@ -11,10 +11,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 )
 
 // secret is built at run time, so no source file holds a secret-shaped string.
-var secret = strings.Repeat("s", MinSecretLen)
+var secret = strings.Repeat("s", cron.MinSecretLen)
 
 func TestAuthorized(t *testing.T) {
 	for _, tc := range []struct {
@@ -24,14 +26,14 @@ func TestAuthorized(t *testing.T) {
 		{"the bearer value of the secret", "Bearer " + secret, secret, true},
 		{"a secret stored with a newline", "Bearer " + secret, secret + "\n", true},
 		{"no header", "", secret, false},
-		{"a wrong secret", "Bearer " + strings.Repeat("t", MinSecretLen), secret, false},
+		{"a wrong secret", "Bearer " + strings.Repeat("t", cron.MinSecretLen), secret, false},
 		{"a longer secret", "Bearer " + secret + "x", secret, false},
 		{"the bare secret", secret, secret, false},
 		{"a padded header", " Bearer " + secret, secret, false},
 		{"a header with a newline", "Bearer " + secret + "\n", secret + "\n", false},
 		{"a lower case scheme", "bearer " + secret, secret, false},
 	} {
-		if got := Authorized(tc.header, tc.secret); got != tc.want {
+		if got := cron.Authorized(tc.header, tc.secret); got != tc.want {
 			t.Errorf("%s: Authorized = %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -40,23 +42,23 @@ func TestAuthorized(t *testing.T) {
 func TestEveryRequestIsRefusedWhenTheSecretIsUnusable(t *testing.T) {
 	for name, s := range map[string]string{
 		"unset":                 "",
-		"31 characters":         strings.Repeat("s", MinSecretLen-1),
-		"short once trimmed":    " " + strings.Repeat("s", MinSecretLen-1) + " " + strings.Repeat(" ", 10),
+		"31 characters":         strings.Repeat("s", cron.MinSecretLen-1),
+		"short once trimmed":    " " + strings.Repeat("s", cron.MinSecretLen-1) + " " + strings.Repeat(" ", 10),
 		"15 emoji, 30 units":    strings.Repeat("\U0001F600", 15),
 		"only white space":      strings.Repeat(" ", 40),
-		"31 characters, padded": "\n" + strings.Repeat("s", MinSecretLen-1) + "\n",
+		"31 characters, padded": "\n" + strings.Repeat("s", cron.MinSecretLen-1) + "\n",
 	} {
-		if SecretUsable(s) {
+		if cron.SecretUsable(s) {
 			t.Errorf("a secret that is %s is usable", name)
 		}
 		for _, header := range []string{"Bearer undefined", "Bearer ", "Bearer " + s, ""} {
-			if Authorized(header, s) {
+			if cron.Authorized(header, s) {
 				t.Errorf("a secret that is %s authorized %q", name, header)
 			}
 		}
 	}
 	// 16 emoji are 32 UTF-16 units, which is what the TypeScript counts.
-	if !SecretUsable(strings.Repeat("\U0001F600", 16)) {
+	if !cron.SecretUsable(strings.Repeat("\U0001F600", 16)) {
 		t.Error("a secret of 32 UTF-16 units is refused")
 	}
 }
@@ -77,7 +79,7 @@ func TestHandlerRunsOnlyForTheSecret(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	h := Handler("cron.test", secret, run)
+	h := cron.Handler("cron.test", secret, run)
 
 	for name, header := range map[string]string{"no header": "", "a wrong secret": "Bearer nope", "the bare secret": secret} {
 		rec := call(h, header)
@@ -87,7 +89,7 @@ func TestHandlerRunsOnlyForTheSecret(t *testing.T) {
 	}
 	// A secret that is too short refuses even a matching header.
 	short := "short"
-	if rec := call(Handler("cron.test", short, run), "Bearer "+short); rec.Code != http.StatusUnauthorized {
+	if rec := call(cron.Handler("cron.test", short, run), "Bearer "+short); rec.Code != http.StatusUnauthorized {
 		t.Errorf("a short secret answered %d, want 401", rec.Code)
 	}
 	if ran != 0 {
@@ -104,7 +106,7 @@ func TestHandlerRunsOnlyForTheSecret(t *testing.T) {
 }
 
 func TestHandlerFailureKeepsTheCauseOutOfTheReply(t *testing.T) {
-	h := Handler("cron.test", secret, func(context.Context) (any, error) {
+	h := cron.Handler("cron.test", secret, func(context.Context) (any, error) {
 		return nil, errors.New("connection to db.internal:5432 refused")
 	})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
@@ -118,7 +120,7 @@ func TestHandlerFailureKeepsTheCauseOutOfTheReply(t *testing.T) {
 
 func TestHandlerGivesTheJobADeadline(t *testing.T) {
 	var deadlineSet bool
-	h := Handler("cron.test", secret, func(ctx context.Context) (any, error) {
+	h := cron.Handler("cron.test", secret, func(ctx context.Context) (any, error) {
 		_, deadlineSet = ctx.Deadline()
 		return struct{}{}, nil
 	})
@@ -135,10 +137,10 @@ func TestARunDoesNotStopWhenTheClientHangsUp(t *testing.T) {
 	// anyone is left to read the answer: the run is bounded by RunTimeout, not by the client.
 	for name, handler := range map[string]func(run func(context.Context) (any, error), text func(context.Context) bool) http.Handler{
 		"Handler": func(run func(context.Context) (any, error), _ func(context.Context) bool) http.Handler {
-			return Handler("test", secret, run)
+			return cron.Handler("test", secret, run)
 		},
 		"TextHandler": func(_ func(context.Context) (any, error), text func(context.Context) bool) http.Handler {
-			return TextHandler("test", secret, text)
+			return cron.TextHandler("test", secret, text)
 		},
 	} {
 		var sawErr error
@@ -158,8 +160,8 @@ func TestARunDoesNotStopWhenTheClientHangsUp(t *testing.T) {
 
 		h.ServeHTTP(httptest.NewRecorder(), req)
 
-		if sawErr != nil || time.Until(sawDeadline) <= 0 || time.Until(sawDeadline) > RunTimeout {
-			t.Errorf("%s: the run saw error %v and deadline in %v, want a live context that ends within %v", name, sawErr, time.Until(sawDeadline), RunTimeout)
+		if sawErr != nil || time.Until(sawDeadline) <= 0 || time.Until(sawDeadline) > cron.RunTimeout {
+			t.Errorf("%s: the run saw error %v and deadline in %v, want a live context that ends within %v", name, sawErr, time.Until(sawDeadline), cron.RunTimeout)
 		}
 	}
 }
