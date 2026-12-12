@@ -64,9 +64,10 @@ type Notifier struct {
 	Webhook string       // NOTIFY_DISCORD_WEBHOOK_URL
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
-	// Budget is how long a member's RSVP or cancel sends for (see WithBudget); zero
-	// is DefaultBudget. Ceiling is the same for an officer's edit (see WithCeiling);
-	// zero is DefaultCeiling.
+	// Budget is how long a member's own message of an RSVP or cancel gets (see
+	// WithBudget); zero is DefaultBudget. Ceiling is how long an officer's edit, and
+	// the members an RSVP or cancel moved onto a seat, get (see WithCeiling); zero is
+	// DefaultCeiling.
 	Budget, Ceiling time.Duration
 }
 

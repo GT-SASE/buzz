@@ -350,18 +350,20 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	}
 	// Every member the edit moved is told, however long the mail server takes: the
 	// handler keeps sending past the web's 15 s abort. One ceiling, under the
-	// server's WriteTimeout, ends a server that hung. The members who got a seat go
-	// first: they hold one they do not know of until told.
+	// server's WriteTimeout, ends a server that hung. The members who got a seat are
+	// told first, and with the rest through one set of senders, so a slow promotion
+	// of one occurrence does not hold up the others.
 	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
 	var promoted int32
+	var seated []notify.Promotion
 	for _, r := range results {
 		promoted += count(len(r.promoted))
-		s.notify.WaitlistPromotion(ctx, inviteEvent(r.row), r.promoted)
+		seated = append(seated, notify.Promotion{Event: inviteEvent(r.row), Members: r.promoted})
 	}
 	invites := notify.NoNotice
-	if len(moved) > 0 {
-		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, true)
+	if len(moved) > 0 || promoted > 0 {
+		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, seated, true)
 	}
 
 	row := results[mine].row
@@ -552,15 +554,17 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		}
 		told = append(told, notify.Occurrence{Event: inviteEvent(row), Recipients: s.recipients(row.ID, promoted[i])})
 	}
-	// Every member is told, as in Update, with the same ceiling and the promotions first.
+	// Every member is told, as in Update: one ceiling, and the promotions first and
+	// through the same senders.
 	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
+	var seated []notify.Promotion
 	for i, row := range changes {
-		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])
+		seated = append(seated, notify.Promotion{Event: inviteEvent(row), Members: promoted[i]})
 	}
 	invites := notify.NoNotice
-	if len(told) > 0 {
-		invites = s.notify.EventChange(ctx, s.q, change, told, true)
+	if len(told) > 0 || slices.ContainsFunc(promoted, func(m []notify.Recipient) bool { return len(m) > 0 }) {
+		invites = s.notify.EventChange(ctx, s.q, change, told, seated, true)
 	}
 	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
 		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),

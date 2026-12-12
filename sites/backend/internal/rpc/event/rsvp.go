@@ -174,24 +174,30 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 
 	res := &buzzv1.EventServiceRsvpResponse{EventId: event.ID}
 	// The caller's own message and the others' promotions do not wait on each
-	// other, and share one deadline, under the web's 15 s.
-	ctx, cancel := s.notify.WithBudget(ctx)
-	defer cancel()
+	// other. The caller is waiting for an answer, so their message gets the budget,
+	// under the web's 15 s. The members moved up are not: they hold a seat the line
+	// gave them and do not know it until told, so they get the ceiling an officer's
+	// edit gets, and the answer waits for them. A slow mail server and a long line can
+	// therefore hold the answer past the web's 15 s, as an edit is held.
+	budget, stopBudget := s.notify.WithBudget(ctx)
+	defer stopBudget()
+	ceiling, stopCeiling := s.notify.WithCeiling(ctx)
+	defer stopCeiling()
 	var own sync.WaitGroup
 	if position == nil {
 		res.Rsvped = true
 		switch {
 		case self != nil:
-			own.Go(func() { res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email) })
+			own.Go(func() { res.Invited = s.notify.PromotionInvite(budget, inviteEvent(event), self.Email) })
 		// After the commit, and only for the RSVP that was new: the calendar entry says
 		// "you're going", which a repeat has already said.
 		case added && c.Email != "":
-			own.Go(func() { res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email) })
+			own.Go(func() { res.Invited = s.notify.MemberInvite(budget, notify.Request, inviteEvent(event), c.Email) })
 		}
 	} else {
 		res.Waitlisted, res.WaitlistPosition = true, position
 	}
-	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
+	s.notify.WaitlistPromotion(ceiling, inviteEvent(event), promoted)
 	own.Wait()
 	return connect.NewResponse(res), nil
 }
@@ -276,14 +282,17 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 		return connect.NewResponse(res), nil
 	}
 	// The member's cancellation and the promotions of the waiters do not wait on each
-	// other, and share one deadline, under the web's 15 s.
-	ctx, cancel := s.notify.WithBudget(ctx)
-	defer cancel()
+	// other, and answer to different deadlines, as in Rsvp: the member's own message
+	// has the budget, under the web's 15 s, and the waiters who got a seat the ceiling.
+	budget, stopBudget := s.notify.WithBudget(ctx)
+	defer stopBudget()
+	ceiling, stopCeiling := s.notify.WithCeiling(ctx)
+	defer stopCeiling()
 	var own sync.WaitGroup
 	if removed && c.Email != "" {
-		own.Go(func() { res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email) })
+		own.Go(func() { res.Uninvited = s.notify.MemberInvite(budget, notify.Cancel, inviteEvent(event), c.Email) })
 	}
-	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
+	s.notify.WaitlistPromotion(ceiling, inviteEvent(event), promoted)
 	own.Wait()
 	return connect.NewResponse(res), nil
 }

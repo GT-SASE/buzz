@@ -121,7 +121,7 @@ func TestEventChangeOneSlowSendDoesNotStallTheRest(t *testing.T) {
 	r := rigWith(mailer)
 
 	start := time.Now()
-	got := r.n.EventChange(t.Context(), q, Moved, one(fallGBM, members(50)), false)
+	got := r.n.EventChange(t.Context(), q, Moved, one(fallGBM, members(50)), nil, false)
 	wall := time.Since(start)
 
 	if got != (Notice{Sent: 50, Channel: ChannelOff}) {
@@ -160,7 +160,7 @@ func TestEventChangeSpreadsAnEditsOccurrencesOverOnePoolAndLooksUpOptOutsOnce(t 
 	r := rigWith(mailer)
 
 	start := time.Now()
-	got := r.n.EventChange(t.Context(), q, Moved, series, false)
+	got := r.n.EventChange(t.Context(), q, Moved, series, nil, false)
 	wall := time.Since(start)
 
 	// m1 opted out: two sent and one skipped in each occurrence.
@@ -221,7 +221,7 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 		defer cancel()
 
 		start := time.Now()
-		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), true)
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), nil, true)
 
 		if wall := time.Since(start); wall > 2*time.Second {
 			t.Errorf("took %v for a deadline of 200ms", wall)
@@ -245,7 +245,7 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
 
-		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), false)
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), nil, false)
 
 		// Rounds of five go out until the deadline cuts the rest off. How many rounds
 		// fit depends on the machine, so this asks only for some sent and the rest
@@ -254,6 +254,60 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 			t.Errorf("notice = %+v, want some sent and the rest failed, 50 in all", got)
 		}
 	})
+}
+
+// gated is a transport that holds one recipient's message until the others' have
+// gone out, as a slow promotion does while the rest of an edit waits behind it.
+type gated struct {
+	slow    string
+	others  int // how many other messages free the slow one
+	mu      sync.Mutex
+	freed   chan struct{}
+	done    int
+	slowEnd bool
+}
+
+func (g *gated) Send(ctx context.Context, m mail.Message) error {
+	if m.To == g.slow {
+		select {
+		case <-g.freed:
+			g.mu.Lock()
+			g.slowEnd = true
+			g.mu.Unlock()
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.done++; g.done == g.others {
+		close(g.freed)
+	}
+	return nil
+}
+
+// An edit's promotions and its invites are one queue for one set of senders. A
+// promotion that is slow holds one sender; the invites go out through the others,
+// and the promotion is not waited for before they start.
+func TestEventChangeSendsTheInvitesWhileAPromotionIsStillGoing(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	g := &gated{slow: "slow@example.com", others: 20, freed: make(chan struct{})}
+	r := rigWith(g)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	seated := []Promotion{{Event: fallGBM, Members: []Recipient{{ID: "slow", Email: "slow@example.com"}}}}
+
+	got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(20)), seated, false)
+
+	// The invites are counted; the promotion is not, and it went out too.
+	if got != (Notice{Sent: 20, Channel: ChannelOff}) {
+		t.Errorf("notice = %+v, want the 20 invites sent", got)
+	}
+	if !g.slowEnd {
+		t.Error("the promotion was not sent")
+	}
 }
 
 func TestWaitlistPromotionEndsWithItsDeadlineToo(t *testing.T) {
@@ -406,7 +460,7 @@ func BenchmarkEventChangeFanOut(b *testing.B) {
 	b.Logf("waves of %d: %v, a pool of %d: %v", sendBatch, lockstep(lat), sendBatch, pooled(lat))
 	b.ResetTimer()
 	for range b.N {
-		if got := r.n.EventChange(context.Background(), q, Moved, one(fallGBM, members(50)), false); got.Sent != 50 {
+		if got := r.n.EventChange(context.Background(), q, Moved, one(fallGBM, members(50)), nil, false); got.Sent != 50 {
 			b.Fatalf("notice = %+v", got)
 		}
 	}
