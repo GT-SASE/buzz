@@ -161,6 +161,7 @@ describe("the page editor on Go", () => {
         },
         saveDraft: (request) => {
           calls.push(`saveDraft ${request.id}`);
+          saved.push(request);
           return { number: 2 };
         },
         publish: (request) => {
@@ -177,8 +178,11 @@ describe("the page editor on Go", () => {
     await user.type(screen.getByLabelText("Title"), "Press kit");
     await user.click(screen.getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Try again."));
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
 
+    // The officer fixes the title before trying again: the retry saves it.
+    await user.type(screen.getByLabelText("Title"), " 2026");
     await user.click(screen.getByRole("button", { name: "Publish" }));
 
     await waitFor(() =>
@@ -190,6 +194,8 @@ describe("the page editor on Go", () => {
       "saveDraft p9",
       "publish p9",
     ]);
+    expect(saved[0]).toMatchObject({ id: "p9", title: "Press kit 2026" });
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("Published at /press-kit.");
   });
 
