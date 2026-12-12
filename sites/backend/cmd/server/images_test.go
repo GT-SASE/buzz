@@ -12,12 +12,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -147,6 +150,12 @@ type reply struct {
 	body   []byte
 }
 
+// mountImagesOn mounts the routes over pool as main does, with the public service
+// that knows who holds a seat.
+func mountImagesOn(engine *gin.Engine, pool *pgxpool.Pool) {
+	mountImages(engine, pool, public.New(pool, publicTTL))
+}
+
 // headersOf is a response's headers as the golden has them (lower-case names),
 // without the two the transport sets: Date, and Content-Length, which the golden
 // cannot hold because a Response in Node has none until it is sent.
@@ -168,7 +177,7 @@ func TestImageRoutesAnswerAsTheNextRoutesDid(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			pool := seedImages(t, g.ID, c.Row, c.Route, c.Seat, c.DB)
 			engine := newEngine(build{}, nil)
-			mountImages(engine, pool)
+			mountImagesOn(engine, pool)
 			srv := httptest.NewServer(engine)
 			t.Cleanup(srv.Close)
 			path := imagePath(c.Route, g.ID)
@@ -221,7 +230,7 @@ func TestBoardPhotoAnswersAreAlikeWhateverFailed(t *testing.T) {
 	answer := func(row *struct{ Bytes, Etag, ContentType string }, seat string) reply {
 		pool := seedImages(t, id, row, "board-photo", seat, "ok")
 		engine := newEngine(build{}, nil)
-		mountImages(engine, pool)
+		mountImagesOn(engine, pool)
 		srv := httptest.NewServer(engine)
 		t.Cleanup(srv.Close)
 		return fetch(t, srv, http.MethodGet, imagePath("board-photo", id), nil)
@@ -277,7 +286,7 @@ func TestImageRoutesReadTheIDAsSent(t *testing.T) {
 		}
 	}
 	engine := newEngine(build{}, nil)
-	mountImages(engine, pool)
+	mountImagesOn(engine, pool)
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
@@ -323,7 +332,7 @@ func TestImageRoutesReadTheIDAsSent(t *testing.T) {
 // Anything but GET and HEAD is refused, and tells the caller which are allowed.
 func TestImageRoutesAnswerGetAndHeadOnly(t *testing.T) {
 	engine := newEngine(build{}, nil)
-	mountImages(engine, nil)
+	mountImages(engine, nil, nil)
 	for _, path := range []string{"/board/photo/x", "/page-image/x"} {
 		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions} {
 			rec := httptest.NewRecorder()
@@ -338,7 +347,7 @@ func TestImageRoutesAnswerGetAndHeadOnly(t *testing.T) {
 // With no database a lookup fails, and a failure is a 404 nothing keeps.
 func TestImageRoutesWithoutADatabase(t *testing.T) {
 	engine := newEngine(build{}, nil)
-	mountImages(engine, nil)
+	mountImages(engine, nil, nil)
 	for _, path := range []string{"/board/photo/x", "/page-image/x"} {
 		rec := httptest.NewRecorder()
 		engine.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
@@ -350,7 +359,7 @@ func TestImageRoutesWithoutADatabase(t *testing.T) {
 
 // What the routes tell a cache is pinned in words, besides the golden.
 func TestImageCacheLifetimes(t *testing.T) {
-	if storedCache != "public, max-age=31536000, immutable" {
+	if storedCache != "public, max-age=31536000, s-maxage=3600, immutable" {
 		t.Errorf("storedCache = %q", storedCache)
 	}
 	if missingCache != "public, max-age=60" {
@@ -379,7 +388,7 @@ func TestValidID(t *testing.T) {
 	}
 }
 
-func TestHolds(t *testing.T) {
+func TestHeldEtags(t *testing.T) {
 	const etag = `"e1"`
 	for name, tc := range map[string]struct {
 		values []string
@@ -396,8 +405,9 @@ func TestHolds(t *testing.T) {
 		"without the quote": {[]string{`e1`}, false},
 		"a prefix":          {[]string{`"e1`}, false},
 	} {
-		if got := holds(tc.values, etag); got != tc.want {
-			t.Errorf("%s: holds(%q) = %v, want %v", name, tc.values, got, tc.want)
+		held := heldEtags(tc.values)
+		if got := slices.Contains(held, etag); got != tc.want {
+			t.Errorf("%s: heldEtags(%q) = %q, holds %s: %v, want %v", name, tc.values, held, etag, got, tc.want)
 		}
 	}
 }

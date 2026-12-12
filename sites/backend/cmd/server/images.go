@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,7 +20,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
-	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 )
 
 // The two public image routes, the paths the Next routes of the same names had.
@@ -34,6 +36,15 @@ const (
 	// under its address: a page image row is never edited, and a board photo's
 	// URL carries the etag of the image (?v=).
 	storedMaxAge = 365 * 24 * time.Hour
+	// edgeMaxAge is how long Vercel's CDN may keep a stored image, for all the
+	// callers of the page that lists it. Vercel caches a Function's response only
+	// when its Cache-Control has s-maxage (or CDN-Cache-Control is set): max-age
+	// alone is for the browser, so without this every visitor's first request for
+	// a photo reached the database (https://vercel.com/docs/caching/cdn-cache#using-vercel-functions).
+	// It is shorter than storedMaxAge because the CDN, unlike a browser, is shared:
+	// a photo whose owner left the board or deleted it is served from there for no
+	// longer than this.
+	edgeMaxAge = time.Hour
 	// missMaxAge is how long a 404 may be kept, so a guessed address is not asked
 	// of the database again at once.
 	missMaxAge = time.Minute
@@ -51,7 +62,7 @@ const (
 )
 
 var (
-	storedCache  = fmt.Sprintf("public, max-age=%d, immutable", int(storedMaxAge/time.Second))
+	storedCache  = fmt.Sprintf("public, max-age=%d, s-maxage=%d, immutable", int(storedMaxAge/time.Second), int(edgeMaxAge/time.Second))
 	missingCache = fmt.Sprintf("public, max-age=%d", int(missMaxAge/time.Second))
 )
 
@@ -59,28 +70,46 @@ var (
 var errNoDatabase = errors.New("DATABASE_URL is not set")
 
 // storedImage is a row of buzz_board_photo or buzz_page_image. bytes is base64
-// text, as both writers store it.
-type storedImage struct{ bytes, etag, contentType string }
+// text, as both writers store it, and is empty when the request did not need it
+// (see need). size is what bytes decodes to.
+type storedImage struct {
+	bytes, etag, contentType string
+	size                     int32
+}
 
-// finder reads the image stored under id. It returns pgx.ErrNoRows when there is
-// none to serve.
-type finder func(ctx context.Context, id string) (storedImage, error)
+// need is what a request wants of a stored image, so that the body, the one big
+// column, is read only when it will be sent. held are the etags the caller sent in
+// If-None-Match (see heldEtags), and an image with one of them is a 304; head is a
+// HEAD, which answers with the headers alone.
+type need struct {
+	held []string
+	head bool
+}
+
+// finder reads the image stored under id, with its body unless n says the request
+// needs none. It returns pgx.ErrNoRows when there is none to serve.
+type finder func(ctx context.Context, id string, n need) (storedImage, error)
 
 // mountImages serves a page image to anyone, and a board photo to anyone when its
-// owner holds a seat on the current board. Both answer GET and HEAD only. pool is
-// nil when no database is configured, and every lookup then fails.
-func mountImages(engine *gin.Engine, pool *pgxpool.Pool) {
+// owner holds a seat on the current board, which pub knows. Both answer GET and
+// HEAD only. pool is nil when no database is configured, and every lookup then
+// fails; pub is nil with it.
+func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub *public.Service) {
 	var q *buzz.Queries
 	if pool != nil {
 		q = buzz.New(pool)
 	}
-	getHead(engine, boardPhotoDir+":id", serveImage(boardPhotoDir, func(ctx context.Context, id string) (storedImage, error) {
+	getHead(engine, boardPhotoDir+":id", serveImage(boardPhotoDir, func(ctx context.Context, id string, n need) (storedImage, error) {
 		if q == nil {
 			return storedImage{}, errNoDatabase
 		}
-		// Both are read at once and judged together, as the Next route did with
+		// Both are asked at once and judged together, as the Next route did with
 		// Promise.all: a missing photo, an unseated owner and a board that cannot be
-		// read are told apart by neither the answer nor its timing.
+		// read are told apart by neither the answer nor its timing. The seats come
+		// from the board the public page lists, which pub reads once per ttl for all
+		// callers, so a page of photos does not read them once each. An owner who
+		// left the board still has a photo for the rest of that time, as a stored
+		// photo is kept by caches for a year (storedCache) once it has been served.
 		var (
 			row           buzz.BoardPhotoByUserRow
 			found, seated bool
@@ -88,7 +117,7 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool) {
 		g, gctx := errgroup.WithContext(ctx)
 		g.Go(func() error {
 			var err error
-			row, err = q.BoardPhotoByUser(gctx, id)
+			row, err = q.BoardPhotoByUser(gctx, buzz.BoardPhotoByUserParams{ID: id, Held: n.held, Head: n.head})
 			found = err == nil
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
@@ -97,7 +126,7 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool) {
 		})
 		g.Go(func() error {
 			var err error
-			seated, err = headshot.Seated(gctx, q, id)
+			seated, err = pub.Seated(gctx, id)
 			return err
 		})
 		if err := g.Wait(); err != nil {
@@ -106,14 +135,14 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool) {
 		if !found || !seated {
 			return storedImage{}, pgx.ErrNoRows
 		}
-		return storedImage{row.Bytes, row.Etag, row.ContentType}, nil
+		return storedImage{row.Bytes, row.Etag, row.ContentType, row.ByteSize}, nil
 	}))
-	getHead(engine, pageImageDir+":id", serveImage(pageImageDir, func(ctx context.Context, id string) (storedImage, error) {
+	getHead(engine, pageImageDir+":id", serveImage(pageImageDir, func(ctx context.Context, id string, n need) (storedImage, error) {
 		if q == nil {
 			return storedImage{}, errNoDatabase
 		}
-		row, err := q.PageImageByID(ctx, id)
-		return storedImage{row.Bytes, row.Etag, row.ContentType}, err
+		row, err := q.PageImageByID(ctx, buzz.PageImageByIDParams{ID: id, Held: n.held, Head: n.head})
+		return storedImage{row.Bytes, row.Etag, row.ContentType, row.ByteSize}, err
 	}))
 }
 
@@ -133,7 +162,9 @@ func serveImage(dir string, find finder) gin.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(c.Request.Context(), imageTimeout)
 		defer cancel()
-		img, err := find(ctx, id)
+		held := heldEtags(c.Request.Header.Values("If-None-Match"))
+		head := c.Request.Method == http.MethodHead
+		img, err := find(ctx, id, need{held, head})
 		if errors.Is(err, pgx.ErrNoRows) {
 			c.Header("Cache-Control", missingCache)
 			c.Status(http.StatusNotFound)
@@ -152,9 +183,21 @@ func serveImage(dir string, find finder) gin.HandlerFunc {
 			c.Header("Content-Security-Policy", imageCSP)
 			c.Header("X-Content-Type-Options", "nosniff")
 		}
-		if holds(c.Request.Header.Values("If-None-Match"), etag) {
+		if slices.Contains(held, etag) {
 			headers()
 			c.Status(http.StatusNotModified)
+			return
+		}
+		if head {
+			// The body was not read; the stored size is what it decodes to.
+			headers()
+			c.Header("Content-Length", strconv.Itoa(int(img.size)))
+			c.Status(http.StatusOK)
+			return
+		}
+		// The lookup leaves the body out only for a 304 or a HEAD, both answered above.
+		if img.bytes == "" {
+			failed(c, errors.New("stored image has no body"))
 			return
 		}
 		data, err := base64.StdEncoding.DecodeString(img.bytes)
@@ -182,13 +225,15 @@ func validID(id string) bool {
 	return id != "" && utf8.ValidString(id) && utf8.RuneCountInString(id) <= idMax && !strings.ContainsRune(id, 0)
 }
 
-// holds is whether the If-None-Match values list etag, compared as the strings
-// they are: a weak validator or * does not match, as in the Next routes.
-func holds(values []string, etag string) bool {
-	for _, v := range strings.Split(strings.Join(values, ","), ",") {
-		if strings.TrimSpace(v) == etag {
-			return true
+// heldEtags is the entries of the If-None-Match values, each as written (quoted),
+// to be compared as the strings they are: a weak validator or * is held by no
+// etag, as in the Next routes.
+func heldEtags(values []string) []string {
+	held := []string{}
+	for v := range strings.SplitSeq(strings.Join(values, ","), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			held = append(held, v)
 		}
 	}
-	return false
+	return held
 }

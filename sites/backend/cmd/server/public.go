@@ -24,20 +24,23 @@ const publicTTL = 10 * time.Second
 // secret or a session, and the Mux behind it registers a public method only, so
 // no other service answers there and PublicService answers nowhere else. POST
 // only, and never cached by a proxy: the web caches what it reads, with the tags
-// it drops when an officer saves. A server with no database does not mount it.
-func mountPublic(engine *gin.Engine, live stack, ttl time.Duration) error {
+// it drops when an officer saves. A server with no database does not mount it,
+// and gets no service back. What is returned is the service that is mounted, so
+// the image routes can ask it who holds a seat from the board it has already read.
+func mountPublic(engine *gin.Engine, live stack, ttl time.Duration) (*public.Service, error) {
 	if live.pool == nil {
 		slog.Warn("public rpc not mounted: no database")
-		return nil
+		return nil, nil
 	}
+	svc := public.New(live.pool, ttl)
 	m := rpc.NewMux(rpc.Config{Public: true, Log: live.cfg.Log})
 	if err := m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return buzzv1connect.NewPublicServiceHandler(public.New(live.pool, ttl), opts...)
+		return buzzv1connect.NewPublicServiceHandler(svc, opts...)
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	engine.POST(rpc.PublicPrefix+"/*path", forAnonymous, gin.WrapH(m))
-	return nil
+	return svc, nil
 }
 
 // forAnonymous readies a request from nobody: the response is no-store, and the
