@@ -31,7 +31,7 @@ type calendar struct {
 	past     []buzz.PublicPastEventsRow
 }
 
-// Calendar is getChapterCalendar (data/chapter-events.ts): the events not yet a
+// Calendar is getChapterEvents (data/chapter-events.ts): the events not yet a
 // day old, soonest first (80 at most), and the archive of the rest, latest first
 // (200). Archived events stay off the site, and no query names the check-in
 // code, a bearer credential. The cutoff is this server's clock, to the
