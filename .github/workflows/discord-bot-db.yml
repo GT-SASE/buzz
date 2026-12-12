@@ -37,6 +37,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # A cache download that stalls on one segment waits 10 minutes by default. Past
+  # 2 minutes setup-go warns and the job carries on with a cold cache.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+
 jobs:
   concurrency:
     name: The bot's role and concurrent writes on Postgres 17

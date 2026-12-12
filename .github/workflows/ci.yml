@@ -20,6 +20,10 @@ env:
   # turbo then runs with the local .turbo/cache restored below.
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  # A cache download that stalls on one segment waits 10 minutes by default and
+  # took a job to its timeout once. Past 2 minutes the step warns and the job
+  # carries on with a cold cache. setup-go and actions/cache both read this.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
   lint:
@@ -96,7 +100,13 @@ jobs:
       - run: bun x turbo run //#test
 
   # The Go service in sites/backend. setup-go reads the toolchain line of its
-  # go.mod; its go.sum and tools/go.sum key the module and build caches.
+  # go.mod. Its own cache is off: it saves only when its key misses, so it never
+  # refreshed, and a PR's save stayed on that PR, which left main cold after a
+  # merge. The steps below restore on every run and save on pushes to main only,
+  # so a PR reads the newest cache from main and writes none. The key ends in the
+  # commit, so each push to main saves a fresh cache; the restore prefixes pick
+  # the newest, first one with the same go.sum files, then any for this Go
+  # version (go.sum bumps keep most of the build cache).
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -127,11 +137,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: setup-go
         with:
           go-version-file: sites/backend/go.mod
-          cache-dependency-path: |
-            sites/backend/go.sum
-            sites/backend/tools/go.sum
+          cache: false
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
+            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
       # The tests make and drop a database each. None of it needs to survive a crash,
       # so the server skips the syncs that make a commit wait for the disk.
       - name: Postgres without fsync
@@ -172,10 +191,18 @@ jobs:
       - run: go test -race ./...
         env:
           PG_DUMP: docker exec -e PGPASSWORD ${{ job.services.postgres.id }} pg_dump
+      - name: Save the Go caches
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # The Go service's static checks, apart from the tests so that the two run at the
   # same time. golangci-lint, govulncheck and sqlc build from the module pinned in
-  # tools/go.mod.
+  # tools/go.mod. Caches as in the go job, with golangci-lint's own on top.
   go-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -187,10 +214,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: setup-go
         with:
           go-version-file: sites/backend/go.mod
-          # Its own key: the go job saves -race builds under both go.sum files.
-          cache-dependency-path: sites/backend/tools/go.sum
+          cache: false
+      # Its own key (github.job): the go job's caches hold -race builds. The lint
+      # tools are compiled into the build cache, and golangci-lint keeps its
+      # analysis results in ~/.cache/golangci-lint.
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/golangci-lint
+          key: go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
+            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
       # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
@@ -202,6 +243,15 @@ jobs:
           git diff --exit-code -- internal/db
         env:
           CGO_ENABLED: "0"
+      - name: Save the Go caches
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/golangci-lint
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # packages/contract: buf lint, no breaking change against main, and generated
   # code that matches the .proto files. buf and protoc-gen-es come from bun.lock;
@@ -248,8 +298,11 @@ jobs:
       # Next's incremental build cache (turbo leaves .next/cache out of its own).
       # The exact key hits when nothing changed; otherwise the newest cache for
       # this lockfile, then any, seeds the build and Next recompiles what moved.
-      # Before the install, so hashFiles never walks node_modules.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Before the install, so hashFiles never walks node_modules. Saved on
+      # pushes to main only: a PR's copy was visible to that PR alone, and each
+      # was 100 MB or more of the repository's 10 GB cache limit.
+      - id: next-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sites/web/.next/cache
           key: next-${{ hashFiles('bun.lock') }}-${{ hashFiles('sites/web/**', 'packages/*/src/**', '!**/node_modules/**') }}
@@ -258,6 +311,13 @@ jobs:
             next-
       - run: bun install --frozen-lockfile
       - run: bun run vercel-build
+      # Under the key the restore computed: hashFiles would now walk .next.
+      - name: Save the Next cache
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.next-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sites/web/.next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
       # Gzipped JS and CSS per prerendered route against scripts/bundle-budget.mjs.
       - run: bun scripts/bundle-budget.mjs
       # axe on the built marketing routes; serious and critical violations fail.
