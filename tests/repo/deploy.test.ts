@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 
+import { turboBuildCommand } from "../../scripts/vercel-build.mjs";
+
 type Service = {
   root: string;
   framework: string;
@@ -173,18 +175,22 @@ describe("vercel deploy", () => {
     // (1.3.x) before it reads bunVersion. That Bun fails on bun.lock ("Unknown
     // lockfile version"), resolves from scratch and saves another lockfile over
     // it. So the install puts the committed bun.lock back and runs the Bun that
-    // wrote it, which is packageManager's.
+    // wrote it, which is packageManager's. Every node_modules is removed first:
+    // a frozen install leaves in place what the first install linked under a name
+    // bun.lock lacks, a bin on the build's PATH included.
     const bun = pkg.packageManager.replace(/^bun@/, "");
     expect(bun).toMatch(/^1\.4\.\d+$/);
     expect(frontend.installCommand).toBe(
-      `cd ../.. && git checkout -- bun.lock && bun x bun@${bun} install --frozen-lockfile`,
+      `cd ../.. && git checkout -- bun.lock && rm -rf node_modules packages/*/node_modules sites/*/node_modules && bun x bun@${bun} install --frozen-lockfile`,
     );
     expect(pkg.scripts["vercel-build"]).toBe("bun scripts/vercel-build.mjs");
 
     // goose owns the migrations (P33), so the Next build no longer applies any.
     const script = readFileSync("scripts/vercel-build.mjs", "utf8");
     expect(script).not.toContain("db:migrate");
-    expect(script).toContain("turbo run build --filter=@buzz/web");
+    expect(turboBuildCommand({ VERCEL_ENV: "preview" })).toBe(
+      "bun x turbo run build --filter=@buzz/web",
+    );
 
     // The backend's own build replaces the Go preset's, so it migrates in
     // production only (a preview shares the production database), before it
@@ -221,6 +227,89 @@ describe("vercel deploy", () => {
     ]) {
       expect(existsSync(dir), dir).toBe(false);
     }
+  });
+
+  // Turbo's Remote Cache is unsigned (`remoteCache.signature` stays off), so an
+  // entry is trusted by its hash alone, and the token that writes it is in the
+  // same-repo PR CI jobs and in every preview build, which runs branch code. A
+  // production build must not replay one: `--cache=local:rw` is no remote read
+  // and no remote write. Only a Vercel preview and CI keep the Remote Cache, so
+  // a build that cannot tell where it runs (VERCEL_ENV unset) stays local.
+  it("builds with the Remote Cache only on a preview or in CI", () => {
+    const base = "bun x turbo run build --filter=@buzz/web";
+    for (const env of [
+      { VERCEL_ENV: "production" },
+      { VERCEL_ENV: "development" },
+      { VERCEL_ENV: "production", GITHUB_ACTIONS: "false" },
+      {},
+    ]) {
+      expect(turboBuildCommand(env), JSON.stringify(env)).toBe(
+        `${base} --cache=local:rw`,
+      );
+    }
+    for (const env of [{ VERCEL_ENV: "preview" }, { GITHUB_ACTIONS: "true" }]) {
+      expect(turboBuildCommand(env), JSON.stringify(env)).toBe(base);
+    }
+  });
+
+  it("runs the turbo command as a script, with the flag off a preview", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vercel-build-"));
+    try {
+      // A `bun` that only records its arguments, first on the PATH of the
+      // `sh -c` that the script's execSync starts.
+      const log = join(dir, "calls.log");
+      writeFileSync(
+        join(dir, "bun"),
+        ["#!/bin/sh", `echo "$*" >> '${log}'`, ""].join("\n"),
+      );
+      chmodSync(join(dir, "bun"), 0o755);
+
+      const run = (vercelEnv: string | undefined) => {
+        rmSync(log, { force: true });
+        const env: Record<string, string | undefined> = {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          VERCEL_ENV: vercelEnv,
+        };
+        delete env.GITHUB_ACTIONS;
+        if (vercelEnv === undefined) delete env.VERCEL_ENV;
+        const result = Bun.spawnSync(
+          [process.execPath, "scripts/vercel-build.mjs"],
+          { env },
+        );
+        expect(result.exitCode).toBe(0);
+        return readFileSync(log, "utf8").trimEnd().split("\n");
+      };
+
+      expect(run("production")).toEqual([
+        "x turbo run build --filter=@buzz/web --cache=local:rw",
+      ]);
+      expect(run("preview")).toEqual(["x turbo run build --filter=@buzz/web"]);
+      expect(run(undefined)).toEqual([
+        "x turbo run build --filter=@buzz/web --cache=local:rw",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Vercel's first `bun install` (see the comment on installCommand in
+  // vercel.toml) has no lockfile it can read, so it takes whatever npm serves
+  // and would run the lifecycle script of any package on Bun's built-in trust
+  // list: today @bufbuild/buf's postinstall (it only checks the platform binary,
+  // which bin/buf finds without it). sharp is on that list too, but 0.35 has no
+  // install script: it loads its prebuilt @img/sharp-* package. An explicit empty
+  // list replaces the built-in one.
+  it("keeps the unpinned first install from running any dependency's scripts", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+      trustedDependencies?: string[];
+    };
+    expect(pkg.trustedDependencies).toEqual([]);
+    // bun.lock records it (Bun 1.4 writes the field), so a lock made without it
+    // is stale.
+    expect(readFileSync("bun.lock", "utf8")).toContain(
+      '\n  "trustedDependencies": [],\n',
+    );
   });
 
   // The same source must give the same bytes (docs/go-backend.md#reproducible-build):

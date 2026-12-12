@@ -59,6 +59,7 @@
     "node": ">=24.0.0 <25"
   },
   "packageManager": "bun@1.4.5",
+  "trustedDependencies": [],
   "workspaces": [
     "packages/*",
     "sites/*"

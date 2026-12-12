@@ -6,6 +6,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # A release gets a few days in the open before it is proposed, as gomod does.
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     groups:
       react:
