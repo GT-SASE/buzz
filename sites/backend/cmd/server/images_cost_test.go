@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,11 +24,13 @@ import (
 )
 
 // meter counts what a pool asks of the database and what the database sends back:
-// the queries by their sqlc name, how many ran at once, and the bytes the server
-// wrote to the pool's connections.
+// the queries by their sqlc name, how many ran at once, the bytes the server
+// wrote to the pool's connections, and how long each list of text a query was
+// given (the etags a caller holds) was.
 type meter struct {
 	mu       sync.Mutex
 	queries  map[string]int
+	lists    []int
 	inflight int
 	peak     int
 	wire     atomic.Int64
@@ -44,6 +47,11 @@ func (m *meter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.Trace
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.queries[f[2]]++
+	for _, a := range data.Args {
+		if list, ok := a.([]string); ok {
+			m.lists = append(m.lists, len(list))
+		}
+	}
 	m.inflight++
 	m.peak = max(m.peak, m.inflight)
 	return context.WithValue(ctx, queryKey{}, true)
@@ -74,6 +82,20 @@ func (m *meter) total() (n int) {
 		n += c
 	}
 	return n
+}
+
+// listsSince is the lengths of the text lists queries were given after the first
+// n recorded.
+func (m *meter) listsSince(n int) []int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.lists[n:])
+}
+
+func (m *meter) listCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.lists)
 }
 
 func (m *meter) peakInFlight() int {
@@ -185,7 +207,9 @@ func TestBoardPhotosShareOneSeatRead(t *testing.T) {
 	paths, _ := seatBoard(t, setup)
 	pool, m := meteredPool(t, dbURL)
 	engine := newEngine(build{}, nil)
-	mountImagesOn(engine, pool)
+	// The board is kept for an hour, so that the second wave is inside the memo
+	// however long the first takes.
+	mountImagesWithTTL(engine, pool, time.Hour)
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
@@ -232,7 +256,7 @@ func TestRevalidationAndHeadDoNotReadTheBody(t *testing.T) {
 	}
 	pool, m := meteredPool(t, dbURL)
 	engine := newEngine(build{}, nil)
-	mountImagesOn(engine, pool)
+	mountImagesWithTTL(engine, pool, time.Hour) // no seat read inside a measure
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
@@ -282,6 +306,93 @@ func TestRevalidationAndHeadDoNotReadTheBody(t *testing.T) {
 			if res.status != http.StatusOK || len(res.body) != 0 || res.header.Get("Content-Length") != strconv.Itoa(photoSize) || n > small {
 				t.Errorf("HEAD = %d (Content-Length %q, %d body bytes) after %d database bytes, want 200 with Content-Length %d after at most %d",
 					res.status, res.header.Get("Content-Length"), len(res.body), n, photoSize, small)
+			}
+		})
+	}
+}
+
+// The If-None-Match list is the caller's and reaches the database as one
+// parameter, so a header of ten thousand entries asks the database about at most
+// heldMax of them, and an entry that is not text is dropped alone: it must not
+// turn a 200 into the 404 of a failed lookup (Postgres refuses invalid UTF-8).
+func TestIfNoneMatchReachesTheDatabaseBounded(t *testing.T) {
+	setup, dbURL := testdb.New(t)
+	paths, _ := seatBoard(t, setup)
+	pageEtag := strings.Repeat("c0de", 8) // 32 hex digits, as both writers make it
+	const pageSize = 1 << 10
+	pageText, _ := randomBase64(t, pageSize)
+	if _, err := setup.Exec(t.Context(),
+		`INSERT INTO buzz_page_image (id, "contentType", "byteSize", width, height, bytes, etag) VALUES ('pg1', 'image/webp', $1, 10, 10, $2, $3)`,
+		pageSize, pageText, pageEtag); err != nil {
+		t.Fatal(err)
+	}
+	pool, m := meteredPool(t, dbURL)
+	engine := newEngine(build{}, nil)
+	mountImagesWithTTL(engine, pool, time.Hour)
+	srv := httptest.NewServer(engine)
+	t.Cleanup(srv.Close)
+
+	const entries = 10_000
+	// filler is n entries shaped like etags that no image holds.
+	filler := func(n int) []string {
+		list := make([]string, n)
+		for i := range list {
+			list[i] = fmt.Sprintf(`"%032x"`, i+1)
+		}
+		return list
+	}
+	for _, tc := range []struct {
+		name, path, etag string
+		size             int
+	}{
+		{"board photo", paths[0], `"etag-m00"`, photoSize},
+		{"page image", pageImageDir + "pg1", `"` + pageEtag + `"`, pageSize},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if res := fetch(t, srv, http.MethodGet, tc.path, nil); res.status != http.StatusOK { // warms the seat read
+				t.Fatalf("GET = %d, want 200", res.status)
+			}
+			// ask sends one If-None-Match and returns the answer with the lengths of the
+			// lists the database was given.
+			ask := func(header string) (reply, []int) {
+				t.Helper()
+				before := m.listCount()
+				res := fetch(t, srv, http.MethodGet, tc.path, &header)
+				return res, m.listsSince(before)
+			}
+			many := func(before, after int) string { // the etag among entries entries
+				list := slices.Concat(filler(before), []string{tc.etag}, filler(after))
+				if len(list) != entries {
+					t.Fatalf("built %d entries, want %d", len(list), entries)
+				}
+				return strings.Join(list, ", ")
+			}
+			invalid := strings.Repeat("\"\xff\xfe\", ", 1000)
+
+			for _, c := range []struct {
+				name   string
+				header string
+				status int
+				lists  []int
+			}{
+				{"the etag first of 10000", many(0, entries-1), http.StatusNotModified, []int{heldMax}},
+				{"the etag last of those kept", many(heldMax-1, entries-heldMax), http.StatusNotModified, []int{heldMax}},
+				{"the etag past those kept", many(heldMax, entries-heldMax-1), http.StatusOK, []int{heldMax}},
+				{"the etag last of 10000", many(entries-1, 0), http.StatusOK, []int{heldMax}},
+				{"invalid entries do not use up the kept ones", invalid + tc.etag, http.StatusNotModified, []int{1}},
+				{"only an invalid UTF-8 entry", "\"\xff\xfe\"", http.StatusOK, []int{0}},
+				{"an invalid UTF-8 entry and the etag", "\"\xff\xfe\", " + tc.etag, http.StatusNotModified, []int{1}},
+			} {
+				res, lists := ask(c.header)
+				if res.status != c.status || !slices.Equal(lists, c.lists) {
+					t.Errorf("%s: %d after lists of %v, want %d after %v", c.name, res.status, lists, c.status, c.lists)
+				}
+				switch {
+				case c.status == http.StatusOK && len(res.body) != tc.size:
+					t.Errorf("%s: %d body bytes, want %d", c.name, len(res.body), tc.size)
+				case c.status == http.StatusNotModified && len(res.body) != 0:
+					t.Errorf("%s: a 304 with %d body bytes", c.name, len(res.body))
+				}
 			}
 		})
 	}

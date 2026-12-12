@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -153,7 +155,14 @@ type reply struct {
 // mountImagesOn mounts the routes over pool as main does, with the public service
 // that knows who holds a seat.
 func mountImagesOn(engine *gin.Engine, pool *pgxpool.Pool) {
-	mountImages(engine, pool, public.New(pool, publicTTL))
+	mountImagesWithTTL(engine, pool, publicTTL)
+}
+
+// mountImagesWithTTL is mountImagesOn with the service keeping the board for ttl.
+// A test that counts the seat reads passes a ttl no run reaches, so that it does
+// not depend on how long the machine takes.
+func mountImagesWithTTL(engine *gin.Engine, pool *pgxpool.Pool, ttl time.Duration) {
+	mountImages(engine, pool, public.New(pool, ttl))
 }
 
 // headersOf is a response's headers as the golden has them (lower-case names),
@@ -359,7 +368,7 @@ func TestImageRoutesWithoutADatabase(t *testing.T) {
 
 // What the routes tell a cache is pinned in words, besides the golden.
 func TestImageCacheLifetimes(t *testing.T) {
-	if storedCache != "public, max-age=31536000, s-maxage=3600, immutable" {
+	if storedCache != "public, max-age=31536000, immutable" {
 		t.Errorf("storedCache = %q", storedCache)
 	}
 	if missingCache != "public, max-age=60" {
@@ -409,5 +418,44 @@ func TestHeldEtags(t *testing.T) {
 		if got := slices.Contains(held, etag); got != tc.want {
 			t.Errorf("%s: heldEtags(%q) = %q, holds %s: %v, want %v", name, tc.values, held, etag, got, tc.want)
 		}
+	}
+}
+
+// Only an entry that can be the etag of a stored image is kept, and only the
+// first heldMax of those: the list becomes a database parameter.
+func TestHeldEtagsKeepOnlyWhatCanBeAnEtag(t *testing.T) {
+	hex32 := strings.Repeat("ab12", 8)
+	for name, tc := range map[string]struct {
+		values []string
+		want   []string
+	}{
+		"the etag the writers make": {[]string{`"` + hex32 + `"`}, []string{`"` + hex32 + `"`}},
+		"invalid UTF-8":             {[]string{"\"\xff\xfe\", \"e1\""}, []string{`"e1"`}},
+		"a NUL":                     {[]string{"\"a\x00b\", \"e1\""}, []string{`"e1"`}},
+		"a space or a control":      {[]string{"\"a b\", \"a\tb\", \"e1\""}, []string{`"e1"`}},
+		"a character beyond ASCII":  {[]string{`"é", "e1"`}, []string{`"e1"`}},
+		"longer than the column":    {[]string{`"` + hex32 + `0", "e1"`}, []string{`"e1"`}},
+		"empty":                     {[]string{`"", "e1"`}, []string{`"e1"`}},
+		"a lone quote":              {[]string{`", "e1"`}, []string{`"e1"`}},
+		"weak and star":             {[]string{`W/"e1", *, "e2"`}, []string{`"e2"`}},
+		"none":                      {nil, []string{}},
+	} {
+		if got := heldEtags(tc.values); !slices.Equal(got, tc.want) || got == nil {
+			t.Errorf("%s: heldEtags(%q) = %q, want %q", name, tc.values, got, tc.want)
+		}
+	}
+
+	// A header of any length keeps the first heldMax, across its lines.
+	var lines []string
+	for line := range 5 {
+		var entries []string
+		for i := range 2000 {
+			entries = append(entries, fmt.Sprintf(`"%032x"`, line*2000+i))
+		}
+		lines = append(lines, strings.Join(entries, ", "))
+	}
+	got := heldEtags(lines)
+	if len(got) != heldMax || got[0] != fmt.Sprintf(`"%032x"`, 0) || got[heldMax-1] != fmt.Sprintf(`"%032x"`, heldMax-1) {
+		t.Errorf("heldEtags of 10000 entries = %q, want the first %d", got, heldMax)
 	}
 }

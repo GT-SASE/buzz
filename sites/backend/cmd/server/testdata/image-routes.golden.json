@@ -1,6 +1,6 @@
 {
   "id": "img-1",
-  "source": "frozen from the Next route handlers board/photo/[id] and page-image/[id] at 798666db, by tests/web/image-routes-golden.test.ts. One change since: the cache-control of a stored image (200 and 304) carries s-maxage=3600, because Vercel's CDN caches a Function response only with it (cmd/server/images.go, edgeMaxAge)",
+  "source": "frozen from the Next route handlers board/photo/[id] and page-image/[id] at 798666db, by tests/web/image-routes-golden.test.ts",
   "cases": [
     {
       "name": "page image, found",
@@ -16,7 +16,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -39,7 +39,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/jpeg",
           "etag": "\"e1\"",
@@ -62,7 +62,7 @@
       "answer": {
         "status": 304,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -85,7 +85,7 @@
       "answer": {
         "status": 304,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -108,7 +108,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -131,7 +131,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -154,7 +154,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -177,7 +177,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -234,7 +234,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -257,7 +257,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/png",
           "etag": "\"e1\"",
@@ -280,7 +280,7 @@
       "answer": {
         "status": 304,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",
@@ -303,7 +303,7 @@
       "answer": {
         "status": 200,
         "headers": {
-          "cache-control": "public, max-age=31536000, s-maxage=3600, immutable",
+          "cache-control": "public, max-age=31536000, immutable",
           "content-security-policy": "default-src 'none'",
           "content-type": "image/webp",
           "etag": "\"e1\"",

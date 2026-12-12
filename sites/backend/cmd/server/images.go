@@ -36,15 +36,6 @@ const (
 	// under its address: a page image row is never edited, and a board photo's
 	// URL carries the etag of the image (?v=).
 	storedMaxAge = 365 * 24 * time.Hour
-	// edgeMaxAge is how long Vercel's CDN may keep a stored image, for all the
-	// callers of the page that lists it. Vercel caches a Function's response only
-	// when its Cache-Control has s-maxage (or CDN-Cache-Control is set): max-age
-	// alone is for the browser, so without this every visitor's first request for
-	// a photo reached the database (https://vercel.com/docs/caching/cdn-cache#using-vercel-functions).
-	// It is shorter than storedMaxAge because the CDN, unlike a browser, is shared:
-	// a photo whose owner left the board or deleted it is served from there for no
-	// longer than this.
-	edgeMaxAge = time.Hour
 	// missMaxAge is how long a 404 may be kept, so a guessed address is not asked
 	// of the database again at once.
 	missMaxAge = time.Minute
@@ -57,12 +48,18 @@ const (
 	imageCSP = "default-src 'none'"
 	// idMax is the width of the id columns (varchar(255)).
 	idMax = 255
+	// etagMax is the width of the etag columns (varchar(32)).
+	etagMax = 32
+	// heldMax is how many of a caller's If-None-Match entries are looked at. A
+	// browser sends the one it holds; the rest is room for a cache or a proxy that
+	// adds its own.
+	heldMax = 8
 	// noStore is the 404 of a lookup that failed: nothing may keep it.
 	noStore = "no-store"
 )
 
 var (
-	storedCache  = fmt.Sprintf("public, max-age=%d, s-maxage=%d, immutable", int(storedMaxAge/time.Second), int(edgeMaxAge/time.Second))
+	storedCache  = fmt.Sprintf("public, max-age=%d, immutable", int(storedMaxAge/time.Second))
 	missingCache = fmt.Sprintf("public, max-age=%d", int(missMaxAge/time.Second))
 )
 
@@ -104,12 +101,14 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub *public.Service) {
 			return storedImage{}, errNoDatabase
 		}
 		// Both are asked at once and judged together, as the Next route did with
-		// Promise.all: a missing photo, an unseated owner and a board that cannot be
-		// read are told apart by neither the answer nor its timing. The seats come
-		// from the board the public page lists, which pub reads once per ttl for all
-		// callers, so a page of photos does not read them once each. An owner who
-		// left the board still has a photo for the rest of that time, as a stored
-		// photo is kept by caches for a year (storedCache) once it has been served.
+		// Promise.all, so the answer does not say which one failed: a missing photo
+		// and an unseated owner are the same 404, and a board that cannot be read is
+		// the same no-store 404 whether or not a photo is stored. The time is not
+		// held equal: pub reads the seats once per ttl for all callers, so a call that
+		// finds them memoized returns sooner than the one that reads them. Who holds a
+		// seat is public on /board anyway. An owner who left the board still has a
+		// photo for the rest of that time, as a stored photo is kept by caches for a
+		// year (storedCache) once it has been served.
 		var (
 			row           buzz.BoardPhotoByUserRow
 			found, seated bool
@@ -225,15 +224,42 @@ func validID(id string) bool {
 	return id != "" && utf8.ValidString(id) && utf8.RuneCountInString(id) <= idMax && !strings.ContainsRune(id, 0)
 }
 
-// heldEtags is the entries of the If-None-Match values, each as written (quoted),
-// to be compared as the strings they are: a weak validator or * is held by no
-// etag, as in the Next routes.
+// heldEtags is the entries of the If-None-Match values that can be the etag of a
+// stored image, each as written (quoted), to be compared as the strings they are: a
+// weak validator or * is held by no etag, as in the Next routes. Only the first
+// heldMax of them are kept. The list reaches the database as one parameter and a
+// header may carry half a million entries, and an entry that is not text (invalid
+// UTF-8, a NUL) makes Postgres refuse the whole parameter, which would turn a 200
+// into a 404; neither can hold an etag, so neither is kept. The 304 decision and
+// the query use this one list.
 func heldEtags(values []string) []string {
-	held := []string{}
-	for v := range strings.SplitSeq(strings.Join(values, ","), ",") {
-		if v = strings.TrimSpace(v); v != "" {
-			held = append(held, v)
+	held := make([]string, 0, heldMax)
+	for _, line := range values {
+		for v := range strings.SplitSeq(line, ",") {
+			if v = strings.TrimSpace(v); !etagShaped(v) {
+				continue
+			}
+			if held = append(held, v); len(held) == heldMax {
+				return held
+			}
 		}
 	}
 	return held
+}
+
+// etagShaped is whether v is a quoted run of visible ASCII short enough for the
+// etag columns (varchar(32)). The writers store 32 lower-case hex digits
+// (headshot.Upload, page.UploadImage), which this admits, as it admits the shorter
+// etags the tests and the golden store.
+func etagShaped(v string) bool {
+	n := len(v)
+	if n < 3 || n > etagMax+2 || v[0] != '"' || v[n-1] != '"' {
+		return false
+	}
+	for i := 1; i < n-1; i++ {
+		if c := v[i]; c <= ' ' || c >= 0x7f || c == '"' {
+			return false
+		}
+	}
+	return true
 }
