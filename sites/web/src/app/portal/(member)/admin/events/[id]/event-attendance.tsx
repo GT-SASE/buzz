@@ -282,6 +282,9 @@ function EventSkeleton() {
   );
 }
 
+/** How often the door list is asked for again while the door can still fill. */
+const DOOR_POLL_MS = 15_000;
+
 export function EventAttendance({ eventId }: { eventId: string }) {
   const invalidate = useInvalidate();
   const transport = useTransport();
@@ -292,6 +295,19 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     { id: eventId },
     {
       retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
+      // Members check in on their own phones, and the portal keeps an answer
+      // fresh for two minutes, so without a poll the officer at the door would
+      // watch a roster and a count that stop at what the page loaded with.
+      // Only while the door can still fill: an archived, switched-off or past
+      // event no longer changes under the officer. React Query leaves a hidden
+      // tab alone, so a forgotten tab costs nothing.
+      refetchInterval: ({ state: { data } }) =>
+        data?.event &&
+        data.event.archivedAt === undefined &&
+        data.event.checkInEnabled &&
+        !data.isPast
+          ? DOOR_POLL_MS
+          : false,
       select: eventDetail,
     },
   );
@@ -335,7 +351,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   if (detail.isPending) {
     return <EventSkeleton />;
   }
-  if (detail.error) {
+  // Only before the first answer: a poll that fails keeps the last roster on
+  // screen, and the next one fills it in again.
+  if (detail.error && !detail.data) {
     return (
       <Alert variant="destructive" className="border-hairline">
         <AlertDescription>{errorText(detail.error)}</AlertDescription>

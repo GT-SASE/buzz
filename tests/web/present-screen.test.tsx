@@ -1,8 +1,10 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { notifyManager } from "@tanstack/react-query";
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -49,6 +51,10 @@ const presentCode = vi.fn((request: { id: string }) => {
   };
 });
 
+const getById = vi.fn((request: { id: string; limit?: number }) => {
+  void request;
+});
+
 type Detail = MessageInitShape<typeof EventServiceGetByIdResponseSchema>;
 let detail: Detail;
 let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
@@ -79,10 +85,14 @@ const open = (more: Partial<Detail> = {}): Detail => ({
 
 beforeEach(() => {
   presentCode.mockClear();
+  getById.mockClear();
   detail = open();
   ({ wrapper } = rpcWrapper(({ service }) => {
     service(EventService, {
-      getById: () => detail,
+      getById: (request) => {
+        getById(request);
+        return detail;
+      },
       presentCode: (request) => presentCode(request),
     });
   }));
@@ -161,5 +171,68 @@ describe("the projector view", () => {
         "Check-in closed automatically 24 hours after this event started.",
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("the projector's poll", () => {
+  const POLL_MS = 10_000;
+
+  // See the roster test in event-attendance.test.tsx: Bun's fake clock is one
+  // synchronous step, and React Query's zero-delay hand-off to the screen is
+  // moved onto a microtask so a run of awaits settles it.
+  beforeAll(() => {
+    notifyManager.setScheduler((notify) => queueMicrotask(notify));
+  });
+  const tick = (ms: number) =>
+    act(async () => {
+      vi.advanceTimersByTime(ms);
+      for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+    });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // 150 check-ins, of which the answer carries the newest one: the screen
+  // cannot have counted them from the rows.
+  const crowd = (checkedIn: number) =>
+    open({
+      roster: [
+        {
+          userId: "u1",
+          email: "a@gatech.edu",
+          checkedInAt: at("2026-10-14T18:01:00Z"),
+        },
+      ],
+      rosterTotal: checkedIn,
+    });
+
+  it("asks for one door-list row, the fewest the contract allows, and shows the count of every check-in", async () => {
+    detail = crowd(150);
+    render(<PresentScreen eventId="e1" />, { wrapper });
+
+    expect(await screen.findByText("150 checked in")).toBeTruthy();
+    expect(getById).toHaveBeenCalledTimes(1);
+    expect(getById.mock.calls[0]?.[0]).toMatchObject({ id: "e1", limit: 1 });
+  });
+
+  it("keeps asking for that one row on every poll, and the count follows the door", async () => {
+    detail = crowd(150);
+    vi.useFakeTimers();
+    render(<PresentScreen eventId="e1" />, { wrapper });
+    await tick(0);
+    expect(document.body.textContent).toContain("150 checked in");
+
+    detail = crowd(151);
+    await tick(POLL_MS - 1);
+    expect(getById).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("151 checked in");
+
+    await tick(POLL_MS);
+    expect(getById).toHaveBeenCalledTimes(3);
+    expect(getById.mock.calls.map(([request]) => request.limit)).toEqual([
+      1, 1, 1,
+    ]);
   });
 });
