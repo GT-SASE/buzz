@@ -74,6 +74,8 @@ func seedMemberReads(f *fixture) []string {
 	add(spec{id: "open1", startsAt: clock.Add(day)})
 	f.rsvp("open1", "ada", clock.Add(-day))
 	add(spec{id: "open2", startsAt: clock.Add(2 * day), location: "Online"})
+	// A waitlist row left behind when the cap was lifted: no seats, so no line.
+	f.wait("open2", "ada", clock.Add(-2*hour))
 	add(spec{id: "free", startsAt: clock.Add(3 * day), seats: 5})
 	f.rsvp("free", "u1", clock.Add(-hour))
 	f.rsvp("free", "u2", clock.Add(-hour))
