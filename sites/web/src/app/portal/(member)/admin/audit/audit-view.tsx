@@ -19,6 +19,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -344,6 +345,7 @@ function AuditLogPanel() {
             </ul>
             <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
               <Table label="Audit log" className="min-w-[48rem] text-left">
+                <TableCaption className="sr-only">Audit log</TableCaption>
                 <TableHeader className="bg-cream/40 border-hairline border-b">
                   <TableRow className="border-hairline">
                     <TableHead className={cn(columnHeading, "pr-6")}>
@@ -597,6 +599,7 @@ function LedgerPanel() {
             </ul>
             <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
               <Table label="Points ledger" className="min-w-[48rem] text-left">
+                <TableCaption className="sr-only">Points ledger</TableCaption>
                 <TableHeader className="bg-cream/40 border-hairline border-b">
                   <TableRow className="border-hairline">
                     <TableHead className={cn(columnHeading, "pr-6")}>
