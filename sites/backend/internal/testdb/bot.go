@@ -48,7 +48,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'bot_app')
      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-                     WHERE m.roleid = 'bot_app'::regrole AND m.member = 'migration_owner'::regrole AND m.admin_option) THEN
+                     WHERE m.roleid = to_regrole('bot_app') AND m.member = to_regrole('migration_owner') AND m.admin_option) THEN
     GRANT bot_app TO migration_owner WITH ADMIN OPTION;
   END IF;
 END;
@@ -139,6 +139,27 @@ func NewBot(t testing.TB) *Bot {
 	return b
 }
 
+// LockBotRoles blocks until no other test, in this binary or in another one on the
+// server, is changing the server's bot roles, and returns the release. The bot's
+// baseline alters bot_app, a row every database of the server shares, so a run of it
+// (the template build, a test that applies it by hand) holds this lock: two at once
+// fail with "tuple concurrently updated", or wait out the migration's 3 s lock timeout
+// behind the other's transaction. An advisory lock belongs to the database its session
+// is in, and the tests of one server may use different databases, so it is taken in the
+// server's postgres database, whichever one base names.
+func LockBotRoles(ctx context.Context, base string) (release func(), err error) {
+	conn, err := pgx.Connect(ctx, withDatabase(base, "postgres"))
+	if err != nil {
+		return nil, fmt.Errorf("connect to take the bot roles lock: %w", err)
+	}
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", "bot_roles"); err != nil {
+		_ = conn.Close(context.WithoutCancel(ctx))
+		return nil, err
+	}
+	// Closing the session releases its advisory locks.
+	return func() { _ = conn.Close(context.WithoutCancel(ctx)) }, nil
+}
+
 // ensureBotTemplate makes the roles and the template database for the current
 // bot migrations, named by a hash of it, once per server: concurrent test binaries queue on
 // an advisory lock. The roles and password are set once per process and server, so
@@ -147,18 +168,17 @@ func ensureBotTemplate(ctx context.Context, admin *pgx.Conn, base, password stri
 	sum := sha256.Sum256([]byte(migrations.BotSQL + botRoles))
 	name := "bot_tpl_" + hex.EncodeToString(sum[:6])
 
-	if _, err := admin.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", "bot_roles"); err != nil {
+	release, err := LockBotRoles(ctx, base)
+	if err != nil {
 		return "", err
 	}
-	defer func() {
-		_, _ = admin.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(hashtextextended($1, 0))", "bot_roles")
-	}()
+	defer release()
 
 	if _, err := admin.Exec(ctx, botRoles); err != nil {
 		return "", fmt.Errorf("make the roles: %w", err)
 	}
 	var built bool
-	err := admin.QueryRow(ctx, "SELECT coalesce((SELECT datistemplate FROM pg_database WHERE datname = $1), false)", name).Scan(&built)
+	err = admin.QueryRow(ctx, "SELECT coalesce((SELECT datistemplate FROM pg_database WHERE datname = $1), false)", name).Scan(&built)
 	if err != nil {
 		return "", err
 	}

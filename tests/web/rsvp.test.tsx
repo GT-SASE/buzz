@@ -273,7 +273,9 @@ describe("signed in, not RSVPed", () => {
     const user = userEvent.setup();
     await user.click(button);
     const saving = await screen.findByRole("button", { name: /^Saving/ });
-    expect((saving as HTMLButtonElement).disabled).toBe(true);
+    // Held, not disabled: a disabled button would drop its focus to <body>.
+    expect(saving.getAttribute("aria-disabled")).toBe("true");
+    expect(saving).toBe(button);
     await user.click(saving);
     release();
 
@@ -346,7 +348,7 @@ describe("what the server says no to", () => {
       );
       expect((await screen.findByRole("alert")).textContent).toBe(message);
       const button = screen.getByRole("button", { name: "RSVP for GBM 4" });
-      expect((button as HTMLButtonElement).disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBe("false");
       expect(screen.queryByText("You’re going")).toBeNull();
     },
   );
@@ -702,5 +704,145 @@ describe("the lead action on an event page", () => {
         screen.getByRole("link", { name: "Sign in to RSVP" }),
       ).toBeTruthy(),
     );
+  });
+});
+
+/**
+ * A keyboard or screen-reader visitor must not lose their place. A button that
+ * is removed, or disabled while it has focus, hands focus to <body>.
+ */
+describe("keyboard focus", () => {
+  /** Holds every write (not the lookups) in flight until `release()`. */
+  function holdWrites() {
+    const real = globalThis.fetch;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    globalThis.fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST" && !String(input).endsWith("/RsvpState")) {
+          await gate;
+        }
+        return real(input, init);
+      },
+    ) as unknown as typeof fetch;
+    return release;
+  }
+
+  it("moves focus to Cancel RSVP when the RSVP button it was on is replaced", async () => {
+    server({ signedIn: true });
+    render(page({ title: "GBM 4" }));
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", {
+      name: "RSVP for GBM 4",
+    });
+    button.focus();
+    await user.keyboard("{Enter}");
+
+    const cancel = await screen.findByRole("button", {
+      name: "Cancel RSVP for GBM 4",
+    });
+    expect(document.activeElement).toBe(cancel);
+  });
+
+  it("moves focus to the RSVP button after a cancel, and to Leave waitlist after joining one", async () => {
+    server({ signedIn: true, going: ["e1"] });
+    render(page({ title: "GBM 4" }));
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Cancel RSVP for GBM 4" }),
+    );
+    const rsvp = await screen.findByRole("button", { name: "RSVP for GBM 4" });
+    expect(document.activeElement).toBe(rsvp);
+    cleanup();
+
+    server({
+      signedIn: true,
+      full: ["e1"],
+      rsvpAnswer: { waitlisted: true, waitlistPosition: 3 },
+    });
+    render(page({ title: "GBM 4" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join waitlist for GBM 4" }),
+    );
+    const leave = await screen.findByRole("button", {
+      name: "Leave waitlist for GBM 4",
+    });
+    expect(document.activeElement).toBe(leave);
+  });
+
+  it("keeps focus on the pressed button while the request is out, and a second press sends nothing", async () => {
+    const api = server({ signedIn: true });
+    render(page({ title: "GBM 4" }));
+    const button = await screen.findByRole("button", {
+      name: "RSVP for GBM 4",
+    });
+    const release = holdWrites();
+    const user = userEvent.setup();
+    button.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("button", { name: /^Saving/ });
+    expect(document.activeElement).toBe(button);
+
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    release();
+    await screen.findByRole("button", { name: "Cancel RSVP for GBM 4" });
+    expect(api.posts()).toHaveLength(1);
+  });
+
+  it("leaves focus where the visitor moved it while the request was out", async () => {
+    server({ signedIn: true });
+    render(
+      <>
+        {page({ title: "GBM 4" })}
+        <input aria-label="Elsewhere" />
+      </>,
+    );
+    const button = await screen.findByRole("button", {
+      name: "RSVP for GBM 4",
+    });
+    const release = holdWrites();
+    const user = userEvent.setup();
+    await user.click(button);
+    await screen.findByRole("button", { name: /^Saving/ });
+    const elsewhere = screen.getByLabelText("Elsewhere");
+    elsewhere.focus();
+    release();
+
+    await screen.findByRole("button", { name: "Cancel RSVP for GBM 4" });
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("keeps focus on the RSVP button when the server says no", async () => {
+    server({
+      signedIn: true,
+      failWith: { status: 400, message: "This event is full." },
+    });
+    render(page({ title: "GBM 4" }));
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", {
+      name: "RSVP for GBM 4",
+    });
+    await user.click(button);
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("does not take focus when the page loads or the sign-in round trip RSVPs", async () => {
+    server({ signedIn: true, going: ["e1"] });
+    render(page({ title: "GBM 4" }));
+    await screen.findByRole("button", { name: "Cancel RSVP for GBM 4" });
+    expect(document.activeElement).toBe(document.body);
+    cleanup();
+
+    window.sessionStorage.setItem(
+      "buzz:rsvp-intent",
+      JSON.stringify({ id: "e1", at: Date.now() }),
+    );
+    window.history.replaceState(null, "", "/events/e1?rsvp=1");
+    server({ signedIn: true });
+    render(page({ returnTo: "e1", title: "GBM 4" }));
+    await screen.findByText("You’re going");
+    expect(document.activeElement).toBe(document.body);
   });
 });

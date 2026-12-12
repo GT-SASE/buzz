@@ -244,6 +244,7 @@ export function TurnoutTable({ events }: { events: TurnoutEvent[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="text-body-sm w-full min-w-[32rem] tabular-nums">
+        <caption className="sr-only">Turnout by event</caption>
         <thead className="text-ink-muted text-left text-xs uppercase">
           <tr className="border-hairline border-b">
             <th className="py-2 font-semibold">Event</th>

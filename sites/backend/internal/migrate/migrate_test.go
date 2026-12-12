@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -93,6 +94,7 @@ func emptyDatabase(t *testing.T, set migrate.Set) string {
 		// Makes the roles the bot's baseline would otherwise race to make, under the
 		// lock testdb takes for them.
 		testdb.NewBot(t)
+		holdBotRoles(t, base)
 	}
 	ctx := t.Context()
 	admin, err := pgx.Connect(ctx, base)
@@ -120,6 +122,28 @@ func emptyDatabase(t *testing.T, set migrate.Set) string {
 		execSQL(t, u.String(), "CREATE SCHEMA discord_bot")
 	}
 	return u.String()
+}
+
+// botRolesHeld are the tests that hold the bot roles lock.
+var botRolesHeld sync.Map
+
+// holdBotRoles keeps the other tests of the server from changing bot_app until t ends:
+// the bot's baseline, which the test applies, alters it, and two at once fail with
+// "tuple concurrently updated". A test that makes several databases takes it once.
+func holdBotRoles(t *testing.T, base string) {
+	t.Helper()
+	if _, held := botRolesHeld.LoadOrStore(t, true); held {
+		return
+	}
+	release, err := testdb.LockBotRoles(t.Context(), base)
+	if err != nil {
+		botRolesHeld.Delete(t)
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		release()
+		botRolesHeld.Delete(t)
+	})
 }
 
 func execSQL(t *testing.T, dbURL, sql string) {

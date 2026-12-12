@@ -36,7 +36,7 @@ func publicStack(t *testing.T, asked *atomic.Int32, live stack, ttl time.Duratio
 	if err := mountRPC(engine, live); err != nil {
 		t.Fatal(err)
 	}
-	if err := mountPublic(engine, live, ttl); err != nil {
+	if _, err := mountPublic(engine, live, ttl); err != nil {
 		t.Fatal(err)
 	}
 	return engine

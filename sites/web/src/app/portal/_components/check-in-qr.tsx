@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "~/components/ui/skeleton";
 import { site } from "~/data/site";
@@ -31,21 +31,17 @@ export function CheckInQr({
   className?: string;
 }) {
   const url = checkInQrUrl(site.url, code);
-  const [qr, setQr] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
+  // The qrcode library loads only when a QR is shown. The data URL is a pure
+  // function of `url`, so it is never stale and never refetched.
+  const { data: qr } = useQuery({
+    queryKey: ["check-in-qr", url],
+    queryFn: async () => {
       const { toDataURL } = await import("qrcode");
-      const png = await toDataURL(url, CHECK_IN_QR_RENDER);
-      if (!cancelled) setQr(png);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
+      return toDataURL(url, CHECK_IN_QR_RENDER);
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
 
   if (!qr) {
     return (

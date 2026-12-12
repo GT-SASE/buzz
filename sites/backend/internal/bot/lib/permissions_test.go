@@ -557,10 +557,7 @@ func TestTheRefusal(t *testing.T) {
 		if (Decision{}).Allowed() {
 			t.Error("the zero Decision is allowed")
 		}
-		if (Decision{}).Message() != "You can't do that, or it doesn't exist." {
-			t.Errorf("message = %q", (Decision{}).Message())
-		}
-		if got := Authorize("mytasks", member.actor, &config, nil); !got.Allowed() || got.Message() != "" {
+		if got := Authorize("mytasks", member.actor, &config, nil); !got.Allowed() {
 			t.Errorf("got %+v", got)
 		}
 	})

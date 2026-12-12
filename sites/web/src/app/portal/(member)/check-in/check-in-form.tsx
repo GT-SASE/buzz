@@ -23,6 +23,7 @@ import {
 } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
+import { focusIfLost } from "~/lib/focus";
 import { errorText, isUnauthenticated } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { peekedEvent } from "~/rpc/events";
@@ -140,8 +141,10 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     return (
       <div>
         <Alert
+          ref={focusIfLost}
+          tabIndex={-1}
           role="status"
-          className="border-navy-deep bg-navy relative overflow-hidden rounded-lg px-6 py-12 text-center text-white"
+          className="border-navy-deep bg-navy relative overflow-hidden rounded-lg px-6 py-12 text-center text-white outline-none"
         >
           <AlertTitle className="text-eyebrow tracking-masthead text-gold-bright relative font-semibold uppercase">
             Checked in
@@ -179,8 +182,10 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     return (
       <Card className="border-hairline bg-paper rounded-lg">
         <CardContent
+          ref={focusIfLost}
+          tabIndex={-1}
           role="status"
-          className="grid justify-items-center gap-4 py-14 text-center"
+          className="grid justify-items-center gap-4 py-14 text-center outline-none"
         >
           <Spinner className="text-gold-bright size-8" />
           <p className="text-ink-muted text-body-sm">Checking you in...</p>
@@ -218,6 +223,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         </Alert>
 
         <Button
+          ref={focusIfLost}
           size="lg"
           onClick={() => {
             dismiss();

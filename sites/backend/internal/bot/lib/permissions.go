@@ -266,14 +266,6 @@ func (d Decision) Allowed() bool {
 	return d.allowed
 }
 
-// Message is RefusedMessage for a refusal, and empty for an allowed decision.
-func (d Decision) Message() string {
-	if d.allowed {
-		return ""
-	}
-	return RefusedMessage
-}
-
 // UsableRoleID is a bound role's ID, or false when it is unset or the guild's
 // own ID, which is @everyone. The database refuses that binding, and a role
 // bound that way never counts or is pinged, since it would cover everyone.

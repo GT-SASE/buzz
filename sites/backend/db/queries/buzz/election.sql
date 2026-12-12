@@ -89,30 +89,41 @@ WHERE b."positionId" IN (
 )
 GROUP BY b."positionId", b."candidateId";
 
--- name: ElectionVotedPositions :many
--- The positions this member has voted on, never for whom.
-SELECT v."positionId"
-FROM buzz_election_voter v
-WHERE v."voterId" = $1
-  AND v."positionId" IN (
+-- name: ElectionMine :one
+-- What one member has done in one school year, read in one statement and so from
+-- one snapshot: the positions they voted on (never for whom), the elections whose
+-- frozen voter list holds them, and their counted check-ins (events that are not
+-- archived). The voter and roll rows are looked up by their primary keys, one
+-- probe for each position or election of the year.
+SELECT
+  ARRAY(
     SELECT p.id
     FROM buzz_election_position p
     JOIN buzz_election e ON e.id = p."electionId"
-    WHERE e.year = $2
-  );
-
--- name: ElectionRollsOf :many
-SELECT "electionId" FROM buzz_election_roll WHERE "userId" = $1;
-
--- name: ElectionCheckIns :one
--- Counted check-ins in a school year: events that are not archived.
-SELECT count(*)::int AS n
-FROM buzz_event_check_in ci
-JOIN buzz_event ev ON ev.id = ci."eventId"
-WHERE ci."userId" = $1
-  AND ci."checkedInAt" >= @from_at
-  AND ci."checkedInAt" < @to_at
-  AND ev."archivedAt" IS NULL;
+    WHERE e.year = @year
+      AND EXISTS (
+        SELECT 1 FROM buzz_election_voter v
+        WHERE v."positionId" = p.id AND v."voterId" = @user_id
+      )
+  )::text[] AS voted_positions,
+  ARRAY(
+    SELECT e.id
+    FROM buzz_election e
+    WHERE e.year = @year
+      AND EXISTS (
+        SELECT 1 FROM buzz_election_roll r
+        WHERE r."electionId" = e.id AND r."userId" = @user_id
+      )
+  )::text[] AS rolled_elections,
+  (
+    SELECT count(*)
+    FROM buzz_event_check_in ci
+    JOIN buzz_event ev ON ev.id = ci."eventId"
+    WHERE ci."userId" = @user_id
+      AND ci."checkedInAt" >= @from_at
+      AND ci."checkedInAt" < @to_at
+      AND ev."archivedAt" IS NULL
+  )::int AS check_ins;
 
 -- name: ElectionsDue :many
 -- Elections whose open or close time has passed, oldest first.

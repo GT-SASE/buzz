@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 
 import { navGroups, site } from "~/data/site";
 
@@ -54,6 +54,19 @@ function Icon({
   );
 }
 
+/** Scrolled past the top, so copy can run under the bar. */
+const SCROLLED_AT = 8;
+
+function subscribeToScroll(notify: () => void) {
+  window.addEventListener("scroll", notify, { passive: true });
+  return () => window.removeEventListener("scroll", notify);
+}
+
+const isScrolled = () => window.scrollY > SCROLLED_AT;
+
+/** The server has no scroll position; the bar renders untinted until hydration. */
+const isScrolledOnServer = () => false;
+
 /** Closes every open dropdown under `root`, except the one holding `keep`. */
 function closeMenus(root: HTMLElement | null, keep?: EventTarget | null) {
   const open =
@@ -75,19 +88,16 @@ export function SiteNavShell({
   /** The Join button at the top of the mobile sheet. */
   mobileCta: React.ReactNode;
 }) {
-  const [scrolled, setScrolled] = useState(false);
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    isScrolled,
+    isScrolledOnServer,
+  );
   const pathname = usePathname();
   const menusRef = useRef<HTMLUListElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // The dropdowns are native <details>, so they open without any script. This
   // only adds what <details> lacks: closing on a press or focus outside, and

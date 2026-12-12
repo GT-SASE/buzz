@@ -10,41 +10,79 @@ import (
 )
 
 const boardPhotoByUser = `-- name: BoardPhotoByUser :one
-SELECT bytes, etag, "contentType"
+SELECT
+  etag,
+  "contentType",
+  "byteSize",
+  (CASE WHEN $1::boolean OR '"' || etag || '"' = ANY($2::text[]) THEN '' ELSE bytes END)::text AS bytes
 FROM buzz_board_photo
-WHERE "userId" = $1
+WHERE "userId" = $3
 `
 
-type BoardPhotoByUserRow struct {
-	Bytes       string
-	Etag        string
-	ContentType string
+type BoardPhotoByUserParams struct {
+	Head bool
+	Held []string
+	ID   string
 }
 
-// What GET /board/photo/{id} serves. bytes is base64 text.
-func (q *Queries) BoardPhotoByUser(ctx context.Context, userid string) (BoardPhotoByUserRow, error) {
-	row := q.db.QueryRow(ctx, boardPhotoByUser, userid)
+type BoardPhotoByUserRow struct {
+	Etag        string
+	ContentType string
+	ByteSize    int32
+	Bytes       string
+}
+
+// What GET /board/photo/{id} serves. bytes is base64 text, stored out of line
+// and so the one costly column: it comes back empty, and is never fetched, when
+// the request needs no body. A stored image is never empty (byteSize > 0), so
+// empty means left out. held is the quoted etags the caller sent in
+// If-None-Match, and a row whose etag is one of them is a 304; head is a HEAD,
+// which answers with the headers (byteSize is its Content-Length).
+func (q *Queries) BoardPhotoByUser(ctx context.Context, arg BoardPhotoByUserParams) (BoardPhotoByUserRow, error) {
+	row := q.db.QueryRow(ctx, boardPhotoByUser, arg.Head, arg.Held, arg.ID)
 	var i BoardPhotoByUserRow
-	err := row.Scan(&i.Bytes, &i.Etag, &i.ContentType)
+	err := row.Scan(
+		&i.Etag,
+		&i.ContentType,
+		&i.ByteSize,
+		&i.Bytes,
+	)
 	return i, err
 }
 
 const pageImageByID = `-- name: PageImageByID :one
-SELECT bytes, etag, "contentType"
+SELECT
+  etag,
+  "contentType",
+  "byteSize",
+  (CASE WHEN $1::boolean OR '"' || etag || '"' = ANY($2::text[]) THEN '' ELSE bytes END)::text AS bytes
 FROM buzz_page_image
-WHERE id = $1
+WHERE id = $3
 `
 
-type PageImageByIDRow struct {
-	Bytes       string
-	Etag        string
-	ContentType string
+type PageImageByIDParams struct {
+	Head bool
+	Held []string
+	ID   string
 }
 
-// What GET /page-image/{id} serves. bytes is base64 text.
-func (q *Queries) PageImageByID(ctx context.Context, id string) (PageImageByIDRow, error) {
-	row := q.db.QueryRow(ctx, pageImageByID, id)
+type PageImageByIDRow struct {
+	Etag        string
+	ContentType string
+	ByteSize    int32
+	Bytes       string
+}
+
+// What GET /page-image/{id} serves. Its arguments and the empty bytes are those
+// of BoardPhotoByUser.
+func (q *Queries) PageImageByID(ctx context.Context, arg PageImageByIDParams) (PageImageByIDRow, error) {
+	row := q.db.QueryRow(ctx, pageImageByID, arg.Head, arg.Held, arg.ID)
 	var i PageImageByIDRow
-	err := row.Scan(&i.Bytes, &i.Etag, &i.ContentType)
+	err := row.Scan(
+		&i.Etag,
+		&i.ContentType,
+		&i.ByteSize,
+		&i.Bytes,
+	)
 	return i, err
 }

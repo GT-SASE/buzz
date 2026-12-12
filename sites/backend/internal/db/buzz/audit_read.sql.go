@@ -12,11 +12,18 @@ import (
 )
 
 const auditActors = `-- name: AuditActors :many
-SELECT a."actorId" AS id, actor.name, actor.email
-FROM buzz_audit_log a
-LEFT JOIN buzz_user actor ON actor.id = a."actorId"
-GROUP BY a."actorId", actor.name, actor.email
-ORDER BY lower(coalesce(actor.name, actor.email, a."actorId"))
+WITH RECURSIVE actors(id) AS (
+  (SELECT "actorId" FROM buzz_audit_log ORDER BY "actorId" LIMIT 1)
+  UNION ALL
+  SELECT (SELECT "actorId" FROM buzz_audit_log WHERE "actorId" > actors.id ORDER BY "actorId" LIMIT 1)
+  FROM actors
+  WHERE actors.id IS NOT NULL
+)
+SELECT a.id::text AS id, actor.name, actor.email
+FROM actors a
+LEFT JOIN buzz_user actor ON actor.id = a.id
+WHERE a.id IS NOT NULL
+ORDER BY lower(coalesce(actor.name, actor.email, a.id))
 LIMIT 200
 `
 
@@ -29,6 +36,8 @@ type AuditActorsRow struct {
 // Everyone who appears in the audit log, for the actor filter. Port of
 // audit.actors in packages/api/src/routers/audit.ts. No tie-break after the
 // name, as there: two actors who sort the same come back in either order.
+// Each actor is found by hopping from the last one along buzz_audit_log_actor_at_idx,
+// so the cost is the number of actors, not of audit rows (a GROUP BY read the whole log).
 func (q *Queries) AuditActors(ctx context.Context) ([]AuditActorsRow, error) {
 	rows, err := q.db.Query(ctx, auditActors)
 	if err != nil {
