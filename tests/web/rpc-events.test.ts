@@ -26,6 +26,7 @@ import {
 import {
   cadenceEnum,
   dateOf,
+  doorIsShut,
   eventDetail,
   eventFields,
   peekedEvent,
@@ -78,6 +79,40 @@ describe("what an officer's form sends", () => {
     expect(cadenceEnum("biweekly")).toBe(EventCadence.BIWEEKLY);
     expect(scopeEnum("one")).toBe(EventScope.ONE);
     expect(scopeEnum("future")).toBe(EventScope.FUTURE);
+  });
+});
+
+describe("a door that cannot fill", () => {
+  const answer = (
+    event: Partial<{
+      archivedAt: ReturnType<typeof at>;
+      checkInEnabled: boolean;
+    }>,
+    more: { isPast?: boolean; notYetOpen?: boolean } = {},
+  ) =>
+    create(EventServiceGetByIdResponseSchema, {
+      event: {
+        id: "e1",
+        title: "GBM",
+        startsAt: at("2026-10-14T18:00:00Z"),
+        checkInEnabled: true,
+        ...event,
+      },
+      ...more,
+    });
+
+  it.each([
+    ["archived", answer({ archivedAt: at("2026-10-10T18:00:00Z") })],
+    ["switched off", answer({ checkInEnabled: false })],
+    ["past", answer({}, { isPast: true })],
+    ["an answer with no event", create(EventServiceGetByIdResponseSchema, {})],
+  ])("is shut when the event is %s", (_name, shut) => {
+    expect(doorIsShut(shut)).toBe(true);
+  });
+
+  it("is not shut while the door is open, or open later", () => {
+    expect(doorIsShut(answer({}))).toBe(false);
+    expect(doorIsShut(answer({}, { notYetOpen: true }))).toBe(false);
   });
 });
 
