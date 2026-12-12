@@ -365,16 +365,6 @@ type Options struct {
 	OperationBudget time.Duration
 }
 
-// MessageURL is a link to a message, for use in message text.
-func MessageURL(guildID, channelID, messageID string) (string, error) {
-	for _, id := range []string{guildID, channelID, messageID} {
-		if !lib.IsSnowflake(id) {
-			return "", errors.New("a message link needs three Discord IDs")
-		}
-	}
-	return webBase + "/" + guildID + "/" + channelID + "/" + messageID, nil
-}
-
 // encodeURIComponent escapes like JavaScript's function of that name, which
 // leaves A-Z a-z 0-9 - _ . ! ~ * ' ( ) as they are.
 func encodeURIComponent(s string) string {

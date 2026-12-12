@@ -244,16 +244,6 @@ func (v *view) line(kind bot.DiscordBotEventStepKind) safetext.SafeText {
 	return head
 }
 
-// StepLine is one checklist line for a step, with its mark and its owners.
-func StepLine(workflow *bot.EventWorkflow, kind bot.DiscordBotEventStepKind) (safetext.SafeText, error) {
-	v, err := newView(workflow)
-	if err != nil {
-		return safetext.SafeText{}, err
-	}
-	line := v.line(kind)
-	return line, v.r.err
-}
-
 // ChecklistLines is the checklist section of an overview: a heading, then one line per
 // step shown.
 func ChecklistLines(workflow *bot.EventWorkflow) ([]safetext.SafeText, error) {
