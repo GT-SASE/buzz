@@ -10,10 +10,14 @@ import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { useInvalidate } from "~/rpc/invalidate";
+import {
+  IMAGE_MAX_UPLOAD_BYTES,
+  IMAGE_MAX_UPLOAD_MB,
+  IMAGE_TOO_LARGE,
+  uploadFailure,
+} from "~/lib/upload-limit";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
-// The server still enforces the limit.
-const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * Shown only to members on the current board: the public board page shows
@@ -33,9 +37,10 @@ export function HeadshotSettings({ name }: { name: string }) {
     setBusy(true);
     try {
       const response = await fetch("/api/portal/headshot", { method, body });
-      const result = (await response.json()) as { error?: string };
       if (!response.ok) {
-        toast.error(result.error ?? "That did not work. Try again.");
+        toast.error(
+          await uploadFailure(response, "That did not work. Try again."),
+        );
         return;
       }
       toast.success(method === "POST" ? "Photo saved." : "Photo removed.");
@@ -67,7 +72,7 @@ export function HeadshotSettings({ name }: { name: string }) {
       <p className="text-ink-muted text-body-sm mt-2">
         You hold {roles.join(" and ")} on the current board. The public board
         page shows this photo, cropped to a square. Until you add one it shows
-        your initials. JPEG, PNG or WebP, up to 5 MB.
+        your initials. JPEG, PNG or WebP, up to {IMAGE_MAX_UPLOAD_MB} MB.
       </p>
       <div className="mt-4 flex items-center gap-4">
         <InitialDisc
@@ -78,12 +83,18 @@ export function HeadshotSettings({ name }: { name: string }) {
         <form className="grid min-w-0 flex-1 gap-3" onSubmit={onSubmit}>
           <FileInput
             accept={ACCEPT}
-            maxSize={MAX_BYTES}
+            maxSize={IMAGE_MAX_UPLOAD_BYTES}
             disabled={busy}
             value={file ? [file] : []}
             onValueChange={(value) => setFile(value[0] ?? null)}
-            onReject={() =>
-              toast.error("Use a JPEG, PNG or WebP image up to 5 MB.")
+            onReject={(rejected) =>
+              toast.error(
+                rejected.some(({ reasons }) =>
+                  reasons.includes("file-too-large"),
+                )
+                  ? IMAGE_TOO_LARGE
+                  : `Use a JPEG, PNG or WebP image up to ${IMAGE_MAX_UPLOAD_MB} MB.`,
+              )
             }
           >
             <div className="flex min-w-0 items-center gap-3">

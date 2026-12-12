@@ -16,6 +16,12 @@ import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
+import {
+  IMAGE_MAX_UPLOAD_BYTES,
+  IMAGE_MAX_UPLOAD_MB,
+  IMAGE_TOO_LARGE,
+  uploadFailure,
+} from "~/lib/upload-limit";
 import { PageHistory } from "./page-history";
 import { revalidatePages } from "./revalidate-pages";
 
@@ -152,6 +158,11 @@ function PageForm({ saved }: { saved: Page | null }) {
     unpublish.isPending;
 
   const upload = async (file: File) => {
+    if (file.size > IMAGE_MAX_UPLOAD_BYTES) {
+      toast.error(IMAGE_TOO_LARGE);
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const form = new FormData();
@@ -160,12 +171,13 @@ function PageForm({ saved }: { saved: Page | null }) {
         method: "POST",
         body: form,
       });
-      const result = (await response.json()) as {
-        url?: string;
-        error?: string;
-      };
-      if (!response.ok || !result.url) {
-        toast.error(result.error ?? "The upload failed.");
+      if (!response.ok) {
+        toast.error(await uploadFailure(response, "The upload failed."));
+        return;
+      }
+      const result = (await response.json()) as { url?: string };
+      if (!result.url) {
+        toast.error("The upload failed.");
         return;
       }
       const alt = file.name.replace(/\.[^.]+$/, "").replace(/[[\]]/g, "");
@@ -307,7 +319,8 @@ function PageForm({ saved }: { saved: Page | null }) {
               {uploading ? "Uploading..." : "Insert image"}
             </Action>
             <span className="text-ink-muted text-body-sm">
-              JPEG, PNG or WebP up to 5 MB. Scaled to 1600 px wide.
+              JPEG, PNG or WebP up to {IMAGE_MAX_UPLOAD_MB} MB. Scaled to 1600
+              px wide.
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">

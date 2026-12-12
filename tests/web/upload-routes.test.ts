@@ -35,7 +35,6 @@ mock.module("next/cache", () => ({
 }));
 // The board photo and page image routes run sharp, which these tests do not need.
 mock.module("../../sites/web/src/lib/headshot.ts", () => ({
-  HEADSHOT_MAX_UPLOAD_BYTES: 5 * 1024 * 1024,
   processHeadshot: () =>
     Promise.resolve({ error: "That image could not be read." }),
 }));
