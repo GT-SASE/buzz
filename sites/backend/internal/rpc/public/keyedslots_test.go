@@ -164,6 +164,13 @@ func TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC(t *testing.
 	wg.Go(func() { _, _ = s.calendar.get(t.Context(), holding[calendar](h)) })
 	wg.Go(func() { _, _ = s.cycles.get(t.Context(), holding[[]buzz.PublicRecentCommitteeCyclesRow](h)) })
 	wg.Go(func() { _, _ = s.board.get(t.Context(), holding[board](h)) })
+	// The image routes' row reads and SeatedNow's read of the board, of many ids.
+	for i := range 20 {
+		wg.Go(func() {
+			_ = s.ImageRead(t.Context(), func(ctx context.Context) error { _, err := holding[bool](h)(ctx); return err })
+		})
+		wg.Go(func() { _, _ = s.recent.get(t.Context(), fmt.Sprint("id-", i), holding[bool](h)) })
+	}
 
 	const budget = fixedSlots + keyedSlots
 	eventually(t, "every slot to be taken", func() bool { return int(h.running.Load()) == budget })
@@ -186,5 +193,78 @@ func TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC(t *testing.
 	const rpcKeeps = 2
 	if left := int(pool.Config().MaxConns) - budget; left < rpcKeeps {
 		t.Errorf("the pool of %d has %d left for /rpc with the package holding %d, want at least %d", pool.Config().MaxConns, left, budget, rpcKeeps)
+	}
+}
+
+// The row reads of the image routes wait for a keyed slot in a line of imageLine
+// places, and a read that finds the line full is refused at once (IsBusy) without
+// running: a flood of image ids parks a few reads and answers the rest with
+// nothing waiting behind them. The line holds a page's worth of images, which the
+// keyed reads' line of four would not.
+func TestImageReadsWaitInALineAndAreRefusedPastIt(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var ran atomic.Int32
+	read := func(ctx context.Context) error {
+		ran.Add(1)
+		_, err := holding[bool](h)(ctx)
+		return err
+	}
+	var wg sync.WaitGroup
+	for range keyedSlots {
+		wg.Go(func() { _ = s.ImageRead(t.Context(), read) })
+	}
+	eventually(t, "the keyed slots to be taken", func() bool { return int(h.running.Load()) == keyedSlots })
+	for range imageLine {
+		wg.Go(func() { _ = s.ImageRead(t.Context(), read) })
+	}
+	eventually(t, "the line to fill", func() bool { return len(s.images.line) == imageLine })
+
+	begun := time.Now()
+	err := s.ImageRead(t.Context(), func(context.Context) error {
+		t.Error("a read ran with every slot taken and the line full")
+		return nil
+	})
+	if !IsBusy(err) || time.Since(begun) > imageWait/2 {
+		t.Errorf("a read past the line = %v after %v, want it refused at once", err, time.Since(begun))
+	}
+	if got := ran.Load(); int(got) != keyedSlots {
+		t.Errorf("%d reads ran with every slot taken, want %d", got, keyedSlots)
+	}
+
+	h.free()
+	wg.Wait()
+	if got := ran.Load(); int(got) != keyedSlots+imageLine {
+		t.Errorf("%d reads ran once the slots came free, want the %d that held a place", got, keyedSlots+imageLine)
+	}
+}
+
+// SeatedNow keeps a "no" for a moment, so the same id asked for again and again
+// is one read of the board, and does not keep a "yes": a seat just given is read
+// as it is each time, as the photo route has always had it.
+func TestSeatedNowKeepsANoAndNotAYes(t *testing.T) {
+	s := New(nil, time.Hour)
+	var reads atomic.Int32
+	read := func(seated bool) func(context.Context) (bool, error) {
+		return func(context.Context) (bool, error) {
+			reads.Add(1)
+			return seated, nil
+		}
+	}
+	for range 3 {
+		if got, err := s.recent.get(t.Context(), "former", read(false)); err != nil || got {
+			t.Fatalf("a member with no seat = %v, %v", got, err)
+		}
+	}
+	if got := reads.Load(); got != 1 {
+		t.Errorf("a no asked for three times was read %d times, want once", got)
+	}
+	for range 3 {
+		if got, err := s.recent.get(t.Context(), "chair", read(true)); err != nil || !got {
+			t.Fatalf("a member with a seat = %v, %v", got, err)
+		}
+	}
+	if got := reads.Load(); got != 4 {
+		t.Errorf("a yes asked for three times was read %d times, want each time (3 more than the no)", got-1)
 	}
 }

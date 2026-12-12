@@ -17,9 +17,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 )
 
 // The two public image routes, the paths the Next routes of the same names had.
@@ -86,21 +86,38 @@ type need struct {
 // needs none. It returns pgx.ErrNoRows when there is none to serve.
 type finder func(ctx context.Context, id string, n need) (storedImage, error)
 
-// seats is who holds a seat on the current board, as *public.Service knows it.
+// seats is who holds a seat on the current board, as *public.Service knows it, and
+// the slots its reads share.
 type seats interface {
 	// Seated answers from the read of the board that every caller shares, which is
 	// up to the service's ttl old and may fail on a deadline of its own. It also
 	// ends with ctx, whatever the read is doing: a caller that is gone, or out of
 	// time, gets ctx's error and the read goes on for the others.
 	Seated(ctx context.Context, userID string) (bool, error)
-	// SeatedNow reads the board for this call alone, on ctx.
+	// SeatedNow reads the board for userID, under ctx, in a slot of the keyed reads,
+	// and keeps a "no" for a moment (public.Service.SeatedNow).
 	SeatedNow(ctx context.Context, userID string) (bool, error)
+	// ImageRead runs the lookup of one stored image in a slot, or refuses it when
+	// none comes free (public.IsBusy): the routes are anonymous, and what they read
+	// must not take the connections the rest of the server shares.
+	ImageRead(ctx context.Context, read func(context.Context) error) error
+}
+
+// slotted runs read, one lookup of a stored image, in a slot of pub.
+func slotted[T any](ctx context.Context, pub seats, read func(context.Context) (T, error)) (row T, err error) {
+	err = pub.ImageRead(ctx, func(ctx context.Context) (err error) {
+		row, err = read(ctx)
+		return err
+	})
+	return row, err
 }
 
 // mountImages serves a page image to anyone, and a board photo to anyone when its
 // owner holds a seat on the current board, which pub knows. Both answer GET and
 // HEAD only. pool is nil when no database is configured, and every lookup then
-// fails; pub is nil with it.
+// fails; pub is nil with it. Every read of a row takes a slot of pub (see seats),
+// so the two routes hold, with the board reads, the connections of the public
+// package and no more.
 func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub seats) {
 	var q *buzz.Queries
 	if pool != nil {
@@ -110,64 +127,55 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub seats) {
 		if q == nil {
 			return storedImage{}, errNoDatabase
 		}
-		// Both are asked at once and judged together, as the Next route did with
-		// Promise.all, so the answer does not say which one failed: a missing photo
-		// and an unseated owner are the same 404, and a board that cannot be read is
-		// the same no-store 404 whether or not a photo is stored. The time is not
-		// held equal: pub reads the seats once per ttl for all callers, so a call that
-		// finds them memoized returns sooner than the one that reads them. Who holds a
-		// seat is public on /board anyway.
-		//
-		// The shared answer can say yes and be served as it is: an owner who left the
-		// board still has a photo for the rest of that time, as a stored photo is kept
-		// by caches for a year (storedCache) once it has been served. It is not
-		// trusted to say no. It can be up to ttl old, and a 404 is kept by caches for
-		// a minute, so the photo of a seat given since then would stay missing long
-		// after; and its read has a deadline of its own, with the wait for its slot in
-		// it, so it can fail where this request has the time to ask again. When it says
-		// no for a photo that is stored, or fails, the seats are read once more for
-		// this request, under its own deadline. An id with no stored photo is a 404
-		// either way and costs no second read, unless the shared read failed, to tell
-		// a board that cannot be read from one that has no such seat.
-		var (
-			row           buzz.BoardPhotoByUserRow
-			found, seated bool
-			seatErr       error
-		)
-		g, gctx := errgroup.WithContext(ctx)
-		g.Go(func() error {
-			var err error
-			row, err = q.BoardPhotoByUser(gctx, buzz.BoardPhotoByUserParams{ID: id, Held: n.held, Head: n.head})
-			found = err == nil
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			}
-			return err
-		})
-		g.Go(func() error {
-			seated, seatErr = pub.Seated(gctx, id)
-			return nil
-		})
-		if err := g.Wait(); err != nil {
-			return storedImage{}, err
+		// row reads the photo as n asks, or only what is stored about it (head).
+		row := func(n need) (buzz.BoardPhotoByUserRow, error) {
+			return slotted(ctx, pub, func(ctx context.Context) (buzz.BoardPhotoByUserRow, error) {
+				return q.BoardPhotoByUser(ctx, buzz.BoardPhotoByUserParams{ID: id, Held: n.held, Head: n.head})
+			})
 		}
-		if seatErr != nil || (found && !seated) {
+		// Who holds a seat is public on /board. A shared answer that says yes is
+		// served as it is: an owner who left the board still has a photo for the rest
+		// of that time, as a stored photo is kept by caches for a year (storedCache)
+		// once it has been served. It is not trusted to say no: it can be up to ttl
+		// old, and a 404 is kept by caches for a minute, so the photo of a seat given
+		// since would stay missing long after; and its read has a deadline of its own,
+		// with the wait for its slot in it, so it can fail where this request has the
+		// time to ask again. So a no, or a failure, for a photo that is stored is asked
+		// again for this id (SeatedNow).
+		//
+		// Anyone can ask for any id, so the body, the one big column, is read last,
+		// for a photo that is served and for no other: until the seats say yes the
+		// row is read without it. An id with no stored photo is a 404 whatever the
+		// seats and costs that one row, unless the shared read failed, and then its
+		// error is the answer, the 404 nothing keeps that a board that cannot be read
+		// gets.
+		seated, seatErr := pub.Seated(ctx, id)
+		if !seated {
+			if _, err := row(need{held: n.held, head: true}); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) && seatErr != nil {
+					return storedImage{}, seatErr
+				}
+				return storedImage{}, err
+			}
 			var err error
 			if seated, err = pub.SeatedNow(ctx, id); err != nil {
 				return storedImage{}, err
 			}
+			if !seated {
+				return storedImage{}, pgx.ErrNoRows
+			}
 		}
-		if !found || !seated {
-			return storedImage{}, pgx.ErrNoRows
-		}
-		return storedImage{row.Bytes, row.Etag, row.ContentType, row.ByteSize}, nil
+		r, err := row(n)
+		return storedImage{r.Bytes, r.Etag, r.ContentType, r.ByteSize}, err
 	}))
 	getHead(engine, pageImageDir+":id", serveImage(pageImageDir, func(ctx context.Context, id string, n need) (storedImage, error) {
 		if q == nil {
 			return storedImage{}, errNoDatabase
 		}
-		row, err := q.PageImageByID(ctx, buzz.PageImageByIDParams{ID: id, Held: n.held, Head: n.head})
-		return storedImage{row.Bytes, row.Etag, row.ContentType, row.ByteSize}, err
+		r, err := slotted(ctx, pub, func(ctx context.Context) (buzz.PageImageByIDRow, error) {
+			return q.PageImageByID(ctx, buzz.PageImageByIDParams{ID: id, Held: n.held, Head: n.head})
+		})
+		return storedImage{r.Bytes, r.Etag, r.ContentType, r.ByteSize}, err
 	}))
 }
 
@@ -235,14 +243,22 @@ func serveImage(dir string, find finder) gin.HandlerFunc {
 	}
 }
 
-// failed answers a lookup that went wrong with a 404 nothing may keep. The cause
+// failed answers a lookup that went wrong with a 404 nothing may keep, or, when no
+// slot came free for it (public.IsBusy), with a 503 that says to ask again in a
+// second: the read never ran, and the image may well be there. A refusal leaves no
+// line, as a flood of them would only be a flood of lines. The cause of a failure
 // stays in the log: it can name the database host and user. A visitor who left
 // while the lookup ran is no failure, and leaves no line.
 func failed(c *gin.Context, err error) {
+	c.Header("Cache-Control", noStore)
+	if public.IsBusy(err) {
+		c.Header("Retry-After", "1")
+		c.Status(http.StatusServiceUnavailable)
+		return
+	}
 	if c.Request.Context().Err() == nil {
 		slog.WarnContext(c.Request.Context(), "image lookup failed", "route", c.FullPath(), "err", err)
 	}
-	c.Header("Cache-Control", noStore)
 	c.Status(http.StatusNotFound)
 }
 

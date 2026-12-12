@@ -436,9 +436,10 @@ func TestSeatedAndBoardShareOneReadOfTheBoard(t *testing.T) {
 	}
 }
 
-// SeatedNow answers from the database as it is, where Seated answers from the
-// read the memo kept: a seat given since that read is held for the one and not
-// for the other, and asking does not change what the other says.
+// SeatedNow answers from the database as it is (but for a no, which it keeps a
+// moment for the id), where Seated answers from the read the memo kept: a seat
+// given since that read is held for the one and not for the other, and asking does
+// not change what the other says.
 func TestSeatedNowReadsTheBoardAsItIsAndLeavesTheKeptAnswerAlone(t *testing.T) {
 	pool, _ := testdb.New(t)
 	s := New(pool, time.Hour)
@@ -464,8 +465,15 @@ func TestSeatedNowReadsTheBoardAsItIsAndLeavesTheKeptAnswerAlone(t *testing.T) {
 	}
 
 	exec(t, pool, `DROP TABLE buzz_election CASCADE`)
-	if _, err := s.SeatedNow(t.Context(), "winner"); err == nil {
-		t.Error("an unreadable board answered SeatedNow, want an error")
+	// A no is kept for a moment per id, and a yes is not: the id that was asked and
+	// refused is answered from what was kept, and the others read the board.
+	if got, err := s.SeatedNow(t.Context(), "winner"); err != nil || got {
+		t.Errorf("SeatedNow(winner) = %v, %v with the board gone, want the kept no", got, err)
+	}
+	for _, id := range []string{"nobody", "stranger"} {
+		if _, err := s.SeatedNow(t.Context(), id); err == nil {
+			t.Errorf("an unreadable board answered SeatedNow(%q), want an error: nothing kept for it", id)
+		}
 	}
 }
 

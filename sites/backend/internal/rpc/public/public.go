@@ -12,6 +12,8 @@
 // keyedSlots; a keyed read with none free waits briefly in a short line and is
 // refused past it), so a caller who asks for a new key each time cannot take the
 // connections /rpc shares, nor hold up the reads of the banner or the calendar.
+// The two image routes read through the same keyed slots (ImageRead, SeatedNow),
+// so the package holds three connections at most however it is asked.
 package public
 
 import (
@@ -45,6 +47,11 @@ type Service struct {
 	event        *keyed[found[buzz.PublicEventRow]]
 	cycles       *memo[[]buzz.PublicRecentCommitteeCyclesRow]
 	board        *memo[board]
+	// recent keeps, for a tenth of the ttl, the answer "no seat" of a read of the
+	// board made for one id (SeatedNow), and images is the line for a keyed slot
+	// of the two image routes' row reads (ImageRead).
+	recent *keyed[bool]
+	images *gate
 }
 
 // found is the row of a query that may find none.
@@ -82,7 +89,29 @@ func New(pool *pgxpool.Pool, ttl time.Duration) *Service {
 		event:        newKeyed(ttl, byKey, hit[buzz.PublicEventRow]),
 		cycles:       newGated[[]buzz.PublicRecentCommitteeCyclesRow](ttl, fixed),
 		board:        newGated[board](ttl, fixed),
+		recent:       newKeyed(ttl/recentShare, byKey, func(seated bool) bool { return !seated }),
+		images:       byKey.queue(imageWait, imageLine),
 	}
+}
+
+// recentShare is the part of the ttl for which SeatedNow keeps a "no": the shared
+// answer is not trusted to say no past ttl, and this one past a tenth of it, a
+// second where ttl is ten.
+const recentShare = 10
+
+// ImageRead runs read, the lookup of a stored image by an id the caller chose, in
+// a slot of the keyed reads, so a caller who asks for image after image holds
+// two of the pool's connections at most, as one who asks for page after page
+// does. With none free it waits a moment, in a line of imageLine places, and is
+// refused past that (IsBusy) without running read. read runs on ctx, the
+// request's own: a lookup that is not shared with anyone else stops when its
+// caller does.
+func (s *Service) ImageRead(ctx context.Context, read func(context.Context) error) error {
+	if err := s.images.enter(ctx); err != nil {
+		return err
+	}
+	defer s.images.leave()
+	return read(ctx)
 }
 
 // Announcement is the banner of every public page (data/announcement.ts): the
