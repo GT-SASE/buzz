@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useSyncExternalStore,
 } from "react";
 
@@ -126,7 +127,14 @@ function reduce(state: State, action: Action): State {
 type Rsvp = {
   session: Session;
   entries: Record<string, Entry>;
-  act: (eventId: string, going: boolean) => Promise<void>;
+  /** `pressed` is the button that asked: focus on it follows the control that replaces it. */
+  act: (
+    eventId: string,
+    going: boolean,
+    pressed?: HTMLElement,
+  ) => Promise<void>;
+  /** True once for an event whose pressed button still had focus when it was replaced. */
+  claimFocus: (eventId: string) => boolean;
 };
 
 const RsvpContext = createContext<Rsvp | null>(null);
@@ -208,45 +216,68 @@ export function RsvpProvider({
     entries: {},
   });
   const ids = eventIds.join(",");
+  // The event whose control should take focus when it next renders a button.
+  const refocus = useRef<string | null>(null);
 
-  const act = useCallback(async (eventId: string, going: boolean) => {
-    dispatch({ type: "busy", id: eventId });
-    try {
-      if (going) {
-        const result = await sendRsvp(eventId);
+  const act = useCallback(
+    async (eventId: string, going: boolean, pressed?: HTMLElement) => {
+      refocus.current = null;
+      dispatch({ type: "busy", id: eventId });
+      // The pressed button is replaced when the answer arrives (RSVP gives way
+      // to Cancel), and a removed element hands focus to <body>. A button that
+      // is only held, not disabled, still has focus now; one the visitor tabbed
+      // away from does not, and is left alone.
+      const keepFocus = () => {
+        if (pressed && document.activeElement === pressed) {
+          refocus.current = eventId;
+        }
+      };
+      try {
+        if (going) {
+          const result = await sendRsvp(eventId);
+          keepFocus();
+          dispatch({
+            type: "done",
+            id: eventId,
+            going: !result.waitlisted,
+            waitlist: result.waitlistPosition ?? 0,
+            detail: result.waitlisted
+              ? "We will email you if a seat opens."
+              : result.invited
+                ? "Calendar invite sent."
+                : "",
+          });
+        } else {
+          const { uninvited } = await sendCancel(eventId);
+          keepFocus();
+          dispatch({
+            type: "done",
+            id: eventId,
+            going: false,
+            waitlist: 0,
+            detail: uninvited
+              ? "RSVP cancelled and taken off your calendar."
+              : "RSVP cancelled.",
+          });
+        }
+      } catch (error) {
         dispatch({
-          type: "done",
+          type: "failed",
           id: eventId,
-          going: !result.waitlisted,
-          waitlist: result.waitlistPosition ?? 0,
-          detail: result.waitlisted
-            ? "We will email you if a seat opens."
-            : result.invited
-              ? "Calendar invite sent."
-              : "",
-        });
-      } else {
-        const { uninvited } = await sendCancel(eventId);
-        dispatch({
-          type: "done",
-          id: eventId,
-          going: false,
-          waitlist: 0,
-          detail: uninvited
-            ? "RSVP cancelled and taken off your calendar."
-            : "RSVP cancelled.",
+          error:
+            error instanceof RsvpRequestError
+              ? error.message
+              : "Could not save that. Try again.",
         });
       }
-    } catch (error) {
-      dispatch({
-        type: "failed",
-        id: eventId,
-        error:
-          error instanceof RsvpRequestError
-            ? error.message
-            : "Could not save that. Try again.",
-      });
-    }
+    },
+    [],
+  );
+
+  const claimFocus = useCallback((eventId: string) => {
+    if (refocus.current !== eventId) return false;
+    refocus.current = null;
+    return true;
   }, []);
 
   useEffect(() => {
@@ -281,21 +312,34 @@ export function RsvpProvider({
   }, [ids, returnTo, act]);
 
   const value = useMemo(
-    () => ({ session: state.session, entries: state.entries, act }),
-    [state, act],
+    () => ({
+      session: state.session,
+      entries: state.entries,
+      act,
+      claimFocus,
+    }),
+    [state, act, claimFocus],
   );
   return <RsvpContext value={value}>{children}</RsvpContext>;
 }
 
 const noSubscription = () => () => undefined;
 
+/*
+ * While a request is out the button says so and stays in the tab order, held
+ * with `aria-disabled` instead of `disabled`: a disabled button that has focus
+ * drops it to <body> and does not get it back, so a keyboard or screen-reader
+ * visitor would lose their place on every RSVP. The handlers ignore a press
+ * while `busy`.
+ */
+
 const primary =
-  "bg-navy hover:bg-navy-deep text-body-sm inline-flex min-h-11 items-center justify-center rounded-full px-6 py-3 font-semibold text-white transition disabled:opacity-70";
+  "bg-navy hover:bg-navy-deep text-body-sm inline-flex min-h-11 items-center justify-center rounded-full px-6 py-3 font-semibold text-white transition aria-disabled:opacity-70";
 /** The site's primary `Button`, resolved, for the one RSVP that leads a page. */
 const primaryLarge =
-  "group bg-navy hover:bg-navy-deep text-body inline-flex items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 disabled:opacity-70 max-sm:min-w-0 max-sm:whitespace-normal";
+  "group bg-navy hover:bg-navy-deep text-body inline-flex items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 aria-disabled:opacity-70 max-sm:min-w-0 max-sm:whitespace-normal";
 const quiet =
-  "text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center py-3 font-semibold underline decoration-2 underline-offset-4 transition disabled:opacity-60";
+  "text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center py-3 font-semibold underline decoration-2 underline-offset-4 transition aria-disabled:opacity-60";
 /** Going, at the pill's size, in the gold of the portal's "Going" badge. */
 const goingLarge =
   "bg-gold-bright text-navy text-body inline-flex items-center justify-center rounded-full px-7 py-4 font-bold [font-stretch:112%]";
@@ -352,6 +396,13 @@ export function RsvpControl({
   const going = signedIn && entry.going;
   const waiting = signedIn && entry.waitlist > 0;
   const forTitle = <span className="sr-only"> for {title}</span>;
+  const press = (going: boolean) => (event: React.MouseEvent<HTMLElement>) => {
+    if (!entry.busy) void rsvp.act(eventId, going, event.currentTarget);
+  };
+  // The button that replaced the pressed one takes its focus.
+  const focusClaimed = (button: HTMLButtonElement | null) => {
+    if (button && rsvp.claimFocus(eventId)) button.focus();
+  };
 
   let body: React.ReactNode;
   if (closed && !going && !waiting) {
@@ -381,8 +432,9 @@ export function RsvpControl({
           <button
             type="button"
             className={prominent ? quietLarge : quiet}
-            disabled={entry.busy}
-            onClick={() => void rsvp.act(eventId, false)}
+            ref={focusClaimed}
+            aria-disabled={entry.busy}
+            onClick={press(false)}
           >
             {entry.busy ? "Leaving…" : "Leave waitlist"}
             {forTitle}
@@ -405,8 +457,9 @@ export function RsvpControl({
           <button
             type="button"
             className={prominent ? quietLarge : quiet}
-            disabled={entry.busy}
-            onClick={() => void rsvp.act(eventId, false)}
+            ref={focusClaimed}
+            aria-disabled={entry.busy}
+            onClick={press(false)}
           >
             {entry.busy ? "Cancelling…" : "Cancel RSVP"}
             {forTitle}
@@ -419,8 +472,9 @@ export function RsvpControl({
       <button
         type="button"
         className={prominent ? primaryLarge : primary}
-        disabled={entry.busy}
-        onClick={() => void rsvp.act(eventId, true)}
+        ref={focusClaimed}
+        aria-disabled={entry.busy}
+        onClick={press(true)}
       >
         {entry.busy ? "Saving…" : entry.full ? "Join waitlist" : "RSVP"}
         {forTitle}

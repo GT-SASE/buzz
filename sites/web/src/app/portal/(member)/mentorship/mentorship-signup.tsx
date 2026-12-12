@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { KinCard } from "~/app/portal/_components/kin-card";
 import { Alert, AlertDescription } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
@@ -191,7 +191,7 @@ function MentorshipSignupForm({
             />
           </div>
 
-          <Button
+          <SoftButton
             type="submit"
             disabled={enroll.isPending}
             className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
@@ -201,12 +201,12 @@ function MentorshipSignupForm({
               : row && row.status !== "withdrawn"
                 ? "Update signup"
                 : "Sign up"}
-          </Button>
+          </SoftButton>
         </form>
       )}
 
       {row?.status === "interested" && (
-        <Button
+        <SoftButton
           type="button"
           variant="ghost"
           disabled={withdraw.isPending}
@@ -214,7 +214,7 @@ function MentorshipSignupForm({
           className="text-ink-muted mt-4 h-11 px-0"
         >
           Withdraw signup
-        </Button>
+        </SoftButton>
       )}
 
       {enroll.error && (
