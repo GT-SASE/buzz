@@ -280,9 +280,12 @@ on `"event":"rpc.error"`. `level` is `warn` for the API refusing something on
 purpose (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
 `failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`): a member
 hitting an officer method, an expired check-in code, a rate limit. It is `info` for
-a call whose caller went away (`canceled`, a member who navigated off the page
-mid-request), which is no fault. It is `error` for anything else, and a real
-fault, `deadline_exceeded` included: a call that ran out of its 15 s. `path` is the method, such as
+a call whose caller went away in its first 5 seconds (`canceled`, a member who
+navigated off the page mid-request), which is no fault. It is `error` for anything
+else, and a real fault. That includes a `canceled` call that had run longer than
+5 seconds: the web stops waiting at 15 s and its timer starts before Go's, so a
+call that is too slow usually arrives as a late `canceled`, not as
+`deadline_exceeded`, which is `error` too. `path` is the method, such as
 `buzz.v1.EventService/CheckIn`, `code` is the Connect code, and `userId` is the
 member that called it, so an officer reporting "the scanner did nothing" is
 findable without reproducing it. An `error` line holds the underlying error in

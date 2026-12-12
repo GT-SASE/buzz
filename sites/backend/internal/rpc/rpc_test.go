@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
@@ -283,7 +284,18 @@ func TestRegisterRefusesUnguardedMethods(t *testing.T) {
 	}
 }
 
+// waitForCaller is a handler that runs until its caller leaves, then returns what
+// a query does for it. It says on started that it has begun.
+func waitForCaller(started chan<- struct{}) func(context.Context) error {
+	return func(ctx context.Context) error {
+		started <- struct{}{}
+		<-ctx.Done()
+		return fmt.Errorf("query: %w", ctx.Err())
+	}
+}
+
 func TestFailuresLogOneLinePerError(t *testing.T) {
+	started := make(chan struct{}, 1) // the handler of a call that waits has begun
 	probes := []probe{
 		{name: "Officer", access: buzzv1.Access_ACCESS_OFFICER},
 		{name: "Missing", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
@@ -309,12 +321,14 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{name: "Stray", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			return fmt.Errorf("query: %w", context.Canceled)
 		}},
-		// What a query returns when the caller leaves mid-call.
-		{name: "Left", access: buzzv1.Access_ACCESS_MEMBER, run: func(ctx context.Context) error {
-			return fmt.Errorf("query: %w", ctx.Err())
-		}},
+		// What a query returns when the caller leaves while it runs: soon after the
+		// call began, which is a navigation, or after goneWithin, which is slow work.
+		{name: "Left", access: buzzv1.Access_ACCESS_MEMBER, run: waitForCaller(started)},
+		{name: "Late", access: buzzv1.Access_ACCESS_MEMBER, run: waitForCaller(started)},
 	}
 	m := newProbeMux(t, probes)
+	was := goneWithin
+	t.Cleanup(func() { goneWithin = was })
 
 	for _, tc := range []struct {
 		method, role string
@@ -333,14 +347,27 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{"Panic", "MEMBER", "internal", "Internal server error.", "error", "panic: boom", "u1"},
 		{"Slow", "MEMBER", "deadline_exceeded", "context deadline exceeded", "error", "query: context deadline exceeded", "u1"},
 		{"Stray", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
-		{"Left", "MEMBER", "canceled", "context canceled", "info", "context canceled", "u1"},
+		{"Left", "MEMBER", "canceled", "context canceled", "info", "query: context canceled", "u1"},
+		{"Late", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
 	} {
 		m.log.Reset()
 		ctx := t.Context()
-		if tc.method == "Left" {
+		goneWithin = was
+		if tc.method == "Late" {
+			goneWithin = 20 * time.Millisecond
+		}
+		if tc.method == "Left" || tc.method == "Late" {
 			var leave context.CancelFunc
 			ctx, leave = context.WithCancel(ctx)
-			leave()
+			wait := 0 * time.Millisecond
+			if tc.method == "Late" {
+				wait = 3 * goneWithin
+			}
+			go func() {
+				<-started
+				time.Sleep(wait)
+				leave()
+			}()
 		}
 		got := postWith(t, ctx, m, "/test.v1.Probe/"+tc.method, tc.role)
 		if got.Code != tc.status || got.Message != tc.shown {

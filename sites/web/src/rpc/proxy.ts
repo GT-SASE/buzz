@@ -118,6 +118,9 @@ export async function proxyRpc(
   }
   if (!target) return unavailable();
 
+  // The method as Go's `rpc.error` line names it, so the two lines of one call
+  // can be found together. It is in `ALLOWED`, so it is no text of the browser's.
+  const path = `${service}/${method}`;
   // One deadline for the whole call, the body's arrival included, and a browser
   // that goes away ends it too.
   const deadline = AbortSignal.any([
@@ -158,6 +161,7 @@ export async function proxyRpc(
         JSON.stringify({
           level: "info",
           event: "rpc.proxy",
+          path,
           error: "canceled",
         }),
       );
@@ -168,6 +172,7 @@ export async function proxyRpc(
       JSON.stringify({
         level: "error",
         event: "rpc.proxy",
+        path,
         error: error instanceof Error ? error.name : "unknown",
       }),
     );

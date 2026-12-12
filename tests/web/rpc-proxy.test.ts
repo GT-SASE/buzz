@@ -14,6 +14,8 @@ const TARGET: Target = {
   internalSecret: SECRET,
 };
 const GET_BANNER = ["buzz.v1.AnnouncementService", "Get"];
+/** What the log lines call that method, as Go's `rpc.error` line does. */
+const PATH = "buzz.v1.AnnouncementService/Get";
 
 type Sent = {
   url: string;
@@ -394,7 +396,7 @@ describe("what the browser is sent", () => {
         fetch: send,
       });
       expect(logged.map((line) => JSON.parse(line) as unknown)).toEqual([
-        { level: "error", event: "rpc.proxy", error: name },
+        { level: "error", event: "rpc.proxy", path: PATH, error: name },
       ]);
     }
   });
@@ -452,7 +454,7 @@ describe("a browser that goes away mid-call", () => {
     });
     expect(logged).toEqual([]);
     expect(noted.map((line) => JSON.parse(line) as unknown)).toEqual([
-      { level: "info", event: "rpc.proxy", error: "canceled" },
+      { level: "info", event: "rpc.proxy", path: PATH, error: "canceled" },
     ]);
   });
 
