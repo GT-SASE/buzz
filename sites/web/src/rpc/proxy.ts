@@ -23,6 +23,16 @@ function secretRefused(text: string): boolean {
   }
 }
 
+/** Whether `text` is a JSON object, the shape of a Connect error. */
+function isConnectBody(text: string): boolean {
+  try {
+    const body: unknown = JSON.parse(text);
+    return typeof body === "object" && body !== null && !Array.isArray(body);
+  } catch {
+    return false;
+  }
+}
+
 /** A Connect error, which is what the browser's transport knows how to read. */
 function refuse(status: number, code: string, message: string): Response {
   return Response.json(
@@ -179,9 +189,13 @@ export async function proxyRpc(
   if (upstream.status === 401) {
     // A refused secret is this deployment's fault, not a member who signed out.
     const text = await upstream.text();
-    return secretRefused(text)
-      ? unavailable()
-      : new Response(text, { status: 401, headers });
+    if (secretRefused(text)) return unavailable();
+    // The browser's transport reads an error's code from its body: with an empty
+    // or unreadable one it has only "Unknown", and the member would be told the
+    // server could not be reached, not that the sign-in ended.
+    return isConnectBody(text)
+      ? new Response(text, { status: 401, headers })
+      : refuse(401, "unauthenticated", "UNAUTHORIZED");
   }
   return new Response(upstream.body, { status: upstream.status, headers });
 }

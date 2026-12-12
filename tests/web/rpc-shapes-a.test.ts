@@ -446,8 +446,10 @@ describe("the sentence a member reads for a failed call", () => {
     expect(errorText(caught)).toBe("Enter a message.");
   });
 
-  it("is the text of an error that is not a Connect error", () => {
-    expect(errorText(new Error("Network down"))).toBe("Network down");
+  it("is the could-not-reach sentence for an error that is not a Connect error", () => {
+    expect(errorText(new Error("Network down"))).toBe(
+      "Could not reach the server. Try again.",
+    );
   });
 
   it("knows a missing member by its code", async () => {

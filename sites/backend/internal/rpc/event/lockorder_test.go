@@ -2,7 +2,8 @@
 // share its rows, so they have to take the locks in one order or Postgres ends
 // one of them as a deadlock. The rule is waitlist.ts's: whatever adds or removes
 // an RSVP, joins or leaves the waitlist or changes the seat count takes the event
-// row FOR UPDATE first, and checkIn does the same before it reads the counter.
+// row FOR UPDATE first, and checkIn does the same before it reads the counter (an
+// event without seats has none, and takes the row FOR SHARE).
 // These tests hold Go to the order the TypeScript statements are in, by reading
 // what it sends the database, and run both writers on one event at once.
 package event
@@ -58,7 +59,8 @@ var (
 	updates = regexp.MustCompile(`(?i)^\s*update\s+(buzz_\w+)`)
 )
 
-// shape is a statement as "verb table", or "lock table" for a row lock. What is not
+// shape is a statement as "verb table", or "lock table" for a row lock (FOR UPDATE)
+// and "share table" for a shared one (FOR SHARE). What is not
 // about the event's rows is left out: the transaction's own statements and its
 // savepoints, and the rate limit, which is taken before any transaction.
 func shape(sql string) string {
@@ -87,6 +89,9 @@ func shape(sql string) string {
 	}
 	if strings.EqualFold(verb[1], "select") && strings.Contains(strings.ToUpper(s), "FOR UPDATE") {
 		return "lock " + table[1]
+	}
+	if strings.EqualFold(verb[1], "select") && strings.Contains(strings.ToUpper(s), "FOR SHARE") {
+		return "share " + table[1]
 	}
 	return strings.ToLower(verb[1]) + " " + table[1]
 }
@@ -164,9 +169,10 @@ func TestEveryMemberWriteTakesTheEventRowFirstAndThenItsRowsInTheTypeScriptsOrde
 			[]string{"select buzz_event", "lock buzz_event", "select buzz_event_check_in", "insert buzz_event_check_in", "insert buzz_points_ledger", "update buzz_event", "select buzz_event_check_in"},
 		},
 		{
+			// The scans of an event without seats share the row, so none waits on another.
 			"checkIn, an event without seats",
 			func() error { _, err := checkIn(as("ada"), f.shown("free")); return err },
-			[]string{"select buzz_event", "lock buzz_event", "insert buzz_event_check_in", "insert buzz_points_ledger", "select buzz_event_check_in"},
+			[]string{"select buzz_event", "share buzz_event", "insert buzz_event_check_in", "insert buzz_points_ledger", "select buzz_event_check_in"},
 		},
 		{
 			// rsvp: lockEvent, the member's own row, the count, who else waits (a seat

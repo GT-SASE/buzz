@@ -120,7 +120,8 @@ UPDATE buzz_user SET role = $2 WHERE id = $1 RETURNING id, role;
 -- rank is the competition rank (1, 1, 1, 4). position is the place in the
 -- stable listing order (points, earlier first row, id), which the limit cuts
 -- at. Only the first top_n positions and the viewer's own row leave the
--- database.
+-- database. hide_name is whether the member chose to hide their name; one who
+-- never saved a choice is shown.
 WITH totals AS (
   SELECT l."userId" AS user_id,
          sum(l.delta) AS total_points,
@@ -141,17 +142,14 @@ WITH totals AS (
   FROM totals t
 )
 SELECT r.user_id, r.rank::int AS rank, r.position::int AS position, u.name,
-       r.total_points::int AS total_points, r.total_events::int AS total_events
+       r.total_points::int AS total_points, r.total_events::int AS total_events,
+       coalesce(p."hideName", false) AS hide_name
 FROM ranked r
 JOIN buzz_user u ON u.id = r.user_id
+LEFT JOIN buzz_leaderboard_preference p ON p."userId" = r.user_id
 WHERE r.position <= sqlc.arg(top_n)::int OR r.user_id = sqlc.arg(viewer)::text
 ORDER BY r.position ASC
 LIMIT sqlc.arg(row_limit)::int;
-
--- name: HiddenNames :many
--- Which of these members have hidden their name on the board.
-SELECT "userId" FROM buzz_leaderboard_preference
-WHERE "userId" = ANY(sqlc.arg(user_ids)::text[]) AND "hideName";
 
 -- name: ProfileYear :one
 SELECT "graduationYear" FROM buzz_member_profile WHERE "userId" = $1;

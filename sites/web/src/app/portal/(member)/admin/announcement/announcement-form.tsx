@@ -11,6 +11,7 @@ import {
 
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { HREF_MAX, LABEL_MAX, MESSAGE_MAX } from "./limits";
@@ -59,7 +60,10 @@ function AnnouncementFields({
       );
       await Promise.all([
         invalidate(AnnouncementService.method.get),
-        revalidateAnnouncement(),
+        dropCache(
+          revalidateAnnouncement,
+          "The public site may take a moment to show the banner.",
+        ),
       ]);
     },
     // A refused input arrives as protovalidate's violations; show the first sentence.

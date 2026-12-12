@@ -401,6 +401,45 @@ describe("what the browser is sent", () => {
     expect(outage.status).toBe(503);
     expect(await outage.text()).not.toContain("secret");
   });
+
+  // connect-web reads an error's code from the body, so a 401 whose JSON body
+  // is empty or unreadable would reach the member as "Unknown".
+  it.each([
+    ["an empty body", ""],
+    ["a body that is not JSON", "not json {"],
+    ["a JSON null", "null"],
+    ["a JSON list", "[]"],
+  ])("answers a Connect error to a 401 with %s", async (_, body) => {
+    const empty = backend(
+      () =>
+        new Response(body, {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    const response = await proxyRpc(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: empty.send,
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "unauthenticated",
+      message: "UNAUTHORIZED",
+    });
+  });
+
+  it("passes on a 401 body that is a Connect error, whatever it says", async () => {
+    const body = JSON.stringify({ code: "unauthenticated", message: "Gone." });
+    const gone = backend(() => json(JSON.parse(body), 401));
+    const response = await proxyRpc(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: gone.send,
+    });
+    expect(await response.text()).toBe(body);
+  });
 });
 
 describe("the request it accepts", () => {

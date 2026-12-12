@@ -17,7 +17,8 @@
 
 const SERVICE = "/api/rpc/buzz.v1.EventService";
 
-const OFFLINE = "Could not reach the server. Try again.";
+/** The visitor could not reach the server; `errorText` says the same for the portal. */
+export const OFFLINE = "Could not reach the server. Try again.";
 const SESSION_ENDED = "Your sign-in expired. Sign in again to RSVP.";
 
 /** A message fit to show the visitor, from the server or from this file. */

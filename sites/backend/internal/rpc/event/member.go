@@ -106,28 +106,20 @@ func (s *Service) RsvpState(ctx context.Context, req *connect.Request[buzzv1.Eve
 	if len(req.Msg.EventIds) == 0 {
 		return connect.NewResponse(res), nil
 	}
-	going, err := s.q.EventRsvpedAmong(ctx, buzz.EventRsvpedAmongParams{UserId: c.ID, EventIds: req.Msg.EventIds})
+	rows, err := s.q.EventSeatStates(ctx, buzz.EventSeatStatesParams{UserId: c.ID, EventIds: req.Msg.EventIds})
 	if err != nil {
 		return nil, err
 	}
-	seats, err := s.seatStates(ctx, c.ID, req.Msg.EventIds)
-	if err != nil {
-		return nil, err
-	}
-	mine := map[string]bool{}
-	for _, id := range going {
-		if !mine[id] {
-			mine[id] = true
-			res.Going = append(res.Going, id)
-		}
-	}
-	for _, id := range seats.order {
-		st := seats.get(id)
+	for _, r := range rows {
+		_, position, full := seatView(r.MaxCheckIns, r.Taken, r.WaitlistPlace, r.Going)
 		switch {
-		case st.waitlistPosition != nil:
-			res.Waitlisted = append(res.Waitlisted, &buzzv1.EventServiceRsvpStateResponse_Waiting{EventId: id, Position: *st.waitlistPosition})
-		case st.seats != nil && st.taken >= *st.seats && !mine[id]:
-			res.Full = append(res.Full, id)
+		case position != nil:
+			res.Waitlisted = append(res.Waitlisted, &buzzv1.EventServiceRsvpStateResponse_Waiting{EventId: r.ID, Position: *position})
+		case full:
+			res.Full = append(res.Full, r.ID)
+		}
+		if r.Going {
+			res.Going = append(res.Going, r.ID)
 		}
 	}
 	return connect.NewResponse(res), nil
@@ -149,18 +141,10 @@ func (s *Service) upcomingFor(ctx context.Context, userID string, now time.Time)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	seats, err := s.seatStates(ctx, userID, ids)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]upcomingEvent, len(rows))
 	for i, r := range rows {
 		u := upcomingEvent{row: r}
-		u.left, u.place, u.full = seatView(seats.get(r.ID), r.RsvpedAt.Valid)
+		u.left, u.place, u.full = seatView(r.MaxCheckIns, r.Taken, r.WaitlistPlace, r.RsvpedAt.Valid)
 		out[i] = u
 	}
 	return out, nil
@@ -194,8 +178,10 @@ func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventS
 }
 
 // Home is the member home screen. The reads share one call, so the page makes
-// one round trip rather than three. The semester totals come from the points
-// ledger, the definition the leaderboard uses, so the card and the board agree.
+// one round trip rather than three, and the call makes three queries: the
+// check-ins with their totals, the semester, and the open events with their
+// seats. The semester totals come from the points ledger, the definition the
+// leaderboard uses, so the card and the board agree.
 func (s *Service) Home(ctx context.Context, _ *connect.Request[buzzv1.EventServiceHomeRequest]) (*connect.Response[buzzv1.EventServiceHomeResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -207,10 +193,6 @@ func (s *Service) Home(ctx context.Context, _ *connect.Request[buzzv1.EventServi
 		return nil, err
 	}
 	past, err := attended(rows)
-	if err != nil {
-		return nil, err
-	}
-	t, err := s.q.EventTotalsFor(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -226,9 +208,13 @@ func (s *Service) Home(ctx context.Context, _ *connect.Request[buzzv1.EventServi
 		Attended: past,
 		Upcoming: make([]*buzzv1.EventHomeUpcoming, 0, len(list)),
 		Stats: &buzzv1.EventServiceHomeResponse_Stats{
-			TotalEvents: t.TotalEvents, TotalPoints: t.TotalPoints, MemberSince: memberSince(t.MemberSince),
 			Semester: &buzzv1.EventServiceHomeResponse_Stats_Semester{TotalPoints: semester.Points, TotalEvents: semester.Events},
 		},
+	}
+	if len(rows) > 0 {
+		// The totals of every counted check-in ride on each row of the list.
+		t := rows[0]
+		res.Stats.TotalEvents, res.Stats.TotalPoints, res.Stats.MemberSince = t.TotalEvents, t.TotalPoints, memberSince(t.MemberSince)
 	}
 	for _, u := range list {
 		r := u.row

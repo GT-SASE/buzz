@@ -73,8 +73,14 @@ LIMIT $2;
 
 -- name: EventAttendedBy :many
 -- What a member has attended that still counts, newest first. The member is
--- the caller, never a request field.
-SELECT e.id, e.title, e.location, e."startsAt", c."pointsEarned", c.method, c."checkedInAt"
+-- the caller, never a request field. The last three columns are the totals of
+-- every such check-in, as EventTotalsFor counts them: the window functions run
+-- before LIMIT, so they cover rows the list cuts, and the same three values
+-- come on every row. A member with no rows has none to read, and no check-ins.
+SELECT e.id, e.title, e.location, e."startsAt", c."pointsEarned", c.method, c."checkedInAt",
+  (count(*) OVER ())::int AS total_events,
+  coalesce(sum(c."pointsEarned") OVER (), 0)::int AS total_points,
+  min(c."checkedInAt") OVER () AS member_since
 FROM buzz_event_check_in c
 JOIN buzz_event e ON e.id = c."eventId"
 WHERE c."userId" = $1 AND e."archivedAt" IS NULL
@@ -98,15 +104,30 @@ SELECT "eventId" FROM buzz_event_rsvp
 WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
 
 -- name: EventUpcomingFor :many
--- Events still open to the member, marked with whether they went or RSVPed.
+-- Events still open to the member, marked with whether they went or RSVPed, and
+-- where they stand at its seats. taken is the RSVPs so far, counted for a capped
+-- event only (0 for the rest). waitlist_place is the member's place in line, 1
+-- for next, or 0 when they are not waiting: an event without seats has no line,
+-- and a row left behind by a seat the member holds is not a place in line. The
+-- line ahead is EventWaitlistAhead's count.
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
   e."checkInEnabled", e."maxCheckIns",
   c."checkedInAt" AS attended_at,
-  r."createdAt" AS rsvped_at
+  r."createdAt" AS rsvped_at,
+  CASE WHEN e."maxCheckIns" IS NOT NULL
+    THEN (SELECT count(*) FROM buzz_event_rsvp t WHERE t."eventId" = e.id)
+    ELSE 0 END::int AS taken,
+  CASE WHEN w."userId" IS NOT NULL
+    THEN (SELECT greatest(count(*), 1) FROM buzz_event_waitlist a
+          WHERE a."eventId" = e.id AND a."createdAt" <= w."createdAt"
+            AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp s WHERE s."eventId" = a."eventId" AND s."userId" = a."userId"))
+    ELSE 0 END::int AS waitlist_place
 FROM buzz_event e
 LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id AND c."userId" = $1
 LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
+LEFT JOIN buzz_event_waitlist w ON w."eventId" = e.id AND w."userId" = $1
+  AND e."maxCheckIns" IS NOT NULL AND r."userId" IS NULL
 WHERE e."archivedAt" IS NULL AND e."startsAt" >= @cutoff::timestamptz
 ORDER BY e."startsAt" ASC
 LIMIT 20;
@@ -126,22 +147,27 @@ WHERE l."userId" = $1
   AND e."startsAt" >= @window_from::timestamptz
   AND e."startsAt" < @window_to::timestamptz;
 
--- name: EventSeatRows :many
--- The seats of each of the given events that exist.
-SELECT id, "maxCheckIns" FROM buzz_event WHERE id = ANY(@event_ids::text[]);
-
--- name: EventSeatsTaken :many
-SELECT "eventId", count(*)::int AS taken
-FROM buzz_event_rsvp
-WHERE "eventId" = ANY(@event_ids::text[])
-GROUP BY "eventId";
-
--- name: EventMyWaitlist :many
--- Where the member waits, for the given events. Missing before the waitlist
--- migration. Not a place left behind by a seat the member holds.
-SELECT w."eventId", w."createdAt" FROM buzz_event_waitlist w
-WHERE w."userId" = $1 AND w."eventId" = ANY(@event_ids::text[])
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId");
+-- name: EventSeatStates :many
+-- Where the member stands at each of the given events that exist: the seats, the
+-- seat they hold (going), and taken and waitlist_place as EventUpcomingFor has
+-- them. Not a place left behind by a seat the member holds.
+SELECT
+  e.id, e."maxCheckIns",
+  (r."userId" IS NOT NULL)::bool AS going,
+  CASE WHEN e."maxCheckIns" IS NOT NULL
+    THEN (SELECT count(*) FROM buzz_event_rsvp t WHERE t."eventId" = e.id)
+    ELSE 0 END::int AS taken,
+  CASE WHEN w."userId" IS NOT NULL
+    THEN (SELECT greatest(count(*), 1) FROM buzz_event_waitlist a
+          WHERE a."eventId" = e.id AND a."createdAt" <= w."createdAt"
+            AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp s WHERE s."eventId" = a."eventId" AND s."userId" = a."userId"))
+    ELSE 0 END::int AS waitlist_place
+FROM buzz_event e
+LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
+LEFT JOIN buzz_event_waitlist w ON w."eventId" = e.id AND w."userId" = $1
+  AND e."maxCheckIns" IS NOT NULL AND r."userId" IS NULL
+WHERE e.id = ANY(@event_ids::text[])
+ORDER BY e.id;
 
 -- name: EventWaitlistAhead :one
 -- How many joined at or before a moment: 1 is next in line. A member who holds
@@ -152,6 +178,7 @@ WHERE w."eventId" = $1 AND w."createdAt" <= @joined_at::timestamptz
 
 -- name: EventByCheckInKey :one
 -- The event a code's key belongs to. Every column the door needs, never sent on.
-SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt"
+-- maxCheckIns is read without a lock, so it only picks the lock CheckIn takes.
+SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt", "maxCheckIns"
 FROM buzz_event
 WHERE "checkInCode" = $1;
