@@ -15,8 +15,9 @@ const MAX_RETRIES = 2;
  * `DeadlineExceeded` is the proxy's 504, `Aborted` is a lost race in Go, and
  * `Unknown` is a fetch that failed (a `TypeError`) or a body that is not
  * Connect's. Every other code is Go's answer to the call itself and repeats.
- * `ResourceExhausted`, a rate limit or the proxy's 413, only gets worse for
- * asking. `isRetryable` in `errors.ts` is another question, whether to offer
+ * `ResourceExhausted`, Go's rate limit or the proxy's 413, only gets worse for
+ * asking. A platform 429 with no Connect body reaches the browser as
+ * `Unavailable` and is retried; still fewer tries than React Query's default. `isRetryable` in `errors.ts` is another question, whether to offer
  * the member a Retry button, and says yes to more.
  */
 const TRANSIENT: ReadonlySet<Code> = new Set([
@@ -44,7 +45,9 @@ export const createQueryClient = () =>
     defaultOptions: {
       queries: {
         // Not on the server, where React Query's own default is none: a render
-        // would wait out the back-off before it streamed.
+        // would wait out the back-off before it streamed. Being set, it also
+        // replaces the no-retry default of an imperative `fetchQuery` in the
+        // browser; pass `retry: false` there when a retry is unwanted.
         retry: environmentManager.isServer() ? false : retryTransient,
         // Prefetched RSC data should survive tab switches without a refetch.
         // Mutations still invalidate the keys they write.
