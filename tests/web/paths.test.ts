@@ -155,6 +155,12 @@ describe("safeRedirectPath", () => {
       "/portal/..\\api/portal/resume",
       "/events/abc/../../page-image/1",
       "/portal/..%2Fapi/portal/resume",
+      // A decoded `?` or `#` would end the path and hide the dot segment.
+      "/x%3F/..%2Fapi/portal/resume",
+      "/x%23/..%2Fapi/portal/resume",
+      // A second layer of encoding.
+      "/%2561pi/portal/resume",
+      "/portal/%252e%252e/api/portal/resume",
       "/portal/..%2fapi/portal/resume",
       // An empty segment, which a server may collapse.
       "/portal/..//api/portal/resume",

@@ -3,11 +3,20 @@ import { describe, expect, it } from "bun:test";
 
 import { safeRedirectPath } from "~/app/portal/_lib/paths";
 
-type Rewrite = { source: string; destination: { service: string } };
+type Rewrite = { source: string; destination: string | { service?: string } };
 
-const { rewrites } = Bun.TOML.parse(readFileSync("vercel.toml", "utf8")) as {
+const config = Bun.TOML.parse(readFileSync("vercel.toml", "utf8")) as {
   rewrites: Rewrite[];
+  redirects?: unknown;
+  routes?: unknown;
 };
+const { rewrites } = config;
+
+/** The last rewrite: everything else goes to the Next app. */
+const isFrontendCatchAll = (rewrite: Rewrite) =>
+  rewrite.source === "/(.*)" &&
+  typeof rewrite.destination === "object" &&
+  rewrite.destination.service === "frontend";
 
 /**
  * Every address vercel.toml sends to the Go backend is not a page, so the
@@ -17,12 +26,18 @@ const { rewrites } = Bun.TOML.parse(readFileSync("vercel.toml", "utf8")) as {
  * here.
  */
 describe("sign-in `from` and the backend rewrites", () => {
-  const backend = rewrites.filter(
-    (rewrite) => rewrite.destination.service === "backend",
-  );
+  // Deny by default: every rewrite but the frontend catch-all leaves the Next
+  // app, whatever its destination, so every one must be refused.
+  const backend = rewrites.filter((rewrite) => !isFrontendCatchAll(rewrite));
 
-  it("finds the backend rewrites", () => {
+  it("finds the backend rewrites and the catch-all", () => {
     expect(backend.length).toBeGreaterThan(0);
+    expect(rewrites.some(isFrontendCatchAll)).toBe(true);
+  });
+
+  it("has no redirects or routes, which the router would follow with cookies", () => {
+    expect(config.redirects).toBeUndefined();
+    expect(config.routes).toBeUndefined();
   });
 
   for (const { source } of backend) {
@@ -30,13 +45,15 @@ describe("sign-in `from` and the backend rewrites", () => {
       // Only literal text and `(.*)` groups: another syntax needs a real
       // path-to-regexp, so it fails here instead of being read wrongly.
       expect(source).toMatch(/^(?:[\w/.-]|\(\.\*\))*$/);
-      const path = source.replaceAll("(.*)", "x");
-      expect(
-        new RegExp(`^${source}$`).test(path),
-        "a path the source matches",
-      ).toBe(true);
-      expect(safeRedirectPath(path)).toBe("/portal");
-      expect(safeRedirectPath(`${path}?rsvp=1`)).toBe("/portal");
+      for (const sample of ["x", "a/b"]) {
+        const path = source.replaceAll("(.*)", sample);
+        expect(
+          new RegExp(`^${source}$`).test(path),
+          "a path the source matches",
+        ).toBe(true);
+        expect(safeRedirectPath(path)).toBe("/portal");
+        expect(safeRedirectPath(`${path}?rsvp=1`)).toBe("/portal");
+      }
     });
   }
 });

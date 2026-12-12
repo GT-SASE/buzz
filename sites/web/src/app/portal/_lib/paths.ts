@@ -64,6 +64,10 @@ function isPagePath(path: string) {
   const refused = (pathname: string) =>
     pathname.includes("//") || backendPath.test(pathname);
   if (refused(url.pathname) || refused(decoded)) return false;
+  // A decoded `?` or `#` would end the path in the re-parse below and hide what
+  // follows (`/x%3F/..%2Fapi/x` re-parses to `/x`), and a `%25` is a second
+  // layer of encoding a lenient hop could peel. No page path carries either.
+  if (/[?#]/.test(decoded) || decoded.includes("%")) return false;
   // `/portal/..%2Fapi/x` only has a dot segment once decoded.
   return !refused(new URL(resolverOrigin + decoded).pathname);
 }
