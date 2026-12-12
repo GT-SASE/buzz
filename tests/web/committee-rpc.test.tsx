@@ -22,7 +22,7 @@ import {
 
 import { renderWithRpc } from "../helpers/rpc";
 
-const toast = { success: vi.fn(), error: vi.fn() };
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
 mock.module("sonner", () => ({ toast }));
 const revalidate = vi.fn(() => Promise.resolve());
 mock.module(
@@ -102,6 +102,7 @@ beforeEach(() => {
   rejection = undefined;
   toast.success.mockClear();
   toast.error.mockClear();
+  toast.warning.mockClear();
 });
 afterEach(cleanup);
 
@@ -223,6 +224,46 @@ describe("the officer's committee page on Go", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "Fall 2026 applications are open.",
     );
+  });
+});
+
+describe("the officer's committee page when the cache action throws", () => {
+  it("still says the cycle is open and reads the cycles again", async () => {
+    const user = userEvent.setup();
+    let cycles = 0;
+    revalidate.mockRejectedValueOnce(new Error("server action failed"));
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        cycles: () => {
+          cycles += 1;
+          return {
+            current: "fall-2026",
+            currentLabel: "Fall 2026",
+            openable: [{ id: "fall-2026", label: "Fall 2026" }],
+            cycles: [],
+          };
+        },
+        openCycle: (request) => ({
+          id: "fall-2026",
+          closesAt: request.closesAt,
+        }),
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Open Fall 2026 applications",
+      }),
+    );
+
+    await waitFor(() => expect(cycles).toBe(2));
+    expect(toast.success).toHaveBeenCalledWith(
+      "Fall 2026 applications are open.",
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      "The public site may take a moment to update.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 

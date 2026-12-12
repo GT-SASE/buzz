@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidateBoard } from "./revalidate-board";
@@ -20,9 +21,14 @@ export function BoardPhotos() {
   const seats = useQuery(HeadshotService.method.seats, {});
   const remove = useMutation(HeadshotService.method.remove, {
     onSuccess: async () => {
-      await revalidateBoard();
       toast.success("Photo removed. The board shows their initials.");
-      await invalidate(HeadshotService.method.seats);
+      await Promise.all([
+        invalidate(HeadshotService.method.seats),
+        dropCache(
+          revalidateBoard,
+          "The public board may take a moment to update.",
+        ),
+      ]);
     },
     onError: (error) => toast.error(errorText(error)),
   });

@@ -19,7 +19,7 @@ import {
 
 import { renderWithRpc } from "../helpers/rpc";
 
-const toast = { success: vi.fn(), error: vi.fn() };
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
 mock.module("sonner", () => ({ toast }));
 const revalidatePages = vi.fn((_slugs: string[]) => Promise.resolve());
 mock.module(
@@ -72,7 +72,9 @@ beforeEach(() => {
   saved = [];
   toast.success.mockClear();
   toast.error.mockClear();
-  revalidatePages.mockClear();
+  toast.warning.mockClear();
+  revalidatePages.mockReset();
+  revalidatePages.mockImplementation(() => Promise.resolve());
   replace.mockClear();
 });
 afterEach(cleanup);
@@ -146,6 +148,115 @@ describe("the page editor on Go", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "Draft saved. The public page is unchanged.",
     );
+  });
+
+  it("publishes the page the first try created when the publish failed, and does not create a second", async () => {
+    const user = userEvent.setup();
+    let publishes = 0;
+    renderWithRpc(<PageEditor />, (router) =>
+      router.service(PageService, {
+        create: (request) => {
+          calls.push(`create ${request.slug}`);
+          return { id: "p9", slug: request.slug };
+        },
+        saveDraft: (request) => {
+          calls.push(`saveDraft ${request.id}`);
+          saved.push(request);
+          return { number: 2 };
+        },
+        publish: (request) => {
+          calls.push(`publish ${request.id}`);
+          if (++publishes === 1) {
+            throw new ConnectError("Try again.", Code.Unavailable);
+          }
+          return { slug: "press-kit", version: 2, revalidate: ["press-kit"] };
+        },
+        list: () => ({ pages: [] }),
+      }),
+    );
+
+    await user.type(screen.getByLabelText("Title"), "Press kit");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Try again."));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+
+    // The officer fixes the title before trying again: the retry saves it.
+    await user.type(screen.getByLabelText("Title"), " 2026");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/portal/admin/pages/p9"),
+    );
+    expect(calls).toEqual([
+      "create press-kit",
+      "publish p9",
+      "saveDraft p9",
+      "publish p9",
+    ]);
+    expect(saved[0]).toMatchObject({ id: "p9", title: "Press kit 2026" });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Published at /press-kit.");
+  });
+
+  it("warns that the public site is slow to update, and still moves on, when the cache action throws after a publish", async () => {
+    const user = userEvent.setup();
+    revalidatePages.mockRejectedValueOnce(new Error("server action failed"));
+    renderWithRpc(<PageEditor />, (router) =>
+      router.service(PageService, {
+        create: (request) => ({ id: "p9", slug: request.slug }),
+        publish: () => ({
+          slug: "press-kit",
+          version: 1,
+          revalidate: ["press-kit"],
+        }),
+        list: () => ({ pages: [] }),
+      }),
+    );
+
+    await user.type(screen.getByLabelText("Title"), "Press kit");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/portal/admin/pages/p9"),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Published at /press-kit.");
+    expect(toast.warning).toHaveBeenCalledWith(
+      "The public site may take a moment to update.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("leaves the deleted page's editor even when the cache action throws", async () => {
+    const user = userEvent.setup();
+    revalidatePages.mockRejectedValueOnce(new Error("server action failed"));
+    renderWithRpc(<PageEditor pageId="p1" />, (router) =>
+      router.service(PageService, {
+        byId: () => live,
+        versions: () => ({ versions: [] }),
+        list: () => ({ pages: [] }),
+        delete: () => ({
+          id: "p1",
+          slug: "notes",
+          old: [],
+          revalidate: ["notes"],
+        }),
+      }),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Delete page" }),
+    );
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/portal/admin/pages"),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Page deleted.");
+    expect(toast.warning).toHaveBeenCalledWith(
+      "The public site may take a moment to update.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("drops the page's addresses when it is deleted", async () => {
