@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
@@ -81,7 +82,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{errorText(listing.error)}</p>;
+    return <QueryError query={listing} />;
   }
 
   const rows = listing.data ?? [];

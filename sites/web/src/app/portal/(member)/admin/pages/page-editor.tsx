@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { lazy, Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -51,11 +52,7 @@ export function PageEditor({ pageId }: { pageId?: string }) {
   if (pageId === undefined) return <PageForm saved={null} />;
   if (existing.isPending) return <Skeleton className="h-96 w-full" />;
   if (existing.isError) {
-    return (
-      <p className="text-destructive text-body-sm">
-        {errorText(existing.error)}
-      </p>
-    );
+    return <QueryError query={existing} className="text-body-sm" />;
   }
   return (
     <PageForm

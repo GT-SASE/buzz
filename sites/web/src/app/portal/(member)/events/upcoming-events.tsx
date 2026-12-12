@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
@@ -183,7 +184,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
           <Skeleton className="h-36 w-full rounded-xl" />
         </div>
       ) : upcoming.error ? (
-        <p className="text-destructive mt-8">{errorText(upcoming.error)}</p>
+        <QueryError query={upcoming} className="mt-8" />
       ) : upcoming.data.length === 0 ? (
         <p className="text-ink-muted text-body mt-10">
           Nothing on the calendar yet.

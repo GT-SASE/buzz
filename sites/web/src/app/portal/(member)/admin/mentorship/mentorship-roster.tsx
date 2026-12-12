@@ -4,6 +4,7 @@ import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Badge } from "~/components/ui/badge";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
@@ -174,7 +175,7 @@ export function MentorshipRoster({
   }
 
   if (listing.error) {
-    return <p className="text-destructive">{errorText(listing.error)}</p>;
+    return <QueryError query={listing} />;
   }
 
   const rows = listing.data ?? [];

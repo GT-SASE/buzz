@@ -4,6 +4,7 @@ import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -70,9 +71,7 @@ export function KinGroups({
 
   if (groups.error || myGroup.error) {
     return (
-      <p className="text-destructive mt-12">
-        {errorText(groups.error ?? myGroup.error)}
-      </p>
+      <QueryError query={groups.error ? groups : myGroup} className="mt-12" />
     );
   }
 

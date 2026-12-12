@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
@@ -373,9 +374,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   // screen, and the next one fills it in again.
   if (detail.error && !detail.data) {
     return (
-      <Alert variant="destructive" className="border-hairline">
-        <AlertDescription>{errorText(detail.error)}</AlertDescription>
-      </Alert>
+      <QueryError query={detail} variant="card" className="border-hairline" />
     );
   }
 

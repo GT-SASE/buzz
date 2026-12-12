@@ -4,6 +4,7 @@ import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatEventTime } from "~/app/portal/_lib/format";
@@ -49,9 +50,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
       {versions.isPending ? (
         <Skeleton className="h-24 w-full" />
       ) : versions.isError ? (
-        <p className="text-destructive text-body-sm">
-          {errorText(versions.error)}
-        </p>
+        <QueryError query={versions} className="text-body-sm" />
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>
       ) : (

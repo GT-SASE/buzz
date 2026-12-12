@@ -9,13 +9,13 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import {
   formatEventTime,
   fromLocalInputValue,
   toLocalInputValue,
 } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -902,10 +902,11 @@ export function AdminEvents() {
             </div>
           </>
         ) : listing.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>Could not load events.</AlertTitle>
-            <AlertDescription>{errorText(listing.error)}</AlertDescription>
-          </Alert>
+          <QueryError
+            query={listing}
+            variant="card"
+            title="Could not load events."
+          />
         ) : visible.length > 0 ? (
           <>
             {/* What am I looking at, and how much of it. */}
