@@ -114,6 +114,10 @@ describe("vercel deploy", () => {
     expect(backend.buildCommand).toContain(migrate + "; fi && " + build);
     expect(backend.buildCommand).toContain("./cmd/server");
     expect(backend.buildCommand).toContain("VERCEL_OUTPUT_FILE");
+    // Stripped and path-free: half the zip Vercel stores and loads on a cold start.
+    expect(backend.buildCommand).toContain(
+      'go build -trimpath -ldflags="-s -w" ',
+    );
     expect(frontend.buildCommand).not.toContain("migrate");
 
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");

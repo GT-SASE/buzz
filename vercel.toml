@@ -61,10 +61,13 @@ env = "PRIVATE_API_URL"
 # deployment keeps serving. DATABASE_URL is the pooled host here; buzzctl maps it
 # to the direct one, which the migration's session lock needs. Previews share the production database and never
 # migrate. The bot's migrations are the owner's, by hand (docs/discord-bot/SETUP.md).
+# -ldflags "-s -w" drops the symbol table and DWARF, and -trimpath the build
+# machine's paths: the function's zip is half the size (22.1 to 10.8 MB). Panics and
+# debug.Stack still name every function and file:line; only a debugger needs DWARF.
 [services.backend]
 root = "sites/backend/"
 framework = "go"
-buildCommand = 'if [ "$VERCEL_ENV" = production ]; then go run ./cmd/buzzctl migrate up buzz; fi && go build -o "${VERCEL_OUTPUT_FILE:-bin/server}" ./cmd/server'
+buildCommand = 'if [ "$VERCEL_ENV" = production ]; then go run ./cmd/buzzctl migrate up buzz; fi && go build -trimpath -ldflags="-s -w" -o "${VERCEL_OUTPUT_FILE:-bin/server}" ./cmd/server'
 ignoreCommand = 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; *) exit 1;; esac'
 
 # The first match wins, and a request routed into a service is never retried on
