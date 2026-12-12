@@ -30,7 +30,7 @@ Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLC
 
 ## The contract and the RPC layer
 
-`packages/contract` holds the API contract: `proto/buzz/v1/*.proto`, `buf.yaml` and `buf.gen.yaml`. `bun run --cwd packages/contract generate` writes Go to `sites/backend/internal/gen` and TypeScript to `packages/contract/src/gen`. Both are committed and CI regenerates them to check. `buf` and `protoc-gen-es` are pinned by `bun.lock`. `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in `sites/backend/go.mod`, so they match the runtime the service links.
+`packages/contract` holds the API contract: `proto/buzz/v1/*.proto`, `buf.yaml`, `buf.gen.yaml` and `buf.gen.violations.yaml`. `bun run --cwd packages/contract generate` writes Go to `sites/backend/internal/gen` and TypeScript to `packages/contract/src/gen`. Both are committed and CI regenerates them to check. `buf` and `protoc-gen-es` are pinned by `bun.lock`. `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in `sites/backend/go.mod`, so they match the runtime the service links.
 
 Every method sets `option (buzz.v1.access) = ACCESS_MEMBER | ACCESS_OFFICER | ACCESS_SUPER_ADMIN | ACCESS_PUBLIC` (`options.proto`). `ACCESS_PUBLIC` is not a role above super admin: it is a different mount, see "The anonymous mount".
 
@@ -46,7 +46,7 @@ Bodies over 5 MB are refused, and request compression is off: connect-go inflate
 
 `internal/rpc/access.golden` lists every method of `buzz.v1` with its level. A test fails when it is stale: run `go test ./internal/rpc -update` and review the diff, because a lowered level is a security change.
 
-A message with a protovalidate rule needs three things beyond the annotation, which `NotificationService.Save` did first: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`, which writes `buf.lock`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and `include_imports: true` on the `protoc-gen-es` plugin so `buf/validate/validate_pb.ts` is generated. A switch that must be sent is `optional bool` with `(buf.validate.field).required = true`: a plain `bool` cannot tell false from absent.
+A message with a protovalidate rule needs three things beyond the annotation, which `NotificationService.Save` did first: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`, which writes `buf.lock`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and leave `exclude_types: [buf.validate.**]` on the `protoc-gen-es` plugin, so the browser's descriptors carry no rules (Go reads them; `validate.proto` is 71 kB, 12 kB gzipped, in every portal route otherwise). The one protovalidate type the web reads, `buf.validate.Violations` in `errors.ts`, is generated alone into `buf/validate/validate_pb.ts` by `buf.gen.violations.yaml`, whose protovalidate commit must equal `buf.lock`'s (`tests/contract/violations.test.ts` checks). A switch that must be sent is `optional bool` with `(buf.validate.field).required = true`: a plain `bool` cannot tell false from absent.
 
 Every message of every service is in package `buzz.v1`, so a request or response is named `<Service><Method>Request` (`ResumeServiceMineRequest`), or two services with a `Mine` would collide. A request that must not name a member has no `user_id`; one an officer sends names the member, for example `member_id` in `ResumeService` and `user_id`, `user_ids` and `id` in `MemberService`.
 
@@ -243,7 +243,7 @@ From `sites/backend`, or through `bun run --cwd sites/backend <script>`:
 | `typecheck` | `go vet ./... && go build ./...` |
 | `lint` | `go tool -modfile=tools/go.mod golangci-lint run` |
 | `test` | `go test -short ./...`, which skips the database tests |
-| `test:db` | `go test -count=1 -parallel 4 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
+| `test:db` | `go test -count=1 -p 4 -parallel 4 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
 
 `bun run check` from the repo root runs `lint`, `typecheck`, `test` and `test:db` here through turbo (inputs and env in `sites/backend/turbo.json`). The `go` job in `.github/workflows/ci.yml` runs the same checks with `-race` on tests against a Postgres 17 service (set to `fsync = off`: the databases are throwaway); the `go-lint` job runs at the same time and does golangci-lint, `go tool -modfile=tools/go.mod govulncheck ./...` and a check that sqlc's output is fresh. Before the tests the `go` job builds a database from zero with `buzzctl migrate up buzz` and `up bot` as `migration_owner` (twice, and two at once), so the baseline is what makes `bot_app`. The tests run with `PG_DUMP` set to the Postgres 17 container's `pg_dump`, which `internal/migrate`'s test reads the schema with. `go test -race` needs cgo, so on Windows point `CC` at a 64-bit gcc.
 

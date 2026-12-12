@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { eventPagePath, rsvpSignInPath } from "~/app/portal/_lib/paths";
+import {
+  eventCardPath,
+  eventPagePath,
+  rsvpSignInPath,
+} from "~/app/portal/_lib/paths";
 import { Button, Card, Eyebrow, TextLink } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
@@ -39,7 +43,7 @@ export async function generateStaticParams() {
 /** Absolute, because link-preview crawlers do not resolve a relative path. */
 function cardImage(event: PublicEvent) {
   return {
-    url: `${site.url}${eventPagePath(event.id)}/card?v=1`,
+    url: `${site.url}${eventCardPath(event.id, event.modifiedAt)}`,
     width: 1200,
     height: 630,
     alt: `${event.title}, ${event.displayDate}`,

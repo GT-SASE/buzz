@@ -13,7 +13,10 @@ mock.module("next/cache", () => ({
     cacheOptions = options;
     return fn;
   },
-  revalidateTag: (...args: unknown[]) => calls.push(["tag", ...args]),
+  // `revalidateTag(tag, "max")` serves the old copy to the next visitor, so it
+  // gets its own kind and no expectation below accepts it.
+  revalidateTag: (...args: unknown[]) => calls.push(["staleTag", ...args]),
+  updateTag: (...args: unknown[]) => calls.push(["tag", ...args]),
   revalidatePath: (...args: unknown[]) => calls.push(["path", ...args]),
 }));
 
@@ -37,12 +40,12 @@ beforeEach(() => {
 });
 
 describe("revalidateAnnouncement", () => {
-  it("drops the cached banner and every prerendered public page", async () => {
+  it("expires the banner at once, then every prerendered public page", async () => {
     await revalidateAnnouncement();
 
     expect(calls).toEqual([
       ["officer", "/portal/admin/announcement"],
-      ["tag", ANNOUNCEMENT_TAG, "max"],
+      ["tag", ANNOUNCEMENT_TAG],
       ["path", "/", "layout"],
     ]);
   });
