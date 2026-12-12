@@ -151,6 +151,8 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+      # A restored cache is not trusted: every module in it must still match go.sum.
+      - run: go mod verify
       # The tests make and drop a database each. None of it needs to survive a crash,
       # so the server skips the syncs that make a commit wait for the disk.
       - name: Postgres without fsync
@@ -232,6 +234,7 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
             go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+      - run: go mod verify
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
       # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
@@ -252,6 +255,82 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/golangci-lint
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  # The server builds to the same bytes anywhere. Two trees at different paths,
+  # built by two users that share no HOME, build cache or module cache, give the
+  # same sha256 for cmd/server and cmd/buzzctl, and neither holds a path of the
+  # machine that built it. The Go, the environment and the flags are the ones in
+  # vercel.toml's backend buildCommand, and tests/repo/deploy.test.ts keeps the
+  # two in step, so the hash echoed here is the one Vercel's build log prints for
+  # the same tree (CI builds a PR's merge commit, Vercel its head;
+  # docs/go-backend.md#reproducible-build). No cache is restored: every object is
+  # compiled by each build.
+  go-repro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: a
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: a/sites/backend/go.mod
+          cache: false
+      # The second tree is the same commit exported without .git, at another depth,
+      # owned by another user.
+      - name: Make the second user and tree
+        run: |
+          sudo useradd --create-home --shell /bin/bash builder
+          sudo -u builder mkdir -p /home/builder/b/x/y
+          git -C a archive HEAD | sudo -u builder tar -x -C /home/builder/b/x/y
+          mkdir /tmp/repro-a
+          sudo install -d -m 755 -o builder -g builder /tmp/repro-b
+      # $1 is the checkout, $2 where the binaries go. GOTOOLCHAIN is the toolchain
+      # line of go.mod, as in vercel.toml.
+      - name: Write the build script
+        run: |
+          cat > /tmp/repro-build.sh <<'SH'
+          set -eu
+          cd "$1/sites/backend"
+          GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)
+          export GOTOOLCHAIN GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly
+          go version
+          go env GOARCH GOAMD64 GOCACHE GOMODCACHE
+          go mod verify
+          for cmd in server buzzctl; do
+            go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd" "./cmd/$cmd"
+          done
+          SH
+      - name: Build as the runner, in a/
+        run: GOCACHE="$HOME/repro/cache" GOMODCACHE="$HOME/repro/mod" bash /tmp/repro-build.sh "$GITHUB_WORKSPACE/a" /tmp/repro-a
+      - name: Build as builder, in b/x/y/
+        run: |
+          sudo -H -u builder env "PATH=$PATH" GOCACHE=/home/builder/repro/cache GOMODCACHE=/home/builder/repro/mod \
+            bash /tmp/repro-build.sh /home/builder/b/x/y /tmp/repro-b
+      - name: The two builds are the same bytes
+        run: |
+          status=0
+          for cmd in server buzzctl; do
+            sum_a=$(sha256sum "/tmp/repro-a/$cmd" | cut -d ' ' -f 1)
+            sum_b=$(sha256sum "/tmp/repro-b/$cmd" | cut -d ' ' -f 1)
+            echo "$cmd $sum_a" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$sum_a" != "$sum_b" ]; then
+              echo "::error::$cmd differs between the two builds: $sum_a and $sum_b"
+              go version -m "/tmp/repro-a/$cmd"
+              go version -m "/tmp/repro-b/$cmd"
+              status=1
+            fi
+            for tree in a b; do
+              for path in "$GITHUB_WORKSPACE" "$HOME" /home/builder; do
+                if grep -aqF -- "$path" "/tmp/repro-$tree/$cmd"; then
+                  echo "::error::$cmd built in $tree holds the path $path"
+                  status=1
+                fi
+              done
+            done
+          done
+          exit "$status"
 
   # packages/contract: buf lint, no breaking change against main, and generated
   # code that matches the .proto files. buf and protoc-gen-es come from bun.lock;

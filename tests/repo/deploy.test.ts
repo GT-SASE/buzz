@@ -1,4 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 
 type Service = {
@@ -141,6 +150,112 @@ describe("vercel deploy", () => {
       expect(existsSync(dir), dir).toBe(false);
     }
   });
+
+  // The same source must give the same bytes (docs/go-backend.md#reproducible-build):
+  // the Go is exact, the build sees one module and no C compiler, and the binary
+  // holds no path and no commit. The go-repro job in ci.yml builds twice with the
+  // same environment and flags and compares the sha256.
+  it("pins the backend's Go and flags so the same source builds the same binary", () => {
+    const command = backend.buildCommand ?? "";
+    const toolchain = (file: string) =>
+      /^toolchain (go\S+)$/m.exec(readFileSync(file, "utf8"))?.[1];
+    const env = "GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly";
+    const pinned = /^export GOTOOLCHAIN=(go\d+\.\d+\.\d+)/.exec(command)?.[1];
+
+    // An exact version: the toolchain line is only a minimum under `auto`, so a
+    // newer Go on Vercel's image would win without it.
+    expect(pinned).toBeDefined();
+    expect(pinned).toBe(toolchain("sites/backend/go.mod"));
+    expect(pinned).toBe(toolchain("sites/backend/tools/go.mod"));
+    expect(command).toContain(` ${env};`);
+
+    // The module cache is checked before anything is compiled, and the binary
+    // carries no commit, time or dirty flag (nothing reads debug.ReadBuildInfo;
+    // the commit is VERCEL_GIT_COMMIT_SHA at runtime).
+    expect(command.indexOf("go mod verify")).toBeGreaterThan(-1);
+    expect(command.indexOf("go mod verify")).toBeLessThan(
+      command.indexOf("go run"),
+    );
+    expect(command).toContain(
+      'go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$OUT" ./cmd/server',
+    );
+    expect(command).toEndWith('sha256sum "$OUT"');
+    expect(readFileSync("sites/backend/cmd/server/main.go", "utf8")).toContain(
+      "VERCEL_GIT_COMMIT_SHA",
+    );
+
+    // CI builds with the same environment and flags, and the Go of go.mod.
+    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(ci).toContain(` ${env}`);
+    expect(ci).toContain(
+      'go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd"',
+    );
+    expect(ci).toContain("sed -n 's/^toolchain //p' go.mod");
+    expect(ci).toContain("go mod verify");
+  });
+
+  // Runs the command under sh with a `go` that records each call, so what is
+  // pinned here is what the shell really passes: one -ldflags argument, the
+  // environment every call sees, and a migration in production only.
+  it.skipIf(process.platform === "win32" || !Bun.which("sh"))(
+    "runs the backend build in order, migrating in production only",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "backend-build-"));
+      try {
+        const log = join(dir, "calls.log");
+        const out = join(dir, "out", "server");
+        const fakeGo = [
+          "#!/bin/sh",
+          `printf '%s' "$GOTOOLCHAIN $GOWORK $CGO_ENABLED $GOFLAGS:" >> '${log}'`,
+          `for a in "$@"; do printf '[%s]' "$a" >> '${log}'; done`,
+          `echo >> '${log}'`,
+          'if [ "$1" = build ]; then while [ $# -gt 0 ]; do',
+          '  if [ "$1" = -o ]; then mkdir -p "$(dirname "$2")" && echo bytes > "$2"; fi',
+          "  shift; done; fi",
+          "",
+        ].join("\n");
+        writeFileSync(join(dir, "go"), fakeGo);
+        chmodSync(join(dir, "go"), 0o755);
+
+        const run = (vercelEnv: string | undefined) => {
+          rmSync(log, { force: true });
+          const env: Record<string, string | undefined> = {
+            ...process.env,
+            PATH: `${dir}:${process.env.PATH}`,
+            VERCEL_OUTPUT_FILE: out,
+            VERCEL_ENV: vercelEnv,
+          };
+          if (vercelEnv === undefined) delete env.VERCEL_ENV;
+          const result = Bun.spawnSync(["sh", "-c", backend.buildCommand!], {
+            env,
+          });
+          expect(result.exitCode, result.stderr.toString()).toBe(0);
+          const calls = readFileSync(log, "utf8").trimEnd().split("\n");
+          // The last line is sha256sum of the binary the build made.
+          expect(result.stdout.toString()).toContain(`  ${out}\n`);
+          return calls;
+        };
+
+        const env = `${/export GOTOOLCHAIN=(\S+)/.exec(backend.buildCommand!)?.[1]} off 0 -mod=readonly:`;
+        const build = `${env}[build][-trimpath][-ldflags=-s -w][-buildvcs=false][-o][${out}][./cmd/server]`;
+        const common = [
+          `${env}[version]`,
+          `${env}[env][GOARCH][GOAMD64]`,
+          `${env}[mod][verify]`,
+        ];
+        expect(run("production")).toEqual([
+          ...common,
+          `${env}[run][./cmd/buzzctl][migrate][up][buzz]`,
+          build,
+        ]);
+        // A preview shares the production database and never migrates.
+        expect(run("preview")).toEqual([...common, build]);
+        expect(run(undefined)).toEqual([...common, build]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("builds the web app and the Go backend as two services in cle1", () => {
     expect(Object.keys(vercel.services).sort()).toEqual([
