@@ -10,7 +10,9 @@ import (
 )
 
 // sendBatch is how many messages go out at once: Gmail throttles a burst of
-// parallel connections (SEND_BATCH).
+// parallel connections (SEND_BATCH). Resend limits a team to 10 requests a second,
+// which no batch size keeps to, so its transport spaces its own starts (the pacer
+// in internal/mail).
 const sendBatch = 5
 
 // DefaultBudget is how long a member's own message of an RSVP or a cancel gets,

@@ -31,8 +31,11 @@ import (
 // is free.
 const attempts = 5
 
-// windowMs is how long a code is on screen, in the milliseconds PresentCode says.
-const windowMs = int32(checkincode.Window / time.Millisecond)
+// oldTabWindow is what the deprecated window fields of PresentCode still say. A
+// portal tab opened before the code went static asks again when window_ends_at
+// comes, so a zero there would make it ask every 400 ms for as long as the tab
+// stays open. Nothing current reads them; they can go once no such tab can be.
+const oldTabWindow = 30 * time.Second
 
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 
@@ -645,7 +648,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 	}), nil
 }
 
-// RegenerateCode is revocation: rotating the stored key kills a photographed
+// RegenerateCode is revocation: drawing a new stored key kills a photographed
 // poster, and every code made from the old one, at once.
 func (s *Service) RegenerateCode(ctx context.Context, req *connect.Request[buzzv1.EventServiceRegenerateCodeRequest]) (*connect.Response[buzzv1.EventServiceRegenerateCodeResponse], error) {
 	caller, err := rpc.CallerFrom(ctx)
@@ -685,10 +688,10 @@ func (s *Service) RegenerateCode(ctx context.Context, req *connect.Request[buzzv
 	return nil, rpc.Refuse(connect.CodeInternal, "Could not revoke that code.")
 }
 
-// PresentCode is the code to show on the projector right now, and when it
-// changes. The screen asks again at window_ends_at; server_now lets it correct
-// for a wrong clock on the laptop driving the projector. Only an officer is sent
-// it, because it admits whoever reads it.
+// PresentCode is the code to show on the projector. It stays the same until
+// RegenerateCode draws a new key. Only an officer is sent it, because it admits
+// whoever reads it. The window fields are deprecated and kept only for
+// oldTabWindow.
 func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.EventServicePresentCodeRequest]) (*connect.Response[buzzv1.EventServicePresentCodeResponse], error) {
 	ev, err := s.q.EventPresentKey(ctx, req.Msg.Id)
 	if noRows(err) {
@@ -702,11 +705,17 @@ func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.E
 		// Fail closed: a constant in its place would make every code forgeable.
 		return nil, rpc.Refuse(connect.CodeInternal, "Check-in is not configured on this deployment.")
 	}
-	now := s.now()
-	return connect.NewResponse(&buzzv1.EventServicePresentCodeResponse{
-		Code:         codes.For(ev.ID, ev.CheckInCode, now),
-		WindowEndsAt: float64(checkincode.WindowEnd(now).UnixMilli()),
-		WindowMs:     windowMs,
-		ServerNow:    float64(now.UnixMilli()),
-	}), nil
+	res := &buzzv1.EventServicePresentCodeResponse{Code: codes.For(ev.ID, ev.CheckInCode)}
+	setOldTabWindow(res, s.now())
+	return connect.NewResponse(res), nil
+}
+
+// setOldTabWindow fills the deprecated fields of PresentCode. It is the one place
+// that touches them, so it is the one place that silences staticcheck.
+//
+//nolint:staticcheck // SA1019: deprecated on purpose, still answered for oldTabWindow.
+func setOldTabWindow(res *buzzv1.EventServicePresentCodeResponse, now time.Time) {
+	res.WindowEndsAt = float64(now.Add(oldTabWindow).UnixMilli())
+	res.WindowMs = int32(oldTabWindow / time.Millisecond)
+	res.ServerNow = float64(now.UnixMilli())
 }

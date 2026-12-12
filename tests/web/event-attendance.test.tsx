@@ -137,12 +137,7 @@ beforeEach(() => {
         getById();
         return answer();
       },
-      presentCode: () => ({
-        code: "ABCD2345EFGH6789",
-        windowEndsAt: Date.now() + 30_000,
-        windowMs: 30_000,
-        serverNow: Date.now(),
-      }),
+      presentCode: () => ({ code: "ABCD2345EFGH6789" }),
       manualCheckIn: (request) => manualCheckIn(request),
       removeCheckIn: (request) => removeCheckIn(request),
       exportAttendance: (request) => exportAttendance(request),

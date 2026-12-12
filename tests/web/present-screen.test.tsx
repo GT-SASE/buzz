@@ -50,12 +50,7 @@ const { PresentScreen } =
 
 const at = (iso: string) => timestampFromDate(new Date(iso));
 
-const codeAnswer = () => ({
-  code: "ABCD2345EFGH6789",
-  windowEndsAt: Date.now() + 30_000,
-  windowMs: 30_000,
-  serverNow: Date.now(),
-});
+const codeAnswer = () => ({ code: "ABCD2345EFGH6789" });
 
 const presentCode = vi.fn((request: { id: string }) => {
   void request;

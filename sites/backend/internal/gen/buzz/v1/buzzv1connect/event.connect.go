@@ -138,8 +138,9 @@ type EventServiceClient interface {
 	// RegenerateCode draws a new stored key, so every code shown so far stops
 	// admitting people. It takes one of the officer's 10 a minute.
 	RegenerateCode(context.Context, *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error)
-	// PresentCode is the code to show on the projector now, and when it changes.
-	// Only an officer is sent it: it admits whoever reads it.
+	// PresentCode is the code to show on the projector. It stays the same until
+	// RegenerateCode draws a new key. Only an officer is sent it: it admits
+	// whoever reads it.
 	PresentCode(context.Context, *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error)
 	// ManualCheckIn is for the member whose phone died. It takes one of the
 	// officer's 30 a minute, and writes the check-in, the points and the audit row
@@ -487,8 +488,9 @@ type EventServiceHandler interface {
 	// RegenerateCode draws a new stored key, so every code shown so far stops
 	// admitting people. It takes one of the officer's 10 a minute.
 	RegenerateCode(context.Context, *connect.Request[v1.EventServiceRegenerateCodeRequest]) (*connect.Response[v1.EventServiceRegenerateCodeResponse], error)
-	// PresentCode is the code to show on the projector now, and when it changes.
-	// Only an officer is sent it: it admits whoever reads it.
+	// PresentCode is the code to show on the projector. It stays the same until
+	// RegenerateCode draws a new key. Only an officer is sent it: it admits
+	// whoever reads it.
 	PresentCode(context.Context, *connect.Request[v1.EventServicePresentCodeRequest]) (*connect.Response[v1.EventServicePresentCodeResponse], error)
 	// ManualCheckIn is for the member whose phone died. It takes one of the
 	// officer's 30 a minute, and writes the check-in, the points and the audit row

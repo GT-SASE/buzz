@@ -241,8 +241,9 @@ Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN
 them. The web app reads one of them, `DISCORD_PUBLIC_KEY`, per request in
 `/api/discord/interactions` (never through `src/env.ts`), and needs none of
 `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN`,
-`DISCORD_BOT_DATABASE_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or
-`NOTIFY_DISCORD_WEBHOOK_URL`: only the Go service reads those.
+`DISCORD_BOT_DATABASE_URL`, `RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`,
+`GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or `NOTIFY_DISCORD_WEBHOOK_URL`: only the Go
+service reads those.
 
 Locally, set `AUTH_REDIRECT_PROXY_URL=<production origin>/api/auth`. Google only
 has the production callback registered; Auth.js then sends every other origin
@@ -279,7 +280,7 @@ JSON line on stdout, which means Vercel → the deployment → **Runtime Logs**.
 on `"event":"rpc.error"`. `level` is `warn` for the API refusing something on
 purpose (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
 `failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`): a member
-hitting an officer method, an expired check-in code, a rate limit. It is `info` for
+hitting an officer method, a wrong or revoked check-in code, a rate limit. It is `info` for
 a call whose caller went away in its first 5 seconds (`canceled`, a member who
 navigated off the page mid-request), which is no fault. It is `error` for anything
 else, and a real fault. That includes a `canceled` call that had run longer than
@@ -386,13 +387,14 @@ clock reading, so no two can disagree about where "now" is.
 
 ## Check-in codes
 
-Each event gets an eight-character code drawn from an alphabet with no `I`, `L`, `O`, `U`,
+Each event gets an eight-character key drawn from an alphabet with no `I`, `L`, `O`, `U`,
 `0` or `1`. Members never type it: `/portal/check-in` opens the camera and reads the QR
-code off the screen at the front of the room. The plain code is the officer's handle on the
-event — it is what the present screen encodes and what rotation replaces.
+code off the screen at the front of the room. That code is the key followed by an
+eight-character MAC made from `AUTH_SECRET`, so the key alone admits nobody, and it never
+changes over time: it stays the same until an officer revokes it, which draws a new key.
 
 The code is a bearer credential: anyone holding it can check in, so no member-facing query
-selects it, and rotating it (officer tools, per event) revokes a photographed slide
+selects the key, and revoking it (officer tools, per event) kills a photographed slide
 immediately.
 
 A member whose camera is blocked has two ways through that do not involve typing: point the

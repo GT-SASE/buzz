@@ -13,8 +13,8 @@ import "google/protobuf/timestamp.proto";
 // stored check-in key
 // (buzz_event.checkInCode), which is a bearer credential: a member is shown only
 // what event.ts's publicEventColumns lists, and an officer's screen gets its QR
-// from PresentCode, which sends the code of this 30 second window and never the
-// key it is made from.
+// from PresentCode, which sends the code (the key followed by a MAC) and never
+// the key alone.
 service EventService {
   // ListAll is every event with its attendance count, newest start first, a
   // page at a time.
@@ -113,8 +113,9 @@ service EventService {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
 
-  // PresentCode is the code to show on the projector now, and when it changes.
-  // Only an officer is sent it: it admits whoever reads it.
+  // PresentCode is the code to show on the projector. It stays the same until
+  // RegenerateCode draws a new key. Only an officer is sent it: it admits
+  // whoever reads it.
   rpc PresentCode(EventServicePresentCodeRequest) returns (EventServicePresentCodeResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -634,17 +635,19 @@ message EventServicePresentCodeRequest {
 }
 
 message EventServicePresentCodeResponse {
-  // What to show: the event's key and a MAC of this window, which admits
-  // whoever has it until the window after next begins.
+  // What to show: the event's key and a MAC of the event, which admits whoever
+  // has it until an officer regenerates the key.
   string code = 1;
-  // When the window ends, in milliseconds since the epoch. A double holds one
-  // exactly, and a JavaScript number is what the screen reads.
-  double window_ends_at = 2;
-  // How long a window is, in milliseconds.
-  int32 window_ms = 3;
-  // The server's clock when it answered, in milliseconds since the epoch, so the
-  // screen can correct for a wrong clock on the laptop driving the projector.
-  double server_now = 4;
+  // There is no window to end: the code stopped changing. Still set, to 30 s
+  // after server_now, for a portal tab opened before that, which asks again when
+  // this comes and, given a zero, would ask every 400 ms. Nothing current reads
+  // it. Milliseconds since the epoch.
+  double window_ends_at = 2 [deprecated = true];
+  // There is no window. Still set, to 30000, for the same old tabs.
+  int32 window_ms = 3 [deprecated = true];
+  // Nothing current reads the server's clock here. Still set, to the clock at the
+  // answer in milliseconds since the epoch, for the same old tabs.
+  double server_now = 4 [deprecated = true];
 }
 
 message EventServiceManualCheckInRequest {
