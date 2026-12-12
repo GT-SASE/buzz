@@ -83,10 +83,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
-          # The module the suite builds, and the tools module ci.yml keys its cache on.
-          cache-dependency-path: |
-            sites/backend/go.sum
-            sites/backend/tools/go.sum
+          # setup-go's own cache, keyed on the module the suite builds.
+          cache-dependency-path: sites/backend/go.sum
       - name: Apply the migrations as the owner
         working-directory: sites/backend
         run: |
