@@ -7,7 +7,7 @@ import {
 } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
@@ -295,20 +295,25 @@ export function MembersTable() {
 
   const transport = useTransport();
 
-  // The offset resets with the term, in the same commit: a page 3 left behind
-  // by a narrower search renders as "no members found". Only on a real change,
-  // so a typed-then-deleted character does not throw away the page.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
+  const pending = useRef<number | undefined>(undefined);
+
+  // The query follows `term`, which trails `search` by a pause in typing. The
+  // offset resets with the term, in the same commit: a page 3 left behind by a
+  // narrower search renders as "no members found". Only on a real change, so a
+  // typed-then-deleted character does not throw away the page. `term` here is
+  // current: it only changes from this timer or from clearSearch, and both
+  // cancel the timer before it can fire with a stale one.
+  const typeSearch = (value: string) => {
+    setSearch(value);
+    window.clearTimeout(pending.current);
+    pending.current = window.setTimeout(() => {
+      const next = value.trim();
       if (next === term) return;
       setTerm(next);
       setOffset(0);
       setExportStatus("");
     }, DEBOUNCE_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [search, term]);
+  };
 
   const listing = useQuery(
     MemberService.method.list,
@@ -351,6 +356,7 @@ export function MembersTable() {
   // whenever the window moves — otherwise "Exported 412 members" is announced
   // again beside a count of the 3 that a later search matched.
   const clearSearch = () => {
+    window.clearTimeout(pending.current);
     setSearch("");
     setTerm("");
     setOffset(0);
@@ -422,7 +428,7 @@ export function MembersTable() {
               id="member-search"
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => typeSearch(event.target.value)}
               placeholder="Name or email"
               maxLength={SEARCH_MAX}
               autoComplete="off"

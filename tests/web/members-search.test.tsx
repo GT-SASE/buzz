@@ -1,0 +1,144 @@
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+
+import {
+  MemberService,
+  type MemberServiceListRequest,
+} from "../../packages/contract/src/gen/buzz/v1/member_pb";
+import { Role } from "../../packages/contract/src/gen/buzz/v1/role_pb";
+import { renderWithRpc } from "../helpers/rpc";
+
+mock.module("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+mock.module("~/app/portal/_components/portal-ui", () => ({
+  EmptyState: ({
+    title,
+    children,
+  }: {
+    title: string;
+    children?: React.ReactNode;
+  }) => (
+    <div>
+      <p>{title}</p>
+      {children}
+    </div>
+  ),
+}));
+
+const { MembersTable } =
+  await import("../../sites/web/src/app/portal/(member)/admin/members/members-table");
+
+/** What the roster was asked for, in order. */
+let asked: MemberServiceListRequest[] = [];
+
+const renderRoster = () =>
+  renderWithRpc(<MembersTable />, (router) => {
+    router.service(MemberService, {
+      list: (request) => {
+        asked.push(request);
+        // A search nobody matches, so the empty state offers "Clear the search".
+        if (request.search === "zzz") return { total: 0, members: [] };
+        return {
+          total: 60,
+          members: [
+            {
+              id: "m1",
+              name: "Ada Lovelace",
+              email: "ada@gatech.edu",
+              role: Role.MEMBER,
+            },
+          ],
+        };
+      },
+      graduationYears: () => ({ years: {} }),
+    });
+  });
+
+afterEach(() => {
+  cleanup();
+  asked = [];
+});
+
+/** Longer than the search debounce, so anything it would send has been sent. */
+const pause = () => new Promise((resolve) => setTimeout(resolve, 450));
+
+const searchBox = () => screen.getByLabelText("Search members");
+
+describe("the roster search", () => {
+  it("sends one trimmed search after typing stops, from the first page", async () => {
+    renderRoster();
+    await screen.findAllByText("Ada Lovelace");
+    expect(asked).toHaveLength(1);
+
+    fireEvent.change(searchBox(), { target: { value: "a" } });
+    fireEvent.change(searchBox(), { target: { value: "ad" } });
+    fireEvent.change(searchBox(), { target: { value: "  ada " } });
+    await waitFor(() =>
+      expect(asked.at(-1)).toMatchObject({ search: "ada", offset: 0 }),
+    );
+    await pause();
+
+    // The first load, then the settled search: nothing for "a" or "ad".
+    expect(asked.map((request) => request.search)).toEqual([undefined, "ada"]);
+  });
+
+  it("keeps the page when a typed character is deleted again", async () => {
+    renderRoster();
+    await screen.findAllByText("Ada Lovelace");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/Showing 26-26 of 60 members/);
+    const before = asked.length;
+
+    fireEvent.change(searchBox(), { target: { value: "x" } });
+    fireEvent.change(searchBox(), { target: { value: "" } });
+    await pause();
+
+    expect(asked).toHaveLength(before);
+    expect(screen.getByText(/Showing 26-26 of 60 members/)).toBeTruthy();
+  });
+
+  it("goes back to the first page when the search really changes", async () => {
+    renderRoster();
+    await screen.findAllByText("Ada Lovelace");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/Showing 26-26 of 60 members/);
+
+    fireEvent.change(searchBox(), { target: { value: "ada" } });
+    await waitFor(() =>
+      expect(asked.at(-1)).toMatchObject({ search: "ada", offset: 0 }),
+    );
+    expect(await screen.findByText(/Showing 1-1 of 60 members/)).toBeTruthy();
+  });
+
+  it("drops a search still waiting when the search is cleared", async () => {
+    renderRoster();
+    await screen.findAllByText("Ada Lovelace");
+
+    fireEvent.change(searchBox(), { target: { value: "zzz" } });
+    await screen.findByText('No members match "zzz".');
+
+    // A new search, then the clear before its pause is up.
+    fireEvent.change(searchBox(), { target: { value: "ada" } });
+    fireEvent.click(screen.getByText("Clear the search"));
+    await pause();
+
+    expect(asked.map((request) => request.search)).not.toContain("ada");
+    expect((searchBox() as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText('No members match "zzz".')).toBeNull();
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+  });
+});
