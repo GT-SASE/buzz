@@ -29,6 +29,7 @@ import {
   EventService,
   type EventServiceGetByIdResponseSchema,
 } from "../../packages/contract/src/gen/buzz/v1/event_pb";
+import { retryTransient } from "../../sites/web/src/rpc/query-client";
 import { rpcWrapper } from "../helpers/rpc";
 
 const toastSuccess = vi.fn();
@@ -131,18 +132,22 @@ beforeEach(() => {
     ],
     truncated: false,
   });
-  ({ wrapper } = rpcWrapper(({ service }) => {
-    service(EventService, {
-      getById: () => {
-        getById();
-        return answer();
-      },
-      presentCode: () => ({ code: "ABCD2345EFGH6789" }),
-      manualCheckIn: (request) => manualCheckIn(request),
-      removeCheckIn: (request) => removeCheckIn(request),
-      exportAttendance: (request) => exportAttendance(request),
-    });
-  }));
+  ({ wrapper } = rpcWrapper(
+    ({ service }) => {
+      service(EventService, {
+        getById: () => {
+          getById();
+          return answer();
+        },
+        presentCode: () => ({ code: "ABCD2345EFGH6789" }),
+        manualCheckIn: (request) => manualCheckIn(request),
+        removeCheckIn: (request) => removeCheckIn(request),
+        exportAttendance: (request) => exportAttendance(request),
+      });
+    },
+    // The screen sets no `retry` of its own: it gets the app's.
+    { retry: retryTransient },
+  ));
 });
 afterEach(cleanup);
 
@@ -296,8 +301,9 @@ describe("an event's attendance screen", () => {
     mount();
 
     expect(await screen.findByText("Event not found.")).toBeTruthy();
-    // A failure that is not a missing event is retried after a second.
-    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    // A failure that can pass is asked again at once here (the helper has no
+    // back-off), so a wait this long would show it.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(getById).toHaveBeenCalledTimes(1);
   });
 });
