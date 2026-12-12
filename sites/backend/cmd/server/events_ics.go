@@ -66,6 +66,13 @@ func mountEventsICS(engine *gin.Engine, pool *pgxpool.Pool, origin string, now f
 			if callerLeft(c, err, begun) {
 				return
 			}
+			if c.Request.Context().Err() != nil {
+				// The caller gave up after waiting long: the read goes on and may still
+				// be kept, so the feed has not failed, but it was slow.
+				slog.WarnContext(c.Request.Context(), "caller gave up on events feed", "after", time.Since(begun))
+				feedUnavailable(c)
+				return
+			}
 			// A connection error names the host and the user: it stays in the log.
 			slog.ErrorContext(c.Request.Context(), "events feed failed", "err", err)
 			feedUnavailable(c)

@@ -90,7 +90,7 @@ func TestCachedProbeSharesOneProbeAmongConcurrentCallers(t *testing.T) {
 		wg.Go(func() { errs <- p.check(t.Context()) })
 	}
 	hangUp()
-	if err := <-left; !errors.Is(err, context.Canceled) {
+	if err := probeAnsweredBy(t, "the caller that hung up", left); !errors.Is(err, context.Canceled) {
 		t.Errorf("the caller that hung up got %v, want its own Canceled", err)
 	}
 	close(release)
