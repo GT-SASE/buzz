@@ -22,8 +22,10 @@ import (
 // within that and queryTimeout together: at most fixedWait + queryTimeout (7 s)
 // for a fixed read, keyedWait + queryTimeout (5.25 s) for a keyed one, and
 // lookupWait + keyedWait + queryTimeout (9.25 s) for SeatedNow, which waits at the
-// lookups and then at the keyed slots. The routes that wait for these reads give
-// up on their own context, 10 s for a request, and the read goes on for the others.
+// lookups and then at the keyed slots. The image and calendar routes that wait for
+// these reads give up on their own context (10 s a request), and the read goes on
+// for the others. The /api/public mount sets no deadline of its own (forAnonymous
+// drops the client's), so a caller there waits out the read's own bound.
 const queryTimeout = 5 * time.Second
 
 // The reads of this package hold at most fixedSlots + keyedSlots database

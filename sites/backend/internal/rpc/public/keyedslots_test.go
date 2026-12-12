@@ -374,3 +374,33 @@ func TestSeatedNowKeepsANoAndNotAYes(t *testing.T) {
 		t.Errorf("a yes asked for three times was read %d times, want each time (3 more than the no)", got-1)
 	}
 }
+
+// routeBudget is the time a request to the image routes and the calendar file has:
+// imageTimeout and eventICSTimeout in cmd/server, which a test there holds to it.
+const routeBudget = 10 * time.Second
+
+// The shared read of the board is the first step of a board photo, and the request
+// has the rest of its budget to ask the seats again for its own id when that read
+// fails (SeatedNow) and then to read the photo. The read can take its wait for the
+// fixed slot and then its query timeout, so the wait is what keeps that room: with
+// the wait of queryTimeout it was, and the one read could take the whole request.
+// What the Service was built with is read, not the constants.
+func TestTheSharedBoardReadLeavesTheRequestRoomToAskAgain(t *testing.T) {
+	s := New(nil, 0)
+	// Every read of a fixed answer shares the one gate.
+	for name, g := range map[string]*gate{
+		"announcement": s.announcement.gate, "pageList": s.pageList.gate, "calendar": s.calendar.gate, "cycles": s.cycles.gate,
+	} {
+		if g != s.board.gate {
+			t.Errorf("the %s is not read at the gate of the board", name)
+		}
+	}
+	shared := s.board.gate.wait + s.board.timeout
+	// The seats asked again for the id, and the row read after: the board is three
+	// queries and the row one, each well inside a second when the slots are free.
+	const room = 2 * time.Second
+	if left := routeBudget - shared; left < room {
+		t.Errorf("the shared board read takes up to %v (a wait of %v and a query of %v) of the %v of a request, leaving %v, want at least %v to ask the seats again",
+			shared, s.board.gate.wait, s.board.timeout, routeBudget, left, room)
+	}
+}

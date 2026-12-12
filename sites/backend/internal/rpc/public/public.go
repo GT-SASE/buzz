@@ -110,9 +110,12 @@ const recentShare = 10
 // running read. read runs on ctx, the request's own: a lookup that is not shared
 // with anyone stops when its caller does. Unlike a memo read it has no timeout of
 // its own for the query, which would otherwise be cut short by the wait for the
-// place: the deadline of ctx is the one budget of the whole request (10 s, which
-// the longest wait for a place, lookupWait + keyedWait, leaves more than half of),
-// and a row read by its key takes milliseconds of it.
+// place: the deadline of ctx is the one budget of the whole request (10 s for the
+// image and calendar routes). The board photo route has spent up to 7 s of it on
+// the shared read of the seats (fixedWait + queryTimeout) before its lookups, so
+// about 3 s is left for them, and a request that has waited at length for a place
+// may find less and end, as one that waited in a line too long does. A row read by
+// its key takes milliseconds.
 func (s *Service) Lookup(ctx context.Context, read func(context.Context) error) error {
 	if err := s.lookups.enter(ctx); err != nil {
 		return err

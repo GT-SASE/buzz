@@ -265,3 +265,14 @@ func TestAFloodOfPageImagesHoldsAFewConnectionsAndRefusesTheRest(t *testing.T) {
 		}
 	}
 }
+
+// The public package's tests hold the reads to the time a request has, ten seconds
+// (routeBudget in internal/rpc/public/keyedslots_test.go). A route given more or
+// less has to change that test with it.
+func TestTheImageAndCalendarRoutesHaveTheBudgetThePublicReadsAreHeldTo(t *testing.T) {
+	for name, got := range map[string]time.Duration{"imageTimeout": imageTimeout, "eventICSTimeout": eventICSTimeout} {
+		if got != 10*time.Second {
+			t.Errorf("%s = %v, want 10s: routeBudget in internal/rpc/public/keyedslots_test.go is the same", name, got)
+		}
+	}
+}

@@ -540,8 +540,13 @@ func TestAMemoReadHasItsWholeQueryTimeoutAfterWaitingForItsSlot(t *testing.T) {
 	g.leave()
 
 	// With the timeout started before the wait, no more than timeout - waited is left.
-	if got := <-left; got < timeout-waited/2 {
-		t.Errorf("the query has %v left after a wait of %v, want about the whole %v", got, waited, timeout)
+	select {
+	case got := <-left:
+		if got < timeout-waited/2 {
+			t.Errorf("the query has %v left after a wait of %v, want about the whole %v", got, waited, timeout)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the read never reached its query after the slot was freed")
 	}
 }
 
