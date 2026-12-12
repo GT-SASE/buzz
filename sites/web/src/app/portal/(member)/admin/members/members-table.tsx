@@ -23,6 +23,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -116,6 +117,7 @@ function RosterTable({
   return (
     <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
       <Table label="Members" className="min-w-[52rem] text-left">
+        <TableCaption className="sr-only">Members</TableCaption>
         <TableHeader className="bg-cream/40 border-hairline border-b">
           <TableRow className="border-hairline">
             {/* w-full on the one elastic column; the rest hug their text. */}

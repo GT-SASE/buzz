@@ -48,6 +48,38 @@ export function Action({
 }
 
 /**
+ * A `Button` that, while it cannot act (a request is out, nothing has changed
+ * yet), is held with `aria-disabled` instead of `disabled`. A disabled button
+ * that has focus drops it to <body> and does not get it back when it is enabled
+ * again, so a keyboard or screen-reader member loses their place on every
+ * save. Held, it keeps focus and its place in the tab order, a press does
+ * nothing (the click is cancelled, so a submit button sends no form and Enter
+ * in a field sends none either), and it looks and reads dimmed. Give it the
+ * `disabled` condition you would have given a `Button`.
+ */
+export function SoftButton({
+  disabled,
+  onClick,
+  className,
+  ...props
+}: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      {...props}
+      aria-disabled={disabled ? true : undefined}
+      onClick={(event) => {
+        if (disabled) event.preventDefault();
+        else onClick?.(event);
+      }}
+      className={cn(
+        "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+        className,
+      )}
+    />
+  );
+}
+
+/**
  * Sinking inputs a shade below the panel is what says "type here" without a
  * heavier border. Placeholder is full-strength muted ink: at /50 it measured
  * 2.27:1 on this ground, less than half the 4.5:1 minimum, and a placeholder

@@ -407,16 +407,14 @@ var (
 	// writes cannot say that nothing changed.
 	maybeSavedText = lit("Something went wrong and this may or may not have been saved. Check before trying again.")
 
+	// refusalReply is the one refusal, for an unknown route, a malformed custom_id and a
+	// failed gate. It says the same as lib.RefusedMessage, so nothing tells a caller which
+	// of these it was.
 	refusalReply     = fixedReply(refusedText)
 	notReadyReply    = fixedReply(notReadyText)
 	unavailableReply = fixedReply(unavailableText)
 	noChoicesReply   = mustBody(discord.NewAutocompleteResult(nil))
 )
-
-// Refusal is the one refusal, for an unknown route, a malformed custom_id and a failed
-// gate. It says the same as lib.RefusedMessage, so nothing tells a caller which of
-// these it was.
-func Refusal() discord.Body[discord.DirectResponse] { return refusalReply }
 
 // handlerFailure is a failure of a handler's own, in fixed words that are safe to log.
 type handlerFailure string

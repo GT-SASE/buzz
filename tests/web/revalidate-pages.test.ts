@@ -5,7 +5,10 @@ const calls: unknown[][] = [];
 mock.module("server-only", () => ({}));
 mock.module("next/cache", () => ({
   unstable_cache: (fn: unknown) => fn,
-  revalidateTag: (...args: unknown[]) => calls.push(["tag", ...args]),
+  // `revalidateTag(tag, "max")` serves the old copy to the next visitor, so it
+  // gets its own kind and no expectation below accepts it.
+  revalidateTag: (...args: unknown[]) => calls.push(["staleTag", ...args]),
+  updateTag: (...args: unknown[]) => calls.push(["tag", ...args]),
   revalidatePath: (...args: unknown[]) => calls.push(["path", ...args]),
 }));
 
@@ -28,12 +31,12 @@ beforeEach(() => {
 });
 
 describe("revalidatePages", () => {
-  it("drops the tag, the sitemap and each distinct page address once", async () => {
+  it("expires the tag, then the sitemap and each distinct page address once", async () => {
     await revalidatePages(["old", "new", "old"]);
 
     expect(calls).toEqual([
       ["officer", "/portal/admin/pages"],
-      ["tag", PAGES_TAG, "max"],
+      ["tag", PAGES_TAG],
       ["path", "/sitemap.xml"],
       ["path", "/old"],
       ["path", "/new"],

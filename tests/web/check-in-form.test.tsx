@@ -225,4 +225,78 @@ describe("CheckInForm", () => {
     });
     expect(push).not.toHaveBeenCalled();
   });
+
+  describe("keyboard and screen-reader focus", () => {
+    /** Holds the check-in in flight until `release()`. */
+    function holdCheckIn() {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      checkIn.mockImplementationOnce(async (request) => {
+        await gate;
+        return {
+          eventTitle: "Fall GBM",
+          pointsEarned: 15,
+          totalPoints: 40,
+          totalEvents: 3,
+          ...request,
+        };
+      });
+      return release;
+    }
+
+    it("does not take focus when the page loads", () => {
+      mount("ABCD2345");
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("follows the member from the Check in button to the working card to the result", async () => {
+      const release = holdCheckIn();
+      const user = userEvent.setup();
+      mount("ABCD2345");
+
+      const button = screen.getByRole("button", { name: "Check in" });
+      button.focus();
+      await user.keyboard("{Enter}");
+      const working = await screen.findByText("Checking you in...");
+      expect(document.activeElement).toBe(working.parentElement);
+
+      release();
+      const result = await screen.findByText("+15");
+      expect(document.activeElement?.contains(result)).toBe(true);
+      expect(document.activeElement?.getAttribute("role")).toBe("status");
+    });
+
+    it("lands on Scan again when the code is refused", async () => {
+      checkIn.mockImplementationOnce(() =>
+        Promise.reject(
+          new ConnectError("Check-in is closed.", Code.FailedPrecondition),
+        ),
+      );
+      const user = userEvent.setup();
+      mount("ABCD2345");
+
+      screen.getByRole("button", { name: "Check in" }).focus();
+      await user.keyboard("{Enter}");
+
+      const again = await screen.findByRole("button", { name: "Scan again" });
+      expect(document.activeElement).toBe(again);
+    });
+
+    it("leaves focus alone when the member moved it elsewhere meanwhile", async () => {
+      const release = holdCheckIn();
+      const user = userEvent.setup();
+      mount("ABCD2345");
+      const elsewhere = document.createElement("input");
+      document.body.append(elsewhere);
+
+      await user.click(screen.getByRole("button", { name: "Check in" }));
+      await screen.findByText("Checking you in...");
+      elsewhere.focus();
+      release();
+
+      await screen.findByText("+15");
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+  });
 });

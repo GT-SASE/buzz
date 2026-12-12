@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 
 import { InitialDisc } from "~/components/site/brand";
-import { Button } from "~/components/ui/button";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { useInvalidate } from "~/rpc/invalidate";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
@@ -101,15 +101,15 @@ export function HeadshotSettings({ name }: { name: string }) {
             </div>
           </FileInput>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <SoftButton
               type="submit"
               disabled={busy}
               className="bg-navy hover:bg-navy-deep min-h-11 text-white"
             >
               {busy ? "Saving..." : photo ? "Replace photo" : "Upload photo"}
-            </Button>
+            </SoftButton>
             {photo && (
-              <Button
+              <SoftButton
                 type="button"
                 variant="outline"
                 disabled={busy}
@@ -117,7 +117,7 @@ export function HeadshotSettings({ name }: { name: string }) {
                 onClick={() => void send("DELETE")}
               >
                 Remove photo
-              </Button>
+              </SoftButton>
             )}
           </div>
         </form>

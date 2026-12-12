@@ -131,6 +131,7 @@ describe("AuditView audit log", () => {
     expect(screen.getAllByText("Whole roster").length).toBeGreaterThan(0);
     expect(screen.getAllByText("40 rows").length).toBeGreaterThan(0);
     expect(screen.getByText("Showing 1-2 of 2")).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Audit log" })).toBeTruthy();
   });
 
   it("names an account that is gone, and reads an export that has no before", async () => {
@@ -220,6 +221,7 @@ describe("AuditView points ledger", () => {
       screen.getAllByText("Check-in removed, by Bea Boss").length,
     ).toBeGreaterThan(0);
     expect(screen.getByText(/Net \+6 points across all of them/)).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Points ledger" })).toBeTruthy();
   });
 
   it("filters by member and source", async () => {

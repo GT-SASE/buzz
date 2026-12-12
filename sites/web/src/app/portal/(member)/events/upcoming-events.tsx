@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
@@ -127,7 +128,7 @@ function EventRow({
         )}
         {event.rsvpOpen &&
           (event.rsvpedAt || event.waitlistPosition !== null ? (
-            <Button
+            <SoftButton
               type="button"
               variant="ghost"
               disabled={busy}
@@ -139,9 +140,9 @@ function EventRow({
                 : event.waitlistPosition !== null
                   ? "Leave waitlist"
                   : "Cancel RSVP"}
-            </Button>
+            </SoftButton>
           ) : (
-            <Button
+            <SoftButton
               type="button"
               disabled={busy}
               onClick={() => rsvp.mutate({ eventId: event.id })}
@@ -152,7 +153,7 @@ function EventRow({
                 : event.full
                   ? "Join waitlist"
                   : "RSVP"}
-            </Button>
+            </SoftButton>
           ))}
       </div>
     </li>

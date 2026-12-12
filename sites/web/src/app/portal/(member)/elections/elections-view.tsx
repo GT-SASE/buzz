@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -74,14 +75,14 @@ function RunForPosition({ position }: { position: Position }) {
           danger
           onConfirm={() => withdraw.mutate({ candidateId: position.mine!.id })}
         >
-          <Button
+          <SoftButton
             type="button"
             variant="ghost"
             disabled={withdraw.isPending}
             className="text-ink-muted mt-1 h-11 px-0"
           >
             {withdraw.isPending ? "Withdrawing..." : "Withdraw my nomination"}
-          </Button>
+          </SoftButton>
         </ConfirmDialog>
       </div>
     );
@@ -120,13 +121,13 @@ function RunForPosition({ position }: { position: Position }) {
         className="text-base"
       />
       <div className="flex gap-2">
-        <Button
+        <SoftButton
           type="submit"
           disabled={nominate.isPending}
           className="bg-navy hover:bg-navy-deep min-h-11 text-white"
         >
           {nominate.isPending ? "Sending..." : "Submit nomination"}
-        </Button>
+        </SoftButton>
         <Button
           type="button"
           variant="ghost"
@@ -216,13 +217,13 @@ function Ballot({
                 vote.mutate({ positionId: position.id, candidateId: choice });
             }}
           >
-            <Button
+            <SoftButton
               type="button"
               disabled={!choice || vote.isPending}
               className="bg-navy hover:bg-navy-deep min-h-11 w-full text-white sm:w-auto"
             >
               {vote.isPending ? "Voting..." : `Cast vote for ${position.title}`}
-            </Button>
+            </SoftButton>
           </ConfirmDialog>
         )
       )}

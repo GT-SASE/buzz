@@ -18,6 +18,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -281,6 +282,7 @@ export function MentorshipRoster({
       <div className="hidden md:block">
         <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
           <Table label="SASE KIN">
+            <TableCaption className="sr-only">SASE KIN roster</TableCaption>
             <TableHeader className="bg-cream/40 border-hairline border-b">
               <TableRow>
                 <TableHead className="text-ink-muted font-semibold">
