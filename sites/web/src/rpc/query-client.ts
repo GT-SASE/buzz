@@ -1,4 +1,3 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import {
   defaultShouldDehydrateQuery,
   environmentManager,
@@ -20,15 +19,36 @@ const MAX_RETRIES = 2;
  * `Unavailable` and is retried; still fewer tries than React Query's default. `isRetryable` in `errors.ts` is another question, whether to offer
  * the member a Retry button, and says yes to more.
  */
-const TRANSIENT: ReadonlySet<Code> = new Set([
-  Code.Unavailable,
-  Code.DeadlineExceeded,
-  Code.Aborted,
-  Code.Unknown,
+const TRANSIENT: ReadonlySet<number> = new Set([
+  14, // Code.Unavailable
+  4, // Code.DeadlineExceeded
+  10, // Code.Aborted
+  2, // Code.Unknown
 ]);
 
+/**
+ * `ConnectError.from(error).code`, without importing `@connectrpc/connect`:
+ * every page loads this module, and that import put about 8 kB gzipped of its
+ * runtime into the chunk every portal route ships (bundle-budget). The rules are
+ * `from`'s (connect 2.x): a ConnectError keeps its code, a fetch AbortError or
+ * TimeoutError is Canceled, anything else is Unknown. A ConnectError is told by
+ * its name, as connect's own `instanceof` does across copies of the package; a
+ * DOMException's legacy numeric `code` is never read.
+ * `tests/web/rpc-query-client.test.ts` checks this against `from` for every case.
+ */
+export function connectCode(error: unknown): number {
+  if (error instanceof Error) {
+    if (error.name === "ConnectError") {
+      const code: unknown = (error as { code?: unknown }).code;
+      if (typeof code === "number") return code;
+    }
+    if (error.name === "AbortError" || error.name === "TimeoutError") return 1; // Code.Canceled
+  }
+  return 2; // Code.Unknown
+}
+
 export function isTransient(error: unknown): boolean {
-  return TRANSIENT.has(ConnectError.from(error).code);
+  return TRANSIENT.has(connectCode(error));
 }
 
 /**

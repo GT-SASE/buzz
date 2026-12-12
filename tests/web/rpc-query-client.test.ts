@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { createBackendClient } from "../../packages/contract/src/client";
 import { AuthService } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
 
-const { createQueryClient, isTransient, retryTransient } =
+const { connectCode, createQueryClient, isTransient, retryTransient } =
   await import("../../sites/web/src/rpc/query-client");
 const { MAX_BODY_BYTES, proxyRpc } =
   await import("../../sites/web/src/rpc/proxy");
@@ -55,6 +55,45 @@ describe("which failed queries are asked again", () => {
 
   it("does not ask again after the browser abandoned the call", () => {
     expect(isTransient(new DOMException("aborted", "AbortError"))).toBe(false);
+  });
+
+  // query-client reads the code without importing connect (bundle size), so it
+  // has to agree with ConnectError.from on everything a query can reject with.
+  it.each([
+    ["a ConnectError", new ConnectError("no", Code.NotFound)],
+    ["a transient ConnectError", new ConnectError("no", Code.Unavailable)],
+    ["a fetch TypeError", new TypeError("Failed to fetch")],
+    ["an AbortError", new DOMException("aborted", "AbortError")],
+    ["a TimeoutError", new DOMException("timed out", "TimeoutError")],
+    [
+      "a DOMException with a legacy code",
+      new DOMException("x", "IndexSizeError"),
+    ],
+    ["a plain Error", new Error("boom")],
+    [
+      "an Error with a numeric code",
+      Object.assign(new Error("x"), { code: 14 }),
+    ],
+    [
+      "a ConnectError from another copy of the package",
+      Object.assign(new Error("no"), {
+        name: "ConnectError",
+        code: Code.PermissionDenied,
+        metadata: new Headers(),
+        details: [],
+        rawMessage: "no",
+        cause: undefined,
+      }),
+    ],
+    ["a string", "boom"],
+    ["undefined", undefined],
+  ])("reads the code of %s as ConnectError.from does", (_, error) => {
+    expect(connectCode(error)).toBe(ConnectError.from(error).code);
+  });
+
+  it("does not import connect, which would grow every portal route", async () => {
+    const source = await Bun.file("sites/web/src/rpc/query-client.ts").text();
+    expect(source).not.toMatch(/from "@connectrpc\/connect"/);
   });
 
   it("asks at most twice again", () => {
