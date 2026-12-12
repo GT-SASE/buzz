@@ -6,9 +6,9 @@
 @import "tw-animate-css";
 
 /* What public pages took from that stylesheet before it moved: link underline
-   offset, tap tuning on controls, and the site nav's Buttons (`<a
-   data-slot="button">`) not being selectable. Copied, same layer and values, so
-   those pages look and behave as they did. */
+   offset, tap tuning on controls, the site nav's Buttons (`<a
+   data-slot="button">`) not being selectable, and the grey of a Markdown rule.
+   Copied, same layer and values, so those pages look and behave as they did. */
 @layer ui-sdk {
   a {
     text-underline-offset: 0.1875rem;
@@ -21,6 +21,13 @@
 
   [data-slot="button"] {
     user-select: none;
+  }
+
+  /* Preflight's base layer wins on height and border, but sets no background,
+     so a CMS page's `---` rule showed web.css's grey through its faint border.
+     The light value of --ui-border; the site forces color-scheme light. */
+  hr {
+    background: oklch(0.919 0 0);
   }
 }
 
