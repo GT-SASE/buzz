@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
@@ -96,7 +97,7 @@ export function CommitteeApplication({
   }
 
   if (query.error) {
-    return <p className="text-destructive">{errorText(query.error)}</p>;
+    return <QueryError query={query} />;
   }
 
   const row = query.data;

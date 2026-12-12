@@ -8,13 +8,13 @@ import { useState } from "react";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { formatDate, formatMonth } from "~/app/portal/_lib/format";
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { Eyebrow, InitialDisc } from "~/components/site";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -467,10 +467,12 @@ export function MemberDetail({
         </EmptyState>
       </div>
     ) : (
-      <Alert variant="destructive" className="border-hairline">
-        <AlertTitle>Could not load this member.</AlertTitle>
-        <AlertDescription>{errorText(detail.error)}</AlertDescription>
-      </Alert>
+      <QueryError
+        query={detail}
+        variant="card"
+        title="Could not load this member."
+        className="border-hairline"
+      />
     );
   }
 

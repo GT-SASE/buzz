@@ -9,6 +9,7 @@ import {
   type AnnouncementServiceGetResponse,
 } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { dropCache } from "~/rpc/drop-cache";
@@ -22,9 +23,7 @@ export function AnnouncementForm() {
 
   if (saved.isPending) return <Skeleton className="h-96 w-full" />;
   if (saved.isError) {
-    return (
-      <p className="text-destructive text-body-sm">{errorText(saved.error)}</p>
-    );
+    return <QueryError query={saved} className="text-body-sm" />;
   }
   const { updatedAt } = saved.data;
   return (

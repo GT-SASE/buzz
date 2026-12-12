@@ -8,10 +8,10 @@ import { useRef, useState } from "react";
 import type { AuditAction, PointsSource } from "./actions";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { formatEventTime } from "~/app/portal/_lib/format";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -26,7 +26,6 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { errorText } from "~/rpc/errors";
 import {
   actionLabels,
   actionNames,
@@ -325,10 +324,12 @@ function AuditLogPanel() {
 
       <div className="mt-8" aria-busy={stale}>
         {listing.error ? (
-          <Alert variant="destructive" className="border-hairline">
-            <AlertTitle>Could not load the audit log.</AlertTitle>
-            <AlertDescription>{errorText(listing.error)}</AlertDescription>
-          </Alert>
+          <QueryError
+            query={listing}
+            variant="card"
+            title="Could not load the audit log."
+            className="border-hairline"
+          />
         ) : listing.isPending ? (
           <SkeletonList />
         ) : rows.length > 0 ? (
@@ -589,10 +590,12 @@ function LedgerPanel() {
 
       <div className="mt-8" aria-busy={stale}>
         {listing.error ? (
-          <Alert variant="destructive" className="border-hairline">
-            <AlertTitle>Could not load the ledger.</AlertTitle>
-            <AlertDescription>{errorText(listing.error)}</AlertDescription>
-          </Alert>
+          <QueryError
+            query={listing}
+            variant="card"
+            title="Could not load the ledger."
+            className="border-hairline"
+          />
         ) : listing.isPending ? (
           <SkeletonList />
         ) : rows.length > 0 ? (

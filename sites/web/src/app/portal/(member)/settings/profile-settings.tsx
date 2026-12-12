@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -30,11 +31,7 @@ export function ProfileSettings() {
     );
   }
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 pb-10">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-10" />;
   }
   return <ProfileFields saved={mine.data.graduationYear ?? null} />;
 }

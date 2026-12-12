@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -49,11 +50,7 @@ export function CommitteeApplyForm() {
   }
 
   if (mine.error) {
-    return (
-      <p className="text-destructive mx-auto max-w-lg px-5 py-10">
-        {errorText(mine.error)}
-      </p>
-    );
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 py-10" />;
   }
 
   return <CommitteeApplyFields data={mine.data} />;
