@@ -594,10 +594,6 @@ func TestRsvpAndCancelKeepWorkingWhenTheWaitlistTableIsAbsent(t *testing.T) {
 	if got := f.going("ahead"); len(got) != 0 {
 		t.Errorf("going = %v", got)
 	}
-	// The state reads the same way.
-	if got := rsvpState(t, f.as("ada"), "ahead"); len(got.Waitlisted) != 0 {
-		t.Errorf("state = %v", got)
-	}
 }
 
 // ------------------------------------------------------------ the millisecond

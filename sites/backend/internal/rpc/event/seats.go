@@ -6,104 +6,31 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/db"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 )
 
 // Capacity and the waitlist, as the member lists show them. Seats are an
 // event's maxCheckIns, the same number the door uses: an event limited to 40
-// takes 40 RSVPs and then a waitlist.
+// takes 40 RSVPs and then a waitlist. The reads that show them (EventUpcomingFor
+// for the member's lists, EventSeatStates for the public pages) count the seats
+// taken and the place in line in the same query that lists the events, outside
+// any transaction, for display only; an RSVP decides for itself.
 
-// seat is where one member stands at one event.
-type seat struct {
-	// seats is the capacity, nil for an uncapped event.
-	seats *int32
-	// taken is the RSVPs so far. Counted for a capped event only.
-	taken int32
-	// waitlistPosition is the member's place in line, 1 is next. Nil when they
-	// are not waiting.
-	waitlistPosition *int32
-}
-
-// seatStates is the seat of each event asked about that exists, in the order
-// the events query returned them: rsvpState lists its waiting and full events in
-// that order.
-type seatStates struct {
-	order []string
-	by    map[string]*seat
-}
-
-func (s seatStates) get(id string) *seat { return s.by[id] }
-
-// seatView is what a member's event list needs to know about seats.
-func seatView(st *seat, going bool) (left, position *int32, full bool) {
-	if st == nil {
-		return nil, nil, false
+// seatView is what a member's event list needs to know about seats. maxCheckIns
+// is the capacity, NULL for an uncapped event. taken is the RSVPs so far, which
+// the queries count for a capped event only. place is the member's place in
+// line, 1 is next, and 0 when they are not waiting. going is whether they hold
+// a seat. left is nil for an uncapped event, and position for a member who is
+// not waiting.
+func seatView(maxCheckIns pgtype.Int4, taken, place int32, going bool) (left, position *int32, full bool) {
+	if place > 0 {
+		position = &place
 	}
-	if st.seats != nil {
-		n := max(*st.seats-st.taken, 0)
-		left = &n
+	if !maxCheckIns.Valid {
+		return nil, position, false
 	}
-	return left, st.waitlistPosition, !going && st.seats != nil && st.taken >= *st.seats
-}
-
-// seatStates says where userID stands at each of ids. It reads outside any
-// transaction, for display only; an RSVP decides for itself. A deployment whose
-// migration has not run has no waitlist, so nobody is on one.
-func (s *Service) seatStates(ctx context.Context, userID string, ids []string) (seatStates, error) {
-	states := seatStates{by: map[string]*seat{}}
-	if len(ids) == 0 {
-		return states, nil
-	}
-	rows, err := s.q.EventSeatRows(ctx, ids)
-	if err != nil {
-		return states, err
-	}
-	var capped []string
-	for _, r := range rows {
-		st := &seat{}
-		if r.MaxCheckIns.Valid {
-			n := r.MaxCheckIns.Int32
-			st.seats = &n
-			capped = append(capped, r.ID)
-		}
-		states.order = append(states.order, r.ID)
-		states.by[r.ID] = st
-	}
-	if len(capped) == 0 {
-		return states, nil
-	}
-
-	taken, err := s.q.EventSeatsTaken(ctx, capped)
-	if err != nil {
-		return states, err
-	}
-	for _, r := range taken {
-		if st := states.by[r.EventId]; st != nil {
-			st.taken = r.Taken
-		}
-	}
-
-	waiting, err := s.q.EventMyWaitlist(ctx, buzz.EventMyWaitlistParams{UserId: userID, EventIds: capped})
-	if db.IsUndefinedTable(err) {
-		return states, nil
-	}
-	if err != nil {
-		return states, err
-	}
-	for _, w := range waiting {
-		place, err := waitlistPlace(ctx, s.q, w.EventId, w.CreatedAt)
-		if db.IsUndefinedTable(err) {
-			return states, nil
-		}
-		if err != nil {
-			return states, err
-		}
-		if st := states.by[w.EventId]; st != nil {
-			st.waitlistPosition = &place
-		}
-	}
-	return states, nil
+	n := max(maxCheckIns.Int32-taken, 0)
+	return &n, position, !going && taken >= maxCheckIns.Int32
 }
 
 // waitlistPlace is 1 for next in line: how many joined at or before joinedAt,
