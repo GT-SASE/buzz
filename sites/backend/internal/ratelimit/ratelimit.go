@@ -86,8 +86,8 @@ func (l *Limiter) prune(ctx context.Context, now time.Time) error {
 	return l.q.PruneRateLimits(ctx, now.Add(-pruneAfter))
 }
 
-// The limits, each per member and per minute. TestLimitsArePerMinute pins every
-// number.
+// The limits, each per member. All but MemberInviteMail are per minute, and
+// TestLimitsArePerMinute pins every number of them.
 var (
 	MentorshipEnroll  = Options{Limit: 10, Interval: time.Minute}
 	MentorshipAward   = Options{Limit: 30, Interval: time.Minute}
@@ -105,6 +105,17 @@ var (
 	RegenerateCode    = Options{Limit: 10, Interval: time.Minute}
 	RSVP              = Options{Limit: 20, Interval: time.Minute} // rsvp and cancelRsvp, under one key
 )
+
+// MemberInviteMail is how many calendar emails (REQUEST and CANCEL, one each) a
+// member's own RSVPs and cancels may make the chapter send them, under the key
+// "invite-mail:<id>". RSVP above lets one member make about 1200 of them an hour
+// from the chapter's one mail account, and a send its provider refuses once the
+// day's quota is spent is never retried, so everyone else's mail would be lost.
+// The RSVP or cancel itself is not limited by this: only the email is withheld.
+// An hour is the longest window Take counts, and the windows are fixed, so a
+// member can have 4 at the end of one hour and 4 at the start of the next. Many
+// accounts, each with its own budget, still add up (see docs/go-backend.md).
+var MemberInviteMail = Options{Limit: 4, Interval: time.Hour}
 
 // Assert is Take as the refusal a handler returns: ResourceExhausted with the
 // message the TypeScript limiter gave.

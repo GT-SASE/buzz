@@ -35,3 +35,11 @@ func TestLimitsArePerMinute(t *testing.T) {
 		}
 	}
 }
+
+// The one limit that is not per minute: the calendar emails a member's own
+// RSVPs and cancels send, which draw on the chapter's mail quota for the day.
+func TestMemberInviteMailIsFourAnHour(t *testing.T) {
+	if MemberInviteMail != (Options{Limit: 4, Interval: time.Hour}) {
+		t.Errorf("MemberInviteMail = %+v, want 4 an hour", MemberInviteMail)
+	}
+}

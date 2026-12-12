@@ -85,6 +85,10 @@ func (n *Notifier) log() *slog.Logger {
 	return slog.Default()
 }
 
+// Logger is where the notifier logs, for a handler that withholds a message
+// before it reaches the notifier and has to say so in the same place.
+func (n *Notifier) Logger() *slog.Logger { return n.log() }
+
 // Category is an optional kind of email a member can switch off. A committee
 // decision is not one: it answers something the member did.
 type Category string
