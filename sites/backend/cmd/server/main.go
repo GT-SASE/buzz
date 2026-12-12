@@ -200,6 +200,7 @@ func main() {
 	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
 	mountImages(engine, live.pool, pub)
 	mountEventsICS(engine, live.pool, siteurl.FromEnv(os.Getenv), clock)
+	mountEventICS(engine, live.pool, siteurl.FromEnv(os.Getenv), clock)
 	if !cron.SecretUsable(os.Getenv("CRON_SECRET")) {
 		slog.Warn("CRON_SECRET is unset or too short: every cron call will be refused", "minLength", cron.MinSecretLen)
 	}

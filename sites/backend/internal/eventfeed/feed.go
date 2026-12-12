@@ -7,12 +7,14 @@ package eventfeed
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/net/idna"
 
@@ -61,18 +63,37 @@ func Load(ctx context.Context, q *buzz.Queries, now time.Time) ([]Event, error) 
 	}
 	events := make([]Event, len(rows))
 	for i, r := range rows {
-		modified := r.CreatedAt
-		if r.UpdatedAt.Valid {
-			modified = r.UpdatedAt.Time
-		}
-		events[i] = Event{
-			ID: r.ID, Title: r.Title, Description: r.Description.String, Location: r.Location.String,
-			// An instant in whole milliseconds, as a JavaScript Date holds it.
-			StartsAt: jstime.Millis(r.StartsAt), ModifiedAt: jstime.Millis(modified),
-			Reminder: r.PointsValue == 0 && !r.CheckInEnabled,
-		}
+		events[i] = fromRow(r)
 	}
 	return events, nil
+}
+
+// LoadOne reads one event of the public calendar by its id, with the filter Load
+// has: an event that is not archived. ok is false when there is none. It returns
+// the database error as Load does.
+func LoadOne(ctx context.Context, q *buzz.Queries, id string) (e Event, ok bool, err error) {
+	r, err := q.EventFeedByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Event{}, false, nil
+	}
+	if err != nil {
+		return Event{}, false, fmt.Errorf("event feed: %w", err)
+	}
+	// The two queries select the same columns, so their rows are one type.
+	return fromRow(buzz.EventFeedRow(r)), true, nil
+}
+
+func fromRow(r buzz.EventFeedRow) Event {
+	modified := r.CreatedAt
+	if r.UpdatedAt.Valid {
+		modified = r.UpdatedAt.Time
+	}
+	return Event{
+		ID: r.ID, Title: r.Title, Description: r.Description.String, Location: r.Location.String,
+		// An instant in whole milliseconds, as a JavaScript Date holds it.
+		StartsAt: jstime.Millis(r.StartsAt), ModifiedAt: jstime.Millis(modified),
+		Reminder: r.PointsValue == 0 && !r.CheckInEnabled,
+	}
 }
 
 // webHost is how a browser turns a domain into the host of a URL (the WHATWG
@@ -116,8 +137,7 @@ func CheckOrigin(origin string) error {
 // CheckOrigin has passed it.
 func Calendar(events []Event, now time.Time, origin string) string {
 	host, _ := uidHost(origin)
-	since := jstime.Millis(now).Add(-PastDays * 24 * time.Hour)
-	shown := slices.DeleteFunc(slices.Clone(events), func(e Event) bool { return e.StartsAt.Before(since) })
+	shown := slices.DeleteFunc(slices.Clone(events), func(e Event) bool { return !Listed(e, now) })
 	// An id is a lowercase UUID, so its byte order is the locale's.
 	slices.SortFunc(shown, func(a, b Event) int {
 		return cmp.Or(a.StartsAt.Compare(b.StartsAt), strings.Compare(a.ID, b.ID))
@@ -133,6 +153,22 @@ func Calendar(events []Event, now time.Time, origin string) string {
 		cal.Events[i] = entry(e, origin, host)
 	}
 	return cal.String()
+}
+
+// Listed reports whether the feed carries e at now: it starts at most PastDays
+// before now, or later.
+func Listed(e Event, now time.Time) bool {
+	return !e.StartsAt.Before(jstime.Millis(now).Add(-PastDays * 24 * time.Hour))
+}
+
+// Single is the calendar of one event, to be downloaded and opened in a calendar
+// app: the very entry Calendar writes for it (the same UID, so importing it and
+// subscribing to the feed leave one entry), in a calendar that carries no name
+// and no refresh hint: both are for a subscription, and a download is not one.
+// origin is the site's, and CheckOrigin has passed it.
+func Single(e Event, origin string) string {
+	host, _ := uidHost(origin)
+	return ics.Calendar{ProductID: productID, Events: []ics.Event{entry(e, origin, host)}}.String()
 }
 
 func entry(e Event, origin, host string) ics.Event {

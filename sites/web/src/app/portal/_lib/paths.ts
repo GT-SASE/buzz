@@ -96,6 +96,15 @@ export function eventCardPath(eventId: string, modifiedAt: Date) {
 }
 
 /**
+ * One event's calendar file, to download and open in Apple Calendar or Outlook.
+ * The Go backend serves it (vercel.toml rewrites it there), for the events the
+ * public feed carries.
+ */
+export function eventCalendarPath(eventId: string) {
+  return `${eventPagePath(eventId)}/calendar.ics`;
+}
+
+/**
  * Sign-in that lands back on the event's public page with `?rsvp=1`, where the
  * page RSVPs once. The flag rides in the query for the same reason `eventPath`'s
  * id does: a query survives the OAuth round trip and a fragment does not.

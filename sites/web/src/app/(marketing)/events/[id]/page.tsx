@@ -8,6 +8,7 @@ import {
   rsvpSignInPath,
 } from "~/app/portal/_lib/paths";
 import { Button, Card, Eyebrow, TextLink } from "~/components/site";
+import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { JsonLd } from "~/components/site/json-ld";
 import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
 import { Badge } from "~/components/ui/badge";
@@ -17,7 +18,6 @@ import {
   type PublicEvent,
 } from "~/data/chapter-events";
 import { site } from "~/data/site";
-import { googleCalendarUrl } from "~/lib/calendar";
 import {
   formatClockWithZone,
   formatLongDate,
@@ -182,9 +182,7 @@ export default async function EventPage({ params }: Params) {
                         </Button>
                       </RsvpControl>
                     )}
-                    <TextLink href={googleCalendarUrl(event)} external>
-                      Add to Google Calendar
-                    </TextLink>
+                    <AddToCalendar event={event} />
                   </RsvpProvider>
                 )}
               </div>

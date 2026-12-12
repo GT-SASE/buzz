@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 
 type Service = {
@@ -179,7 +179,7 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, /api/public, the two crons, the resume routes, the image routes and the calendar feed to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons, the resume routes, the image routes, the calendar feed and an event's calendar file to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
@@ -190,6 +190,7 @@ describe("vercel deploy", () => {
       "/page-image/(.*)",
       "/api/public/(.*)",
       "/events.ics",
+      "/events/(.*)/calendar.ics",
       "/(.*)",
     ]);
     expect(serviceFor("/api/backend/version")).toBe("backend");
@@ -203,11 +204,25 @@ describe("vercel deploy", () => {
       "backend",
     );
     expect(serviceFor("/events.ics")).toBe("backend");
+    expect(
+      serviceFor("/events/11111111-1111-4111-8111-000000000001/calendar.ics"),
+    ).toBe("backend");
     // The feed is Go's, with no Next route left behind to answer if the rewrite goes.
     expect(
       readFileSync("sites/backend/cmd/server/events_ics.go", "utf8"),
     ).toContain('"/events.ics"');
     expect(existsSync("sites/web/src/app/events.ics")).toBe(false);
+    // So is one event's file, and no Next route sits at its address: nothing under
+    // /events/[id] is called calendar.ics, and no catch-all under it would take it.
+    expect(
+      readFileSync("sites/backend/cmd/server/event_ics.go", "utf8"),
+    ).toContain('"/events/:id/calendar.ics"');
+    const underEvent = readdirSync("sites/web/src/app/(marketing)/events/[id]");
+    expect(underEvent).not.toContain("calendar.ics");
+    expect(
+      underEvent.filter((name) => name.startsWith("[...")),
+      "catch-all",
+    ).toEqual([]);
     for (const path of [
       // The board page itself stays Next's; only the photos under it are Go's.
       "/board",
@@ -218,6 +233,12 @@ describe("vercel deploy", () => {
       "/events.ics/x",
       "/events",
       "/events/abc",
+      // The page, its share card and the month view stay Next's; only the file is Go's.
+      "/events/abc/card",
+      "/events/month/2026-11",
+      "/events/abc/calendar.ics/x",
+      "/events/abc/calendar",
+      "/events/calendar.ics",
       "/",
       "/portal/signin",
       "/portal/resume",

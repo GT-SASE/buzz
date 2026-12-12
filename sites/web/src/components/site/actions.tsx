@@ -81,18 +81,23 @@ export function Button({
   );
 }
 
-/** Inline "read more" link with an arrow that slides on hover. */
+/**
+ * Inline "read more" link with an arrow that slides on hover. A `download` link
+ * is a plain `<a>`: a file is not a page, so it must not be routed or prefetched.
+ */
 export function TextLink({
   href,
   children,
   tone = "navy",
   external = false,
+  download = false,
   className,
 }: {
   href: string;
   children: React.ReactNode;
   tone?: "navy" | "gold";
   external?: boolean;
+  download?: boolean;
   className?: string;
 }) {
   const classes = cn(
@@ -104,11 +109,12 @@ export function TextLink({
     <>
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
+      {download && <span className="sr-only"> (downloads a file)</span>}
       <ArrowRight className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
     </>
   );
 
-  if (isRouterHref(href, external)) {
+  if (isRouterHref(href, external) && !download) {
     return (
       <Link href={href} className={classes}>
         {content}
@@ -120,6 +126,7 @@ export function TextLink({
     <a
       href={href}
       className={classes}
+      {...(download ? { download: true } : {})}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {content}

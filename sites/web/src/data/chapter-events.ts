@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 
 import { pool } from "@buzz/auth/db";
 
-import { CHAPTER_ZONE, EVENT_SETTLE_MS } from "~/lib/event-time";
+import { CHAPTER_ZONE, EVENT_SETTLE_MS, isReminder } from "~/lib/event-time";
 
 export const CHAPTER_EVENTS_TAG = "chapter-events";
 
@@ -71,7 +71,7 @@ type EventRow = {
 };
 
 function toStored(row: EventRow): StoredEvent {
-  const reminder = row.pointsValue === 0 && !row.checkInEnabled;
+  const reminder = isReminder(row);
   return {
     id: row.id,
     title: row.title,

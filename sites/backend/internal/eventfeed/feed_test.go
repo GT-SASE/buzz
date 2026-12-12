@@ -172,6 +172,55 @@ func TestCalendarDoesNotReorderOrDropTheCallersSlice(t *testing.T) {
 	}
 }
 
+// The download of one event is the feed's entry, byte for byte, in a calendar
+// that names nothing and asks for no refresh.
+func TestSingleIsTheFeedsEntryInACalendarOfItsOwn(t *testing.T) {
+	reminder := base
+	reminder.ID, reminder.Reminder = "reminder", true
+	for _, e := range []Event{base, reminder} {
+		entry := func(body string) string {
+			start := strings.Index(body, "BEGIN:VEVENT\r\n")
+			end := strings.Index(body, "END:VEVENT\r\n") + len("END:VEVENT\r\n")
+			return body[start:end]
+		}
+		file, feed := Single(e, origin), Calendar([]Event{e}, now, origin)
+		if entry(file) != entry(feed) {
+			t.Errorf("%s: the entry differs.\nfile:\n%s\nfeed:\n%s", e.ID, entry(file), entry(feed))
+		}
+		for _, want := range []string{"BEGIN:VCALENDAR\r\n", "VERSION:2.0\r\n", "METHOD:PUBLISH\r\n", "UID:" + e.ID + "@site.example\r\n", "END:VCALENDAR\r\n"} {
+			if !strings.Contains(file, want) {
+				t.Errorf("%s: no %q in\n%s", e.ID, want, file)
+			}
+		}
+		for _, absent := range []string{"X-WR-CALNAME", "X-WR-CALDESC", "REFRESH-INTERVAL", "X-PUBLISHED-TTL", "ATTENDEE", "ORGANIZER", "SEQUENCE"} {
+			if strings.Contains(file, absent) {
+				t.Errorf("%s: a download has %s:\n%s", e.ID, absent, file)
+			}
+		}
+	}
+}
+
+func TestListedIsWhatCalendarKeeps(t *testing.T) {
+	day := 24 * time.Hour
+	edge := base
+	edge.StartsAt = now.Add(-PastDays * day)
+	justOut := edge
+	justOut.StartsAt = edge.StartsAt.Add(-time.Millisecond)
+	future := base
+	future.StartsAt = now.Add(400 * day)
+	for name, c := range map[string]struct {
+		e    Event
+		want bool
+	}{"soon": {base, true}, "the edge": {edge, true}, "a moment past it": {justOut, false}, "far ahead": {future, true}} {
+		if got := Listed(c.e, now); got != c.want {
+			t.Errorf("%s: Listed = %t, want %t", name, got, c.want)
+		}
+		if kept := strings.Contains(Calendar([]Event{c.e}, now, origin), "BEGIN:VEVENT"); kept != c.want {
+			t.Errorf("%s: Calendar keeps it = %t, want %t", name, kept, c.want)
+		}
+	}
+}
+
 func TestAnEventIDIsPercentEncodedLikeEncodeURIComponent(t *testing.T) {
 	for in, want := range map[string]string{
 		"abc-_.!~*'()XYZ019": "abc-_.!~*'()XYZ019",
@@ -415,5 +464,46 @@ func TestLoadReturnsTheDatabaseErrorAndNoEvents(t *testing.T) {
 	got, err := Load(t.Context(), buzz.New(pool), now)
 	if err == nil || got != nil {
 		t.Errorf("Load on a closed pool = %v, %v, want the error", got, err)
+	}
+}
+
+func TestLoadOneReadsAnEventTheSiteShowsAndNoArchivedOneAndNoCode(t *testing.T) {
+	testdb.Parallel(t)
+	pool, _ := testdb.New(t)
+	insertUser(t, pool)
+	day := 24 * time.Hour
+	insertEvent(t, pool, "next", now.Add(2*day), false, 10, true)
+	insertEvent(t, pool, "reminder", now.Add(3*day), false, 0, false)
+	insertEvent(t, pool, "gone", now.Add(2*day), true, 10, true)
+	q := buzz.New(pool)
+
+	got, ok, err := LoadOne(t.Context(), q, "next")
+	if err != nil || !ok {
+		t.Fatalf("LoadOne(next) = %v, %t, %v", got, ok, err)
+	}
+	// It is the event Load reads for the feed, as one value.
+	all, err := Load(t.Context(), q, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(all, func(e Event) bool { return e.ID == "next" }); i < 0 || all[i] != got {
+		t.Errorf("LoadOne = %+v, the feed has %+v", got, all)
+	}
+	if r, ok, err := LoadOne(t.Context(), q, "reminder"); err != nil || !ok || !r.Reminder {
+		t.Errorf("LoadOne(reminder) = %+v, %t, %v", r, ok, err)
+	}
+	for _, id := range []string{"gone", "nothing", ""} {
+		if e, ok, err := LoadOne(t.Context(), q, id); ok || err != nil {
+			t.Errorf("LoadOne(%q) = %+v, %t, %v, want none and no error", id, e, ok, err)
+		}
+	}
+}
+
+func TestLoadOneReturnsADatabaseErrorNotAnAbsence(t *testing.T) {
+	testdb.Parallel(t)
+	pool, _ := testdb.New(t)
+	pool.Close()
+	if _, ok, err := LoadOne(t.Context(), buzz.New(pool), "next"); err == nil || ok {
+		t.Errorf("LoadOne on a closed pool = %t, %v, want an error", ok, err)
 	}
 }
