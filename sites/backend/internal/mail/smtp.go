@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -20,9 +21,14 @@ import (
 	"time"
 )
 
-// gmailHost is what nodemailer's `service: "gmail"` connects to: implicit TLS
-// on port 465.
-const gmailHost = "smtp.gmail.com"
+// Both providers speak SMTP over implicit TLS on port 465 with AUTH PLAIN.
+// gmailHost is what nodemailer's `service: "gmail"` connects to. Resend takes
+// the user "resend" and an API key as the password.
+const (
+	gmailHost  = "smtp.gmail.com"
+	resendHost = "smtp.resend.com"
+	resendUser = "resend"
+)
 
 // smtpTransport sends over SMTP with AUTH PLAIN, as nodemailer does for Gmail's
 // app passwords. dial is a field so a test can point it at a local server.
@@ -31,15 +37,18 @@ type smtpTransport struct {
 	dial             func(ctx context.Context) (net.Conn, error)
 }
 
-func gmail(user, pass string) *smtpTransport {
+func newSMTP(host, user, pass string) *smtpTransport {
+	return &smtpTransport{host: host, user: user, pass: pass, dial: dialTLS(host, net.JoinHostPort(host, "465"), nil)}
+}
+
+// dialTLS connects to addr over implicit TLS and checks the certificate against
+// host, wherever addr points. nil roots is the system's.
+func dialTLS(host, addr string, roots *x509.CertPool) func(ctx context.Context) (net.Conn, error) {
 	d := tls.Dialer{
 		NetDialer: &net.Dialer{Timeout: 10 * time.Second},
-		Config:    &tls.Config{ServerName: gmailHost, MinVersion: tls.VersionTLS12},
+		Config:    &tls.Config{ServerName: host, RootCAs: roots, MinVersion: tls.VersionTLS12},
 	}
-	return &smtpTransport{
-		host: gmailHost, user: user, pass: pass,
-		dial: func(ctx context.Context) (net.Conn, error) { return d.DialContext(ctx, "tcp", gmailHost+":465") },
-	}
+	return func(ctx context.Context) (net.Conn, error) { return d.DialContext(ctx, "tcp", addr) }
 }
 
 func (t *smtpTransport) Send(ctx context.Context, m Message) error {
