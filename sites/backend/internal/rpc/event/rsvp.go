@@ -196,28 +196,25 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		}
 		// Either message is the member's own doing and draws on their hourly mail
 		// budget: when it is spent the seat stays and no email goes out.
-		if own != nil && !s.mayMailInvite(ctx, c.ID, notify.Request) {
+		if own != nil && !s.mayMailOwn(ctx, c.ID, notify.Request) {
 			own = nil
 		}
 	} else {
 		res.Waitlisted, res.WaitlistPosition = true, position
 	}
-	s.notify.MemberChange(ctx, inviteEvent(event), own, promoted)
+	s.notify.MemberChange(ctx, inviteEvent(event), own, s.inviteBudgeted(ctx, promoted))
 	return connect.NewResponse(res), nil
 }
 
-// inviteMailTimeout bounds taking a token of the mail budget after a commit.
-const inviteMailTimeout = 5 * time.Second
-
 // mayMailInvite takes one token of the member's calendar-email budget
 // (ratelimit.MemberInviteMail) and says whether the email may go out. It runs after
-// the commit and outside the transaction, and survives the request's cancellation as
-// the send does: the change has committed. A spent budget or a budget that cannot be
-// read withholds the email only, and is logged without the member's address. Call it
-// once per email the member's own RSVP or cancel would send.
+// the commit and outside the transaction, under the context of the send it stands
+// before (mayMailOwn, inviteBudgeted): the take then survives the request's
+// cancellation, as the send does (the change has committed), and ends with the
+// send's deadline, so it can hold the answer no longer than the send could. A spent
+// budget or a budget that cannot be read withholds the email only, and is logged
+// without the member's address. Call it once per email.
 func (s *Service) mayMailInvite(ctx context.Context, memberID string, method notify.Method) bool {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inviteMailTimeout)
-	defer cancel()
 	ok, err := s.limit.Take(ctx, "invite-mail:"+memberID, ratelimit.MemberInviteMail)
 	switch {
 	case err != nil:
@@ -226,6 +223,31 @@ func (s *Service) mayMailInvite(ctx context.Context, memberID string, method not
 		s.notify.Logger().WarnContext(ctx, "invite email withheld: member is over their hourly budget", "member", memberID, "method", string(method), "limit", ratelimit.MemberInviteMail.Limit)
 	}
 	return ok && err == nil
+}
+
+// mayMailOwn is mayMailInvite for the caller's own email, under the budget that
+// message is sent under (Notifier.WithBudget).
+func (s *Service) mayMailOwn(ctx context.Context, memberID string, method notify.Method) bool {
+	budget, stop := s.notify.WithBudget(ctx)
+	defer stop()
+	return s.mayMailInvite(budget, memberID, method)
+}
+
+// inviteBudgeted is promoted less the members whose own budget is spent. A seat
+// the line gave a member because of the caller's RSVP or cancel is told by an email
+// that the caller caused, so it is charged to the member it goes to, not to the
+// caller: two accounts that pass one seat back and forth, each cancelling to promote
+// the other, would otherwise send an email for every call at the first limit. A
+// member can only be promoted again after joining the line again, so a member who
+// waits honestly spends one token a seat. Only their email is withheld, the seat is
+// theirs and written already, so a member who churns past the budget holds a seat
+// without being told. An officer's edit is not here: it is theirs, and unbudgeted.
+// The takes run under the ceiling the promotions are sent under, never the caller's
+// own budget: a promotion is not lost because the caller's message ran out of time.
+func (s *Service) inviteBudgeted(ctx context.Context, promoted []notify.Recipient) []notify.Recipient {
+	ceiling, stop := s.notify.WithCeiling(ctx)
+	defer stop()
+	return slices.DeleteFunc(promoted, func(m notify.Recipient) bool { return !s.mayMailInvite(ceiling, m.ID, notify.Request) })
 }
 
 // leaveLine takes the member off the waitlist, in a savepoint that tolerates a
@@ -309,14 +331,15 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 	}
 	// The member's cancellation and the promotions of the waiters go out through one
 	// set of senders, as in Rsvp: the member's own message first, under the budget,
-	// and the waiters who got a seat under the ceiling.
+	// and the waiters who got a seat under the ceiling. Each is under the budget of
+	// the one it is for (see inviteBudgeted).
 	var own func(context.Context) bool
-	if removed && c.Email != "" && s.mayMailInvite(ctx, c.ID, notify.Cancel) {
+	if removed && c.Email != "" && s.mayMailOwn(ctx, c.ID, notify.Cancel) {
 		own = func(ctx context.Context) bool {
 			res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email)
 			return res.Uninvited
 		}
 	}
-	s.notify.MemberChange(ctx, inviteEvent(event), own, promoted)
+	s.notify.MemberChange(ctx, inviteEvent(event), own, s.inviteBudgeted(ctx, promoted))
 	return connect.NewResponse(res), nil
 }

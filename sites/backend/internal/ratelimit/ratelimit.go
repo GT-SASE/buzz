@@ -106,12 +106,14 @@ var (
 	RSVP              = Options{Limit: 20, Interval: time.Minute} // rsvp and cancelRsvp, under one key
 )
 
-// MemberInviteMail is how many calendar emails (REQUEST and CANCEL, one each) a
-// member's own RSVPs and cancels may make the chapter send them, under the key
-// "invite-mail:<id>". RSVP above lets one member make about 1200 of them an hour
+// MemberInviteMail is how many calendar emails (REQUEST and CANCEL, and the notice
+// of a seat the line gave them) the chapter sends a member because of an RSVP or a
+// cancel, theirs or another member's, under the key "invite-mail:<id>" of the
+// member it is sent to. RSVP above lets one member make about 1200 of them an hour
 // from the chapter's one mail account, and a send its provider refuses once the
 // day's quota is spent is never retried, so everyone else's mail would be lost.
-// The RSVP or cancel itself is not limited by this: only the email is withheld.
+// The RSVP, the cancel and the seat are not limited by this: only the email is
+// withheld.
 // An hour is the longest window Take counts, and the windows are fixed, so a
 // member can have 4 at the end of one hour and 4 at the start of the next. Many
 // accounts, each with its own budget, still add up (see docs/go-backend.md).

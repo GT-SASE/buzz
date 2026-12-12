@@ -742,7 +742,7 @@ func TestRsvpAndCancelShareTheCallersTwentyTokensUnderTheTypeScriptsKey(t *testi
 		t.Errorf("the row of rsvp:ada counts %d, want 22", n)
 	}
 	// The only other key is the hourly budget of the emails these actions send
-	// (see TestRsvpAndCancelSendOnlyFourCalendarEmailsAnHour), one hit for each of
+	// (see TestRsvpAndCancelSendOnlyFourCalendarEmailsAnHourButKeepWorking), one hit for each of
 	// the 20 that got past the first limit.
 	if got := f.count(`SELECT count(*) FROM buzz_rate_limit WHERE key NOT IN ('rsvp:ada', 'invite-mail:ada')`); got != 0 {
 		t.Errorf("%d rows of other keys", got)
@@ -897,7 +897,9 @@ func TestOnlyAnEmailThatWouldBeSentSpendsTheCalendarEmailBudget(t *testing.T) {
 }
 
 // A member who asks for a seat that the line gives them is told by the same
-// calendar entry as any RSVP, and spends the same budget.
+// calendar entry as any RSVP, and spends the same budget. Another member waits
+// behind bob, as in TestRsvpFromTheHeadOfTheLineTakesAFreeSeat, so the line gives
+// bob the seat and the message is the notice of the promotion, not a plain RSVP's.
 func TestASeatTheLineGivesTheCallerIsUnderTheCalendarEmailBudgetToo(t *testing.T) {
 	f := setup(t)
 	f.ticking()
@@ -905,6 +907,7 @@ func TestASeatTheLineGivesTheCallerIsUnderTheCalendarEmailBudgetToo(t *testing.T
 	f.event(spec{id: "head", startsAt: clock.Add(day), seats: 2})
 	f.rsvp("head", "ada", clock.Add(-3*hour))
 	f.wait("head", "bob", clock.Add(-2*hour))
+	f.wait("head", "cy", clock.Add(-hour))
 	cycles(t, f.as("bob"), "other", 2)
 	f.mail.reset()
 
@@ -915,14 +918,17 @@ func TestASeatTheLineGivesTheCallerIsUnderTheCalendarEmailBudgetToo(t *testing.T
 	if got := f.going("head"); !slices.Equal(got, []string{"ada", "bob"}) {
 		t.Errorf("going = %v", got)
 	}
+	if got := f.waiting("head"); !slices.Equal(got, []string{"cy"}) {
+		t.Errorf("waiting = %v", got)
+	}
 	if got := f.mail.messages(); len(got) != 0 {
 		t.Errorf("sent %+v, want nothing", got)
 	}
 }
 
-// What the budget limits is the member's own email. A cancel by a member with
-// none left still moves the next in line onto the seat and tells them, because
-// the one who waits did nothing to deserve silence.
+// The budget a promotion draws on is the promoted member's, not the one who
+// caused it. A cancel by a member with none left still moves the next in line onto
+// the seat and tells them, because the one who waits did nothing to deserve silence.
 func TestACancelWithoutBudgetStillTellsTheWaiterItPromotes(t *testing.T) {
 	f := setup(t)
 	f.ticking()
@@ -941,6 +947,48 @@ func TestACancelWithoutBudgetStillTellsTheWaiterItPromotes(t *testing.T) {
 	}
 	if got := f.mail.messages(); len(got) != 1 || got[0].To != "bob@gatech.edu" || !strings.Contains(got[0].Subject, "A seat opened") {
 		t.Errorf("sent %+v, want only the notice of the seat to bob", got)
+	}
+}
+
+// Two accounts can pass one seat back and forth: each cancel promotes the other,
+// who is told, and each RSVP into the full event joins the line and sends nothing.
+// With the notice of a seat outside the budget that is an email for every call at
+// the first limit, the rate the budget was made to end. Charged to the member it
+// goes to, the two send no more than their two budgets together, and the seat still
+// changes hands every time.
+func TestTwoAccountsPassingASeatBackAndForthSendNoMoreThanTheirTwoBudgets(t *testing.T) {
+	f := setup(t)
+	f.ticking()
+	f.event(spec{id: "one", startsAt: clock.Add(day), seats: 1})
+	holder, waiter := "ada", "bob"
+	mustRsvp(t, f.as(holder), "one")
+	mustRsvp(t, f.as(waiter), "one") // in line
+
+	for round := range 12 { // 13 calls each at most, under the 20 a minute
+		mustCancel(t, f.as(holder), "one")
+		if got := f.going("one"); !slices.Equal(got, []string{waiter}) {
+			t.Fatalf("round %d: going = %v, want the seat with %s", round, got, waiter)
+		}
+		if res := mustRsvp(t, f.as(holder), "one"); !res.Waitlisted {
+			t.Fatalf("round %d: %s's RSVP answered %v, want a place in line", round, holder, res)
+		}
+		holder, waiter = waiter, holder
+	}
+
+	sent := f.mail.messages()
+	if len(sent) > 2*ratelimit.MemberInviteMail.Limit {
+		t.Errorf("%d emails in the hour, want at most %d", len(sent), 2*ratelimit.MemberInviteMail.Limit)
+	}
+	for _, id := range []string{"ada", "bob"} {
+		var to int
+		for _, m := range sent {
+			if m.To == id+"@gatech.edu" {
+				to++
+			}
+		}
+		if to > ratelimit.MemberInviteMail.Limit {
+			t.Errorf("%s got %d emails, want at most %d", id, to, ratelimit.MemberInviteMail.Limit)
+		}
 	}
 }
 
