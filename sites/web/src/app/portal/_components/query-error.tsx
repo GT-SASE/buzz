@@ -18,6 +18,29 @@ type FailedQuery = {
 /** The portal layout's `<main id="content" tabIndex={-1}>`. */
 const MAIN_ID = "content";
 
+/**
+ * Ref callback for the root. React 19 runs the function it returns when the
+ * node detaches, and it does so before the node leaves the document, so
+ * `activeElement` still tells whether the member was on Retry or Sign in. If
+ * so, once the commit has removed the node and focus has dropped to <body>,
+ * focus goes to the page's main landmark. Module level, so its identity is
+ * stable and the cleanup runs only when this unmounts. React 19 passes `null`
+ * only to a ref that returns no cleanup, so that branch is the type's.
+ */
+function keepFocusInPage(node: HTMLElement | null) {
+  if (node === null) return;
+  return () => {
+    if (!node.contains(document.activeElement)) return;
+    queueMicrotask(() => {
+      const active = document.activeElement;
+      if (node.isConnected || (active !== null && active !== document.body)) {
+        return;
+      }
+      document.getElementById(MAIN_ID)?.focus();
+    });
+  };
+}
+
 const actionClass =
   "ring-hairline text-navy hover:bg-cream h-auto min-h-11 rounded-md bg-transparent px-5 py-2.5 font-semibold ring-1";
 
@@ -44,12 +67,15 @@ function SignInLink() {
  * the sentence alone.
  *
  * When the first load failed the query has no data, so Retry puts it back to
- * pending and the screen swaps this component for its skeleton: the button the
- * member pressed is gone, and focus would drop to <body>. Retry therefore moves
- * focus to the page's main landmark (`#content`, which the portal layout
- * renders with `tabIndex={-1}`), and leaves it where it is when the page has
- * none. Held with `aria-disabled` while fetching, the button keeps focus when
- * cached data keeps this on screen.
+ * pending and the screen swaps this component for its skeleton, and a refetch
+ * on reconnect or window focus does the same without a click. The button the
+ * member was on is then gone and focus would drop to <body>. Whatever removes
+ * this while focus is inside it, focus moves to the page's main landmark
+ * (`#content`, which the portal layout renders with `tabIndex={-1}`), and stays
+ * where it is when the page has none or focus was elsewhere. Pressing Retry
+ * moves nothing: held with `aria-disabled` while fetching, the button keeps
+ * focus and its "Retrying..." label is read when cached data keeps this on
+ * screen.
  *
  * By default the sentence is bare red text and `className` goes on the wrapper
  * that carries the screen's layout. `variant="card"` is the destructive Alert
@@ -75,10 +101,7 @@ export function QueryError({
       type="button"
       variant="ghost"
       disabled={query.isFetching}
-      onClick={() => {
-        void query.refetch();
-        document.getElementById(MAIN_ID)?.focus();
-      }}
+      onClick={() => void query.refetch()}
       className={actionClass}
     >
       {query.isFetching ? "Retrying..." : "Retry"}
@@ -87,7 +110,7 @@ export function QueryError({
 
   if (variant === "card") {
     return (
-      <div>
+      <div ref={keepFocusInPage}>
         <Alert variant="destructive" className={className}>
           {title !== undefined && <AlertTitle>{title}</AlertTitle>}
           <AlertDescription>
@@ -100,7 +123,7 @@ export function QueryError({
   }
 
   return (
-    <div className={className}>
+    <div ref={keepFocusInPage} className={className}>
       <p role="alert" className="text-destructive">
         {message}
       </p>

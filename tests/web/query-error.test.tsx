@@ -1,7 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, mock, vi } from "bun:test";
+import type { ComponentProps, ReactNode } from "react";
 
 import { MentorshipService } from "../../packages/contract/src/gen/buzz/v1/mentorship_pb";
 import { NotificationService } from "../../packages/contract/src/gen/buzz/v1/notification_pb";
@@ -22,6 +23,34 @@ afterEach(cleanup);
 
 const failed = new ConnectError("Something went wrong.", Code.Internal);
 const expired = new ConnectError("UNAUTHORIZED", Code.Unauthenticated);
+
+/** Lets the microtask that moves focus after a commit run. */
+const settle = () => act(() => Promise.resolve());
+
+/**
+ * A portal page in miniature: the layout's main landmark around either the
+ * failure or, once the query is pending with nothing cached, a skeleton.
+ */
+function Screen({
+  failedQuery,
+  variant,
+  extra,
+}: {
+  failedQuery: ComponentProps<typeof QueryError>["query"] | null;
+  variant?: "text" | "card";
+  extra?: ReactNode;
+}) {
+  return (
+    <main id="content" tabIndex={-1}>
+      {extra}
+      {failedQuery === null ? (
+        <p>Loading</p>
+      ) : (
+        <QueryError query={failedQuery} variant={variant} />
+      )}
+    </main>
+  );
+}
 
 describe("QueryError", () => {
   it("announces the failure as an alert", () => {
@@ -99,7 +128,7 @@ describe("QueryError", () => {
   });
 
   it("leaves focus on Retry when the page has no main landmark", async () => {
-    render(
+    const { rerender } = render(
       <QueryError
         query={{ error: failed, isFetching: false, refetch: vi.fn() }}
       />,
@@ -108,6 +137,141 @@ describe("QueryError", () => {
     button.focus();
     await userEvent.setup().click(button);
     expect(document.activeElement).toBe(button);
+
+    rerender(<p>Loading</p>);
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps focus on Retry, reading Retrying..., when cached data keeps it on screen", async () => {
+    const refetch = vi.fn();
+    const { rerender } = render(
+      <Screen failedQuery={{ error: failed, isFetching: false, refetch }} />,
+    );
+    const retry = screen.getByRole("button", { name: "Retry" });
+    retry.focus();
+    await userEvent.setup().click(retry);
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    // Cached data: the query is fetching, and this stays mounted.
+    rerender(
+      <Screen failedQuery={{ error: failed, isFetching: true, refetch }} />,
+    );
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Retrying..." })).toBe(retry);
+    expect(document.activeElement).toBe(retry);
+  });
+
+  it("moves focus to the page only once Retry has left, not when it is pressed", async () => {
+    const refetch = vi.fn();
+    const { rerender } = render(
+      <Screen failedQuery={{ error: failed, isFetching: false, refetch }} />,
+    );
+    const retry = screen.getByRole("button", { name: "Retry" });
+    retry.focus();
+    await userEvent.setup().click(retry);
+    await settle();
+    expect(document.activeElement).toBe(retry);
+
+    // No cached data: the query went back to pending and the screen swapped
+    // this for its skeleton.
+    rerender(<Screen failedQuery={null} />);
+    await settle();
+
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("rescues focus when a refetch the member did not ask for replaces the error", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("button", { name: "Retry" }).focus();
+
+    // Reconnect or window focus: the query is pending again, no click.
+    rerender(<Screen failedQuery={null} />);
+    await settle();
+
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("rescues focus from the card variant and from the sign-in link", async () => {
+    const { rerender } = render(
+      <Screen
+        variant="card"
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("button", { name: "Retry" }).focus();
+    rerender(<Screen variant="card" failedQuery={null} />);
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+
+    rerender(
+      <Screen
+        failedQuery={{ error: expired, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("link", { name: "Sign in" }).focus();
+    rerender(<Screen failedQuery={null} />);
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("does not take focus from elsewhere when it leaves", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+        extra={<input aria-label="Search" />}
+      />,
+    );
+    const search = screen.getByRole("textbox", { name: "Search" });
+    search.focus();
+
+    rerender(
+      <Screen failedQuery={null} extra={<input aria-label="Search" />} />,
+    );
+    await settle();
+
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("does not override focus the replacement takes for itself", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    screen.getByRole("button", { name: "Retry" }).focus();
+
+    rerender(
+      <Screen
+        failedQuery={null}
+        extra={<input aria-label="Name" autoFocus />}
+      />,
+    );
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: "Name" }),
+    );
+  });
+
+  it("leaves focus on <body> when it was not inside and nothing else had it", async () => {
+    const { rerender } = render(
+      <Screen
+        failedQuery={{ error: failed, isFetching: false, refetch: vi.fn() }}
+      />,
+    );
+    expect(document.activeElement).toBe(document.body);
+
+    rerender(<Screen failedQuery={null} />);
+    await settle();
+
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("links an expired session to sign-in, back to this page, with no Retry", () => {
