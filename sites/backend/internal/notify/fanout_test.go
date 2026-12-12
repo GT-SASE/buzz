@@ -114,6 +114,17 @@ func rigWith(m mail.Transport) *rig {
 	return r
 }
 
+// warm dials the pool and runs the opt-out read once. A pool dials on its first
+// query, 50 ms on an idle machine and over 100 ms on a loaded one, so a test that
+// gives the read a short time (a Lookup, or a deadline) would fail for the dial and
+// not for the behavior it is about.
+func warm(t testing.TB, q *buzz.Queries) {
+	t.Helper()
+	if _, err := OptedOutOf(t.Context(), q, CategoryEvent); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestEventChangeOneSlowSendDoesNotStallTheRest(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := buzz.New(pool)
@@ -215,6 +226,7 @@ func (c *countingDB) queries(table string) (n int) {
 func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := buzz.New(pool)
+	warm(t, q)
 
 	t.Run("a mail server that never answers", func(t *testing.T) {
 		mailer := &slowMail{latency: func(string) time.Duration { return time.Hour }}
@@ -350,6 +362,7 @@ func TestEventChangeTellsThePromotedMembersWhileALookupHangsUntilTheDeadline(t *
 func TestEventChangeLooksUpTheOccurrencesAfterOneThatHangs(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := buzz.New(pool)
+	warm(t, q)
 	r := newRig()
 	r.n.Lookup = 100 * time.Millisecond
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -394,6 +407,7 @@ func slowMembers(i int, took time.Duration) func(context.Context) ([]Recipient, 
 func TestEventChangeSendsAnOccurrencesInvitesAsSoonAsItsLookupReturns(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := buzz.New(pool)
+	warm(t, q)
 	r := newRig()
 	var series []Occurrence
 	for i := range 10 {
@@ -425,6 +439,7 @@ func TestEventChangeSendsAnOccurrencesInvitesAsSoonAsItsLookupReturns(t *testing
 func TestEventChangeStopsReadingWhenHalfOfItsTimeIsGone(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := buzz.New(pool)
+	warm(t, q)
 	r := newRig()
 	var series []Occurrence
 	for i := range 5 {
