@@ -24,7 +24,52 @@ function hasControlCharacter(value: string) {
 }
 
 /**
- * A same-origin path, or `/portal`.
+ * What `vercel.toml` rewrites to the Go backend: every API route, the image
+ * routes and the calendar files. None of them is a page, and a signed-in
+ * visitor's browser fetches them with their cookies. Case is ignored because a
+ * router that matches loosely would send `/API/x` there too.
+ * `tests/repo/signin-from.test.ts` reads the rewrites and fails when one has
+ * no match here.
+ */
+const backendPath =
+  /^\/(?:api(?:\/|$)|board\/photo\/|page-image\/|events\.ics\/?$|events\/.*\/calendar\.ics\/?$)/i;
+
+const resolverOrigin = "https://x.invalid";
+
+/**
+ * Whether the browser would land on a page of this site.
+ *
+ * `from` is followed without a click (`router.replace` for a signed-in
+ * visitor), so a cross-site link can make an officer's browser fetch any path
+ * as a same-origin request. That defeats the backend's own same-origin guard
+ * (`sameOrigin` in `sites/backend/cmd/server/portal.go`): the audited download
+ * of a member's resume runs under the officer's name. The path is therefore
+ * judged as the browser will send it, not as it was written: `new URL` resolves
+ * dot segments (`/portal/../api/x`, `/%2e%2e/api/x`) and backslashes, then the
+ * pathname is also read percent-decoded (`/%61pi/x`), because a server may
+ * match either form. An empty segment is refused: `/portal/..//api/x` resolves
+ * to `//api/x`, which a server may collapse to `/api/x`, and no page has one.
+ */
+function isPagePath(path: string) {
+  const url = new URL(path, resolverOrigin);
+  if (url.origin !== resolverOrigin) return false;
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(url.pathname);
+  } catch {
+    // A malformed escape: a lenient server decodes the rest of it anyway.
+    return false;
+  }
+  const refused = (pathname: string) =>
+    pathname.includes("//") || backendPath.test(pathname);
+  if (refused(url.pathname) || refused(decoded)) return false;
+  // `/portal/..%2Fapi/x` only has a dot segment once decoded.
+  return !refused(new URL(resolverOrigin + decoded).pathname);
+}
+
+/**
+ * A same-origin path to a page, or `/portal`.
  *
  * Rejecting only a leading `//` is not enough. Browsers normalise backslashes
  * to forward slashes in the authority position, so `/\evil.com` is sent as a
@@ -32,6 +77,9 @@ function hasControlCharacter(value: string) {
  * `https://evil.com` — an open redirect out of a sign-in flow, which is exactly
  * where one is most convincing. Anything whose second character is a slash of
  * either kind is therefore refused.
+ *
+ * Same-origin is not the same as safe: see `isPagePath` for the backend routes
+ * that are refused too.
  */
 export function safeRedirectPath(value: string | string[] | undefined) {
   const path = firstParam(value);
@@ -53,6 +101,7 @@ export function safeRedirectPath(value: string | string[] | undefined) {
 
   if (!path.startsWith("/")) return "/portal";
   if (path.startsWith("//") || path.startsWith("/\\")) return "/portal";
+  if (!isPagePath(path)) return "/portal";
   return path;
 }
 
