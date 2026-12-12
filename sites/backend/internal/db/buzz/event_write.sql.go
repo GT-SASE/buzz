@@ -183,9 +183,9 @@ type EventInsertParams struct {
 // check-in at an event with no seats, which takes it FOR SHARE (EventLockShared).
 //
 // The check-in key (checkInCode) is a bearer credential. The queries that write
-// or return it are named in security_test.go: EventInsert and EventLockMany
-// (whole rows, which a handler never copies the key out of), EventRekey and
-// EventPresentKey.
+// or return it are named in security_test.go: EventInsert, EventLockMany and
+// EventLockShared (whole rows, which a handler never copies the key out of),
+// EventRekey and EventPresentKey.
 // One event. A key that is already taken (or any other conflict) inserts nothing
 // and returns no row, so the caller draws another.
 func (q *Queries) EventInsert(ctx context.Context, arg EventInsertParams) (BuzzEvent, error) {
@@ -271,8 +271,10 @@ FOR SHARE
 
 // The event of a check-in at an event with no seats, locked FOR SHARE: scans
 // share it, so a crowd is admitted side by side, while an officer's close,
-// archive or re-price (an UPDATE) still waits for the scans in flight and the
-// next scan reads the result. An event with seats takes EventLockMany instead:
+// archive or re-price (an UPDATE) still waits and the next scan reads the
+// result. Postgres lets a new FOR SHARE ahead of a waiting UPDATE, so during a
+// rush that wait lasts until the rush drains (about a second for 150 scans),
+// not just until the scans in flight end. An event with seats takes EventLockMany instead:
 // its counter is read and then written, so only one scan may hold it.
 func (q *Queries) EventLockShared(ctx context.Context, id string) (BuzzEvent, error) {
 	row := q.db.QueryRow(ctx, eventLockShared, id)
