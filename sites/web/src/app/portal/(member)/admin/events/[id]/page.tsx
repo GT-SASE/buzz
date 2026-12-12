@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { seedDoorQr } from "~/app/portal/_lib/door-qr";
 import { requireOfficer } from "~/app/portal/_lib/session";
 import { Section } from "~/components/site";
 import {
@@ -13,6 +14,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
+import { doorIsShut } from "~/rpc/events";
 import { HydrateClient } from "~/rpc/hydrate";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
@@ -44,7 +46,9 @@ export default async function AdminEventPage({
 }) {
   const { id } = await params;
   await requireOfficer(`/portal/admin/events/${id}`);
-  await orNotFound(eventForPage(id));
+  const event = await orNotFound(eventForPage(id));
+  // The QR the panel shows is drawn here, so it is in the first HTML.
+  if (!doorIsShut(event)) await seedDoorQr(id);
 
   return (
     <HydrateClient>
