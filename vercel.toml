@@ -140,6 +140,15 @@ destination = { service = "backend" }
 source = "/events.ics"
 destination = { service = "backend" }
 
+# One event's calendar file, which the "Add to calendar" links open
+# (cmd/server/event_ics.go). It is below /events, which the web app holds, but
+# no Next route is at /events/<id>/calendar.ics: /events/[id] is one segment and
+# its only child is /card, so this source takes nothing a page answers. The
+# first segment, events, is already reserved from CMS slugs.
+[[rewrites]]
+source = "/events/(.*)/calendar.ics"
+destination = { service = "backend" }
+
 [[rewrites]]
 source = "/(.*)"
 destination = { service = "frontend" }

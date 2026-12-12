@@ -101,7 +101,8 @@ type Event struct {
 
 // Calendar is a VCALENDAR of events.
 type Calendar struct {
-	// ProductID is PRODID: who made the calendar.
+	// ProductID is PRODID: who made the calendar. Name and Description are left
+	// out when empty.
 	ProductID, Name, Description string
 	// RefreshHours is a hint to subscribers for how often to poll; 0 gives none.
 	RefreshHours int
@@ -150,7 +151,9 @@ func (c Calendar) String() string {
 		property("PRODID", Text(c.ProductID)),
 		"CALSCALE:GREGORIAN",
 		"METHOD:PUBLISH",
-		property("X-WR-CALNAME", Text(c.Name)),
+	}
+	if c.Name != "" {
+		lines = append(lines, property("X-WR-CALNAME", Text(c.Name)))
 	}
 	if c.Description != "" {
 		lines = append(lines, property("X-WR-CALDESC", Text(c.Description)))

@@ -17,6 +17,18 @@ export const CHAPTER_ZONE = "America/New_York";
 /** An event stays on the calendar until it is a day old, then moves to past. */
 export const EVENT_SETTLE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * A campus-wide listing SASE did not host: no points and no check-in. It has a
+ * date and no real time, so a calendar gets a whole day for it. The Go feed
+ * (`eventfeed.fromRow`) holds the same rule.
+ */
+export function isReminder(event: {
+  pointsValue: number;
+  checkInEnabled: boolean;
+}) {
+  return event.pointsValue === 0 && !event.checkInEnabled;
+}
+
 /** True once an event is a day old: where /events moves it to the archive. */
 export function isSettled(event: { startsAt: Date }, now = new Date()) {
   return event.startsAt.getTime() < now.getTime() - EVENT_SETTLE_MS;

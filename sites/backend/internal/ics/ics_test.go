@@ -354,3 +354,15 @@ func TestCalendarReadsAWholeFeedBackWithOneUIDPerEventAndEveryTimeInUTC(t *testi
 		t.Errorf("UIDs = %v, want %v", uids, want)
 	}
 }
+
+func TestACalendarWithNoNameOrDescriptionHasNeitherProperty(t *testing.T) {
+	body := Calendar{ProductID: "-//x//EN", Events: []Event{{UID: "u", Summary: "s", Modified: time.Unix(0, 0), Start: time.Unix(0, 0), End: time.Unix(60, 0)}}}.String()
+	for _, absent := range []string{"X-WR-CALNAME", "X-WR-CALDESC", "REFRESH-INTERVAL", "X-PUBLISHED-TTL"} {
+		if strings.Contains(body, absent) {
+			t.Errorf("%s in\n%s", absent, body)
+		}
+	}
+	if !strings.Contains(body, "METHOD:PUBLISH\r\nBEGIN:VEVENT\r\n") {
+		t.Errorf("the event does not follow METHOD:\n%s", body)
+	}
+}
