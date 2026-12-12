@@ -413,6 +413,67 @@ jobs:
           # The bot's endpoint refuses an unsigned interaction before it reaches Go.
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/discord/interactions)" = 401
 
+  # axe on a build that has data. The build job has no DATABASE_URL, so the
+  # public loaders return early and axe sees only the empty states: no events,
+  # no board names, no recruiting notice, no banner, no CMS page. This job
+  # migrates its own Postgres (a service container that lives as long as the
+  # job), fills it with scripts/axe-seed.mjs, builds against it and runs axe on
+  # the pages that data fills. The build job keeps the empty-state run.
+  axe-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The password is PGPASSWORD, as in the go job: pgx (goose), node-postgres
+      # (the build and `next start`, which renders a CMS page on its first
+      # visit) and Bun SQL (the seed) all read it, and a URL without one is not
+      # a password in the repository for gitleaks. Throwaway: the database
+      # exists only inside this job.
+      DATABASE_URL: postgres://postgres@localhost:5432/buzz
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/buzz
+      PGPASSWORD: ci-postgres
+      AXE_SEEDED: "1"
+      # Nothing here calls turbo.
+      TURBO_TOKEN: ""
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+          POSTGRES_DB: buzz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # goose owns the migrations, and it is part of the Go module.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/go.sum
+      - run: bun install --frozen-lockfile
+      - run: bun run db:migrate
+      - run: bun scripts/axe-seed.mjs
+      # `next build` itself, not vercel-build: that goes through turbo, whose
+      # hash leaves DATABASE_URL out (turbo.json passThroughEnv), so a Remote
+      # Cache hit would replay a build made without data. No Next cache is
+      # restored either: its data cache would hand the loaders the empty
+      # answers a build without data stored.
+      - run: bun run build
+      - name: axe on the pages the seed fills
+        run: |
+          bun run --cwd sites/web start -p 3000 > next-start.log 2>&1 &
+          tries=0; until curl -sf -o /dev/null http://localhost:3000/; do tries=$((tries + 1)); [ $tries -ge 60 ] && { cat next-start.log; exit 1; }; sleep 1; done
+          bun scripts/axe-marketing.mjs
+
   secret-history:
     runs-on: ubuntu-latest
     timeout-minutes: 10
