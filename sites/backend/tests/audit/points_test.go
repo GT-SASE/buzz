@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/audit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -23,7 +24,7 @@ func TestRecordPoints(t *testing.T) {
 	}
 	q := buzz.New(pool)
 
-	if err := RecordPoints(t.Context(), q, PointsEntry{Delta: 5, Reason: "none", Source: "kin_award"}); err != nil {
+	if err := audit.RecordPoints(t.Context(), q, audit.PointsEntry{Delta: 5, Reason: "none", Source: "kin_award"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM buzz_points_ledger`); n != 0 {
@@ -31,10 +32,10 @@ func TestRecordPoints(t *testing.T) {
 	}
 
 	long := strings.Repeat("x", 300)
-	if err := RecordPoints(t.Context(), q, PointsEntry{Delta: 3, Reason: long, Source: "kin_group_award", ActedByUserID: "boss"}, "ada", "bea"); err != nil {
+	if err := audit.RecordPoints(t.Context(), q, audit.PointsEntry{Delta: 3, Reason: long, Source: "kin_group_award", ActedByUserID: "boss"}, "ada", "bea"); err != nil {
 		t.Fatal(err)
 	}
-	if err := RecordPoints(t.Context(), q, PointsEntry{Delta: -2, Reason: "removed", Source: "check_in_removed"}, "ada"); err != nil {
+	if err := audit.RecordPoints(t.Context(), q, audit.PointsEntry{Delta: -2, Reason: "removed", Source: "check_in_removed"}, "ada"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -76,7 +77,7 @@ func TestRecordPoints(t *testing.T) {
 	}
 
 	// The table's CHECK holds the source to its list, so a typo is refused whole.
-	if err := RecordPoints(t.Context(), q, PointsEntry{Delta: 1, Reason: "x", Source: "bonus"}, "ada"); err == nil {
+	if err := audit.RecordPoints(t.Context(), q, audit.PointsEntry{Delta: 1, Reason: "x", Source: "bonus"}, "ada"); err == nil {
 		t.Error("a source outside the table's list was written")
 	}
 }

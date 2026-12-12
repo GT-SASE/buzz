@@ -24,9 +24,9 @@ linters:
               desc: rpctest trusts a header for who is calling; import it from _test.go files only
         # The bot's schema has one door: internal/db/bot, which the concurrency suite that
         # runs as bot_app covers. Only the bot's own packages and the wiring in cmd import
-        # it, and only cmd and the bot's own packages import internal/bot, so no RPC
-        # handler imports either. depguard reads direct imports only: a package that
-        # reaches them through a third one is for review.
+        # it, and only cmd, the bot's own packages and their tests in tests/bot import
+        # internal/bot, so no RPC handler imports either. depguard reads direct imports
+        # only: a package that reaches them through a third one is for review.
         bot-schema:
           files:
             - "!**/sites/backend/internal/db/bot/**"
@@ -39,6 +39,7 @@ linters:
           files:
             - "!**/sites/backend/internal/db/bot/**"
             - "!**/sites/backend/internal/bot/**"
+            - "!**/sites/backend/tests/bot/**"
             - "!**/sites/backend/cmd/**"
           deny:
             - pkg: github.com/GT-SASE/buzz/sites/backend/internal/bot
@@ -48,6 +49,7 @@ linters:
           files:
             - "**/sites/backend/internal/db/bot/**"
             - "**/sites/backend/internal/bot/**"
+            - "**/sites/backend/tests/bot/**"
           deny:
             - pkg: github.com/GT-SASE/buzz/sites/backend/internal/db/buzz
               desc: the bot has no access to buzz's tables
