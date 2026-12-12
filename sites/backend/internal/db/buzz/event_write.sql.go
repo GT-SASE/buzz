@@ -310,7 +310,7 @@ type EventPresentKeyRow struct {
 }
 
 // What the projector's code is made of. Sent to nobody: PresentCode answers the
-// code of the window, an officer's, never this.
+// code, an officer's, never this.
 func (q *Queries) EventPresentKey(ctx context.Context, id string) (EventPresentKeyRow, error) {
 	row := q.db.QueryRow(ctx, eventPresentKey, id)
 	var i EventPresentKeyRow

@@ -1,5 +1,5 @@
-// ports: tests/api/check-in-code.test.ts (the shape of a code, the window it is
-// accepted in, and a missing secret), and event-router.test.ts "normalizeCode
+// ports: tests/api/check-in-code.test.ts (the shape of a code, when it is
+// accepted, and a missing secret), and event-router.test.ts "normalizeCode
 // (through event.checkIn)". The vectors are what the TypeScript returned, frozen:
 // they pin the algorithm, so a code on screen survives a deploy.
 package checkincode
@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 // secret is built at run time, so no literal in the source looks like a
@@ -25,34 +24,28 @@ func codes(t *testing.T) Codes {
 	return c
 }
 
-func at(ms int64) time.Time { return time.UnixMilli(ms) }
-
-// Window 0's code, frozen from the TypeScript; every code is now window 0's.
+// The code the TypeScript made for window 0, frozen. Every code is that one now.
 var vectors = []struct {
 	eventID, key string
-	at           int64
 	want         string
 }{
-	{eventID: "e", key: "K", at: 0, want: "K7PQCHEKV"},
-	{eventID: "e", key: "K", at: 1795561200000, want: "K7PQCHEKV"},
+	{eventID: "e", key: "K", want: "K7PQCHEKV"},
 }
 
 func TestCodesMatchTheFrozenVectors(t *testing.T) {
 	c := codes(t)
 	for _, v := range vectors {
-		if got := c.For(v.eventID, v.key, at(v.at)); got != v.want {
-			t.Errorf("For(%q, %q, %d) = %q, want %q", v.eventID, v.key, v.at, got, v.want)
+		if got := c.For(v.eventID, v.key); got != v.want {
+			t.Errorf("For(%q, %q) = %q, want %q", v.eventID, v.key, got, v.want)
 		}
-		if !c.IsCurrent(v.eventID, v.key, v.want, at(v.at)) {
+		if !c.Valid(v.eventID, v.key, v.want) {
 			t.Errorf("the vector %q is not accepted", v.want)
 		}
 	}
 }
 
-const t0 = 1795561200000 // a window boundary
-
-func TestIsTheStoredKeyFollowedByAMACOfTheWindow(t *testing.T) {
-	code := codes(t).For("event-1", "ABCD2345", at(t0))
+func TestIsTheStoredKeyFollowedByAMAC(t *testing.T) {
+	code := codes(t).For("event-1", "ABCD2345")
 	if !strings.HasPrefix(code, "ABCD2345") || len(code) != 8+MACLength {
 		t.Fatalf("code %q is not key + %d characters", code, MACLength)
 	}
@@ -63,36 +56,22 @@ func TestIsTheStoredKeyFollowedByAMACOfTheWindow(t *testing.T) {
 	}
 }
 
-func TestIsStaticAndAcceptedAtAnyTime(t *testing.T) {
-	c := codes(t)
-	win := Window.Milliseconds()
-	code := c.For("event-1", "ABCD2345", at(t0))
-	for _, ms := range []int64{t0 - 1, t0, t0 + win, t0 + 100*win, t0 + 1_000_000*win} {
-		if got := c.For("event-1", "ABCD2345", at(ms)); got != code {
-			t.Errorf("code changed at +%d ms", ms-t0)
-		}
-		if !c.IsCurrent("event-1", "ABCD2345", code, at(ms)) {
-			t.Errorf("refused at +%d ms", ms-t0)
-		}
-	}
-}
-
 func TestRefusesTheBareKeyAnotherEventsMACAGuessAndAShortCode(t *testing.T) {
 	c := codes(t)
-	if c.IsCurrent("event-1", "ABCD2345", "ABCD2345", at(t0)) {
+	if c.Valid("event-1", "ABCD2345", "ABCD2345") {
 		t.Error("the stored key alone was accepted")
 	}
-	crossed := "ABCD2345" + c.For("event-2", "ABCD2345", at(t0))[8:]
-	if c.IsCurrent("event-1", "ABCD2345", crossed, at(t0)) {
+	crossed := "ABCD2345" + c.For("event-2", "ABCD2345")[8:]
+	if c.Valid("event-1", "ABCD2345", crossed) {
 		t.Error("another event's MAC was accepted")
 	}
-	if c.IsCurrent("event-1", "ABCD2345", "ABCD234522222222", at(t0)) {
+	if c.Valid("event-1", "ABCD2345", "ABCD234522222222") {
 		t.Error("a guess at the MAC was accepted")
 	}
-	if c.IsCurrent("event-1", "ABCD2345", "ABCD2345BMMFG2N", at(t0)) {
+	if c.Valid("event-1", "ABCD2345", "ABCD2345BMMFG2N") {
 		t.Error("a MAC cut short was accepted")
 	}
-	if c.IsCurrent("event-1", "ABCD2345", "ZZZZ2345BMMFG2N8", at(t0)) {
+	if c.Valid("event-1", "ABCD2345", "ZZZZ2345BMMFG2N8") {
 		t.Error("another key was accepted")
 	}
 }
@@ -102,7 +81,7 @@ func TestADifferentSecretMakesDifferentCodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if codes(t).For("event-1", "ABCD2345", at(t0)) == other.For("event-1", "ABCD2345", at(t0)) {
+	if codes(t).For("event-1", "ABCD2345") == other.For("event-1", "ABCD2345") {
 		t.Error("two secrets made the same code")
 	}
 }
@@ -139,7 +118,7 @@ func TestFailsClosedWithAShortSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a padded secret of %d characters: %v", MinSecretLen, err)
 	}
-	if plain.For("event-1", "ABCD2345", at(t0)) == padded.For("event-1", "ABCD2345", at(t0)) {
+	if plain.For("event-1", "ABCD2345") == padded.For("event-1", "ABCD2345") {
 		t.Error("the key is made from the value as written, so padding changes it")
 	}
 }
@@ -180,7 +159,7 @@ func TestNewKeyIsAFixedLengthCodeOfTheAlphabetThatNeverRepeats(t *testing.T) {
 	if len(glyphs) != len(Alphabet) {
 		t.Errorf("keys hold %d glyphs, the alphabet has %d", len(glyphs), len(Alphabet))
 	}
-	// Rotation is a revocation, so it has to rotate.
+	// Regenerating is a revocation, so every key has to be a new one.
 	if len(seen) != samples {
 		t.Errorf("%d distinct keys of %d draws", len(seen), samples)
 	}

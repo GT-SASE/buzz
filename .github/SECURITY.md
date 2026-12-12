@@ -26,8 +26,8 @@ hours, and there is no bounty programme.
 
 ## Out of scope
 
-- Check-in codes shared by members with each other. Rotation exists for this;
-  the officer tools regenerate a code and revoke a photographed slide.
+- Check-in codes shared by members with each other. Revoking exists for this;
+  the officer tools regenerate a code and kill a photographed slide.
 - The public site (`/`, `/about`, `/events`, …). It reads no session, only the
   public event calendar, and is meant to be fully public.
 - Any Google account being able to sign in and become a member. That is a

@@ -44,12 +44,7 @@ const at = (iso: string) => timestampFromDate(new Date(iso));
 
 const presentCode = vi.fn((request: { id: string }) => {
   void request;
-  return {
-    code: "ABCD2345EFGH6789",
-    windowEndsAt: Date.now() + 30_000,
-    windowMs: 30_000,
-    serverNow: Date.now(),
-  };
+  return { code: "ABCD2345EFGH6789" };
 });
 
 const getById = vi.fn((request: { id: string; limit?: number }) => {
