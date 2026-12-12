@@ -191,7 +191,13 @@ type reply struct {
 // post sends an empty Connect JSON request to path as role.
 func post(t *testing.T, h http.Handler, path, role string) reply {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, Prefix+path, strings.NewReader("{}"))
+	return postWith(t, t.Context(), h, path, role)
+}
+
+// postWith is post for a caller whose request carries ctx.
+func postWith(t *testing.T, ctx context.Context, h http.Handler, path, role string) reply {
+	t.Helper()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, Prefix+path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	if role != "" {
 		req.Header.Set("X-Test-Role", role)
@@ -295,11 +301,17 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{name: "Panic", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			panic("boom")
 		}},
+		// Out of time, whoever set the clock: the call ran past its budget.
 		{name: "Slow", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			return fmt.Errorf("query: %w", context.DeadlineExceeded)
 		}},
-		{name: "Gone", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
+		// A Canceled error while the caller still waits: the handler's own bug.
+		{name: "Stray", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			return fmt.Errorf("query: %w", context.Canceled)
+		}},
+		// What a query returns when the caller leaves mid-call.
+		{name: "Left", access: buzzv1.Access_ACCESS_MEMBER, run: func(ctx context.Context) error {
+			return fmt.Errorf("query: %w", ctx.Err())
 		}},
 	}
 	m := newProbeMux(t, probes)
@@ -320,10 +332,17 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{"WrappedDriver", "MEMBER", "internal", "Internal server error.", "error", "pq: relation buzz_event does not exist", "u1"},
 		{"Panic", "MEMBER", "internal", "Internal server error.", "error", "panic: boom", "u1"},
 		{"Slow", "MEMBER", "deadline_exceeded", "context deadline exceeded", "error", "query: context deadline exceeded", "u1"},
-		{"Gone", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
+		{"Stray", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
+		{"Left", "MEMBER", "canceled", "context canceled", "info", "context canceled", "u1"},
 	} {
 		m.log.Reset()
-		got := post(t, m, "/test.v1.Probe/"+tc.method, tc.role)
+		ctx := t.Context()
+		if tc.method == "Left" {
+			var leave context.CancelFunc
+			ctx, leave = context.WithCancel(ctx)
+			leave()
+		}
+		got := postWith(t, ctx, m, "/test.v1.Probe/"+tc.method, tc.role)
 		if got.Code != tc.status || got.Message != tc.shown {
 			t.Errorf("%s: client saw %s %q, want %s %q", tc.method, got.Code, got.Message, tc.status, tc.shown)
 		}

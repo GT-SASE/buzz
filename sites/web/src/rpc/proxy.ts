@@ -150,6 +150,19 @@ export async function proxyRpc(
       },
     );
   } catch (error) {
+    if (req.signal.aborted) {
+      // The browser went away. React Query aborts a query when its page does, so
+      // every navigation lands here. Nobody reads the answer, and 499 is the HTTP
+      // status Connect gives canceled, so it adds to no count of 5xx faults.
+      console.info(
+        JSON.stringify({
+          level: "info",
+          event: "rpc.proxy",
+          error: "canceled",
+        }),
+      );
+      return refuse(499, "canceled", "Request canceled.");
+    }
     // Only the name of the failure is logged: the message can hold the address.
     console.error(
       JSON.stringify({

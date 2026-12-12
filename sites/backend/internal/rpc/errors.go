@@ -58,7 +58,8 @@ func (p *panicError) Error() string { return fmt.Sprintf("panic: %v", p.value) }
 
 // failures is the outermost interceptor. It turns a panic into an error, logs
 // every error as an `rpc.error` line, and replaces whatever the client may not
-// see with a bare Internal.
+// see with a bare Internal. The line is warn for a refusal, info for a caller
+// that went away, and error for anything else.
 func failures(log io.Writer) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -78,8 +79,11 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 			if ce := new(*connect.Error); errors.As(err, ce) {
 				line.Message = (*ce).Message()
 			}
-			if expected[shown.Code()] {
+			switch {
+			case expected[shown.Code()]:
 				line.Level = "warn"
+			case gone(ctx, shown):
+				line.Level = "info"
 			}
 			if c.caller != nil {
 				line.UserID, line.Role = &c.caller.ID, &c.caller.Role
@@ -92,6 +96,22 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 			return nil, shown
 		}
 	}
+}
+
+// gone reports whether a failed call is its caller leaving: a browser that
+// navigated away, or the web's proxy giving up on it, which cancels the
+// request's own context and leaves the handler returning that cancellation. That
+// is no fault of ours, and React Query makes a pair of them on every
+// navigation. A Canceled error while the caller still waits is a handler's own
+// bug and stays an error.
+//
+// DeadlineExceeded is never gone. The deadline is the 15 s the web sends as
+// Connect-Timeout-Ms, or the memo's own query timeout: work that ran too long,
+// which is what an operator reads these lines to find. The web's own 15 s timer
+// usually fires first and arrives here as Canceled, but the proxy logs that one
+// as an error line of its own.
+func gone(ctx context.Context, shown *connect.Error) bool {
+	return shown.Code() == connect.CodeCanceled && errors.Is(ctx.Err(), context.Canceled)
 }
 
 // recovered calls next and returns a panic in it as an error.
