@@ -42,9 +42,12 @@ framework = "nextjs"
 # same. That first install is the one unpinned step: no lockfile, so it takes
 # whatever npm serves. package.json's empty `trustedDependencies` keeps it from
 # running any dependency's lifecycle script (Bun's own default list would have
-# run @bufbuild/buf's), so a fresh release can run no code here, and the frozen
-# install that follows lays down only locked versions. A test pins it.
-installCommand = "cd ../.. && git checkout -- bun.lock && bun x bun@1.4.5 install --frozen-lockfile"
+# run @bufbuild/buf's). It still links what it resolved, bins included, and a
+# frozen install does not remove a name bun.lock lacks: a planted
+# node_modules/.bin/git would be on the build's PATH. So every node_modules goes
+# (the restored build cache with them) and the frozen install lays down only
+# locked versions. A test pins it.
+installCommand = "cd ../.. && git checkout -- bun.lock && rm -rf node_modules packages/*/node_modules sites/*/node_modules && bun x bun@1.4.5 install --frozen-lockfile"
 buildCommand = "cd ../.. && bun run vercel-build"
 # Dependabot's branches would each build a preview and use up the 100 deployments
 # a day. Exit 0 skips the build; exit 1 builds, as every other branch and
