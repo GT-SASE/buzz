@@ -118,6 +118,8 @@ describe("vercel deploy", () => {
     expect(backend.buildCommand).toContain(
       'go build -trimpath -ldflags="-s -w" ',
     );
+    // A second -ldflags would replace the first and drop -s -w.
+    expect(backend.buildCommand?.match(/-ldflags/g)).toHaveLength(1);
     expect(frontend.buildCommand).not.toContain("migrate");
 
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
