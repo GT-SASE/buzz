@@ -16,6 +16,7 @@ import (
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/announcement"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
@@ -150,16 +151,62 @@ func TestAnnouncementIsKeptForTheTTLAndReadAgainWithNone(t *testing.T) {
 }
 
 // The caller sets its own deadline (Connect-Timeout-Ms) and may hang up. Neither
-// reaches the query, which others may be waiting on, so a call that is already
-// over still reads the row and is not logged as a fault.
+// reaches the query, which others may be waiting on: a caller that leaves while
+// the query runs is answered with its own context's error, as Connect reports it,
+// and the query goes on for the next caller.
 func TestAnnouncementDoesNotFollowTheCallersContext(t *testing.T) {
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO buzz_page (slug, title, published) VALUES ($1, 'Kickoff', true)`, announcement.Slug); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Rollback(context.WithoutCancel(t.Context())) }() // a no-op once rolled back below
+	if _, err := lock.Exec(t.Context(), `LOCK TABLE buzz_page IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := New(pool, time.Hour)
+	call := func(ctx context.Context) (*connect.Response[buzzv1.PublicServiceAnnouncementResponse], error) {
+		return svc.Announcement(ctx, connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
+	}
 	ctx, cancel := context.WithCancel(t.Context())
+	left := make(chan error, 1)
+	go func() {
+		_, err := call(ctx)
+		left <- err
+	}()
+	eventually(t, "the query to wait for the lock", func() bool {
+		var n int
+		err := pool.QueryRow(t.Context(),
+			`SELECT count(*) FROM pg_stat_activity
+			  WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid()
+			    AND query ILIKE '%FROM buzz_page%'`).Scan(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	})
 	cancel()
-	res, err := New(pool, 0).Announcement(ctx, connect.NewRequest(&buzzv1.PublicServiceAnnouncementRequest{}))
-	if err != nil || res.Msg == nil {
-		t.Fatalf("with a canceled context: %v, want an answer", err)
+	select {
+	case err := <-left:
+		if shown := rpc.Public(err); err == nil || shown.Code() != connect.CodeCanceled {
+			t.Fatalf("the caller that hung up got %v, want Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the caller that hung up is still waiting for the query")
+	}
+
+	if err := lock.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := call(t.Context())
+	if err != nil || res.Msg.GetBanner().GetMessage() != "Kickoff" {
+		t.Fatalf("the next caller = %v, %v; want the banner the query read", res, err)
 	}
 }
 

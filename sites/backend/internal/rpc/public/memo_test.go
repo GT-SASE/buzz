@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 )
 
@@ -133,27 +135,207 @@ func TestMemoCallersOfARunningReadShareIt(t *testing.T) {
 	}
 }
 
-// The read runs on its own deadline, not the caller's: a caller that hung up, or
-// sent a deadline that is over, does not fail the callers sharing its read.
+// The read runs on its own deadline, not the caller's: a caller that hangs up
+// while it runs does not fail the callers sharing it.
 func TestMemoReadIsNotTheCallers(t *testing.T) {
 	m, _ := newClockedMemo(0)
 	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	var live bool
-	var left time.Duration
-	_, err := m.get(ctx, func(ctx context.Context) (int, error) {
-		live = ctx.Err() == nil
+	type seen struct {
+		live bool
+		left time.Duration
+	}
+	read := make(chan seen, 1)
+	_, _ = m.get(ctx, func(ctx context.Context) (int, error) {
+		cancel() // the caller hangs up while its read runs
+		s := seen{live: ctx.Err() == nil}
 		if d, ok := ctx.Deadline(); ok {
-			left = time.Until(d)
+			s.left = time.Until(d)
 		}
+		read <- s
 		return 1, nil
 	})
-	if err != nil || !live {
-		t.Fatalf("a read for a caller that is gone: err = %v, live = %v; want it to run", err, live)
+	got := <-read
+	if !got.live {
+		t.Error("the read ended with its caller's context")
 	}
-	if left <= 0 || left > queryTimeout {
-		t.Errorf("the read has %v left, want a deadline within %v", left, queryTimeout)
+	if got.left <= 0 || got.left > queryTimeout {
+		t.Errorf("the read has %v left, want a deadline within %v", got.left, queryTimeout)
 	}
+}
+
+// held is a read that waits for free, and counts the times it started. Its
+// answer is v.
+type held struct {
+	v       int
+	started chan struct{} // closed when the first read starts
+	release chan struct{}
+	reads   atomic.Int32
+	once    sync.Once
+}
+
+func newHeld(t *testing.T, v int) *held {
+	h := &held{v: v, started: make(chan struct{}), release: make(chan struct{})}
+	t.Cleanup(h.free) // a test that fails leaves no read waiting
+	return h
+}
+
+func (h *held) load(context.Context) (int, error) {
+	if h.reads.Add(1) == 1 {
+		close(h.started)
+	}
+	<-h.release
+	return h.v, nil
+}
+
+func (h *held) free() { h.once.Do(func() { close(h.release) }) }
+
+// answer is what a call returned.
+type answer struct {
+	v   int
+	err error
+}
+
+// ask makes the call on a goroutine of its own, and answers on the channel.
+func ask(ctx context.Context, get func(context.Context) (int, error)) <-chan answer {
+	c := make(chan answer, 1)
+	go func() {
+		v, err := get(ctx)
+		c <- answer{v, err}
+	}()
+	return c
+}
+
+// within is the answer of a call that must have come back by now: a read that
+// waits for a caller who has no time for it never does, so it fails after a wait
+// no machine takes to answer.
+func within(t *testing.T, what string, c <-chan answer) answer {
+	t.Helper()
+	select {
+	case a := <-c:
+		return a
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s: still waiting", what)
+		return answer{}
+	}
+}
+
+// A caller waits for a read no longer than it has time for: one whose deadline
+// passes is answered with that, however long the read takes, and the read goes on
+// for the callers still waiting. A call after it is served from the memo.
+func TestMemoCallerLeavesWhenItsDeadlinePasses(t *testing.T) {
+	m, _ := newClockedMemo(time.Hour)
+	h := newHeld(t, 7)
+
+	short, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	begun := time.Now()
+	a := within(t, "the caller with a deadline of 50 ms", ask(short, func(ctx context.Context) (int, error) { return m.get(ctx, h.load) }))
+	if !errors.Is(a.err, context.DeadlineExceeded) || rpc.Public(a.err).Code() != connect.CodeDeadlineExceeded {
+		t.Fatalf("the caller whose deadline passed got %v, want DeadlineExceeded", a.err)
+	}
+	if took := time.Since(begun); took > 2*time.Second {
+		t.Errorf("it left after %v, want about 50 ms", took)
+	}
+
+	<-h.started // the read goes on without it
+	b := ask(t.Context(), func(ctx context.Context) (int, error) { return m.get(ctx, h.load) })
+	h.free()
+	if r := within(t, "the caller with no deadline", b); r.err != nil || r.v != 7 {
+		t.Errorf("the caller with no deadline = %d, %v; want the answer of the read", r.v, r.err)
+	}
+	if got, err := m.get(t.Context(), h.load); err != nil || got != 7 {
+		t.Errorf("a call inside the ttl = %d, %v; want the answer kept", got, err)
+	}
+	if n := h.reads.Load(); n != 1 {
+		t.Errorf("%d reads, want 1 for the three callers", n)
+	}
+}
+
+// The caller that started a read may be the one who hangs up, with nobody else
+// waiting: its read still ends and is kept for the next call.
+func TestMemoReadOfACallerThatHungUpIsKept(t *testing.T) {
+	m, _ := newClockedMemo(time.Hour)
+	h := newHeld(t, 7)
+	ctx, cancel := context.WithCancel(t.Context())
+	a := ask(ctx, func(ctx context.Context) (int, error) { return m.get(ctx, h.load) })
+	<-h.started
+	cancel()
+	if r := within(t, "the caller that hung up", a); !errors.Is(r.err, context.Canceled) || rpc.Public(r.err).Code() != connect.CodeCanceled {
+		t.Fatalf("the caller that hung up got %v, want Canceled", r.err)
+	}
+	h.free()
+	eventually(t, "the read to be kept", func() bool { return !m.readAt().IsZero() })
+	if got, err := m.get(t.Context(), h.load); err != nil || got != 7 || h.reads.Load() != 1 {
+		t.Errorf("the next call = %d, %v after %d reads; want the answer kept", got, err, h.reads.Load())
+	}
+}
+
+// The read runs where nothing can recover a panic in it, and a panic there ends
+// the process: it comes back to the callers as an error, and is not kept.
+func TestMemoPanicInTheReadIsAnErrorForItsCallers(t *testing.T) {
+	m, _ := newClockedMemo(time.Hour)
+	_, err := m.get(t.Context(), func(context.Context) (int, error) { panic("no such column") })
+	if err == nil || !strings.Contains(err.Error(), "no such column") {
+		t.Fatalf("err = %v, want the panic as an error", err)
+	}
+	if code := rpc.Public(err).Code(); code != connect.CodeInternal {
+		t.Errorf("code = %v, want Internal", code)
+	}
+	if got, err := m.get(t.Context(), counter(new(atomic.Int32))); err != nil || got != 1 {
+		t.Errorf("the call after it = %d, %v; want a read", got, err)
+	}
+}
+
+// tableLen is how many memos a keyed memo holds.
+func tableLen[T any](k *keyed[T]) int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return len(k.memos)
+}
+
+// The caller who started the read of a key may hang up while it runs. Its memo
+// stays the key's, so the next caller for the key joins the read and the answer
+// is kept: it is not a second read of the same key.
+func TestKeyedMemoReadOfACallerThatHungUpIsJoinedAndKept(t *testing.T) {
+	k, _ := newClockedKeyed(time.Hour, nil)
+	h := newHeld(t, 7)
+	get := func(ctx context.Context) (int, error) { return k.get(ctx, "page", h.load) }
+	ctx, cancel := context.WithCancel(t.Context())
+	a := ask(ctx, get)
+	<-h.started
+	cancel()
+	if r := within(t, "the caller that hung up", a); !errors.Is(r.err, context.Canceled) {
+		t.Fatalf("the caller that hung up got %v, want Canceled", r.err)
+	}
+	second := ask(t.Context(), get)
+	h.free()
+	if r := within(t, "the second caller", second); r.err != nil || r.v != 7 {
+		t.Errorf("the second caller = %d, %v; want the answer of the one read", r.v, r.err)
+	}
+	if got, err := get(t.Context()); err != nil || got != 7 {
+		t.Errorf("a call inside the ttl = %d, %v; want the answer kept", got, err)
+	}
+	if n := h.reads.Load(); n != 1 {
+		t.Errorf("%d reads of the key, want 1", n)
+	}
+	if n := tableLen(k); n != 1 {
+		t.Errorf("%d memos, want the one of the key", n)
+	}
+}
+
+// A read that finds nothing worth keeping leaves no memo behind, though the only
+// caller that waited for it hung up: the read still ends, and a flood of made-up
+// keys from callers that hang up must not fill the table.
+func TestKeyedMemoReadOfACallerThatHungUpLeavesNothingWhenItFindsNothing(t *testing.T) {
+	k, _ := newClockedKeyed(time.Hour, nil)
+	h := newHeld(t, 0) // a miss
+	ctx, cancel := context.WithCancel(t.Context())
+	a := ask(ctx, func(ctx context.Context) (int, error) { return k.get(ctx, "made-up", h.load) })
+	<-h.started
+	cancel()
+	within(t, "the caller that hung up", a)
+	h.free()
+	eventually(t, "the miss to leave the table", func() bool { return tableLen(k) == 0 })
 }
 
 // found is what the keyed tests read: 0 is a miss, anything else a real answer.
