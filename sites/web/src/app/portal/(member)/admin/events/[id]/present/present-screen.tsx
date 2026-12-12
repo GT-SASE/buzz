@@ -9,7 +9,17 @@ import { useEffect } from "react";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
-import { eventDetail, projectorInput } from "~/rpc/events";
+import { doorIsShut, eventDetail, projectorInput } from "~/rpc/events";
+
+/** How often the wall asks while the door is open, or about to be. */
+const WALL_POLL_MS = 10_000;
+/**
+ * How often it asks once the door is shut. Not never: an officer reopens a door
+ * (switches check-in on, restores an archived event) from their own device, and
+ * the wall learns that only by asking. A minute costs a sixth of the open
+ * door's requests, and a reopened door shows its QR within it.
+ */
+const SHUT_POLL_MS = 60_000;
 
 export function PresentScreen({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -60,11 +70,19 @@ export function PresentScreen({ eventId }: { eventId: string }) {
 
   // Polled: the count on the wall is the only feedback an officer gets that the
   // door is working, and a stale zero looks like a broken QR. The wall reads
-  // the count, not the names, so it asks for the smallest door-list page.
+  // the count, not the names, so it asks for the smallest door-list page. A
+  // door that is not open yet is asked at the fast rate, so its QR appears
+  // within a poll of opening; a shut one is asked slowly (see SHUT_POLL_MS).
+  // Before the first answer it asks at the fast rate too, so a failed first
+  // load heals.
   const detail = useQuery(
     EventService.method.getById,
     projectorInput(eventId),
-    { refetchInterval: 10_000, select: eventDetail },
+    {
+      refetchInterval: ({ state: { data } }) =>
+        data && doorIsShut(data) ? SHUT_POLL_MS : WALL_POLL_MS,
+      select: eventDetail,
+    },
   );
 
   const event = detail.data?.event;
@@ -119,6 +137,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
                 eventId={event.id}
                 showCode
                 codeClassName="text-[clamp(1rem,2vw,1.75rem)] text-white/80"
+                statusClassName="text-[clamp(1.125rem,2.2vw,2.25rem)]"
                 className="aspect-square h-full max-h-[min(66vh,40rem)] w-auto max-w-full rounded-lg bg-white p-5 sm:p-8"
               />
             </div>

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -30,8 +31,11 @@ import (
 // is free.
 const attempts = 5
 
-// windowMs is how long a code is on screen, in the milliseconds PresentCode says.
-const windowMs = int32(checkincode.Window / time.Millisecond)
+// oldTabWindow is what the deprecated window fields of PresentCode still say. A
+// portal tab opened before the code went static asks again when window_ends_at
+// comes, so a zero there would make it ask every 400 ms for as long as the tab
+// stays open. Nothing current reads them; they can go once no such tab can be.
+const oldTabWindow = 30 * time.Second
 
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 
@@ -78,21 +82,52 @@ func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
 	return notify.InviteEvent{ID: row.ID, Title: row.Title, StartsAt: row.StartsAt, Location: row.Location.String, Description: row.Description.String}
 }
 
-// recipients loads who RSVPed to an event: the members told when it changes or is
-// cancelled. Not the members the same call moved off the waitlist, who are told by
-// the notice of their seat: the one calendar entry of an event is not sent them
-// twice.
-func (s *Service) recipients(eventID string, promoted []notify.Recipient) func(context.Context) ([]notify.Recipient, error) {
-	return func(ctx context.Context) ([]notify.Recipient, error) {
-		rows, err := s.q.EventRsvpRecipients(ctx, eventID)
-		out := make([]notify.Recipient, 0, len(rows))
-		for _, r := range rows {
-			if !slices.ContainsFunc(promoted, func(m notify.Recipient) bool { return m.ID == r.ID }) {
-				out = append(out, notify.Recipient{ID: r.ID, Email: r.Email})
-			}
-		}
-		return out, err
+// toldOf is the occurrences an edit tells the members who RSVPed about, one for each
+// of rows, with the members that edit moved off its waitlist (promoted[i] for
+// rows[i]). Those are not in the occurrence's recipients: they are told by the
+// notice of their seat, and the one calendar entry of an event is not sent them
+// twice. Who RSVPed to all of them is read in one statement, by whichever occurrence
+// is asked first, and the others take their share, so an edit of a series reads once
+// however many occurrences it has. Only a read that succeeded is kept: one that
+// failed or hung costs the occurrence that asked, and the next asks again, under its
+// own time.
+func (s *Service) toldOf(rows []buzz.BuzzEvent, promoted [][]notify.Recipient) []notify.Occurrence {
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
 	}
+	var mu sync.Mutex
+	var rsvped map[string][]notify.Recipient // nil until a read has succeeded
+	read := func(ctx context.Context) (map[string][]notify.Recipient, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if rsvped != nil {
+			return rsvped, nil
+		}
+		found, err := s.q.EventRsvpRecipientsOf(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		byEvent := make(map[string][]notify.Recipient, len(ids))
+		for _, r := range found {
+			byEvent[r.EventID] = append(byEvent[r.EventID], notify.Recipient{ID: r.ID, Email: r.Email})
+		}
+		rsvped = byEvent
+		return rsvped, nil
+	}
+	out := make([]notify.Occurrence, len(rows))
+	for i, row := range rows {
+		out[i] = notify.Occurrence{Event: inviteEvent(row), Recipients: func(ctx context.Context) ([]notify.Recipient, error) {
+			byEvent, err := read(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return slices.DeleteFunc(slices.Clone(byEvent[row.ID]), func(m notify.Recipient) bool {
+				return slices.ContainsFunc(promoted[i], func(p notify.Recipient) bool { return p.ID == m.ID })
+			}), nil
+		}}
+	}
+	return out
 }
 
 // insertEvent inserts one event, drawing a fresh key if the one drawn is already
@@ -371,22 +406,32 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// undoes the edit. Whether an event has started is read now, after the lock
 	// wait and the commit, as the TypeScript's Date.now() is.
 	now := s.now()
-	var notices []notify.Notice
+	var movedRows []buzz.BuzzEvent
+	var movedPromoted [][]notify.Recipient
 	for _, r := range results {
-		moved := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
-		if !moved || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
+		shifted := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
+		if !shifted || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(r.row), notify.Moved, s.recipients(r.row.ID, r.promoted), len(notices) == 0))
+		movedRows, movedPromoted = append(movedRows, r.row), append(movedPromoted, r.promoted)
 	}
+	moved := s.toldOf(movedRows, movedPromoted)
+	// Every member the edit moved is told, however long the mail server takes: the
+	// handler keeps sending past the web's 15 s abort. One ceiling, under the
+	// server's WriteTimeout, ends a server that hung. The members who got a seat are
+	// told first, and with the rest through one set of senders, so a slow promotion
+	// of one occurrence does not hold up the others.
+	ctx, cancel := s.notify.WithCeiling(ctx)
+	defer cancel()
 	var promoted int32
+	var seated []notify.Promotion
 	for _, r := range results {
 		promoted += count(len(r.promoted))
-		s.notify.WaitlistPromotion(ctx, inviteEvent(r.row), r.promoted)
+		seated = append(seated, notify.Promotion{Event: inviteEvent(r.row), Members: r.promoted})
 	}
 	invites := notify.NoNotice
-	if len(notices) > 0 {
-		invites = notify.SumNotices(notices)
+	if len(moved) > 0 || promoted > 0 {
+		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, seated, true)
 	}
 
 	row := results[mine].row
@@ -533,15 +578,22 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 			if err != nil {
 				return err
 			}
-			// A cancel while it was archived freed seats it could not give away, so a
-			// restore gives them to whoever has waited longest.
-			var moved []notify.Recipient
-			if !archive {
-				if moved, err = s.promoteInSavepoint(ctx, tx, row, s.now()); err != nil {
-					return err
-				}
+			changes = append(changes, row)
+		}
+
+		// A cancel while it was archived freed seats it could not give away, so a
+		// restore gives them to whoever has waited longest. The rows stay locked
+		// until the commit, so as in Update the line of every occurrence is moved by
+		// one statement in one savepoint, once all of them are written.
+		promoted = make([][]notify.Recipient, len(changes))
+		if !archive && len(changes) > 0 {
+			moved, err := s.promoteManyInSavepoint(ctx, tx, changes, s.now())
+			if err != nil {
+				return err
 			}
-			changes, promoted = append(changes, row), append(promoted, moved)
+			for i, row := range changes {
+				promoted[i] = moved[row.ID]
+			}
 		}
 
 		if len(changes) > 0 {
@@ -570,26 +622,33 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 	if archive {
 		change = notify.Cancelled
 	}
-	var notices []notify.Notice
+	var toldRows []buzz.BuzzEvent
+	var toldPromoted [][]notify.Recipient
 	for i, row := range changes {
 		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID, promoted[i]), len(notices) == 0))
+		toldRows, toldPromoted = append(toldRows, row), append(toldPromoted, promoted[i])
 	}
+	told := s.toldOf(toldRows, toldPromoted)
+	// Every member is told, as in Update: one ceiling, and the promotions first and
+	// through the same senders.
+	ctx, cancel := s.notify.WithCeiling(ctx)
+	defer cancel()
+	var seated []notify.Promotion
 	for i, row := range changes {
-		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])
+		seated = append(seated, notify.Promotion{Event: inviteEvent(row), Members: promoted[i]})
 	}
 	invites := notify.NoNotice
-	if len(notices) > 0 {
-		invites = notify.SumNotices(notices)
+	if len(told) > 0 || slices.ContainsFunc(promoted, func(m []notify.Recipient) bool { return len(m) > 0 }) {
+		invites = s.notify.EventChange(ctx, s.q, change, told, seated, true)
 	}
 	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
 		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),
 	}), nil
 }
 
-// RegenerateCode is revocation: rotating the stored key kills a photographed
+// RegenerateCode is revocation: drawing a new stored key kills a photographed
 // poster, and every code made from the old one, at once.
 func (s *Service) RegenerateCode(ctx context.Context, req *connect.Request[buzzv1.EventServiceRegenerateCodeRequest]) (*connect.Response[buzzv1.EventServiceRegenerateCodeResponse], error) {
 	caller, err := rpc.CallerFrom(ctx)
@@ -629,10 +688,10 @@ func (s *Service) RegenerateCode(ctx context.Context, req *connect.Request[buzzv
 	return nil, rpc.Refuse(connect.CodeInternal, "Could not revoke that code.")
 }
 
-// PresentCode is the code to show on the projector right now, and when it
-// changes. The screen asks again at window_ends_at; server_now lets it correct
-// for a wrong clock on the laptop driving the projector. Only an officer is sent
-// it, because it admits whoever reads it.
+// PresentCode is the code to show on the projector. It stays the same until
+// RegenerateCode draws a new key. Only an officer is sent it, because it admits
+// whoever reads it. The window fields are deprecated and kept only for
+// oldTabWindow.
 func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.EventServicePresentCodeRequest]) (*connect.Response[buzzv1.EventServicePresentCodeResponse], error) {
 	ev, err := s.q.EventPresentKey(ctx, req.Msg.Id)
 	if noRows(err) {
@@ -646,11 +705,17 @@ func (s *Service) PresentCode(ctx context.Context, req *connect.Request[buzzv1.E
 		// Fail closed: a constant in its place would make every code forgeable.
 		return nil, rpc.Refuse(connect.CodeInternal, "Check-in is not configured on this deployment.")
 	}
-	now := s.now()
-	return connect.NewResponse(&buzzv1.EventServicePresentCodeResponse{
-		Code:         codes.For(ev.ID, ev.CheckInCode, now),
-		WindowEndsAt: float64(checkincode.WindowEnd(now).UnixMilli()),
-		WindowMs:     windowMs,
-		ServerNow:    float64(now.UnixMilli()),
-	}), nil
+	res := &buzzv1.EventServicePresentCodeResponse{Code: codes.For(ev.ID, ev.CheckInCode)}
+	setOldTabWindow(res, s.now())
+	return connect.NewResponse(res), nil
+}
+
+// setOldTabWindow fills the deprecated fields of PresentCode. It is the one place
+// that touches them, so it is the one place that silences staticcheck.
+//
+//nolint:staticcheck // SA1019: deprecated on purpose, still answered for oldTabWindow.
+func setOldTabWindow(res *buzzv1.EventServicePresentCodeResponse, now time.Time) {
+	res.WindowEndsAt = float64(now.Add(oldTabWindow).UnixMilli())
+	res.WindowMs = int32(oldTabWindow / time.Millisecond)
+	res.ServerNow = float64(now.UnixMilli())
 }

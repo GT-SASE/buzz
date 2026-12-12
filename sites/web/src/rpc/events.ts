@@ -152,6 +152,23 @@ export function eventDetail(answer: EventServiceGetByIdResponse) {
 }
 
 /**
+ * The door cannot fill: the event is archived, has check-in switched off, is
+ * past, or came with no event at all. Not the same as "not open yet", which
+ * opens by itself. It takes the raw answer, so a `refetchInterval` can read it
+ * from `query.state.data`, where a `select` has not run. The officer's roster
+ * stops polling by it and the projector slows down by it.
+ */
+export function doorIsShut(answer: EventServiceGetByIdResponse) {
+  const { event } = answer;
+  return (
+    !event ||
+    event.archivedAt !== undefined ||
+    !event.checkInEnabled ||
+    answer.isPast
+  );
+}
+
+/**
  * What the projector asks `getById` for: one door-list row, the fewest the
  * contract allows. The wall shows `rosterTotal`, which counts every check-in
  * whatever the page size, so the other ninety-nine names and emails the default

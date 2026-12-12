@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"sync"
@@ -11,10 +12,6 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
-
-// sendBatch is how many messages go out at once: Gmail throttles a burst of
-// parallel connections (SEND_BATCH).
-const sendBatch = 5
 
 // Recipient is a member a message goes to.
 type Recipient struct{ ID, Email string }
@@ -40,7 +37,9 @@ func (n *Notifier) MemberInvite(ctx context.Context, method Method, e InviteEven
 	if method == Cancel {
 		subject, text = "Cancelled: "+e.Title, "Your RSVP for "+e.Title+" is cancelled."
 	}
-	return n.send(context.WithoutCancel(ctx), method, e, to, subject, text)
+	ctx, cancel := detach(ctx)
+	defer cancel()
+	return n.send(ctx, method, e, to, subject, text)
 }
 
 func (n *Notifier) send(ctx context.Context, method Method, e InviteEvent, to, subject, text string) bool {
@@ -56,53 +55,6 @@ func (n *Notifier) send(ctx context.Context, method Method, e InviteEvent, to, s
 		return false
 	}
 	return true
-}
-
-// inBatches runs send for each item, sendBatch at a time, and counts the ones
-// that did not go out.
-func inBatches[T any](items []T, send func(T) bool) (sent, failed int32) {
-	for i := 0; i < len(items); i += sendBatch {
-		var wg sync.WaitGroup
-		var went, lost atomic.Int32
-		for _, item := range items[i:min(i+sendBatch, len(items))] {
-			wg.Go(func() {
-				if send(item) {
-					went.Add(1)
-				} else {
-					lost.Add(1)
-				}
-			})
-		}
-		wg.Wait()
-		sent, failed = sent+went.Load(), failed+lost.Load()
-	}
-	return sent, failed
-}
-
-// toMembers sends one message to each member who has not opted out of category,
-// in batches, and tells the officer how it went. A lookup that fails counts as
-// one failure so the officer is still told.
-func (n *Notifier) toMembers(ctx context.Context, q *buzz.Queries, category Category, load func(context.Context) ([]Recipient, error), send func(to string) bool) Notice {
-	recipients, err := load(ctx)
-	var optedOut map[string]bool
-	if err == nil {
-		optedOut, err = OptedOutOf(ctx, q, category)
-	}
-	if err != nil {
-		n.log().ErrorContext(ctx, "Could not notify members", "category", string(category), "err", err)
-		return Notice{Failed: 1, Channel: ChannelOff}
-	}
-	var wanted []Recipient
-	var skipped int32
-	for _, r := range recipients {
-		if optedOut[r.ID] {
-			skipped++
-		} else {
-			wanted = append(wanted, r)
-		}
-	}
-	sent, failed := inBatches(wanted, func(r Recipient) bool { return send(r.Email) })
-	return Notice{Sent: sent, Failed: failed, Skipped: skipped, Channel: ChannelOff}
 }
 
 // whenLayout is how the channel post writes a start: Intl's en-US with a short
@@ -128,67 +80,202 @@ func eventChannelPost(site string, e InviteEvent, change Change) string {
 	return "Changed: " + e.Title + " is now " + when + where + ".\n" + link
 }
 
-// EventChange tells everyone who RSVPed about a time or place change, a
-// cancellation or a restore. The email is the calendar invite itself (same
-// entry, later sequence), so the calendar updates and nobody gets two messages.
-// A member who switched event emails off keeps the old entry. The channel post
-// goes out whoever RSVPed, and only when post is set: an edit that moved many
-// occurrences posts once. Call it after the change has committed, never inside
-// its transaction.
-func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, e InviteEvent, change Change, recipients func(context.Context) ([]Recipient, error), post bool) Notice {
+// Occurrence is one event a change touched, and how to find the members who RSVPed
+// to it.
+type Occurrence struct {
+	Event      InviteEvent
+	Recipients func(context.Context) ([]Recipient, error)
+}
+
+// Promotion is the members an edit moved off the waitlist of an event onto a seat.
+type Promotion struct {
+	Event   InviteEvent
+	Members []Recipient
+}
+
+// EventChange tells everyone who RSVPed to the occurrences of an edit about a time
+// or place change, a cancellation or a restore, and the members the edit moved off
+// a waitlist onto a seat that they have one. The email is the calendar invite
+// itself (same entry, later sequence), so the calendar updates and nobody gets two
+// messages. A member who switched event emails off keeps the old entry; that is
+// looked up once for the whole edit. A promotion answers something the member did,
+// so it ignores the opt-out (see MemberChange), and a member the edit moved up is
+// in promotions and not in the occurrence's Recipients. Every message of the edit
+// goes out through one set of senders, under ctx's deadline (see WithCeiling): the
+// promotions first, which need no lookup and go out while the lookups of who else
+// to tell run, so a lookup that hangs does not hold them back and a slow promotion
+// holds one sender and not the edit. The Notice counts the messages about the
+// change, not the promotions. The channel post is about the first occurrence, goes
+// out whoever RSVPed, and only when post is set: an edit that moved many
+// occurrences posts once. It runs beside the emails, so a slow mail server cannot
+// use up its time. Call it after the change has committed, never inside its
+// transaction.
+func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, promotions []Promotion, post bool) Notice {
 	// The change has committed. A request that is cancelled now must not drop the
 	// message, so the send outlives the request.
-	ctx = context.WithoutCancel(ctx)
+	ctx, cancel := detach(ctx)
+	defer cancel()
+
+	channel := ChannelOff
+	var posting sync.WaitGroup
+	if post && len(occurrences) > 0 {
+		posting.Go(func() { channel = n.PostToChannel(ctx, eventChannelPost(n.Site, occurrences[0].Event, change)) })
+	}
+	notice := n.inviteRSVPs(ctx, q, change, occurrences, promotions)
+	posting.Wait()
+	notice.Channel = channel
+	return notice
+}
+
+// queueInvites reads who to tell and queues each occurrence's invites as its read
+// returns, so one that is slow, hangs or fails holds back only itself, and the
+// ones already queued go out. A read that fails or hangs counts as one failure for
+// its occurrence, since how many members it holds is not known, and the next
+// occurrence reads for itself. Nobody may be emailed before the opt-outs are known,
+// so they are read once, when the first occurrence with a member to tell has
+// returned, and not at all when nobody RSVPed: when they cannot be read nobody is
+// told, since an opted-out member must not be, and every member loaded counts as
+// failed. Each read has its own time (Notifier.Lookup), and together they get half of
+// the time the messages have left, so what they find always has the other half to go
+// out in; an occurrence not read by then counts as failed. told counts the invites
+// that went out; wanted, failed and skipped are for the Notice. It runs beside the
+// senders, which take the invites as they are queued.
+func (n *Notifier) queueInvites(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, queue chan<- job, told *atomic.Int32) (wanted, failed, skipped int32) {
 	method := Request
 	if change == Cancelled {
 		method = Cancel
 	}
-	notice := n.toMembers(ctx, q, CategoryEvent, recipients, func(to string) bool {
-		return n.sendInvite(ctx, method, e, to, change)
-	})
-	if post {
-		notice.Channel = n.PostToChannel(ctx, eventChannelPost(n.Site, e, change))
+	lookup := cmp.Or(n.Lookup, DefaultLookup)
+	reads := ctx
+	if d, ok := ctx.Deadline(); ok {
+		var stop context.CancelFunc
+		reads, stop = context.WithDeadline(ctx, time.Now().Add(time.Until(d)/2))
+		defer stop()
 	}
-	return notice
+
+	var optedOut map[string]bool
+	var optErr error
+	var optRead bool
+	for _, o := range occurrences {
+		rs, err := within(reads, lookup, o.Recipients)
+		if err != nil {
+			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
+			failed++
+			continue
+		}
+		if len(rs) == 0 {
+			continue
+		}
+		if !optRead {
+			optRead = true
+			optedOut, optErr = within(reads, lookup, func(ctx context.Context) (map[string]bool, error) { return OptedOutOf(ctx, q, CategoryEvent) })
+			if optErr != nil {
+				n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", optErr)
+			}
+		}
+		if optErr != nil {
+			failed += int32(len(rs)) //nolint:gosec // G115: the members of one event, far below 2^31.
+			continue
+		}
+		for _, r := range rs {
+			if optedOut[r.ID] {
+				skipped++
+				continue
+			}
+			wanted++
+			queue <- job{ctx, func(ctx context.Context) bool {
+				ok := n.sendInvite(ctx, method, o.Event, r.Email, change)
+				if ok {
+					told.Add(1)
+				}
+				return ok
+			}}
+		}
+	}
+	return wanted, failed, skipped
 }
 
-// WaitlistPromotion tells the members who just moved off a waitlist onto a seat.
-// It is transactional like a committee decision, so it ignores the event-email
-// opt-out: it answers something the member did (joining the waitlist), and they
-// hold a seat that goes to the next person if they never learn they have it. The
-// email is the calendar invite, the same entry an RSVP creates. No channel post:
-// it concerns one member, not the chapter.
-func (n *Notifier) WaitlistPromotion(ctx context.Context, e InviteEvent, promoted []Recipient) Notice {
+// inviteRSVPs sends the promotions, then each occurrence's invite to the members who
+// RSVPed and have not opted out of event emails, all through one set of senders, and
+// tells the officer how the invites went. The promotions are in the queue before
+// anything is looked up, and the lookups run beside the senders, which take the
+// invites as they are queued.
+func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, promotions []Promotion) Notice {
+	// A member who holds a seat they do not know of is worse off than one who has an
+	// old calendar time, so the promotions are first in the queue.
+	seats := 0
+	for _, p := range promotions {
+		seats += len(p.Members)
+	}
+	queue := make(chan job, seats)
+	for _, p := range promotions {
+		for _, m := range p.Members {
+			queue <- job{ctx, func(ctx context.Context) bool { return n.sendInvite(ctx, Request, p.Event, m.Email, Promoted) }}
+		}
+	}
+
+	var told atomic.Int32
+	var wanted, failed, skipped int32
+	go func() {
+		defer close(queue)
+		wanted, failed, skipped = n.queueInvites(ctx, q, change, occurrences, queue, &told)
+	}()
+	sendAll(n.log(), queue)
+
+	// sendAll returned after the queue was closed, which is after the lookups' answers.
+	sent := told.Load()
+	return Notice{Sent: sent, Failed: failed + wanted - sent, Skipped: skipped, Channel: ChannelOff}
+}
+
+// MemberChange sends what a member's own RSVP or cancel sends once it has committed:
+// own, the message to the member (nil for none), and the promotions of the members
+// who just moved off a waitlist onto a seat, who are told with the same calendar
+// entry an RSVP creates. All of it goes through one set of senders, own first, so a
+// request has at most sendBatch messages on the wire and the member's own message
+// does not wait behind the promotions. Each answers to its own deadline. own gets
+// WithBudget, so the member has an answer inside the web's 15 s. The promotions get
+// WithCeiling: a member moved up holds a seat they do not know of until told, and
+// nothing tells them later, so the answer waits for them, and a slow mail server and
+// a long line can hold it past the web's 15 s. A promotion is transactional like a
+// committee decision, so it ignores the event-email opt-out: it answers something
+// the member did (joining the waitlist), and the seat goes to the next person if
+// they never learn they have it. No channel post: it concerns one member, not the
+// chapter. The Notice counts the promotions; own reports for itself.
+func (n *Notifier) MemberChange(ctx context.Context, e InviteEvent, own func(context.Context) bool, promoted []Recipient) Notice {
+	budget, stopBudget := n.WithBudget(ctx)
+	defer stopBudget()
+	ceiling, stopCeiling := n.WithCeiling(ctx)
+	defer stopCeiling()
+
+	queue := make(chan job, 1+len(promoted))
+	var ownSent bool
+	if own != nil {
+		queue <- job{budget, func(ctx context.Context) bool { ownSent = own(ctx); return ownSent }}
+	}
+	for _, r := range promoted {
+		queue <- job{ceiling, func(ctx context.Context) bool { return n.sendInvite(ctx, Request, e, r.Email, Promoted) }}
+	}
+	close(queue)
+	sent, failed := sendAll(n.log(), queue)
+
 	if len(promoted) == 0 {
 		return NoNotice
 	}
-	ctx = context.WithoutCancel(ctx)
-	sent, failed := inBatches(promoted, func(r Recipient) bool {
-		return n.sendInvite(ctx, Request, e, r.Email, Promoted)
-	})
+	if own != nil {
+		if ownSent {
+			sent--
+		} else {
+			failed--
+		}
+	}
 	return Notice{Sent: sent, Failed: failed, Channel: ChannelOff}
 }
 
-// PromotionInvite is WaitlistPromotion for one member, who asked for the seat the
+// PromotionInvite is the promotion message for one member, who asked for the seat the
 // message tells them they have: the same calendar entry, and whether it went out,
 // which is false when no mail account is set. Call it after the commit.
 func (n *Notifier) PromotionInvite(ctx context.Context, e InviteEvent, to string) bool {
-	return n.sendInvite(context.WithoutCancel(ctx), Request, e, to, Promoted)
-}
-
-// SumNotices is several notices as one, for an edit that touched a whole series.
-func SumNotices(notices []Notice) Notice {
-	sum := Notice{Channel: ChannelOff}
-	for _, n := range notices {
-		sum.Sent += n.Sent
-		sum.Failed += n.Failed
-		sum.Skipped += n.Skipped
-		switch {
-		case n.Channel == ChannelFailed:
-			sum.Channel = ChannelFailed
-		case n.Channel == ChannelPosted && sum.Channel != ChannelFailed:
-			sum.Channel = ChannelPosted
-		}
-	}
-	return sum
+	ctx, cancel := detach(ctx)
+	defer cancel()
+	return n.sendInvite(ctx, Request, e, to, Promoted)
 }

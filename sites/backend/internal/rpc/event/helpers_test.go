@@ -1,6 +1,7 @@
 package event
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -62,9 +63,35 @@ type fakeMail struct {
 	// cannot tell from the new until the commit.
 	probe func() any
 	seen  []any
+	// delay holds every send for that long, and hang holds it until its context
+	// ends, as a mail server that is slow or never answers does. Set them before
+	// the call under test.
+	delay time.Duration
+	hang  bool
+	// live is how many sends are under way, mostIn the most there were at once, and
+	// started who each was for, in the order they began.
+	live, mostIn int
+	started      []string
 }
 
-func (f *fakeMail) Send(_ context.Context, m mail.Message) error {
+func (f *fakeMail) Send(ctx context.Context, m mail.Message) error {
+	f.mu.Lock()
+	f.live++
+	f.mostIn = max(f.mostIn, f.live)
+	f.started = append(f.started, m.To)
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.live--
+		f.mu.Unlock()
+	}()
+	if f.hang || f.delay > 0 {
+		select {
+		case <-time.After(cmp.Or(f.delay, time.Hour)):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.probe != nil {

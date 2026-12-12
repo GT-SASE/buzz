@@ -1,8 +1,8 @@
 // ports: tests/integration/check-in.integration.test.ts "never carries
 // checkInCode in myEvents, myStats, upcoming or home", and the fields
 // publicEventColumns leaves out of event.ts. No method of the service sends the
-// stored key but PresentCode, which sends the code of one 30 second window made
-// from it, to an officer, and nothing else.
+// stored key but PresentCode, which sends the code made from it (the key and a
+// MAC), to an officer, and nothing else.
 package event
 
 import (
@@ -141,7 +141,7 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	}
 	// The member's own writes: the door, a seat, and giving one up.
 	bob := f.as("bob")
-	if res, err := checkIn(bob, live(t, "b", "ZQXKEY28", clock)); err != nil {
+	if res, err := checkIn(bob, live(t, "b", "ZQXKEY28")); err != nil {
 		t.Fatal(err)
 	} else {
 		answers = append(answers, res)
@@ -179,10 +179,10 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	}
 }
 
-// PresentCode sends the code of a window, which is the key and a MAC of the window
-// and so admits whoever reads it, to an officer. It is not the key alone, which
-// admits nobody, and not what a member may read.
-func TestPresentCodeSendsTheCodeOfTheWindowNotTheKeyAlone(t *testing.T) {
+// PresentCode sends the code, which is the key and a MAC of the event and so
+// admits whoever reads it, to an officer. It is not the key alone, which admits
+// nobody, and not what a member may read.
+func TestPresentCodeSendsTheCodeNotTheKeyAlone(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "a", key: "ZQXKEY27", startsAt: clock})
 	res, err := f.as("officer").PresentCode(t.Context(), req(&buzzv1.EventServicePresentCodeRequest{Id: "a"}))
@@ -255,7 +255,7 @@ func TestNoReadReturnsTheCheckInKey(t *testing.T) {
 	answers = append(answers, rsvps.Msg)
 	// The member holds a valid code, which starts with the key: what comes
 	// back names the event and not the key.
-	peeked, err := ada.Peek(t.Context(), req(&buzzv1.EventServicePeekRequest{Code: live(t, "open", keys[1], clock)}))
+	peeked, err := ada.Peek(t.Context(), req(&buzzv1.EventServicePeekRequest{Code: live(t, "open", keys[1])}))
 	if err != nil {
 		t.Fatal(err)
 	}

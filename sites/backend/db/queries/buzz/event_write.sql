@@ -103,7 +103,7 @@ RETURNING id, title;
 
 -- name: EventPresentKey :one
 -- What the projector's code is made of. Sent to nobody: PresentCode answers the
--- code of the window, an officer's, never this.
+-- code, an officer's, never this.
 SELECT id, "checkInCode" FROM buzz_event WHERE id = $1;
 
 -- name: EventUserByEmail :one
@@ -190,12 +190,13 @@ WITH picked AS (
 )
 SELECT event_id, user_id AS id, email FROM picked ORDER BY event_id, created_at, user_id;
 
--- name: EventRsvpRecipients :many
--- Who RSVPed: the members told when an event changes or is cancelled.
-SELECT u.id, u.email
+-- name: EventRsvpRecipientsOf :many
+-- Who RSVPed to each of the events: the members told when events change or are
+-- cancelled, read once for a whole series.
+SELECT r."eventId" AS event_id, u.id, u.email
 FROM buzz_event_rsvp r
 JOIN buzz_user u ON u.id = r."userId"
-WHERE r."eventId" = $1;
+WHERE r."eventId" = ANY(@event_ids::text[]);
 
 -- name: EventCheckInExists :one
 SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2);
