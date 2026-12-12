@@ -1,0 +1,104 @@
+{
+  "year": "{{year}}",
+  "elections": [
+    {
+      "id": "e-nominating",
+      "title": "Nominating",
+      "phase": "ELECTION_PHASE_NOMINATING",
+      "opens_at": "2099-01-01T12:00:00.123Z",
+      "min_check_ins": 3,
+      "positions": [
+        {
+          "id": "p-nom-vp",
+          "title": "Vice President",
+          "candidates": [
+            {
+              "id": "c-nom-me",
+              "name": "Me Member",
+              "statement": "I will run the meetings."
+            }
+          ]
+        },
+        {
+          "id": "p-nom-sec",
+          "title": "Secretary"
+        }
+      ]
+    },
+    {
+      "id": "e-voting",
+      "title": "Voting",
+      "phase": "ELECTION_PHASE_VOTING",
+      "closes_at": "2099-06-01T12:00:00Z",
+      "min_check_ins": 1,
+      "roll_frozen": true,
+      "positions": [
+        {
+          "id": "p-vote-chair",
+          "title": "Chair",
+          "candidates": [
+            {
+              "id": "c-vote-cara",
+              "name": "Cara",
+              "statement": "Cara for chair."
+            },
+            {
+              "id": "c-vote-other",
+              "name": "Other One",
+              "statement": "Other for chair."
+            }
+          ]
+        },
+        {
+          "id": "p-vote-sec",
+          "title": "Secretary"
+        }
+      ]
+    },
+    {
+      "id": "e-published",
+      "title": "Published",
+      "phase": "ELECTION_PHASE_PUBLISHED",
+      "min_check_ins": 2,
+      "roll_frozen": true,
+      "positions": [
+        {
+          "id": "p-pub-pres",
+          "title": "President",
+          "candidates": [
+            {
+              "id": "c-pub-alice",
+              "name": "Alice",
+              "statement": "Alice for president.",
+              "votes": 4
+            }
+          ]
+        },
+        {
+          "id": "p-pub-tre",
+          "title": "Treasurer",
+          "candidates": [
+            {
+              "id": "c-pub-me-tre",
+              "name": "Me Member",
+              "statement": "Treasurer, approved.",
+              "votes": 1
+            },
+            {
+              "id": "c-pub-bob",
+              "name": "Member",
+              "statement": "Bob for treasurer.",
+              "votes": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e-bare",
+      "title": "Bare",
+      "phase": "ELECTION_PHASE_NOMINATING",
+      "min_check_ins": 4
+    }
+  ]
+}
