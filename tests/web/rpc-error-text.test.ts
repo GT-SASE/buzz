@@ -7,6 +7,7 @@ import { ViolationsSchema } from "../../packages/contract/src/gen/buf/validate/v
 import { AuthService } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
 
 const { errorText } = await import("../../sites/web/src/rpc/errors");
+const { proxyRpc } = await import("../../sites/web/src/rpc/proxy");
 
 const OFFLINE = "Could not reach the server. Try again.";
 const SESSION_ENDED = "Your sign-in expired. Sign in again.";
@@ -108,6 +109,48 @@ describe("what a member reads when the session ended", () => {
           headers: { "content-type": "text/plain" },
         }),
     );
+    expect(errorText(error)).toBe(SESSION_ENDED);
+  });
+});
+
+describe("what a member reads when Go's 401 reaches the browser through the proxy", () => {
+  // The browser's call goes through `proxyRpc`; this serves it from a stand-in
+  // for Go that answers what the test says.
+  const upstream = { answer: (): Response => Response.json({}) };
+  const through = Bun.serve({
+    port: 0,
+    fetch: (req) =>
+      proxyRpc(req, ["buzz.v1.AuthService", "Whoami"], {
+        target: {
+          baseUrl: "http://backend.test",
+          internalSecret: "s".repeat(40),
+        },
+        onDrain: () => undefined,
+        fetch: (() =>
+          Promise.resolve(upstream.answer())) as unknown as typeof fetch,
+        allowed: new Map([["buzz.v1.AuthService", new Set(["Whoami"])]]),
+      }),
+  });
+  afterAll(() => through.stop(true));
+
+  it.each([
+    [
+      "Go's usual body",
+      () =>
+        JSON.stringify({ code: "unauthenticated", message: "UNAUTHORIZED" }),
+    ],
+    ["an empty body", () => ""],
+    ["a body that is not JSON", () => "not json {"],
+    ["a JSON null", () => "null"],
+  ])("is the sign-in instruction for a 401 with %s", async (_, body) => {
+    upstream.answer = () =>
+      new Response(body(), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      });
+    const error = await client(through.url.origin)
+      .whoami({})
+      .catch((caught: unknown) => caught);
     expect(errorText(error)).toBe(SESSION_ENDED);
   });
 });
