@@ -187,9 +187,6 @@ func TestCurrentAnswersAsItAlwaysDid(t *testing.T) {
 			}
 			path := filepath.Join("testdata", "current-"+who+".json")
 			if *update {
-				if err := os.MkdirAll("testdata", 0o755); err != nil {
-					t.Fatal(err)
-				}
 				if err := os.WriteFile(path, currentJSON(t, got), 0o644); err != nil { //nolint:gosec // G306: a golden file, read by the next run.
 					t.Fatal(err)
 				}
