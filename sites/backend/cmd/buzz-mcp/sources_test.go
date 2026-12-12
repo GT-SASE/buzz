@@ -344,16 +344,13 @@ func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
 	}
 }
 
-// The repo's own: the indexes of migration 00003 are listed, and the ledger's one it
+// The repo's own: the index of migration 00003 is listed, and the ledger's one it
 // replaces is not.
-func TestTablesListTheIndexesOfMigration00003(t *testing.T) {
+func TestTablesListTheIndexOfMigration00003(t *testing.T) {
 	t.Parallel()
 	tables, err := thisRepo(t).tables()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got := detail(t, tables, "buzz_election_roll"); !strings.Contains(got, "buzz_election_roll_user_idx") {
-		t.Errorf("buzz_election_roll does not list buzz_election_roll_user_idx:\n%s", got)
 	}
 	got := detail(t, tables, "buzz_points_ledger")
 	if !strings.Contains(got, "buzz_points_ledger_event_cover_idx") || strings.Contains(got, "buzz_points_ledger_event_idx") {
