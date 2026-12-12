@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -78,21 +79,46 @@ func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
 	return notify.InviteEvent{ID: row.ID, Title: row.Title, StartsAt: row.StartsAt, Location: row.Location.String, Description: row.Description.String}
 }
 
-// recipients loads who RSVPed to an event: the members told when it changes or is
-// cancelled. Not the members the same call moved off the waitlist, who are told by
-// the notice of their seat: the one calendar entry of an event is not sent them
-// twice.
-func (s *Service) recipients(eventID string, promoted []notify.Recipient) func(context.Context) ([]notify.Recipient, error) {
-	return func(ctx context.Context) ([]notify.Recipient, error) {
-		rows, err := s.q.EventRsvpRecipients(ctx, eventID)
-		out := make([]notify.Recipient, 0, len(rows))
-		for _, r := range rows {
-			if !slices.ContainsFunc(promoted, func(m notify.Recipient) bool { return m.ID == r.ID }) {
-				out = append(out, notify.Recipient{ID: r.ID, Email: r.Email})
-			}
-		}
-		return out, err
+// toldOf is the occurrences an edit tells the members who RSVPed about, one for each
+// of rows, with the members that edit moved off its waitlist (promoted[i] for
+// rows[i]). Those are not in the occurrence's recipients: they are told by the
+// notice of their seat, and the one calendar entry of an event is not sent them
+// twice. Who RSVPed to all of them is read in one statement, by whichever occurrence
+// is asked first, and the others take their share, so an edit of a series reads once
+// however many occurrences it has.
+func (s *Service) toldOf(rows []buzz.BuzzEvent, promoted [][]notify.Recipient) []notify.Occurrence {
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
 	}
+	var once sync.Once
+	var rsvped map[string][]notify.Recipient
+	var readErr error
+	read := func(ctx context.Context) {
+		once.Do(func() {
+			var found []buzz.EventRsvpRecipientsOfRow
+			if found, readErr = s.q.EventRsvpRecipientsOf(ctx, ids); readErr != nil {
+				return
+			}
+			rsvped = make(map[string][]notify.Recipient, len(ids))
+			for _, r := range found {
+				rsvped[r.EventID] = append(rsvped[r.EventID], notify.Recipient{ID: r.ID, Email: r.Email})
+			}
+		})
+	}
+	out := make([]notify.Occurrence, len(rows))
+	for i, row := range rows {
+		out[i] = notify.Occurrence{Event: inviteEvent(row), Recipients: func(ctx context.Context) ([]notify.Recipient, error) {
+			read(ctx)
+			if readErr != nil {
+				return nil, readErr
+			}
+			return slices.DeleteFunc(slices.Clone(rsvped[row.ID]), func(m notify.Recipient) bool {
+				return slices.ContainsFunc(promoted[i], func(p notify.Recipient) bool { return p.ID == m.ID })
+			}), nil
+		}}
+	}
+	return out
 }
 
 // insertEvent inserts one event, drawing a fresh key if the one drawn is already
@@ -371,14 +397,16 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// undoes the edit. Whether an event has started is read now, after the lock
 	// wait and the commit, as the TypeScript's Date.now() is.
 	now := s.now()
-	var moved []notify.Occurrence
+	var movedRows []buzz.BuzzEvent
+	var movedPromoted [][]notify.Recipient
 	for _, r := range results {
 		shifted := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
 		if !shifted || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		moved = append(moved, notify.Occurrence{Event: inviteEvent(r.row), Recipients: s.recipients(r.row.ID, r.promoted)})
+		movedRows, movedPromoted = append(movedRows, r.row), append(movedPromoted, r.promoted)
 	}
+	moved := s.toldOf(movedRows, movedPromoted)
 	// Every member the edit moved is told, however long the mail server takes: the
 	// handler keeps sending past the web's 15 s abort. One ceiling, under the
 	// server's WriteTimeout, ends a server that hung. The members who got a seat are
@@ -578,13 +606,15 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 	if archive {
 		change = notify.Cancelled
 	}
-	var told []notify.Occurrence
+	var toldRows []buzz.BuzzEvent
+	var toldPromoted [][]notify.Recipient
 	for i, row := range changes {
 		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		told = append(told, notify.Occurrence{Event: inviteEvent(row), Recipients: s.recipients(row.ID, promoted[i])})
+		toldRows, toldPromoted = append(toldRows, row), append(toldPromoted, promoted[i])
 	}
+	told := s.toldOf(toldRows, toldPromoted)
 	// Every member is told, as in Update: one ceiling, and the promotions first and
 	// through the same senders.
 	ctx, cancel := s.notify.WithCeiling(ctx)

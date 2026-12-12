@@ -127,47 +127,59 @@ func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, change Chan
 	return notice
 }
 
-// invite is the calendar entry of an event, and the member it goes to.
-type invite struct {
-	event InviteEvent
-	to    string
-}
-
-// inviteesOf is the members of the occurrences who RSVPed and have not opted out of
-// event emails, and the Notice's Failed and Skipped for the lookups. Each lookup has
-// its own time (Notifier.Lookup), so one that hangs costs the occurrences after it
-// that time and no more. An occurrence whose RSVPs cannot be loaded counts as one
-// failure, since how many members it holds is not known. When the opt-outs cannot
-// be read nobody is told, since an opted-out member must not be, and every member
-// loaded counts as failed.
-func (n *Notifier) inviteesOf(ctx context.Context, q *buzz.Queries, occurrences []Occurrence) (wanted []invite, failed, skipped int32) {
+// queueInvites reads who to tell and queues each occurrence's invites as its read
+// returns, so one that is slow or hangs holds back only the occurrences after it,
+// and not the ones already queued. The opt-outs are read first, once, because nobody
+// may be emailed before they are known: when they cannot be read nobody is told, since
+// an opted-out member must not be, and every member loaded counts as failed. An
+// occurrence whose RSVPs cannot be loaded counts as one failure, since how many
+// members it holds is not known. Each read has its own time (Notifier.Lookup), and
+// together they get half of the time the messages have left, so what they find always
+// has the other half to go out in. told counts the invites that went out; wanted,
+// failed and skipped are for the Notice. It runs beside the senders, which take the
+// invites as they are queued.
+func (n *Notifier) queueInvites(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, queue chan<- job, told *atomic.Int32) (wanted, failed, skipped int32) {
+	if len(occurrences) == 0 {
+		return 0, 0, 0
+	}
+	method := Request
+	if change == Cancelled {
+		method = Cancel
+	}
 	lookup := cmp.Or(n.Lookup, DefaultLookup)
-	rsvped := make([][]Recipient, len(occurrences))
-	var loaded int
-	for i, o := range occurrences {
-		rs, err := within(ctx, lookup, o.Recipients)
-		if err != nil {
+	reads := ctx
+	if d, ok := ctx.Deadline(); ok {
+		var stop context.CancelFunc
+		reads, stop = context.WithDeadline(ctx, time.Now().Add(time.Until(d)/2))
+		defer stop()
+	}
+
+	optedOut, optErr := within(reads, lookup, func(ctx context.Context) (map[string]bool, error) { return OptedOutOf(ctx, q, CategoryEvent) })
+	if optErr != nil {
+		n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", optErr)
+	}
+	for _, o := range occurrences {
+		rs, err := within(reads, lookup, o.Recipients)
+		switch {
+		case err != nil:
 			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
 			failed++
-			continue
-		}
-		rsvped[i], loaded = rs, loaded+len(rs)
-	}
-	var optedOut map[string]bool
-	if loaded > 0 {
-		var err error
-		optedOut, err = within(ctx, lookup, func(ctx context.Context) (map[string]bool, error) { return OptedOutOf(ctx, q, CategoryEvent) })
-		if err != nil {
-			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
-			return nil, failed + int32(loaded), 0 //nolint:gosec // G115: the members of a few dozen events, far below 2^31.
-		}
-	}
-	for i, rs := range rsvped {
-		for _, r := range rs {
-			if optedOut[r.ID] {
-				skipped++
-			} else {
-				wanted = append(wanted, invite{occurrences[i].Event, r.Email})
+		case optErr != nil:
+			failed += int32(len(rs)) //nolint:gosec // G115: the members of one event, far below 2^31.
+		default:
+			for _, r := range rs {
+				if optedOut[r.ID] {
+					skipped++
+					continue
+				}
+				wanted++
+				queue <- job{ctx, func(ctx context.Context) bool {
+					ok := n.sendInvite(ctx, method, o.Event, r.Email, change)
+					if ok {
+						told.Add(1)
+					}
+					return ok
+				}}
 			}
 		}
 	}
@@ -180,11 +192,6 @@ func (n *Notifier) inviteesOf(ctx context.Context, q *buzz.Queries, occurrences 
 // anything is looked up, and the lookups run beside the senders, which take the
 // invites as they are queued.
 func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, promotions []Promotion) Notice {
-	method := Request
-	if change == Cancelled {
-		method = Cancel
-	}
-
 	// A member who holds a seat they do not know of is worse off than one who has an
 	// old calendar time, so the promotions are first in the queue.
 	seats := 0
@@ -199,20 +206,10 @@ func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Chan
 	}
 
 	var told atomic.Int32
-	var failed, skipped, wanted int32
+	var wanted, failed, skipped int32
 	go func() {
 		defer close(queue)
-		list, f, s := n.inviteesOf(ctx, q, occurrences)
-		for _, w := range list {
-			queue <- job{ctx, func(ctx context.Context) bool {
-				ok := n.sendInvite(ctx, method, w.event, w.to, change)
-				if ok {
-					told.Add(1)
-				}
-				return ok
-			}}
-		}
-		failed, skipped, wanted = f, s, int32(len(list)) //nolint:gosec // G115: as above.
+		wanted, failed, skipped = n.queueInvites(ctx, q, change, occurrences, queue, &told)
 	}()
 	sendAll(n.log(), queue)
 

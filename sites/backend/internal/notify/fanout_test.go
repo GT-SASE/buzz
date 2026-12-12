@@ -369,6 +369,55 @@ func TestEventChangeLooksUpTheOccurrencesAfterOneThatHangs(t *testing.T) {
 	}
 }
 
+// slowMembers is the Recipients of occurrence i: three members of its own, found
+// after the time a read takes, as a database that is slow does.
+func slowMembers(i int, took time.Duration) func(context.Context) ([]Recipient, error) {
+	return func(ctx context.Context) ([]Recipient, error) {
+		select {
+		case <-time.After(took):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		out := make([]Recipient, 3)
+		for j := range out {
+			out[j] = Recipient{ID: fmt.Sprintf("o%dm%d", i, j), Email: fmt.Sprintf("o%dm%d@example.com", i, j)}
+		}
+		return out, nil
+	}
+}
+
+// An occurrence's invites are queued when its own read returns, so the reads of the
+// occurrences after it, however slow, do not hold them back. Here the reads of ten
+// occurrences take 1.5 s together, over the second the messages have: the first ones
+// are told, and the last are not read at all, and counted failed. Reading them all
+// first left nobody told, as the opt-outs were read after them, with the time gone.
+func TestEventChangeSendsAnOccurrencesInvitesAsSoonAsItsLookupReturns(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	r := newRig()
+	var series []Occurrence
+	for i := range 10 {
+		e := fallGBM
+		e.ID = fmt.Sprintf("evt-%d", i)
+		series = append(series, Occurrence{Event: e, Recipients: slowMembers(i, 150*time.Millisecond)})
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	start := time.Now()
+	got := r.n.EventChange(ctx, q, Moved, series, nil, false)
+
+	if wall := time.Since(start); wall > 3*time.Second {
+		t.Errorf("took %v for a deadline of 1 s", wall)
+	}
+	if got.Sent < 3 || got.Sent >= 30 || got.Failed == 0 {
+		t.Errorf("notice = %+v, want the first occurrences' invites sent and the last read too late", got)
+	}
+	if sent := tos(r.m.sent); !slices.Contains(sent, "o0m0@example.com") || slices.Contains(sent, "o9m0@example.com") {
+		t.Errorf("sent to %v, want the first occurrence told and the last not", sent)
+	}
+}
+
 // A member's own message and the promotions share one set of senders: never more
 // than sendBatch on the wire, and the member's own is among the first to start, not
 // behind a line of promotions.

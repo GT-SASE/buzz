@@ -1,11 +1,16 @@
 package event
 
 import (
+	"context"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 )
 
@@ -387,5 +392,54 @@ func TestCancelRsvpTellsTheWaiterItMovedUpEvenWhenTheCallersBudgetIsSpent(t *tes
 
 	if got := f.seatMessages(); got != 1 {
 		t.Errorf("%d members were told a seat opened, want bob", got)
+	}
+}
+
+// countingDB counts the statements that start with a query's name, which sqlc writes
+// as the first line of each.
+type countingDB struct {
+	buzz.DBTX
+	mu    sync.Mutex
+	names []string
+}
+
+func (c *countingDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	c.mu.Lock()
+	c.names = append(c.names, strings.TrimPrefix(strings.SplitN(sql, "\n", 2)[0], "-- name: "))
+	c.mu.Unlock()
+	return c.DBTX.Query(ctx, sql, args...)
+}
+
+func (c *countingDB) count(prefix string) (n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, name := range c.names {
+		if strings.HasPrefix(name, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+// An edit of a series reads who RSVPed to every occurrence in one statement, not one
+// for each, so ten occurrences are one read of the members before the first invite.
+func TestUpdateOfASeriesReadsWhoRSVPedToAllItsOccurrencesInOneStatement(t *testing.T) {
+	f := setup(t)
+	rows := f.series("one read", 10)
+	for _, id := range f.users(3) {
+		for _, o := range rows {
+			f.rsvp(o.ID, id, clock)
+		}
+	}
+	counted := &countingDB{DBTX: f.pool}
+	f.svc.q = buzz.New(counted)
+
+	res := update(t, f.as("officer"), editing(rows[0], future, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(rows[0].StartsAt.Add(hour)) }))
+
+	if got := res.Invites; got.Sent != 30 || got.Failed != 0 {
+		t.Errorf("invites = %v, want all 30 sent", got)
+	}
+	if n := counted.count("EventRsvpRecipients"); n != 1 {
+		t.Errorf("who RSVPed was read in %d statements, want 1 for the 10 occurrences", n)
 	}
 }
