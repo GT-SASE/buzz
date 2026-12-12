@@ -5,20 +5,11 @@ import {
   TransportProvider,
 } from "@connectrpc/connect-query";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { createQueryClient } from "./query-client";
+import { getQueryClient } from "./browser-query-client";
 import { PROXY_PATH, TRANSPORT_KEY } from "./shared";
-
-let clientQueryClientSingleton: QueryClient | undefined = undefined;
-const getQueryClient = () => {
-  // Server: always make a new query client
-  if (typeof window === "undefined") return createQueryClient();
-  // Browser: use singleton pattern to keep the same query client
-  clientQueryClientSingleton ??= createQueryClient();
-  return clientQueryClientSingleton;
-};
 
 function getBaseUrl() {
   if (typeof window !== "undefined") return window.location.origin;
