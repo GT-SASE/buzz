@@ -204,8 +204,8 @@ to a scratch database on the runner's own Postgres and migrates it first.
 ### Google OAuth redirect URIs
 
 Google only needs the production callback. `AUTH_REDIRECT_PROXY_URL` sends
-every other origin (localhost, Vercel previews) through it, which is what stops
-`redirect_uri_mismatch`. On Vercel it is derived from the production domain
+every other origin (localhost, and a Vercel preview that shares production's
+`AUTH_SECRET`) through it, which is what stops `redirect_uri_mismatch`. On Vercel it is derived from the production domain
 (`SITE_URL`, below); locally you set it.
 
 ```
@@ -226,8 +226,12 @@ because a team's generated hosts cannot be told apart from another project's.
 
 Signing in on a Vercel preview through this proxy needs the preview to share
 production's `AUTH_SECRET`, which this repo advises against: anyone who can push
-a branch can read it from the build and forge sign-in state. An owner who accepts
-that lists the exact preview origin in `AUTH_PROXY_ALLOWED_ORIGINS`.
+a branch can read it from the build and forge sign-in state. An owner who
+accepts that as a deliberate exception lists only an immutable deployment URL
+(`https://buzz-<hash>-sasegt.vercel.app`) in `AUTH_PROXY_ALLOWED_ORIGINS`, never
+a `-git-` branch URL, which serves whatever was last pushed to that branch, and
+removes the entry when done. Production also forwards a code only to the sender's
+own callback URL (`<origin>/api/auth/callback/google`), never to another path.
 
 ### Vercel
 
@@ -235,7 +239,7 @@ Project settings → Environment Variables, for Production and Preview:
 
 ```
 DATABASE_URL         the same Postgres, or a separate one for previews
-AUTH_SECRET          a value of its own on Preview, never production's: anyone who can read it on Preview can forge sign-in state, and production refuses a state sealed with another secret
+AUTH_SECRET          a value of its own on Preview. Production's is a deliberate exception only (see Google OAuth redirect URIs): anyone who can read it on Preview can forge sign-in state, and production refuses a state sealed with another secret
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
 ```

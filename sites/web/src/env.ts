@@ -46,7 +46,10 @@ export const env = createEnv({
      * any port, are always allowed (packages/auth/src/proxy-guard.ts). Set it
      * for any other origin that signs in through production, such as a second
      * domain. A Vercel preview can sign in this way only if it shares
-     * production's AUTH_SECRET, which the repo advises against.
+     * production's AUTH_SECRET, which the repo advises against. If you accept
+     * that, list only an immutable deployment URL (`https://buzz-<hash>-sasegt.vercel.app`),
+     * never a `-git-` branch URL, which serves whatever was last pushed, and
+     * remove it when done.
      */
     AUTH_PROXY_ALLOWED_ORIGINS: z
       .string()

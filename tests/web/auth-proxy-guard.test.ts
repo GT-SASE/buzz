@@ -2,8 +2,9 @@
  * Production is the Google redirect proxy: Auth.js forwards the code to the
  * `origin` inside the sealed state, whatever it is. The guard in front of the
  * handlers refuses any origin that is not production, localhost or listed
- * exactly in AUTH_PROXY_ALLOWED_ORIGINS. States here are sealed with Auth.js's own
- * `encode`, as a holder of AUTH_SECRET would, and the control cases run the
+ * exactly in AUTH_PROXY_ALLOWED_ORIGINS, and any value that is not that
+ * origin's own Google callback URL, because Auth.js appends the code to the
+ * string as it is. States here are sealed with Auth.js's own `encode`, as a holder of AUTH_SECRET would, and the control cases run the
  * real Auth.js callback so the refusals cannot pass by an unreadable state.
  */
 import { Auth } from "@auth/core";
@@ -30,7 +31,8 @@ const PRODUCTION = "https://buzz.example";
 const CODE = "4/0AVictimCode";
 const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
 
-const callback = (origin: string) => `${origin}/api/auth/callback/google`;
+const CALLBACK_PATH = "/api/auth/callback/google";
+const callback = (origin: string) => `${origin}${CALLBACK_PATH}`;
 
 /** A state as Auth.js seals it: salt `encodedState`, payload `{ origin, random }`. */
 function seal(origin: unknown, { secret = SECRET } = {}) {
@@ -53,7 +55,11 @@ const inner = async (req: Request) => {
   innerCalls.push(req);
   return new Response("inner");
 };
-const options = { secret: SECRET, siteUrl: PRODUCTION };
+const options = {
+  secret: SECRET,
+  siteUrl: PRODUCTION,
+  callbackPath: CALLBACK_PATH,
+};
 const guarded = guardRedirectProxy(inner, options);
 
 function expectRefused(res: Response) {
@@ -129,6 +135,37 @@ describe("guardRedirectProxy refuses a state whose origin is not ours", () => {
     ["a look-alike 127.0.0.1", callback("http://127.0.0.1.attacker.example")],
     ["https localhost", callback("https://localhost:3000")],
     ["a non-http scheme", "javascript:alert(1)"],
+    [
+      "an allowed origin with another path",
+      `${PRODUCTION}/api/auth/callback/other`,
+    ],
+    [
+      "an allowed origin with a path that goes on",
+      `${callback(PRODUCTION)}/more`,
+    ],
+    ["an allowed origin with a trailing slash", `${callback(PRODUCTION)}/`],
+    ["an allowed origin with no path", "http://localhost:3000"],
+    [
+      "an open redirect on localhost",
+      "http://localhost:8080/redirect?url=https://attacker.example/c",
+    ],
+    [
+      "the callback with a query added",
+      `${callback("http://localhost:3000")}?next=https://attacker.example`,
+    ],
+    ["the callback with an empty query", `${callback(PRODUCTION)}?`],
+    ["the callback with a hash added", `${callback(PRODUCTION)}#x`],
+    ["the callback with an empty hash", `${callback(PRODUCTION)}#`],
+    ["a blob URL of an allowed origin", `blob:${callback(PRODUCTION)}`],
+    [
+      "userinfo that makes another host look like localhost",
+      "http://localhost@attacker.example/api/auth/callback/google",
+    ],
+    [
+      "userinfo on an allowed origin",
+      "http://user:pass@localhost:3000/api/auth/callback/google",
+    ],
+    ["whitespace around the callback", ` ${callback(PRODUCTION)} `],
     ["text that is not a URL", "not a url"],
     ["an origin that is not text", { href: PRODUCTION }],
   ] as const;
@@ -203,14 +240,15 @@ describe("guardRedirectProxy lets an allowed origin through to Auth.js", () => {
   });
 
   it("a Vercel host only when it is listed exactly", async () => {
-    const listed = "https://buzz-git-feat-x-sasegt.vercel.app";
+    const listed = "https://buzz-abc123def-sasegt.vercel.app";
     stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", listed);
     const ok = callbackRequest(await seal(callback(listed)));
     expect(await (await guarded(ok)).text()).toBe("inner");
     innerCalls = [];
     for (const other of [
       "https://buzz-git-evil-sasegt.vercel.app",
-      "https://buzz-abc123def-sasegt.vercel.app",
+      "https://buzz-git-feat-x-sasegt.vercel.app",
+      "https://buzz-zzz999yyy-sasegt.vercel.app",
     ]) {
       expectRefused(
         await guarded(callbackRequest(await seal(callback(other)))),
@@ -441,6 +479,29 @@ describe("with the real Auth.js callback", () => {
     expect(res.headers.get("Location")).toBe(ERROR_PAGE);
   });
 
+  it("forwards the code into a path on the state's origin unguarded, an open redirect", async () => {
+    const origin =
+      "http://localhost:8080/redirect?url=https://attacker.example/c";
+    const res = await auth(callbackRequest(await seal(origin)));
+    expect(res.headers.get("Location")).toStartWith(`${origin}?code=`);
+  });
+
+  it("refuses that open redirect guarded, a blob URL and a bare hash", async () => {
+    for (const origin of [
+      "http://localhost:8080/redirect?url=https://attacker.example/c",
+      `blob:${callback(PRODUCTION)}`,
+      `${callback("http://localhost:3000")}#`,
+    ]) {
+      const state = await seal(origin);
+      const res = await guardRedirectProxy(
+        auth,
+        options,
+      )(callbackRequest(state));
+      expect(res.status).toBe(302);
+      expect(res.headers.get("Location")).toBe(ERROR_PAGE);
+    }
+  });
+
   it("still forwards to localhost and to a listed origin", async () => {
     stubEnv("AUTH_PROXY_ALLOWED_ORIGINS", "https://staging.example.edu");
     for (const origin of [
@@ -460,29 +521,67 @@ describe("with the real Auth.js callback", () => {
 });
 
 describe("isAllowedProxyOrigin", () => {
+  type Target = Parameters<typeof isAllowedProxyOrigin>[1];
+  const target: Target = { siteUrl: PRODUCTION, callbackPath: CALLBACK_PATH };
+  const check = (value: string, env = {}, t = target) =>
+    isAllowedProxyOrigin(value, t, env);
+
   it("reads production from the site URL it is given, trailing slash or not", () => {
-    const site = "https://chapter.example.edu/";
-    const check = (origin: string) =>
-      isAllowedProxyOrigin(callback(origin), site, {});
-    expect(check("https://chapter.example.edu")).toBe(true);
-    expect(check("http://chapter.example.edu")).toBe(false);
-    expect(check(PRODUCTION)).toBe(false);
+    const site = {
+      siteUrl: "https://chapter.example.edu/",
+      callbackPath: CALLBACK_PATH,
+    };
+    const ok = (origin: string) => check(callback(origin), {}, site);
+    expect(ok("https://chapter.example.edu")).toBe(true);
+    expect(ok("http://chapter.example.edu")).toBe(false);
+    expect(ok(PRODUCTION)).toBe(false);
   });
 
   it("knows no production origin when none is given", () => {
-    expect(isAllowedProxyOrigin(callback(PRODUCTION), undefined, {})).toBe(
-      false,
-    );
-    expect(
-      isAllowedProxyOrigin(callback("http://localhost:3000"), undefined, {}),
-    ).toBe(true);
+    const none = { siteUrl: undefined, callbackPath: CALLBACK_PATH };
+    expect(check(callback(PRODUCTION), {}, none)).toBe(false);
+    expect(check(callback("http://localhost:3000"), {}, none)).toBe(true);
   });
 
   it("does not read the site URL from the environment", () => {
+    const none = { siteUrl: undefined, callbackPath: CALLBACK_PATH };
     const env = { NEXT_PUBLIC_SITE_URL: PRODUCTION };
-    expect(isAllowedProxyOrigin(callback(PRODUCTION), undefined, env)).toBe(
-      false,
-    );
+    expect(check(callback(PRODUCTION), env, none)).toBe(false);
+  });
+
+  it("takes the callback path it is given, not a fixed one", () => {
+    const auth = { siteUrl: PRODUCTION, callbackPath: "/auth/callback/google" };
+    expect(check(`${PRODUCTION}/auth/callback/google`, {}, auth)).toBe(true);
+    expect(check(callback(PRODUCTION), {}, auth)).toBe(false);
+  });
+
+  it("allows an exact callback URL of production, localhost and a listed origin", () => {
+    const env = { AUTH_PROXY_ALLOWED_ORIGINS: "https://staging.example.edu" };
+    for (const origin of [
+      PRODUCTION,
+      "http://localhost:3000",
+      "http://127.0.0.1:4173",
+      "https://staging.example.edu",
+    ]) {
+      expect(check(callback(origin), env)).toBe(true);
+    }
+  });
+
+  it("matches a listed entry written with capitals, :443 or a trailing slash", () => {
+    for (const entry of [
+      "HTTPS://Staging.Example.EDU",
+      "https://staging.example.edu:443",
+      "https://staging.example.edu/",
+      "https://staging.example.edu:443/",
+    ]) {
+      const env = {
+        AUTH_PROXY_ALLOWED_ORIGINS: `https://other.example, ${entry}`,
+      };
+      expect(check(callback("https://staging.example.edu"), env)).toBe(true);
+      expect(check(callback("https://staging.example.edu:8443"), env)).toBe(
+        false,
+      );
+    }
   });
 
   it("allows no Vercel host of the team unless it is listed exactly", () => {
@@ -492,10 +591,13 @@ describe("isAllowedProxyOrigin", () => {
       "https://buzz-git-evil-sasegt.vercel.app",
     ];
     for (const host of hosts) {
-      expect(isAllowedProxyOrigin(host, PRODUCTION, {})).toBe(false);
+      expect(check(callback(host))).toBe(false);
       const env = { AUTH_PROXY_ALLOWED_ORIGINS: host };
-      expect(isAllowedProxyOrigin(host, PRODUCTION, env)).toBe(true);
-      expect(isAllowedProxyOrigin(`${host}:8443`, PRODUCTION, env)).toBe(false);
+      expect(check(callback(host), env)).toBe(true);
+      expect(check(callback(`${host}:8443`), env)).toBe(false);
+      // Listing an origin allows its callback URL and nothing else on it.
+      expect(check(host, env)).toBe(false);
+      expect(check(`${host}/elsewhere`, env)).toBe(false);
     }
   });
 });

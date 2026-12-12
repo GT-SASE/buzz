@@ -1,16 +1,24 @@
 import { decode } from "@auth/core/jwt";
 
 /**
- * Production is the Google redirect proxy for previews and localhost
- * (AUTH_REDIRECT_PROXY_URL, index.ts). Google returns every code to the one
- * registered callback; Auth.js then reads `origin` out of the sealed `state`
- * and answers 302 to `<origin>?code=...&state=...`, with no check on where that
- * is (@auth/core lib/actions/callback/index.js). A state naming an attacker's
- * origin therefore hands the attacker the victim's code, and anyone who can seal
- * one (a holder of AUTH_SECRET, or a request that makes production derive its
- * own origin from a forged X-Forwarded-Host) can build it. This guard sits in
- * front of the handlers and refuses a state whose origin is not one of ours,
- * before Auth.js can forward anything.
+ * Production is the Google redirect proxy for localhost and for any origin
+ * listed in AUTH_PROXY_ALLOWED_ORIGINS (AUTH_REDIRECT_PROXY_URL, index.ts).
+ * Google returns every code to the one registered callback; Auth.js then reads
+ * `origin` out of the sealed `state` and answers 302 to the raw string
+ * `<origin>?code=...&state=...`, with no check on where that is (@auth/core
+ * lib/actions/callback/index.js). A state naming an attacker's origin therefore
+ * hands the attacker the victim's code, and anyone who can seal one (a holder
+ * of AUTH_SECRET, or a request that makes production derive its own origin from
+ * a forged X-Forwarded-Host) can build it. This guard sits in front of the
+ * handlers and refuses a state whose origin is not one of ours, before Auth.js
+ * can forward anything.
+ *
+ * The whole string is checked, not only its origin: Auth.js appends the code to
+ * it as is, so a path, query or userinfo on an allowed origin (an open redirect
+ * there, `blob:https://<allowed>/...`) would carry the code elsewhere. What a
+ * sender really puts there is its own callback URL, `provider.callbackUrl`
+ * (lib/utils/providers.js): its origin plus `<basePath>/callback/<id>`, so that
+ * is the only form allowed.
  *
  * No Vercel host is allowed on its own. A pattern over a team's deployment
  * hosts cannot tell this project's apart from another project's on the same
@@ -40,11 +48,31 @@ function originOf(value: string) {
   }
 }
 
+export interface ProxyGuardOptions {
+  /**
+   * The secret(s) Auth.js seals states with: `config.secret` once `NextAuth`
+   * has run, which fills it from AUTH_SECRET, NEXTAUTH_SECRET or
+   * AUTH_SECRET_1..3. A guard that read the environment itself could hold a
+   * different secret from Auth.js and then decode nothing.
+   */
+  secret: string | string[] | undefined;
+  /** Production's origin: the literal `process.env.NEXT_PUBLIC_SITE_URL`. */
+  siteUrl: string | undefined;
+  /**
+   * The path of the Google callback, `<basePath>/callback/google`, with the
+   * `basePath` Auth.js ended up with (`config.basePath` once `NextAuth` has
+   * run). A sender's `origin` is its own origin plus this path, nothing else.
+   */
+  callbackPath: string;
+}
+
 /**
- * Whether the proxy may send a code to `value`, the `origin` a state carries
- * (in practice the sender's whole callback URL; only its origin counts):
- * production itself (`siteUrl`), a local dev server, and any exact origin
- * listed in AUTH_PROXY_ALLOWED_ORIGINS (comma separated).
+ * Whether the proxy may send a code to `value`, the `origin` a state carries.
+ * It must be exactly `<origin><callbackPath>` (no query, hash, userinfo or
+ * other path, which also rules out `blob:` and `javascript:`) where `<origin>`
+ * is production itself (`siteUrl`), a local dev server, or any origin listed in
+ * AUTH_PROXY_ALLOWED_ORIGINS (comma separated; each entry is read as an origin,
+ * so case, `:443` and a trailing slash do not matter).
  *
  * `siteUrl` is a parameter because it is NEXT_PUBLIC_SITE_URL, which Next
  * inlines only where the literal `process.env.NEXT_PUBLIC_SITE_URL` is written
@@ -52,7 +80,10 @@ function originOf(value: string) {
  */
 export function isAllowedProxyOrigin(
   value: string,
-  siteUrl: string | undefined,
+  {
+    siteUrl,
+    callbackPath,
+  }: Pick<ProxyGuardOptions, "siteUrl" | "callbackPath">,
   env: Env = process.env,
 ) {
   let url: URL;
@@ -61,6 +92,11 @@ export function isAllowedProxyOrigin(
   } catch {
     return false;
   }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  // Auth.js sends the code to this very string, so only the URL a sender
+  // itself writes passes. The string must also equal what the parser read: a
+  // bare `?` or `#`, a tab or userinfo leaves `url.origin` looking right.
+  if (value !== `${url.origin}${callbackPath}`) return false;
   // A code sent to the member's own machine reaches nobody else.
   if (
     url.protocol === "http:" &&
@@ -75,20 +111,9 @@ export function isAllowedProxyOrigin(
   return listed.includes(url.origin);
 }
 
-export interface ProxyGuardOptions {
-  /**
-   * The secret(s) Auth.js seals states with: `config.secret` once `NextAuth`
-   * has run, which fills it from AUTH_SECRET, NEXTAUTH_SECRET or
-   * AUTH_SECRET_1..3. A guard that read the environment itself could hold a
-   * different secret from Auth.js and then decode nothing.
-   */
-  secret: string | string[] | undefined;
-  /** Production's origin: the literal `process.env.NEXT_PUBLIC_SITE_URL`. */
-  siteUrl: string | undefined;
-}
-
 /** Why the sealed `state` may not reach Auth.js, or undefined when it may. */
-async function refusal(state: string, { secret, siteUrl }: ProxyGuardOptions) {
+async function refusal(state: string, options: ProxyGuardOptions) {
+  const { secret } = options;
   let origin: unknown;
   try {
     if (!secret?.length) throw new Error("no secret");
@@ -101,7 +126,7 @@ async function refusal(state: string, { secret, siteUrl }: ProxyGuardOptions) {
   }
   // Auth.js forwards only for a truthy origin.
   if (!origin) return undefined;
-  if (typeof origin === "string" && isAllowedProxyOrigin(origin, siteUrl)) {
+  if (typeof origin === "string" && isAllowedProxyOrigin(origin, options)) {
     return undefined;
   }
   return `the state origin ${JSON.stringify(origin)}`;

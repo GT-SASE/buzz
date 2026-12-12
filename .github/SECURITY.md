@@ -49,7 +49,9 @@ If `AUTH_SECRET` leaked, rotating it is the step that closes the hole. In order:
    new value only takes effect in a new deployment, and until then the old
    secret still opens sign-ins. A mismatch breaks sign-in on localhost. If
    Preview holds a copy of production's old value, give it a value of its own
-   and redeploy Preview.
+   and redeploy Preview. If the Go backend service holds its own copy of
+   `AUTH_SECRET` (`docs/go-backend.md` allows a per-service value), set the new
+   value there too.
 2. Once the redeploy is live, delete every session: `DELETE FROM buzz_session`. Rotating does not sign
    anyone out, because sessions are database rows, not signed cookies, and after
    a leak there is no telling which members were hit. This signs everyone out,
