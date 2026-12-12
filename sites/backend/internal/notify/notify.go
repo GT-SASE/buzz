@@ -64,6 +64,9 @@ type Notifier struct {
 	Webhook string       // NOTIFY_DISCORD_WEBHOOK_URL
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
+	// Budget is how long one request's messages get (see WithBudget); zero is
+	// DefaultBudget.
+	Budget time.Duration
 }
 
 // FromEnv reads the environment variables of mail.FromEnv, SITE_URL (see
@@ -190,7 +193,9 @@ func (n *Notifier) PostToChannel(ctx context.Context, content string) Channel {
 		n.log().ErrorContext(ctx, "Discord post failed", "kind", "encode")
 		return ChannelFailed
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), postTimeout)
+	ctx, stop := detach(ctx)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, postTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.Webhook, bytes.NewReader(body))
 	if err != nil {

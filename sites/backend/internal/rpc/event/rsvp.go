@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -170,22 +171,28 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		moved := promoted[i]
 		self, promoted = &moved, slices.Delete(promoted, i, i+1)
 	}
-	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
 
 	res := &buzzv1.EventServiceRsvpResponse{EventId: event.ID}
-	if position != nil {
+	// The caller's own message and the others' promotions do not wait on each
+	// other, and share one deadline, under the web's 15 s.
+	ctx, cancel := s.notify.WithBudget(ctx)
+	defer cancel()
+	var own sync.WaitGroup
+	if position == nil {
+		res.Rsvped = true
+		switch {
+		case self != nil:
+			own.Go(func() { res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email) })
+		// After the commit, and only for the RSVP that was new: the calendar entry says
+		// "you're going", which a repeat has already said.
+		case added && c.Email != "":
+			own.Go(func() { res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email) })
+		}
+	} else {
 		res.Waitlisted, res.WaitlistPosition = true, position
-		return connect.NewResponse(res), nil
 	}
-	res.Rsvped = true
-	switch {
-	case self != nil:
-		res.Invited = s.notify.PromotionInvite(ctx, inviteEvent(event), self.Email)
-	// After the commit, and only for the RSVP that was new: the calendar entry says
-	// "you're going", which a repeat has already said.
-	case added && c.Email != "":
-		res.Invited = s.notify.MemberInvite(ctx, notify.Request, inviteEvent(event), c.Email)
-	}
+	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
+	own.Wait()
 	return connect.NewResponse(res), nil
 }
 
@@ -268,9 +275,15 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 	if !found {
 		return connect.NewResponse(res), nil
 	}
+	// The member's cancellation and the promotions of the waiters do not wait on each
+	// other, and share one deadline, under the web's 15 s.
+	ctx, cancel := s.notify.WithBudget(ctx)
+	defer cancel()
+	var own sync.WaitGroup
 	if removed && c.Email != "" {
-		res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email)
+		own.Go(func() { res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email) })
 	}
 	s.notify.WaitlistPromotion(ctx, inviteEvent(event), promoted)
+	own.Wait()
 	return connect.NewResponse(res), nil
 }

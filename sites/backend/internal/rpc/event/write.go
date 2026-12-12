@@ -340,22 +340,26 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// undoes the edit. Whether an event has started is read now, after the lock
 	// wait and the commit, as the TypeScript's Date.now() is.
 	now := s.now()
-	var notices []notify.Notice
+	var moved []notify.Occurrence
 	for _, r := range results {
-		moved := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
-		if !moved || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
+		shifted := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
+		if !shifted || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(r.row), notify.Moved, s.recipients(r.row.ID, r.promoted), len(notices) == 0))
+		moved = append(moved, notify.Occurrence{Event: inviteEvent(r.row), Recipients: s.recipients(r.row.ID, r.promoted)})
 	}
+	// Every message of the edit shares one deadline, under the web's 15 s. The
+	// members who got a seat go first: they hold one they do not know of until told.
+	ctx, cancel := s.notify.WithBudget(ctx)
+	defer cancel()
 	var promoted int32
 	for _, r := range results {
 		promoted += count(len(r.promoted))
 		s.notify.WaitlistPromotion(ctx, inviteEvent(r.row), r.promoted)
 	}
 	invites := notify.NoNotice
-	if len(notices) > 0 {
-		invites = notify.SumNotices(notices)
+	if len(moved) > 0 {
+		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, true)
 	}
 
 	row := results[mine].row
@@ -539,19 +543,22 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 	if archive {
 		change = notify.Cancelled
 	}
-	var notices []notify.Notice
+	var told []notify.Occurrence
 	for i, row := range changes {
 		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		notices = append(notices, s.notify.EventChange(ctx, s.q, inviteEvent(row), change, s.recipients(row.ID, promoted[i]), len(notices) == 0))
+		told = append(told, notify.Occurrence{Event: inviteEvent(row), Recipients: s.recipients(row.ID, promoted[i])})
 	}
+	// One deadline for every message, under the web's 15 s; promotions first, as in Update.
+	ctx, cancel := s.notify.WithBudget(ctx)
+	defer cancel()
 	for i, row := range changes {
 		s.notify.WaitlistPromotion(ctx, inviteEvent(row), promoted[i])
 	}
 	invites := notify.NoNotice
-	if len(notices) > 0 {
-		invites = notify.SumNotices(notices)
+	if len(told) > 0 {
+		invites = s.notify.EventChange(ctx, s.q, change, told, true)
 	}
 	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
 		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),

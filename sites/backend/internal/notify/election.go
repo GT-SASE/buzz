@@ -57,7 +57,7 @@ func (n *Notifier) ElectionEmails(ctx context.Context, title, phase string, to [
 	if !ok {
 		return 0, 0
 	}
-	return inBatches(to, func(r Recipient) bool { return n.sendElection(ctx, r.Email, subject, text) })
+	return fanOut(ctx, n.log(), to, func(ctx context.Context, r Recipient) bool { return n.sendElection(ctx, r.Email, subject, text) })
 }
 
 // ElectionPost posts the announcement of phase to the chapter's channel: the

@@ -1,0 +1,348 @@
+package notify
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
+)
+
+// slowMail is a transport whose every send takes the time its recipient was given,
+// as a mail server's does, and ends early when its context does. It counts what
+// it was asked for, what finished, and how many sends overlapped.
+type slowMail struct {
+	latency func(to string) time.Duration
+	mu      sync.Mutex
+	done    int
+	started int
+	live    int
+	mostIn  int
+}
+
+func (s *slowMail) Send(ctx context.Context, m mail.Message) error {
+	s.mu.Lock()
+	s.started++
+	s.live++
+	s.mostIn = max(s.mostIn, s.live)
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.live--
+		s.mu.Unlock()
+	}()
+	select {
+	case <-time.After(s.latency(m.To)):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	s.mu.Lock()
+	s.done++
+	s.mu.Unlock()
+	return nil
+}
+
+// seeded is n latencies in [lo, hi), the same every run.
+func seeded(n int, lo, hi time.Duration) []time.Duration {
+	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: a seeded shape for a test, not a secret.
+	out := make([]time.Duration, n)
+	for i := range out {
+		out[i] = lo + time.Duration(rng.Int64N(int64(hi-lo)))
+	}
+	return out
+}
+
+// byMember is the latency of "m<i>@example.com", as members() names them.
+func byMember(lat []time.Duration) func(string) time.Duration {
+	return func(to string) time.Duration {
+		i, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(to, "m"), "@example.com"))
+		return lat[i]
+	}
+}
+
+// lockstep is how long the old waves took: five at a time, each wave as long as its
+// slowest send.
+func lockstep(lat []time.Duration) (total time.Duration) {
+	for i := 0; i < len(lat); i += sendBatch {
+		var slowest time.Duration
+		for _, d := range lat[i:min(i+sendBatch, len(lat))] {
+			slowest = max(slowest, d)
+		}
+		total += slowest
+	}
+	return total
+}
+
+// pooled is how long sendBatch workers take on lat in order, each taking the next
+// as soon as it is free.
+func pooled(lat []time.Duration) time.Duration {
+	free := make([]time.Duration, sendBatch)
+	for _, d := range lat {
+		w := 0
+		for i := range free {
+			if free[i] < free[w] {
+				w = i
+			}
+		}
+		free[w] += d
+	}
+	var end time.Duration
+	for _, t := range free {
+		end = max(end, t)
+	}
+	return end
+}
+
+func rigWith(m mail.Transport) *rig {
+	r := newRig()
+	r.n.Mail.Transport = m
+	return r
+}
+
+func TestEventChangeOneSlowSendDoesNotStallTheRest(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	// 50 members, each send 20 to 160 ms, the shape of the real thing at a fifth
+	// of its size: some sends are slow and the rest should not wait for them.
+	lat := seeded(50, 20*time.Millisecond, 160*time.Millisecond)
+	mailer := &slowMail{latency: byMember(lat)}
+	r := rigWith(mailer)
+
+	start := time.Now()
+	got := r.n.EventChange(t.Context(), q, Moved, one(fallGBM, members(50)), false)
+	wall := time.Since(start)
+
+	if got != (Notice{Sent: 50, Channel: ChannelOff}) {
+		t.Errorf("notice = %+v", got)
+	}
+	if mailer.mostIn != sendBatch {
+		t.Errorf("%d sends overlapped at most, want %d", mailer.mostIn, sendBatch)
+	}
+	waves, pool5 := lockstep(lat), pooled(lat)
+	t.Logf("wall %v; waves of %d would take %v, a pool of %d %v", wall, sendBatch, waves, sendBatch, pool5)
+	if wall >= waves {
+		t.Errorf("took %v, no better than the %v the waves of %d took", wall, waves, sendBatch)
+	}
+}
+
+func TestEventChangeSpreadsAnEditsOccurrencesOverOnePoolAndLooksUpOptOutsOnce(t *testing.T) {
+	pool, _ := testdb.New(t)
+	for i := range 3 {
+		if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_user (id, email) VALUES ($1, $2)`, fmt.Sprintf("m%d", i), fmt.Sprintf("m%d@example.com", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_notification_preference ("userId", "eventEmails") VALUES ('m1', false)`); err != nil {
+		t.Fatal(err)
+	}
+	counted := &countingDB{DBTX: pool}
+	q := buzz.New(counted)
+	const occurrences = 10
+	var series []Occurrence
+	for i := range occurrences {
+		e := fallGBM
+		e.ID = fmt.Sprintf("evt-%d", i)
+		series = append(series, one(e, members(3))...)
+	}
+	mailer := &slowMail{latency: func(string) time.Duration { return 100 * time.Millisecond }}
+	r := rigWith(mailer)
+
+	start := time.Now()
+	got := r.n.EventChange(t.Context(), q, Moved, series, false)
+	wall := time.Since(start)
+
+	// m1 opted out: two sent and one skipped in each occurrence.
+	if want := (Notice{Sent: 2 * occurrences, Skipped: occurrences, Channel: ChannelOff}); got != want {
+		t.Errorf("notice = %+v, want %+v", got, want)
+	}
+	if n := counted.queries("buzz_notification_preference"); n != 1 {
+		t.Errorf("the opt-outs were read %d times for one edit, want once", n)
+	}
+	// 20 sends on 5 senders are 4 rounds. Occurrence by occurrence, the two sends
+	// of each would have been 10 rounds.
+	if limit := 7 * 100 * time.Millisecond; wall >= limit {
+		t.Errorf("took %v, want under %v", wall, limit)
+	}
+	if mailer.mostIn > sendBatch {
+		t.Errorf("%d sends overlapped, want at most %d", mailer.mostIn, sendBatch)
+	}
+}
+
+// countingDB counts the queries that mention a table.
+type countingDB struct {
+	buzz.DBTX
+	mu  sync.Mutex
+	sql []string
+}
+
+func (c *countingDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	c.mu.Lock()
+	c.sql = append(c.sql, sql)
+	c.mu.Unlock()
+	return c.DBTX.Query(ctx, sql, args...)
+}
+
+func (c *countingDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	return c.DBTX.Exec(ctx, sql, args...)
+}
+
+func (c *countingDB) queries(table string) (n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.sql {
+		if strings.Contains(s, table) {
+			n++
+		}
+	}
+	return n
+}
+
+func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+
+	t.Run("a mail server that never answers", func(t *testing.T) {
+		mailer := &slowMail{latency: func(string) time.Duration { return time.Hour }}
+		r := rigWith(mailer)
+		r.n.Webhook = webhook
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
+
+		start := time.Now()
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), true)
+
+		if wall := time.Since(start); wall > 2*time.Second {
+			t.Errorf("took %v for a deadline of 200ms", wall)
+		}
+		// Five were started and cut off, 45 never started: all 50 are failed, and the
+		// channel post, which does not wait for the mail, still went out.
+		if got != (Notice{Failed: 50, Channel: ChannelPosted}) {
+			t.Errorf("notice = %+v", got)
+		}
+		if mailer.started != sendBatch {
+			t.Errorf("%d sends started, want only the first %d", mailer.started, sendBatch)
+		}
+		if !strings.Contains(r.log.String(), "Messages not sent") {
+			t.Error("the log does not say messages were left unsent")
+		}
+	})
+
+	t.Run("some of the messages made it", func(t *testing.T) {
+		mailer := &slowMail{latency: func(string) time.Duration { return 100 * time.Millisecond }}
+		r := rigWith(mailer)
+		ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
+		defer cancel()
+
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), false)
+
+		// Two full rounds of five fit, and the third is cut off.
+		if got.Sent < 2*sendBatch || got.Sent >= 50 || got.Sent+got.Failed != 50 {
+			t.Errorf("notice = %+v, want some sent and the rest failed, 50 in all", got)
+		}
+	})
+}
+
+func TestWaitlistPromotionEndsWithItsDeadlineToo(t *testing.T) {
+	r := rigWith(&slowMail{latency: func(string) time.Duration { return time.Hour }})
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	promoted := []Recipient{{ID: "a", Email: "a@example.com"}, {ID: "b", Email: "b@example.com"}}
+
+	start := time.Now()
+	got := r.n.WaitlistPromotion(ctx, fallGBM, promoted)
+
+	if got != (Notice{Failed: 2, Channel: ChannelOff}) || time.Since(start) > 2*time.Second {
+		t.Errorf("notice = %+v after %v", got, time.Since(start))
+	}
+}
+
+func TestWithBudget(t *testing.T) {
+	n := &Notifier{}
+
+	t.Run("gives a request with no deadline the default budget", func(t *testing.T) {
+		ctx, cancel := n.WithBudget(t.Context())
+		defer cancel()
+		d, ok := ctx.Deadline()
+		if !ok || time.Until(d) > DefaultBudget || time.Until(d) < DefaultBudget-time.Second {
+			t.Errorf("deadline %v (set %v), want about %v from now", d, ok, DefaultBudget)
+		}
+	})
+
+	t.Run("takes the notifier's own budget", func(t *testing.T) {
+		ctx, cancel := (&Notifier{Budget: time.Minute}).WithBudget(t.Context())
+		defer cancel()
+		if d, _ := ctx.Deadline(); time.Until(d) < 50*time.Second {
+			t.Errorf("deadline in %v, want about a minute", time.Until(d))
+		}
+	})
+
+	t.Run("leaves the answer a second when the request's own deadline is nearer", func(t *testing.T) {
+		parent, stop := context.WithTimeout(t.Context(), 3*time.Second)
+		defer stop()
+		ctx, cancel := n.WithBudget(parent)
+		defer cancel()
+		d, _ := ctx.Deadline()
+		if left := time.Until(d); left > 2*time.Second || left < time.Second {
+			t.Errorf("deadline in %v, want about %v: the request's 3 s less the second kept for the answer", left, 2*time.Second)
+		}
+	})
+
+	t.Run("outlives a request that is cancelled", func(t *testing.T) {
+		parent, stop := context.WithCancel(t.Context())
+		ctx, cancel := n.WithBudget(parent)
+		defer cancel()
+		stop()
+		if err := ctx.Err(); err != nil {
+			t.Errorf("the budget ended with the request: %v", err)
+		}
+	})
+}
+
+// The web gives up on a call after CALL_TIMEOUT_MS. A change has committed by the
+// time its messages go out, so they must end well before that.
+func TestDefaultBudgetIsUnderTheWebsCallTimeout(t *testing.T) {
+	b, err := os.ReadFile("../../../web/src/rpc/shared.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`CALL_TIMEOUT_MS\s*=\s*([\d_]+)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("shared.ts has no CALL_TIMEOUT_MS")
+	}
+	ms, err := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := time.Duration(ms) * time.Millisecond; DefaultBudget+answerSlack >= limit {
+		t.Errorf("DefaultBudget %v and the answer's second are not under the web's call timeout %v", DefaultBudget, limit)
+	}
+}
+
+// BenchmarkEventChangeFanOut is one edit that emails 50 members, each send taking
+// 100 to 800 ms (seeded), as a mail server under load does. Run it with
+// -benchtime=3x; one iteration is several seconds.
+func BenchmarkEventChangeFanOut(b *testing.B) {
+	pool, _ := testdb.New(b)
+	q := buzz.New(pool)
+	lat := seeded(50, 100*time.Millisecond, 800*time.Millisecond)
+	r := rigWith(&slowMail{latency: byMember(lat)})
+	b.Logf("waves of %d: %v, a pool of %d: %v", sendBatch, lockstep(lat), sendBatch, pooled(lat))
+	b.ResetTimer()
+	for range b.N {
+		if got := r.n.EventChange(context.Background(), q, Moved, one(fallGBM, members(50)), false); got.Sent != 50 {
+			b.Fatalf("notice = %+v", got)
+		}
+	}
+}

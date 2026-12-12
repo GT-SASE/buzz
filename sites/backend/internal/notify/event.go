@@ -4,17 +4,12 @@ import (
 	"context"
 	"regexp"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
-
-// sendBatch is how many messages go out at once: Gmail throttles a burst of
-// parallel connections (SEND_BATCH).
-const sendBatch = 5
 
 // Recipient is a member a message goes to.
 type Recipient struct{ ID, Email string }
@@ -40,7 +35,9 @@ func (n *Notifier) MemberInvite(ctx context.Context, method Method, e InviteEven
 	if method == Cancel {
 		subject, text = "Cancelled: "+e.Title, "Your RSVP for "+e.Title+" is cancelled."
 	}
-	return n.send(context.WithoutCancel(ctx), method, e, to, subject, text)
+	ctx, cancel := detach(ctx)
+	defer cancel()
+	return n.send(ctx, method, e, to, subject, text)
 }
 
 func (n *Notifier) send(ctx context.Context, method Method, e InviteEvent, to, subject, text string) bool {
@@ -56,53 +53,6 @@ func (n *Notifier) send(ctx context.Context, method Method, e InviteEvent, to, s
 		return false
 	}
 	return true
-}
-
-// inBatches runs send for each item, sendBatch at a time, and counts the ones
-// that did not go out.
-func inBatches[T any](items []T, send func(T) bool) (sent, failed int32) {
-	for i := 0; i < len(items); i += sendBatch {
-		var wg sync.WaitGroup
-		var went, lost atomic.Int32
-		for _, item := range items[i:min(i+sendBatch, len(items))] {
-			wg.Go(func() {
-				if send(item) {
-					went.Add(1)
-				} else {
-					lost.Add(1)
-				}
-			})
-		}
-		wg.Wait()
-		sent, failed = sent+went.Load(), failed+lost.Load()
-	}
-	return sent, failed
-}
-
-// toMembers sends one message to each member who has not opted out of category,
-// in batches, and tells the officer how it went. A lookup that fails counts as
-// one failure so the officer is still told.
-func (n *Notifier) toMembers(ctx context.Context, q *buzz.Queries, category Category, load func(context.Context) ([]Recipient, error), send func(to string) bool) Notice {
-	recipients, err := load(ctx)
-	var optedOut map[string]bool
-	if err == nil {
-		optedOut, err = OptedOutOf(ctx, q, category)
-	}
-	if err != nil {
-		n.log().ErrorContext(ctx, "Could not notify members", "category", string(category), "err", err)
-		return Notice{Failed: 1, Channel: ChannelOff}
-	}
-	var wanted []Recipient
-	var skipped int32
-	for _, r := range recipients {
-		if optedOut[r.ID] {
-			skipped++
-		} else {
-			wanted = append(wanted, r)
-		}
-	}
-	sent, failed := inBatches(wanted, func(r Recipient) bool { return send(r.Email) })
-	return Notice{Sent: sent, Failed: failed, Skipped: skipped, Channel: ChannelOff}
 }
 
 // whenLayout is how the channel post writes a start: Intl's en-US with a short
@@ -128,27 +78,87 @@ func eventChannelPost(site string, e InviteEvent, change Change) string {
 	return "Changed: " + e.Title + " is now " + when + where + ".\n" + link
 }
 
-// EventChange tells everyone who RSVPed about a time or place change, a
-// cancellation or a restore. The email is the calendar invite itself (same
-// entry, later sequence), so the calendar updates and nobody gets two messages.
-// A member who switched event emails off keeps the old entry. The channel post
-// goes out whoever RSVPed, and only when post is set: an edit that moved many
-// occurrences posts once. Call it after the change has committed, never inside
-// its transaction.
-func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, e InviteEvent, change Change, recipients func(context.Context) ([]Recipient, error), post bool) Notice {
+// Occurrence is one event a change touched, and how to find the members who RSVPed
+// to it.
+type Occurrence struct {
+	Event      InviteEvent
+	Recipients func(context.Context) ([]Recipient, error)
+}
+
+// EventChange tells everyone who RSVPed to the occurrences of an edit about a time
+// or place change, a cancellation or a restore. The email is the calendar invite
+// itself (same entry, later sequence), so the calendar updates and nobody gets two
+// messages. A member who switched event emails off keeps the old entry; that is
+// looked up once for the whole edit. All the messages of the edit go out through
+// one set of senders, occurrence by occurrence, under ctx's deadline (see
+// WithBudget). The channel post is about the first occurrence, goes out whoever
+// RSVPed, and only when post is set: an edit that moved many occurrences posts
+// once. It runs beside the emails, so a slow mail server cannot use up its time.
+// Call it after the change has committed, never inside its transaction.
+func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, post bool) Notice {
 	// The change has committed. A request that is cancelled now must not drop the
 	// message, so the send outlives the request.
-	ctx = context.WithoutCancel(ctx)
+	ctx, cancel := detach(ctx)
+	defer cancel()
+
+	channel := ChannelOff
+	var posting sync.WaitGroup
+	if post && len(occurrences) > 0 {
+		posting.Go(func() { channel = n.PostToChannel(ctx, eventChannelPost(n.Site, occurrences[0].Event, change)) })
+	}
+	notice := n.inviteRSVPs(ctx, q, change, occurrences)
+	posting.Wait()
+	notice.Channel = channel
+	return notice
+}
+
+// inviteRSVPs sends each occurrence's invite to the members who RSVPed and have
+// not opted out of event emails, and tells the officer how it went. A lookup that
+// fails counts as one failure so the officer is still told.
+func (n *Notifier) inviteRSVPs(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence) Notice {
 	method := Request
 	if change == Cancelled {
 		method = Cancel
 	}
-	notice := n.toMembers(ctx, q, CategoryEvent, recipients, func(to string) bool {
-		return n.sendInvite(ctx, method, e, to, change)
-	})
-	if post {
-		notice.Channel = n.PostToChannel(ctx, eventChannelPost(n.Site, e, change))
+	notice := Notice{Channel: ChannelOff}
+	rsvped := make([][]Recipient, len(occurrences))
+	var anybody bool
+	for i, o := range occurrences {
+		rs, err := o.Recipients(ctx)
+		if err != nil {
+			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
+			notice.Failed++
+			continue
+		}
+		rsvped[i], anybody = rs, anybody || len(rs) > 0
 	}
+	var optedOut map[string]bool
+	if anybody {
+		var err error
+		if optedOut, err = OptedOutOf(ctx, q, CategoryEvent); err != nil {
+			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
+			notice.Failed++
+			return notice
+		}
+	}
+	type invite struct {
+		event InviteEvent
+		to    string
+	}
+	var wanted []invite
+	for i, rs := range rsvped {
+		for _, r := range rs {
+			if optedOut[r.ID] {
+				notice.Skipped++
+			} else {
+				wanted = append(wanted, invite{occurrences[i].Event, r.Email})
+			}
+		}
+	}
+	sent, failed := fanOut(ctx, n.log(), wanted, func(ctx context.Context, w invite) bool {
+		return n.sendInvite(ctx, method, w.event, w.to, change)
+	})
+	notice.Sent, notice.Failed = sent, notice.Failed+failed
 	return notice
 }
 
@@ -162,8 +172,9 @@ func (n *Notifier) WaitlistPromotion(ctx context.Context, e InviteEvent, promote
 	if len(promoted) == 0 {
 		return NoNotice
 	}
-	ctx = context.WithoutCancel(ctx)
-	sent, failed := inBatches(promoted, func(r Recipient) bool {
+	ctx, cancel := detach(ctx)
+	defer cancel()
+	sent, failed := fanOut(ctx, n.log(), promoted, func(ctx context.Context, r Recipient) bool {
 		return n.sendInvite(ctx, Request, e, r.Email, Promoted)
 	})
 	return Notice{Sent: sent, Failed: failed, Channel: ChannelOff}
@@ -173,22 +184,7 @@ func (n *Notifier) WaitlistPromotion(ctx context.Context, e InviteEvent, promote
 // message tells them they have: the same calendar entry, and whether it went out,
 // which is false when no mail account is set. Call it after the commit.
 func (n *Notifier) PromotionInvite(ctx context.Context, e InviteEvent, to string) bool {
-	return n.sendInvite(context.WithoutCancel(ctx), Request, e, to, Promoted)
-}
-
-// SumNotices is several notices as one, for an edit that touched a whole series.
-func SumNotices(notices []Notice) Notice {
-	sum := Notice{Channel: ChannelOff}
-	for _, n := range notices {
-		sum.Sent += n.Sent
-		sum.Failed += n.Failed
-		sum.Skipped += n.Skipped
-		switch {
-		case n.Channel == ChannelFailed:
-			sum.Channel = ChannelFailed
-		case n.Channel == ChannelPosted && sum.Channel != ChannelFailed:
-			sum.Channel = ChannelPosted
-		}
-	}
-	return sum
+	ctx, cancel := detach(ctx)
+	defer cancel()
+	return n.sendInvite(ctx, Request, e, to, Promoted)
 }
