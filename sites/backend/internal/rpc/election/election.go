@@ -15,6 +15,7 @@ package election
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,43 +136,47 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 	year := terms.SchoolYear(now)
 	window := terms.SchoolYearWindow(now)
 
+	// The year's elections, and the member's own footprint on them (voted, on the
+	// voter list, checked in) in one statement, so that it agrees with itself.
+	// Two connections at once, of the pool's five.
 	var (
-		tree     []buzz.ElectionTreeRow
-		tally    []buzz.ElectionYearTallyRow
-		voted    []string
-		onRoll   []string
-		checkIns int32
+		tree []buzz.ElectionTreeRow
+		mine buzz.ElectionMineRow
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) { tree, err = s.q.ElectionTree(gctx, year); return })
-	g.Go(func() (err error) { tally, err = s.q.ElectionYearTally(gctx, year); return })
 	g.Go(func() (err error) {
-		voted, err = s.q.ElectionVotedPositions(gctx, buzz.ElectionVotedPositionsParams{VoterId: c.ID, Year: year})
-		return
-	})
-	g.Go(func() (err error) { onRoll, err = s.q.ElectionRollsOf(gctx, c.ID); return })
-	g.Go(func() (err error) {
-		checkIns, err = s.q.ElectionCheckIns(gctx, buzz.ElectionCheckInsParams{UserId: c.ID, FromAt: window.From, ToAt: window.To})
+		mine, err = s.q.ElectionMine(gctx, buzz.ElectionMineParams{UserID: c.ID, Year: year, FromAt: window.From, ToAt: window.To})
 		return
 	})
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
+	// Counts show once an officer has published and not before, so the ballots
+	// are not read until an election has been. They are a statement of their own,
+	// because none may name both the voter rows and the ballots.
+	var tally []buzz.ElectionYearTallyRow
+	if slices.ContainsFunc(tree, func(row buzz.ElectionTreeRow) bool { return flow.Phase(row.Phase) == flow.Published }) {
+		if tally, err = s.q.ElectionYearTally(ctx, year); err != nil {
+			return nil, err
+		}
+	}
+
 	counts := make(map[string]int32, len(tally))
 	for _, row := range tally {
 		counts[row.CandidateId] = row.Votes
 	}
-	votedOn := make(map[string]bool, len(voted))
-	for _, id := range voted {
+	votedOn := make(map[string]bool, len(mine.VotedPositions))
+	for _, id := range mine.VotedPositions {
 		votedOn[id] = true
 	}
-	frozenFor := make(map[string]bool, len(onRoll))
-	for _, id := range onRoll {
+	frozenFor := make(map[string]bool, len(mine.RolledElections))
+	for _, id := range mine.RolledElections {
 		frozenFor[id] = true
 	}
 
-	res := &buzzv1.ElectionServiceCurrentResponse{Year: year, CheckIns: checkIns}
+	res := &buzzv1.ElectionServiceCurrentResponse{Year: year, CheckIns: mine.CheckIns}
 	elections := map[string]*buzzv1.ElectionServiceCurrentResponse_Election{}
 	positions := map[string]*buzzv1.ElectionServiceCurrentResponse_Position{}
 	for _, row := range tree {
@@ -186,7 +191,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 				MinCheckIns: row.MinCheckIns,
 				RollFrozen:  row.RollFrozenAt.Valid,
 				// Once voting has opened the frozen list decides; before, the rule.
-				Eligible: checkIns >= row.MinCheckIns,
+				Eligible: mine.CheckIns >= row.MinCheckIns,
 			}
 			if row.RollFrozenAt.Valid {
 				e.Eligible = frozenFor[row.ElectionId]

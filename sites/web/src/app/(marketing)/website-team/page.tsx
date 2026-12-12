@@ -1,5 +1,6 @@
 import { Button, PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
+import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { getCommitteeRecruiting } from "~/data/committee-recruiting";
 import { committeeExpectations, committees } from "~/data/committees";
 import { discord } from "~/data/site";
@@ -27,6 +28,26 @@ export default async function WebsiteTeamPage() {
     cycle?.open && cycle.committees.some(({ id }) => id === "website")
       ? cycle
       : null;
+
+  const notRecruiting = (
+    <>
+      <p className="text-ink text-body mt-10">
+        The team recruits once a semester. Applications open in the portal when
+        the board announces them on Discord.
+      </p>
+      <div className="mt-6">
+        {discord && (
+          <Button
+            href={discord.href}
+            external
+            className="w-full justify-center sm:w-auto"
+          >
+            Join the Discord
+          </Button>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -57,31 +78,26 @@ export default async function WebsiteTeamPage() {
             </li>
           ))}
         </ul>
-        <p className="text-ink text-body mt-10">
-          {recruiting
-            ? `Applications for ${recruiting.label} close ${recruiting.closesLabel}.`
-            : "The team recruits once a semester. Applications open in the portal when the board announces them on Discord."}
-        </p>
-        <div className="mt-6">
-          {recruiting ? (
-            <Button
-              href="/portal/committees?committee=website"
-              className="w-full justify-center sm:w-auto"
-            >
-              Apply in the portal
-            </Button>
-          ) : (
-            discord && (
+        {recruiting ? (
+          <RecruitingGate
+            closesAt={recruiting.closesAt.getTime()}
+            closed={notRecruiting}
+          >
+            <p className="text-ink text-body mt-10">
+              {`Applications for ${recruiting.label} close ${recruiting.closesLabel}.`}
+            </p>
+            <div className="mt-6">
               <Button
-                href={discord.href}
-                external
+                href="/portal/committees?committee=website"
                 className="w-full justify-center sm:w-auto"
               >
-                Join the Discord
+                Apply in the portal
               </Button>
-            )
-          )}
-        </div>
+            </div>
+          </RecruitingGate>
+        ) : (
+          notRecruiting
+        )}
       </Section>
     </>
   );

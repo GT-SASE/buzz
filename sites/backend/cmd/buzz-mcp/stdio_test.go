@@ -69,12 +69,15 @@ func leave(code int) {
 	os.Exit(code)
 }
 
-// heartbeat rewrites file every 50 ms with a number that grows, so a test can
+// beatEvery is how often heartbeat writes.
+const beatEvery = 50 * time.Millisecond
+
+// heartbeat rewrites file every beatEvery with a number that grows, so a test can
 // tell whether the process is still alive.
 func heartbeat(file string) {
 	for i := 1; ; i++ {
 		_ = os.WriteFile(file, []byte(strconv.Itoa(i)), 0o600) //nolint:gosec // the file the test named
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(beatEvery)
 	}
 }
 

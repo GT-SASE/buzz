@@ -301,6 +301,7 @@ describe("the roster's export", () => {
     });
 
     await screen.findAllByText("Ada");
+    expect(screen.getByRole("table", { name: "Members" })).toBeTruthy();
     const [button] = screen.getAllByRole("button", { name: "Export CSV" });
     await user.click(button!);
     await waitFor(() => expect(downloads).toHaveLength(1));
@@ -382,13 +383,7 @@ describe("a member's page", () => {
       },
     );
 
-    expect(
-      await screen.findByText(
-        "Officer access required.",
-        {},
-        { timeout: 4000 },
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText("Officer access required.")).toBeTruthy();
   });
 
   it("saves a corrected year for that member, and clears it with an empty field", async () => {

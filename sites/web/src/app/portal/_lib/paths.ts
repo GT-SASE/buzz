@@ -87,6 +87,15 @@ export function eventPagePath(eventId: string) {
 }
 
 /**
+ * One event's share card. The version is the event's last edit: a link preview
+ * (Discord, Slack) keeps an image by its address, so a constant one shows the
+ * card of the first share forever.
+ */
+export function eventCardPath(eventId: string, modifiedAt: Date) {
+  return `${eventPagePath(eventId)}/card?v=${modifiedAt.getTime()}`;
+}
+
+/**
  * Sign-in that lands back on the event's public page with `?rsvp=1`, where the
  * page RSVPs once. The flag rides in the query for the same reason `eventPath`'s
  * id does: a query survives the OAuth round trip and a fragment does not.

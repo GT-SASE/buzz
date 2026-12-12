@@ -10,7 +10,7 @@
     "./gen/*": "./src/gen/*.ts"
   },
   "scripts": {
-    "generate": "buf generate",
+    "generate": "buf generate && buf generate --template buf.gen.violations.yaml",
     "lint": "buf lint",
     "breaking": "buf breaking --against ../../.git#branch=origin/main,subdir=packages/contract",
     "typecheck": "tsrs --noEmit --fast",

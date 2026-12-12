@@ -72,30 +72,6 @@ func (q *Queries) ElectionCandidateReview(ctx context.Context, id string) (Elect
 	return i, err
 }
 
-const electionCheckIns = `-- name: ElectionCheckIns :one
-SELECT count(*)::int AS n
-FROM buzz_event_check_in ci
-JOIN buzz_event ev ON ev.id = ci."eventId"
-WHERE ci."userId" = $1
-  AND ci."checkedInAt" >= $2
-  AND ci."checkedInAt" < $3
-  AND ev."archivedAt" IS NULL
-`
-
-type ElectionCheckInsParams struct {
-	UserId string
-	FromAt time.Time
-	ToAt   time.Time
-}
-
-// Counted check-ins in a school year: events that are not archived.
-func (q *Queries) ElectionCheckIns(ctx context.Context, arg ElectionCheckInsParams) (int32, error) {
-	row := q.db.QueryRow(ctx, electionCheckIns, arg.UserId, arg.FromAt, arg.ToAt)
-	var n int32
-	err := row.Scan(&n)
-	return n, err
-}
-
 const electionConfigure = `-- name: ElectionConfigure :one
 UPDATE buzz_election
 SET "opensAt" = $1::timestamptz,
@@ -431,6 +407,68 @@ func (q *Queries) ElectionLockShared(ctx context.Context, id string) (ElectionLo
 	return i, err
 }
 
+const electionMine = `-- name: ElectionMine :one
+SELECT
+  ARRAY(
+    SELECT p.id
+    FROM buzz_election_position p
+    JOIN buzz_election e ON e.id = p."electionId"
+    WHERE e.year = $1
+      AND EXISTS (
+        SELECT 1 FROM buzz_election_voter v
+        WHERE v."positionId" = p.id AND v."voterId" = $2
+      )
+  )::text[] AS voted_positions,
+  ARRAY(
+    SELECT e.id
+    FROM buzz_election e
+    WHERE e.year = $1
+      AND EXISTS (
+        SELECT 1 FROM buzz_election_roll r
+        WHERE r."electionId" = e.id AND r."userId" = $2
+      )
+  )::text[] AS rolled_elections,
+  (
+    SELECT count(*)
+    FROM buzz_event_check_in ci
+    JOIN buzz_event ev ON ev.id = ci."eventId"
+    WHERE ci."userId" = $2
+      AND ci."checkedInAt" >= $3
+      AND ci."checkedInAt" < $4
+      AND ev."archivedAt" IS NULL
+  )::int AS check_ins
+`
+
+type ElectionMineParams struct {
+	Year   string
+	UserID string
+	FromAt time.Time
+	ToAt   time.Time
+}
+
+type ElectionMineRow struct {
+	VotedPositions  []string
+	RolledElections []string
+	CheckIns        int32
+}
+
+// What one member has done in one school year, read in one statement and so from
+// one snapshot: the positions they voted on (never for whom), the elections whose
+// frozen voter list holds them, and their counted check-ins (events that are not
+// archived). The voter and roll rows are looked up by their primary keys, one
+// probe for each position or election of the year.
+func (q *Queries) ElectionMine(ctx context.Context, arg ElectionMineParams) (ElectionMineRow, error) {
+	row := q.db.QueryRow(ctx, electionMine,
+		arg.Year,
+		arg.UserID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var i ElectionMineRow
+	err := row.Scan(&i.VotedPositions, &i.RolledElections, &i.CheckIns)
+	return i, err
+}
+
 const electionOnRoll = `-- name: ElectionOnRoll :one
 SELECT EXISTS (
   SELECT 1 FROM buzz_election_roll WHERE "electionId" = $1 AND "userId" = $2
@@ -624,30 +662,6 @@ func (q *Queries) ElectionRollSizes(ctx context.Context, year string) ([]Electio
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const electionRollsOf = `-- name: ElectionRollsOf :many
-SELECT "electionId" FROM buzz_election_roll WHERE "userId" = $1
-`
-
-func (q *Queries) ElectionRollsOf(ctx context.Context, userid string) ([]string, error) {
-	rows, err := q.db.Query(ctx, electionRollsOf, userid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var electionId string
-		if err := rows.Scan(&electionId); err != nil {
-			return nil, err
-		}
-		items = append(items, electionId)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -989,44 +1003,6 @@ func (q *Queries) ElectionTree(ctx context.Context, year string) ([]ElectionTree
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const electionVotedPositions = `-- name: ElectionVotedPositions :many
-SELECT v."positionId"
-FROM buzz_election_voter v
-WHERE v."voterId" = $1
-  AND v."positionId" IN (
-    SELECT p.id
-    FROM buzz_election_position p
-    JOIN buzz_election e ON e.id = p."electionId"
-    WHERE e.year = $2
-  )
-`
-
-type ElectionVotedPositionsParams struct {
-	VoterId string
-	Year    string
-}
-
-// The positions this member has voted on, never for whom.
-func (q *Queries) ElectionVotedPositions(ctx context.Context, arg ElectionVotedPositionsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, electionVotedPositions, arg.VoterId, arg.Year)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var positionId string
-		if err := rows.Scan(&positionId); err != nil {
-			return nil, err
-		}
-		items = append(items, positionId)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

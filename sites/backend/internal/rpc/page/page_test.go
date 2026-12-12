@@ -73,6 +73,7 @@ type rig struct {
 
 func newRig(t *testing.T) rig {
 	t.Helper()
+	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
 	srv := serve(t, pool)
 	rpctest.User(t, pool, "officer", "ADMIN")

@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const tags: unknown[][] = [];
+const staleTags: unknown[][] = [];
 const paths: unknown[][] = [];
 let officer = true;
 
 mock.module("server-only", () => ({}));
 mock.module("next/cache", () => ({
   unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
-  revalidateTag: (...args: unknown[]) => tags.push(args),
+  // A stale-while-revalidate tag would show the next visitor the old page.
+  revalidateTag: (...args: unknown[]) => staleTags.push(args),
+  updateTag: (...args: unknown[]) => tags.push(args),
   revalidatePath: (...args: unknown[]) => paths.push(args),
 }));
 mock.module("../../sites/web/src/app/portal/_lib/session", () => ({
@@ -23,14 +26,16 @@ const { CHAPTER_EVENTS_TAG } =
 
 beforeEach(() => {
   tags.length = 0;
+  staleTags.length = 0;
   paths.length = 0;
   officer = true;
 });
 
 describe("revalidatePublicCalendar", () => {
-  it("expires the calendar tag every public event page is built from", async () => {
+  it("expires the calendar tag every public event page is built from, with no stale copy served", async () => {
     await revalidatePublicCalendar();
-    expect(tags).toEqual([[CHAPTER_EVENTS_TAG, "max"]]);
+    expect(tags).toEqual([[CHAPTER_EVENTS_TAG]]);
+    expect(staleTags).toEqual([]);
   });
 
   it("refreshes the pages people check right after saving, and the sitemap", async () => {
@@ -46,6 +51,7 @@ describe("revalidatePublicCalendar", () => {
     officer = false;
     await expect(revalidatePublicCalendar()).rejects.toThrow("NEXT_REDIRECT");
     expect(tags).toEqual([]);
+    expect(staleTags).toEqual([]);
     expect(paths).toEqual([]);
   });
 });
