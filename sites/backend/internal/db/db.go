@@ -100,10 +100,12 @@ func Connect(ctx context.Context, rawURL string) (*pgxpool.Pool, error) {
 	// timeout the ping holds the caller until its deadline. After this long the
 	// pool destroys it and takes the next idle connection, or dials a new one.
 	cfg.PingTimeout = time.Second
-	// A connection whose ping timed out is closed in the background, which waits
+	// A connection pgx gave up on (a ping that timed out, a query whose context
+	// was cancelled, a network error) is closed in the background, which waits
 	// 15 s for a server that will not answer, and its pool slot stays taken until
 	// then. With every slot taken that way the redial waits too. Closing the
-	// socket ends the wait.
+	// socket ends the wait; the cancel request has already gone out by then.
+	// A healthy close (idle expiry, lifetime, pool.Close) is left to pgx.
 	cfg.BeforeClose = func(c *pgx.Conn) {
 		if c.IsClosed() {
 			_ = c.PgConn().Conn().Close()
