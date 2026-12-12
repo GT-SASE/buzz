@@ -36,7 +36,13 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { dateOf, eventDetail, exportRows, type RosterRow } from "~/rpc/events";
+import {
+  dateOf,
+  doorIsShut,
+  eventDetail,
+  exportRows,
+  type RosterRow,
+} from "~/rpc/events";
 import { errorText, isNotFound } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
@@ -311,14 +317,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       // check-ins show within a poll of the doors opening, not every 15 s for
       // hours before.
       refetchInterval: ({ state: { data } }) => {
-        if (
-          !data?.event ||
-          data.event.archivedAt !== undefined ||
-          !data.event.checkInEnabled ||
-          data.isPast
-        ) {
-          return false;
-        }
+        if (!data || doorIsShut(data)) return false;
         if (!data.notYetOpen) return DOOR_POLL_MS;
         const untilOpen = dateOf(data.opensAt).getTime() - Date.now();
         return Math.min(

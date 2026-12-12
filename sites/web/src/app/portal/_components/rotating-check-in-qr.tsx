@@ -13,31 +13,65 @@ function groupCode(code: string) {
 }
 
 /**
+ * Failed tries in a row before the QR says it cannot load. The query retries
+ * for good, so it never settles into `isError`, and the count of the current
+ * fetch is the only signal there is. Three is past a single dropped request
+ * (back-off waits a second, then two, so the third failure lands about three
+ * seconds in) and soon enough that an officer is not left watching a grey
+ * square.
+ */
+const FAILURES_BEFORE_NOTICE = 3;
+
+/**
  * The event's check-in QR. The code comes from the server (it is signed with a
  * secret the browser never sees) and is static: it stays the same until an
- * officer revokes it.
+ * officer revokes it. While there is no code to show it says so: a labelled
+ * placeholder to begin with, and once the load keeps failing, a notice that it
+ * is still trying.
  */
 export function RotatingCheckInQr({
   eventId,
   className,
   showCode = false,
   codeClassName,
+  statusClassName,
 }: {
   eventId: string;
   className?: string;
   /** Also print the code, for a member who cannot scan. */
   showCode?: boolean;
   codeClassName?: string;
+  /** The size of the notice that the code could not be loaded. */
+  statusClassName?: string;
 }) {
-  const { data } = useQuery(
+  const { data, failureCount } = useQuery(
     EventService.method.presentCode,
     { id: eventId },
     { refetchOnWindowFocus: true, retry: true },
   );
 
+  // A code already on screen stays while a refresh fails: it is valid until an
+  // officer revokes it, and a QR that vanished on one dropped request would take
+  // the door down with it.
   if (!data) {
+    if (failureCount >= FAILURES_BEFORE_NOTICE) {
+      return (
+        <div
+          role="status"
+          className={cn(
+            "text-navy flex aspect-square items-center justify-center bg-white p-4 text-center text-sm font-semibold",
+            className,
+            statusClassName,
+          )}
+        >
+          Could not load the check-in code. Retrying…
+        </div>
+      );
+    }
     return (
       <Skeleton
+        role="status"
+        aria-label="Loading the check-in code"
         className={cn("aspect-square rounded-none bg-white/10", className)}
       />
     );

@@ -1,6 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { notifyManager } from "@tanstack/react-query";
 import {
   afterAll,
@@ -42,19 +43,23 @@ const { PresentScreen } =
 
 const at = (iso: string) => timestampFromDate(new Date(iso));
 
+const codeAnswer = () => ({
+  code: "ABCD2345EFGH6789",
+  windowEndsAt: Date.now() + 30_000,
+  windowMs: 30_000,
+  serverNow: Date.now(),
+});
+
 const presentCode = vi.fn((request: { id: string }) => {
   void request;
-  return {
-    code: "ABCD2345EFGH6789",
-    windowEndsAt: Date.now() + 30_000,
-    windowMs: 30_000,
-    serverNow: Date.now(),
-  };
+  return codeAnswer();
 });
 
 const getById = vi.fn((request: { id: string; limit?: number }) => {
   void request;
 });
+// What Go answers `getById` with when it is down.
+let detailDown = false;
 
 type Detail = MessageInitShape<typeof EventServiceGetByIdResponseSchema>;
 let detail: Detail;
@@ -88,10 +93,14 @@ beforeEach(() => {
   presentCode.mockClear();
   getById.mockClear();
   detail = open();
+  detailDown = false;
   ({ wrapper } = rpcWrapper(({ service }) => {
     service(EventService, {
       getById: (request) => {
         getById(request);
+        if (detailDown) {
+          throw new ConnectError("Backend unavailable.", Code.Unavailable);
+        }
         return detail;
       },
       presentCode: (request) => presentCode(request),
@@ -115,6 +124,115 @@ describe("the rotating check-in QR", () => {
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(presentCode).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A call the test finishes by hand, so a state can be looked at while it lasts. */
+const hold = () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { released: promise, release: resolve };
+};
+
+describe("a check-in code that is slow or cannot be loaded", () => {
+  const unavailable = () =>
+    new ConnectError("Backend unavailable.", Code.Unavailable);
+
+  // The test transport has no back-off between tries, so no clock is needed:
+  // the third call waits on `hold` for as long as the test wants to look.
+  const mountWith = (
+    answer: (call: number) => Promise<ReturnType<typeof codeAnswer>>,
+  ) => {
+    let calls = 0;
+    const served = rpcWrapper(({ service }) => {
+      service(EventService, { presentCode: () => answer(++calls) });
+    });
+    render(<RotatingCheckInQr eventId="e1" showCode />, {
+      wrapper: served.wrapper,
+    });
+    return { calls: () => calls, queryClient: served.queryClient };
+  };
+
+  it("labels the placeholder while the code loads, so it is not a silent grey square", async () => {
+    const slow = hold();
+    mountWith(async () => {
+      await slow.released;
+      return codeAnswer();
+    });
+
+    const placeholder = screen.getByRole("status", {
+      name: "Loading the check-in code",
+    });
+    expect(placeholder.getAttribute("data-slot")).toBe("skeleton");
+
+    slow.release();
+    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says it cannot load after three failed tries, keeps trying, and shows the QR when the code arrives", async () => {
+    const slow = hold();
+    const view = mountWith(async (call) => {
+      if (call <= 3) throw unavailable();
+      await slow.released;
+      return codeAnswer();
+    });
+
+    const notice = await screen.findByText(
+      "Could not load the check-in code. Retrying…",
+    );
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(screen.queryByText("ABCD 2345 EFGH 6789")).toBeNull();
+
+    slow.release();
+    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(view.calls()).toBe(4);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(await screen.findByAltText("Check-in QR code")).toBeTruthy();
+  });
+
+  it("does not raise the alarm for one or two dropped tries", async () => {
+    const slow = hold();
+    const view = mountWith(async (call) => {
+      if (call <= 2) throw unavailable();
+      await slow.released;
+      return codeAnswer();
+    });
+
+    await waitFor(() => expect(view.calls()).toBe(3));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      screen.getByRole("status", { name: "Loading the check-in code" }),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Could not load");
+
+    slow.release();
+    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+  });
+
+  it("keeps the code on screen when a later refresh fails: it stays valid until an officer revokes it", async () => {
+    const slow = hold();
+    let refreshing = false;
+    let refreshCalls = 0;
+    const view = mountWith(async () => {
+      if (!refreshing) return codeAnswer();
+      if (++refreshCalls <= 3) throw unavailable();
+      await slow.released;
+      return codeAnswer();
+    });
+    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+
+    // The refresh the page asks for on focus, or after a revoke: three tries
+    // fail, and the fourth is still out when the screen is looked at.
+    refreshing = true;
+    act(() => {
+      void view.queryClient.invalidateQueries();
+    });
+    await waitFor(() => expect(refreshCalls).toBe(4));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    slow.release();
   });
 });
 
@@ -238,5 +356,104 @@ describe("the projector's poll", () => {
     expect(getById.mock.calls.map(([request]) => request.limit)).toEqual([
       1, 1, 1,
     ]);
+  });
+
+  describe("once the door is shut", () => {
+    const SHUT_POLL_MS = 60_000;
+    const shutDoors: [string, Partial<Detail>][] = [
+      [
+        "an archived event",
+        {
+          event: {
+            id: "e1",
+            title: "Fall GBM",
+            startsAt: at("2026-10-14T18:00:00Z"),
+            checkInEnabled: true,
+            archivedAt: at("2026-10-10T18:00:00Z"),
+          },
+        },
+      ],
+      [
+        "an event with check-in switched off",
+        {
+          event: {
+            id: "e1",
+            title: "Fall GBM",
+            startsAt: at("2026-10-14T18:00:00Z"),
+            checkInEnabled: false,
+          },
+        },
+      ],
+      ["a past event", { isPast: true }],
+    ];
+
+    it.each(shutDoors)(
+      "asks once a minute, not every ten seconds, for %s",
+      async (_name, more) => {
+        detail = open(more);
+        vi.useFakeTimers();
+        render(<PresentScreen eventId="e1" />, { wrapper });
+        await tick(0);
+        expect(document.body.textContent).toContain("Check-in is closed.");
+        expect(getById).toHaveBeenCalledTimes(1);
+
+        await tick(SHUT_POLL_MS - 1);
+        expect(getById).toHaveBeenCalledTimes(1);
+        await tick(1);
+        expect(getById).toHaveBeenCalledTimes(2);
+        await tick(SHUT_POLL_MS);
+        expect(getById).toHaveBeenCalledTimes(3);
+        expect(presentCode).not.toHaveBeenCalled();
+      },
+    );
+
+    it("shows the QR within a minute of an officer reopening the door from another device, then asks every ten seconds again", async () => {
+      detail = open({ isPast: true });
+      vi.useFakeTimers();
+      render(<PresentScreen eventId="e1" />, { wrapper });
+      await tick(0);
+      expect(document.body.textContent).toContain("Check-in is closed.");
+
+      detail = open();
+      await tick(SHUT_POLL_MS);
+      expect(getById).toHaveBeenCalledTimes(2);
+      await tick(0);
+      expect(document.body.textContent).not.toContain("Check-in is closed.");
+      expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
+
+      await tick(POLL_MS);
+      expect(getById).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps asking every ten seconds before the door opens, so the QR is up when it does", async () => {
+      detail = open({
+        notYetOpen: true,
+        opensAt: at("2026-10-14T16:00:00Z"),
+      });
+      vi.useFakeTimers();
+      render(<PresentScreen eventId="e1" />, { wrapper });
+      await tick(0);
+      expect(document.body.textContent).toContain("Check-in opens soon.");
+
+      detail = open();
+      await tick(POLL_MS);
+      expect(getById).toHaveBeenCalledTimes(2);
+      await tick(0);
+      expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
+    });
+  });
+
+  it("keeps asking every ten seconds while the first answer has not come, so a wall that loaded while Go was down heals", async () => {
+    detailDown = true;
+    vi.useFakeTimers();
+    render(<PresentScreen eventId="e1" />, { wrapper });
+    await tick(0);
+    expect(getById).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toContain("Fall GBM");
+
+    detailDown = false;
+    await tick(POLL_MS);
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("Fall GBM");
   });
 });
