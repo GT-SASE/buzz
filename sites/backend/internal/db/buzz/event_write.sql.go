@@ -464,29 +464,31 @@ func (q *Queries) EventRsvpExists(ctx context.Context, arg EventRsvpExistsParams
 	return exists, err
 }
 
-const eventRsvpRecipients = `-- name: EventRsvpRecipients :many
-SELECT u.id, u.email
+const eventRsvpRecipientsOf = `-- name: EventRsvpRecipientsOf :many
+SELECT r."eventId" AS event_id, u.id, u.email
 FROM buzz_event_rsvp r
 JOIN buzz_user u ON u.id = r."userId"
-WHERE r."eventId" = $1
+WHERE r."eventId" = ANY($1::text[])
 `
 
-type EventRsvpRecipientsRow struct {
-	ID    string
-	Email string
+type EventRsvpRecipientsOfRow struct {
+	EventID string
+	ID      string
+	Email   string
 }
 
-// Who RSVPed: the members told when an event changes or is cancelled.
-func (q *Queries) EventRsvpRecipients(ctx context.Context, eventid string) ([]EventRsvpRecipientsRow, error) {
-	rows, err := q.db.Query(ctx, eventRsvpRecipients, eventid)
+// Who RSVPed to each of the events: the members told when events change or are
+// cancelled, read once for a whole series.
+func (q *Queries) EventRsvpRecipientsOf(ctx context.Context, eventIds []string) ([]EventRsvpRecipientsOfRow, error) {
+	rows, err := q.db.Query(ctx, eventRsvpRecipientsOf, eventIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []EventRsvpRecipientsRow
+	var items []EventRsvpRecipientsOfRow
 	for rows.Next() {
-		var i EventRsvpRecipientsRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+		var i EventRsvpRecipientsOfRow
+		if err := rows.Scan(&i.EventID, &i.ID, &i.Email); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
