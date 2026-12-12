@@ -5,12 +5,13 @@
 -- The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
 -- the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
 -- checkIn do, and only then the rows that hang off it, so a TypeScript writer and
--- a Go one queue on the same row in the same order.
+-- a Go one queue on the same row in the same order. The one exception is a
+-- check-in at an event with no seats, which takes it FOR SHARE (EventLockShared).
 --
 -- The check-in key (checkInCode) is a bearer credential. The queries that write
--- or return it are named in security_test.go: EventInsert and EventLockMany
--- (whole rows, which a handler never copies the key out of), EventRekey and
--- EventPresentKey.
+-- or return it are named in security_test.go: EventInsert, EventLockMany and
+-- EventLockShared (whole rows, which a handler never copies the key out of),
+-- EventRekey and EventPresentKey.
 
 -- name: EventInsert :one
 -- One event. A key that is already taken (or any other conflict) inserts nothing
@@ -41,6 +42,18 @@ SELECT * FROM buzz_event
 WHERE id = ANY(@ids::text[])
 ORDER BY "startsAt" ASC, id ASC
 FOR UPDATE;
+
+-- name: EventLockShared :one
+-- The event of a check-in at an event with no seats, locked FOR SHARE: scans
+-- share it, so a crowd is admitted side by side, while an officer's close,
+-- archive or re-price (an UPDATE) still waits and the next scan reads the
+-- result. Postgres lets a new FOR SHARE ahead of a waiting UPDATE, so during a
+-- rush that wait lasts until the rush drains (about a second for 150 scans),
+-- not just until the scans in flight end. An event with seats takes EventLockMany instead:
+-- its counter is read and then written, so only one scan may hold it.
+SELECT * FROM buzz_event
+WHERE id = $1
+FOR SHARE;
 
 -- name: EventEdit :one
 -- The form of an event. A later occurrence is written with its own values for

@@ -179,12 +179,13 @@ type EventInsertParams struct {
 // The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
 // the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
 // checkIn do, and only then the rows that hang off it, so a TypeScript writer and
-// a Go one queue on the same row in the same order.
+// a Go one queue on the same row in the same order. The one exception is a
+// check-in at an event with no seats, which takes it FOR SHARE (EventLockShared).
 //
 // The check-in key (checkInCode) is a bearer credential. The queries that write
-// or return it are named in security_test.go: EventInsert and EventLockMany
-// (whole rows, which a handler never copies the key out of), EventRekey and
-// EventPresentKey.
+// or return it are named in security_test.go: EventInsert, EventLockMany and
+// EventLockShared (whole rows, which a handler never copies the key out of),
+// EventRekey and EventPresentKey.
 // One event. A key that is already taken (or any other conflict) inserts nothing
 // and returns no row, so the caller draws another.
 func (q *Queries) EventInsert(ctx context.Context, arg EventInsertParams) (BuzzEvent, error) {
@@ -260,6 +261,41 @@ func (q *Queries) EventLockMany(ctx context.Context, ids []string) ([]BuzzEvent,
 		return nil, err
 	}
 	return items, nil
+}
+
+const eventLockShared = `-- name: EventLockShared :one
+SELECT id, title, description, location, "startsAt", "pointsValue", "checkInCode", "checkInEnabled", "maxCheckIns", "currentCheckIns", "archivedAt", "createdById", "createdAt", "updatedAt" FROM buzz_event
+WHERE id = $1
+FOR SHARE
+`
+
+// The event of a check-in at an event with no seats, locked FOR SHARE: scans
+// share it, so a crowd is admitted side by side, while an officer's close,
+// archive or re-price (an UPDATE) still waits and the next scan reads the
+// result. Postgres lets a new FOR SHARE ahead of a waiting UPDATE, so during a
+// rush that wait lasts until the rush drains (about a second for 150 scans),
+// not just until the scans in flight end. An event with seats takes EventLockMany instead:
+// its counter is read and then written, so only one scan may hold it.
+func (q *Queries) EventLockShared(ctx context.Context, id string) (BuzzEvent, error) {
+	row := q.db.QueryRow(ctx, eventLockShared, id)
+	var i BuzzEvent
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.Location,
+		&i.StartsAt,
+		&i.PointsValue,
+		&i.CheckInCode,
+		&i.CheckInEnabled,
+		&i.MaxCheckIns,
+		&i.CurrentCheckIns,
+		&i.ArchivedAt,
+		&i.CreatedById,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const eventPresentKey = `-- name: EventPresentKey :one

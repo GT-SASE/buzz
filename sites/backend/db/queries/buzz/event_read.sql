@@ -178,6 +178,7 @@ WHERE w."eventId" = $1 AND w."createdAt" <= @joined_at::timestamptz
 
 -- name: EventByCheckInKey :one
 -- The event a code's key belongs to. Every column the door needs, never sent on.
-SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt"
+-- maxCheckIns is read without a lock, so it only picks the lock CheckIn takes.
+SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt", "maxCheckIns"
 FROM buzz_event
 WHERE "checkInCode" = $1;
