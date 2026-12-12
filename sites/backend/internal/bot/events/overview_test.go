@@ -242,6 +242,18 @@ func TestChecklist(t *testing.T) {
 		}
 	})
 
+	t.Run("says when food pickup has no time and nobody assigned", func(t *testing.T) {
+		t.Parallel()
+		got, err := ChecklistLines(workflow(nil, nil, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := texts(got)
+		if last, want := lines[len(lines)-1], "⬜ Food pickup: time not set, nobody assigned"; last != want {
+			t.Fatalf("last line %q, want %q", last, want)
+		}
+	})
+
 	// ports: overview.test.ts the checklist shows Engage picture added once Engage post is done, and Slides not needed
 	t.Run("shows Engage picture added once Engage post is done, and Slides not needed", func(t *testing.T) {
 		t.Parallel()
