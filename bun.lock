@@ -5,6 +5,7 @@
     "": {
       "name": "buzz",
       "devDependencies": {
+        "@auth/core": "^0.41.3",
         "@axe-core/playwright": "4.14.0",
         "@bufbuild/protobuf": "^2.17.0",
         "@connectrpc/connect": "^2.3.0",

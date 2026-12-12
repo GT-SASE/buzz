@@ -25,7 +25,12 @@ export const env = createEnv({
     AUTH_GOOGLE_SECRET: secret,
     /**
      * Canonical Auth.js origin. Leave unset so the request host is used; the
-     * Google callback is pinned via AUTH_REDIRECT_PROXY_URL instead.
+     * Google callback is pinned via AUTH_REDIRECT_PROXY_URL instead. Do not set
+     * it in production: sign-in cookies belong to the host the member started
+     * on, so a sign-in on any host other than this one (a generated deployment
+     * URL, a second domain) would return from Google to it without them and
+     * fail. A forged host cannot steer a code anyway, because production's
+     * proxy refuses an origin it does not know (AUTH_PROXY_ALLOWED_ORIGINS).
      */
     AUTH_URL: z.url().optional(),
     /**
@@ -34,6 +39,22 @@ export const env = createEnv({
      * another origin.
      */
     AUTH_REDIRECT_PROXY_URL: z.url().optional(),
+    /**
+     * Extra origins production's Google redirect proxy may send a code to,
+     * comma separated, each an exact origin (`https://staging.example.edu`).
+     * Leave unset: production, `http://localhost` and `http://127.0.0.1` on any
+     * port, and this project's Vercel deployments are always allowed
+     * (packages/auth/src/proxy-guard.ts). Set it for a domain that serves
+     * sign-in and is none of those.
+     */
+    AUTH_PROXY_ALLOWED_ORIGINS: z
+      .string()
+      .refine(
+        (list) =>
+          list.split(",").every((origin) => URL.canParse(origin.trim())),
+        "must be comma separated URLs",
+      )
+      .optional(),
     /**
      * The public origin, canonical for every URL the site prints. Leave unset:
      * next.config.ts takes Vercel's production domain, or localhost in dev (see
@@ -74,6 +95,7 @@ export const env = createEnv({
     AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
     AUTH_URL: process.env.AUTH_URL,
     AUTH_REDIRECT_PROXY_URL: process.env.AUTH_REDIRECT_PROXY_URL,
+    AUTH_PROXY_ALLOWED_ORIGINS: process.env.AUTH_PROXY_ALLOWED_ORIGINS,
     SITE_URL: process.env.SITE_URL,
     DATABASE_URL: process.env.DATABASE_URL,
     BACKEND_INTERNAL_SECRET: process.env.BACKEND_INTERNAL_SECRET,

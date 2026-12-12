@@ -40,5 +40,9 @@ hours, and there is no bounty programme.
 
 `AUTH_SECRET`, `AUTH_GOOGLE_SECRET`, and `DATABASE_URL` live only in Vercel's
 environment settings and in an untracked local `.env` at the repo root. If one is
-exposed, rotate it in Vercel or the Google Cloud console first, then redeploy —
-rotating `AUTH_SECRET` signs everyone out, which is the intended effect.
+exposed, rotate it in Vercel or the Google Cloud console first, then redeploy.
+Rotating `AUTH_SECRET` does not sign anyone out: sessions are database rows
+(`buzz_session`), not signed cookies. After it, delete the rows (`DELETE FROM
+buzz_session`, or `member.revokeSessions` for the accounts at risk), which signs
+everyone out, the intended effect. If `AUTH_SECRET` leaked, rotate
+`AUTH_GOOGLE_SECRET` as well and treat the whole Google sign-in as exposed.

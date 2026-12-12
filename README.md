@@ -153,7 +153,11 @@ Everything below is what turns the **portal** on.
    one place.
    - `DATABASE_URL` — the connection string for the database below.
    - `AUTH_SECRET` — `bunx auth secret`. Same value as Vercel if you sign in
-     from localhost through the Google redirect proxy.
+     from localhost through the Google redirect proxy. Treat the production value
+     as a credential: a holder can forge sign-in state, and only the proxy's
+     allowlist of origins (`AUTH_PROXY_ALLOWED_ORIGINS`, below) stops that from
+     reaching a member's Google code. Put it only on machines you trust with the
+     production database.
    - `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` — from a Google Cloud OAuth client
      of type "Web application". Google is the only way into the portal, local
      development included, so sign-in does nothing until these are set.
@@ -212,13 +216,24 @@ Authorized redirect URIs
   <production origin>/api/auth/callback/google
 ```
 
+Production sends a Google code back only to an origin it knows
+(`packages/auth/src/proxy-guard.ts`): itself, `http://localhost` or
+`http://127.0.0.1` on any port, and this project's Vercel deployments
+(`buzz-<hash>-sasegt.vercel.app`, `buzz-git-<branch>-sasegt.vercel.app`; the
+project name is Vercel's `VERCEL_PROJECT_NAME`). A sign-in that names any other
+origin lands on the Auth.js "AccessDenied" page. A branch pusher's preview is one
+of the known origins, so push access to this repository is also access to the
+codes of members who sign in on that preview. List another domain that serves
+sign-in, such as a second production domain, in `AUTH_PROXY_ALLOWED_ORIGINS`
+(comma separated, exact origins).
+
 ### Vercel
 
 Project settings → Environment Variables, for Production and Preview:
 
 ```
 DATABASE_URL         the same Postgres, or a separate one for previews
-AUTH_SECRET          same value on Production and Preview (the Google proxy signs with it)
+AUTH_SECRET          same value on Production and Preview (the Google proxy signs with it); anyone who can read it on Preview can forge sign-in state, so limit Preview access like production's
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
 ```
