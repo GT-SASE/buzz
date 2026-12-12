@@ -85,35 +85,41 @@ func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
 // notice of their seat, and the one calendar entry of an event is not sent them
 // twice. Who RSVPed to all of them is read in one statement, by whichever occurrence
 // is asked first, and the others take their share, so an edit of a series reads once
-// however many occurrences it has.
+// however many occurrences it has. Only a read that succeeded is kept: one that
+// failed or hung costs the occurrence that asked, and the next asks again, under its
+// own time.
 func (s *Service) toldOf(rows []buzz.BuzzEvent, promoted [][]notify.Recipient) []notify.Occurrence {
 	ids := make([]string, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
 	}
-	var once sync.Once
-	var rsvped map[string][]notify.Recipient
-	var readErr error
-	read := func(ctx context.Context) {
-		once.Do(func() {
-			var found []buzz.EventRsvpRecipientsOfRow
-			if found, readErr = s.q.EventRsvpRecipientsOf(ctx, ids); readErr != nil {
-				return
-			}
-			rsvped = make(map[string][]notify.Recipient, len(ids))
-			for _, r := range found {
-				rsvped[r.EventID] = append(rsvped[r.EventID], notify.Recipient{ID: r.ID, Email: r.Email})
-			}
-		})
+	var mu sync.Mutex
+	var rsvped map[string][]notify.Recipient // nil until a read has succeeded
+	read := func(ctx context.Context) (map[string][]notify.Recipient, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if rsvped != nil {
+			return rsvped, nil
+		}
+		found, err := s.q.EventRsvpRecipientsOf(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		byEvent := make(map[string][]notify.Recipient, len(ids))
+		for _, r := range found {
+			byEvent[r.EventID] = append(byEvent[r.EventID], notify.Recipient{ID: r.ID, Email: r.Email})
+		}
+		rsvped = byEvent
+		return rsvped, nil
 	}
 	out := make([]notify.Occurrence, len(rows))
 	for i, row := range rows {
 		out[i] = notify.Occurrence{Event: inviteEvent(row), Recipients: func(ctx context.Context) ([]notify.Recipient, error) {
-			read(ctx)
-			if readErr != nil {
-				return nil, readErr
+			byEvent, err := read(ctx)
+			if err != nil {
+				return nil, err
 			}
-			return slices.DeleteFunc(slices.Clone(rsvped[row.ID]), func(m notify.Recipient) bool {
+			return slices.DeleteFunc(slices.Clone(byEvent[row.ID]), func(m notify.Recipient) bool {
 				return slices.ContainsFunc(promoted[i], func(p notify.Recipient) bool { return p.ID == m.ID })
 			}), nil
 		}}

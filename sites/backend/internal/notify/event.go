@@ -128,20 +128,19 @@ func (n *Notifier) EventChange(ctx context.Context, q *buzz.Queries, change Chan
 }
 
 // queueInvites reads who to tell and queues each occurrence's invites as its read
-// returns, so one that is slow or hangs holds back only the occurrences after it,
-// and not the ones already queued. The opt-outs are read first, once, because nobody
-// may be emailed before they are known: when they cannot be read nobody is told, since
-// an opted-out member must not be, and every member loaded counts as failed. An
-// occurrence whose RSVPs cannot be loaded counts as one failure, since how many
-// members it holds is not known. Each read has its own time (Notifier.Lookup), and
-// together they get half of the time the messages have left, so what they find always
-// has the other half to go out in. told counts the invites that went out; wanted,
-// failed and skipped are for the Notice. It runs beside the senders, which take the
-// invites as they are queued.
+// returns, so one that is slow, hangs or fails holds back only itself, and the
+// ones already queued go out. A read that fails or hangs counts as one failure for
+// its occurrence, since how many members it holds is not known, and the next
+// occurrence reads for itself. Nobody may be emailed before the opt-outs are known,
+// so they are read once, when the first occurrence with a member to tell has
+// returned, and not at all when nobody RSVPed: when they cannot be read nobody is
+// told, since an opted-out member must not be, and every member loaded counts as
+// failed. Each read has its own time (Notifier.Lookup), and together they get half of
+// the time the messages have left, so what they find always has the other half to go
+// out in; an occurrence not read by then counts as failed. told counts the invites
+// that went out; wanted, failed and skipped are for the Notice. It runs beside the
+// senders, which take the invites as they are queued.
 func (n *Notifier) queueInvites(ctx context.Context, q *buzz.Queries, change Change, occurrences []Occurrence, queue chan<- job, told *atomic.Int32) (wanted, failed, skipped int32) {
-	if len(occurrences) == 0 {
-		return 0, 0, 0
-	}
 	method := Request
 	if change == Cancelled {
 		method = Cancel
@@ -154,33 +153,43 @@ func (n *Notifier) queueInvites(ctx context.Context, q *buzz.Queries, change Cha
 		defer stop()
 	}
 
-	optedOut, optErr := within(reads, lookup, func(ctx context.Context) (map[string]bool, error) { return OptedOutOf(ctx, q, CategoryEvent) })
-	if optErr != nil {
-		n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", optErr)
-	}
+	var optedOut map[string]bool
+	var optErr error
+	var optRead bool
 	for _, o := range occurrences {
 		rs, err := within(reads, lookup, o.Recipients)
-		switch {
-		case err != nil:
+		if err != nil {
 			n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", err)
 			failed++
-		case optErr != nil:
-			failed += int32(len(rs)) //nolint:gosec // G115: the members of one event, far below 2^31.
-		default:
-			for _, r := range rs {
-				if optedOut[r.ID] {
-					skipped++
-					continue
-				}
-				wanted++
-				queue <- job{ctx, func(ctx context.Context) bool {
-					ok := n.sendInvite(ctx, method, o.Event, r.Email, change)
-					if ok {
-						told.Add(1)
-					}
-					return ok
-				}}
+			continue
+		}
+		if len(rs) == 0 {
+			continue
+		}
+		if !optRead {
+			optRead = true
+			optedOut, optErr = within(reads, lookup, func(ctx context.Context) (map[string]bool, error) { return OptedOutOf(ctx, q, CategoryEvent) })
+			if optErr != nil {
+				n.log().ErrorContext(ctx, "Could not notify members", "category", string(CategoryEvent), "err", optErr)
 			}
+		}
+		if optErr != nil {
+			failed += int32(len(rs)) //nolint:gosec // G115: the members of one event, far below 2^31.
+			continue
+		}
+		for _, r := range rs {
+			if optedOut[r.ID] {
+				skipped++
+				continue
+			}
+			wanted++
+			queue <- job{ctx, func(ctx context.Context) bool {
+				ok := n.sendInvite(ctx, method, o.Event, r.Email, change)
+				if ok {
+					told.Add(1)
+				}
+				return ok
+			}}
 		}
 	}
 	return wanted, failed, skipped

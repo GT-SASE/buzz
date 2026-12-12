@@ -418,6 +418,30 @@ func TestEventChangeSendsAnOccurrencesInvitesAsSoonAsItsLookupReturns(t *testing
 	}
 }
 
+// The reads of who to tell together get half of the time the messages have, so what
+// they find has the other half to go out in. Five reads of 200 ms under a second: the
+// ones that end by half a second are told, and the rest are not read at all. Without
+// the cap the reads would go on to 800 ms and tell four.
+func TestEventChangeStopsReadingWhenHalfOfItsTimeIsGone(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := buzz.New(pool)
+	r := newRig()
+	var series []Occurrence
+	for i := range 5 {
+		e := fallGBM
+		e.ID = fmt.Sprintf("evt-%d", i)
+		series = append(series, Occurrence{Event: e, Recipients: slowMembers(i, 200*time.Millisecond)})
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	got := r.n.EventChange(ctx, q, Moved, series, nil, false)
+
+	if got.Sent < 3 || got.Sent > 6 || got.Failed < 3 {
+		t.Errorf("notice = %+v, want the first two occurrences' invites sent and the rest failed unread", got)
+	}
+}
+
 // A member's own message and the promotions share one set of senders: never more
 // than sendBatch on the wire, and the member's own is among the first to start, not
 // behind a line of promotions.

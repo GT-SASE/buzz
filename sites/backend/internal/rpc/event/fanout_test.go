@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -401,12 +402,22 @@ type countingDB struct {
 	buzz.DBTX
 	mu    sync.Mutex
 	names []string
+	// failFirst, when set, is the name of a query whose first run fails, as a dropped
+	// connection does.
+	failFirst string
+	failed    bool
 }
 
 func (c *countingDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	name := strings.TrimPrefix(strings.SplitN(sql, "\n", 2)[0], "-- name: ")
 	c.mu.Lock()
-	c.names = append(c.names, strings.TrimPrefix(strings.SplitN(sql, "\n", 2)[0], "-- name: "))
+	c.names = append(c.names, name)
+	fail := c.failFirst != "" && strings.HasPrefix(name, c.failFirst) && !c.failed
+	c.failed = c.failed || fail
 	c.mu.Unlock()
+	if fail {
+		return nil, errors.New("connection reset by peer")
+	}
 	return c.DBTX.Query(ctx, sql, args...)
 }
 
@@ -441,5 +452,29 @@ func TestUpdateOfASeriesReadsWhoRSVPedToAllItsOccurrencesInOneStatement(t *testi
 	}
 	if n := counted.count("EventRsvpRecipients"); n != 1 {
 		t.Errorf("who RSVPed was read in %d statements, want 1 for the 10 occurrences", n)
+	}
+}
+
+// The one statement that reads who RSVPed fails once. Only a read that succeeded is
+// kept: the occurrence that asked is a failed lookup, and the next one asks again, so
+// one dropped connection costs one occurrence and not the whole series.
+func TestUpdateOfASeriesReadsWhoRSVPedAgainAfterTheSharedReadFails(t *testing.T) {
+	f := setup(t)
+	rows := f.series("retry", 3)
+	for _, id := range f.users(2) {
+		for _, o := range rows {
+			f.rsvp(o.ID, id, clock)
+		}
+	}
+	counted := &countingDB{DBTX: f.pool, failFirst: "EventRsvpRecipientsOf"}
+	f.svc.q = buzz.New(counted)
+
+	res := update(t, f.as("officer"), editing(rows[0], future, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(rows[0].StartsAt.Add(hour)) }))
+
+	if got := res.Invites; got.Sent != 4 || got.Failed != 1 {
+		t.Errorf("invites = %v, want the other two occurrences' 4 sent and the first's lookup failed", got)
+	}
+	if n := counted.count("EventRsvpRecipients"); n != 2 {
+		t.Errorf("who RSVPed was read in %d statements, want the one that failed and one more", n)
 	}
 }

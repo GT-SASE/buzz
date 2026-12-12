@@ -269,6 +269,18 @@ func TestEventChange(t *testing.T) {
 		}
 	})
 
+	t.Run("reads no opt-outs when nobody RSVPed", func(t *testing.T) {
+		counted := &countingDB{DBTX: pool}
+		r := newRig()
+		got := r.n.EventChange(t.Context(), buzz.New(counted), Moved, one(fallGBM, members(0)), nil, true)
+		if got != (Notice{Channel: ChannelOff}) || len(r.m.sent) != 0 {
+			t.Errorf("notice = %+v, sent %d", got, len(r.m.sent))
+		}
+		if n := counted.queries("buzz_notification_preference"); n != 0 {
+			t.Errorf("the opt-outs were read %d times with nobody to tell", n)
+		}
+	})
+
 	t.Run("still sends when the request was cancelled", func(t *testing.T) {
 		r := newRig()
 		ctx, cancel := context.WithCancel(t.Context())
