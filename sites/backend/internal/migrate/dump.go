@@ -23,7 +23,7 @@ type Dumper interface {
 }
 
 // PgDump runs pg_dump against one database. The command comes from PG_DUMP,
-// split on spaces so CI can run it inside its Postgres 17 container
+// split on spaces so CI can run it inside its Postgres 18 container
 // (`docker exec -e PGPASSWORD <id> pg_dump`), and defaults to the one on PATH.
 // Use the major version of the server: that is how a dump of the same schema
 // reads the same.

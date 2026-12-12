@@ -71,15 +71,28 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/buzz
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/buzz
+    # The go job's Postgres 18 image, same digest. The runner's own PostgreSQL is
+    # 16, a major behind everything else here. Starting it skipped the image pull
+    # (~170 MB compressed; the old comment counted ~20 s with the health check).
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: buzz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
-      # The runner image ships PostgreSQL; starting it skips the ~20s service
-      # container pull and health check.
-      - name: Start Postgres
+      # The health check passes once the entrypoint's socket-only server is up; wait
+      # for TCP, which the steps use.
+      - name: Postgres version
         run: |
-          sudo systemctl start postgresql.service
-          until pg_isready -h localhost -q; do sleep 0.2; done
-          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'postgres'"
-          sudo -u postgres createdb buzz
+          until pg_isready -h localhost -U postgres; do sleep 1; done
           psql "$DATABASE_URL" -tAc "select version()"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -113,7 +126,17 @@ jobs:
     defaults:
       run:
         working-directory: sites/backend
-    # Postgres 17, the major version the baseline migrations were dumped with.
+    # Postgres 18, one major ahead of production (Neon runs 17) on purpose, so
+    # that the next upgrade has been tested. Until Neon moves, nothing here may
+    # depend on a feature that only 18 has (uuidv7(), virtual generated columns,
+    # RETURNING OLD/NEW, ...): this suite would pass and production would fail.
+    # The baseline migrations were dumped with pg_dump 17; the migrations' test
+    # compares them with the pg_dump 18 of this server (PG_DUMP below). Pinned by
+    # the multi-arch index digest, so every workflow and scripts/start-database.sh
+    # run the same bytes. Dependabot does not read a service image: to move it,
+    # take the `digest` of
+    # https://hub.docker.com/v2/repositories/library/postgres/tags/18 and change
+    # every `postgres:18@sha256:` (here twice, discord-bot-db.yml, start-database.sh).
     # Throwaway password for a database that lives only as long as this job. The
     # database tests make their own databases in it from a template; the image is
     # the one the bot's concurrency job runs.
@@ -122,13 +145,13 @@ jobs:
       PGPASSWORD: ci-postgres
     services:
       postgres:
-        image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_PASSWORD: ci-postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h localhost -U postgres"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
@@ -188,7 +211,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d drift -tA -c "SELECT count(*) FROM pg_db_role_setting WHERE setrole = 'bot_app'::regrole" | grep -qx 1
         env:
           OWNER_PASSWORD: ci-owner
-      # PG_DUMP is the server's own pg_dump 17, which the migrations' test reads
+      # PG_DUMP is the server's own pg_dump 18, which the migrations' test reads
       # the schema with.
       - run: go test -race ./...
         env:
