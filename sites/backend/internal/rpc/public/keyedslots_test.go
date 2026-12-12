@@ -164,6 +164,14 @@ func TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC(t *testing.
 	wg.Go(func() { _, _ = s.calendar.get(t.Context(), holding[calendar](h)) })
 	wg.Go(func() { _, _ = s.cycles.get(t.Context(), holding[[]buzz.PublicRecentCommitteeCyclesRow](h)) })
 	wg.Go(func() { _, _ = s.board.get(t.Context(), holding[board](h)) })
+	// The lookups of the routes that take an id, and SeatedNow's read of the board,
+	// of many ids.
+	for i := range 20 {
+		wg.Go(func() {
+			_ = s.Lookup(t.Context(), func(ctx context.Context) error { _, err := holding[bool](h)(ctx); return err })
+		})
+		wg.Go(func() { _, _ = s.recent.get(t.Context(), fmt.Sprint("id-", i), holding[bool](h)) })
+	}
 
 	const budget = fixedSlots + keyedSlots
 	eventually(t, "every slot to be taken", func() bool { return int(h.running.Load()) == budget })
@@ -186,5 +194,213 @@ func TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC(t *testing.
 	const rpcKeeps = 2
 	if left := int(pool.Config().MaxConns) - budget; left < rpcKeeps {
 		t.Errorf("the pool of %d has %d left for /rpc with the package holding %d, want at least %d", pool.Config().MaxConns, left, budget, rpcKeeps)
+	}
+}
+
+// The lookups of the routes that take an id (images, an event's calendar file)
+// wait for a place in a line of lookupLine, and a lookup that finds the line full
+// is refused at once (IsBusy) without running: a flood of ids parks a few reads
+// and answers the rest with nothing waiting behind them. The line holds a page's
+// worth of images, which the keyed reads' line of four would not, and only
+// lookupSlots of them run at a time.
+func TestLookupsWaitInALineAndAreRefusedPastIt(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var ran atomic.Int32
+	read := func(ctx context.Context) error {
+		ran.Add(1)
+		_, err := holding[bool](h)(ctx)
+		return err
+	}
+	var wg sync.WaitGroup
+	for range lookupSlots {
+		wg.Go(func() { _ = s.Lookup(t.Context(), read) })
+	}
+	eventually(t, "the lookup slots to be taken", func() bool { return int(h.running.Load()) == lookupSlots })
+	for range lookupLine {
+		wg.Go(func() { _ = s.Lookup(t.Context(), read) })
+	}
+	eventually(t, "the line to fill", func() bool { return len(s.lookups.line) == lookupLine })
+
+	begun := time.Now()
+	err := s.Lookup(t.Context(), func(context.Context) error {
+		t.Error("a read ran with every slot taken and the line full")
+		return nil
+	})
+	if !IsBusy(err) || time.Since(begun) > lookupWait/2 {
+		t.Errorf("a read past the line = %v after %v, want it refused at once", err, time.Since(begun))
+	}
+	if got := ran.Load(); int(got) != lookupSlots {
+		t.Errorf("%d reads ran with every slot taken, want %d", got, lookupSlots)
+	}
+
+	h.free()
+	wg.Wait()
+	if got := ran.Load(); int(got) != lookupSlots+lookupLine {
+		t.Errorf("%d reads ran once the slots came free, want the %d that held a place", got, lookupSlots+lookupLine)
+	}
+}
+
+// The photos of a whole new board are asked for at once, and each asks the seats
+// again for its own id while the shared answer is old (SeatedNow). A board has a
+// dozen seats and a read of it is slow enough to hold a slot, so a dozen ids wait
+// in the line of the lookups and are all answered, where the keyed reads' line of
+// four refused the ones past the first six.
+func TestSeatedNowOfAWholeBoardWaitsInTheLookupLine(t *testing.T) {
+	s := New(nil, time.Hour)
+	h := newHolder(t)
+	const ids = 12
+	var wg sync.WaitGroup
+	answers := make(chan error, ids)
+	for i := range ids {
+		wg.Go(func() {
+			_, err := s.recent.get(t.Context(), fmt.Sprint("officer-", i), holding[bool](h))
+			answers <- err
+		})
+	}
+	eventually(t, "the first read to run and the rest to wait", func() bool {
+		return int(h.running.Load()) == lookupSlots && len(s.lookups.line) == ids-lookupSlots
+	})
+	h.free()
+	wg.Wait()
+	for range ids {
+		if err := <-answers; err != nil {
+			t.Errorf("the read of one of %d seats asked for at once = %v, want it answered", ids, err)
+		}
+	}
+}
+
+// A lookup that is refused at the keyed slots gives back the place it took in the
+// lookups first. Were it kept, the one place would be lost to the first refusal
+// and every lookup after it would wait in the line to be refused, for good.
+func TestALookupRefusedAtTheKeyedSlotsGivesBackItsPlace(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var wg sync.WaitGroup
+	// Memo reads hold both keyed slots, and more wait behind them.
+	for i := range keyedSlots + keyedLine {
+		wg.Go(func() { _, _ = s.page.get(t.Context(), fmt.Sprint("held-", i), holding[found[buzz.PublicPageRow]](h)) })
+		if i == keyedSlots-1 {
+			eventually(t, "the keyed slots to be taken", func() bool { return int(h.running.Load()) == keyedSlots })
+		}
+	}
+	err := s.Lookup(t.Context(), func(context.Context) error {
+		t.Error("a lookup ran with every keyed slot taken")
+		return nil
+	})
+	if !IsBusy(err) {
+		t.Errorf("a lookup with every keyed slot taken = %v, want it refused", err)
+	}
+	if n := len(s.lookups.slots); n != 0 {
+		t.Errorf("%d places of the lookups still taken after the refusal, want none", n)
+	}
+
+	h.free()
+	wg.Wait()
+	var ran bool
+	if err := s.Lookup(t.Context(), func(context.Context) error { ran = true; return nil }); err != nil || !ran {
+		t.Errorf("a lookup once the keyed slots are free = %v (ran %v), want it to run", err, ran)
+	}
+}
+
+// A line of lookups, however long, leaves a keyed slot to the memo reads: a cold
+// page and a cold event asked for while the line is full are answered at once,
+// where they used to wait for a slot behind the lookups, in a queue the lookups
+// kept full, and were refused after keyedWait.
+func TestColdKeyedReadsAreAnsweredWhileTheLookupLineIsFull(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var wg sync.WaitGroup
+	for range lookupSlots + lookupLine {
+		wg.Go(func() {
+			_ = s.Lookup(t.Context(), func(ctx context.Context) error { _, err := holding[bool](h)(ctx); return err })
+		})
+	}
+	eventually(t, "the lookup slots to be taken", func() bool { return int(h.running.Load()) == lookupSlots })
+	eventually(t, "the line to fill", func() bool { return len(s.lookups.line) == lookupLine })
+
+	answers := make(chan error, 2)
+	begun := time.Now()
+	go func() {
+		_, err := s.page.get(t.Context(), "cold-page", func(context.Context) (found[buzz.PublicPageRow], error) {
+			return found[buzz.PublicPageRow]{ok: true}, nil
+		})
+		answers <- err
+	}()
+	go func() {
+		_, err := s.event.get(t.Context(), "cold-event", func(context.Context) (found[buzz.PublicEventRow], error) {
+			return found[buzz.PublicEventRow]{ok: true}, nil
+		})
+		answers <- err
+	}()
+	for range 2 {
+		if err := <-answers; err != nil {
+			t.Errorf("a cold read with the lookup line full = %v, want it answered", err)
+		}
+	}
+	if took := time.Since(begun); took > keyedWait {
+		t.Errorf("the cold reads took %v, longer than a keyed read waits for a slot", took)
+	}
+	h.free()
+	wg.Wait()
+}
+
+// SeatedNow keeps a "no" for a moment, so the same id asked for again and again
+// is one read of the board, and does not keep a "yes": a seat just given is read
+// as it is each time, as the photo route has always had it.
+func TestSeatedNowKeepsANoAndNotAYes(t *testing.T) {
+	s := New(nil, time.Hour)
+	var reads atomic.Int32
+	read := func(seated bool) func(context.Context) (bool, error) {
+		return func(context.Context) (bool, error) {
+			reads.Add(1)
+			return seated, nil
+		}
+	}
+	for range 3 {
+		if got, err := s.recent.get(t.Context(), "former", read(false)); err != nil || got {
+			t.Fatalf("a member with no seat = %v, %v", got, err)
+		}
+	}
+	if got := reads.Load(); got != 1 {
+		t.Errorf("a no asked for three times was read %d times, want once", got)
+	}
+	for range 3 {
+		if got, err := s.recent.get(t.Context(), "chair", read(true)); err != nil || !got {
+			t.Fatalf("a member with a seat = %v, %v", got, err)
+		}
+	}
+	if got := reads.Load(); got != 4 {
+		t.Errorf("a yes asked for three times was read %d times, want each time (3 more than the no)", got-1)
+	}
+}
+
+// routeBudget is the time a request to the image routes and the calendar file has:
+// imageTimeout and eventICSTimeout in cmd/server, which a test there holds to it.
+const routeBudget = 10 * time.Second
+
+// The shared read of the board is the first step of a board photo, and the request
+// has the rest of its budget to ask the seats again for its own id when that read
+// fails (SeatedNow) and then to read the photo. The read can take its wait for the
+// fixed slot and then its query timeout, so the wait is what keeps that room: with
+// the wait of queryTimeout it was, and the one read could take the whole request.
+// What the Service was built with is read, not the constants.
+func TestTheSharedBoardReadLeavesTheRequestRoomToAskAgain(t *testing.T) {
+	s := New(nil, 0)
+	// Every read of a fixed answer shares the one gate.
+	for name, g := range map[string]*gate{
+		"announcement": s.announcement.gate, "pageList": s.pageList.gate, "calendar": s.calendar.gate, "cycles": s.cycles.gate,
+	} {
+		if g != s.board.gate {
+			t.Errorf("the %s is not read at the gate of the board", name)
+		}
+	}
+	shared := s.board.gate.wait + s.board.timeout
+	// The seats asked again for the id, and the row read after: the board is three
+	// queries and the row one, each well inside a second when the slots are free.
+	const room = 2 * time.Second
+	if left := routeBudget - shared; left < room {
+		t.Errorf("the shared board read takes up to %v (a wait of %v and a query of %v) of the %v of a request, leaving %v, want at least %v to ask the seats again",
+			shared, s.board.gate.wait, s.board.timeout, routeBudget, left, room)
 	}
 }

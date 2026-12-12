@@ -65,9 +65,9 @@ func (s *Service) readBoard(ctx context.Context) (board, error) {
 // page of them, which this answers from the one read of the board. An error,
 // including a database that has no election tables yet, is returned and not read
 // as an empty board: the route answers an unreadable board as it answers a failed
-// query. The answer is up to ttl old, and the read it comes from has a deadline of
-// its own (queryTimeout) that includes the wait for its slot; SeatedNow is the
-// answer to ask for when either matters.
+// query. The answer is up to ttl old, and the read it comes from has limits of its
+// own, a wait for its slot (fixedWait) and then queryTimeout for its query, 7 s
+// together; SeatedNow is the answer to ask for when either matters.
 func (s *Service) Seated(ctx context.Context, userID string) (bool, error) {
 	b, err := s.readBoard(ctx)
 	if err != nil {
@@ -76,17 +76,26 @@ func (s *Service) Seated(ctx context.Context, userID string) (bool, error) {
 	return holds(b.seats, userID), nil
 }
 
-// SeatedNow is Seated from a read of the board made for this call, on ctx: it
-// neither waits for the shared read nor reads its answer, and it is not kept for
-// the next caller. The photo route asks it when the shared answer is no, or is an
-// error, so that a seat given since that read, or a read that was slow, does not
-// turn a photo away.
+// SeatedNow is Seated from a read of the board made for userID, not read from the
+// shared answer, which is up to ttl old and has a deadline of its own. The photo
+// route asks it when the shared answer is no, or an error, for a photo that is
+// stored, so that a seat given since that read, or a read that was slow, does not
+// turn a photo away. The read takes a place of the lookups, like any read of an id
+// the caller chose, and is refused (IsBusy) when none comes free in time. As any
+// memo read does, it runs on a context of its own under queryTimeout, and the
+// caller waits for it only while ctx lasts. A yes is not kept, as it was not
+// before; a no is kept for a tenth of ttl, so that an id a caller asks for over
+// and over, with a new query string each time, is one read of the board and not
+// three queries a request. A seat given within that time to someone whose photo
+// was just refused shows when it ends.
 func (s *Service) SeatedNow(ctx context.Context, userID string) (bool, error) {
-	seats, _, err := headshot.PublicBoard(ctx, s.q)
-	if err != nil {
-		return false, err
-	}
-	return holds(seats, userID), nil
+	return s.recent.get(ctx, userID, func(ctx context.Context) (bool, error) {
+		seats, _, err := headshot.PublicBoard(ctx, s.q)
+		if err != nil {
+			return false, err
+		}
+		return holds(seats, userID), nil
+	})
 }
 
 // holds is whether userID is the holder of one of seats. An open seat has no

@@ -509,6 +509,47 @@ func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 	}
 }
 
+// The timeout of a query starts when the read holds its slot. A read that waited
+// at the end of a line, most of the gate's wait, has all of it for its query, as
+// one that found a slot free has, and does not have what the wait left: the three
+// queries of the board were left with a few hundred milliseconds that way.
+func TestAMemoReadHasItsWholeQueryTimeoutAfterWaitingForItsSlot(t *testing.T) {
+	const (
+		timeout = 2 * time.Second
+		waited  = 500 * time.Millisecond
+	)
+	g := newGate(1, time.Minute, 4) // a line, so that the test can see the read in it
+	if err := g.enter(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	m := newGated[int](0, g)
+	m.timeout = timeout
+	left := make(chan time.Duration, 1)
+	go func() {
+		_, _ = m.get(t.Context(), func(ctx context.Context) (int, error) {
+			d, ok := ctx.Deadline()
+			if !ok {
+				t.Error("the query has no deadline")
+			}
+			left <- time.Until(d)
+			return 1, nil
+		})
+	}()
+	eventually(t, "the read to wait for its slot", func() bool { return len(g.line) == 1 })
+	time.Sleep(waited) // the wait the read has already spent when the slot is freed
+	g.leave()
+
+	// With the timeout started before the wait, no more than timeout - waited is left.
+	select {
+	case got := <-left:
+		if got < timeout-waited/2 {
+			t.Errorf("the query has %v left after a wait of %v, want about the whole %v", got, waited, timeout)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the read never reached its query after the slot was freed")
+	}
+}
+
 // eventually polls until ok, and fails the test when it does not come true.
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()

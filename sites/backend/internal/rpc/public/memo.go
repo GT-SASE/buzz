@@ -2,6 +2,7 @@ package public
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime/debug"
 	"sync"
@@ -13,9 +14,18 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
 )
 
-// queryTimeout bounds a read that callers share. It does not follow any one
-// caller's context: the caller who starts it may hang up, or send a deadline of
-// a millisecond in Connect-Timeout-Ms, and the others would fail with it.
+// queryTimeout bounds the query of a read that callers share, from the moment it
+// holds its slot, so a read that waited for the slot has all of it. It does not
+// follow any one caller's context: the caller who starts it may hang up, or send a
+// deadline of a millisecond in Connect-Timeout-Ms, and the others would fail with
+// it. The wait for the slot has the bound of the gate it waits at, so a read ends
+// within that and queryTimeout together: at most fixedWait + queryTimeout (7 s)
+// for a fixed read, keyedWait + queryTimeout (5.25 s) for a keyed one, and
+// lookupWait + keyedWait + queryTimeout (9.25 s) for SeatedNow, which waits at the
+// lookups and then at the keyed slots. The image and calendar routes that wait for
+// these reads give up on their own context (10 s a request), and the read goes on
+// for the others. The /api/public mount sets no deadline of its own (forAnonymous
+// drops the client's), so a caller there waits out the read's own bound.
 const queryTimeout = 5 * time.Second
 
 // The reads of this package hold at most fixedSlots + keyedSlots database
@@ -32,11 +42,32 @@ const queryTimeout = 5 * time.Second
 // and only keyedLine reads wait at a time: a read that finds the line full is
 // refused at once. So a flood of made-up keys holds a few reads for a moment and
 // refuses the rest without a query, and no queue grows with it.
+//
+// The anonymous routes that look up one row by an id the caller chose (the two
+// image routes, one event's calendar file; cmd/server) are readers of the keyed
+// slots too, through Lookup, and so is SeatedNow with its read of the board.
+// Neither adds a slot, so the budget stays what it was. But a lookup reads a row
+// of up to a megabyte, and the slots are a first-come queue, so a line of them
+// would keep a cold page or event from either slot for longer than keyedWait: the
+// lookups have a gate of their own, of lookupSlots, that a lookup takes before its
+// keyed slot. At most lookupSlots of them hold a keyed slot at once, and the other
+// is always for the memo reads. A page asks for all its images at once (the
+// browser does not defer a plain <img>), each a read of up to a megabyte, and the
+// one slot may be held a second or more by a pool that has to dial a sleeping
+// database, so the line for the lookups is much longer, and the wait for a place
+// much longer, than a keyed memo's (lookupLine, lookupWait). A place in the line
+// costs a parked goroutine and no connection, and the wait is inside the
+// timeouts of the routes (10 s): past it a request is refused at once, as any
+// other.
 const (
-	fixedSlots = 1
-	keyedSlots = 2
-	keyedLine  = 4
-	keyedWait  = 250 * time.Millisecond
+	fixedSlots  = 1
+	fixedWait   = 2 * time.Second
+	keyedSlots  = 2
+	keyedLine   = 4
+	keyedWait   = 250 * time.Millisecond
+	lookupSlots = 1
+	lookupLine  = 32
+	lookupWait  = 4 * time.Second
 )
 
 // maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
@@ -53,6 +84,10 @@ type gate struct {
 	// refused at once. It is nil for a gate whose waiting reads are few by
 	// construction: there is one fixed read for each memo.
 	line chan struct{}
+	// under, when set, is the gate whose slot a read takes once it has one of this
+	// gate's, and holds with it: reads of this gate hold no more of under's slots
+	// than this gate has.
+	under *gate
 }
 
 // newGate is a gate of slots, where a read waits for one for wait and at most
@@ -69,11 +104,28 @@ func newGate(slots int, wait time.Duration, line int) *gate {
 // caller can retry, which logs as a warning and not as a fault.
 var busy = rpc.Refuse(connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 
-// enter takes a slot, or refuses the read as busy.
+// IsBusy is whether err is that refusal, for a caller that is not an RPC (the
+// routes that call Lookup answer it with a 503 and Retry-After).
+func IsBusy(err error) bool { return errors.Is(err, busy) }
+
+// enter takes a slot, and one of the gate under it if there is one, or refuses
+// the read as busy.
 func (g *gate) enter(ctx context.Context) error {
 	if g == nil {
 		return nil
 	}
+	if err := g.take(ctx); err != nil {
+		return err
+	}
+	if err := g.under.enter(ctx); err != nil {
+		<-g.slots
+		return err
+	}
+	return nil
+}
+
+// take takes a slot of g itself.
+func (g *gate) take(ctx context.Context) error {
 	select {
 	case g.slots <- struct{}{}:
 		return nil
@@ -102,6 +154,7 @@ func (g *gate) enter(ctx context.Context) error {
 
 func (g *gate) leave() {
 	if g != nil {
+		g.under.leave()
 		<-g.slots
 	}
 }
@@ -119,6 +172,8 @@ type memo[T any] struct {
 	ttl  time.Duration
 	now  func() time.Time
 	gate *gate
+	// timeout bounds load once the slot is held: queryTimeout, which a test shortens.
+	timeout time.Duration
 	// ended, when set, is told how each read ended, by the read and not by the
 	// callers that waited for it, who may have left.
 	ended func(v T, err error)
@@ -129,7 +184,9 @@ type memo[T any] struct {
 	v      T
 }
 
-func newMemo[T any](ttl time.Duration) *memo[T] { return &memo[T]{ttl: ttl, now: time.Now} }
+func newMemo[T any](ttl time.Duration) *memo[T] {
+	return &memo[T]{ttl: ttl, now: time.Now, timeout: queryTimeout}
+}
 
 // newGated is a memo whose query runs in a slot of g.
 func newGated[T any](ttl time.Duration, g *gate) *memo[T] {
@@ -178,9 +235,7 @@ func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error
 	if v, ok := m.fresh(); ok {
 		return v, nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
-	defer cancel()
-	v, err := m.query(ctx, load)
+	v, err := m.query(context.WithoutCancel(ctx), load)
 	if m.ended != nil {
 		m.ended(v, err)
 	}
@@ -190,13 +245,18 @@ func (m *memo[T]) read(ctx context.Context, load func(context.Context) (T, error
 	return v, nil
 }
 
-// query runs load in a slot of the gate and keeps its answer.
+// query runs load in a slot of the gate and keeps its answer. The wait for the
+// slot ends with the gate's own wait, and the timeout of load starts when the slot
+// is held: a read that waited at the end of a line has all of queryTimeout for its
+// query, as the one that waited for nothing has.
 func (m *memo[T]) query(ctx context.Context, load func(context.Context) (T, error)) (T, error) {
 	var none T
 	if err := m.gate.enter(ctx); err != nil {
 		return none, err
 	}
 	defer m.gate.leave()
+	ctx, cancel := context.WithTimeout(ctx, m.timeout)
+	defer cancel()
 	v, err := load(ctx)
 	if err != nil {
 		return none, err
