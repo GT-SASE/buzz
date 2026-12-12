@@ -125,13 +125,16 @@ func TestLockBotRolesIsOneLockForTheServer(t *testing.T) {
 	case <-time.After(300 * time.Millisecond):
 	}
 	release()
+	// Under go test ./... another package may be queued for the same lock ahead
+	// of this session and hold it for a whole migrate test, so the wait is long:
+	// it only has to prove the release lets the lock go at all.
 	select {
 	case g := <-got:
 		if g.err != nil {
 			t.Fatal(g.err)
 		}
 		g.release()
-	case <-time.After(10 * time.Second):
+	case <-time.After(2 * time.Minute):
 		t.Fatal("the lock was not given up after its release")
 	}
 }
