@@ -23,6 +23,16 @@ function secretRefused(text: string): boolean {
   }
 }
 
+/** Whether `text` is a JSON object, the shape of a Connect error. */
+function isConnectBody(text: string): boolean {
+  try {
+    const body: unknown = JSON.parse(text);
+    return typeof body === "object" && body !== null && !Array.isArray(body);
+  } catch {
+    return false;
+  }
+}
+
 /** A Connect error, which is what the browser's transport knows how to read. */
 function refuse(status: number, code: string, message: string): Response {
   return Response.json(
@@ -118,6 +128,9 @@ export async function proxyRpc(
   }
   if (!target) return unavailable();
 
+  // The method as Go's `rpc.error` line names it, so the two lines of one call
+  // can be found together. It is in `ALLOWED`, so it is no text of the browser's.
+  const path = `${service}/${method}`;
   // One deadline for the whole call, the body's arrival included, and a browser
   // that goes away ends it too.
   const deadline = AbortSignal.any([
@@ -150,11 +163,26 @@ export async function proxyRpc(
       },
     );
   } catch (error) {
+    if (req.signal.aborted) {
+      // The browser went away. React Query aborts a query when its page does, so
+      // every navigation lands here. Nobody reads the answer, and 499 is the HTTP
+      // status Connect gives canceled, so it adds to no count of 5xx faults.
+      console.info(
+        JSON.stringify({
+          level: "info",
+          event: "rpc.proxy",
+          path,
+          error: "canceled",
+        }),
+      );
+      return refuse(499, "canceled", "Request canceled.");
+    }
     // Only the name of the failure is logged: the message can hold the address.
     console.error(
       JSON.stringify({
         level: "error",
         event: "rpc.proxy",
+        path,
         error: error instanceof Error ? error.name : "unknown",
       }),
     );
@@ -179,9 +207,13 @@ export async function proxyRpc(
   if (upstream.status === 401) {
     // A refused secret is this deployment's fault, not a member who signed out.
     const text = await upstream.text();
-    return secretRefused(text)
-      ? unavailable()
-      : new Response(text, { status: 401, headers });
+    if (secretRefused(text)) return unavailable();
+    // The browser's transport reads an error's code from its body: with an empty
+    // or unreadable one it has only "Unknown", and the member would be told the
+    // server could not be reached, not that the sign-in ended.
+    return isConnectBody(text)
+      ? new Response(text, { status: 401, headers })
+      : refuse(401, "unauthenticated", "UNAUTHORIZED");
   }
   return new Response(upstream.body, { status: upstream.status, headers });
 }

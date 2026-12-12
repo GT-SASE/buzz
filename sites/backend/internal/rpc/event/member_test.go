@@ -217,17 +217,6 @@ func TestRsvpStateIsEmptyForNoIds(t *testing.T) {
 	}
 }
 
-// A preview runs this build before its migration: nobody is on a waitlist there.
-func TestRsvpStateWorksWithoutTheWaitlistTable(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
-	f.rsvp("e", "ada", clock)
-	f.exec(`DROP TABLE buzz_event_waitlist`)
-	if got := rsvpState(t, f.as("bob"), "e"); !slices.Equal(got.Full, []string{"e"}) || len(got.Waitlisted) != 0 {
-		t.Errorf("got %v", got)
-	}
-}
-
 // A place is how many joined at or before you, counting yourself, and at least
 // 1; two who joined in the same instant are both counted for each other.
 func TestRsvpStateNumbersTheLineByWhoJoinedAtOrBefore(t *testing.T) {

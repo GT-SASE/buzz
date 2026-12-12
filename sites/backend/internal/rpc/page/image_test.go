@@ -1,7 +1,7 @@
 // ports: tests/integration/page.integration.test.ts (describe "image upload": "is for officers
 // only", "limits how fast one officer can upload" as ReserveImageUpload, and the rows and the audit
 // row of "scales a wide image to 1600 px, never enlarges, stores a WebP and audits it"). The
-// processing with sharp, the 5 MB form limit and GET /page-image/{id} stay in the Next routes and
+// processing with sharp, the upload size limit and GET /page-image/{id} stay in the Next routes and
 // their tests.
 package page
 

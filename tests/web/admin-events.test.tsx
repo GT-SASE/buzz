@@ -214,6 +214,30 @@ describe("the officer's event list", () => {
     await waitFor(() => expect(listAll.mock.calls.length).toBeGreaterThan(1));
   });
 
+  it("still says check-in is closed and reads the list again when the calendar's cache action throws", async () => {
+    const user = userEvent.setup();
+    revalidatePublicCalendar.mockRejectedValueOnce(
+      new Error("server action failed"),
+    );
+    mount();
+
+    const [close] = await screen.findAllByRole("button", {
+      name: "Close check-in",
+    });
+    await user.click(close!);
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Check-in is closed."),
+    );
+    await waitFor(() => expect(listAll.mock.calls.length).toBeGreaterThan(1));
+    await waitFor(() =>
+      expect(toastWarning).toHaveBeenCalledWith(
+        "The public calendar may take a moment to update.",
+      ),
+    );
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it("archives one event after a confirm, and says how many calendar updates went out", async () => {
     const user = userEvent.setup();
     mount();
@@ -289,6 +313,34 @@ describe("creating and editing an event", () => {
       expect(toastSuccess).toHaveBeenCalledWith("Event created."),
     );
     expect(revalidatePublicCalendar).toHaveBeenCalled();
+  });
+
+  it("closes the form after a create even when the calendar's cache action throws", async () => {
+    const user = userEvent.setup();
+    revalidatePublicCalendar.mockRejectedValueOnce(
+      new Error("server action failed"),
+    );
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: "+ New event" }),
+    );
+    await user.type(await screen.findByLabelText("Event title"), "Kickoff");
+    fireEvent.change(screen.getByLabelText("Starts (Atlanta time)"), {
+      target: { value: "2026-11-20T18:00" },
+    });
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Event created."),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Event title")).toBe(null),
+    );
+    expect(toastWarning).toHaveBeenCalledWith(
+      "The public calendar may take a moment to update.",
+    );
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it("asks whether an edit of a repeating event reaches the later ones, then sends the choice", async () => {

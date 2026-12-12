@@ -14,6 +14,8 @@ const TARGET: Target = {
   internalSecret: SECRET,
 };
 const GET_BANNER = ["buzz.v1.AnnouncementService", "Get"];
+/** What the log lines call that method, as Go's `rpc.error` line does. */
+const PATH = "buzz.v1.AnnouncementService/Get";
 
 type Sent = {
   url: string;
@@ -52,14 +54,20 @@ function browser(
 }
 
 let logged: string[];
+let noted: string[];
 beforeEach(() => {
   logged = [];
+  noted = [];
   spyOn(console, "error").mockImplementation((line: string) => {
     logged.push(line);
+  });
+  spyOn(console, "info").mockImplementation((line: string) => {
+    noted.push(line);
   });
 });
 afterEach(() => {
   spyOn(console, "error").mockRestore();
+  spyOn(console, "info").mockRestore();
 });
 
 describe("which calls go to Go", () => {
@@ -372,6 +380,27 @@ describe("what the browser is sent", () => {
     });
   });
 
+  it("logs a call that failed as an error, whatever the failure", async () => {
+    for (const [failure, name] of [
+      [new TypeError("fetch failed"), "TypeError"],
+      [
+        new DOMException("The operation timed out.", "TimeoutError"),
+        "TimeoutError",
+      ],
+    ] as const) {
+      logged.length = 0;
+      const send = (() => Promise.reject(failure)) as unknown as typeof fetch;
+      await proxyRpc(browser(), GET_BANNER, {
+        target: TARGET,
+        onDrain: noop,
+        fetch: send,
+      });
+      expect(logged.map((line) => JSON.parse(line) as unknown)).toEqual([
+        { level: "error", event: "rpc.proxy", path: PATH, error: name },
+      ]);
+    }
+  });
+
   it("tells a member whose session Go refused to sign in, and not when Go refused the secret", async () => {
     const signedOut = backend(() =>
       json({ code: "unauthenticated", message: "UNAUTHORIZED" }, 401),
@@ -400,6 +429,97 @@ describe("what the browser is sent", () => {
     });
     expect(outage.status).toBe(503);
     expect(await outage.text()).not.toContain("secret");
+  });
+
+  // connect-web reads an error's code from the body, so a 401 whose JSON body
+  // is empty or unreadable would reach the member as "Unknown".
+  it.each([
+    ["an empty body", ""],
+    ["a body that is not JSON", "not json {"],
+    ["a JSON null", "null"],
+    ["a JSON list", "[]"],
+  ])("answers a Connect error to a 401 with %s", async (_, body) => {
+    const empty = backend(
+      () =>
+        new Response(body, {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    const response = await proxyRpc(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: empty.send,
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "unauthenticated",
+      message: "UNAUTHORIZED",
+    });
+  });
+
+  it("passes on a 401 body that is a Connect error, whatever it says", async () => {
+    const body = JSON.stringify({ code: "unauthenticated", message: "Gone." });
+    const gone = backend(() => json(JSON.parse(body), 401));
+    const response = await proxyRpc(browser(), GET_BANNER, {
+      target: TARGET,
+      onDrain: noop,
+      fetch: gone.send,
+    });
+    expect(await response.text()).toBe(body);
+  });
+});
+
+describe("a browser that goes away mid-call", () => {
+  // React Query aborts a query when its page does, so this is every navigation.
+  it("is answered 499 and logged as info, with no error line", async () => {
+    const gone = new AbortController();
+    const send = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(init.signal?.reason as Error),
+        );
+        gone.abort();
+      })) as unknown as typeof fetch;
+    const response = await proxyRpc(
+      browser({ signal: gone.signal }),
+      GET_BANNER,
+      { target: TARGET, onDrain: noop, fetch: send },
+    );
+    expect(response.status).toBe(499);
+    expect((await response.json()) as { code: string }).toMatchObject({
+      code: "canceled",
+    });
+    expect(logged).toEqual([]);
+    expect(noted.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { level: "info", event: "rpc.proxy", path: PATH, error: "canceled" },
+    ]);
+  });
+
+  it("is not logged as an error when it leaves before the body arrives", async () => {
+    const { sent, send } = backend();
+    const dripping = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{"));
+      },
+    });
+    const gone = new AbortController();
+    const pending = proxyRpc(
+      new Request("https://buzz.test/api/rpc/x", {
+        method: "POST",
+        body: dripping,
+        duplex: "half",
+        signal: gone.signal,
+        headers: { "content-type": "application/json" },
+      } as RequestInit),
+      GET_BANNER,
+      { target: TARGET, onDrain: noop, fetch: send },
+    );
+    gone.abort();
+    expect((await pending).status).toBe(499);
+    expect(sent).toEqual([]);
+    expect(logged).toEqual([]);
   });
 });
 
@@ -535,7 +655,7 @@ describe("the request it accepts", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 80));
     process.off("unhandledRejection", note);
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(499);
     expect(sent).toEqual([]);
     expect(unhandled).toEqual([]);
   });

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
@@ -191,7 +192,13 @@ type reply struct {
 // post sends an empty Connect JSON request to path as role.
 func post(t *testing.T, h http.Handler, path, role string) reply {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, Prefix+path, strings.NewReader("{}"))
+	return postWith(t, t.Context(), h, path, role)
+}
+
+// postWith is post for a caller whose request carries ctx.
+func postWith(t *testing.T, ctx context.Context, h http.Handler, path, role string) reply {
+	t.Helper()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, Prefix+path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	if role != "" {
 		req.Header.Set("X-Test-Role", role)
@@ -277,7 +284,18 @@ func TestRegisterRefusesUnguardedMethods(t *testing.T) {
 	}
 }
 
+// waitForCaller is a handler that runs until its caller leaves, then returns what
+// a query does for it. It says on started that it has begun.
+func waitForCaller(started chan<- struct{}) func(context.Context) error {
+	return func(ctx context.Context) error {
+		started <- struct{}{}
+		<-ctx.Done()
+		return fmt.Errorf("query: %w", ctx.Err())
+	}
+}
+
 func TestFailuresLogOneLinePerError(t *testing.T) {
+	started := make(chan struct{}, 1) // the handler of a call that waits has begun
 	probes := []probe{
 		{name: "Officer", access: buzzv1.Access_ACCESS_OFFICER},
 		{name: "Missing", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
@@ -295,14 +313,22 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{name: "Panic", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			panic("boom")
 		}},
+		// Out of time, whoever set the clock: the call ran past its budget.
 		{name: "Slow", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			return fmt.Errorf("query: %w", context.DeadlineExceeded)
 		}},
-		{name: "Gone", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
+		// A Canceled error while the caller still waits: the handler's own bug.
+		{name: "Stray", access: buzzv1.Access_ACCESS_MEMBER, run: func(context.Context) error {
 			return fmt.Errorf("query: %w", context.Canceled)
 		}},
+		// What a query returns when the caller leaves while it runs: soon after the
+		// call began, which is a navigation, or after goneWithin, which is slow work.
+		{name: "Left", access: buzzv1.Access_ACCESS_MEMBER, run: waitForCaller(started)},
+		{name: "Late", access: buzzv1.Access_ACCESS_MEMBER, run: waitForCaller(started)},
 	}
 	m := newProbeMux(t, probes)
+	was := goneWithin
+	t.Cleanup(func() { goneWithin = was })
 
 	for _, tc := range []struct {
 		method, role string
@@ -320,10 +346,30 @@ func TestFailuresLogOneLinePerError(t *testing.T) {
 		{"WrappedDriver", "MEMBER", "internal", "Internal server error.", "error", "pq: relation buzz_event does not exist", "u1"},
 		{"Panic", "MEMBER", "internal", "Internal server error.", "error", "panic: boom", "u1"},
 		{"Slow", "MEMBER", "deadline_exceeded", "context deadline exceeded", "error", "query: context deadline exceeded", "u1"},
-		{"Gone", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
+		{"Stray", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
+		{"Left", "MEMBER", "canceled", "context canceled", "info", "query: context canceled", "u1"},
+		{"Late", "MEMBER", "canceled", "context canceled", "error", "query: context canceled", "u1"},
 	} {
 		m.log.Reset()
-		got := post(t, m, "/test.v1.Probe/"+tc.method, tc.role)
+		ctx := t.Context()
+		goneWithin = was
+		if tc.method == "Late" {
+			goneWithin = 20 * time.Millisecond
+		}
+		if tc.method == "Left" || tc.method == "Late" {
+			var leave context.CancelFunc
+			ctx, leave = context.WithCancel(ctx)
+			wait := 0 * time.Millisecond
+			if tc.method == "Late" {
+				wait = 3 * goneWithin
+			}
+			go func() {
+				<-started
+				time.Sleep(wait)
+				leave()
+			}()
+		}
+		got := postWith(t, ctx, m, "/test.v1.Probe/"+tc.method, tc.role)
 		if got.Code != tc.status || got.Message != tc.shown {
 			t.Errorf("%s: client saw %s %q, want %s %q", tc.method, got.Code, got.Message, tc.status, tc.shown)
 		}

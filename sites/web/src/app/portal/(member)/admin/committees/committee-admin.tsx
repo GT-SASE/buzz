@@ -26,6 +26,7 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -42,7 +43,10 @@ function useRefresh() {
   return () =>
     Promise.all([
       invalidate(CommitteeService.method.cycles, CommitteeService.method.mine),
-      revalidateCommitteeRecruiting(),
+      dropCache(
+        revalidateCommitteeRecruiting,
+        "The public site may take a moment to update.",
+      ),
     ]);
 }
 

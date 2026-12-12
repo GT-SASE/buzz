@@ -18,6 +18,7 @@ import { requireSession } from "~/app/portal/_lib/session";
 import { Card } from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
+import { logLoadError } from "~/lib/log-error";
 import { toMine as toApplication } from "~/rpc/committee";
 import { homeEvents } from "~/rpc/events";
 import { toMine as toSeat, toMyGroup } from "~/rpc/mentorship";
@@ -65,7 +66,10 @@ async function DashboardBody() {
       load(MentorshipService.method.myGroup)
         .then(toMyGroup)
         .catch(() => null),
-      getCommitteeRecruiting(),
+      getCommitteeRecruiting().catch((error) => {
+        logLoadError("committee.recruiting", error);
+        return null;
+      }),
       load(CommitteeService.method.mine)
         .then(toApplication)
         .catch(() => null),

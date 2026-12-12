@@ -102,7 +102,10 @@ const logSelect = `SELECT a.id, a.at, a.action, a."actorId", actor.name, actor.e
 LEFT JOIN buzz_user actor ON actor.id = a."actorId"
 LEFT JOIN buzz_user target ON a."targetType" = 'member' AND target.id = a."targetId"`
 
-// Log is the audit log, newest first.
+// Log is the audit log, newest first. The order says NULLS LAST, which "at" can
+// never be (NOT NULL), because the log's indexes are (at DESC NULLS LAST): a bare
+// DESC means NULLS FIRST, which none of them can serve, so the whole log was sorted
+// for every page. Ledger below does the same.
 func (s *Service) Log(ctx context.Context, req *connect.Request[buzzv1.AuditServiceLogRequest]) (*connect.Response[buzzv1.AuditServiceLogResponse], error) {
 	m := req.Msg
 	var f filter
@@ -121,7 +124,7 @@ func (s *Service) Log(ctx context.Context, req *connect.Request[buzzv1.AuditServ
 		return nil, fmt.Errorf("audit.log: count: %w", err)
 	}
 	// page adds the last two arguments, so it runs before f.args is read.
-	query := logSelect + f.where() + ` ORDER BY a.at DESC, a.id DESC` + f.page(cmp.Or(m.GetLimit(), defaultLimit), m.GetOffset())
+	query := logSelect + f.where() + ` ORDER BY a.at DESC NULLS LAST, a.id DESC` + f.page(cmp.Or(m.GetLimit(), defaultLimit), m.GetOffset())
 	rows, err := s.pool.Query(ctx, query, f.args...)
 	if err != nil {
 		return nil, fmt.Errorf("audit.log: %w", err)
@@ -227,7 +230,7 @@ func (s *Service) Ledger(ctx context.Context, req *connect.Request[buzzv1.AuditS
 		return nil, fmt.Errorf("audit.ledger: totals: %w", err)
 	}
 	// page adds the last two arguments, so it runs before f.args is read.
-	query := ledgerSelect + f.where() + ` ORDER BY l.at DESC, l.id DESC` + f.page(cmp.Or(m.GetLimit(), defaultLimit), m.GetOffset())
+	query := ledgerSelect + f.where() + ` ORDER BY l.at DESC NULLS LAST, l.id DESC` + f.page(cmp.Or(m.GetLimit(), defaultLimit), m.GetOffset())
 	rows, err := s.pool.Query(ctx, query, f.args...)
 	if err != nil {
 		return nil, fmt.Errorf("audit.ledger: %w", err)

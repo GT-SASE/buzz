@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 
 import sharp, { type Sharp } from "sharp";
 
+import { IMAGE_MAX_UPLOAD_BYTES, IMAGE_TOO_LARGE } from "~/lib/upload-limit";
+
 type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
 /**
@@ -47,13 +49,10 @@ type ProcessedImage = {
 type ImageError = { error: string };
 
 type Options = {
-  maxUploadBytes: number;
   maxStoredBytes: number;
   /** The resize step; `.rotate()` has already run. */
   resize: (image: Sharp) => Sharp;
   quality: number;
-  /** What to call the limits in an error message. */
-  noun: string;
 };
 
 /**
@@ -67,10 +66,8 @@ export async function processImage(
   options: Options,
 ): Promise<ProcessedImage | ImageError> {
   if (bytes.byteLength === 0) return { error: "The file is empty." };
-  if (bytes.byteLength > options.maxUploadBytes) {
-    return {
-      error: `${options.noun} must be ${Math.round(options.maxUploadBytes / 1024 / 1024)} MB or smaller.`,
-    };
+  if (bytes.byteLength > IMAGE_MAX_UPLOAD_BYTES) {
+    return { error: IMAGE_TOO_LARGE };
   }
   if (!sniffImageType(bytes)) {
     return { error: "Upload a JPEG, PNG or WebP image." };

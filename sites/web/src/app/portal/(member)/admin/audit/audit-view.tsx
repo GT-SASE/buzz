@@ -3,7 +3,7 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { AuditAction, PointsSource } from "./actions";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
@@ -483,17 +483,25 @@ function LedgerPanel() {
   const [to, setTo] = useState("");
   const [offset, setOffset] = useState(0);
 
-  // The offset resets with the term in the same commit, as the roster search does.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
-      if (next === term) return;
+  const pending = useRef<number | undefined>(undefined);
+  // The term the timer last handed to `term`; the roster search says why the
+  // timer does not compare against `term` itself.
+  const applied = useRef("");
+
+  // The query follows `term`, which trails `search` by a pause in typing. The
+  // offset resets with the term in the same commit, as the roster search does.
+  // `applied` only changes from this timer or from clear.
+  const typeSearch = (value: string) => {
+    setSearch(value);
+    window.clearTimeout(pending.current);
+    pending.current = window.setTimeout(() => {
+      const next = value.trim();
+      if (next === applied.current) return;
+      applied.current = next;
       setTerm(next);
       setOffset(0);
     }, DEBOUNCE_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [search, term]);
+  };
 
   const range = dateRange(from, to);
 
@@ -524,6 +532,8 @@ function LedgerPanel() {
   };
 
   const clear = () => {
+    window.clearTimeout(pending.current);
+    applied.current = "";
     setSearch("");
     setTerm("");
     setSource("");
@@ -540,7 +550,7 @@ function LedgerPanel() {
             id="ledger-member"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => typeSearch(event.target.value)}
             placeholder="Name or email"
             maxLength={SEARCH_MAX}
             autoComplete="off"

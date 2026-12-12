@@ -18,10 +18,10 @@ import (
 // list, a row of the points ledger and a row of the audit log, which stand or fall
 // together, and the counter of an event that has seats.
 
-// lockEvent is the event row, locked: the lock the capacity path takes, so a
-// concurrent archive or re-price cannot race the insert, and in the order every
-// check-in writer takes them, the event row first and then the attendance row.
-// Taking them the other way deadlocks under load.
+// lockEvent is the event row, locked FOR UPDATE: the lock the capacity path takes,
+// so a concurrent archive or re-price cannot race the insert, and in the order
+// every check-in writer takes them, the event row first and then the attendance
+// row. Taking them the other way deadlocks under load.
 func lockEvent(ctx context.Context, q *buzz.Queries, id string) (buzz.BuzzEvent, error) {
 	e, ok, err := lockedEvent(ctx, q, id)
 	if err == nil && !ok {
@@ -39,6 +39,16 @@ func lockedEvent(ctx context.Context, q *buzz.Queries, id string) (e buzz.BuzzEv
 		return e, false, err
 	}
 	return rows[0], true, nil
+}
+
+// sharedEvent is lockedEvent for a check-in at an event with no seats: the row,
+// locked FOR SHARE, so scans do not queue behind each other (see EventLockShared).
+func sharedEvent(ctx context.Context, q *buzz.Queries, id string) (e buzz.BuzzEvent, ok bool, err error) {
+	e, err = q.EventLockShared(ctx, id)
+	if noRows(err) {
+		return e, false, nil
+	}
+	return e, err == nil, err
 }
 
 // ManualCheckIn is for the member whose phone died. Same snapshot rule as the

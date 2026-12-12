@@ -8,7 +8,11 @@ import {
   type AuditServiceLedgerRequest,
   type AuditServiceLogRequest,
 } from "../../packages/contract/src/gen/buzz/v1/audit_pb";
+import { holdTimers } from "../helpers/held-timer";
 import { renderWithRpc } from "../helpers/rpc";
+
+/** How many ledger rows Go says match: two is one page, more is paged. */
+let ledgerTotal = 2;
 
 /** What each list was last asked for. */
 const asked: {
@@ -81,7 +85,18 @@ const ledgerAnswer = {
 // portal-ui reaches the sign-out server action, which needs next-auth and a
 // Next runtime; the empty state is all this view takes from it.
 mock.module("~/app/portal/_components/portal-ui", () => ({
-  EmptyState: ({ title }: { title: string }) => <p>{title}</p>,
+  EmptyState: ({
+    title,
+    children,
+  }: {
+    title: string;
+    children?: React.ReactNode;
+  }) => (
+    <div>
+      <p>{title}</p>
+      {children}
+    </div>
+  ),
 }));
 
 // Dynamic, after the mocks: a static import would load the real modules first.
@@ -98,7 +113,9 @@ function renderAudit() {
       },
       ledger: (request) => {
         asked.ledger.push(request);
-        return ledgerAnswer;
+        // A search nobody matches, so the empty state offers the clear button.
+        if (request.search === "zzz") return { total: 0, net: 0, rows: [] };
+        return { ...ledgerAnswer, total: ledgerTotal };
       },
       actors: () => ({
         actors: [
@@ -114,6 +131,7 @@ afterEach(() => {
   cleanup();
   asked.log = [];
   asked.ledger = [];
+  ledgerTotal = 2;
 });
 
 const last = <T,>(list: T[]) => list[list.length - 1]!;
@@ -252,5 +270,120 @@ describe("AuditView points ledger", () => {
         offset: 0,
       }),
     );
+  });
+
+  /** Longer than the search debounce, so anything it would send has been sent. */
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 450));
+
+  it("sends one search after typing stops, not one per keystroke", async () => {
+    renderAudit();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Points ledger" }),
+    );
+    await screen.findAllByText("+10");
+
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "a" },
+    });
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "ad" },
+    });
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "ada" },
+    });
+    await waitFor(() => expect(last(asked.ledger).search).toBe("ada"));
+    await pause();
+
+    expect(asked.ledger.map((request) => request.search)).toEqual([
+      undefined,
+      "ada",
+    ]);
+  });
+
+  it("asks nothing new when a typed character is deleted again", async () => {
+    renderAudit();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Points ledger" }),
+    );
+    await screen.findAllByText("+10");
+    const before = asked.ledger.length;
+
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "x" },
+    });
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "" },
+    });
+    await pause();
+
+    expect(asked.ledger).toHaveLength(before);
+  });
+
+  it("follows the box when a keystroke lands before the last search has rendered", async () => {
+    ledgerTotal = 60;
+    const timers = holdTimers(250);
+    try {
+      renderAudit();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Points ledger" }),
+      );
+      await screen.findAllByText("+10");
+
+      // "ada" settles and is sent, and the box is emptied before React has
+      // committed that: the keystroke runs against the render that still has
+      // no search.
+      fireEvent.change(screen.getByLabelText("Member"), {
+        target: { value: "ada" },
+      });
+      timers.fire();
+      fireEvent.change(screen.getByLabelText("Member"), {
+        target: { value: "" },
+      });
+      await waitFor(() =>
+        expect(last(asked.ledger)).toMatchObject({ search: "ada", offset: 0 }),
+      );
+      await screen.findByText(/^Showing 1-2 of 60/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await screen.findByText(/^Showing 26-27 of 60/);
+
+      // The box says nothing, so the ledger must stop searching "ada" and go
+      // back to the first page.
+      timers.fire();
+      await waitFor(() => expect(last(asked.ledger).search ?? "").toBe(""));
+      expect(last(asked.ledger)).toMatchObject({ offset: 0 });
+      expect((screen.getByLabelText("Member") as HTMLInputElement).value).toBe(
+        "",
+      );
+      expect(await screen.findByText(/^Showing 1-2 of 60/)).toBeTruthy();
+    } finally {
+      timers.release();
+    }
+  });
+
+  it("drops a search still waiting when the filters are cleared", async () => {
+    renderAudit();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Points ledger" }),
+    );
+    await screen.findAllByText("+10");
+
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "zzz" },
+    });
+    await screen.findByText("No points match.");
+
+    // A new search, then the clear before its pause is up.
+    fireEvent.change(screen.getByLabelText("Member"), {
+      target: { value: "ada" },
+    });
+    fireEvent.click(screen.getByText("Clear the filters"));
+    await pause();
+
+    expect(asked.ledger.map((request) => request.search)).not.toContain("ada");
+    expect((screen.getByLabelText("Member") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect((await screen.findAllByText("+10")).length).toBeGreaterThan(0);
   });
 });

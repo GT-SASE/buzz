@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"buf.build/go/protovalidate"
 	"connectrpc.com/connect"
@@ -58,10 +59,12 @@ func (p *panicError) Error() string { return fmt.Sprintf("panic: %v", p.value) }
 
 // failures is the outermost interceptor. It turns a panic into an error, logs
 // every error as an `rpc.error` line, and replaces whatever the client may not
-// see with a bare Internal.
+// see with a bare Internal. The line is warn for a refusal, info for a caller
+// that went away early in the call, and error for anything else.
 func failures(log io.Writer) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			start := time.Now()
 			c := &call{}
 			res, err := recovered(context.WithValue(ctx, callKey{}, c), req, next)
 			if err == nil {
@@ -78,8 +81,11 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 			if ce := new(*connect.Error); errors.As(err, ce) {
 				line.Message = (*ce).Message()
 			}
-			if expected[shown.Code()] {
+			switch {
+			case expected[shown.Code()]:
 				line.Level = "warn"
+			case gone(ctx, shown, time.Since(start)):
+				line.Level = "info"
 			}
 			if c.caller != nil {
 				line.UserID, line.Role = &c.caller.ID, &c.caller.Role
@@ -92,6 +98,29 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 			return nil, shown
 		}
 	}
+}
+
+// goneWithin is how long into a call a cancellation still reads as the caller
+// leaving. A member who navigates away does so within moments of the page asking.
+// A cancellation after that is slow work the caller gave up on: the web stops
+// waiting at 15 s, and its timer starts before Go's own, so it fires first and Go
+// sees Canceled and not DeadlineExceeded. A var so a test can shrink it.
+var goneWithin = 5 * time.Second
+
+// gone reports whether a failed call is its caller leaving: a browser that
+// navigated away, or the web's proxy giving up on it, which cancels the
+// request's own context and leaves the handler returning that cancellation.
+// ran is how long the call had been running. That is no fault of ours, and React
+// Query makes a pair of them on every navigation, so they log as info.
+//
+// Three failures stay errors, and each shows slow or broken work. A Canceled
+// error while the caller still waits is a handler's own bug. A cancellation
+// after goneWithin is a call that ran too long, which is what an operator reads
+// these lines to find, and the line has the method and the member. And
+// DeadlineExceeded is never gone: it is the 15 s the web sends as
+// Connect-Timeout-Ms, or the memo's own query timeout.
+func gone(ctx context.Context, shown *connect.Error, ran time.Duration) bool {
+	return shown.Code() == connect.CodeCanceled && errors.Is(ctx.Err(), context.Canceled) && ran < goneWithin
 }
 
 // recovered calls next and returns a panic in it as an error.

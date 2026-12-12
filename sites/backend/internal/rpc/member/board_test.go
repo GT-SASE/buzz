@@ -19,6 +19,7 @@ import (
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
+	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
 func row(userID string, rank int32, name *string, hidden bool, position int32) boardRow {
@@ -458,17 +459,31 @@ func TestLeaderboard(t *testing.T) {
 		}
 	})
 
-	t.Run("reads as nobody having opted out while the preference table does not exist yet", func(t *testing.T) {
+	t.Run("asks the database once, the hidden names with the standings", func(t *testing.T) {
+		r := boardRig(t)
+		r.user(t, "erin", ptr("Erin Hidden"), "MEMBER")
+		r.user(t, "frank", ptr("Frank Visible"), "MEMBER")
+		r.event(t, "e1", at("2031-10-01T18:00:00Z"), false)
+		r.ledger(t, "erin", "e1", "check_in", 20, at("2031-10-01T18:00:00Z"))
+		r.ledger(t, "frank", "e1", "check_in", 10, at("2031-10-01T18:00:00Z"))
+		r.exec(t, `INSERT INTO buzz_leaderboard_preference ("userId", "hideName") VALUES ('erin', true), ('frank', false)`)
+		pool, log := testdb.Counted(t, r.pool)
+		r.svc.q = buzz.New(pool)
+
+		top := leaderboard(t, r.as("frank", "MEMBER"), semester, nil).Top
+		if len(top) != 2 || top[0].Name != nil || !top[0].Anonymous || top[1].GetName() != "Frank Visible" {
+			t.Errorf("top = %v, want an anonymous first place and Frank by name", top)
+		}
+		if got := log.Take(); len(got) != 1 {
+			t.Errorf("statements = %v, want one", got)
+		}
+	})
+
+	t.Run("reads the preference as shown while its table does not exist yet", func(t *testing.T) {
 		r := boardRig(t)
 		r.user(t, "erin", ptr("Erin"), "MEMBER")
-		r.event(t, "e1", at("2031-09-05T18:00:00Z"), false)
-		r.ledger(t, "erin", "e1", "check_in", 5, at("2031-09-05T18:00:00Z"))
 		r.exec(t, `DROP TABLE buzz_leaderboard_preference`)
-		erin := r.as("erin", "MEMBER")
-		if got := leaderboard(t, erin, allTime, nil).Top; len(got) != 1 || got[0].GetName() != "Erin" {
-			t.Errorf("top = %v, want Erin by name", got)
-		}
-		pref, err := erin.LeaderboardPreference(t.Context(), connect.NewRequest(&buzzv1.MemberServiceLeaderboardPreferenceRequest{}))
+		pref, err := r.as("erin", "MEMBER").LeaderboardPreference(t.Context(), connect.NewRequest(&buzzv1.MemberServiceLeaderboardPreferenceRequest{}))
 		if got := must(t, pref, err); got.HideName {
 			t.Errorf("preference = %v, want shown", got)
 		}

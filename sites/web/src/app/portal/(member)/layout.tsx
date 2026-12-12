@@ -3,6 +3,7 @@ import { SignOutButton } from "~/app/portal/_components/portal-ui";
 import { SignedOutHeader } from "~/app/portal/_components/signed-out-header";
 import { auth } from "@buzz/auth";
 import { isOfficerRole } from "@buzz/auth/roles";
+import "~/styles/ui-sdk.css";
 
 // Every member page reads the session and the database per request. Declaring
 // it here keeps the marketing routes and /portal/signin prerendered.

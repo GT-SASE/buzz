@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Spinner } from "~/components/ui/spinner";
 
@@ -196,17 +196,10 @@ export function Scanner({
     setZoom(value);
   };
 
-  // Held in refs so an inline callback from the caller cannot restart the
-  // camera on every render.
-  const detectRef = useRef(onDetect);
-  const unavailableRef = useRef(onUnavailable);
-
-  // Declared before the camera effect so the refs are current by the time it
-  // runs on mount.
-  useEffect(() => {
-    detectRef.current = onDetect;
-    unavailableRef.current = onUnavailable;
-  });
+  // Effect events, so an inline callback from the caller cannot restart the
+  // camera on every render. They stay out of the camera effect's deps.
+  const reportCode = useEffectEvent(onDetect);
+  const reportUnavailable = useEffectEvent(onUnavailable);
 
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- the returned cleanup calls release(), which clears timerRef and stops the tracks
   useEffect(() => {
@@ -225,7 +218,7 @@ export function Scanner({
     // Absent on http origins other than localhost, so name that rather than
     // showing a permission error nobody can act on.
     if (!navigator.mediaDevices?.getUserMedia) {
-      unavailableRef.current(
+      reportUnavailable(
         "This browser will not open the camera on an insecure connection.",
       );
       return;
@@ -303,7 +296,7 @@ export function Scanner({
               stopped = true;
               release();
               navigator.vibrate?.(60);
-              detectRef.current(code);
+              reportCode(code);
               return;
             }
           }
@@ -324,7 +317,7 @@ export function Scanner({
         if (cancelled()) return;
 
         const name = error instanceof Error ? error.name : "";
-        unavailableRef.current(
+        reportUnavailable(
           name === "NotAllowedError"
             ? "Camera access is blocked. Allow it for this site in your browser settings, then reload."
             : name === "NotFoundError"

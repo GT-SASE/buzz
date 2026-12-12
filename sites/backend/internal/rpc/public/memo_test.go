@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 )
 
@@ -275,7 +274,7 @@ func TestKeyedMemoDoesNotKeepAMissOrAnError(t *testing.T) {
 // one that waits for a slot past its deadline is refused as busy and does not run.
 func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 	const slots = 2
-	g := newGate(slots, true)
+	g := newGate(slots, queryTimeout, 0)
 	var running, peak atomic.Int32
 	release := make(chan struct{})
 	load := func(context.Context) (int, error) {
@@ -312,74 +311,106 @@ func TestGateBoundsHowManyReadsRunAtOnce(t *testing.T) {
 	}
 }
 
-// A keyed read never waits for a slot: with the gate full it is refused at once,
-// whatever its deadline, and nothing queues behind the one that holds it. The
-// slot is free for the next read as soon as the first is done.
-func TestAKeyedReadWithNoSlotFreeIsRefusedAtOnce(t *testing.T) {
-	g := newGate(keyedSlots, false)
+// eventually polls until ok, and fails the test when it does not come true.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+// A read that finds every slot taken waits for one in a line of a few places, and
+// a read that finds the line full is refused at once, however many come: a flood
+// of keys parks a few reads and answers the rest with nothing waiting behind
+// them. The reads in the line are answered when the slots come free.
+func TestAKeyedReadFindingTheLineFullIsRefusedAtOnce(t *testing.T) {
+	g := newGate(keyedSlots, time.Minute, keyedLine)
 	k, _ := newClockedKeyed(time.Hour, g)
-	started, release := make(chan struct{}), make(chan struct{})
-	done := make(chan error, 1)
-	go func() {
-		_, err := k.get(t.Context(), "holder", func(context.Context) (int, error) {
-			close(started)
-			<-release
-			return 1, nil
-		})
-		done <- err
-	}()
-	<-started
+	release := make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(free)
+	var running atomic.Int32
+	hold := func(context.Context) (int, error) {
+		running.Add(1)
+		<-release
+		return 1, nil
+	}
+	answers := make(chan error, keyedSlots+keyedLine)
+	ask := func(key string) {
+		go func() {
+			_, err := k.get(t.Context(), key, hold)
+			answers <- err
+		}()
+	}
+	for i := range keyedSlots {
+		ask(fmt.Sprint("holder", i))
+	}
+	eventually(t, "the slots to be taken", func() bool { return int(running.Load()) == keyedSlots })
+	for i := range keyedLine {
+		ask(fmt.Sprint("waiter", i))
+	}
+	eventually(t, "the line to fill", func() bool { return len(g.line) == keyedLine })
 
 	begun := time.Now()
-	for i := range 50 {
-		_, err := k.get(t.Context(), fmt.Sprint("other", i), counter(new(atomic.Int32)))
-		rpctest.Refused(t, "a keyed read with the gate full", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	for i := range 1000 {
+		_, err := k.get(t.Context(), fmt.Sprint("flood", i), func(context.Context) (int, error) {
+			t.Error("a read ran with every slot taken and the line full")
+			return 0, nil
+		})
+		rpctest.Refused(t, "a keyed read with the slots taken and the line full", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
 	}
 	if took := time.Since(begun); took > time.Second {
-		t.Errorf("50 refused reads took %v, want them answered at once", took)
+		t.Errorf("1000 refused reads took %v, want them answered at once", took)
 	}
-	if n := len(k.memos); n != 1 {
-		t.Errorf("%d memos with the gate full, want only the holder's: a refused read leaves nothing", n)
+	if n := len(k.memos); n != keyedSlots+keyedLine {
+		t.Errorf("%d memos with the gate full, want only those of the reads that hold a slot or a place: a refused read leaves nothing", n)
+	}
+	if n := len(answers); n != 0 {
+		t.Fatalf("%d of the reads that hold a slot or a place were answered before the slots came free", n)
 	}
 
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+	free()
+	for range keyedSlots + keyedLine {
+		if err := <-answers; err != nil {
+			t.Errorf("a read in the line = %v, want it answered once a slot came free", err)
+		}
 	}
 	if got, err := k.get(t.Context(), "after", counter(new(atomic.Int32))); err != nil || got != 1 {
-		t.Errorf("after the slot was freed = %d, %v; want an answer", got, err)
+		t.Errorf("after the slots were freed = %d, %v; want an answer", got, err)
 	}
 }
 
-// A flood of keyed reads never delays a fixed read: the fixed reads have a slot
-// of their own, and the keyed ones are refused rather than queued.
-func TestAFloodOfKeyedReadsDoesNotHoldUpAFixedRead(t *testing.T) {
-	s := New(nil, 0)
-	hold, started := make(chan struct{}), make(chan struct{})
-	defer close(hold)
-	go func() {
-		_, _ = s.event.get(t.Context(), "holder", func(context.Context) (found[buzz.PublicEventRow], error) {
-			close(started)
-			<-hold
-			return found[buzz.PublicEventRow]{}, nil
-		})
-	}()
-	<-started // the keyed slot is taken
-	for i := range 1000 {
-		_, err := s.event.get(t.Context(), fmt.Sprint("key", i), func(context.Context) (found[buzz.PublicEventRow], error) {
-			t.Error("a keyed read ran with the gate full")
-			return found[buzz.PublicEventRow]{}, nil
-		})
-		if err == nil {
-			t.Fatal("a keyed read was answered with the gate full")
-		}
+// A read that waits takes the slot that comes free, and gives up when none does
+// within the gate's wait.
+func TestAKeyedReadWaitsForASlotAndGivesUpAfterTheWait(t *testing.T) {
+	g := newGate(1, time.Minute, 1)
+	if err := g.enter(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan error, 1)
+	go func() { waiting <- g.enter(t.Context()) }()
+	eventually(t, "a read to wait", func() bool { return len(g.line) == 1 })
+	g.leave()
+	if err := <-waiting; err != nil {
+		t.Errorf("a read that waited while a slot came free = %v, want the slot", err)
+	}
+
+	const wait = 40 * time.Millisecond
+	g = newGate(1, wait, 1)
+	if err := g.enter(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	begun := time.Now()
-	got, err := s.board.get(t.Context(), func(context.Context) (board, error) { return board{published: true}, nil })
-	if err != nil || !got.published {
-		t.Errorf("a fixed read in the flood = %v, %v; want it answered", got, err)
+	err := g.enter(t.Context())
+	rpctest.Refused(t, "a read that waited and no slot came free", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+	if took := time.Since(begun); took < wait || took > 2*time.Second {
+		t.Errorf("the read gave up after %v, want about %v", took, wait)
 	}
-	if took := time.Since(begun); took > time.Second {
-		t.Errorf("the fixed read took %v", took)
+	if n := len(g.line); n != 0 {
+		t.Errorf("%d places of the line taken by a read that gave up, want it freed", n)
 	}
 }

@@ -5,12 +5,13 @@
 -- The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
 -- the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
 -- checkIn do, and only then the rows that hang off it, so a TypeScript writer and
--- a Go one queue on the same row in the same order.
+-- a Go one queue on the same row in the same order. The one exception is a
+-- check-in at an event with no seats, which takes it FOR SHARE (EventLockShared).
 --
 -- The check-in key (checkInCode) is a bearer credential. The queries that write
--- or return it are named in security_test.go: EventInsert and EventLockMany
--- (whole rows, which a handler never copies the key out of), EventRekey and
--- EventPresentKey.
+-- or return it are named in security_test.go: EventInsert, EventLockMany and
+-- EventLockShared (whole rows, which a handler never copies the key out of),
+-- EventRekey and EventPresentKey.
 
 -- name: EventInsert :one
 -- One event. A key that is already taken (or any other conflict) inserts nothing
@@ -41,6 +42,18 @@ SELECT * FROM buzz_event
 WHERE id = ANY(@ids::text[])
 ORDER BY "startsAt" ASC, id ASC
 FOR UPDATE;
+
+-- name: EventLockShared :one
+-- The event of a check-in at an event with no seats, locked FOR SHARE: scans
+-- share it, so a crowd is admitted side by side, while an officer's close,
+-- archive or re-price (an UPDATE) still waits and the next scan reads the
+-- result. Postgres lets a new FOR SHARE ahead of a waiting UPDATE, so during a
+-- rush that wait lasts until the rush drains (about a second for 150 scans),
+-- not just until the scans in flight end. An event with seats takes EventLockMany instead:
+-- its counter is read and then written, so only one scan may hold it.
+SELECT * FROM buzz_event
+WHERE id = $1
+FOR SHARE;
 
 -- name: EventEditMany :many
 -- The form of every event an edit wrote, in one statement. @edits is a JSON array
@@ -94,9 +107,10 @@ RETURNING id, title;
 SELECT id, "checkInCode" FROM buzz_event WHERE id = $1;
 
 -- name: EventUserByEmail :one
--- An exact match, as the TypeScript's eq(users.email, email) is. The caller has
--- lower-cased the address.
-SELECT id, name, email FROM buzz_user WHERE email = $1;
+-- The caller has lower-cased the address. lower(email) is what buzz_user_email_lower_idx
+-- indexes and what makes an address unique, so this reads one index entry
+-- instead of every user, and finds a member whose address was stored in capitals.
+SELECT id, name, email FROM buzz_user WHERE lower(email) = lower(@email);
 
 -- name: EventUserEmail :one
 SELECT email FROM buzz_user WHERE id = $1;
