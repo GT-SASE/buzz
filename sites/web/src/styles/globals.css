@@ -377,4 +377,18 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* `*` reaches ::before and ::after only. The two other pseudo-elements the
+     site animates are named here: the dimmed backdrop behind the menu sheets
+     (300 ms fade) and the panel of a native <details> (200 ms slide). Each is
+     its own rule, since a browser that lacks one drops a whole selector list. */
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  ::details-content {
+    transition-duration: 0.01ms !important;
+  }
 }
