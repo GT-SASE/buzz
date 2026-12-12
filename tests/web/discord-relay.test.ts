@@ -86,11 +86,22 @@ const send = ((url: string, init: RequestInit) => {
   return answer();
 }) as unknown as typeof fetch;
 
+// Time is the test's: a wait moves the clock and is recorded, and costs nothing.
+let clock = 0;
+const waits: number[] = [];
+const sleep = (ms: number) => {
+  waits.push(ms);
+  clock += ms;
+  return Promise.resolve();
+};
+
 const relay = (request: Request, extra: Record<string, unknown> = {}) =>
   relayInteraction(request, {
     target: TARGET,
     fetch: send,
     defer: (work) => deferred.push(work),
+    now: () => clock,
+    sleep,
     publicKeyHex: PUBLIC_KEY_HEX,
     ...extra,
   });
@@ -108,6 +119,8 @@ afterEach(() => {
 beforeEach(() => {
   calls.length = 0;
   deferred.length = 0;
+  waits.length = 0;
+  clock = Date.now();
   logged = [];
   goAnswers({ reply: PONG });
   spyOn(console, "error").mockImplementation((...args: unknown[]) => {
@@ -170,7 +183,9 @@ describe("an interaction Go answers", () => {
     await relay(signedJson(command()));
     answer = () => Promise.reject(new TypeError("refused"));
     await expect(deferred[0]!()).resolves.toBeUndefined();
-    expect(calls).toHaveLength(3);
+    // Go's interaction and deferred endpoints, then the notice and its three retries.
+    expect(calls).toHaveLength(6);
+    expect(waits).toEqual([250, 500, 1_000]);
   });
 
   it("is answered with the fixed private reply when Go cannot answer, with no retry", async () => {
@@ -296,15 +311,6 @@ describe("work Go deferred and did not finish", () => {
     expect(calls[0]!.url).toContain("/internal/discord/deferred");
   });
 
-  it("does not try a second time when Discord refuses the notice", async () => {
-    let n = 0;
-    await finishWith(() =>
-      Promise.resolve(new Response(null, { status: n++ === 0 ? 500 : 404 })),
-    );
-
-    expect(calls).toHaveLength(2);
-  });
-
   it("leaves a deferred update alone, as it has no thinking message and its message is not ours", async () => {
     await finishWith(
       () => Promise.resolve(new Response(null, { status: 500 })),
@@ -346,6 +352,210 @@ describe("work Go deferred and did not finish", () => {
     expect(calls[1]!.url).toBe(
       `https://discord.com/api/v10/webhooks/${APPLICATION_ID}/a%2Fb%3Fc%23d/messages/@original`,
     );
+  });
+});
+
+const reply = (status: number, body: BodyInit | null = null, headers = {}) =>
+  new Response(body, { status, headers });
+
+/** Go's deferred endpoint fails with a 500, and the notice gets these answers in turn, the last one for good. */
+async function noticeGets(...patches: (() => Response | Promise<Response>)[]) {
+  let patch = 0;
+  await finishWith(() =>
+    Promise.resolve(
+      calls.length === 1
+        ? reply(500)
+        : patches[Math.min(patch++, patches.length - 1)]!(),
+    ),
+  );
+}
+
+const patches = () => calls.slice(1);
+
+describe("the notice, when Discord has no reply to edit yet", () => {
+  it("is sent again after a 404 and stops once Discord has taken it", async () => {
+    await noticeGets(
+      () => reply(404, '{"code":10008,"message":"Unknown Message"}'),
+      () => reply(200, "{}"),
+      () => reply(500),
+    );
+
+    expect(patches().map((call) => call.url)).toEqual([
+      ORIGINAL_REPLY,
+      ORIGINAL_REPLY,
+    ]);
+    expect(waits).toEqual([250]);
+  });
+
+  it("gives up after the Go client's waits, with the same edit each time", async () => {
+    await noticeGets(() => reply(404));
+
+    expect(patches()).toHaveLength(4);
+    expect(waits).toEqual([250, 500, 1_000]);
+    expect(new Set(patches().map((call) => call.init.body)).size).toBe(1);
+  });
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ["a 500", () => reply(500)],
+    ["a 503", () => reply(503)],
+    ["a network error", () => Promise.reject(new TypeError("refused"))],
+    [
+      "a timeout",
+      () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+    ],
+  ])("is sent again after %s", async (_label, failed) => {
+    await noticeGets(failed, () => reply(200, "{}"));
+
+    expect(patches()).toHaveLength(2);
+    expect(waits).toEqual([250]);
+  });
+
+  it.each([400, 401, 403, 405, 410])(
+    "is not sent again after a %d, which a wait does not change",
+    async (status) => {
+      await noticeGets(() => reply(status));
+
+      expect(patches()).toHaveLength(1);
+      expect(waits).toEqual([]);
+    },
+  );
+
+  it.each([200, 204])("is not sent again after a %d", async (status) => {
+    await noticeGets(
+      () => reply(status),
+      () => reply(404),
+    );
+
+    expect(patches()).toHaveLength(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("never rejects, whatever Discord does", async () => {
+    answer = () => Promise.reject(new TypeError("refused"));
+    goAnswers({ reply: ACK, deferred: SEALED });
+    await relay(signedJson(command()));
+    answer = () => Promise.reject(new TypeError("refused"));
+
+    await expect(deferred[0]!()).resolves.toBeUndefined();
+  });
+});
+
+describe("the notice, when Discord says to slow down", () => {
+  it("waits as long as the body says, then goes on", async () => {
+    await noticeGets(
+      () => reply(429, '{"retry_after":0.5,"global":false}'),
+      () => reply(200, "{}"),
+    );
+
+    expect(patches()).toHaveLength(2);
+    expect(waits).toEqual([500]);
+  });
+
+  it("prefers the Retry-After header, and rounds up to a millisecond", async () => {
+    await noticeGets(
+      () => reply(429, '{"retry_after":5}', { "retry-after": "0.0011" }),
+      () => reply(200, "{}"),
+    );
+
+    expect(waits).toEqual([2]);
+  });
+
+  it("waits a second when Discord names no time", async () => {
+    await noticeGets(
+      () => reply(429, "{}"),
+      () => reply(200, "{}"),
+    );
+
+    expect(waits).toEqual([1_000]);
+  });
+
+  it("tries three times and no more", async () => {
+    await noticeGets(() => reply(429, '{"retry_after":0.1}'));
+
+    expect(patches()).toHaveLength(3);
+    expect(waits).toEqual([100, 100]);
+  });
+
+  it.each<[string, () => Response]>([
+    [
+      "a header",
+      () => reply(429, '{"retry_after":0.1}', { "x-ratelimit-global": "true" }),
+    ],
+    [
+      "a scope header",
+      () =>
+        reply(429, '{"retry_after":0.1}', { "x-ratelimit-scope": "global" }),
+    ],
+    ["the body", () => reply(429, '{"retry_after":0.1,"global":true}')],
+    ["a body that is not JSON", () => reply(429, "<html>")],
+  ])(
+    "does not wait when the limit is global, by %s",
+    async (_label, limited) => {
+      await noticeGets(limited, () => reply(200, "{}"));
+
+      expect(patches()).toHaveLength(1);
+      expect(waits).toEqual([]);
+    },
+  );
+
+  it("waits when the limit is for a route", async () => {
+    await noticeGets(
+      () => reply(429, '{"retry_after":0.1}', { "x-ratelimit-scope": "user" }),
+      () => reply(200, "{}"),
+    );
+
+    expect(patches()).toHaveLength(2);
+  });
+
+  it("does not wait for longer than it has", async () => {
+    await noticeGets(() => reply(429, '{"retry_after":9}'));
+
+    expect(patches()).toHaveLength(1);
+    expect(waits).toEqual([]);
+  });
+});
+
+describe("the notice, inside the time that is left", () => {
+  it("tries once when the work took nearly all of the invocation, and does not wait", async () => {
+    goAnswers({ reply: ACK, deferred: SEALED });
+    await relay(signedJson(command()));
+    calls.length = 0;
+    answer = () => {
+      // The 58 s of Go's work, and then some, are gone before the notice.
+      clock += calls.length === 1 ? 59_900 : 0;
+      return Promise.resolve(reply(calls.length === 1 ? 500 : 404));
+    };
+    await deferred[0]!();
+
+    expect(patches()).toHaveLength(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("is not sent when the invocation is over", async () => {
+    goAnswers({ reply: ACK, deferred: SEALED });
+    await relay(signedJson(command()));
+    calls.length = 0;
+    answer = () => {
+      clock += 60_000;
+      return Promise.resolve(reply(500));
+    };
+    await deferred[0]!();
+
+    expect(patches()).toEqual([]);
+  });
+
+  it("stops at its own budget of eight seconds", async () => {
+    await noticeGets(() => reply(429, '{"retry_after":7}'));
+
+    // The first wait fits, and the second would pass the budget.
+    expect(patches()).toHaveLength(2);
+    expect(waits).toEqual([7_000]);
+  });
+
+  it("bounds each try by what is left", async () => {
+    await noticeGets(() => reply(200, "{}"));
+
+    expect(patches()[0]!.init.signal).toBeInstanceOf(AbortSignal);
   });
 });
 

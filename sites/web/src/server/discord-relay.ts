@@ -32,6 +32,16 @@ const REPLY_TIMEOUT_MS = 2_500;
 const DEFERRED_TIMEOUT_MS = 58_000;
 // One call to Discord, made only after the deferred work has already failed.
 const NOTICE_TIMEOUT_MS = 3_000;
+// Discord can take a moment to create the deferred reply, and its webhook routes
+// can fail for a moment. These are the Go client's waits between tries at the
+// original reply (`originalRetryWaits`), inside its 8 s operation budget.
+const NOTICE_RETRY_WAITS_MS = [250, 500, 1_000];
+const NOTICE_BUDGET_MS = 8_000;
+// A 429 is tried this many times and no more, as the Go client does.
+const MAX_RATE_LIMITED_TRIES = 3;
+const DEFAULT_RETRY_AFTER_MS = 1_000;
+// The `maxDuration` of the interactions route: the notice has what is left of it.
+const INVOCATION_LIMIT_MS = 60_000;
 const MAX_TIMESTAMP_SKEW_MS = 5 * 60 * 1000;
 
 // Either case decodes to the same bytes, so one signature has more than one
@@ -120,10 +130,11 @@ function isAnswer(value: unknown): value is GoAnswer {
   );
 }
 
+const failed = (what: string, error: unknown) =>
+  `${what} failed: ${error instanceof Error ? error.name : "unknown error"}`;
+
 function failure(what: string, error: unknown) {
-  console.error(
-    `${what} failed: ${error instanceof Error ? error.name : "unknown error"}`,
-  );
+  console.error(failed(what, error));
 }
 
 /** The body, or undefined once it passes `limit`. Nothing trusts the declared length. */
@@ -240,43 +251,123 @@ function noticeFor(payload: unknown, reply: object): Notice | undefined {
   return { applicationId, token };
 }
 
+/** Time as the notice sees it: the clock, a wait, and when the platform stops this invocation. */
+type Clock = {
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  limit: number;
+};
+
+/** Seconds as header text or a JSON number, rounded up to milliseconds. */
+function secondsToMs(value: unknown): number | undefined {
+  const seconds =
+    typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof seconds === "number" &&
+    Number.isFinite(seconds) &&
+    seconds >= 0 &&
+    seconds <= 2 ** 31
+    ? Math.ceil(seconds * 1000)
+    : undefined;
+}
+
+/**
+ * What a 429 says about waiting, read as the Go client reads it: a header, then
+ * the body, then a second. One that names no route, or no JSON, is global, and
+ * waiting does not help with that.
+ */
+async function rateLimitOf(response: Response) {
+  let body: unknown;
+  let isJson = true;
+  try {
+    body = await response.json();
+  } catch {
+    isJson = false;
+  }
+  const scope = response.headers.get("x-ratelimit-scope");
+  return {
+    global: scope
+      ? scope === "global"
+      : response.headers.get("x-ratelimit-global") === "true" ||
+        field(body, "global") === true ||
+        !isJson,
+    waitMs:
+      secondsToMs(response.headers.get("retry-after")) ??
+      secondsToMs(field(body, "retry_after")) ??
+      DEFAULT_RETRY_AFTER_MS,
+  };
+}
+
 /**
  * Replaces the member's "thinking" message with the fixed "may or may not have
- * been saved" text, for work that Go did not confirm. Never rejects, and is not
- * repeated.
+ * been saved" text, for work that Go did not confirm. Never rejects, and never
+ * sends again after Discord took it. The edit is the same each time, so a try
+ * that did land and was not seen changes nothing more.
+ *
+ * Discord may not have made the reply yet (404), or may fail for a moment (a
+ * network error or a 5xx): those wait as the Go client does, and so does a 429
+ * that is not global, for as long as Discord says. Any other refusal is final.
+ * All of it stays inside a budget and what is left of the invocation.
  */
 async function sayMaybeSaved(
   { applicationId, token }: Notice,
   send: typeof fetch,
+  clock: Clock,
 ) {
-  try {
-    const response = await send(
-      `${DISCORD_API}/webhooks/${applicationId}/${encodeURIComponent(token)}/messages/@original`,
-      {
+  const url = `${DISCORD_API}/webhooks/${applicationId}/${encodeURIComponent(token)}/messages/@original`;
+  const body = JSON.stringify({
+    content: MAYBE_SAVED,
+    allowed_mentions: TRY_AGAIN.data.allowed_mentions,
+    // flags 64 is not editable and the message is private already.
+    flags: SUPPRESS_EMBEDS,
+  });
+  const stop = Math.min(clock.limit, clock.now() + NOTICE_BUDGET_MS);
+  let waits = 0;
+  let limited = 0;
+  for (;;) {
+    const left = stop - clock.now();
+    if (left <= 0) {
+      console.error("The failure notice to Discord ran out of time");
+      return;
+    }
+    let said: string;
+    let retryIn: number | undefined;
+    try {
+      const response = await send(url, {
         method: "PATCH",
         headers: {
           "content-type": "application/json",
           // Discord asks for a name and a URL, as the Go client gives.
           "user-agent": "DiscordBot (https://github.com/GT-SASE/buzz)",
         },
-        // flags 64 is not editable and the message is private already.
-        body: JSON.stringify({
-          content: MAYBE_SAVED,
-          allowed_mentions: TRY_AGAIN.data.allowed_mentions,
-          flags: SUPPRESS_EMBEDS,
-        }),
+        body,
         redirect: "error",
-        signal: AbortSignal.timeout(NOTICE_TIMEOUT_MS),
-      },
-    );
-    await response.body?.cancel();
-    if (!response.ok) {
-      console.error(
-        `Discord answered ${String(response.status)} to the failure notice`,
-      );
+        signal: AbortSignal.timeout(Math.min(NOTICE_TIMEOUT_MS, left)),
+      });
+      if (response.ok) {
+        await response.body?.cancel();
+        return;
+      }
+      said = `Discord answered ${String(response.status)} to the failure notice`;
+      if (response.status === 429) {
+        const limit = await rateLimitOf(response);
+        if (!limit.global && ++limited < MAX_RATE_LIMITED_TRIES) {
+          retryIn = limit.waitMs;
+        }
+      } else {
+        await response.body?.cancel();
+        if (response.status === 404 || response.status >= 500) {
+          retryIn = NOTICE_RETRY_WAITS_MS[waits++];
+        }
+      }
+    } catch (error) {
+      said = failed("The failure notice to Discord", error);
+      retryIn = NOTICE_RETRY_WAITS_MS[waits++];
     }
-  } catch (error) {
-    failure("The failure notice to Discord", error);
+    if (retryIn === undefined || retryIn >= stop - clock.now()) {
+      console.error(said);
+      return;
+    }
+    await clock.sleep(retryIn);
   }
 }
 
@@ -293,6 +384,7 @@ async function relayDeferred(
   sealed: string,
   send: typeof fetch,
   notice: Notice | undefined,
+  clock: Clock,
 ) {
   let finished = false;
   try {
@@ -316,7 +408,7 @@ async function relayDeferred(
   } catch (error) {
     failure("Deferred work for the Go service", error);
   }
-  if (!finished && notice) await sayMaybeSaved(notice, send);
+  if (!finished && notice) await sayMaybeSaved(notice, send, clock);
 }
 
 type RelayDeps = {
@@ -325,6 +417,7 @@ type RelayDeps = {
   /** Keeps the invocation alive for work after the response: Next's `after`. */
   defer?: (work: () => Promise<void>) => void;
   now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
   publicKeyHex?: string | undefined;
 };
 
@@ -340,9 +433,11 @@ export async function relayInteraction(
     fetch: send = fetch,
     defer = after,
     now = Date.now,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     publicKeyHex = process.env.DISCORD_PUBLIC_KEY,
   }: RelayDeps = {},
 ): Promise<Response> {
+  const startedAt = now();
   const signature = request.headers.get("x-signature-ed25519");
   const timestamp = request.headers.get("x-signature-timestamp");
   if (
@@ -395,7 +490,8 @@ export async function relayInteraction(
   if (answer.deferred !== undefined) {
     const sealed = answer.deferred;
     const notice = noticeFor(payload, answer.reply);
-    defer(() => relayDeferred(target, sealed, send, notice));
+    const clock = { now, sleep, limit: startedAt + INVOCATION_LIMIT_MS };
+    defer(() => relayDeferred(target, sealed, send, notice, clock));
   }
   return json(answer.reply);
 }
