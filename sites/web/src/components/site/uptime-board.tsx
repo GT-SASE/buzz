@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Eyebrow } from "~/components/site/layout";
 import { CHAPTER_ZONE } from "~/lib/event-time";
-import { cn } from "~/lib/utils";
 import {
   barDays,
   summarize,
@@ -68,7 +66,20 @@ function formatDay(date: string) {
   return dayName.format(new Date(`${date}T12:00:00Z`));
 }
 
-export function UptimeBoard() {
+/**
+ * The two section headings arrive as props, already rendered by the page
+ * (server side), and the classes below are joined as plain strings: this file
+ * must not import `cn` or `Eyebrow` (which uses it), or clsx and tailwind-merge
+ * ship to every visitor of /status (9 kB gzipped). None of the joined classes
+ * conflict, so the result is the same string `cn` gave.
+ */
+export function UptimeBoard({
+  responseHeading,
+  dailyHeading,
+}: {
+  responseHeading: ReactNode;
+  dailyHeading: ReactNode;
+}) {
   const [summary, setSummary] = useState<UptimeSummary | "error" | null>(
     uptimeDataUrl ? null : "error",
   );
@@ -127,7 +138,7 @@ export function UptimeBoard() {
   return (
     <div>
       <div className="flex items-center gap-4">
-        <span className={cn("size-3 shrink-0 rounded-full", pip)} />
+        <span className={`size-3 shrink-0 rounded-full ${pip}`} />
         <h2 className="font-display text-navy text-h3 font-bold">{label}</h2>
       </div>
       <p className="text-ink-muted text-body-sm mt-2">
@@ -145,18 +156,14 @@ export function UptimeBoard() {
         ))}
       </dl>
 
-      <Eyebrow as="h3" className="mt-16">
-        Response time, last 24 hours
-      </Eyebrow>
+      {responseHeading}
       <ul className="mt-6 grid gap-10 md:grid-cols-2 md:gap-12">
         {summary.features.map((feature) => (
           <FeatureCard key={feature.id} feature={feature} maxMs={maxMs} />
         ))}
       </ul>
 
-      <Eyebrow as="h3" className="mt-16">
-        Daily uptime, last {barDays} days
-      </Eyebrow>
+      {dailyHeading}
       <div className="mt-6 flex h-10 gap-px">
         {summary.days.map((entry) => (
           <button
@@ -166,12 +173,14 @@ export function UptimeBoard() {
             aria-label={`${formatDay(entry.date)}: ${entry.percent === null ? "no data" : formatPercent(entry.percent)}`}
             title={`${formatDay(entry.date)}: ${entry.percent === null ? "no data" : formatPercent(entry.percent)}`}
             onClick={() => setSelected(entry.date)}
-            className={cn(
+            className={[
               "focus-visible:outline-navy min-w-0 flex-1 rounded-[1px] transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2",
               barColor(entry.percent),
               entry.date === day?.date &&
                 "outline-navy outline-2 outline-offset-2",
-            )}
+            ]
+              .filter(Boolean)
+              .join(" ")}
           />
         ))}
       </div>
@@ -198,10 +207,7 @@ function FeatureCard({
         <h4 className="text-navy text-body font-semibold">{feature.name}</h4>
         <span className="text-ink-muted text-body-sm flex items-center gap-2">
           <span
-            className={cn(
-              "size-2 rounded-full",
-              feature.up ? "bg-emerald-600" : "bg-destructive",
-            )}
+            className={`size-2 rounded-full ${feature.up ? "bg-emerald-600" : "bg-destructive"}`}
           />
           {feature.up ? "Up" : "Down"}
         </span>
@@ -428,7 +434,7 @@ function DayDetail({ day }: { day: DaySummary }) {
         {day.percent !== null && (
           <table className="text-body-sm mt-6 w-full">
             <thead>
-              <tr className={cn(statLabel, "text-left")}>
+              <tr className={`${statLabel} text-left`}>
                 <th className="pb-2 font-semibold">Feature</th>
                 <th className="pb-2 text-right font-semibold">Uptime</th>
                 <th className="pb-2 text-right font-semibold">Average</th>

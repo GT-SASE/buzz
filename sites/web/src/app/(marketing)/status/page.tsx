@@ -1,7 +1,8 @@
-import { PageHeader, Section } from "~/components/site";
+import { Eyebrow, PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { UptimeBoard } from "~/components/site/uptime-board";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
+import { barDays } from "~/lib/uptime";
 import { withOwnShareImage } from "~/lib/own-share-image";
 
 export const metadata = withOwnShareImage(
@@ -20,7 +21,18 @@ export default function StatusPage() {
       <PageHeader title="Site status." />
 
       <Section size="sm">
-        <UptimeBoard />
+        <UptimeBoard
+          responseHeading={
+            <Eyebrow as="h3" className="mt-16">
+              Response time, last 24 hours
+            </Eyebrow>
+          }
+          dailyHeading={
+            <Eyebrow as="h3" className="mt-16">
+              Daily uptime, last {barDays} days
+            </Eyebrow>
+          }
+        />
       </Section>
     </>
   );
