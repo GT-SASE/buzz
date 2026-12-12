@@ -1,6 +1,8 @@
+import { OAuthAccountNotLinked } from "@auth/core/errors";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type DefaultSession, type NextAuthConfig } from "next-auth";
+import type { Adapter } from "next-auth/adapters";
 import GoogleProvider from "next-auth/providers/google";
 
 import { db } from "./db";
@@ -42,24 +44,62 @@ async function storeEmailLowercase(user: {
   }
 }
 
+const baseAdapter = DrizzleAdapter(db, {
+  usersTable: users,
+  accountsTable: accounts,
+  sessionsTable: sessions,
+  verificationTokensTable: verificationTokens,
+});
+
+/**
+ * One identity per provider per user. Auth.js links an account it has never
+ * seen to whichever user the flow resolved: the signed-in user if there is a
+ * session (no step-up), else the user with the same email, else a new one. The
+ * `signIn` callback cannot see that user (for an account not linked yet its
+ * `user.id` is a fresh random UUID), but `linkAccount` always gets it as
+ * `userId`. So the check lives here: a user who already has an account from this provider refuses a
+ * second one. Without it, a stolen session cookie signs in with the thief's own
+ * Google account and keeps access after the session rows are revoked. Auth.js
+ * wraps adapter errors, so the visitor lands on its generic
+ * `/api/auth/error?error=Configuration` page and the log says AdapterError; no
+ * session is created and the existing one is left as it was.
+ */
+const linkAccount: NonNullable<Adapter["linkAccount"]> = async (account) => {
+  const [existing] = await db
+    .select({ userId: accounts.userId })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.userId, account.userId),
+        eq(accounts.provider, account.provider),
+      ),
+    )
+    .limit(1);
+  if (existing) {
+    throw new OAuthAccountNotLinked(
+      "This user already has an account from this provider",
+    );
+  }
+  await baseAdapter.linkAccount?.(account);
+};
+
 export const authConfig = {
   // Vercel (and any reverse proxy) sets the host header; Auth.js needs to
   // trust it or every callback URL is built against localhost.
   trustHost: true,
   // Google only. Any Google account may join; there is no school-domain gate.
   // Credentials are read from AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET.
-  // allowDangerousEmailAccountLinking lets a Google login attach to a user row
-  // that already exists with the same address. Without it, an officer seeded
-  // straight into the database cannot sign in at all — Auth.js throws
-  // OAuthAccountNotLinked. Safe here because Google is the only provider and it
-  // verifies the address; it would not be with an unverified email provider.
+  // One Google identity per user. allowDangerousEmailAccountLinking lets a
+  // Google login attach to a user row that already exists with the same
+  // address. Without it, an officer seeded straight into the database cannot
+  // sign in at all — Auth.js throws OAuthAccountNotLinked. It is safe only
+  // because of two checks below: the signIn callback refuses a Google profile
+  // whose email_verified is not true, and the adapter's linkAccount refuses to
+  // attach a Google account to a user who already has one. So linking by email
+  // only ever lands on a user with no Google identity yet, and a session cannot
+  // pick up a second one.
   providers: [GoogleProvider({ allowDangerousEmailAccountLinking: true })],
-  adapter: DrizzleAdapter(db, {
-    usersTable: users,
-    accountsTable: accounts,
-    sessionsTable: sessions,
-    verificationTokensTable: verificationTokens,
-  }),
+  adapter: { ...baseAdapter, linkAccount },
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,
@@ -90,6 +130,16 @@ export const authConfig = {
     signIn: ({ user }) => storeEmailLowercase(user),
   },
   callbacks: {
+    // Auth.js never reads Google's email_verified; the email-linking above
+    // trusts the address, so this is where it is checked. Runs for every Google
+    // sign-in, linked or not. The id_token carries a boolean, but Google's own
+    // examples show the string "true", and refusing that would lock every
+    // member out, so both count.
+    signIn: ({ account, profile }) =>
+      account?.provider === "google"
+        ? profile?.email_verified === true ||
+          (profile?.email_verified as unknown) === "true"
+        : true,
     // Database sessions, so `user` is the freshly-read row: carrying the role
     // here costs no extra query, and a revoked officer loses access on their
     // next request rather than whenever a token happens to expire.
