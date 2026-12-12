@@ -2,6 +2,7 @@ package testdb
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -91,5 +92,46 @@ func TestNewClonesTheSchemaAndDropsItAfter(t *testing.T) {
 	if err == nil {
 		_ = conn.Close(t.Context())
 		t.Fatal("the test database is still there after its test")
+	}
+}
+
+// An advisory lock belongs to one database, and the tests of a server may sit in
+// different ones, so the bot roles lock has to be taken in a database all of them
+// share, or two baselines would alter bot_app at once.
+func TestLockBotRolesIsOneLockForTheServer(t *testing.T) {
+	_, first := New(t)
+	_, second := New(t)
+	release, err := LockBotRoles(t.Context(), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+
+	type taken struct {
+		release func()
+		err     error
+	}
+	got := make(chan taken, 1)
+	go func() {
+		r, err := LockBotRoles(t.Context(), second)
+		got <- taken{r, err}
+	}()
+	select {
+	case g := <-got:
+		if g.err == nil {
+			g.release()
+		}
+		t.Fatalf("a session in another database took the lock while the first held it: %v", g.err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	release()
+	select {
+	case g := <-got:
+		if g.err != nil {
+			t.Fatal(g.err)
+		}
+		g.release()
+	case <-time.After(10 * time.Second):
+		t.Fatal("the lock was not given up after its release")
 	}
 }
