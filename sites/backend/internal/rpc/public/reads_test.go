@@ -434,6 +434,39 @@ func TestSeatedAndBoardShareOneReadOfTheBoard(t *testing.T) {
 	}
 }
 
+// SeatedNow answers from the database as it is, where Seated answers from the
+// read the memo kept: a seat given since that read is held for the one and not
+// for the other, and asking does not change what the other says.
+func TestSeatedNowReadsTheBoardAsItIsAndLeavesTheKeptAnswerAlone(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := New(pool, time.Hour)
+	seedElection(t, pool, "published")
+	if got, err := s.Seated(t.Context(), "winner"); err != nil || !got {
+		t.Fatalf("Seated(winner) = %v, %v, want true", got, err)
+	}
+	// The memo holds the board as it was; "nobody" takes the seat after it.
+	exec(t, pool, `INSERT INTO buzz_election (id, year, title, phase) VALUES ('later', '9999-9999', 'Board', 'published')`)
+	exec(t, pool, `INSERT INTO buzz_election_position (id, "electionId", title, "sortOrder") VALUES ('chair', 'later', 'Chair', 0)`)
+	exec(t, pool, `INSERT INTO buzz_election_candidate (id, "positionId", "userId", statement, status) VALUES ('c-later', 'chair', 'nobody', 's', 'approved')`)
+	exec(t, pool, `INSERT INTO buzz_election_ballot (id, "positionId", "candidateId") VALUES ('b-later', 'chair', 'c-later')`)
+
+	for id, want := range map[string]bool{"nobody": true, "winner": false, "runner-up": false, "": false} {
+		if got, err := s.SeatedNow(t.Context(), id); err != nil || got != want {
+			t.Errorf("SeatedNow(%q) = %v, %v, want %v", id, got, err, want)
+		}
+	}
+	for id, want := range map[string]bool{"nobody": false, "winner": true} {
+		if got, err := s.Seated(t.Context(), id); err != nil || got != want {
+			t.Errorf("Seated(%q) after SeatedNow = %v, %v, want %v (the kept board)", id, got, err, want)
+		}
+	}
+
+	exec(t, pool, `DROP TABLE buzz_election CASCADE`)
+	if _, err := s.SeatedNow(t.Context(), "winner"); err == nil {
+		t.Error("an unreadable board answered SeatedNow, want an error")
+	}
+}
+
 func TestBoardSaysWhenNoElectionIsPublishedAndKeepsAnEmptyOneApart(t *testing.T) {
 	s, pool := served(t)
 	if got := boardOf(t, s); got.Published || len(got.Seats) != 0 {

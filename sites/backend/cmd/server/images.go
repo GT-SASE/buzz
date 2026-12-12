@@ -20,7 +20,6 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
-	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/public"
 )
 
 // The two public image routes, the paths the Next routes of the same names had.
@@ -87,11 +86,20 @@ type need struct {
 // needs none. It returns pgx.ErrNoRows when there is none to serve.
 type finder func(ctx context.Context, id string, n need) (storedImage, error)
 
+// seats is who holds a seat on the current board, as *public.Service knows it.
+type seats interface {
+	// Seated answers from the read of the board that every caller shares, which is
+	// up to the service's ttl old and may fail on a deadline of its own.
+	Seated(ctx context.Context, userID string) (bool, error)
+	// SeatedNow reads the board for this call alone, on ctx.
+	SeatedNow(ctx context.Context, userID string) (bool, error)
+}
+
 // mountImages serves a page image to anyone, and a board photo to anyone when its
 // owner holds a seat on the current board, which pub knows. Both answer GET and
 // HEAD only. pool is nil when no database is configured, and every lookup then
 // fails; pub is nil with it.
-func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub *public.Service) {
+func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub seats) {
 	var q *buzz.Queries
 	if pool != nil {
 		q = buzz.New(pool)
@@ -106,12 +114,23 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub *public.Service) {
 		// the same no-store 404 whether or not a photo is stored. The time is not
 		// held equal: pub reads the seats once per ttl for all callers, so a call that
 		// finds them memoized returns sooner than the one that reads them. Who holds a
-		// seat is public on /board anyway. An owner who left the board still has a
-		// photo for the rest of that time, as a stored photo is kept by caches for a
-		// year (storedCache) once it has been served.
+		// seat is public on /board anyway.
+		//
+		// The shared answer can say yes and be served as it is: an owner who left the
+		// board still has a photo for the rest of that time, as a stored photo is kept
+		// by caches for a year (storedCache) once it has been served. It is not
+		// trusted to say no. It can be up to ttl old, and a 404 is kept by caches for
+		// a minute, so the photo of a seat given since then would stay missing long
+		// after; and its read has a deadline of its own, with the wait for its slot in
+		// it, so it can fail where this request has the time to ask again. When it says
+		// no for a photo that is stored, or fails, the seats are read once more for
+		// this request, under its own deadline. An id with no stored photo is a 404
+		// either way and costs no second read, unless the shared read failed, to tell
+		// a board that cannot be read from one that has no such seat.
 		var (
 			row           buzz.BoardPhotoByUserRow
 			found, seated bool
+			seatErr       error
 		)
 		g, gctx := errgroup.WithContext(ctx)
 		g.Go(func() error {
@@ -124,12 +143,17 @@ func mountImages(engine *gin.Engine, pool *pgxpool.Pool, pub *public.Service) {
 			return err
 		})
 		g.Go(func() error {
-			var err error
-			seated, err = pub.Seated(gctx, id)
-			return err
+			seated, seatErr = pub.Seated(gctx, id)
+			return nil
 		})
 		if err := g.Wait(); err != nil {
 			return storedImage{}, err
+		}
+		if seatErr != nil || (found && !seated) {
+			var err error
+			if seated, err = pub.SeatedNow(ctx, id); err != nil {
+				return storedImage{}, err
+			}
 		}
 		if !found || !seated {
 			return storedImage{}, pgx.ErrNoRows
