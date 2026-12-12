@@ -85,9 +85,10 @@ RETURNING id, title;
 SELECT id, "checkInCode" FROM buzz_event WHERE id = $1;
 
 -- name: EventUserByEmail :one
--- An exact match, as the TypeScript's eq(users.email, email) is. The caller has
--- lower-cased the address.
-SELECT id, name, email FROM buzz_user WHERE email = $1;
+-- The caller has lower-cased the address. lower(email) is what buzz_user_email_lower_idx
+-- indexes and what makes an address unique, so this reads one index entry
+-- instead of every user, and finds a member whose address was stored in capitals.
+SELECT id, name, email FROM buzz_user WHERE lower(email) = lower(@email);
 
 -- name: EventUserEmail :one
 SELECT email FROM buzz_user WHERE id = $1;

@@ -1,13 +1,16 @@
 -- name: EventListPage :many
--- The officer's list: every event with its check-in count in one query. A
--- LEFT JOIN with count(c.id), never count(*), so an event nobody attended is 0.
+-- The officer's list: every event with its check-in count in one query. The
+-- count runs for the events of the page only (a LEFT JOIN with GROUP BY counted
+-- every check-in of every event before the LIMIT), and an event nobody attended
+-- is 0, as count(*) of no rows is.
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
   e."checkInEnabled", e."maxCheckIns", e."archivedAt",
-  count(c.id)::int AS attendees
+  n.attendees
 FROM buzz_event e
-LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id
-GROUP BY e.id
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS attendees FROM buzz_event_check_in c WHERE c."eventId" = e.id
+) n
 ORDER BY e."startsAt" DESC
 LIMIT $1 OFFSET $2;
 

@@ -283,6 +283,80 @@ func TestTablesLeaveOutWhatALaterMigrationDrops(t *testing.T) {
 	}
 }
 
+// An index that a later buzz migration creates is listed with the table's others,
+// in the form the baseline writes them, and one it drops is not; one in a Down
+// section, or on a table the baseline does not have, is not listed. The baseline's
+// own lines stay where they were.
+func TestTablesListAnIndexALaterMigrationCreates(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write := func(file, body string) {
+		t.Helper()
+		full := filepath.Join(root, "sites", "backend", "db", "migrations", filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("buzz/00001_baseline.sql", strings.Join([]string{
+		"-- +goose Up",
+		"CREATE TABLE public.buzz_kept (", "    id text NOT NULL,", "    owner text NOT NULL", ");",
+		"CREATE INDEX buzz_kept_old_idx ON public.buzz_kept USING btree (id);",
+		"CREATE INDEX buzz_kept_replaced_idx ON public.buzz_kept USING btree (id);",
+		"",
+	}, "\n"))
+	write("buzz/00002_index.sql", strings.Join([]string{
+		"-- +goose Up",
+		"-- CREATE INDEX buzz_kept_commented_idx ON public.buzz_kept USING btree (id);",
+		"CREATE INDEX IF NOT EXISTS buzz_kept_owner_idx ON public.buzz_kept USING btree (owner);",
+		"CREATE INDEX buzz_nowhere_idx ON public.buzz_nowhere USING btree (id);",
+		"DROP INDEX IF EXISTS public.buzz_kept_replaced_idx;",
+		"",
+		"-- +goose Down",
+		"CREATE INDEX buzz_kept_down_idx ON public.buzz_kept USING btree (id);",
+		"",
+	}, "\n"))
+	write("bot/00001_baseline.sql", "CREATE TABLE discord_bot.buzz_other (\n    id bigint NOT NULL\n);\n")
+
+	tables, err := repo{root}.tables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := detail(t, tables, "buzz_kept")
+	for _, want := range []string{"buzz_kept_old_idx", "buzz_kept_owner_idx"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("buzz_kept does not list %s:\n%s", want, got)
+		}
+	}
+	for _, not := range []string{"buzz_kept_commented_idx", "buzz_kept_down_idx", "buzz_nowhere_idx", "buzz_kept_replaced_idx"} {
+		if strings.Contains(got, not) {
+			t.Errorf("buzz_kept lists %s:\n%s", not, got)
+		}
+	}
+	if !strings.HasPrefix(got, "buzz_kept  (sites/backend/db/migrations/buzz/00001_baseline.sql:2)\n") {
+		t.Errorf("buzz_kept points at %q, want the baseline's line 2", got)
+	}
+}
+
+// The repo's own: the indexes of migration 00003 are listed, and the ledger's one it
+// replaces is not.
+func TestTablesListTheIndexesOfMigration00003(t *testing.T) {
+	t.Parallel()
+	tables, err := thisRepo(t).tables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := detail(t, tables, "buzz_election_roll"); !strings.Contains(got, "buzz_election_roll_user_idx") {
+		t.Errorf("buzz_election_roll does not list buzz_election_roll_user_idx:\n%s", got)
+	}
+	got := detail(t, tables, "buzz_points_ledger")
+	if !strings.Contains(got, "buzz_points_ledger_event_cover_idx") || strings.Contains(got, "buzz_points_ledger_event_idx") {
+		t.Errorf("buzz_points_ledger lists the replaced index or not the new one:\n%s", got)
+	}
+}
+
 func TestRpcsAreTheContractsMethodsWithTheirAccess(t *testing.T) {
 	t.Parallel()
 	rpcs := thisRepo(t).rpcs()
