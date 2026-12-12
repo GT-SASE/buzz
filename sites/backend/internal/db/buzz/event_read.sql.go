@@ -62,7 +62,7 @@ func (q *Queries) EventAttendedBy(ctx context.Context, userid string) ([]EventAt
 }
 
 const eventByCheckInKey = `-- name: EventByCheckInKey :one
-SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt"
+SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt", "maxCheckIns"
 FROM buzz_event
 WHERE "checkInCode" = $1
 `
@@ -76,9 +76,11 @@ type EventByCheckInKeyRow struct {
 	CheckInCode    string
 	CheckInEnabled bool
 	ArchivedAt     pgtype.Timestamptz
+	MaxCheckIns    pgtype.Int4
 }
 
 // The event a code's key belongs to. Every column the door needs, never sent on.
+// maxCheckIns is read without a lock, so it only picks the lock CheckIn takes.
 func (q *Queries) EventByCheckInKey(ctx context.Context, checkincode string) (EventByCheckInKeyRow, error) {
 	row := q.db.QueryRow(ctx, eventByCheckInKey, checkincode)
 	var i EventByCheckInKeyRow
@@ -91,6 +93,7 @@ func (q *Queries) EventByCheckInKey(ctx context.Context, checkincode string) (Ev
 		&i.CheckInCode,
 		&i.CheckInEnabled,
 		&i.ArchivedAt,
+		&i.MaxCheckIns,
 	)
 	return i, err
 }
