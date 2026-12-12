@@ -305,11 +305,16 @@ describe("vercel deploy", () => {
       trustedDependencies?: string[];
     };
     expect(pkg.trustedDependencies).toEqual([]);
-    // bun.lock records it (Bun 1.4 writes the field), so a lock made without it
-    // is stale.
-    expect(readFileSync("bun.lock", "utf8")).toContain(
-      '\n  "trustedDependencies": [],\n',
+    // package.json alone decides: Bun 1.4.5 installs without reading the lock's
+    // list. With the field gone from the lock, as Dependabot writes it, and `[]`
+    // in package.json, a frozen install runs no script and does not fall back to
+    // the built-in list; a lock that names a package does not trust it either.
+    // So the lock may omit the field, but if it has one it must be empty, or it
+    // would read as a promise of trust.
+    const listed = /^ {2}"trustedDependencies": \[([^\]]*)\]/m.exec(
+      readFileSync("bun.lock", "utf8"),
     );
+    expect(listed?.[1]?.trim() ?? "").toBe("");
   });
 
   // The same source must give the same bytes (docs/go-backend.md#reproducible-build):
