@@ -270,6 +270,39 @@ func TestSeatedNowOfAWholeBoardWaitsInTheLookupLine(t *testing.T) {
 	}
 }
 
+// A lookup that is refused at the keyed slots gives back the place it took in the
+// lookups first. Were it kept, the one place would be lost to the first refusal
+// and every lookup after it would wait in the line to be refused, for good.
+func TestALookupRefusedAtTheKeyedSlotsGivesBackItsPlace(t *testing.T) {
+	s := New(nil, 0)
+	h := newHolder(t)
+	var wg sync.WaitGroup
+	// Memo reads hold both keyed slots, and more wait behind them.
+	for i := range keyedSlots + keyedLine {
+		wg.Go(func() { _, _ = s.page.get(t.Context(), fmt.Sprint("held-", i), holding[found[buzz.PublicPageRow]](h)) })
+		if i == keyedSlots-1 {
+			eventually(t, "the keyed slots to be taken", func() bool { return int(h.running.Load()) == keyedSlots })
+		}
+	}
+	err := s.Lookup(t.Context(), func(context.Context) error {
+		t.Error("a lookup ran with every keyed slot taken")
+		return nil
+	})
+	if !IsBusy(err) {
+		t.Errorf("a lookup with every keyed slot taken = %v, want it refused", err)
+	}
+	if n := len(s.lookups.slots); n != 0 {
+		t.Errorf("%d places of the lookups still taken after the refusal, want none", n)
+	}
+
+	h.free()
+	wg.Wait()
+	var ran bool
+	if err := s.Lookup(t.Context(), func(context.Context) error { ran = true; return nil }); err != nil || !ran {
+		t.Errorf("a lookup once the keyed slots are free = %v (ran %v), want it to run", err, ran)
+	}
+}
+
 // A line of lookups, however long, leaves a keyed slot to the memo reads: a cold
 // page and a cold event asked for while the line is full are answered at once,
 // where they used to wait for a slot behind the lookups, in a queue the lookups

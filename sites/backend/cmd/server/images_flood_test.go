@@ -18,8 +18,9 @@ import (
 
 // The two image routes are anonymous, so a caller who asks for what only costs the
 // database, and is never served, must not be able to take the connections /rpc
-// shares: the public package holds at most three of the pool's five.
-const anonymousBudget = 3
+// shares. A board photo holds two at most: its row lookup, and the shared read of
+// the board that runs before it on the fixed slot. A page image holds one.
+const boardPhotoBudget = 2
 
 // floodSize is how many requests a flood makes at once.
 const floodSize = 40
@@ -140,8 +141,8 @@ func TestAFloodOfAFormerOfficersPhotoReadsNoBodyAndOneBoard(t *testing.T) {
 	if wire >= int64(len(photoText))/2 {
 		t.Errorf("the flood made the database send %d bytes, want less than half of one photo (%d): no body for a 404", wire, len(photoText))
 	}
-	if peak := m.peakInFlight(); peak > anonymousBudget {
-		t.Errorf("%d queries at once, want at most %d", peak, anonymousBudget)
+	if peak := m.peakInFlight(); peak > boardPhotoBudget {
+		t.Errorf("%d queries at once, want at most %d", peak, boardPhotoBudget)
 	}
 }
 
@@ -176,8 +177,8 @@ func TestAFloodOfPhotoIdsCostsNoBoardReadWhenTheSharedSeatReadFails(t *testing.T
 		if seatRuns != 0 {
 			t.Errorf("%d made-up ids ran %d seat queries, want none: there is no photo to serve", floodSize, seatRuns)
 		}
-		if peak := m.peakInFlight(); peak > anonymousBudget {
-			t.Errorf("%d queries at once, want at most %d", peak, anonymousBudget)
+		if peak := m.peakInFlight(); peak > boardPhotoBudget {
+			t.Errorf("%d queries at once, want at most %d", peak, boardPhotoBudget)
 		}
 	})
 
@@ -198,8 +199,8 @@ func TestAFloodOfPhotoIdsCostsNoBoardReadWhenTheSharedSeatReadFails(t *testing.T
 		if wire >= int64(len(photoText))/2 {
 			t.Errorf("the flood made the database send %d bytes, want less than half of one photo (%d)", wire, len(photoText))
 		}
-		if peak := m.peakInFlight(); peak > anonymousBudget {
-			t.Errorf("%d queries at once, want at most %d", peak, anonymousBudget)
+		if peak := m.peakInFlight(); peak > boardPhotoBudget {
+			t.Errorf("%d queries at once, want at most %d", peak, boardPhotoBudget)
 		}
 	})
 }

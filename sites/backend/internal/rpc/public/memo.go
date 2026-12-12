@@ -42,18 +42,22 @@ const queryTimeout = 5 * time.Second
 // would keep a cold page or event from either slot for longer than keyedWait: the
 // lookups have a gate of their own, of lookupSlots, that a lookup takes before its
 // keyed slot. At most lookupSlots of them hold a keyed slot at once, and the other
-// is always for the memo reads. A page asks for a dozen images at once, so the
-// line for the lookups is longer, and the wait for a place longer, than a keyed
-// memo's (lookupLine, lookupWait): past it a request is refused at once, as any
-// other.
+// is always for the memo reads. A page asks for all its images at once (the
+// browser does not defer a plain <img>), each a read of up to a megabyte, and the
+// one slot may be held a second or more by a pool that has to dial a sleeping
+// database, so the line for the lookups is much longer, and the wait for a place
+// much longer, than a keyed memo's (lookupLine, lookupWait). A place in the line
+// costs a parked goroutine and no connection, and the wait is inside the
+// timeouts of the routes (10 s) and of a memo read (queryTimeout): past it a
+// request is refused at once, as any other.
 const (
 	fixedSlots  = 1
 	keyedSlots  = 2
 	keyedLine   = 4
 	keyedWait   = 250 * time.Millisecond
 	lookupSlots = 1
-	lookupLine  = 16
-	lookupWait  = time.Second
+	lookupLine  = 32
+	lookupWait  = 4 * time.Second
 )
 
 // maxKeys is how many answers a keyed memo holds. The keys are slugs and ids an
