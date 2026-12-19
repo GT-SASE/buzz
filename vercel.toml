@@ -3,6 +3,8 @@
 # One Vercel project, "buzz", with Root Directory set to the repo root. It builds
 # two services, the Next app and the Go backend. docs/go-backend.md#p2-cutover has
 # the project settings, the checks after a deploy and the rollback.
+# Vercel's Bun runtime offers only "1.4.x" and "1.x" (1.3.14); move to 1.5.x when
+# it is listed. Install uses packageManager's Bun (installCommand below).
 bunVersion = "1.4.x"
 regions = ["cle1"]
 
@@ -47,7 +49,7 @@ framework = "nextjs"
 # node_modules/.bin/git would be on the build's PATH. So every node_modules goes
 # (the restored build cache with them) and the frozen install lays down only
 # locked versions. A test pins it.
-installCommand = "cd ../.. && git checkout -- bun.lock && rm -rf node_modules packages/*/node_modules sites/*/node_modules && bun x bun@1.4.5 install --frozen-lockfile"
+installCommand = "cd ../.. && git checkout -- bun.lock && rm -rf node_modules packages/*/node_modules sites/*/node_modules && bun x bun@1.5.0 install --frozen-lockfile"
 buildCommand = "cd ../.. && bun run vercel-build"
 # Dependabot's branches would each build a preview and use up the 100 deployments
 # a day. Exit 0 skips the build; exit 1 builds, as every other branch and
