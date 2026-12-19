@@ -4,7 +4,9 @@
 env = false
 
 # Runs every `#!/usr/bin/env node` bin (eslint, tsc, prettier,
-# next) on Bun, so neither CI nor a local checkout needs Node installed.
+# next) on Bun, so neither CI nor a local checkout needs Node installed. Bun
+# reads this file only in the repo root: each JavaScript workspace has its own
+# (tests/repo/bun-runtime.test.ts).
 [run]
 bun = true
 
