@@ -41,7 +41,7 @@ config/gitleaks/                gitleaks.toml (secret-scan rules) and version (t
 
 ## Commands (run from repo root; Bun for JS, Go only via the toolchain line)
 
-Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from the `toolchain` line in `sites/backend/go.mod`. Spell out `bun run test`: bare `bun test` skips the DOM setup.
+Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from the `toolchain` line in `sites/backend/go.mod`. Spell out `bun run test`: bare `bun test` skips the DOM setup. Every tool bin (next, eslint, prettier, tsc, tsrs, buf, shadcn) runs on Bun, not Node, through `[run] bun = true` in a `bunfig.toml`; Bun reads that file only in the directory a script runs in, so the root and each JavaScript workspace have one, and a new workspace needs its own (`tests/repo/bun-runtime.test.ts`).
 
 - `bun run dev`, `bun run build`, `bun run vercel-build` (builds the web app; migrating is the backend service's production build, `vercel.toml`)
 - `bun run check` = turbo `//#lint lint typecheck //#typecheck:self //#format:check //#test test test:db` (`//#test` is the root `bun run test`; the last two, `test` and `test:db`, are the Go service's, and `lint` and `typecheck` also run `golangci-lint`, and `go vet` plus `go build`, in `sites/backend`: `test` is `go test -short`, `test:db` is `go test` with its database tests, which run when `TEST_DATABASE_URL` is set)
