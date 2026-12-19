@@ -178,8 +178,9 @@ describe("vercel deploy", () => {
     // wrote it, which is packageManager's. Every node_modules is removed first:
     // a frozen install leaves in place what the first install linked under a name
     // bun.lock lacks, a bin on the build's PATH included.
+    // It is one minor ahead of bunVersion: Vercel's runtime offers no 1.5.x yet.
     const bun = pkg.packageManager.replace(/^bun@/, "");
-    expect(bun).toMatch(/^1\.4\.\d+$/);
+    expect(bun).toMatch(/^1\.5\.\d+$/);
     expect(frontend.installCommand).toBe(
       `cd ../.. && git checkout -- bun.lock && rm -rf node_modules packages/*/node_modules sites/*/node_modules && bun x bun@${bun} install --frozen-lockfile`,
     );
