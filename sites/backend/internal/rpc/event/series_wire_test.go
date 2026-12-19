@@ -3,10 +3,8 @@ package event
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 )
@@ -145,9 +143,8 @@ func TestUpdatePromotesAtMostAThousandMembersOfALine(t *testing.T) {
 	f := setup(t)
 	f.users(1005)
 	f.event(spec{id: "crowd", startsAt: clock.Add(day), seats: 1})
-	for i := 1; i <= 1005; i++ {
-		f.wait("crowd", "u"+strconv.Itoa(i), clock.Add(-day+time.Duration(i)*time.Second))
-	}
+	f.bulk(`INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt")
+	        SELECT 'crowd', 'u' || i, $1::timestamptz + i * interval '1 second' FROM generate_series(1, 1005) i`, clock.Add(-day))
 	officer := f.as("officer")
 	edit := func(seats *int32) {
 		update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "crowd", Title: "Event crowd", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: seats})

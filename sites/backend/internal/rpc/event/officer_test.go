@@ -391,7 +391,7 @@ func TestExportAttendanceLogsNothingWhenTheEventDoesNotExist(t *testing.T) {
 func TestExportAttendanceFlagsTruncationOnceTheQueryComesBackFull(t *testing.T) {
 	f := attendanceDesk(t)
 	f.users(5001)
-	f.exec(`INSERT INTO buzz_event_check_in ("eventId", "userId", "pointsEarned", "checkedInAt")
+	f.bulk(`INSERT INTO buzz_event_check_in ("eventId", "userId", "pointsEarned", "checkedInAt")
 	        SELECT 'e1', 'u' || g, 10, $1::timestamptz + g * interval '1 second' FROM generate_series(1, 5000) g`, clock)
 
 	res := exportOf(t, f, "e1")

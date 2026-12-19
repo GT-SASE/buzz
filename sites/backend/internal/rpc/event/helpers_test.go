@@ -263,6 +263,35 @@ func (f *fixture) ledger(userID, eventID, source string, delta int) {
 		userID, delta, source, eventID)
 }
 
+// bulk is exec for one statement that writes thousands of rows. The pool carries
+// the service's 10 s statement_timeout (db.Connect), which is a limit for
+// requests, and the cost of a bulk insert is per row: a 5000-row insert into
+// buzz_event_check_in (four index entries and two foreign-key checks a row) takes
+// 0.2 s alone and has taken over 10 s while other test binaries used the same
+// server, with one-row statements on the same database still answering in
+// milliseconds. The timeout then cancels the setup, which proves nothing about the
+// code under test. SET LOCAL lifts it for this transaction only, so the
+// connection goes back to the pool with the request limit it had and the calls the
+// test makes keep it.
+func (f *fixture) bulk(sql string, args ...any) {
+	f.t.Helper()
+	ctx := f.t.Context()
+	tx, err := f.pool.Begin(ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, sql, args...); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 // users adds n members "u1".."un" and returns their ids.
 func (f *fixture) users(n int) []string {
 	f.t.Helper()
@@ -272,7 +301,7 @@ func (f *fixture) users(n int) []string {
 		f.roles[ids[i]] = "MEMBER"
 	}
 	// One statement, not n round trips: the largest caller adds five thousand.
-	f.exec(`INSERT INTO buzz_user (id, email, role, name)
+	f.bulk(`INSERT INTO buzz_user (id, email, role, name)
 	        SELECT id, id || '@gatech.edu', 'MEMBER', 'Member ' || id FROM unnest($1::text[]) AS id`, ids)
 	return ids
 }
