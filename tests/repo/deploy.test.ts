@@ -253,46 +253,54 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("runs the turbo command as a script, with the flag off a preview", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vercel-build-"));
-    try {
-      // A `bun` that only records its arguments, first on the PATH of the
-      // `sh -c` that the script's execSync starts.
-      const log = join(dir, "calls.log");
-      writeFileSync(
-        join(dir, "bun"),
-        ["#!/bin/sh", `echo "$*" >> '${log}'`, ""].join("\n"),
-      );
-      chmodSync(join(dir, "bun"), 0o755);
-
-      const run = (vercelEnv: string | undefined) => {
-        rmSync(log, { force: true });
-        const env: Record<string, string | undefined> = {
-          ...process.env,
-          PATH: `${dir}:${process.env.PATH}`,
-          VERCEL_ENV: vercelEnv,
-        };
-        delete env.GITHUB_ACTIONS;
-        if (vercelEnv === undefined) delete env.VERCEL_ENV;
-        const result = Bun.spawnSync(
-          [process.execPath, "scripts/vercel-build.mjs"],
-          { env },
+  // POSIX only, like the Linux build image it stands in for: the fake `bun` is
+  // an `sh` script on a `:`-separated PATH. On Windows execSync's cmd.exe finds
+  // the real Bun instead and starts a real turbo build.
+  it.skipIf(process.platform === "win32" || !Bun.which("sh"))(
+    "runs the turbo command as a script, with the flag off a preview",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "vercel-build-"));
+      try {
+        // A `bun` that only records its arguments, first on the PATH of the
+        // `sh -c` that the script's execSync starts.
+        const log = join(dir, "calls.log");
+        writeFileSync(
+          join(dir, "bun"),
+          ["#!/bin/sh", `echo "$*" >> '${log}'`, ""].join("\n"),
         );
-        expect(result.exitCode).toBe(0);
-        return readFileSync(log, "utf8").trimEnd().split("\n");
-      };
+        chmodSync(join(dir, "bun"), 0o755);
 
-      expect(run("production")).toEqual([
-        "x turbo run build --filter=@buzz/web --cache=local:rw",
-      ]);
-      expect(run("preview")).toEqual(["x turbo run build --filter=@buzz/web"]);
-      expect(run(undefined)).toEqual([
-        "x turbo run build --filter=@buzz/web --cache=local:rw",
-      ]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+        const run = (vercelEnv: string | undefined) => {
+          rmSync(log, { force: true });
+          const env: Record<string, string | undefined> = {
+            ...process.env,
+            PATH: `${dir}:${process.env.PATH}`,
+            VERCEL_ENV: vercelEnv,
+          };
+          delete env.GITHUB_ACTIONS;
+          if (vercelEnv === undefined) delete env.VERCEL_ENV;
+          const result = Bun.spawnSync(
+            [process.execPath, "scripts/vercel-build.mjs"],
+            { env },
+          );
+          expect(result.exitCode).toBe(0);
+          return readFileSync(log, "utf8").trimEnd().split("\n");
+        };
+
+        expect(run("production")).toEqual([
+          "x turbo run build --filter=@buzz/web --cache=local:rw",
+        ]);
+        expect(run("preview")).toEqual([
+          "x turbo run build --filter=@buzz/web",
+        ]);
+        expect(run(undefined)).toEqual([
+          "x turbo run build --filter=@buzz/web --cache=local:rw",
+        ]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   // Vercel's first `bun install` (see the comment on installCommand in
   // vercel.toml) has no lockfile it can read, so it takes whatever npm serves
