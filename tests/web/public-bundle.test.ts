@@ -87,9 +87,9 @@ describe("RSVP island", () => {
  */
 describe("ui-sdk stylesheet", () => {
   const read = (file: string) => readFileSync(join(src, file), "utf8");
-  const sources = (readdirSync(src, { recursive: true }) as string[]).filter(
-    (file) => /\.tsx?$/.test(file),
-  );
+  const sources = (readdirSync(src, { recursive: true }) as string[])
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /\.tsx?$/.test(file));
   const member = "app/portal/(member)/";
 
   it("is not imported by globals.css", () => {
