@@ -8,16 +8,29 @@ import (
 )
 
 // ports: test/db/access-layer.test.ts describe("another guild's rows")
-// it.each listManagedChannels and listRecentConfigChanges "finds the guild's own rows
-// and none of another's". The other readers in that table (steps, tasks) are P27's and P28's.
+// it.each listOpenStepsForUser, searchOpenTasks, listManagedChannels and
+// listRecentConfigChanges "finds the guild's own rows and none of another's".
 func TestAnotherGuildsRows(t *testing.T) {
 	t.Parallel()
 	s, _ := newStore(t)
 	ctx := context.Background()
 	own, other := insertGuild(t, s), insertGuild(t, s)
-	ownIDs := []string{own.GuildID, own.ChannelID, own.OfficerRoleID}
+	// The guild has an event, a task and a person on a step, made by the bot's writes.
+	event, err := s.CreateEvent(ctx, NewEvent{GuildID: own.GuildID, ChannelID: own.ChannelID, ActorID: fakeID(), Name: "Social", EventDate: eventDue})
+	noError(t, err)
+	assignee := fakeID()
+	task, err := s.CreateTask(ctx, NewTask{
+		GuildID: own.GuildID, EventID: event.ID, AssigneeID: assignee, ActorID: fakeID(),
+		Description: "Book the room", DueDate: fixtureDueDate,
+	})
+	noError(t, err)
+	_, err = s.AssignEventStep(ctx, StepRef{GuildID: own.GuildID, EventID: event.ID, Kind: budgetSheet}, assignee, fakeID())
+	noError(t, err)
+	ownIDs := []string{own.GuildID, own.ChannelID, own.OfficerRoleID, event.ID, task.ID}
 
 	read := map[string]func(guildID string) (any, error){
+		"ListOpenStepsForUser":    func(id string) (any, error) { return s.ListOpenStepsForUser(ctx, id, assignee, "2029-12-01") },
+		"SearchOpenTasks":         func(id string) (any, error) { return s.SearchOpenTasks(ctx, id, "Book") },
 		"ListManagedChannels":     func(id string) (any, error) { return s.ListManagedChannels(ctx, id) },
 		"ListRecentConfigChanges": func(id string) (any, error) { return s.ListRecentConfigChanges(ctx, id) },
 	}
@@ -47,8 +60,9 @@ func TestAnotherGuildsRows(t *testing.T) {
 	}
 }
 
-// Go tests of the managed channel readers; the TypeScript ones are reached through the
-// config and health check commands (P26, P29).
+// Go tests of the managed channel readers; the TypeScript ones were reached through the
+// config and health check commands, which have their own tests in internal/bot/handlers
+// and internal/bot/reminders.
 func TestManagedChannels(t *testing.T) {
 	t.Parallel()
 	s, b := newStore(t)

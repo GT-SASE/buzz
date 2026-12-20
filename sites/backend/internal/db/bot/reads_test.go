@@ -8,8 +8,10 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
 
-// The readers behind /mytasks and /config, over rows put in as the superuser: the writes
-// that make them (tasks, steps) are P27's and P28's.
+// The readers behind /mytasks and /config, over rows put in as the superuser, so that a
+// reader's case does not depend on the write that makes its rows and can date them as it
+// needs. The writes (tasks, steps) have their own tests: task_writes_test.go,
+// event_step_writes_test.go.
 
 // insertDatedEvent puts a live active event in the guild's channel on a date, with its steps.
 func insertDatedEvent(t testing.TB, b *testdb.Bot, g guild, date string) string {

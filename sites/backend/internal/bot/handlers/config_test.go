@@ -67,7 +67,13 @@ type configWorld struct {
 // Discord that lists it.
 func newConfigWorld(t *testing.T, config *configRow, forums map[string]string, data fakeData) *configWorld {
 	t.Helper()
-	w := newWorld(t, data)
+	return configWorldOn(t, newWorld(t, data), config, forums)
+}
+
+// configWorldOn is newConfigWorld on a world the caller built, which a test that sets
+// the environment makes with buildWorld because it cannot run in parallel.
+func configWorldOn(t *testing.T, w *world, config *configRow, forums map[string]string) *configWorld {
+	t.Helper()
 	if config != nil {
 		w.setConfig(config)
 		for id, status := range forums {

@@ -318,8 +318,8 @@ func TestEventWrites(t *testing.T) {
 		}
 	})
 
-	// ports: test/db/history-and-rules.test.ts what the triggers refused, the bot's writes refuse: adds an event under a removed channel: CF410
-	t.Run("refuses an event under a removed channel", func(t *testing.T) {
+	// ports: test/db/history-and-rules.test.ts what the triggers refused, the bot's writes refuse adds an event under a removed channel: CF410, and not under an unavailable one
+	t.Run("refuses an event under a removed channel, but not under an unavailable one", func(t *testing.T) {
 		t.Parallel()
 		own := insertGuild(t, s)
 		_, err := s.ApplyConfigChange(ctx, ConfigChangeInput{GuildID: own.GuildID, ActorID: fakeID(), ExpectedVersion: 2, RemoveChannelIDs: []string{own.ChannelID}})
@@ -331,6 +331,16 @@ func TestEventWrites(t *testing.T) {
 			ThreadID: fakeID(),
 		})
 		wantError(t, err, ParentUnavailable, "CF410")
+
+		// A forum the health check could not reach is not one an admin removed.
+		gone := insertGuild(t, s)
+		marked, err := s.MarkChannelUnavailable(ctx, gone.GuildID, gone.ChannelID)
+		noError(t, err)
+		if !marked {
+			t.Fatal("the channel was not marked unavailable")
+		}
+		_, err = s.CreateEvent(ctx, NewEvent{GuildID: gone.GuildID, ChannelID: gone.ChannelID, ActorID: fakeID(), Name: "Still on", EventDate: eventDue})
+		noError(t, err)
 	})
 
 	// ports: test/db/event-create-link.test.ts describe("names and dates")

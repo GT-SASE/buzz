@@ -8,15 +8,22 @@ import (
 )
 
 // Each SQLSTATE the bot's own errors are mapped from (errors.go). Ports of
-// test/db/error-codes.test.ts. Only CF409 has a Go write to raise it so far;
-// TestSQLSTATECategories checks the mapping of every code, including the ones whose
-// cases wait for the write that raises them:
-//   - CF410, a step on a closed event: completeEventStep (P28).
-//   - CF412, a reminder for a task that changed since it was read: claimReminder (P29).
-//   - CF425, Engage picture added while Engage post is open: completeEventStep (P28).
-//   - CF429, an event's hundred-and-first task: createTask (P27).
-//   - CF430, an officer's fifty-first task in a day: createTask (P27).
-//   - CF431, an eleventh person on a step: assignEventStep (P28).
+// test/db/error-codes.test.ts, which raised each code by the write that raises it. Only
+// CF409 has its case here. The others are asserted, by category and code, in the tests of
+// their writes, and TestSQLSTATECategories checks the mapping of every code:
+//   - CF410, a step on a closed event: TestEventStepAssignments "refuses a closed event,
+//     and treats a deleted or foreign one as unknown" (CompleteEventStep).
+//   - CF412, a reminder for a task that changed since it was read:
+//     TestAClaimNamesTheTaskItWasReadAs (ClaimReminder).
+//   - CF425, Engage picture added while Engage post is open: TestEventStepWrites "takes
+//     Engage picture added only after Engage post, and undoes both with the post"
+//     (CompleteEventStep).
+//   - CF429, an event's hundred-and-first task: TestCreateTask "refuses a task past the
+//     event's limit of 100, counting live tasks only" (CreateTask).
+//   - CF430, an officer's fifty-first task in a day: TestCreateTask "refuses an officer's
+//     51st task or change of person in a day, whichever event they are on" (CreateTask).
+//   - CF431, an eleventh person on a step: TestEventStepAssignments "stops budget_sheet at
+//     10 people, leaving engage_post its own limit" (AssignEventStep).
 
 // ports: test/db/error-codes.test.ts describe("the SQLSTATEs of the bot's own errors")
 func TestSQLSTATEsOfTheBotsOwnErrors(t *testing.T) {
