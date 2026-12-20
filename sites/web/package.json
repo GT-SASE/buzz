@@ -55,7 +55,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.33",
-    "shadcn": "^4.23.0",
+    "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tsrs": "0.20.1-ts7.1.0-beta",
     "typescript": "^7.0.2"
