@@ -81,31 +81,23 @@ func TestEveryCommandGoRegistersIsTheOneTypeScriptRegisters(t *testing.T) {
 	}
 }
 
-// Every command the TypeScript bot registered is registered now, so PendingCommands is
-// empty. The test stays so that it stays that way: a command the golden has and the
-// registration lacks fails it until it is registered or listed as pending, and so does a
-// command registered that the golden does not have.
-func TestCommandsTheGoRouterDoesNotHaveYetAreTheOnesListedAsPending(t *testing.T) {
+// Registering replaces a server's whole command list, so a command the golden has and the
+// registration lacks would be removed from every server it is sent to. Go must register
+// exactly the golden's commands: no name missing, and none the TypeScript bot did not have.
+func TestGoRegistersEveryCommandTheGoldenHasAndNoOther(t *testing.T) {
 	names, _ := golden(t)
 	var have []string
 	for _, command := range registered(t) {
 		have = append(have, command.Name)
 	}
-	var missing []string
 	for _, name := range names {
 		if !slices.Contains(have, name) {
-			missing = append(missing, name)
+			t.Errorf("the golden has /%s, but Go does not register it, so registering would remove it from servers", name)
 		}
-	}
-	slices.Sort(missing)
-	pending := handlers.PendingCommands()
-	slices.Sort(pending)
-	if !slices.Equal(missing, pending) {
-		t.Fatalf("the TypeScript bot registers %v that Go does not, but PendingCommands lists %v", missing, pending)
 	}
 	for _, name := range have {
 		if !slices.Contains(names, name) {
-			t.Errorf("Go registers /%s, which the TypeScript bot does not", name)
+			t.Errorf("Go registers /%s, which the golden does not have", name)
 		}
 	}
 }
@@ -146,7 +138,7 @@ func (f *discordFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(f.status)
 }
 
-// complete is a registration with nothing pending, against a fake Discord.
+// complete is a registration of the router's commands, against a fake Discord.
 func complete(t *testing.T, status int, guildIDs ...string) (registration, *discordFake) {
 	t.Helper()
 	fake := &discordFake{status: status}
@@ -221,20 +213,6 @@ func TestRegistrationStopsAtTheFirstRefusalWithoutPrintingTheToken(t *testing.T)
 	}
 }
 
-func TestRegistrationRefusesWhileACommandIsMissingFromTheRouter(t *testing.T) {
-	r, fake := complete(t, http.StatusOK, guildA)
-	r.pending = []string{"event", "task"}
-
-	err := r.register(t.Context(), io.Discard)
-
-	if err == nil || !strings.Contains(err.Error(), "/event, /task") || !strings.Contains(err.Error(), "remove them") {
-		t.Fatalf("error = %v", err)
-	}
-	if len(fake.requests) != 0 {
-		t.Fatalf("sent %d requests", len(fake.requests))
-	}
-}
-
 func TestRegistrationRefusesARedirect(t *testing.T) {
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("the redirect was followed")
@@ -293,21 +271,5 @@ func TestDiscordCommandReadsItsSettingsAndNeverPrintsTheirValues(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestWithCommandsStillPendingTheRealCommandRefusesBeforeAnyRequest(t *testing.T) {
-	// The command's own run, with its own HTTP client: it must refuse with no network.
-	t.Setenv("DISCORD_APP_ID", appID)
-	t.Setenv("DISCORD_BOT_TOKEN", token)
-	t.Setenv("ALLOWED_GUILD_IDS", guildA)
-	if len(handlers.PendingCommands()) == 0 {
-		t.Skip("nothing is pending: the real command would send")
-	}
-
-	err := discord(t.Context(), []string{"register", guildA}, io.Discard)
-
-	if err == nil || !strings.Contains(err.Error(), "does not answer") {
-		t.Fatalf("error = %v", err)
 	}
 }

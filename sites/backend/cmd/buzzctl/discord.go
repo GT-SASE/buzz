@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/bot/discord/client"
@@ -49,8 +48,6 @@ type registration struct {
 	guildIDs []string
 	allowed  map[string]struct{}
 	commands []handlers.CommandDefinition
-	// pending are the commands the TypeScript bot has and the router does not.
-	pending []string
 	// apiBase is Discord's API, and httpClient sends to it.
 	apiBase    string
 	httpClient *http.Client
@@ -58,16 +55,9 @@ type registration struct {
 
 // register replaces the commands of each given server with the router's, and
 // nowhere else. Commands are only ever registered per server, never globally, and only in
-// servers listed in ALLOWED_GUILD_IDS. Each request replaces that server's whole command
-// list, so it refuses while a command the TypeScript bot answers is missing from
-// the router: sending the list now would take it away from the server. Every server is
-// checked before the first request, and the first refusal stops the run.
+// servers listed in ALLOWED_GUILD_IDS. Every server is checked before the first request,
+// and the first refusal stops the run.
 func (r registration) register(ctx context.Context, out io.Writer) error {
-	if len(r.pending) > 0 {
-		return registrationError(fmt.Sprintf(
-			"the Go router does not answer /%s yet, and registering replaces the server's whole command list, so it would remove them. Use --print to see what would be sent",
-			strings.Join(r.pending, ", /")))
-	}
 	for i, guildID := range r.guildIDs {
 		// Reports the position, because a mistyped argument could be anything.
 		if _, ok := r.allowed[guildID]; !ok {
@@ -176,8 +166,7 @@ func runDiscord(ctx context.Context, args []string, out io.Writer) error {
 	}
 	return registration{
 		appID: appID, token: token, guildIDs: guildIDs, allowed: allowed, commands: commands,
-		pending: handlers.PendingCommands(), apiBase: discordAPI,
-		httpClient: newDiscordClient(),
+		apiBase: discordAPI, httpClient: newDiscordClient(),
 	}.register(ctx, out)
 }
 
