@@ -157,7 +157,12 @@ type taskWorld struct {
 
 func newTaskWorld(t *testing.T) *taskWorld {
 	t.Helper()
-	w := newConfigWorld(t, configured(), defaultForums(), fakeData{})
+	return taskWorldOn(t, newConfigWorld(t, configured(), defaultForums(), fakeData{}))
+}
+
+// taskWorldOn is newTaskWorld on a config world the caller built.
+func taskWorldOn(t *testing.T, w *configWorld) *taskWorld {
+	t.Helper()
 	td := &taskDiscord{fakeDiscord: w.discord}
 	posts := &taskPosts{}
 	w.deps.Discord = func() (client.Client, error) { return td, nil }

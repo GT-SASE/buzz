@@ -16,18 +16,17 @@ import (
 // deleted row kept deleted, a closed event kept closed, and nothing changed under a
 // closed or deleted event. Ports of test/db/history-and-rules.test.ts.
 //
-// The events, tasks and steps have no write functions in Go yet (P27 and P28), so a
-// case that went through one calls updateRecorded with the same changes the
-// TypeScript function makes, on rows the superuser seeded. Not ported here, because
-// the check is the TypeScript function's own:
-//   - "adds an event under a removed channel": createEvent (P28).
-//   - "a new event gets a step of every kind from the bot": createEvent (P28).
-//   - "refuses a step's hand-off on a closed event: CF410": claimStepHandoff (P28).
-//   - "will not count a quota above read committed": admitTask (P27).
+// A case that went through a write of events, tasks or steps runs that write, on rows
+// the superuser seeded. The two undo guards (a deleted row brought back, a closed event
+// reopened) and the time zone check are updateRecorded's own: no write asks for them,
+// so they call it. The suite's other cases are run by the tests of the writes:
+//   - "adds an event under a removed channel", and not under an unavailable one, and
+//     "a new event gets a step of every kind from the bot": TestEventWrites.
+//   - "refuses a step's hand-off on a closed event: CF410": TestEventStepWrites.
 //   - "counts a task edit against the officer's limit only when the person changes":
-//     editTask (P27).
-//   - the createTask half of "adds or changes a task under a closed or deleted
-//     event: CF410" (P27).
+//     TestEditTask.
+//   - "will not count a quota above read committed: 0A000":
+//     TestTaskQuotasAreCountedOnlyAtReadCommitted.
 
 // idRow is the part of a changed row the tests read back.
 type idRow struct {
@@ -80,11 +79,11 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 	// ports: test/db/history-and-rules.test.ts one history row for each change, whoever writes it events
 	t.Run("events", func(t *testing.T) {
 		t.Parallel()
-		eventID := insertEvent(t, b, insertGuild(t, s))
+		g := insertGuild(t, s)
+		eventID := insertEvent(t, b, g)
 		before := rowOf(t, b, "events", "id = $1", eventID)
 
-		// closeEvent's change.
-		_, err := recorded[idRow](s, tableEvents, []assign{set("status", "closed")}, "id = $1 AND status = 'active'", eventID)
+		_, err := s.CloseEvent(ctx, g.GuildID, eventID)
 		noError(t, err)
 
 		version := wantOneVersion(t, b, "events", eventID, before)
@@ -100,11 +99,7 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 		taskID := insertTask(t, b, g, insertEvent(t, b, g))
 		before := rowOf(t, b, "tasks", "id = $1", taskID)
 
-		// markOwnTaskDone's change.
-		_, err := recorded[idRow](s, tableTasks,
-			[]assign{set("status", "done"), set("completed_at", time.Now())},
-			"id = $1 AND guild_id = $2 AND assignee_id = $3 AND status = 'open' AND deleted_at IS NULL",
-			taskID, g.GuildID, before["assignee_id"])
+		_, err := s.MarkOwnTaskDone(ctx, g.GuildID, taskID, before["assignee_id"].(string), time.Now())
 		noError(t, err)
 
 		wantOneVersion(t, b, "tasks", taskID, before)
@@ -117,11 +112,7 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 		eventID := insertEvent(t, b, g)
 		before := rowOf(t, b, "event_steps", "event_id = $1 AND kind = 'budget_sheet'", eventID)
 
-		// completeEventStep's change.
-		_, err := recorded[idRow](s, tableEventSteps, []assign{
-			set("status", "done"), setExpr("completed_at", "now()"), set("completed_by", fakeID()),
-			set("not_needed_at", nil), set("not_needed_by", nil),
-		}, "event_id = $1 AND kind = 'budget_sheet'", eventID)
+		_, err := s.CompleteEventStep(ctx, StepRef{GuildID: g.GuildID, EventID: eventID, Kind: budgetSheet}, fakeID())
 		noError(t, err)
 
 		wantOneVersion(t, b, "event_steps", eventID+":budget_sheet", before)
@@ -133,14 +124,12 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 		g := insertGuild(t, s)
 		eventID := insertEvent(t, b, g)
 		userID := fakeID()
-		exec(t, b, `INSERT INTO discord_bot.event_step_assignees (event_id, guild_id, kind, user_id, assigned_by)
-			VALUES ($1, $2, 'budget_sheet', $3, $3)`, eventID, g.GuildID, userID)
+		ref := StepRef{GuildID: g.GuildID, EventID: eventID, Kind: budgetSheet}
+		_, err := s.AssignEventStep(ctx, ref, userID, userID)
+		noError(t, err)
 		before := rowOf(t, b, "event_step_assignees", "event_id = $1 AND user_id = $2", eventID, userID)
 
-		// unassignEventStep's change.
-		_, err := recorded[idRow](s, tableEventAssignees,
-			[]assign{setExpr("removed_at", "now()"), set("removed_by", userID)},
-			"event_id = $1 AND kind = 'budget_sheet' AND user_id = $2 AND removed_at IS NULL", eventID, userID)
+		_, err = s.UnassignEventStep(ctx, ref, userID, userID)
 		noError(t, err)
 
 		wantOneVersion(t, b, "event_step_assignees", before["id"].(string), before)
@@ -188,23 +177,17 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 	})
 
 	// ports: test/db/history-and-rules.test.ts one history row for each change, whoever writes it several rows at once: one history row each, with the trigger or without
-	// The TypeScript case runs softDeleteEvent (P28); this is its two updates in one transaction.
 	t.Run("several rows at once: one history row each, with the trigger or without", func(t *testing.T) {
 		t.Parallel()
 		g := insertGuild(t, s)
 		eventID := insertEvent(t, b, g)
 		taskIDs := []string{insertTask(t, b, g, eventID), insertTask(t, b, g, eventID), insertTask(t, b, g, eventID)}
 
-		deleted, err := transact(ctx, s, func(ctx context.Context, _ *Queries, tx pgx.Tx) ([]idRow, error) {
-			if _, err := updateRecorded[idRow](ctx, tx, tableEvents, []assign{setExpr("deleted_at", "now()")}, "id = $1 AND deleted_at IS NULL", eventID); err != nil {
-				return nil, err
-			}
-			return updateRecorded[idRow](ctx, tx, tableTasks, []assign{setExpr("deleted_at", "now()")}, "event_id = $1 AND deleted_at IS NULL", eventID)
-		})
+		deleted, err := s.SoftDeleteEvent(ctx, g.GuildID, eventID)
 		noError(t, err)
 
-		if len(deleted) != len(taskIDs) {
-			t.Fatalf("deleted %d tasks, want %d", len(deleted), len(taskIDs))
+		if deleted != len(taskIDs) {
+			t.Fatalf("deleted %d tasks, want %d", deleted, len(taskIDs))
 		}
 		for _, taskID := range taskIDs {
 			if n := len(historyOf(t, b, "tasks", taskID)); n != 1 {
@@ -245,11 +228,12 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 	// ports: test/db/history-and-rules.test.ts one history row for each change, whoever writes it keeps nothing for a write that changes nothing, and leaves updated_at alone
 	t.Run("keeps nothing for a write that changes nothing, and leaves updated_at alone", func(t *testing.T) {
 		t.Parallel()
-		eventID := insertEvent(t, b, insertGuild(t, s))
+		g := insertGuild(t, s)
+		eventID := insertEvent(t, b, g)
 		message := fakeID()
-		write := func() []idRow {
+		write := func() DiscordBotEvent {
 			t.Helper()
-			changed, err := recorded[idRow](s, tableEvents, []assign{set("overview_message_id", message)}, "id = $1", eventID)
+			changed, err := s.SetEventOverviewMessage(ctx, g.GuildID, eventID, message)
 			noError(t, err)
 			return changed
 		}
@@ -259,8 +243,8 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 		kept := len(historyOf(t, b, "events", eventID))
 		time.Sleep(5 * time.Millisecond)
 
-		if changed := write(); len(changed) != 1 {
-			t.Errorf("the write returned %d rows, want the one it matched", len(changed))
+		if changed := write(); changed.ID != eventID {
+			t.Errorf("the write returned event %q, want the one it matched, %s", changed.ID, eventID)
 		}
 		if n := len(historyOf(t, b, "events", eventID)); n != kept {
 			t.Errorf("history rows = %d, want %d", n, kept)
@@ -273,11 +257,12 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 	// ports: test/db/history-and-rules.test.ts one history row for each change, whoever writes it moves updated_at when something changes
 	t.Run("moves updated_at when something changes", func(t *testing.T) {
 		t.Parallel()
-		eventID := insertEvent(t, b, insertGuild(t, s))
+		g := insertGuild(t, s)
+		eventID := insertEvent(t, b, g)
 		before := rowOf(t, b, "events", "id = $1", eventID)
 		time.Sleep(5 * time.Millisecond)
 
-		_, err := recorded[idRow](s, tableEvents, []assign{set("status", "closed")}, "id = $1 AND status = 'active'", eventID)
+		_, err := s.CloseEvent(ctx, g.GuildID, eventID)
 		noError(t, err)
 
 		if after := rowOf(t, b, "events", "id = $1", eventID); after["updated_at"] == before["updated_at"] {
@@ -290,6 +275,7 @@ func TestOneHistoryRowForEachChange(t *testing.T) {
 func TestRefusals(t *testing.T) {
 	t.Parallel()
 	s, b := newStore(t)
+	ctx := context.Background()
 
 	// ports: test/db/history-and-rules.test.ts what the triggers refused, the bot's writes refuse brings a deleted row back: 42501
 	t.Run("brings a deleted row back: 42501", func(t *testing.T) {
@@ -315,27 +301,37 @@ func TestRefusals(t *testing.T) {
 		wantError(t, err, Forbidden, "42501")
 	})
 
-	// Only the change half of the TypeScript case: adding a task is createTask's check (P27).
 	// ports: test/db/history-and-rules.test.ts what the triggers refused, the bot's writes refuse adds or changes a task under a closed or deleted event: CF410
 	t.Run("adds or changes a task under a closed or deleted event: CF410", func(t *testing.T) {
 		t.Parallel()
 		g := insertGuild(t, s)
-		markDone := func(taskID string) error {
-			_, err := recorded[idRow](s, tableTasks, []assign{set("status", "done"), set("completed_at", time.Now())}, "id = $1", taskID)
-			return err
-		}
-		under := func(eventChange string) string {
+		// under is an event with a task, changed as asked after the task is on it, and the
+		// task's person.
+		under := func(eventChange string) (string, string, string) {
 			eventID := insertEvent(t, b, g)
 			taskID := insertTask(t, b, g, eventID)
 			if eventChange != "" {
 				exec(t, b, "UPDATE discord_bot.events SET "+eventChange+" WHERE id = $1", eventID)
 			}
-			return taskID
+			return eventID, rowOf(t, b, "tasks", "id = $1", taskID)["assignee_id"].(string), taskID
+		}
+		refused := func(eventChange string) {
+			t.Helper()
+			eventID, assignee, taskID := under(eventChange)
+			_, err := s.CreateTask(ctx, fixtureTask(g, eventID))
+			wantError(t, err, ParentUnavailable, "CF410")
+			_, err = s.MarkOwnTaskDone(ctx, g.GuildID, taskID, assignee, time.Now())
+			wantError(t, err, ParentUnavailable, "CF410")
 		}
 
-		wantError(t, markDone(under("status = 'closed'")), ParentUnavailable, "CF410")
-		wantError(t, markDone(under("deleted_at = now()")), ParentUnavailable, "CF410")
-		noError(t, markDone(under("")))
+		refused("status = 'closed'")
+		refused("deleted_at = now()")
+
+		eventID, assignee, taskID := under("")
+		_, err := s.CreateTask(ctx, fixtureTask(g, eventID))
+		noError(t, err)
+		_, err = s.MarkOwnTaskDone(ctx, g.GuildID, taskID, assignee, time.Now())
+		noError(t, err)
 	})
 
 	// ports: test/db/history-and-rules.test.ts what the triggers refused, the bot's writes refuse sets a time zone the server does not know: 22023

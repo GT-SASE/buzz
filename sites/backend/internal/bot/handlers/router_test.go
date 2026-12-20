@@ -662,27 +662,27 @@ func TestNewRouterRefusesAnAutocompleteOnACommandWithNoPicker(t *testing.T) {
 	}
 }
 
-// ports: the describe "the client built by liveDependencies" of the same file. Its three
-// cases send through /task assign, which comes with P27, so the check the client makes
-// is exercised here directly: a post goes out while its forum is active, and nothing
-// goes once it is removed or unavailable.
+// ports: the describe "the client built by liveDependencies" of the same file. Each case
+// runs /task assign on an event whose post is in a forum of one status, with the real
+// client and its managed forum check, and Discord's HTTP answered here: a post goes out
+// while the forum is active, nothing goes once it is removed or unavailable, and the
+// task is kept either way.
 func TestTheClientBuiltByLiveDependencies(t *testing.T) {
 	for _, tt := range []struct {
 		status string
 		posts  int
 	}{{"active", 1}, {"removed", 0}, {"unavailable", 0}} {
-		t.Run("posts "+tt.status, func(t *testing.T) {
-			w := buildWorld(t, fakeData{})
-			w.setConfig(&[]configRow{defaultConfig()}[0])
+		name := "posts in the event's post while its forum is active"
+		if tt.posts == 0 {
+			name = "posts nothing once the forum is " + tt.status + ", and keeps the task"
+		}
+		t.Run(name, func(t *testing.T) {
+			w := taskWorldOn(t, configWorldOn(t, buildWorld(t, fakeData{}), configured(), defaultForums()))
 			forum, thread := testsupport.FakeID(), testsupport.FakeID()
 			w.addChannel(forum, tt.status)
+			eventID := w.eventIn(guildID, forum, thread)
 			var posted atomic.Int64
-			var mu sync.Mutex
-			var lookups []string
 			transport := roundTripper(func(r *http.Request) (*http.Response, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				lookups = append(lookups, r.Method+" "+r.URL.Path)
 				switch {
 				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/channels/"+thread):
 					return jsonResponse(`{"id":"` + thread + `","type":11,"guild_id":"` + guildID + `","parent_id":"` + forum + `"}`), nil
@@ -694,33 +694,27 @@ func TestTheClientBuiltByLiveDependencies(t *testing.T) {
 			})
 			t.Setenv("DISCORD_BOT_TOKEN", "unit-test-bot-token-value")
 			t.Setenv("DISCORD_APP_ID", appID)
-			live := LiveDependencies(w.store, nil)
-			if live.Discord == nil {
-				t.Fatal("no Discord client")
-			}
-			if _, err := live.Discord(); err != nil {
+			if _, err := LiveDependencies(w.store, nil).Discord(); err != nil {
 				t.Fatalf("the live client was not built: %v", err)
 			}
 			// The same check, with the requests that would reach discord.com answered here.
-			c, err := client.New(client.Options{Check: managedChannels{w.store}, HTTPClient: &http.Client{Transport: transport}})
+			live, err := client.New(client.Options{Check: managedChannels{w.store}, HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			body, err := discord.NewChannelMessage(discord.MessageInput{Content: lit("hello")})
-			if err != nil {
-				t.Fatal(err)
-			}
+			w.deps.Discord = func() (client.Client, error) { return sendsThrough{w.td, live}, nil }
+			person := testsupport.FakeID()
 
-			_, err = c.SendMessage(t.Context(), client.ThreadTarget{GuildID: guildID, ThreadID: thread}, body)
+			w.run(w.router, assignPayload(person, "Book the room", farDue, eventID, obj{"member": officerOf(testsupport.FakeID())}, nil))
 
 			if int(posted.Load()) != tt.posts {
-				t.Fatalf("posted %d times (%v), want %d; error %v", posted.Load(), lookups, tt.posts, err)
+				t.Errorf("posted %d times, want %d", posted.Load(), tt.posts)
+			}
+			if n := len(w.tasksOn(eventID)); n != 1 {
+				t.Errorf("%d tasks on the event, want the one assigned", n)
 			}
 			if tt.posts == 0 {
-				var failure *client.Error
-				if !errors.As(err, &failure) || failure.Failure.Kind != client.FailureUnmanagedTarget {
-					t.Fatalf("error = %v, want an unmanaged target", err)
-				}
+				requireContains(t, w.edits()[0], "<@"+person+"> was not mentioned", "no longer managed")
 			}
 		})
 	}
@@ -736,6 +730,17 @@ func TestTheClientBuiltByLiveDependencies(t *testing.T) {
 			t.Fatalf("the error passes on the driver's text: %v", err)
 		}
 	})
+}
+
+// sendsThrough is the task world's Discord, except that a post goes through the real
+// client, with its managed forum check.
+type sendsThrough struct {
+	*taskDiscord
+	live client.Client
+}
+
+func (s sendsThrough) SendMessage(ctx context.Context, target client.SendTarget, body discord.Body[discord.ChannelMessage]) (client.Resource, error) {
+	return s.live.SendMessage(ctx, target, body)
 }
 
 type roundTripper func(*http.Request) (*http.Response, error)

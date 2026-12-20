@@ -740,3 +740,55 @@ func TestEditTaskKeepsTheDateInAnyTimeZone(t *testing.T) {
 		})
 	}
 }
+
+// The quotas count rows that other writers are adding, which only a transaction at read
+// committed sees. A write that has to count refuses to run at any other isolation level,
+// rather than count what it cannot see.
+//
+// ports: test/db/history-and-rules.test.ts what the bot's calls refuse or count will not count a quota above read committed: 0A000
+func TestTaskQuotasAreCountedOnlyAtReadCommitted(t *testing.T) {
+	t.Parallel()
+	s, b := newStore(t)
+	ctx := context.Background()
+	g := insertGuild(t, s)
+
+	// A store whose connections open every transaction at repeatable read.
+	cfg, err := pgxpool.ParseConfig(b.BotURL)
+	noError(t, err)
+	cfg.ConnConfig.RuntimeParams["default_transaction_isolation"] = "repeatable read"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	noError(t, err)
+	t.Cleanup(pool.Close)
+	strict := NewStore(pool)
+
+	t.Run("refuses to add a task", func(t *testing.T) {
+		eventID := insertEvent(t, b, g)
+
+		_, err := strict.CreateTask(ctx, fixtureTask(g, eventID))
+
+		wantError(t, err, Unexpected, "0A000")
+		if n := countOf(t, b, "SELECT count(*)::int FROM discord_bot.tasks WHERE event_id = $1", eventID); n != 0 {
+			t.Errorf("%d tasks saved by the refused write", n)
+		}
+		mustCreate(t, s, fixtureTask(g, eventID)) // the same write, at read committed
+	})
+
+	t.Run("refuses a change of person, and takes an edit that counts nothing", func(t *testing.T) {
+		task := mustCreate(t, s, fixtureTask(g, insertEvent(t, b, g)))
+		edit := TaskEdit{
+			GuildID: g.GuildID, TaskID: task.ID, ExpectedUpdatedAt: task.UpdatedAt,
+			Description: task.Description, DueDate: task.DueDate, AssigneeID: fakeID(), ActorID: fakeID(),
+		}
+
+		_, err := strict.EditTask(ctx, edit)
+
+		wantError(t, err, Unexpected, "0A000")
+		if got := readTask(t, s, g, task.ID); got.AssigneeID != task.AssigneeID {
+			t.Errorf("assignee %s after the refused edit, want %s", got.AssigneeID, task.AssigneeID)
+		}
+		edit.AssigneeID, edit.Description = task.AssigneeID, "New words"
+		if _, err := strict.EditTask(ctx, edit); err != nil {
+			t.Errorf("an edit that keeps the person: %v", err)
+		}
+	})
+}

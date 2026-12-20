@@ -11,8 +11,9 @@ import (
 
 // ports: test/db/reminder-run.test.ts describe("the job lock"), and the cases of
 // src/db/job-runs.ts that the TypeScript reminder tests reach through the cron.
-// The reminders' own cases, the claims and the health check, are P29's. The races
-// of the job lock are in concurrency_test.go.
+// The reminders' own cases are in reminders_test.go (the claims) and in
+// internal/bot/reminders (the runs and the health check). The races of the job lock
+// are in concurrency_test.go.
 //
 // Not ported: "works the slot out in UTC whatever the session's zone". pgx sends the
 // slot as an instant, so no session zone can move it.

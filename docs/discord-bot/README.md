@@ -266,7 +266,7 @@ go run ./cmd/buzzctl discord register <guild-id>...
 go run ./cmd/buzzctl discord register --print
 ```
 
-It stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`. It replaces each server's whole command list with the one the Go router gives (`handlers.Registry`), so run it again after changing a command. It sends the bytes `cmd/buzzctl/testdata/commands.golden.json` holds, frozen output of the TypeScript bot's commands: a Go test requires each command the router has to match its entry, so changing a command's options means editing that file. Registering replaces the whole list, so it refuses to run while a command is missing from the Go router (`handlers.PendingCommands`, empty now), because it would take it away. `--print` shows what would be sent, with no settings and no request.
+It stops before sending anything if an ID is not in `ALLOWED_GUILD_IDS`. It replaces each server's whole command list with the one the Go router gives (`handlers.Registry`), so run it again after changing a command. It sends the bytes `cmd/buzzctl/testdata/commands.golden.json` holds, frozen output of the TypeScript bot's commands: a Go test requires each command the router has to match its entry, so changing a command's options means editing that file. `--print` shows what would be sent, with no settings and no request.
 
 To add a command, add its handler's constructor to the list in `Registry` (`sites/backend/internal/bot/handlers/registry.go`), and map its actions in `CommandPolicy` (`internal/bot/lib/permissions.go`). The router refuses to build if a route has no mapped action. Then add the command's entry to `commands.golden.json` and regenerate `routes.golden.json` with `go test ./internal/bot/handlers -run TestRoutesGolden -update`.
 

@@ -18,8 +18,9 @@ import (
 // test/db/db-rules.test.ts.
 //
 // Not ported here:
-//   - "task reminder claims", "closing a stale claim" and "event reminder claims"
-//     call the reminder code that arrives with P29.
+//   - "task reminder claims", "closing a stale claim" and "event reminder claims" call
+//     the reminder code, so they are TestTaskReminderClaims, TestClosingAStaleClaim and
+//     TestEventReminderClaims in reminders_test.go.
 //   - "queryAs keeps its role while the bot's runner shares the connection" guards
 //     PGlite's one session, which queryAs and the bot's runner shared. Here each call
 //     takes its own pooled connection, and queryAs's SET LOCAL ends with its transaction.
