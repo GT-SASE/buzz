@@ -116,5 +116,5 @@ DELETE FROM buzz_page WHERE id = $1;
 -- name: PageImageInsert :one
 -- The id and the instant come from the column defaults.
 INSERT INTO buzz_page_image ("contentType", "byteSize", width, height, bytes, etag, "createdById")
-VALUES ('image/webp', $1, $2, $3, $4, $5, $6)
+VALUES ($7, $1, $2, $3, $4, $5, $6)
 RETURNING id;

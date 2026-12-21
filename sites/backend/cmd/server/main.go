@@ -25,6 +25,8 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/mail"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/headshot"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
 	"github.com/GT-SASE/buzz/sites/backend/internal/siteurl"
 )
@@ -216,6 +218,7 @@ func main() {
 		os.Exit(1)
 	}
 	mountResume(engine, resume.New(live.pool), live.fromRequest)
+	mountUploads(engine, headshot.New(live.pool), page.New(live.pool), live.fromRequest)
 	pub, err := mountPublic(engine, live, publicTTL)
 	if err != nil {
 		slog.Error("public rpc setup failed", "err", err)

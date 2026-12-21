@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -154,12 +155,21 @@ func officer(c *gin.Context) {
 	}
 }
 
+// notReady are the sentences of a service whose table is not there yet, the only
+// text of an unavailable call that is Go's to pass on.
+var notReady = []string{resume.NotReady, "Board photos are not ready yet.", "Image uploads are not ready yet."}
+
 // fail answers a failed call in the statuses and words the web's goFailure gave:
 // a sentence Go wrote for the member (a refused file, nothing found, a seat that
 // is not theirs) goes on as it is, a limit is one fixed sentence, a call that
 // ran out of time or could not be made is a 503 that says no more, and anything
 // else is a fault of ours that says so without saying what. The cause is logged.
 func fail(c *gin.Context, err error) {
+	failLimit(c, err, "Too many requests. Try again shortly.")
+}
+
+// failLimit is fail with the sentence of a route that has its own for a limit.
+func failLimit(c *gin.Context, err error, limit string) {
 	shown := rpc.Public(err)
 	status, message := http.StatusInternalServerError, "Something went wrong."
 	switch shown.Code() {
@@ -170,12 +180,12 @@ func fail(c *gin.Context, err error) {
 	case connect.CodeNotFound:
 		status, message = http.StatusNotFound, shown.Message()
 	case connect.CodeResourceExhausted:
-		status, message = http.StatusTooManyRequests, "Too many requests. Try again shortly."
+		status, message = http.StatusTooManyRequests, limit
 	case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled:
 		status, message = http.StatusServiceUnavailable, "The service is unavailable. Try again shortly."
-		// Only the one sentence for a table that is not there yet is Go's to say.
-		if shown.Message() == resume.NotReady {
-			message = resume.NotReady
+		// Only the sentences for a table that is not there yet are Go's to say.
+		if slices.Contains(notReady, shown.Message()) {
+			message = shown.Message()
 		}
 	}
 	level := slog.LevelWarn

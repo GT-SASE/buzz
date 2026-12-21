@@ -12,6 +12,7 @@ import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useInvalidate } from "~/rpc/invalidate";
+import { refreshBoard } from "./refresh-board";
 import {
   IMAGE_MAX_UPLOAD_BYTES,
   IMAGE_MAX_UPLOAD_MB,
@@ -67,7 +68,10 @@ export function HeadshotSettings({ name }: { name: string }) {
       }
       toast.success(method === "POST" ? "Photo saved." : "Photo removed.");
       setFile(null);
-      await invalidate(HeadshotService.method.mine);
+      await Promise.all([
+        refreshBoard(),
+        invalidate(HeadshotService.method.mine),
+      ]);
     } catch {
       const message = "Could not reach the server. Try again.";
       setError(message);

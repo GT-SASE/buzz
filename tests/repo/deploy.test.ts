@@ -306,7 +306,7 @@ describe("vercel deploy", () => {
   // vercel.toml) has no lockfile it can read, so it takes whatever npm serves
   // and would run the lifecycle script of any package on Bun's built-in trust
   // list: today @bufbuild/buf's postinstall (it only checks the platform binary,
-  // which bin/buf finds without it). sharp is on that list too, but 0.35 has no
+  // which bin/buf finds without it). sharp is on that list too (Next lists it as an optional dependency), but 0.35 has no
   // install script: it loads its prebuilt @img/sharp-* package. An explicit empty
   // list replaces the built-in one.
   it("keeps the unpinned first install from running any dependency's scripts", () => {
@@ -477,13 +477,15 @@ describe("vercel deploy", () => {
     }
   });
 
-  it("sends only /api/backend, /api/public, the two crons, the resume routes, the image routes, the calendar feed and an event's calendar file to the backend", () => {
+  it("sends only /api/backend, /api/public, the two crons, the resume routes, the upload routes, the image routes, the calendar feed and an event's calendar file to the backend", () => {
     expect(vercel.rewrites.map((rewrite) => rewrite.source)).toEqual([
       "/api/backend/(.*)",
       "/api/cron/elections",
       "/api/cron/discord-reminders",
       "/api/portal/resume",
       "/api/portal/admin/members/(.*)/resume",
+      "/api/portal/headshot",
+      "/api/admin/page-image",
       "/board/photo/(.*)",
       "/page-image/(.*)",
       "/api/public/(.*)",
@@ -496,6 +498,8 @@ describe("vercel deploy", () => {
     expect(serviceFor("/api/cron/discord-reminders")).toBe("backend");
     expect(serviceFor("/api/portal/resume")).toBe("backend");
     expect(serviceFor("/api/portal/admin/members/m1/resume")).toBe("backend");
+    expect(serviceFor("/api/portal/headshot")).toBe("backend");
+    expect(serviceFor("/api/admin/page-image")).toBe("backend");
     expect(serviceFor("/board/photo/9f1c")).toBe("backend");
     expect(serviceFor("/page-image/9f1c")).toBe("backend");
     expect(serviceFor("/api/public/buzz.v1.PublicService/Announcement")).toBe(
@@ -540,7 +544,10 @@ describe("vercel deploy", () => {
       "/",
       "/portal/signin",
       "/portal/resume",
-      "/api/portal/headshot",
+      "/api/portal/headshot/x",
+      "/api/admin",
+      "/api/admin/page-image/x",
+      "/api/admin/rpc",
       "/api/portal/resume/x",
       "/api/portal/admin/members/m1",
       "/api/portal/admin/members/m1/resume/x",
@@ -576,6 +583,28 @@ describe("vercel deploy", () => {
     ]) {
       expect(existsSync(file), file).toBe(false);
     }
+  });
+
+  it("serves the headshot and page-image uploads from Go, with no Next route left to answer if the rewrite goes", () => {
+    // Both read the Auth.js cookie and re-encode the image in Go
+    // (cmd/server/uploads.go, internal/imageproc), and sharp is gone from the web app.
+    const routes = readFileSync("sites/backend/cmd/server/uploads.go", "utf8");
+    expect(routes).toContain('"/api/portal/headshot"');
+    expect(routes).toContain('"/api/admin/page-image"');
+    for (const file of [
+      "sites/web/src/app/api/portal/headshot/route.ts",
+      "sites/web/src/app/api/admin/page-image/route.ts",
+      "sites/web/src/lib/image-upload.ts",
+      "sites/web/src/lib/headshot.ts",
+      "sites/web/src/lib/page-image.ts",
+      "sites/web/src/rpc/upload.ts",
+    ]) {
+      expect(existsSync(file), file).toBe(false);
+    }
+    const web = JSON.parse(readFileSync("sites/web/package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(web.dependencies).not.toHaveProperty("sharp");
   });
 
   it("serves the image routes from Go, with no Next route left behind", () => {

@@ -24,6 +24,11 @@ import { renderWithRpc } from "../helpers/rpc";
 
 const toast = { success: vi.fn(), error: vi.fn() };
 mock.module("sonner", () => ({ toast }));
+const refreshBoard = vi.fn(() => Promise.resolve());
+mock.module(
+  "../../sites/web/src/app/portal/(member)/settings/refresh-board",
+  () => ({ refreshBoard }),
+);
 mock.module(
   "../../sites/web/src/app/portal/(member)/admin/pages/revalidate-pages",
   () => ({ revalidatePages: vi.fn(() => Promise.resolve()) }),
@@ -63,6 +68,7 @@ beforeEach(() => {
   answer = platform413;
   toast.success.mockClear();
   toast.error.mockClear();
+  refreshBoard.mockClear();
   spyOn(globalThis, "fetch").mockImplementation(((input: RequestInfo | URL) => {
     fetched.push(String(input));
     return Promise.resolve(answer());
@@ -169,6 +175,8 @@ describe("the board photo upload", () => {
       expect(toast.success).toHaveBeenCalledWith("Photo saved."),
     );
     expect(toast.error).not.toHaveBeenCalled();
+    // The board's cache is Next's to drop, once Go has stored the photo.
+    await waitFor(() => expect(refreshBoard).toHaveBeenCalledTimes(1));
   });
 });
 
