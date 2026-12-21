@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { SkipLink } from "~/components/site/skip-link";
+
 export const metadata: Metadata = {
   title: { default: "Member portal", template: "%s · GT SASE" },
   // robots.txt only asks crawlers not to fetch these; this asks them not to
@@ -18,12 +20,7 @@ export default function PortalLayout({
 }) {
   return (
     <>
-      <a
-        href="#content"
-        className="focus:bg-navy sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-60 focus:px-5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
-      >
-        Skip to content
-      </a>
+      <SkipLink />
       {children}
     </>
   );

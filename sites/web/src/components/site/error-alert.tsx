@@ -6,11 +6,11 @@
 
 /** `Button` (default and outline variants), sized for a boundary panel. */
 const errorButton =
-  "inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:w-auto";
+  "inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold whitespace-nowrap transition-[color,background-color,transform] active:scale-[0.98] motion-reduce:transform-none sm:w-auto";
 
-export const errorButtonPrimary = `${errorButton} bg-gold-bright text-navy hover:bg-gold`;
+export const errorButtonPrimary = `${errorButton} bg-gold-bright text-navy hover:bg-gold active:bg-gold`;
 
-export const errorButtonOutline = `${errorButton} border border-hairline bg-background text-navy shadow-xs hover:bg-cream`;
+export const errorButtonOutline = `${errorButton} border border-hairline bg-background text-navy shadow-xs hover:bg-cream active:bg-sand/60`;
 
 /** `Alert variant="destructive"` with a warning icon, a title and a body. */
 export function ErrorAlert({

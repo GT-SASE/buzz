@@ -32,6 +32,7 @@ export function PortalSidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const sheetRef = useRef<HTMLDialogElement>(null);
+  const officerView = isOfficer && isOfficerPath(pathname);
 
   // A link click navigates, so the pathname is the one signal that covers it
   // and the back button alike.
@@ -53,16 +54,23 @@ export function PortalSidebar({
   return (
     <>
       {/* Mobile: a top bar with the menu in a sheet. */}
-      <header className="border-gold bg-paper sticky top-0 z-40 border-b-2 pt-[env(safe-area-inset-top)] lg:hidden">
-        <div className="flex items-center justify-between gap-4 px-5 py-3 sm:px-6">
-          <Brand />
+      <header className="border-gold bg-paper/95 sticky top-0 z-40 border-b-2 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Brand />
+            {officerView && (
+              <span className="bg-navy text-eyebrow tracking-caps shrink-0 rounded-full px-2.5 py-1 font-semibold text-white uppercase">
+                Officer
+              </span>
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
             aria-haspopup="dialog"
             onClick={() => sheetRef.current?.showModal()}
-            className="text-ink-muted hover:text-navy hover:bg-cream text-body-sm min-h-11 rounded-md font-semibold"
+            className="border-hairline text-navy hover:bg-cream active:bg-sand/70 text-body-sm min-h-11 rounded-md border px-3.5 font-semibold"
           >
             <Menu aria-hidden="true" className="size-4" />
             Menu
@@ -84,7 +92,7 @@ export function PortalSidebar({
         className="fixed inset-y-0 right-auto left-0 m-0 h-full max-h-none w-72 max-w-[85vw] -translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 motion-reduce:transition-none motion-reduce:backdrop:transition-none lg:hidden starting:open:-translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
       >
         <div className="bg-paper border-hairline flex h-full flex-col overflow-y-auto overscroll-contain border-r pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between px-4">
+          <div className="border-hairline flex items-center justify-between border-b px-4 pb-3">
             <Brand />
             <Button
               type="button"
@@ -92,7 +100,7 @@ export function PortalSidebar({
               size="icon"
               aria-label="Close menu"
               onClick={() => sheetRef.current?.close()}
-              className="text-navy size-11"
+              className="text-navy hover:bg-cream active:bg-sand/70 size-11"
             >
               <X aria-hidden="true" className="size-6" />
             </Button>
@@ -128,7 +136,7 @@ function Brand() {
       href="/"
       // Every portal page would otherwise prefetch the marketing home page.
       prefetch={false}
-      className="inline-flex min-h-11 shrink-0 items-center"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-md"
     >
       <Wordmark tone="dark" />
     </Link>
@@ -170,7 +178,7 @@ export function SidebarContents({
         <div
           role="group"
           aria-label="View"
-          className="border-hairline grid grid-cols-2 rounded-lg border p-1"
+          className="border-hairline bg-cream/60 grid grid-cols-2 gap-1 rounded-lg border p-1"
         >
           {[
             { href: "/portal/admin", label: "Officer", selected: officerView },
@@ -182,10 +190,10 @@ export function SidebarContents({
               onClick={onNavigate}
               aria-current={view.selected ? "true" : undefined}
               className={cn(
-                "text-body-sm flex min-h-11 items-center justify-center rounded-md font-semibold",
+                "text-body-sm flex min-h-11 items-center justify-center rounded-md font-semibold transition-colors",
                 view.selected
-                  ? "bg-navy text-white"
-                  : "text-ink-muted hover:text-navy",
+                  ? "bg-navy text-white shadow-xs"
+                  : "text-ink-muted hover:bg-paper/80 hover:text-navy active:bg-sand/60",
               )}
             >
               {view.label}
@@ -214,10 +222,10 @@ export function SidebarContents({
                         : "true"
                   }
                   className={cn(
-                    "text-body-sm relative flex min-h-11 items-center rounded-md px-3 font-medium",
+                    "text-body-sm relative flex min-h-11 items-center rounded-md px-3 font-medium transition-colors",
                     active
-                      ? "text-navy bg-cream after:bg-gold-bright font-semibold after:absolute after:inset-y-2 after:left-0 after:w-0.5"
-                      : "text-ink-muted hover:text-navy hover:bg-cream",
+                      ? "text-navy bg-cream after:bg-gold-bright font-semibold after:absolute after:inset-y-2 after:left-0 after:w-1 after:rounded-full"
+                      : "text-ink-muted hover:text-navy hover:bg-cream/70 active:bg-sand/60",
                   )}
                 >
                   {link.label}
@@ -229,9 +237,14 @@ export function SidebarContents({
       </nav>
 
       <div className="border-hairline mt-auto grid gap-1 border-t pt-4">
-        <p className="text-ink-muted text-body-sm truncate px-3">
-          {name ?? email}
-        </p>
+        <div className="px-3 pb-1">
+          <p className="text-ink text-body-sm truncate font-semibold">
+            {name ?? email}
+          </p>
+          {name && email && (
+            <p className="text-ink-muted truncate text-xs">{email}</p>
+          )}
+        </div>
         {signOut}
       </div>
     </div>

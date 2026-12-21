@@ -4,13 +4,17 @@ import { Skeleton } from "~/components/ui/skeleton";
 export default function PortalLoading() {
   return (
     <div
+      role="status"
       aria-busy="true"
       aria-live="polite"
       className="max-w-content mx-auto px-5 py-10 sm:px-6 sm:py-14"
     >
       <span className="sr-only">Loading your portal.</span>
 
-      <div className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14">
+      <div
+        aria-hidden="true"
+        className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14"
+      >
         <Skeleton className="h-[15.5rem] w-full max-w-[26rem] rounded-lg" />
 
         <div>

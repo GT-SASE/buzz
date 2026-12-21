@@ -16,15 +16,17 @@ function isRouterHref(href: string, external: boolean) {
  */
 const actionVariants = {
   /** The one primary action on a light ground. Invisible on navy — use `solid`. */
-  primary: "bg-navy text-white hover:bg-navy-deep hover:text-white",
+  primary:
+    "bg-navy text-white hover:bg-navy-deep hover:text-white active:bg-navy-deep active:scale-[0.98] motion-reduce:transform-none",
   /** The same weight on a navy ground. */
-  solid: "bg-gold-bright text-navy hover:bg-gold",
+  solid:
+    "bg-gold-bright text-navy hover:bg-gold hover:text-navy active:bg-gold active:scale-[0.98] motion-reduce:transform-none",
   /** The quiet action: a word on a gold rule that darkens on hover. No box. */
   outline:
-    "text-navy border-b-2 border-gold-bright hover:border-navy rounded-none bg-transparent px-0 pb-1.5 -mb-1.5 hover:bg-transparent",
+    "text-navy border-b-2 border-gold-bright hover:border-navy hover:text-navy-deep active:border-navy-deep active:opacity-80 rounded-none bg-transparent px-0 pb-1.5 -mb-1.5 hover:bg-transparent",
   /** The same, on a navy ground. */
   ghost:
-    "text-white border-b-2 border-white/35 hover:border-gold-bright hover:text-gold-bright rounded-none bg-transparent px-0 pb-1.5 -mb-1.5 hover:bg-transparent",
+    "text-white border-b-2 border-white/35 hover:border-gold-bright hover:text-gold-bright active:opacity-80 rounded-none bg-transparent px-0 pb-1.5 -mb-1.5 hover:bg-transparent",
 } as const;
 
 type ActionVariant = keyof typeof actionVariants;
@@ -48,7 +50,10 @@ export function Button({
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
       {variant === "primary" && (
-        <ArrowRight className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+        <ArrowRight
+          aria-hidden="true"
+          className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none"
+        />
       )}
     </>
   );
@@ -59,7 +64,7 @@ export function Button({
       variant="ghost"
       size="lg"
       className={cn(
-        "group text-body h-auto gap-3 font-bold [font-stretch:112%] transition duration-200 max-sm:min-w-0 max-sm:shrink max-sm:whitespace-normal",
+        "group text-body h-auto gap-3 font-bold [font-stretch:112%] transition-[color,background-color,border-color,transform,opacity] duration-200 max-sm:min-w-0 max-sm:shrink max-sm:whitespace-normal",
         boxed ? "rounded-full px-7 py-4" : "min-h-11 items-end py-3",
         actionVariants[variant],
         className,
@@ -103,15 +108,20 @@ export function TextLink({
   className?: string;
 }) {
   const classes = cn(
-    "group text-body-sm inline-flex min-h-11 items-center gap-2 py-3 font-semibold",
-    tone === "gold" ? "text-gold-bright" : "text-navy",
+    "group text-body-sm inline-flex min-h-11 items-center gap-2 rounded-sm py-3 font-semibold underline-offset-4 transition-colors hover:underline",
+    tone === "gold"
+      ? "text-gold-bright hover:text-white active:text-white/85"
+      : "text-navy hover:text-gold-ink active:text-navy-deep",
     className,
   );
   const content = (
     <>
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
-      <ArrowRight className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+      <ArrowRight
+        aria-hidden="true"
+        className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none"
+      />
     </>
   );
 

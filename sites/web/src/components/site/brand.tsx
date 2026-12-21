@@ -18,7 +18,7 @@ export function Wordmark({ tone }: { tone: "light" | "dark" }) {
         <span
           className={cn(
             "mt-1 text-[0.8125rem] font-medium",
-            tone === "dark" ? "text-ink-muted" : "text-white/60",
+            tone === "dark" ? "text-ink-muted" : "text-white/75",
           )}
         >
           Georgia Tech

@@ -54,7 +54,7 @@ const components: Components = {
         {...props}
         href={href}
         rel={external ? "noopener noreferrer" : undefined}
-        className="text-navy font-semibold underline underline-offset-4"
+        className="text-navy decoration-gold hover:text-gold-ink hover:decoration-gold-ink active:text-navy-deep rounded-sm font-semibold underline decoration-2 underline-offset-4 transition-colors"
       />
     );
   },

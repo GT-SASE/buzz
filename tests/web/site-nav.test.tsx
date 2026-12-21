@@ -71,6 +71,33 @@ describe("site nav dropdowns", () => {
 
     expect(menu.open).toBe(false);
   });
+
+  it("supports ArrowDown, ArrowUp and Escape keyboard navigation inside dropdowns", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SiteNav />);
+    const menu = container.querySelector("details")!;
+    const summary = menu.querySelector("summary")!;
+    const links = [...menu.querySelectorAll("a")];
+
+    expect(summary.getAttribute("aria-current")).toBe("true");
+    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    expect(links[1]?.getAttribute("aria-current")).toBeNull();
+
+    summary.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(menu.open).toBe(true);
+    expect(document.activeElement).toBe(links[0]);
+
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(links[1]);
+
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(links[0]);
+
+    await user.keyboard("{Escape}");
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+  });
 });
 
 describe("site nav scroll tint", () => {

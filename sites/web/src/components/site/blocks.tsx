@@ -13,7 +13,7 @@ export function BoardRow({ member }: { member: BoardMember }) {
   return (
     <li
       className={cn(
-        "border-hairline border-b transition duration-200",
+        "border-hairline border-b transition-colors duration-200",
         member.email && "hover:bg-cream",
       )}
     >
@@ -44,7 +44,7 @@ export function BoardRow({ member }: { member: BoardMember }) {
         {member.email && (
           <a
             href={`mailto:${member.email}`}
-            className="text-navy decoration-gold hover:text-gold-ink text-body-sm min-h-11 py-3 font-semibold break-all underline decoration-2 underline-offset-4 transition"
+            className="text-navy decoration-gold hover:text-gold-ink active:text-navy-deep text-body-sm min-h-11 rounded-sm py-3 font-semibold break-all underline decoration-2 underline-offset-4 transition-colors"
           >
             {member.email}
           </a>

@@ -24,11 +24,11 @@ const groups = navGroups.filter((group) => group.href !== "/join");
 const toPath = (href: string) => href.split("#")[0];
 
 const linkBase =
-  "text-body-sm relative flex items-center gap-2 px-2.5 py-3 font-semibold transition xl:px-3";
+  "text-body-sm relative flex items-center gap-1.5 rounded-md px-2.5 py-2.5 font-semibold whitespace-nowrap transition-colors xl:px-3";
 
-/** The ghost icon button `Button` used to build: gold wash on hover, no radius. */
+/** Icon button for opening and closing the mobile sheet; inherits the global two-tone focus ring. */
 const iconButton =
-  "text-navy hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex size-11 shrink-0 items-center justify-center rounded-none outline-none transition-colors focus-visible:ring-[3px]";
+  "text-navy hover:bg-cream hover:text-navy-deep active:bg-sand/70 inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors";
 
 /** Same 24px stroke icons the nav used from lucide, without the library. */
 function Icon({
@@ -130,12 +130,25 @@ export function SiteNavShell({
     closeMenus(menusRef.current);
   }, [pathname]);
 
+  // The sheet is for narrow viewports; widening past xl closes it so the scroll
+  // lock is never left behind after rotating a tablet or resizing a window.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 80rem)");
+    const close = () => {
+      if (desktop.matches) sheetRef.current?.close();
+    };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+
   return (
     <header
       // Scrolling closes the ground: once copy runs under the bar it has to be
       // opaque paper rather than a tint over the text.
-      className={`border-gold sticky top-0 z-50 border-b-2 backdrop-blur-md transition-colors duration-300 ${
-        scrolled ? "bg-paper" : "bg-paper/90"
+      className={`border-gold sticky top-0 z-50 border-b-2 backdrop-blur-md transition-[background-color,box-shadow] duration-300 ${
+        scrolled
+          ? "bg-paper shadow-[0_1px_12px_rgb(15_31_48/0.07)]"
+          : "bg-paper/90"
       }`}
     >
       <nav
@@ -147,20 +160,20 @@ export function SiteNavShell({
           // On the home page this link points at itself; prefetching it
           // refetches the page the visitor is already on.
           prefetch={pathname === "/" ? false : undefined}
-          className="inline-flex min-h-11 shrink-0 items-center"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-md"
         >
           {brand}
         </Link>
 
-        <ul ref={menusRef} className="hidden items-center xl:flex">
+        <ul ref={menusRef} className="hidden items-center gap-0.5 xl:flex">
           {groups.map((group) => {
             const active =
               pathname === group.href ||
               group.items.some((item) => toPath(item.href) === pathname);
             const linkClass = `${linkBase} ${
               active
-                ? "text-navy after:bg-navy after:absolute after:inset-x-2 after:bottom-1 after:h-0.5"
-                : "text-ink-muted hover:text-navy"
+                ? "text-navy hover:bg-cream/60 active:bg-sand/60 after:bg-navy after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:rounded-full"
+                : "text-ink-muted hover:text-navy hover:bg-cream/60 active:bg-sand/60"
             }`;
 
             if (group.items.length === 0) {
@@ -181,32 +194,77 @@ export function SiteNavShell({
               <li key={group.href}>
                 <details className="group relative">
                   <summary
-                    className={`${linkClass} cursor-pointer list-none outline-none [&::-webkit-details-marker]:hidden`}
-                    aria-current={active ? "page" : undefined}
+                    className={`${linkClass} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+                    aria-current={active ? "true" : undefined}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowDown") return;
+                      event.preventDefault();
+                      const details = event.currentTarget.closest("details");
+                      if (!details) return;
+                      details.open = true;
+                      details.querySelector<HTMLAnchorElement>("a")?.focus();
+                    }}
                   >
                     {group.label}
-                    <Icon className="size-3 transition-transform duration-200 group-open:rotate-180">
+                    <Icon className="size-3.5 transition-transform duration-200 group-open:rotate-180">
                       <path d="m6 9 6 6 6-6" />
                     </Icon>
                   </summary>
                   {/* react-doctor-disable-next-line react-doctor/no-transition-all -- no transition-all here; only the native details animate-in utilities */}
-                  <div className="border-gold ring-hairline bg-paper group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 absolute top-full left-0 z-50 mt-3.5 w-56 origin-top-left overflow-hidden rounded-xl border-t-2 shadow-md ring-1 duration-200">
-                    {group.items.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => closeMenus(menusRef.current)}
-                        aria-current={
-                          toPath(item.href) === pathname &&
-                          !item.href.includes("#")
-                            ? "page"
-                            : undefined
+                  <div
+                    onKeyDown={(event) => {
+                      const links = [
+                        ...event.currentTarget.querySelectorAll<HTMLAnchorElement>(
+                          "a",
+                        ),
+                      ];
+                      if (links.length === 0) return;
+                      const current = links.indexOf(
+                        document.activeElement as HTMLAnchorElement,
+                      );
+                      if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        links[(current + 1) % links.length]?.focus();
+                      } else if (event.key === "ArrowUp") {
+                        event.preventDefault();
+                        if (current <= 0) {
+                          event.currentTarget
+                            .closest("details")
+                            ?.querySelector<HTMLElement>("summary")
+                            ?.focus();
+                        } else {
+                          links[current - 1]?.focus();
                         }
-                        className="text-ink-muted hover:bg-cream hover:text-navy focus-visible:bg-cream focus-visible:text-navy text-body-sm border-hairline block w-full border-b px-4 py-3 last:border-b-0 focus-visible:shadow-none focus-visible:-outline-offset-2"
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
+                      } else if (event.key === "Home") {
+                        event.preventDefault();
+                        links[0]?.focus();
+                      } else if (event.key === "End") {
+                        event.preventDefault();
+                        links[links.length - 1]?.focus();
+                      }
+                    }}
+                    className="border-gold ring-hairline bg-paper group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 absolute top-full left-0 z-50 mt-3 w-56 origin-top-left overflow-hidden rounded-xl border-t-2 shadow-md ring-1 duration-200"
+                  >
+                    {group.items.map((item) => {
+                      const itemActive =
+                        toPath(item.href) === pathname &&
+                        !item.href.includes("#");
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => closeMenus(menusRef.current)}
+                          aria-current={itemActive ? "page" : undefined}
+                          className={`text-body-sm border-hairline block w-full border-b px-4 py-3 transition-colors last:border-b-0 focus-visible:shadow-none focus-visible:-outline-offset-2 ${
+                            itemActive
+                              ? "border-l-gold-bright bg-cream/70 text-navy border-l-3 pl-3.5 font-semibold"
+                              : "text-ink-muted hover:bg-cream hover:text-navy active:bg-sand/60 focus-visible:bg-cream focus-visible:text-navy font-medium"
+                          }`}
+                        >
+                          {item.label}
+                        </Link>
+                      );
+                    })}
                   </div>
                 </details>
               </li>
@@ -245,11 +303,14 @@ export function SiteNavShell({
               event.currentTarget.close();
             }
           }}
-          className="bg-paper fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-none translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 sm:max-w-sm starting:open:translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
+          className="bg-paper fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-none translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 motion-reduce:transition-none motion-reduce:backdrop:transition-none sm:max-w-sm starting:open:translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
         >
           <div className="flex h-full flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-            <div className="flex flex-row items-center justify-between gap-1.5 px-0 py-1">
-              <h2 id={titleId} className="sr-only">
+            <div className="border-hairline flex flex-row items-center justify-between gap-2 border-b pb-3">
+              <h2
+                id={titleId}
+                className="text-eyebrow tracking-masthead text-ink-muted font-semibold uppercase"
+              >
                 Site menu
               </h2>
               <p id={descriptionId} className="sr-only">
@@ -259,7 +320,7 @@ export function SiteNavShell({
                 type="button"
                 aria-label="Close menu"
                 onClick={() => sheetRef.current?.close()}
-                className={`${iconButton} ml-auto`}
+                className={`${iconButton} -mr-2`}
               >
                 <Icon className="size-6">
                   <path d="M18 6 6 18" />
@@ -270,45 +331,64 @@ export function SiteNavShell({
 
             {mobileCta}
 
-            <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {groups.map((group) => (
-                <div key={group.href} className="border-hairline border-b py-3">
-                  <Link
-                    href={group.href}
-                    aria-current={pathname === group.href ? "page" : undefined}
-                    className="font-display text-navy text-h3 block py-3 font-bold"
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {groups.map((group) => {
+                const groupActive = pathname === group.href;
+                return (
+                  <div
+                    key={group.href}
+                    className="border-hairline border-b py-2"
                   >
-                    {group.label}
-                  </Link>
-                  {group.items.length > 0 && (
-                    <ul className="border-hairline mt-1 border-l pl-4">
-                      {group.items.map((item) => (
-                        <li key={item.href}>
-                          <Link
-                            href={item.href}
-                            aria-current={
-                              toPath(item.href) === pathname &&
-                              !item.href.includes("#")
-                                ? "page"
-                                : undefined
-                            }
-                            className="text-ink-muted text-body-sm block min-h-11 py-3"
-                          >
-                            {item.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
+                    <Link
+                      href={group.href}
+                      aria-current={groupActive ? "page" : undefined}
+                      className={`font-display text-h3 relative flex min-h-11 items-center rounded-lg px-3 py-2.5 font-bold transition-colors ${
+                        groupActive
+                          ? "bg-cream text-navy after:bg-gold-bright after:absolute after:inset-y-2.5 after:left-0 after:w-1 after:rounded-full"
+                          : "text-navy hover:bg-cream active:bg-sand/60"
+                      }`}
+                    >
+                      {group.label}
+                    </Link>
+                    {group.items.length > 0 && (
+                      <ul className="border-hairline mt-1 ml-3 border-l pl-3">
+                        {group.items.map((item) => {
+                          const itemActive =
+                            toPath(item.href) === pathname &&
+                            !item.href.includes("#");
+                          return (
+                            <li key={item.href}>
+                              <Link
+                                href={item.href}
+                                aria-current={itemActive ? "page" : undefined}
+                                className={`text-body-sm flex min-h-11 items-center rounded-md px-3 py-2.5 transition-colors ${
+                                  itemActive
+                                    ? "bg-cream/80 text-navy font-semibold"
+                                    : "text-ink-muted hover:bg-cream hover:text-navy active:bg-sand/60 font-medium"
+                                }`}
+                              >
+                                {item.label}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
 
-              <a
-                href={`mailto:${site.email}`}
-                className="text-ink-muted text-body-sm mt-6 block py-3"
-              >
-                {site.email}
-              </a>
+              <div className="mt-6 px-3">
+                <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+                  Get in touch
+                </p>
+                <a
+                  href={`mailto:${site.email}`}
+                  className="text-navy decoration-gold hover:text-gold-ink active:text-navy-deep text-body-sm mt-1 inline-flex min-h-11 items-center rounded-sm py-2 font-semibold underline decoration-2 underline-offset-4 transition-colors"
+                >
+                  {site.email}
+                </a>
+              </div>
             </div>
           </div>
         </dialog>

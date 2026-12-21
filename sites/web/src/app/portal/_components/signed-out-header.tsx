@@ -7,8 +7,17 @@ export function SignedOutHeader() {
   return (
     <header className="border-gold bg-paper sticky top-0 z-40 border-b-2 pt-[env(safe-area-inset-top)]">
       <div className="max-w-content mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:gap-6 sm:px-6 sm:py-4">
-        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-md"
+        >
           <Wordmark tone="dark" />
+        </Link>
+        <Link
+          href="/"
+          className="text-ink-muted hover:text-navy active:text-navy-deep text-body-sm inline-flex min-h-11 items-center rounded-md px-2 py-2 font-semibold transition-colors"
+        >
+          Back to site
         </Link>
       </div>
     </header>

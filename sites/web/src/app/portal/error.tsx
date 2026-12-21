@@ -24,11 +24,15 @@ export default function PortalShellError({
   }, [error]);
 
   return (
-    <section className="bg-cream flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
+    <main
+      id="content"
+      tabIndex={-1}
+      className="bg-cream flex min-h-[60vh] flex-1 items-center px-5 py-20 focus:shadow-none focus:outline-none sm:px-6"
+    >
       <div className="text-card-foreground border-hairline bg-paper mx-auto flex w-full max-w-lg flex-col gap-6 rounded-lg border py-6 shadow-sm">
         <div className="grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6">
           <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
-            Sign-in could not load.
+            This portal page could not load.
           </h1>
         </div>
 
@@ -63,6 +67,6 @@ export default function PortalShellError({
           )}
         </div>
       </div>
-    </section>
+    </main>
   );
 }
