@@ -1,4 +1,6 @@
+import { ArrowRight } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
 
 import { SaseDino } from "~/components/site/hive";
 import { cn } from "~/lib/utils";
@@ -28,7 +30,12 @@ export function LanyardBadge({
 }: {
   photo: { src: StaticImageData; alt: string };
   year: string;
-  next: { title: string; when: string; where: string | null } | null;
+  next: {
+    title: string;
+    when: string;
+    where: string | null;
+    href: string;
+  } | null;
   className?: string;
 }) {
   return (
@@ -49,9 +56,7 @@ export function LanyardBadge({
           />
           <div className="bg-navy mt-3.5 flex items-baseline justify-between gap-3 px-5 py-4 text-white">
             <span className="font-display text-xl font-bold">SASE GT</span>
-            <span className="text-[0.8125rem] text-white/75">
-              Member · {year}
-            </span>
+            <span className="text-body-sm text-white/80">Member · {year}</span>
           </div>
           <div className="relative aspect-[4/3]">
             <Image
@@ -65,7 +70,7 @@ export function LanyardBadge({
             />
           </div>
           <div className="px-5 pt-4">
-            <p className="text-ink-muted text-[0.8125rem] font-semibold">
+            <p className="text-ink-muted text-body-sm font-semibold">
               Hello, my name is
             </p>
             <p className="font-display text-navy mt-1 text-[1.75rem] leading-tight font-bold text-balance">
@@ -76,7 +81,7 @@ export function LanyardBadge({
             {["Free", "Any major", "No application"].map((tag) => (
               <li
                 key={tag}
-                className="bg-cream text-navy rounded-full px-2.5 py-1 text-[0.8125rem] font-bold"
+                className="bg-cream text-navy text-body-sm rounded-full px-3 py-1 font-bold"
               >
                 {tag}
               </li>
@@ -88,10 +93,19 @@ export function LanyardBadge({
                 <p className="text-navy font-extrabold">
                   {next.title} · {next.when}
                 </p>
-                <p className="text-ink-muted text-body-sm">
-                  {next.where ? `${next.where} · ` : ""}RSVP and it goes on your
-                  calendar
-                </p>
+                {next.where && (
+                  <p className="text-ink-muted text-body-sm">{next.where}</p>
+                )}
+                <Link
+                  href={next.href}
+                  className="group text-navy text-body-sm decoration-gold-bright focus-visible:ring-ring/50 mt-1 inline-flex min-h-11 items-center gap-2 rounded-md font-semibold underline decoration-2 underline-offset-4 outline-none focus-visible:ring-[3px]"
+                >
+                  RSVP and add it to your calendar
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
+                  />
+                </Link>
               </>
             ) : (
               <p className="text-navy font-extrabold">
