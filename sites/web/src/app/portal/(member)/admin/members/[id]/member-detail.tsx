@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type { UserRole } from "@buzz/auth/roles";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
@@ -229,17 +230,37 @@ function roleChangeBody(role: UserRole) {
  * sees it, and the procedure refuses them if they call it anyway.
  */
 function RolePicker({
+  memberId,
   role,
   displayName,
-  pending,
-  onChange,
 }: {
+  memberId: string;
   role: UserRole;
   displayName: string;
-  pending: boolean;
-  onChange: (role: UserRole) => void;
 }) {
+  const invalidate = useInvalidate();
   const [next, setNext] = useState<UserRole | null>(null);
+  // The mutation lives here so a refusal closes this dialog before it is
+  // reported: an error written to the page behind an open modal is hidden from
+  // everyone, screen readers included. A success remounts the picker (the
+  // parent keys it on the role), which closes the dialog as well.
+  const setRole = useMutation(MemberService.method.setRole, {
+    onSuccess: async () => {
+      // `next` is still the role that was asked for: the dialog cannot close
+      // while the call is out.
+      toast.success(`${displayName} is now ${roleLabel(next ?? role)}.`);
+      await invalidate(
+        MemberService.method.byId,
+        MemberService.method.list,
+        MemberService.method.metrics,
+      );
+    },
+    onError: (error) => {
+      setNext(null);
+      toast.error(errorText(error));
+    },
+  });
+  const pending = setRole.isPending;
 
   return (
     <>
@@ -290,7 +311,9 @@ function RolePicker({
               }
               onClick={(event) => {
                 event.preventDefault();
-                if (next) onChange(next);
+                if (next) {
+                  setRole.mutate({ userId: memberId, role: roleValue(next) });
+                }
               }}
             >
               {pending ? "Saving..." : "Change role"}
@@ -323,8 +346,13 @@ function GraduationYearEditor({
     year !== null && !(Number.isInteger(year) && year >= 2000 && year <= 2100);
 
   const save = useMutation(MemberService.method.setGraduationYear, {
-    onSuccess: async () => {
+    onSuccess: async (_, variables) => {
       setText(null);
+      toast.success(
+        variables.graduationYear === undefined
+          ? `Graduation year cleared for ${displayName}.`
+          : `Graduation year saved for ${displayName}.`,
+      );
       await invalidate(
         MemberService.method.graduationYears,
         AuditService.method.log,
@@ -357,6 +385,7 @@ function GraduationYearEditor({
             placeholder="2028"
             value={shown}
             aria-invalid={invalid}
+            aria-describedby={invalid ? "graduation-year-problem" : undefined}
             onChange={(event) => setText(event.target.value)}
             className="border-hairline min-h-11 w-32 rounded-md border px-3 text-base tabular-nums"
           />
@@ -369,7 +398,11 @@ function GraduationYearEditor({
           {save.isPending ? "Saving..." : "Save year"}
         </Button>
         {invalid && (
-          <p role="alert" className="text-destructive text-body-sm">
+          <p
+            id="graduation-year-problem"
+            role="alert"
+            className="text-destructive text-body-sm"
+          >
             Enter a year from 2000 to 2100.
           </p>
         )}
@@ -428,18 +461,15 @@ export function MemberDetail({
     { select: memberDetail },
   );
   const revoke = useMutation(MemberService.method.revokeSessions, {
-    onSuccess: async () => {
+    onSuccess: async ({ revoked }) => {
+      toast.success(
+        revoked === 0
+          ? "They had no active sessions to sign out."
+          : `Signed them out of ${revoked} ${revoked === 1 ? "session" : "sessions"}.`,
+      );
       await invalidate(MemberService.method.byId);
     },
-  });
-  const setRole = useMutation(MemberService.method.setRole, {
-    onSuccess: async () => {
-      await invalidate(
-        MemberService.method.byId,
-        MemberService.method.list,
-        MemberService.method.metrics,
-      );
-    },
+    onError: (error) => toast.error(errorText(error)),
   });
 
   if (detail.isPending) {
@@ -583,12 +613,9 @@ export function MemberDetail({
             {canManageRoles && (
               <RolePicker
                 key={member.role}
+                memberId={member.id}
                 role={member.role}
                 displayName={displayName}
-                pending={setRole.isPending}
-                onChange={(role) =>
-                  setRole.mutate({ userId: member.id, role: roleValue(role) })
-                }
               />
             )}
             {(canManageRoles || member.role !== "SUPER_ADMIN") && (
@@ -607,25 +634,11 @@ export function MemberDetail({
                 >
                   {revoke.isPending
                     ? "Revoking sessions..."
-                    : revoke.isSuccess
-                      ? revoke.data.revoked === 0
-                        ? "No sessions to revoke"
-                        : `Revoked ${revoke.data.revoked} session${revoke.data.revoked === 1 ? "" : "s"}`
-                      : "Revoke all sessions"}
+                    : "Revoke all sessions"}
                 </Button>
               </ConfirmDialog>
             )}
           </div>
-          {setRole.error && (
-            <p className="text-destructive text-body-sm mt-2">
-              {errorText(setRole.error)}
-            </p>
-          )}
-          {revoke.error && (
-            <p className="text-destructive text-body-sm mt-2">
-              {errorText(revoke.error)}
-            </p>
-          )}
         </section>
       )}
     </div>
