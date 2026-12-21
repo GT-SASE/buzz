@@ -12,6 +12,7 @@ import {
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -70,15 +71,24 @@ function AnnouncementFields({
   });
 
   const message = draft.message.trim();
-  const showsLink =
-    draft.linkLabel.trim() !== "" && draft.linkHref.trim() !== "";
+  const hasLabel = draft.linkLabel.trim() !== "";
+  const hasHref = draft.linkHref.trim() !== "";
+  const showsLink = hasLabel && hasHref;
+  // A link needs both halves; Go refuses one without the other, so say so
+  // beside the fields instead of after a round trip.
+  const halfLink = hasLabel !== hasHref;
+  const dirty =
+    draft.enabled !== saved.enabled ||
+    draft.message !== saved.message ||
+    draft.linkLabel !== saved.linkLabel ||
+    draft.linkHref !== saved.linkHref;
 
   return (
     <form
       className="grid gap-8 lg:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (message === "") return;
+        if (message === "" || halfLink) return;
         save.mutate({ ...draft, message });
       }}
     >
@@ -107,8 +117,12 @@ function AnnouncementFields({
             id="banner-link-label"
             maxLength={LABEL_MAX}
             value={draft.linkLabel}
+            aria-invalid={halfLink && !hasLabel}
             onChange={(event) => set("linkLabel", event.target.value)}
-            className={inputClass}
+            className={cn(
+              inputClass,
+              halfLink && !hasLabel && "border-destructive",
+            )}
           />
         </Field>
         <Field
@@ -120,10 +134,21 @@ function AnnouncementFields({
             id="banner-link-href"
             maxLength={HREF_MAX}
             value={draft.linkHref}
+            aria-invalid={halfLink && !hasHref}
             onChange={(event) => set("linkHref", event.target.value)}
-            className={inputClass}
+            className={cn(
+              inputClass,
+              halfLink && !hasHref && "border-destructive",
+            )}
           />
         </Field>
+        {halfLink && (
+          <p role="status" className="text-destructive text-body-sm -mt-2">
+            {hasLabel
+              ? "Add the link address, or clear the label."
+              : "Add the link label, or clear the address."}
+          </p>
+        )}
         <label className="text-navy flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
             type="checkbox"
@@ -137,10 +162,14 @@ function AnnouncementFields({
           <Action
             type="submit"
             tone="primary"
-            disabled={save.isPending || message === ""}
+            disabled={save.isPending || message === "" || halfLink}
           >
             {save.isPending ? "Saving..." : "Save banner"}
           </Action>
+          {/* Always mounted, so the words are announced when they appear. */}
+          <p role="status" className="text-ink-muted text-body-sm font-medium">
+            {dirty ? "You have unsaved changes." : ""}
+          </p>
         </div>
       </div>
 

@@ -65,16 +65,17 @@ export function PageEditor({ pageId }: { pageId?: string }) {
 function PageForm({ saved }: { saved: Page | null }) {
   const router = useRouter();
   const invalidate = useInvalidate();
-  const [draft, setDraft] = useState<Draft>(
-    saved
-      ? {
-          title: saved.draft.title,
-          slug: saved.draft.slug,
-          description: saved.draft.description,
-          body: saved.draft.body,
-        }
-      : blank,
-  );
+  // What the server holds as this page's draft. The form is keyed on the
+  // draft's version, so a save mounts a fresh one against the new baseline.
+  const baseline: Draft = saved
+    ? {
+        title: saved.draft.title,
+        slug: saved.draft.slug,
+        description: saved.draft.description,
+        body: saved.draft.body,
+      }
+    : blank;
+  const [draft, setDraft] = useState<Draft>(baseline);
   const slugEdited = useRef(saved !== null);
   // The page `create` made on a new form. A retry after a failed publish saves
   // this page; it must not create a second one, which Go refuses as a taken URL.
@@ -89,6 +90,9 @@ function PageForm({ saved }: { saved: Page | null }) {
   const problem = draft.slug === "" ? null : pageSlugProblem(draft.slug);
   const invalid =
     draft.title.trim() === "" || pageSlugProblem(draft.slug) !== null;
+  const dirty = (Object.keys(baseline) as (keyof Draft)[]).some(
+    (key) => draft[key] !== baseline[key],
+  );
 
   const refresh = (slugs: string[] = []) =>
     Promise.all([
@@ -255,14 +259,18 @@ function PageForm({ saved }: { saved: Page | null }) {
               className={inputClass}
             />
           </Field>
+          {/* A problem is its own red line rather than the grey hint, so it
+              reads as a refusal; with no hint, Field leaves the input's own
+              aria-describedby alone, and that points at the line. */}
           <Field
             label="URL"
             htmlFor="page-slug"
             hint={
-              problem ??
-              (saved?.published && draft.slug !== saved.liveSlug
-                ? `Moves from /${saved.liveSlug} to /${draft.slug} when you publish; the old address redirects.`
-                : `Published at /${draft.slug || "your-url"}`)
+              problem
+                ? undefined
+                : saved?.published && draft.slug !== saved.liveSlug
+                  ? `Moves from /${saved.liveSlug} to /${draft.slug} when you publish; the old address redirects.`
+                  : `Published at /${draft.slug || "your-url"}`
             }
           >
             <input
@@ -270,6 +278,7 @@ function PageForm({ saved }: { saved: Page | null }) {
               required
               value={draft.slug}
               aria-invalid={problem !== null}
+              aria-describedby={problem ? "page-slug-problem" : undefined}
               onChange={(event) => {
                 slugEdited.current = true;
                 set("slug", event.target.value);
@@ -277,6 +286,14 @@ function PageForm({ saved }: { saved: Page | null }) {
               className={cn(inputClass, problem && "border-destructive")}
             />
           </Field>
+          {problem && (
+            <p
+              id="page-slug-problem"
+              className="text-destructive text-body-sm -mt-3.5"
+            >
+              {problem}
+            </p>
+          )}
           <Field
             label="Description"
             htmlFor="page-description"
@@ -365,7 +382,11 @@ function PageForm({ saved }: { saved: Page | null }) {
               <ConfirmDialog
                 danger
                 title="Delete this page?"
-                body={`/${saved.liveSlug} will stop working, and its history and redirects are deleted. This cannot be undone.`}
+                body={
+                  saved.published
+                    ? `/${saved.liveSlug} will stop working, and its history and redirects are deleted. This cannot be undone.`
+                    : "It is not on the public site. Its text, history and redirects are deleted. This cannot be undone."
+                }
                 action="Delete page"
                 onConfirm={() => remove.mutate({ id: saved.id })}
               >
@@ -375,6 +396,17 @@ function PageForm({ saved }: { saved: Page | null }) {
               </ConfirmDialog>
             )}
           </div>
+          {/* Always mounted, so the words are announced when they appear. Says
+              why Save and Publish are held before it says anything else. */}
+          <p role="status" className="text-ink-muted text-body-sm font-medium">
+            {draft.title.trim() === ""
+              ? "Add a title to save or publish."
+              : draft.slug === ""
+                ? "Add a URL to save or publish."
+                : dirty
+                  ? "You have unsaved changes."
+                  : ""}
+          </p>
         </div>
 
         <section aria-label="Preview" className="min-w-0">

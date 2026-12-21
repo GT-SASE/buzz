@@ -141,7 +141,9 @@ function GroupDialog({ group }: { group?: Group }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {group ? (
-          <Action tone="quiet">Edit</Action>
+          <Action tone="quiet" aria-label={`Edit ${group.name}`}>
+            Edit
+          </Action>
         ) : (
           <Action tone="solid">New kin group</Action>
         )}
@@ -183,7 +185,11 @@ function DeleteGroup({ group }: { group: Group }) {
       danger
       onConfirm={() => remove.mutate({ id: group.id })}
     >
-      <Action tone="danger" disabled={remove.isPending}>
+      <Action
+        tone="danger"
+        disabled={remove.isPending}
+        aria-label={`Delete ${group.name}`}
+      >
         Delete
       </Action>
     </ConfirmDialog>
@@ -312,6 +318,7 @@ export function KinGroupManager({
                     <Action
                       tone="quiet"
                       disabled={award.isPending || group.memberCount === 0}
+                      aria-label={`+5 whole group, ${group.name}`}
                     >
                       +5 whole group
                     </Action>

@@ -117,6 +117,7 @@ function RemoveCheckIn({
       <Button
         variant="ghost"
         disabled={removing}
+        aria-label={`Remove ${name}'s check-in`}
         className="text-ink-muted hover:text-destructive text-body-sm min-h-11 font-semibold"
       >
         Remove

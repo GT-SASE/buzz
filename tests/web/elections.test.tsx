@@ -64,6 +64,7 @@ const handlers = {
   nominate: vi.fn(),
   setPhase: vi.fn(),
   configure: vi.fn(),
+  setCandidateStatus: vi.fn(),
   list: vi.fn(),
   exportTally: vi.fn(),
 };
@@ -83,6 +84,12 @@ beforeEach(() => {
     notice: { sent: 5, channel: NoticeChannel.POSTED },
   }));
   handlers.configure.mockReturnValue({ id: "el1" });
+  handlers.setCandidateStatus.mockImplementation(
+    (request: { candidateId: string; status: CandidateStatus }) => ({
+      id: request.candidateId,
+      status: request.status,
+    }),
+  );
   ({ wrapper } = rpcWrapper(({ service }) => {
     service(ElectionService, {
       current: () => {
@@ -92,6 +99,7 @@ beforeEach(() => {
       nominate: (request) => handlers.nominate(request),
       setPhase: (request) => handlers.setPhase(request),
       configure: (request) => handlers.configure(request),
+      setCandidateStatus: (request) => handlers.setCandidateStatus(request),
       list: (request) => {
         handlers.list(request);
         return listed;
@@ -354,6 +362,69 @@ describe("the officer's elections page", () => {
     expect(document.body.textContent).toContain(
       "Voters: 1+ check-in this school year, list frozen when voting opens",
     );
+  });
+
+  it("names the nominee on each review button, and says what the review did", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            {
+              id: "c1",
+              name: "Ada",
+              email: "ada@gatech.edu",
+              statement: "Hi",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+        {
+          id: "p2",
+          title: "Treasurer",
+          candidates: [
+            {
+              id: "c2",
+              email: "bo@gatech.edu",
+              statement: "Hello",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Approve Ada for President" }),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Candidate approved. They are on the ballot.",
+      ),
+    );
+    expect(handlers.setCandidateStatus.mock.calls[0]?.[0]).toMatchObject({
+      candidateId: "c1",
+      status: CandidateStatus.APPROVED,
+    });
+
+    // Someone with no name is told apart by the address.
+    await user.click(
+      screen.getByRole("button", {
+        name: "Reject bo@gatech.edu for Treasurer",
+      }),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Candidate rejected. They are off the ballot.",
+      ),
+    );
+    expect(handlers.setCandidateStatus.mock.calls[1]?.[0]).toMatchObject({
+      candidateId: "c2",
+      status: CandidateStatus.REJECTED,
+    });
   });
 
   it("opens voting after a confirm, and says how many emails went and that Discord was posted", async () => {

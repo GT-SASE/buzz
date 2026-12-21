@@ -658,6 +658,17 @@ function EventActions({ event }: { event: AdminEvent }) {
   // row worth a solid button. `isPast` comes from the server.
   const openingIsUrgent = !archived && !event.checkInEnabled && !event.isPast;
 
+  const toggleLabel =
+    event.isPast && !archived
+      ? "Check-in ended"
+      : event.checkInEnabled
+        ? "Close check-in"
+        : "Open check-in";
+  // Every row says the same few words, so each button also says which event it
+  // is for; the visible words come first, as the accessible name must start
+  // with them.
+  const archiveLabel = archived ? "Restore" : "Archive";
+
   return (
     <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end md:gap-1.5">
       <Button
@@ -666,7 +677,12 @@ function EventActions({ event }: { event: AdminEvent }) {
         size="sm"
         className="border-hairline text-navy hover:bg-cream h-11 min-h-11 w-full rounded-md font-semibold md:h-9 md:min-h-9 md:w-auto"
       >
-        <Link href={`/portal/admin/events/${event.id}`}>Attendance</Link>
+        <Link
+          href={`/portal/admin/events/${event.id}`}
+          aria-label={`Attendance for ${event.title}`}
+        >
+          Attendance
+        </Link>
       </Button>
 
       {/* Disabled on an archived event because `event.checkIn` refuses one
@@ -678,15 +694,12 @@ function EventActions({ event }: { event: AdminEvent }) {
         className="h-11 min-h-11 w-full rounded-md font-semibold md:h-9 md:min-h-9 md:w-auto"
         variant={openingIsUrgent ? "default" : "outline"}
         disabled={toggle.isPending || archived || event.isPast}
+        aria-label={`${toggleLabel} for ${event.title}`}
         onClick={() =>
           toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
         }
       >
-        {event.isPast && !archived
-          ? "Check-in ended"
-          : event.checkInEnabled
-            ? "Close check-in"
-            : "Open check-in"}
+        {toggleLabel}
       </Button>
 
       <EventDialog
@@ -696,6 +709,7 @@ function EventActions({ event }: { event: AdminEvent }) {
             size="sm"
             className="text-ink-muted hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
             variant="ghost"
+            aria-label={`Edit ${event.title}`}
           >
             Edit
           </Button>
@@ -730,9 +744,10 @@ function EventActions({ event }: { event: AdminEvent }) {
             variant="ghost"
             className="text-ink-muted hover:bg-cream hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
             disabled={archive.isPending}
+            aria-label={`${archiveLabel} ${event.title}`}
             onClick={() => setScopeOpen(true)}
           >
-            {archived ? "Restore" : "Archive"}
+            {archiveLabel}
           </Button>
         </>
       )}
@@ -759,8 +774,9 @@ function EventActions({ event }: { event: AdminEvent }) {
             variant="ghost"
             className="text-ink-muted hover:bg-cream hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
             disabled={archive.isPending}
+            aria-label={`${archiveLabel} ${event.title}`}
           >
-            {archived ? "Restore" : "Archive"}
+            {archiveLabel}
           </Button>
         </ConfirmDialog>
       )}
@@ -970,10 +986,21 @@ export function AdminEvents() {
                 : `No ${filter.toLowerCase()} events.`}
             </h3>
             <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-              Creating one generates its check-in code straight away, so it is
-              ready to put on a screen.
+              {allEvents.length > 0
+                ? `The other ${allEvents.length === 1 ? "event is" : `${allEvents.length} events are`} under a different filter.`
+                : "Creating one generates its check-in code straight away, so it is ready to put on a screen."}
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-4">
+              {allEvents.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setFilter("All")}
+                  className="border-hairline text-navy hover:bg-cream min-h-11 rounded-lg px-4 font-semibold"
+                >
+                  Show all events
+                </Button>
+              )}
               {createAction}
             </div>
           </div>

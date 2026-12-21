@@ -258,6 +258,53 @@ describe("the site banner", () => {
       ]),
     );
   });
+
+  it("asks for the other half of a link before it will save", async () => {
+    const saved: string[] = [];
+    const user = userEvent.setup();
+    renderWithRpc(<AnnouncementForm />, (router) => {
+      router.service(AnnouncementService, {
+        get: () => ({ enabled: true, message: "Hello" }),
+        set: (request) => {
+          saved.push(`${request.linkLabel} -> ${request.linkHref}`);
+          return { updatedAt: timestampFromDate(new Date()) };
+        },
+      });
+    });
+
+    await user.type(await screen.findByLabelText("Link label"), "Read more");
+    expect(
+      screen.getByText("Add the link address, or clear the label."),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("Link address").getAttribute("aria-invalid"),
+    ).toBe("true");
+    const save = screen.getByRole("button", { name: "Save banner" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+
+    await user.type(screen.getByLabelText("Link address"), "/events");
+    expect(screen.queryByText(/Add the link/)).toBeNull();
+    await user.click(save);
+    await waitFor(() => expect(saved).toEqual(["Read more -> /events"]));
+  });
+
+  it("says so while the form holds changes the banner does not", async () => {
+    const user = userEvent.setup();
+    renderWithRpc(<AnnouncementForm />, (router) => {
+      router.service(AnnouncementService, {
+        get: () => ({ enabled: true, message: "Hello" }),
+      });
+    });
+
+    const message = await screen.findByLabelText("Message");
+    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+
+    await user.type(message, "!");
+    expect(screen.getByText("You have unsaved changes.")).toBeTruthy();
+
+    await user.keyboard("{Backspace}");
+    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+  });
 });
 
 describe("the roster's export", () => {

@@ -241,7 +241,9 @@ describe("an event's attendance screen", () => {
     const user = userEvent.setup();
     mount();
 
-    const [remove] = await screen.findAllByRole("button", { name: "Remove" });
+    const [remove] = await screen.findAllByRole("button", {
+      name: "Remove Ada Lovelace's check-in",
+    });
     await user.click(remove!);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(
