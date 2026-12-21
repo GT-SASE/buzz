@@ -76,9 +76,9 @@ export const adminNav = [
   { href: "/portal/admin/mentorship", label: "SASE KIN" },
   { href: "/portal/admin/committees", label: "Committees" },
   { href: "/portal/admin/elections", label: "Elections" },
-  { href: "/portal/admin/announcement", label: "Banner" },
+  { href: "/portal/admin/announcement", label: "Site banner" },
   { href: "/portal/admin/pages", label: "Pages" },
-  { href: "/portal/admin/audit", label: "Audit" },
+  { href: "/portal/admin/audit", label: "Audit log" },
 ] as const;
 
 /** Mentorship points only. Event attendance has its own card and tiers. */

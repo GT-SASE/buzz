@@ -53,7 +53,21 @@ describe("portal sidebar", () => {
     expect(labels(nav)).toEqual(portalNav.map((link) => link.label));
     expect(screen.queryByRole("group", { name: "View" })).toBeNull();
     expect(screen.getByText("Ada Lovelace")).toBeTruthy();
+    expect(screen.getByText("ada@example.com")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("shows the email alone without duplicating it when name is absent", () => {
+    render(
+      <SidebarContents
+        isOfficer={false}
+        name={null}
+        email="ada@example.com"
+        signOut={<button type="button">Sign out</button>}
+        pathname="/portal"
+      />,
+    );
+    expect(screen.getAllByText("ada@example.com")).toHaveLength(1);
   });
 
   it("marks the exact route with aria-current=page", () => {
