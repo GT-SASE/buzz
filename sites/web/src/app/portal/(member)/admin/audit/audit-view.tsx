@@ -215,6 +215,34 @@ function DateFilters({
   );
 }
 
+/**
+ * The way back to everything, beside the filters: the empty state offers one
+ * too, but a filter that still matches rows never reaches it. Held with
+ * `aria-disabled` while nothing is filtered, so the button does not move the
+ * rows when it appears and keeps keyboard focus when a press clears the filters.
+ */
+function ClearFilters({
+  active,
+  onClick,
+}: {
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="mt-3">
+      <Action
+        aria-disabled={active ? undefined : true}
+        onClick={() => {
+          if (active) onClick();
+        }}
+        className="min-h-11 aria-disabled:pointer-events-none aria-disabled:opacity-45"
+      >
+        Clear filters
+      </Action>
+    </div>
+  );
+}
+
 function countLine(
   pending: boolean,
   total: number,
@@ -321,6 +349,7 @@ function AuditLogPanel() {
           onTo={change(setTo)}
         />
       </div>
+      <ClearFilters active={filtered} onClick={clear} />
 
       <div className="mt-8" aria-busy={stale}>
         {listing.error ? (
@@ -587,6 +616,7 @@ function LedgerPanel() {
           onTo={change(setTo)}
         />
       </div>
+      <ClearFilters active={filtered} onClick={clear} />
 
       <div className="mt-8" aria-busy={stale}>
         {listing.error ? (

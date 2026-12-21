@@ -386,4 +386,34 @@ describe("AuditView points ledger", () => {
     );
     expect((await screen.findAllByText("+10")).length).toBeGreaterThan(0);
   });
+
+  it("offers the way back beside the filters while rows still match", async () => {
+    renderAudit();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Points ledger" }),
+    );
+    await screen.findAllByText("+10");
+
+    // Nothing is filtered, so the button is there but held.
+    const clear = screen.getByRole("button", { name: "Clear filters" });
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(clear);
+    await pause();
+    expect(asked.ledger).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText("From"), {
+      target: { value: "2026-11-01" },
+    });
+    await waitFor(() => expect(last(asked.ledger).from).toBeDefined());
+    expect(clear.getAttribute("aria-disabled")).toBeNull();
+    // Rows are still listed: this is not the empty state's button.
+    expect((await screen.findAllByText("+10")).length).toBeGreaterThan(0);
+
+    fireEvent.click(clear);
+    await waitFor(() => expect(last(asked.ledger).from).toBeUndefined());
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("");
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    // Still the button the keyboard was on.
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBe(clear);
+  });
 });
