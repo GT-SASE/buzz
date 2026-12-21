@@ -243,7 +243,15 @@ function ElectionPanel({
     onError,
   });
   const review = useMutation(ElectionService.method.setCandidateStatus, {
-    onSuccess: refresh,
+    onSuccess: async (_, variables) => {
+      const approved = variables.status === statusEnum("approved");
+      toast.success(
+        approved
+          ? "Candidate approved. They are on the ballot."
+          : "Candidate rejected. They are off the ballot.",
+      );
+      await refresh();
+    },
     onError,
   });
   const remove = useMutation(ElectionService.method.delete, {
@@ -332,6 +340,7 @@ function ElectionPanel({
                             <Action
                               tone="solid"
                               disabled={busy}
+                              aria-label={`Approve ${candidate.name ?? candidate.email} for ${position.title}`}
                               onClick={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
@@ -346,6 +355,7 @@ function ElectionPanel({
                             <Action
                               tone="quiet"
                               disabled={busy}
+                              aria-label={`Reject ${candidate.name ?? candidate.email} for ${position.title}`}
                               onClick={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
