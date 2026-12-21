@@ -46,6 +46,8 @@ updates:
           - "@happy-dom/*"
     ignore:
       - dependency-name: next-auth
+      # Installed only as a library for typescript-eslint, whose peer range stops
+      # below 6.1.0 and which refuses TypeScript 7 (see AGENTS.md, Dependencies).
       - dependency-name: typescript
       - dependency-name: typescript-7
       # Beta, pinned exactly in every workspace. Move it by hand.
