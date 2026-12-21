@@ -72,7 +72,10 @@ export default async function BoardPage() {
         )}
 
         {/* A roster, not a grid of empty headshot frames. */}
-        <ul role="list" className="border-hairline border-t">
+        <ul
+          role="list"
+          className="border-hairline border-t lg:grid lg:grid-cols-2 lg:gap-x-10"
+        >
           {board.map((member) => (
             <BoardRow key={member.name ?? member.role} member={member} />
           ))}

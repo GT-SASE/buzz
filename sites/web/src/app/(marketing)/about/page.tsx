@@ -22,6 +22,14 @@ export const metadata = withOwnShareImage(
   }),
 );
 
+const yearSpine = [
+  "A fall kickoff general body meeting",
+  "Professional development workshops with industry partners",
+  "A new SASE KIN group each semester",
+  "A chapter delegation to the SASE National Convention",
+  "The spring banquet",
+] as const;
+
 /** "President, Internal Vice President, ... and Marketing Director" */
 function roleSentence(roles: string[]) {
   const unique = [...new Set(roles)];
@@ -57,35 +65,40 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <Section title="Where the organization came from." size="md">
-        <div>
-          <div className="text-ink-muted max-w-measure text-lead space-y-6 leading-[1.65]">
-            <p>
-              SASE was founded nationally in November 2007 to serve Asian
-              heritage scientists and engineers, joining organizations like
-              NSBE, SHPE, and SWE in advancing diversity across STEM.
-            </p>
-            <p>
-              Founded in 2007, the Georgia Tech chapter is one of the oldest
-              SASE collegiate chapters in the nation. It is run by an elected
-              executive board ({roles}), with committees forming around each of
-              those portfolios. Elections are held every spring, and any member
-              can run.
-            </p>
-            <p>
-              A year here follows the same spine: a fall kickoff general body
-              meeting, professional development workshops with industry
-              partners, a new SASE KIN group each semester, a chapter delegation
-              to the SASE National Convention, and the spring banquet. Between
-              those are general body meetings, technical projects, service with
-              Atlanta-area students, and socials. The chapter hosted the SASE
-              Southeast Regional Conference in 2017 and 2019.
-            </p>
-            <p>
-              Membership is open to all Georgia Tech students regardless of
-              major, year, or background.
-            </p>
-          </div>
+      <Section title="Where the organization came from." layout="split">
+        <div className="text-ink-muted text-lead max-w-measure space-y-6 leading-[1.65]">
+          <p>
+            SASE was founded nationally in November 2007 to serve Asian heritage
+            scientists and engineers, joining organizations like NSBE, SHPE, and
+            SWE in advancing diversity across STEM.
+          </p>
+          <p>
+            Founded in 2007, the Georgia Tech chapter is one of the oldest SASE
+            collegiate chapters in the nation. It is run by an elected executive
+            board ({roles}), with committees forming around each of those
+            portfolios. Elections are held every spring, and any member can run.
+          </p>
+          <p>A year here follows the same spine:</p>
+          <ul role="list" className="text-navy space-y-3 font-semibold">
+            {yearSpine.map((item) => (
+              <li key={item} className="flex items-start gap-4">
+                <span
+                  aria-hidden="true"
+                  className="hex-face bg-gold-bright mt-[0.65em] size-2.5 shrink-0"
+                />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Between those are general body meetings, technical projects, service
+            with Atlanta-area students, and socials. The chapter hosted the SASE
+            Southeast Regional Conference in 2017 and 2019.
+          </p>
+          <p>
+            Membership is open to all Georgia Tech students regardless of major,
+            year, or background.
+          </p>
         </div>
       </Section>
 
@@ -96,6 +109,9 @@ export default function AboutPage() {
         >
           <Button href={joinHref} variant="solid">
             Join SASE
+          </Button>
+          <Button href="/programs" variant="ghost">
+            See the programs
           </Button>
         </CtaPanel>
       </Section>

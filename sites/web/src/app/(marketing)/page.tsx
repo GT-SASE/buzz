@@ -1,9 +1,13 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
+import { eventPagePath } from "~/app/portal/_lib/paths";
 import {
   BoardRow,
   Button,
   Card,
+  Eyebrow,
   EventCard,
   Icon,
   Marquee,
@@ -20,7 +24,6 @@ import {
   Card as UiCard,
   CardContent,
   CardDescription,
-  CardHeader,
 } from "~/components/ui/card";
 import { getBoard } from "~/data/board";
 import { getChapterEvents } from "~/data/chapter-events";
@@ -33,7 +36,7 @@ import {
   chapterLine,
 } from "~/data/content";
 import { galleryPhotos, homePhotos } from "~/data/photos-home";
-import { discord, joinHref, site } from "~/data/site";
+import { discord, instagram, joinHref, site } from "~/data/site";
 import { cn } from "~/lib/utils";
 import { pageMetadata } from "~/lib/seo";
 import { schoolYear } from "~/lib/terms";
@@ -102,9 +105,12 @@ export default async function Home() {
                 See every event
               </Button>
             </div>
-            <p className="text-ink-muted text-body-sm max-w-measure mt-10">
-              {meeting.summary}
-            </p>
+            <div className="border-hairline max-w-measure mt-10 border-t pt-5">
+              <Eyebrow tone="gold">When we meet</Eyebrow>
+              <p className="text-ink-muted text-body-sm mt-3">
+                {meeting.summary}
+              </p>
+            </div>
           </div>
 
           <LanyardBadge
@@ -120,6 +126,7 @@ export default async function Home() {
                     title: nextUp.title,
                     when: nextUp.displayDate,
                     where: nextUp.location,
+                    href: eventPagePath(nextUp.id),
                   }
                 : null
             }
@@ -163,8 +170,8 @@ export default async function Home() {
         <ul role="list" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {programs.map((program) => (
             <li key={program.slug} className="h-full">
-              <UiCard className="border-hairline hover:border-gold hover:bg-cream h-full gap-0 rounded-xl bg-transparent py-7 shadow-none transition duration-200">
-                <CardHeader className="gap-0">
+              <UiCard className="group border-hairline hover:border-gold hover:bg-cream has-[a:focus-visible]:ring-ring/50 relative h-full gap-0 rounded-xl bg-transparent py-7 shadow-none transition duration-200 has-[a:focus-visible]:ring-[3px]">
+                <div className="px-6">
                   <span className="bg-cream flex size-12 items-center justify-center rounded-lg">
                     <Icon
                       name={program.icon}
@@ -172,13 +179,25 @@ export default async function Home() {
                     />
                   </span>
                   <h3 className="font-display text-navy text-h3 mt-5 font-bold">
-                    {program.title}
+                    <Link
+                      href={`/programs#${program.slug}`}
+                      className="outline-none after:absolute after:inset-0 after:rounded-xl"
+                    >
+                      {program.title}
+                    </Link>
                   </h3>
-                </CardHeader>
+                </div>
                 <CardContent>
                   <CardDescription className="text-ink-muted text-body mt-3">
                     {program.body}
                   </CardDescription>
+                  <span
+                    aria-hidden="true"
+                    className="text-navy text-body-sm mt-5 flex items-center gap-2 font-semibold"
+                  >
+                    Details
+                    <ArrowRight className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                  </span>
                 </CardContent>
               </UiCard>
             </li>
@@ -266,7 +285,11 @@ export default async function Home() {
             >
               {calendar.map((event) => (
                 <li key={event.id}>
-                  <EventCard event={event} />
+                  <EventCard event={event}>
+                    <TextLink href={eventPagePath(event.id)}>
+                      Event details
+                    </TextLink>
+                  </EventCard>
                 </li>
               ))}
             </ul>
@@ -281,7 +304,17 @@ export default async function Home() {
                 ? "Nothing else is on the books past the meeting above yet. Instagram gets new dates first."
                 : "No dates are posted right now. Instagram gets new ones first."}
             </p>
-            <div className="mt-5">
+            <div className="mt-3 flex flex-wrap gap-x-8">
+              {instagram && (
+                <TextLink href={instagram.href} external>
+                  Follow on {instagram.label}
+                </TextLink>
+              )}
+              {discord && (
+                <TextLink href={discord.href} external>
+                  Join the {discord.label}
+                </TextLink>
+              )}
               <TextLink href="/events#past">Past events</TextLink>
             </div>
           </Card>
