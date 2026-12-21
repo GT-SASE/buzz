@@ -77,8 +77,9 @@ has the Root Directory switch, the checks after a deploy and the rollback.
 ## TypeScript
 
 Everything type-checks under **TypeScript 7.1**, targeting **ES2025**, root
-included (ES2026 is valid for 7.1, but `typescript-eslint` parses the tsconfig with
-the 6.x compiler, which rejects it). `typescript` 6.x stays installed only as a parser library:
+included (ES2026 is valid for 7.1, and CI's `bun lint` accepts it, but editors' eslint
+runs `typescript-eslint`, which parses the tsconfig with the 6.x compiler, rejects it and
+then errors on every TypeScript file). `typescript` 6.x stays installed only as a parser library:
 `typescript-eslint` reads its compiler API, and its peer range stops at `<6.1.0`.
 TypeScript 7.1 ships its own compiler API (`typescript/sync`, `typescript/async`,
 `typescript/ast`), which is a different surface from the 6.x one, so it can't
