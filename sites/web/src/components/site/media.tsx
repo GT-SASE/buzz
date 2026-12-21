@@ -38,7 +38,7 @@ export function PhotoFrame({
         priority={priority}
         fetchPriority={priority ? "high" : undefined}
         placeholder="blur"
-        className="object-cover transition duration-700 group-hover:scale-[1.04]"
+        className="object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
       />
     </div>
   );

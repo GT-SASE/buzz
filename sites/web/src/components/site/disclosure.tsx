@@ -32,12 +32,15 @@ export function Disclosure({
     >
       <summary
         className={cn(
-          "focus-visible:border-ring focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden",
+          "hover:text-navy active:bg-cream/60 flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-colors [&::-webkit-details-marker]:hidden",
           summaryClassName,
         )}
       >
         <h3 className="min-w-0 flex-1">{summary}</h3>
-        <ChevronDownIcon className="text-muted-foreground pointer-events-none size-4 shrink-0 translate-y-0.5 transition-transform duration-200 group-open:rotate-180" />
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="text-muted-foreground pointer-events-none size-4 shrink-0 translate-y-0.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        />
       </summary>
       <div className={cn("pt-0 pb-4", panelClassName)}>{children}</div>
     </details>

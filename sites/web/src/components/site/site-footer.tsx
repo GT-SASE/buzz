@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { TextLink } from "~/components/site/actions";
@@ -17,16 +18,17 @@ const explore = [
 // weight has to come from white instead.
 const column = "border-t-2 border-white/25 pt-6";
 const columnLabel =
-  "text-eyebrow tracking-masthead font-semibold text-white/70 uppercase";
+  "text-eyebrow tracking-masthead font-semibold text-white/75 uppercase";
 // Block and taller than the text needs: these stack, and an inline-block at
 // py-1.5 gave a ~34px row on 0.9375rem copy, under the 44px touch target.
-const footerLink = "block py-3 transition hover:text-white";
+const footerLink =
+  "group flex items-center justify-between gap-2 rounded-sm py-3 transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright";
 
 export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
   const packet = packetAction();
   return (
     <footer
-      className={cn("bg-navy relative text-white/70", dino && "mt-20 sm:mt-24")}
+      className={cn("bg-navy relative text-white/80", dino && "mt-20 sm:mt-24")}
     >
       {dino && (
         <SaseDino
@@ -38,7 +40,12 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
       <div className="max-w-content mx-auto px-5 py-16 sm:px-6">
         <div className="grid gap-x-12 gap-y-14 sm:grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr_1.4fr]">
           <div className={`${column} sm:col-span-2 md:col-span-1`}>
-            <Wordmark tone="light" />
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center rounded-md"
+            >
+              <Wordmark tone="light" />
+            </Link>
             <p className="text-body-sm mt-6 max-w-sm leading-relaxed">
               {site.description}
             </p>
@@ -75,8 +82,14 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
                     rel="noopener noreferrer"
                     className={footerLink}
                   >
-                    {social.label}
-                    <span className="sr-only"> (opens in a new tab)</span>
+                    <span>
+                      {social.label}
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </span>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="group-hover:text-gold-bright size-3.5 shrink-0 text-white/45 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                    />
                   </a>
                 </li>
               ))}
@@ -101,24 +114,31 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
           </div>
         </div>
 
-        <div className="text-eyebrow tracking-caps mt-16 flex flex-col gap-4 border-t-2 border-white/20 pt-8 text-white/60 uppercase lg:flex-row lg:items-center lg:justify-between">
-          <p>{site.name}</p>
-          <p>Georgia Institute of Technology · Atlanta, GA</p>
-          <Link
-            href="/status"
-            className="inline-flex min-h-11 items-center py-3 font-semibold transition hover:text-white"
-          >
-            Status
-          </Link>
-          <Link
-            href={joinHref}
-            className="inline-flex min-h-11 items-center py-3 font-semibold transition hover:text-white"
-          >
-            Join SASE
-          </Link>
-          <p title={process.env.NEXT_PUBLIC_APP_COMMIT}>
-            v{process.env.NEXT_PUBLIC_APP_VERSION}
-          </p>
+        <div className="text-eyebrow tracking-caps mt-16 flex flex-col gap-4 border-t-2 border-white/20 pt-8 text-white/75 uppercase lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
+            <p className="font-semibold text-white/85">{site.name}</p>
+            <p>Georgia Institute of Technology · Atlanta, GA</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link
+              href="/status"
+              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4"
+            >
+              Status
+            </Link>
+            <Link
+              href={joinHref}
+              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4"
+            >
+              Join SASE
+            </Link>
+            <p
+              className="font-mono text-white/65"
+              title={process.env.NEXT_PUBLIC_APP_COMMIT}
+            >
+              v{process.env.NEXT_PUBLIC_APP_VERSION}
+            </p>
+          </div>
         </div>
       </div>
     </footer>

@@ -8,7 +8,7 @@ import {
 } from "~/lib/announcement";
 
 const linkClass =
-  "text-gold-bright hover:text-white font-semibold underline decoration-2 underline-offset-4 transition";
+  "text-gold-bright hover:text-white active:text-white/85 rounded-sm font-semibold underline decoration-2 underline-offset-4 transition-colors";
 
 /**
  * The officers' site-wide notice, above the nav on every public page.
@@ -65,7 +65,7 @@ export function AnnouncementBanner({
             hidden
             suppressHydrationWarning
             aria-label="Dismiss announcement"
-            className="hover:bg-navy-deep -mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white/80 transition hover:text-white"
+            className="hover:bg-navy-deep -mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white/80 transition-colors hover:text-white active:bg-white/10"
           >
             <X aria-hidden="true" className="size-4" />
           </button>

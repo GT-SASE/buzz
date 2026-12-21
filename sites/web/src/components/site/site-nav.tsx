@@ -17,7 +17,7 @@ export function SiteNav() {
       cta={
         <Button
           asChild
-          className="text-body-sm bg-navy hover:bg-navy-deep h-auto rounded-full px-5 py-3 font-bold text-white [font-stretch:112%]"
+          className="text-body-sm bg-navy hover:bg-navy-deep active:bg-navy-deep h-auto rounded-full px-5 py-3 font-bold whitespace-nowrap text-white [font-stretch:112%] transition-[background-color,transform] active:scale-[0.98] motion-reduce:transform-none"
         >
           <Link href={navCta.href}>{navCta.label}</Link>
         </Button>
@@ -25,7 +25,7 @@ export function SiteNav() {
       mobileCta={
         <Button
           asChild
-          className="text-body bg-navy hover:bg-navy-deep h-auto w-full rounded-full px-6 py-4 font-bold text-white [font-stretch:112%]"
+          className="text-body bg-navy hover:bg-navy-deep active:bg-navy-deep mt-4 h-auto min-h-12 w-full rounded-full px-6 py-3.5 font-bold text-white [font-stretch:112%] transition-[background-color,transform] active:scale-[0.98] motion-reduce:transform-none"
         >
           <Link href={navCta.href}>{navCta.label}</Link>
         </Button>

@@ -134,8 +134,11 @@
   /* Editorial type scale. The clamps handle scaling, so never add sm:/lg:
      size variants. Heading tokens carry their own line-height. */
   --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.35;
   --text-body-sm: 0.9375rem;
+  --text-body-sm--line-height: 1.55;
   --text-body: 1.0625rem;
+  --text-body--line-height: 1.6;
   --text-lead: clamp(1.125rem, 0.4vw + 1rem, 1.3125rem);
   --text-lead--line-height: 1.6;
   --text-h3: clamp(1.375rem, 0.6vw + 1.15rem, 1.625rem);
@@ -234,6 +237,9 @@
     .dino-rise {
       transition: none;
     }
+    .dino-hop-host:has(.dino-trigger:is(:hover, :focus-visible)) .dino-rise {
+      translate: none;
+    }
   }
 
   /* The dino hops once while the primary action inside the same
@@ -325,6 +331,23 @@
   html:has(dialog[open]) {
     overflow: hidden;
   }
+
+  /* Watermelon UI primitives set `outline-none focus-visible:ring-ring/50`,
+     which overrides the base two-tone ring below and vanishes on navy grounds.
+     Reapply the two-tone ring here so buttons and form controls keep high-contrast
+     keyboard focus across paper, cream, gold, and navy surfaces. */
+  :is(
+    [data-slot="button"],
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="alert-dialog-action"],
+    [data-slot="alert-dialog-cancel"]
+  ):focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--gold-bright);
+  }
 }
 
 @layer base {
@@ -334,6 +357,16 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 
   html {
