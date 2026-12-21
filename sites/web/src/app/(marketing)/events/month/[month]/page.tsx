@@ -9,6 +9,7 @@ import { getChapterEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import {
   isMonthKey,
+  localDateKey,
   monthBounds,
   monthGrid,
   monthKeyOf,
@@ -72,15 +73,14 @@ export default async function EventsMonthPage({ params }: Params) {
         body="General body meetings, workshops, socials, and conferences. Open to all Georgia Tech students unless noted."
       />
       <Section size="sm">
-        <EventsToolbar
-          view="month"
-          monthHref={eventMonthPath(monthKeyOf(now))}
-        />
+        <EventsToolbar view="month" monthHref={eventMonthPath(month)} />
         <MonthGrid
           month={month}
           weeks={monthGrid(month, events)}
           previous={month > first ? shiftMonth(month, -1) : null}
           next={month < last ? shiftMonth(month, 1) : null}
+          todayKey={localDateKey(now)}
+          currentMonth={monthKeyOf(now)}
         />
       </Section>
     </>

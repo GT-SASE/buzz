@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -37,15 +38,19 @@ export const metadata = pageMetadata({
 
 function EmptyState({
   title,
+  tone = "cream",
   children,
 }: {
   title: string;
+  tone?: "cream" | "paper";
   children: React.ReactNode;
 }) {
   return (
     <Alert
       role="note"
-      className="border-hairline bg-cream border-t-gold max-w-measure gap-y-3 rounded-xl border-t-2 px-6 py-7"
+      className={`border-hairline border-t-gold max-w-measure gap-y-3 rounded-xl border-t-2 px-6 py-7 ${
+        tone === "paper" ? "bg-paper" : "bg-cream"
+      }`}
     >
       <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
         {title}
@@ -59,15 +64,15 @@ function EmptyState({
 
 function ArchiveRow({ event }: { event: PublicEvent }) {
   return (
-    <li className="grid gap-x-10 gap-y-3 py-8 sm:grid-cols-[minmax(0,15rem)_1fr]">
-      <div>
+    <li className="grid gap-x-10 gap-y-3 py-6 sm:grid-cols-[minmax(0,15rem)_1fr] sm:py-8">
+      <div className="min-w-0">
         <p className="text-ink-muted text-eyebrow tracking-masthead font-semibold uppercase">
           {event.displayDate}
         </p>
         {event.location && (
           <Badge
             variant="outline"
-            className="border-hairline text-ink-muted text-body-sm mt-2 rounded-md px-2.5 py-1 font-normal"
+            className="border-hairline text-ink-muted text-body-sm mt-2 max-w-full rounded-md px-2.5 py-1 text-left leading-snug font-normal whitespace-normal"
           >
             {event.location}
           </Badge>
@@ -77,7 +82,7 @@ function ArchiveRow({ event }: { event: PublicEvent }) {
         <h4 className="font-display text-navy text-h3 font-bold">
           <Link
             href={eventPagePath(event.id)}
-            className="decoration-gold hover:underline hover:decoration-2 hover:underline-offset-4"
+            className="decoration-gold/70 hover:decoration-gold hover:text-gold-ink underline decoration-2 underline-offset-4 transition"
           >
             {event.title}
           </Link>
@@ -147,13 +152,27 @@ export default async function EventsPage() {
                     >
                       <TextLink href={rsvpSignInPath(event.id)}>
                         Sign in to RSVP
+                        <span className="sr-only"> for {event.title}</span>
                       </TextLink>
                     </RsvpControl>
                   )}
                   <TextLink href={eventPagePath(event.id)}>
                     Event details
+                    <span className="sr-only"> for {event.title}</span>
                   </TextLink>
-                  <AddToCalendar event={event} />
+                  <details className="group/cal w-full">
+                    <summary className="text-ink-muted hover:text-navy text-body-sm inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 py-2 font-medium transition [&::-webkit-details-marker]:hidden">
+                      <span>Add to calendar</span>
+                      <span className="sr-only"> for {event.title}</span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 transition-transform duration-200 group-open/cal:rotate-180"
+                      />
+                    </summary>
+                    <div className="flex flex-col items-start pb-1">
+                      <AddToCalendar event={event} />
+                    </div>
+                  </details>
                 </EventCard>
               ))}
             </div>
@@ -166,22 +185,28 @@ export default async function EventsPage() {
                 Dates go up here as soon as the board has rooms confirmed.
                 Announcements go out on the feeds first.
               </p>
-              {instagram && (
-                <TextLink href={instagram.href} external>
-                  Follow on {instagram.label}
-                </TextLink>
-              )}
-              {discord && (
-                <TextLink href={discord.href} external>
-                  Join the {discord.label}
-                </TextLink>
-              )}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                {instagram && (
+                  <TextLink href={instagram.href} external>
+                    Follow on {instagram.label}
+                  </TextLink>
+                )}
+                {discord && (
+                  <TextLink href={discord.href} external>
+                    Join the {discord.label}
+                  </TextLink>
+                )}
+              </div>
             </EmptyState>
           </div>
         )}
 
-        <div className="border-hairline mt-10 border-t pt-4">
-          <TextLink href="/events#past">See the archive</TextLink>
+        <div className="border-hairline mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t pt-4">
+          <TextLink href="/events#past">
+            {past.length > 0
+              ? `See the archive (${past.length} past ${past.length === 1 ? "event" : "events"})`
+              : "See the archive"}
+          </TextLink>
         </div>
       </Section>
 
@@ -189,15 +214,21 @@ export default async function EventsPage() {
           the live archive is empty rather than dropping the anchor. */}
       <Section id="past" title="What we have run." tone="cream">
         {past.length > 0 ? (
-          <div className="space-y-10">
+          <div className="space-y-12">
             {groupByYear(past).map((group) => (
               <div key={group.year}>
-                <h3 className="font-display text-navy text-h3 font-bold">
-                  {group.year}
-                </h3>
+                <div className="flex flex-wrap items-baseline justify-between gap-4">
+                  <h3 className="font-display text-navy text-h3 font-bold">
+                    {group.year}
+                  </h3>
+                  <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+                    {group.events.length}{" "}
+                    {group.events.length === 1 ? "event" : "events"}
+                  </p>
+                </div>
                 <ul
                   role="list"
-                  className="border-hairline divide-hairline mt-6 divide-y border-y"
+                  className="border-hairline divide-hairline mt-5 divide-y border-y"
                 >
                   {group.events.map((event) => (
                     <ArchiveRow key={event.id} event={event} />
@@ -207,7 +238,7 @@ export default async function EventsPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="Nothing in the archive yet.">
+          <EmptyState title="Nothing in the archive yet." tone="paper">
             <p>
               Past events show up here after they run. Officers add them from
               the portal, same table as the upcoming calendar.
