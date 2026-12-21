@@ -371,6 +371,21 @@ func TestPageImageRouteStoresWhatImageprocMadeAndAnswersItsSize(t *testing.T) {
 	}
 }
 
+// A NUL in the file name (a filename* of %00) is dropped: Postgres refuses it in the audit
+// row's label, which would fail the upload after its token is spent.
+func TestPageImageRouteDropsANULFromTheFileName(t *testing.T) {
+	d := newUploadRoutes(t)
+	boss := d.session(t, "boss", "ADMIN", time.Hour)
+	rec := d.send(t, boss, pageImagePath, "a\x00b.jpg", "image/jpeg", testImage(t, "phone_orientation6.jpg"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+	}
+	var label string
+	if err := d.pool.QueryRow(t.Context(), `SELECT "targetLabel" FROM buzz_audit_log WHERE action = 'page.upload_image'`).Scan(&label); err != nil || label != "ab.jpg" {
+		t.Errorf("audit label = %q, err %v, want ab.jpg", label, err)
+	}
+}
+
 func TestPageImageRouteIsForOfficersOnThisSiteAndCountsBeforeTheForm(t *testing.T) {
 	d := newUploadRoutes(t)
 	ada := d.session(t, "ada", "MEMBER", time.Hour)

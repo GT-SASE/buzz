@@ -22,12 +22,12 @@ func TestOutputOverTheCapIsRefused(t *testing.T) {
 	}
 
 	big := spec{quality: headshotQuality, maxBytes: HeadshotMaxBytes, plan: headshotPlan}
-	if out, err := process(in.Bytes(), big); err != nil || len(out.Bytes) == 0 {
+	if out, err := process(t.Context(), in.Bytes(), big); err != nil || len(out.Bytes) == 0 {
 		t.Fatalf("with the real cap: %v", err)
 	}
 	small := big
 	small.maxBytes = 1000
-	if _, err := process(in.Bytes(), small); !errors.Is(err, ErrTooDetailed) {
+	if _, err := process(t.Context(), in.Bytes(), small); !errors.Is(err, ErrTooDetailed) {
 		t.Errorf("with a 1000 byte cap: %v, want ErrTooDetailed", err)
 	}
 }
@@ -47,11 +47,11 @@ func TestPNGOverTheCapIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := spec{quality: pageQuality, maxBytes: PageImageMaxBytes, plan: pagePlan, keepAlpha: true}
-	if out, err := process(in.Bytes(), s); err != nil || out.ContentType != "image/png" {
+	if out, err := process(t.Context(), in.Bytes(), s); err != nil || out.ContentType != "image/png" {
 		t.Fatalf("with the real cap: %v, %q", err, out.ContentType)
 	}
 	s.maxBytes = 1000
-	if _, err := process(in.Bytes(), s); !errors.Is(err, ErrTooDetailed) {
+	if _, err := process(t.Context(), in.Bytes(), s); !errors.Is(err, ErrTooDetailed) {
 		t.Errorf("with a 1000 byte cap: %v, want ErrTooDetailed", err)
 	}
 }

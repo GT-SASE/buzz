@@ -101,13 +101,18 @@ func imageRefusal(err error) (string, bool) {
 // receiveImage is the part of both uploads after the service's Reserve: the form,
 // then imageproc's verdict through process. It answers for a refusal, and the
 // caller goes on only when ok.
-func receiveImage(c *gin.Context, process func([]byte) (imageproc.Image, error)) (img imageproc.Image, name string, ok bool) {
+func receiveImage(c *gin.Context, process func(context.Context, []byte) (imageproc.Image, error)) (img imageproc.Image, name string, ok bool) {
 	form, ok := receiveForm(c, imageproc.MaxUploadBytes, noImage, imageTooLarge)
 	if !ok {
 		return img, "", false
 	}
-	img, err := process(form.data)
+	img, err := process(c.Request.Context(), form.data)
 	if err != nil {
+		if c.Request.Context().Err() != nil {
+			// The client is gone while the image waited for a place: nobody reads an answer.
+			c.AbortWithStatus(http.StatusServiceUnavailable)
+			return img, "", false
+		}
 		if sentence, refused := imageRefusal(err); refused {
 			refuse(c, http.StatusBadRequest, sentence)
 		} else {

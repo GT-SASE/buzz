@@ -234,9 +234,11 @@ func uploadResume(svc resumeService) gin.HandlerFunc {
 }
 
 // validUTF8 is s with each run of bytes that are not UTF-8 replaced by U+FFFD, as
-// decoding a header made it for the web. A name or type is text from a header,
-// and Postgres refuses text that is not UTF-8.
+// decoding a header made it for the web, and with its NULs dropped. A name or type is
+// text from a header, and Postgres refuses text that is not UTF-8 or holds a NUL (a name
+// can carry one as a filename* of %00).
 func validUTF8(s string) string {
+	s = strings.ReplaceAll(s, "\x00", "")
 	if utf8.ValidString(s) {
 		return s
 	}
