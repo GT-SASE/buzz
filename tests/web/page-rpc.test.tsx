@@ -387,6 +387,80 @@ describe("the page list on Go", () => {
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.getAllByText(/Nov 30, 2026/)).toHaveLength(2);
   });
+
+  it("offers the first page where the list is empty, and keeps one New page link", async () => {
+    renderWithRpc(<PageList />, (router) =>
+      router.service(PageService, { list: () => ({ pages: [] }) }),
+    );
+
+    expect(await screen.findByText("No pages yet.")).toBeTruthy();
+    const links = screen.getAllByRole("link", { name: "New page" });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute("href")).toBe("/portal/admin/pages/new");
+  });
+});
+
+describe("what the page editor says about the form", () => {
+  const mount = () =>
+    renderWithRpc(<PageEditor pageId="p1" />, (router) =>
+      router.service(PageService, {
+        byId: () => live,
+        versions: () => ({ versions: [] }),
+      }),
+    );
+
+  it("says when the form holds text the draft does not, and stops when it is typed away", async () => {
+    const user = userEvent.setup();
+    mount();
+
+    const title = await screen.findByLabelText("Title");
+    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+
+    await user.type(title, "!");
+    expect(screen.getByText("You have unsaved changes.")).toBeTruthy();
+
+    await user.keyboard("{Backspace}");
+    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+  });
+
+  it("gives a bad URL its own message, tied to the field", async () => {
+    const user = userEvent.setup();
+    mount();
+
+    const slug = await screen.findByLabelText("URL");
+    await user.clear(slug);
+    await user.type(slug, "Bad Slug");
+
+    const problem = await screen.findByText(
+      "Use lowercase letters, numbers, and single hyphens.",
+    );
+    expect(slug.getAttribute("aria-describedby")).toBe(problem.id);
+    expect(slug.getAttribute("aria-invalid")).toBe("true");
+    // The grey "Published at" line gives way to it.
+    expect(screen.queryByText(/^Published at/)).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Save draft" })
+        .hasAttribute("disabled"),
+    ).toBe(true);
+
+    await user.clear(slug);
+    await user.type(slug, "notes-2");
+    expect(screen.queryByText(problem.textContent!)).toBeNull();
+    expect(slug.getAttribute("aria-describedby")).not.toBe(problem.id);
+  });
+
+  it("says why Save and Publish are held when the title is blank", async () => {
+    const user = userEvent.setup();
+    mount();
+
+    await user.clear(await screen.findByLabelText("Title"));
+
+    expect(screen.getByText("Add a title to save or publish.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Publish" }).hasAttribute("disabled"),
+    ).toBe(true);
+  });
 });
 
 describe("Go's answers as the page editor reads them", () => {

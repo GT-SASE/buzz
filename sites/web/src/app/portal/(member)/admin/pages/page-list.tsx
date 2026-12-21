@@ -22,16 +22,23 @@ export function PageList() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex justify-end">
-        <Action asChild tone="primary">
-          <Link href="/portal/admin/pages/new">New page</Link>
-        </Action>
-      </div>
+      {pages.data.length > 0 && (
+        <div className="flex justify-end">
+          <Action asChild tone="primary">
+            <Link href="/portal/admin/pages/new">New page</Link>
+          </Action>
+        </div>
+      )}
       {pages.data.length === 0 ? (
         <EmptyState
-          title="No pages yet"
+          headingLevel="h2"
+          title="No pages yet."
           body="Create one to publish something on the public site without a code change."
-        />
+        >
+          <Action asChild tone="primary">
+            <Link href="/portal/admin/pages/new">New page</Link>
+          </Action>
+        </EmptyState>
       ) : (
         <ul role="list" className="border-hairline border-t">
           {pages.data.map((page) => (
