@@ -1,4 +1,4 @@
-import { Button, PageHeader, Section } from "~/components/site";
+import { Button, Eyebrow, PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { getCommitteeRecruiting } from "~/data/committee-recruiting";
@@ -31,12 +31,13 @@ export default async function WebsiteTeamPage() {
 
   const notRecruiting = (
     <>
-      <p className="text-ink text-body mt-10">
+      <Eyebrow tone="muted">Not recruiting right now</Eyebrow>
+      <p className="text-ink text-body mt-3">
         The team recruits once a semester. Applications open in the portal when
         the board announces them on Discord.
       </p>
-      <div className="mt-6">
-        {discord && (
+      {discord && (
+        <div className="mt-5">
           <Button
             href={discord.href}
             external
@@ -44,15 +45,43 @@ export default async function WebsiteTeamPage() {
           >
             Join the Discord
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </>
+  );
+
+  const status = recruiting ? (
+    <RecruitingGate
+      closesAt={recruiting.closesAt.getTime()}
+      closed={notRecruiting}
+    >
+      <Eyebrow tone="gold">Recruiting now</Eyebrow>
+      <p className="text-ink text-body mt-3">
+        {`Applications for ${recruiting.label} close ${recruiting.closesLabel}.`}
+      </p>
+      <div className="mt-5">
+        <Button
+          href="/portal/committees?committee=website"
+          className="w-full justify-center sm:w-auto"
+        >
+          Apply in the portal
+        </Button>
+      </div>
+    </RecruitingGate>
+  ) : (
+    notRecruiting
   );
 
   return (
     <>
       <JsonLd data={breadcrumbSchema("Website Team", "/website-team")} />
       <PageHeader title="Join the website team." body={team.blurb} />
+
+      <Section size="sm">
+        <div className="bg-cream border-hairline border-t-gold max-w-measure rounded-xl border border-t-2 p-6 sm:p-8">
+          {status}
+        </div>
+      </Section>
 
       <Section size="sm" layout="split" title="What you do.">
         <ol role="list" className="border-hairline border-t">
@@ -78,26 +107,6 @@ export default async function WebsiteTeamPage() {
             </li>
           ))}
         </ul>
-        {recruiting ? (
-          <RecruitingGate
-            closesAt={recruiting.closesAt.getTime()}
-            closed={notRecruiting}
-          >
-            <p className="text-ink text-body mt-10">
-              {`Applications for ${recruiting.label} close ${recruiting.closesLabel}.`}
-            </p>
-            <div className="mt-6">
-              <Button
-                href="/portal/committees?committee=website"
-                className="w-full justify-center sm:w-auto"
-              >
-                Apply in the portal
-              </Button>
-            </div>
-          </RecruitingGate>
-        ) : (
-          notRecruiting
-        )}
       </Section>
     </>
   );
