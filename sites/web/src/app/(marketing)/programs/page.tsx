@@ -59,7 +59,7 @@ export default function ProgramsPage() {
                       {program.title}
                     </span>
                   </span>
-                  <span className="text-ink-muted text-body-sm hidden leading-relaxed font-normal lg:block">
+                  <span className="text-ink-muted text-body-sm leading-relaxed font-normal">
                     {program.body}
                   </span>
                 </span>
@@ -96,9 +96,18 @@ export default function ProgramsPage() {
         title="Pick one and show up."
         lead="Every program starts at a general body meeting."
       >
-        <Button href={joinHref} className="w-full justify-center sm:w-auto">
-          Join SASE
-        </Button>
+        <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-5">
+          <Button href={joinHref} className="w-full justify-center sm:w-auto">
+            Join SASE
+          </Button>
+          <Button
+            href="/events"
+            variant="outline"
+            className="w-full justify-center sm:w-auto"
+          >
+            See upcoming events
+          </Button>
+        </div>
       </Section>
     </>
   );
