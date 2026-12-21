@@ -84,7 +84,7 @@ async function DashboardBody() {
     <Card className="bg-navy hover:bg-navy-deep group gap-0 rounded-lg border-0 py-0 transition-colors duration-300">
       <Link
         href="/portal/check-in"
-        className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7 sm:py-6"
+        className="focus-visible:ring-gold-bright flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7 sm:py-6"
       >
         <span className="min-w-0">
           <span className="font-display block text-xl font-bold text-white">
@@ -140,93 +140,70 @@ async function DashboardBody() {
         <div>
           <div className="hidden xl:block">{checkInCard}</div>
 
-          <div className="hidden xl:block">
-            <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
-              <Link
-                href="/portal/events"
-                className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7"
-              >
-                <span className="min-w-0">
-                  <span className="font-display text-navy block text-lg font-bold">
-                    Upcoming events
-                  </span>
-                  <span className="text-ink-muted mt-1 block text-sm">
-                    RSVP for what is coming up.
-                  </span>
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-gold-ink size-5 shrink-0"
-                />
-              </Link>
-            </Card>
-
-            <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
-              <Link
-                href="/portal/mentorship"
-                className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7"
-              >
-                <span className="min-w-0">
-                  <span className="font-display text-navy block text-lg font-bold">
-                    SASE KIN
-                  </span>
-                  <span className="text-ink-muted mt-1 block text-sm">
-                    Sign up and join a kin group this semester.
-                  </span>
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-gold-ink size-5 shrink-0"
-                />
-              </Link>
-            </Card>
-
-            <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
-              <Link
-                href="/portal/elections"
-                className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7"
-              >
-                <span className="min-w-0">
-                  <span className="font-display text-navy block text-lg font-bold">
-                    Elections
-                  </span>
-                  <span className="text-ink-muted mt-1 block text-sm">
-                    Run for the board or vote for next year&apos;s officers.
-                  </span>
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-gold-ink size-5 shrink-0"
-                />
-              </Link>
-            </Card>
-
-            <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
-              <Link
-                href="/portal/resume"
-                className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7"
-              >
-                <span className="min-w-0">
-                  <span className="font-display text-navy block text-lg font-bold">
-                    Resume
-                  </span>
-                  <span className="text-ink-muted mt-1 block text-sm">
-                    Upload a PDF for the member resume book.
-                  </span>
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-gold-ink size-5 shrink-0"
-                />
-              </Link>
-            </Card>
-          </div>
+          <nav aria-label="Portal shortcuts" className="mt-3">
+            <h2 className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+              Around the portal
+            </h2>
+            <ul className="mt-3 grid gap-3">
+              {(
+                [
+                  {
+                    href: "/portal/events",
+                    title: "Upcoming events",
+                    body: "RSVP for what is coming up.",
+                  },
+                  {
+                    href: "/portal/mentorship",
+                    title: "SASE KIN",
+                    body: "Sign up and join a kin group this semester.",
+                  },
+                  {
+                    href: "/portal/elections",
+                    title: "Elections",
+                    body: "Run for the board or vote for next year's officers.",
+                  },
+                  {
+                    href: "/portal/resume",
+                    title: "Resume",
+                    body: "Upload a PDF for the member resume book.",
+                  },
+                  {
+                    href: "/portal/settings",
+                    title: "Settings",
+                    body: "Email, your details, and how you show up on the leaderboard.",
+                  },
+                ] as const
+              ).map((item) => (
+                <li key={item.href}>
+                  <Card className="border-hairline gap-0 rounded-lg py-0 shadow-none">
+                    <Link
+                      href={item.href}
+                      className="focus-visible:ring-navy flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7"
+                    >
+                      <span className="min-w-0">
+                        <span className="font-display text-navy block text-lg font-bold">
+                          {item.title}
+                        </span>
+                        <span className="text-ink-muted mt-1 block text-sm">
+                          {item.body}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="text-gold-ink size-5 shrink-0"
+                      />
+                    </Link>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
           {(!!recruiting?.open || hasApplication) && (
             <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
               <Link
                 href="/portal/committees"
-                className="flex min-h-11 items-center justify-between gap-4 px-5 py-5 sm:gap-6 sm:px-7"
+                className="focus-visible:ring-navy flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7"
               >
                 <span className="min-w-0">
                   <span className="font-display text-navy block text-lg font-bold">

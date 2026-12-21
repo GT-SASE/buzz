@@ -72,7 +72,7 @@ function EventRow({
       ref={rowRef}
       id={eventRowId(event.id)}
       data-focused={focused || undefined}
-      className="border-hairline bg-paper/80 data-[focused]:border-navy scroll-mt-20 rounded-xl border p-5 shadow-xs sm:p-6"
+      className="border-hairline bg-paper/80 data-[focused]:border-navy data-[focused]:ring-navy scroll-mt-20 rounded-xl border p-5 shadow-xs data-[focused]:ring-2 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -186,16 +186,29 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
       </p>
 
       {upcoming.isPending ? (
-        <div className="mt-8 grid gap-4">
+        <div aria-busy="true" aria-live="polite" className="mt-8 grid gap-4">
+          <span className="sr-only">Loading upcoming events.</span>
           <Skeleton className="h-36 w-full rounded-xl" />
           <Skeleton className="h-36 w-full rounded-xl" />
         </div>
       ) : upcoming.error ? (
         <QueryError query={upcoming} className="mt-8" />
       ) : upcoming.data.length === 0 ? (
-        <p className="text-ink-muted text-body mt-10">
-          Nothing on the calendar yet.
-        </p>
+        <div className="border-hairline bg-cream mt-10 rounded-lg border border-dashed px-6 py-10 text-center">
+          <h2 className="font-display text-navy text-h3 font-bold">
+            Nothing on the calendar yet.
+          </h2>
+          <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
+            When an officer posts an event, it shows up here so you can RSVP.
+            Check-in still happens at the door.
+          </p>
+          <Link
+            href="/portal/check-in"
+            className="text-navy mt-5 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Go to check-in
+          </Link>
+        </div>
       ) : (
         <ul className="mt-8 grid gap-4">
           {upcoming.data.map((event) => (

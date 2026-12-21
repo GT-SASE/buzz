@@ -13,7 +13,6 @@ import {
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatDate } from "~/app/portal/_lib/format";
-import { Alert, AlertDescription } from "~/components/ui/alert";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -141,7 +140,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
 
       <form className="mt-8 grid gap-6" onSubmit={onSubmit}>
         <div>
-          <Label>PDF</Label>
+          <Label htmlFor="resume-pdf">PDF</Label>
           <FileInput
             accept={["application/pdf", ".pdf"]}
             maxSize={RESUME_MAX_BYTES}
@@ -157,7 +156,12 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
           >
             <div className="border-hairline mt-2 flex min-h-12 items-center gap-3 rounded-md border px-2 py-2 text-base">
               <FileInputTrigger
+                id="resume-pdf"
                 aria-label={file ? "Replace resume PDF" : "Choose resume PDF"}
+                aria-describedby={
+                  error ? "resume-file-error" : "resume-file-hint"
+                }
+                aria-invalid={error ? true : undefined}
                 className="bg-navy hover:bg-navy-deep focus-visible:ring-navy min-h-11 shrink-0 rounded-md px-3 font-semibold text-white focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {file ? "Replace file" : "Choose File"}
@@ -167,7 +171,28 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
               </span>
             </div>
           </FileInput>
+          <p
+            id="resume-file-hint"
+            className="text-ink-muted text-body-sm mt-1.5"
+          >
+            PDF only, 2 MB or less.
+          </p>
+          {error && (
+            <p
+              id="resume-file-error"
+              role="alert"
+              className="text-destructive text-body-sm mt-1.5"
+            >
+              {error}
+            </p>
+          )}
         </div>
+
+        {!file && (
+          <p className="text-ink-muted text-body-sm">
+            Choose a PDF to enable upload.
+          </p>
+        )}
 
         <SoftButton
           type="submit"
@@ -195,12 +220,6 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
             {remove.isPending ? "Removing..." : "Remove resume"}
           </SoftButton>
         </ConfirmDialog>
-      )}
-
-      {error && (
-        <Alert variant="destructive" className="border-hairline mt-6">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
       )}
     </div>
   );

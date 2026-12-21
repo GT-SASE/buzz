@@ -17,7 +17,12 @@ export function LeaderboardSettings() {
 
   if (mine.isPending) {
     return (
-      <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
+      >
+        <span className="sr-only">Loading leaderboard setting.</span>
         <Skeleton className="h-28 w-full rounded-lg" />
       </div>
     );

@@ -280,17 +280,28 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
             </p>
           </div>
 
-          <fieldset className="grid gap-3">
+          <fieldset
+            className="grid gap-3"
+            aria-describedby={canEdit ? "committee-pick-hint" : undefined}
+          >
             <legend className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
               Which committee(s)
             </legend>
+            {canEdit && (
+              <p
+                id="committee-pick-hint"
+                className="text-ink-muted text-body-sm"
+              >
+                Choose at least one. You can apply to more than one.
+              </p>
+            )}
             {shown.map((committee) => {
               const [checked, onChange] = picks[committee.id];
 
               return (
                 <label
                   key={committee.id}
-                  className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-navy group flex cursor-pointer gap-3 rounded-lg border p-4 transition"
+                  className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-navy has-[:focus-visible]:ring-navy group flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 transition has-[:focus-visible]:ring-2"
                 >
                   <input
                     type="checkbox"
@@ -460,10 +471,24 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
             />
           </div>
 
+          {apply.error && <ApplyProblems error={apply.error} />}
+
+          {canEdit && !pickedCommittee && (
+            <p
+              id="committee-submit-hint"
+              className="text-ink-muted text-body-sm"
+            >
+              Choose at least one committee to submit.
+            </p>
+          )}
+
           {canEdit && (
             <SoftButton
               type="submit"
               disabled={apply.isPending || !pickedCommittee}
+              aria-describedby={
+                !pickedCommittee ? "committee-submit-hint" : undefined
+              }
               className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
             >
               {apply.isPending
@@ -494,8 +519,6 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
           </SoftButton>
         </ConfirmDialog>
       )}
-
-      {apply.error && <ApplyProblems error={apply.error} />}
     </div>
   );
 }
@@ -504,7 +527,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
 function ApplyProblems({ error }: { error: Error }) {
   const broken = violations(error);
   return (
-    <Alert variant="destructive" className="border-hairline mt-6">
+    <Alert variant="destructive" className="border-hairline" role="alert">
       <AlertDescription>
         {broken.length > 1 ? (
           <ul className="grid gap-1">

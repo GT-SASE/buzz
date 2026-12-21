@@ -61,7 +61,8 @@ export function KinGroups({
 
   if (groups.isPending || myGroup.isPending) {
     return (
-      <div className="mt-12 grid gap-3">
+      <div aria-busy="true" aria-live="polite" className="mt-12 grid gap-3">
+        <span className="sr-only">Loading kin groups.</span>
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-28 w-full rounded-xl" />
         <Skeleton className="h-28 w-full rounded-xl" />
@@ -169,10 +170,15 @@ export function KinGroups({
         </p>
 
         {all.length === 0 ? (
-          <p className="text-ink-muted text-body mt-6">
-            No kin groups yet. Officers set them up at the start of the
-            semester.
-          </p>
+          <div className="border-hairline bg-cream mt-6 rounded-lg border border-dashed px-6 py-10 text-center">
+            <p className="font-display text-navy text-h3 font-bold">
+              No kin groups yet.
+            </p>
+            <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
+              Officers set them up at the start of the semester. Your signup
+              stays on file until then.
+            </p>
+          </div>
         ) : (
           <ul className="mt-6 grid gap-4">
             {all.map((group) => {

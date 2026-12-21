@@ -7,8 +7,10 @@ import { toast } from "sonner";
 
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 
+import { QueryError } from "~/app/portal/_components/query-error";
 import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
+import { Skeleton } from "~/components/ui/skeleton";
 import { useInvalidate } from "~/rpc/invalidate";
 import {
   IMAGE_MAX_UPLOAD_BYTES,
@@ -29,25 +31,47 @@ export function HeadshotSettings({ name }: { name: string }) {
   const mine = useQuery(HeadshotService.method.mine, {});
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
+  if (mine.isPending) {
+    return (
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
+      >
+        <span className="sr-only">Loading board photo.</span>
+        <Skeleton className="h-28 w-full rounded-lg" />
+      </div>
+    );
+  }
+  if (mine.error) {
+    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-14" />;
+  }
   if (!mine.data || mine.data.roles.length === 0) return null;
   const { roles, photo } = mine.data;
 
   async function send(method: "POST" | "DELETE", body?: FormData) {
     setBusy(true);
+    setError(null);
     try {
       const response = await fetch("/api/portal/headshot", { method, body });
       if (!response.ok) {
-        toast.error(
-          await uploadFailure(response, "That did not work. Try again."),
+        const message = await uploadFailure(
+          response,
+          "That did not work. Try again.",
         );
+        setError(message);
+        toast.error(message);
         return;
       }
       toast.success(method === "POST" ? "Photo saved." : "Photo removed.");
       setFile(null);
       await invalidate(HeadshotService.method.mine);
     } catch {
-      toast.error("Could not reach the server. Try again.");
+      const message = "Could not reach the server. Try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -56,7 +80,9 @@ export function HeadshotSettings({ name }: { name: string }) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file) {
-      toast.error("Choose an image first.");
+      const message = "Choose an image first.";
+      setError(message);
+      toast.error(message);
       return;
     }
     const body = new FormData();
@@ -86,22 +112,28 @@ export function HeadshotSettings({ name }: { name: string }) {
             maxSize={IMAGE_MAX_UPLOAD_BYTES}
             disabled={busy}
             value={file ? [file] : []}
-            onValueChange={(value) => setFile(value[0] ?? null)}
-            onReject={(rejected) =>
-              toast.error(
-                rejected.some(({ reasons }) =>
-                  reasons.includes("file-too-large"),
-                )
-                  ? IMAGE_TOO_LARGE
-                  : `Use a JPEG, PNG or WebP image up to ${IMAGE_MAX_UPLOAD_MB} MB.`,
+            onValueChange={(value) => {
+              setFile(value[0] ?? null);
+              setError(null);
+            }}
+            onReject={(rejected) => {
+              const message = rejected.some(({ reasons }) =>
+                reasons.includes("file-too-large"),
               )
-            }
+                ? IMAGE_TOO_LARGE
+                : `Use a JPEG, PNG or WebP image up to ${IMAGE_MAX_UPLOAD_MB} MB.`;
+              setError(message);
+              toast.error(message);
+            }}
           >
             <div className="flex min-w-0 items-center gap-3">
               <FileInputTrigger
+                id="board-photo"
                 aria-label={
                   file ? "Replace board photo file" : "Choose a photo"
                 }
+                aria-describedby={error ? "board-photo-error" : undefined}
+                aria-invalid={error ? true : undefined}
                 className="border-hairline text-navy hover:bg-cream focus-visible:ring-navy min-h-11 shrink-0 rounded-lg border bg-transparent px-4 font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {file ? "Replace file" : "Choose File"}
@@ -111,6 +143,15 @@ export function HeadshotSettings({ name }: { name: string }) {
               </span>
             </div>
           </FileInput>
+          {error && (
+            <p
+              id="board-photo-error"
+              role="alert"
+              className="text-destructive text-body-sm"
+            >
+              {error}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <SoftButton
               type="submit"

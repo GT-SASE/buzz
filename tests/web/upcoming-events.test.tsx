@@ -119,6 +119,9 @@ describe("the member's upcoming events", () => {
     expect(
       await screen.findByText("Nothing on the calendar yet."),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Go to check-in" }).getAttribute("href"),
+    ).toBe("/portal/check-in");
   });
 
   it("shows the badge for a seat, a place in line and a full event, from fields Go leaves unset", async () => {

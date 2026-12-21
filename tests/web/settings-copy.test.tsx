@@ -45,5 +45,6 @@ describe("settings sections", () => {
       "Graduation year",
     )) as HTMLInputElement;
     expect(input.value).toBe("");
+    expect(input.getAttribute("aria-describedby")).toBe("graduation-year-hint");
   });
 });

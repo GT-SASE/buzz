@@ -87,7 +87,7 @@ async function LeaderboardBody({
                 }
                 aria-current={tab.period === period ? "page" : undefined}
                 className={cn(
-                  "border-hairline inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold",
+                  "border-hairline focus-visible:ring-navy inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
                   tab.period === period
                     ? "bg-navy border-navy text-white"
                     : "text-navy hover:bg-cream",

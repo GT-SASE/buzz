@@ -163,6 +163,31 @@ describe("the committee application form on Go", () => {
     ]);
   });
 
+  it("says why submit stays unavailable until a committee is picked", async () => {
+    renderWithRpc(<CommitteeApplyForm />, (router) =>
+      router.service(CommitteeService, {
+        mine: () => ({
+          cycle: "fall-2026",
+          label: "Fall 2026",
+          closesAt: CLOSES,
+          committees: [CommitteeId.EVENTS, CommitteeId.WEBSITE],
+          open: true,
+        }),
+      }),
+    );
+
+    const submit = await screen.findByRole("button", {
+      name: "Submit application",
+    });
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      screen.getByText("Choose at least one committee to submit."),
+    ).toBeTruthy();
+    expect(submit.getAttribute("aria-describedby")).toBe(
+      "committee-submit-hint",
+    );
+  });
+
   it("says a single broken rule in a sentence, not a list", async () => {
     const user = userEvent.setup();
     rejection = broken(["wants_events", "Pick at least one committee."]);

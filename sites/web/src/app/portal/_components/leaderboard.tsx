@@ -122,7 +122,13 @@ export function Leaderboard({
     return (
       <Board heading={heading} label={label}>
         <p className="text-ink-muted text-body-sm mt-4">
-          Leaderboard could not be loaded. Refresh and try again.
+          Leaderboard could not be loaded.{" "}
+          <a
+            href=""
+            className="text-navy inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Try again
+          </a>
         </p>
       </Board>
     );
@@ -170,8 +176,11 @@ export function Leaderboard({
                 </span>
               </span>
             </p>
-            <p className="text-navy shrink-0 font-semibold tabular-nums">
+            <p className="text-navy shrink-0 text-right font-semibold tabular-nums">
               {row.totalPoints}
+              <span className="text-ink-muted mt-0.5 block text-xs font-medium">
+                {row.totalEvents} {row.totalEvents === 1 ? "event" : "events"}
+              </span>
             </p>
           </li>
         ))}
@@ -183,8 +192,12 @@ export function Leaderboard({
               </span>
               <span className="text-navy ml-3 font-bold">You</span>
             </p>
-            <p className="text-navy shrink-0 font-semibold tabular-nums">
+            <p className="text-navy shrink-0 text-right font-semibold tabular-nums">
               {pinned.totalPoints}
+              <span className="text-ink-muted mt-0.5 block text-xs font-medium">
+                {pinned.totalEvents}{" "}
+                {pinned.totalEvents === 1 ? "event" : "events"}
+              </span>
             </p>
           </li>
         )}

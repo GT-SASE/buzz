@@ -209,23 +209,41 @@ function Ballot({
         </p>
       ) : (
         eligible && (
-          <ConfirmDialog
-            title={`Vote for ${chosen?.name ?? "this candidate"}?`}
-            body={`This is your ${position.title} vote. Ballots are final and secret, so it cannot be changed.`}
-            action="Cast vote"
-            onConfirm={() => {
-              if (choice)
-                vote.mutate({ positionId: position.id, candidateId: choice });
-            }}
-          >
-            <SoftButton
-              type="button"
-              disabled={!choice || vote.isPending}
-              className="bg-navy hover:bg-navy-deep min-h-11 w-full text-white sm:w-auto"
+          <>
+            {!choice && (
+              <p
+                id={`vote-hint-${position.id}`}
+                className="text-ink-muted text-body-sm"
+              >
+                Choose a candidate to cast your vote.
+              </p>
+            )}
+            <ConfirmDialog
+              title={`Vote for ${chosen?.name ?? "this candidate"}?`}
+              body={`This is your ${position.title} vote. Ballots are final and secret, so it cannot be changed.`}
+              action="Cast vote"
+              onConfirm={() => {
+                if (choice)
+                  vote.mutate({
+                    positionId: position.id,
+                    candidateId: choice,
+                  });
+              }}
             >
-              {vote.isPending ? "Voting..." : `Cast vote for ${position.title}`}
-            </SoftButton>
-          </ConfirmDialog>
+              <SoftButton
+                type="button"
+                disabled={!choice || vote.isPending}
+                aria-describedby={
+                  !choice ? `vote-hint-${position.id}` : undefined
+                }
+                className="bg-navy hover:bg-navy-deep min-h-11 w-full text-white sm:w-auto"
+              >
+                {vote.isPending
+                  ? "Voting..."
+                  : `Cast vote for ${position.title}`}
+              </SoftButton>
+            </ConfirmDialog>
+          </>
         )
       )}
     </form>
@@ -387,7 +405,12 @@ export function ElectionsView() {
 
   if (current.isPending) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14">
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14"
+      >
+        <span className="sr-only">Loading elections.</span>
         <Skeleton className="h-10 w-64 rounded-lg" />
         <Skeleton className="mt-8 h-48 w-full rounded-xl" />
       </div>

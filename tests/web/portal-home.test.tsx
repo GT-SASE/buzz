@@ -178,6 +178,11 @@ describe("the member's home while the recruiting read fails", () => {
     expect(html).toContain("Spring GBM");
     expect(html).toContain("Open Mic Night");
     expect(html).toContain("Grace Hopper");
+    expect(html).toContain('href="/portal/events"');
+    expect(html).toContain('href="/portal/mentorship"');
+    expect(html).toContain('href="/portal/elections"');
+    expect(html).toContain('href="/portal/resume"');
+    expect(html).toContain('href="/portal/settings"');
   });
 
   it("logs the failure once, under the recruiting event", async () => {

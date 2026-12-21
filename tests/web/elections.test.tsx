@@ -184,6 +184,37 @@ describe("the member's elections page", () => {
     await waitFor(() => expect(handlers.current).toHaveBeenCalledTimes(2));
   });
 
+  it("asks for a candidate before a vote can be cast", async () => {
+    current = {
+      year: "2026-2027",
+      checkIns: 2,
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.VOTING,
+          eligible: true,
+          positions: [
+            {
+              id: "p1",
+              title: "President",
+              candidates: [{ id: "c1", name: "Ada", statement: "Hi" }],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    const vote = await screen.findByRole("button", {
+      name: "Cast vote for President",
+    });
+    expect(vote.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      screen.getByText("Choose a candidate to cast your vote."),
+    ).toBeTruthy();
+  });
+
   it("shows the member's own candidacy by its status", async () => {
     current = {
       year: "2026-2027",

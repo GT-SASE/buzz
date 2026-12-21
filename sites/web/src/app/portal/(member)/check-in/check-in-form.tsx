@@ -129,7 +129,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           className="grid justify-items-center gap-4 py-14 text-center"
         >
           <Spinner className="text-gold-bright size-8" />
-          <span className="sr-only">Loading check-in.</span>
+          <p className="text-ink-muted text-body-sm">Loading check-in.</p>
         </CardContent>
       </Card>
     );
@@ -251,7 +251,11 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         <CardHeader>
           <Eyebrow tone="muted">QR scanned</Eyebrow>
           <CardTitle className="font-display text-navy text-h3 mt-2 leading-tight font-bold">
-            {event ? `Check in to ${event.title}?` : "Check in to this event?"}
+            <h2>
+              {event
+                ? `Check in to ${event.title}?`
+                : "Check in to this event?"}
+            </h2>
           </CardTitle>
           {event && (
             <p className="text-ink-muted text-body-sm mt-2">
@@ -304,7 +308,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         <CardHeader>
           <Eyebrow tone="gold">Check in</Eyebrow>
           <CardTitle className="font-display text-navy text-h3 mt-2 font-bold">
-            Camera is off.
+            <h2>Camera is off.</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -349,7 +353,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
       <CardHeader>
         <Eyebrow tone="gold">Check in</Eyebrow>
         <CardTitle className="font-display text-navy text-h3 mt-2 font-bold">
-          Scan the QR code.
+          <h2>Scan the QR code.</h2>
         </CardTitle>
         <CardDescription className="text-ink-muted text-body-sm">
           It is on the screen at the front of the room. Pinch the camera to zoom

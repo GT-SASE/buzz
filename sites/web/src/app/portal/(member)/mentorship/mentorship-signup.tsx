@@ -151,7 +151,7 @@ function MentorshipSignupForm({
             {roles.map((option) => (
               <label
                 key={option.value}
-                className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-cream flex cursor-pointer gap-3 rounded-lg border p-4"
+                className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-cream has-[:focus-visible]:ring-navy flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 has-[:focus-visible]:ring-2"
               >
                 <input
                   type="radio"
@@ -188,6 +188,16 @@ function MentorshipSignupForm({
             />
           </div>
 
+          {enroll.error && (
+            <Alert
+              variant="destructive"
+              className="border-hairline"
+              role="alert"
+            >
+              <AlertDescription>{errorText(enroll.error)}</AlertDescription>
+            </Alert>
+          )}
+
           <SoftButton
             type="submit"
             disabled={enroll.isPending}
@@ -212,12 +222,6 @@ function MentorshipSignupForm({
         >
           Withdraw signup
         </SoftButton>
-      )}
-
-      {enroll.error && (
-        <Alert variant="destructive" className="border-hairline mt-6">
-          <AlertDescription>{errorText(enroll.error)}</AlertDescription>
-        </Alert>
       )}
 
       <KinGroups term={term} signedUp={!!row && row.status !== "withdrawn"} />

@@ -25,7 +25,12 @@ export function ProfileSettings() {
 
   if (mine.isPending) {
     return (
-      <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6"
+      >
+        <span className="sr-only">Loading your details.</span>
         <Skeleton className="h-24 w-full rounded-lg" />
       </div>
     );
@@ -78,14 +83,21 @@ function ProfileFields({ saved }: { saved: number | null }) {
             value={text}
             readOnly={save.isPending}
             aria-invalid={invalid}
+            aria-describedby={
+              invalid ? "graduation-year-error" : "graduation-year-hint"
+            }
             onChange={(event) => setText(event.target.value)}
             className="max-w-40 text-base tabular-nums"
           />
-          <p className="text-ink-muted text-body-sm">
+          <p id="graduation-year-hint" className="text-ink-muted text-body-sm">
             Officers see it on the roster. Leave it blank to keep it unset.
           </p>
           {invalid && (
-            <p role="alert" className="text-destructive text-body-sm">
+            <p
+              id="graduation-year-error"
+              role="alert"
+              className="text-destructive text-body-sm"
+            >
               Enter a year from 2000 to 2100.
             </p>
           )}

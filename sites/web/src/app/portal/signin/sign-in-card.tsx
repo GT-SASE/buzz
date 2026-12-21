@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { useFormStatus } from "react-dom";
 
 import { signInWithGoogle } from "~/app/portal/_components/auth-actions";
 import {
@@ -28,8 +29,10 @@ type Slots = { dino: React.ReactNode; eyebrow: React.ReactNode };
  */
 export function SignInCard({ dino, eyebrow }: Slots) {
   const router = useRouter();
-  const requested = useSearchParams().getAll("from");
+  const params = useSearchParams();
+  const requested = params.getAll("from");
   const from = requested.length ? safeRedirectPath(requested) : afterSignIn;
+  const error = signInErrorText(params.get("error"));
 
   useEffect(() => {
     let cancelled = false;
@@ -46,10 +49,37 @@ export function SignInCard({ dino, eyebrow }: Slots) {
     };
   }, [from, router]);
 
-  return <SignInView from={from} dino={dino} eyebrow={eyebrow} />;
+  return <SignInView from={from} dino={dino} eyebrow={eyebrow} error={error} />;
 }
 
-export function SignInView({ from, dino, eyebrow }: { from: string } & Slots) {
+function signInErrorText(code: string | null) {
+  if (!code) return null;
+  if (code === "AccessDenied") {
+    return "That Google account could not be used to sign in. Use an account with a verified email.";
+  }
+  return "Sign-in did not finish. Try Continue with Google again.";
+}
+
+function GoogleSubmit() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending}
+      className="bg-navy hover:bg-navy-deep focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-auto min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md px-6 py-6 text-sm font-semibold whitespace-nowrap text-white transition-all outline-none focus-visible:ring-[3px] disabled:opacity-70"
+    >
+      {pending ? "Redirecting to Google..." : "Continue with Google"}
+    </button>
+  );
+}
+
+export function SignInView({
+  from,
+  dino,
+  eyebrow,
+  error,
+}: { from: string; error?: string | null } & Slots) {
   const checkingIn = from.startsWith(checkInPath());
 
   return (
@@ -69,14 +99,15 @@ export function SignInView({ from, dino, eyebrow }: { from: string } & Slots) {
             : "Membership is free. Sign in with Google and you are a member. Your card, points, and SASE KIN signup all live in the portal. There is nothing to pay and no application to fill out."}
         </p>
 
+        {error && (
+          <p role="alert" className="text-destructive text-body-sm mt-4">
+            {error}
+          </p>
+        )}
+
         <form action={signInWithGoogle} className="mt-8">
           <input type="hidden" name="from" value={from} />
-          <button
-            type="submit"
-            className="bg-navy hover:bg-navy-deep focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-auto min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md px-6 py-6 text-sm font-semibold whitespace-nowrap text-white transition-all outline-none focus-visible:ring-[3px]"
-          >
-            Continue with Google
-          </button>
+          <GoogleSubmit />
         </form>
 
         <p className="text-ink-muted text-body-sm mt-6">
