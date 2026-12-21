@@ -614,7 +614,7 @@ func ihdr(w, h uint32, depth, interlace byte) []byte {
 func sofOnly(marker byte, w, h uint16, sampling ...byte) []byte {
 	payload := binary.BigEndian.AppendUint16([]byte{8}, h)
 	payload = binary.BigEndian.AppendUint16(payload, w)
-	payload = append(payload, byte(len(sampling)))
+	payload = append(payload, byte(len(sampling))) //nolint:gosec // G115: a few components.
 	for i, s := range sampling {
 		payload = append(payload, byte(i+1), s, 0) //nolint:gosec // G115: a few components.
 	}

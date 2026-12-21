@@ -72,7 +72,7 @@ func TestDecodeMemoryIsRefusedFromTheHeader(t *testing.T) {
 		{"JPEG CMYK, 20 MP: 160 MB", sofOnly(baseline, 20_000, 1000, 0x11, 0x11, 0x11, 0x11), false},
 		{"JPEG CMYK progressive, 10 MP: 240 MB", sofOnly(progressive, 10_000, 1000, 0x11, 0x11, 0x11, 0x11), true},
 		{"JPEG grey progressive, 30 MP: 150 MB", sofOnly(progressive, 30_000, 1000, 0x11), false},
-		{"JPEG grey progressive, 40 MP: 200 MB", sofOnly(progressive, 40_000, 1000, 0x11), true},
+		{"JPEG grey progressive, 40 MP: 200 MB is 191 MiB", sofOnly(progressive, 40_000, 1000, 0x11), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for name, process := range both {

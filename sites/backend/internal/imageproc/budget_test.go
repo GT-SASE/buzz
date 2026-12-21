@@ -28,9 +28,9 @@ func scaleTestSource(w, h int) *image.NRGBA {
 	return img
 }
 
-// Scaling in bands is meant to match one call: the margin keeps the kernel from meeting the
-// edge of a band, so what differs is only the up to one source pixel that a band's whole
-// number of source rows can put a row off by. The test measures that on the hardest content,
+// Scaling in bands is meant to match one call: every output row is weighted from the one
+// global mapping to source rows, so what differs is only the 8-bit rounding of the
+// intermediate the rows are taken from. The test measures that on the hardest content,
 // at ratios that do not divide, and holds it to a small difference.
 func TestBandedScaleMatchesOneCall(t *testing.T) {
 	for _, tc := range []struct {
