@@ -1,4 +1,4 @@
-import { Button, PageHeader, Section } from "~/components/site";
+import { Button, CtaPanel, PageHeader, Section } from "~/components/site";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
 import { faqs } from "~/data/faq";
@@ -15,6 +15,29 @@ export const metadata = withOwnShareImage(
   }),
 );
 
+const joiningIds = new Set([
+  "join",
+  "cost",
+  "heritage",
+  "major",
+  "mid-semester",
+]);
+
+const faqGroups = [
+  {
+    id: "joining",
+    title: "Joining & membership",
+    lead: "Who can join, dues, and starting mid-semester.",
+    items: faqs.filter((faq) => joiningIds.has(faq.id)),
+  },
+  {
+    id: "chapter-life",
+    title: "Meetings, points & updates",
+    lead: "Showing up, earning points, the digest, and corporate sponsorship.",
+    items: faqs.filter((faq) => !joiningIds.has(faq.id)),
+  },
+] as const;
+
 export default function FaqPage() {
   return (
     <>
@@ -25,46 +48,71 @@ export default function FaqPage() {
         body="How to join, what it costs, when we meet, what to bring, and how points work."
       />
 
-      <Section size="sm">
-        <h2 className="sr-only">Frequently asked questions</h2>
-        <div className="border-hairline border-t">
-          {faqs.map((faq) => (
-            <Disclosure
-              key={faq.id}
-              id={faq.id}
-              name="faq"
-              summary={faq.q}
-              className="border-hairline last:border-b"
-              summaryClassName="font-display text-navy text-h3 gap-8 rounded-none py-6 font-bold"
-              panelClassName="text-ink-muted text-body max-w-measure pb-8 leading-relaxed"
+      <div className="px-5 sm:px-6">
+        <nav
+          aria-label="FAQ topics"
+          className="max-w-content mx-auto flex flex-wrap gap-x-6 gap-y-2 pb-2"
+        >
+          {faqGroups.map((group) => (
+            <a
+              key={group.id}
+              href={`#${group.id}`}
+              className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition"
             >
-              {faq.a}
-            </Disclosure>
+              {group.title}
+            </a>
           ))}
-        </div>
-      </Section>
-
-      <Section
-        size="sm"
-        tone="paper"
-        title="Still stuck?"
-        lead="Email the chapter. Someone on the board reads it."
-      >
-        <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
-          <Button
-            href={`mailto:${site.email}`}
-            className="w-full justify-center sm:w-auto"
+          <a
+            href="#still-stuck"
+            className="text-ink-muted hover:text-navy text-body-sm inline-flex min-h-11 items-center font-medium underline underline-offset-4 transition"
           >
+            Still stuck?
+          </a>
+        </nav>
+      </div>
+
+      {faqGroups.map((group) => (
+        <Section
+          key={group.id}
+          id={group.id}
+          size="sm"
+          layout="split"
+          title={group.title}
+          lead={group.lead}
+        >
+          <div className="border-hairline border-t">
+            {group.items.map((faq) => (
+              <Disclosure
+                key={faq.id}
+                id={faq.id}
+                name="faq"
+                summary={faq.q}
+                className="border-hairline last:border-b"
+                summaryClassName="font-display text-navy text-h3 items-center gap-6 rounded-lg -mx-2 px-2 py-5 font-bold hover:bg-cream/60 hover:text-gold-ink transition-colors [&>svg]:size-5 [&>svg]:translate-y-0 [&>svg]:text-navy"
+                panelClassName="text-ink-muted text-body max-w-measure pb-6 leading-relaxed"
+              >
+                {faq.a}
+              </Disclosure>
+            ))}
+          </div>
+        </Section>
+      ))}
+
+      <Section id="still-stuck" size="sm">
+        <CtaPanel
+          title="Still stuck?"
+          body="Email the chapter or drop a question in Discord. Someone on the board reads both."
+        >
+          <Button href={`mailto:${site.email}`} variant="solid">
             Email {site.email}
           </Button>
-          <Button
-            href={joinHref}
-            variant="outline"
-            className="w-full justify-center sm:w-auto"
-          >
+          <Button href="/discord" variant="ghost">
+            Ask on Discord
+          </Button>
+          <Button href={joinHref} variant="ghost">
             Join SASE
           </Button>
-        </div>
+        </CtaPanel>
       </Section>
     </>
   );

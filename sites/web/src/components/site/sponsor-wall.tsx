@@ -31,20 +31,20 @@ export function SponsorWall({ sponsors }: { sponsors: readonly Sponsor[] }) {
         return (
           <li
             key={sponsor.name}
-            className="border-hairline bg-paper overflow-hidden rounded-lg border"
+            className="border-hairline bg-paper rounded-lg border"
           >
             {sponsor.href ? (
               <a
                 href={sponsor.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:bg-cream relative block h-28 p-6 transition sm:h-36"
+                className="hover:bg-cream relative block h-28 rounded-lg p-6 transition-colors sm:h-36"
               >
                 <span className="relative block size-full">{logo}</span>
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : (
-              <div className="relative h-28 p-6 sm:h-36">
+              <div className="relative h-28 rounded-lg p-6 sm:h-36">
                 <span className="relative block size-full">{logo}</span>
               </div>
             )}

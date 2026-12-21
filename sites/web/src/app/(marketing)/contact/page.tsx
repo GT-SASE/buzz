@@ -41,6 +41,12 @@ function ChannelBadge({ children }: { children: React.ReactNode }) {
   );
 }
 
+const audienceLinks = [
+  { href: "#prospective", label: "Prospective members" },
+  { href: "#members", label: "Current members" },
+  { href: "#partners", label: "Corporate partners" },
+] as const;
+
 export default function ContactPage() {
   return (
     <>
@@ -49,6 +55,23 @@ export default function ContactPage() {
         title="Reach the chapter."
         body="Three ways in, depending on who you are. Everything here goes to the executive board."
       />
+
+      <div className="px-5 sm:px-6">
+        <nav
+          aria-label="Jump to contact section"
+          className="max-w-content mx-auto flex flex-wrap gap-x-6 gap-y-2 pb-2"
+        >
+          {audienceLinks.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </div>
 
       <Section
         id="prospective"
@@ -69,9 +92,9 @@ export default function ContactPage() {
             {meetingRows.map((row) => (
               <div
                 key={row.term}
-                className="border-hairline flex flex-wrap gap-x-10 gap-y-1 border-t py-4"
+                className="border-hairline grid gap-y-1 border-t py-4 sm:grid-cols-[8rem_1fr] sm:gap-x-8"
               >
-                <dt className="text-eyebrow tracking-masthead text-ink-muted w-32 shrink-0 pt-1 font-semibold uppercase">
+                <dt className="text-eyebrow tracking-masthead text-ink-muted pt-0.5 font-semibold uppercase">
                   {row.term}
                 </dt>
                 <dd className="text-ink text-body">{row.detail}</dd>
@@ -79,15 +102,19 @@ export default function ContactPage() {
             ))}
           </dl>
 
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
-            {instagram && (
-              <Button href={instagram.href} variant="outline" external>
-                {instagram.label}
-              </Button>
-            )}
-            <Button href="/events" variant="outline">
+          <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
+            <Button
+              href="/events"
+              variant="primary"
+              className="w-full justify-center sm:w-auto"
+            >
               Upcoming events
             </Button>
+            {instagram && (
+              <Button href={instagram.href} variant="outline" external>
+                Follow on {instagram.label}
+              </Button>
+            )}
           </div>
         </Card>
       </Section>
@@ -98,7 +125,7 @@ export default function ContactPage() {
         title="Day-to-day channels."
         size="sm"
       >
-        <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
+        <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
           <Card className="flex h-full flex-col">
             <div className="flex flex-wrap items-center gap-4">
               <h3 className="font-display text-navy text-h3 font-bold">
@@ -106,12 +133,12 @@ export default function ContactPage() {
               </h3>
               <ChannelBadge>Fastest reply</ChannelBadge>
             </div>
-            <p className="text-ink-muted text-body mt-5 leading-relaxed">
+            <p className="text-ink-muted text-body mt-4 leading-relaxed">
               Room changes, project team channels, ride shares to conferences,
               and the fastest way to get an answer from a chair.
             </p>
             {discord && (
-              <p className="mt-6">
+              <p className="mt-auto pt-5">
                 <TextLink href={discord.href} external>
                   Open the server
                 </TextLink>
@@ -126,13 +153,15 @@ export default function ContactPage() {
               </h3>
               <ChannelBadge>Weekly digest</ChannelBadge>
             </div>
-            <p className="text-ink-muted text-body mt-5 leading-relaxed">
+            <p className="text-ink-muted text-body mt-4 leading-relaxed">
               A weekly digest of events, corporate info sessions, and internship
               postings. Email the chapter inbox to be added, or sign up at any
               general body meeting.
             </p>
-            <p className="mt-6">
-              <TextLink href={mailingListHref}>{site.email}</TextLink>
+            <p className="mt-auto pt-5">
+              <TextLink href={mailingListHref} className="break-all">
+                Email {site.email}
+              </TextLink>
             </p>
           </Card>
         </div>
@@ -150,7 +179,15 @@ export default function ContactPage() {
           <Button href="/sponsors" variant="ghost">
             See the tiers
           </Button>
-          <p className="text-body-sm w-full text-white/60">{site.email}</p>
+          <p className="text-body-sm mt-2 w-full text-white/85">
+            Direct inbox:{" "}
+            <a
+              href={`mailto:${site.email}`}
+              className="hover:text-gold-bright hover:decoration-gold-bright inline-flex min-h-11 w-auto! items-center font-semibold underline decoration-white/45 underline-offset-4 transition"
+            >
+              {site.email}
+            </a>
+          </p>
         </CtaPanel>
       </Section>
     </>
