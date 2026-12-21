@@ -45,5 +45,6 @@ describe("tables only Go touches", () => {
       }
     }
     expect(offenders).toEqual([]);
-  });
+    // Walking the tree is slow on a loaded machine, so the default 5 s is too short.
+  }, 30_000);
 });

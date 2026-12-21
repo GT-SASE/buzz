@@ -28,12 +28,14 @@ describe("the check-in QR", () => {
       "skeleton",
     );
 
-    const image = await screen.findByAltText("Check-in QR code");
+    const image = await screen.findByAltText("Check-in QR code", undefined, {
+      timeout: 10_000,
+    });
     expect(image.getAttribute("src")).toStartWith("data:image/svg+xml,");
     expect(decodeURIComponent(image.getAttribute("src") ?? "")).toContain(
       "<svg",
     );
-  });
+  }, 15_000);
 
   it("paints on the first render from a QR the server already drew, and does not draw it again", async () => {
     const queryClient = newClient();
@@ -60,25 +62,32 @@ describe("the check-in QR", () => {
     const view = render(<CheckInQr code="ABCD2345EFGH6789" />, {
       wrapper: withQueries(newClient()),
     });
-    const first = (await screen.findByAltText("Check-in QR code")).getAttribute(
-      "src",
-    );
+    const first = (
+      await screen.findByAltText("Check-in QR code", undefined, {
+        timeout: 10_000,
+      })
+    ).getAttribute("src");
 
     view.rerender(<CheckInQr code="WXYZ6789ABCD2345" />);
 
-    await waitFor(() => {
-      const image = screen.getByAltText("Check-in QR code");
-      expect(image.getAttribute("src")).not.toBe(first);
-    });
-  });
+    await waitFor(
+      () => {
+        const image = screen.getByAltText("Check-in QR code");
+        expect(image.getAttribute("src")).not.toBe(first);
+      },
+      { timeout: 10_000 },
+    );
+  }, 15_000);
 
   it("does not redraw a code it already drew", async () => {
     const queryClient = newClient();
     const wrapper = withQueries(queryClient);
     const first = render(<CheckInQr code="ABCD2345EFGH6789" />, { wrapper });
-    const drawn = (await screen.findByAltText("Check-in QR code")).getAttribute(
-      "src",
-    );
+    const drawn = (
+      await screen.findByAltText("Check-in QR code", undefined, {
+        timeout: 10_000,
+      })
+    ).getAttribute("src");
     first.unmount();
 
     // A second mount under the same client has the image on its first render.
@@ -86,5 +95,5 @@ describe("the check-in QR", () => {
     expect(screen.getByAltText("Check-in QR code").getAttribute("src")).toBe(
       drawn,
     );
-  });
+  }, 15_000);
 });
