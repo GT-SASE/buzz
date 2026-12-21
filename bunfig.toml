@@ -3,7 +3,7 @@
 # load. Tests never load it: tests/setup/env.ts.
 env = false
 
-# Runs every `#!/usr/bin/env node` bin (eslint, tsc, prettier,
+# Runs every `#!/usr/bin/env node` bin (tsc, prettier,
 # next) on Bun, so neither CI nor a local checkout needs Node installed. Bun
 # reads this file only in the repo root: each JavaScript workspace has its own
 # (tests/repo/bun-runtime.test.ts).

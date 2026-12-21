@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// Every bin a script runs here (next, eslint, prettier, tsc, tsrs, buf, shadcn)
+// Every bin a script runs here (next, prettier, tsc, tsrs, buf, shadcn)
 // starts with `#!/usr/bin/env node`. `[run] bun = true` in bunfig.toml makes
 // `bun run` answer `node` with Bun, but Bun reads bunfig.toml only from the
 // directory the script runs in, and turbo runs a workspace's tasks there. So the

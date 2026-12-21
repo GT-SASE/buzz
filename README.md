@@ -51,8 +51,11 @@ runner and bundler, not these scripts (bare `bun test` skips the DOM setup the
 `.tsx` suites need, so use `bun run test`). Bun 1.5 also ships `bun check`,
 `bun lint` and `bun fmt`; a `package.json` script of the same name still wins,
 so `bun run lint` and `bun run check` keep using this repo's scripts, and
-`bun fmt` is Bun's formatter because this repo has no `fmt` script. Bun installs dependencies and runs
-the scripts, the tests and every tool (eslint, prettier, the TypeScript CLIs,
+`bun fmt` is Bun's formatter because this repo has no `fmt` script. `bun run lint` is `next typegen`
+and then `bun lint --no-script`, Bun's built-in linter reading `eslint.config.ts`
+(a few seconds, where eslint took minutes); CI lints with it and editors keep running eslint on the same
+config. Bun installs dependencies and runs
+the scripts, the tests and every tool (prettier, the TypeScript CLIs,
 Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
 through Turborepo, which caches each task by its inputs: a second run with no
 changes replays the logs instead of re-running. To share results across machines
