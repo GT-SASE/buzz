@@ -186,6 +186,42 @@ describe("the officer's event list", () => {
     );
   });
 
+  it("names the event on every row's buttons, so a screen reader can tell the rows apart", async () => {
+    mount();
+    await screen.findAllByText("GBM 4");
+
+    const row = within(screen.getByRole("table"))
+      .getByText("Weekly sync")
+      .closest("tr")!;
+    const names = within(row)
+      .getAllByRole("link")
+      .concat(within(row).getAllByRole("button"))
+      .map((control) => control.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Attendance for Weekly sync",
+      "Open check-in for Weekly sync",
+      "Edit Weekly sync",
+      "Archive Weekly sync",
+    ]);
+  });
+
+  it("points an empty filter at the events that are under another one", async () => {
+    const user = userEvent.setup();
+    events = events.filter((event) => event.id === "e2");
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByText("No open events.")).toBeTruthy();
+    expect(
+      screen.getByText("The other event is under a different filter."),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Show all events" }));
+    expect((await screen.findAllByText("Old social")).length).toBeGreaterThan(
+      0,
+    );
+  });
+
   it("marks an event at capacity, and a series by its cadence", async () => {
     mount();
     await screen.findAllByText("GBM 4");
@@ -199,7 +235,7 @@ describe("the officer's event list", () => {
     mount();
 
     const [close] = await screen.findAllByRole("button", {
-      name: "Close check-in",
+      name: "Close check-in for GBM 4",
     });
     await user.click(close!);
 
@@ -222,7 +258,7 @@ describe("the officer's event list", () => {
     mount();
 
     const [close] = await screen.findAllByRole("button", {
-      name: "Close check-in",
+      name: "Close check-in for GBM 4",
     });
     await user.click(close!);
 
@@ -242,7 +278,9 @@ describe("the officer's event list", () => {
     const user = userEvent.setup();
     mount();
 
-    const [archive] = await screen.findAllByRole("button", { name: "Archive" });
+    const [archive] = await screen.findAllByRole("button", {
+      name: "Archive GBM 4",
+    });
     await user.click(archive!);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(
@@ -271,7 +309,9 @@ describe("the officer's event list", () => {
     });
     mount();
 
-    const [archive] = await screen.findAllByRole("button", { name: "Archive" });
+    const [archive] = await screen.findAllByRole("button", {
+      name: "Archive GBM 4",
+    });
     await user.click(archive!);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(
@@ -351,7 +391,9 @@ describe("creating and editing an event", () => {
     const row = within(screen.getByRole("table"))
       .getByText("Weekly sync")
       .closest("tr")!;
-    await user.click(within(row).getByRole("button", { name: "Edit" }));
+    await user.click(
+      within(row).getByRole("button", { name: "Edit Weekly sync" }),
+    );
     const title = await screen.findByLabelText("Event title");
     await user.clear(title);
     await user.type(title, "Weekly sync, new room");
