@@ -89,4 +89,10 @@ func scaleRow(out []byte, inter *image.RGBA, start, y, sh int, ratio, kernelScal
 	for p := range out {
 		out[p] = uint8(min(max(int(acc[p]/total+0.5), 0), 255)) //nolint:gosec // G115: clamped to 0 to 255.
 	}
+	// The kernel's negative lobes can push a colour past its alpha at a transparent edge,
+	// which is not a premultiplied colour: draw caps it there, and so does this.
+	for p := 0; p < len(out); p += 4 {
+		a := out[p+3]
+		out[p], out[p+1], out[p+2] = min(out[p], a), min(out[p+1], a), min(out[p+2], a)
+	}
 }
