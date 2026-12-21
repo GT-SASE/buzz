@@ -63,7 +63,7 @@ const stepLink =
 function StepLinks({ links }: { links: StepLink[] }) {
   if (links.length === 0) return null;
   return (
-    <p className="text-body-sm mt-5 flex flex-wrap gap-x-6 gap-y-2 font-semibold">
+    <p className="text-body-sm mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5 font-semibold">
       {links.map((link) =>
         link.external ? (
           <a
@@ -104,28 +104,27 @@ export default async function JoinPage() {
         body="Open to every Georgia Tech student: any major, any year, any background."
       />
 
-      <section className="px-5 sm:px-6">
-        <div className="max-w-content bg-dino-pale dino-hop-host mx-auto flex flex-col gap-6 rounded-xl p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:px-12 sm:pt-12 sm:pb-0">
+      <section aria-labelledby="join-hero-heading" className="px-5 sm:px-6">
+        <div className="max-w-content bg-dino-pale dino-hop-host border-navy/10 mx-auto flex flex-col gap-6 overflow-hidden rounded-xl border p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:px-12 sm:pt-12 sm:pb-0">
           <div className="sm:pb-12">
-            <p className="font-display text-navy text-h2 max-w-[18ch] font-bold text-balance">
+            <h2
+              id="join-hero-heading"
+              className="font-display text-navy text-h2 max-w-[18ch] font-bold text-balance"
+            >
               Free, open, and one meeting away.
-            </p>
-            <p className="text-ink-muted text-body mt-3 max-w-md">
+            </h2>
+            <p className="text-ink-muted text-body mt-3 max-w-md leading-relaxed">
               No application and no dues. Sign in to the member portal, then
               show up to any general body meeting.
             </p>
-            <div className="mt-6 flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
+            <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
               <Button
                 href={joinHref}
                 className="dino-trigger w-full justify-center sm:w-auto"
               >
                 Become a member
               </Button>
-              <Button
-                href="/events"
-                variant="outline"
-                className="w-full justify-center sm:w-auto"
-              >
+              <Button href="/events" variant="outline">
                 Find the next meeting
               </Button>
             </div>
@@ -141,17 +140,18 @@ export default async function JoinPage() {
         <ol role="list" className="grid gap-x-10 gap-y-10 md:grid-cols-3">
           {steps.map((step, i) => (
             <li key={step.title}>
-              <Card className="h-full">
+              <Card className="flex h-full flex-col">
                 <span
                   aria-hidden="true"
-                  className="text-eyebrow tracking-masthead text-gold-ink block font-semibold"
+                  className="text-eyebrow tracking-masthead text-gold-ink inline-flex items-center gap-2 font-semibold uppercase"
                 >
-                  0{i + 1}
+                  <span className="hex-face bg-gold-bright size-2 shrink-0" />
+                  Step 0{i + 1}
                 </span>
                 <h3 className="font-display text-navy text-h3 mt-4 font-bold">
                   {step.title}
                 </h3>
-                <p className="text-ink-muted text-body-sm mt-4 leading-relaxed">
+                <p className="text-ink-muted text-body-sm mt-3 leading-relaxed">
                   {step.body}
                 </p>
                 <StepLinks links={step.links} />
@@ -173,15 +173,15 @@ export default async function JoinPage() {
                   <h3 className="font-display text-navy text-h3 font-bold">
                     {committee.title}
                   </h3>
-                  <p className="text-ink-muted text-body-sm mt-4 leading-relaxed">
+                  <p className="text-ink-muted text-body-sm mt-3 leading-relaxed">
                     {committee.blurb}
                   </p>
-                  <ul className="text-ink-muted text-body-sm mt-5 grid gap-2">
+                  <ul className="text-ink-muted text-body-sm mt-5 grid gap-2.5">
                     {committee.responsibilities.map((item) => (
                       <li key={item} className="flex gap-3">
                         <span
                           aria-hidden="true"
-                          className="bg-gold-bright mt-1.5 size-1.5 shrink-0 rounded-full"
+                          className="bg-gold-bright mt-2 size-1.5 shrink-0 rounded-full"
                         />
                         <span>{item}</span>
                       </li>
@@ -190,24 +190,32 @@ export default async function JoinPage() {
                 </Card>
               ))}
             </div>
-            <ul className="text-ink-muted text-body-sm mt-10 grid gap-2 sm:grid-cols-2">
-              {committeeExpectations.map((item) => (
-                <li key={item} className="flex gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="bg-gold-bright mt-1.5 size-1.5 shrink-0 rounded-full"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-10">
-              <Button
-                href="/portal/committees"
-                className="w-full justify-center sm:w-auto"
-              >
-                Apply in the portal
-              </Button>
+            <div className="border-hairline bg-cream mt-10 rounded-xl border p-6 sm:p-8">
+              <h3 className="text-eyebrow tracking-masthead text-navy font-semibold uppercase">
+                What committee members can expect
+              </h3>
+              <ul className="text-ink-muted text-body-sm mt-4 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
+                {committeeExpectations.map((item) => (
+                  <li key={item} className="flex gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="bg-gold-bright mt-2 size-1.5 shrink-0 rounded-full"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="border-hairline mt-6 flex flex-col items-start gap-4 border-t pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <p className="text-body-sm text-navy font-semibold">
+                  Applications close {recruiting.closesLabel}.
+                </p>
+                <Button
+                  href="/portal/committees"
+                  className="w-full justify-center sm:w-auto"
+                >
+                  Apply in the portal
+                </Button>
+              </div>
             </div>
           </Section>
         </RecruitingGate>
@@ -219,7 +227,7 @@ export default async function JoinPage() {
         layout="split"
       >
         <div className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
-          <Card>
+          <Card className="flex h-full flex-col">
             <h3 className="font-display text-navy text-h3 font-bold">
               General body meetings
             </h3>
@@ -227,9 +235,9 @@ export default async function JoinPage() {
               {meetingRows.map((row) => (
                 <div
                   key={row.term}
-                  className="border-hairline grid grid-cols-[5.5rem_1fr] gap-x-6 border-t py-3"
+                  className="border-hairline grid gap-y-1 border-t py-3.5 sm:grid-cols-[5.5rem_1fr] sm:gap-x-6"
                 >
-                  <dt className="text-eyebrow tracking-masthead text-ink-muted pt-1 font-semibold uppercase">
+                  <dt className="text-eyebrow tracking-masthead text-ink-muted pt-0.5 font-semibold uppercase">
                     {row.term}
                   </dt>
                   <dd className="text-ink text-body-sm">{row.detail}</dd>
@@ -238,7 +246,7 @@ export default async function JoinPage() {
             </dl>
           </Card>
 
-          <Card>
+          <Card className="flex h-full flex-col">
             <div className="flex flex-wrap items-center gap-4">
               <h3 className="font-display text-navy text-h3 font-bold">Dues</h3>
               <Badge
@@ -253,7 +261,7 @@ export default async function JoinPage() {
               requirement. Chapter points come from showing up, not from paying
               in.
             </p>
-            <p className="text-body-sm mt-5 font-semibold">
+            <p className="text-body-sm mt-auto pt-5 font-semibold">
               <Link
                 href="/programs"
                 className={`${stepLink} inline-flex min-h-11 items-center`}
@@ -277,8 +285,8 @@ export default async function JoinPage() {
               name="faq"
               summary={faq.q}
               className="border-hairline last:border-b"
-              summaryClassName="font-display text-navy text-h3 gap-8 rounded-none py-6 font-bold"
-              panelClassName="text-ink-muted text-body max-w-measure pb-8 leading-relaxed"
+              summaryClassName="font-display text-navy text-h3 items-center gap-6 rounded-lg -mx-2 px-2 py-5 font-bold hover:bg-cream/60 hover:text-gold-ink transition-colors [&>svg]:size-5 [&>svg]:translate-y-0 [&>svg]:text-navy"
+              panelClassName="text-ink-muted text-body max-w-measure pb-6 leading-relaxed"
             >
               {faq.a}
             </Disclosure>
@@ -295,18 +303,25 @@ export default async function JoinPage() {
       </Section>
 
       <Section title="Find us here." size="sm">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          {site.socials.map((social) => (
-            <Button
-              key={social.id}
-              href={social.href}
-              variant="outline"
-              external
-            >
-              {social.label}
-            </Button>
-          ))}
-          <Button href={`mailto:${site.email}`}>Email us</Button>
+        <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+            {site.socials.map((social) => (
+              <Button
+                key={social.id}
+                href={social.href}
+                variant="outline"
+                external
+              >
+                {social.label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            href={`mailto:${site.email}`}
+            className="w-full justify-center sm:w-auto"
+          >
+            Email us
+          </Button>
         </div>
       </Section>
     </>

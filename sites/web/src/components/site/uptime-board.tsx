@@ -14,9 +14,24 @@ import {
 } from "~/lib/uptime";
 
 const headline = {
-  up: { label: "Everything is up.", pip: "bg-emerald-600" },
-  down: { label: "Something is down.", pip: "bg-destructive" },
-  stale: { label: "No recent check.", pip: "bg-ink-muted" },
+  up: {
+    label: "Everything is up.",
+    badge: "Operational",
+    pip: "bg-emerald-600",
+    badgeClass: "bg-emerald-700 text-white",
+  },
+  down: {
+    label: "Something is down.",
+    badge: "Degraded",
+    pip: "bg-destructive",
+    badgeClass: "bg-destructive text-white",
+  },
+  stale: {
+    label: "No recent check.",
+    badge: "Stale",
+    pip: "bg-ink-muted",
+    badgeClass: "bg-ink-muted text-white",
+  },
 } as const;
 
 const statLabel =
@@ -84,6 +99,7 @@ export function UptimeBoard({
     uptimeDataUrl ? null : "error",
   );
   const [selected, setSelected] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Library-free on purpose: this page ships no QueryClient, and react-query
   // would add its runtime to /status. The abort ends the request on unmount
@@ -107,23 +123,60 @@ export function UptimeBoard({
       });
 
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   if (summary === null) {
     return (
-      <p className="text-ink-muted text-body">Loading the latest check…</p>
+      <div>
+        <p role="status" className="text-ink-muted text-body">
+          Loading the latest check…
+        </p>
+        <div
+          aria-hidden="true"
+          className="mt-6 animate-pulse space-y-8 motion-reduce:animate-none"
+        >
+          <div className="bg-cream h-24 rounded-xl" />
+          <div className="grid grid-cols-3 gap-4 sm:gap-8">
+            <div className="bg-cream h-20 rounded-lg" />
+            <div className="bg-cream h-20 rounded-lg" />
+            <div className="bg-cream h-20 rounded-lg" />
+          </div>
+          <div className="bg-cream h-10 rounded-md" />
+        </div>
+      </div>
     );
   }
   if (summary === "error") {
     return (
-      <p className="text-ink-muted text-body">
-        Uptime history is not available right now.
-      </p>
+      <div
+        role="alert"
+        className="border-hairline border-t-gold bg-cream max-w-measure rounded-xl border border-t-2 px-6 py-7"
+      >
+        <p className="font-display text-navy text-h3 font-bold">
+          Uptime history is not available right now.
+        </p>
+        <p className="text-ink-muted text-body-sm mt-2 leading-relaxed">
+          The monitoring history could not be loaded. This does not mean the
+          chapter website is down.
+        </p>
+        {uptimeDataUrl && (
+          <button
+            type="button"
+            onClick={() => {
+              setSummary(null);
+              setAttempt((current) => current + 1);
+            }}
+            className="bg-navy hover:bg-navy-deep text-body-sm mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-2.5 font-semibold text-white transition"
+          >
+            Try again
+          </button>
+        )}
+      </div>
     );
   }
 
   const now = new Date();
-  const { label, pip } = headline[summary.state];
+  const { label, badge, pip, badgeClass } = headline[summary.state];
   const day =
     summary.days.find((entry) => entry.date === selected) ??
     summary.days.at(-1);
@@ -137,15 +190,29 @@ export function UptimeBoard({
 
   return (
     <div>
-      <div className="flex items-center gap-4">
-        <span className={`size-3 shrink-0 rounded-full ${pip}`} />
-        <h2 className="font-display text-navy text-h3 font-bold">{label}</h2>
+      <div className="border-hairline bg-cream/70 flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-5 sm:px-6">
+        <div>
+          <div className="flex items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              className={`size-3 shrink-0 rounded-full ${pip}`}
+            />
+            <h2 className="font-display text-navy text-h3 font-bold">
+              {label}
+            </h2>
+          </div>
+          <p className="text-ink-muted text-body-sm mt-1.5">
+            Last checked {ago(summary.checkedAt, now)}.
+          </p>
+        </div>
+        <span
+          className={`text-eyebrow tracking-caps rounded-full px-3 py-1 font-semibold uppercase ${badgeClass}`}
+        >
+          {badge}
+        </span>
       </div>
-      <p className="text-ink-muted text-body-sm mt-2">
-        Last checked {ago(summary.checkedAt, now)}.
-      </p>
 
-      <dl className="border-hairline mt-10 grid grid-cols-3 border-t">
+      <dl className="border-hairline mt-8 grid grid-cols-3 gap-x-3 border-t sm:mt-10 sm:gap-x-8">
         {summary.windows.map((window) => (
           <div key={window.days} className="border-hairline border-b py-5">
             <dt className={statLabel}>{window.days} days</dt>
@@ -164,7 +231,14 @@ export function UptimeBoard({
       </ul>
 
       {dailyHeading}
-      <div className="mt-6 flex h-10 gap-px">
+      <p className="text-ink-muted text-body-sm mt-2">
+        Select a day below to inspect per-feature uptime and incidents.
+      </p>
+      <div
+        role="group"
+        aria-label={`Daily uptime for the last ${barDays} days`}
+        className="mt-4 flex h-10 gap-px"
+      >
         {summary.days.map((entry) => (
           <button
             key={entry.date}
@@ -173,21 +247,56 @@ export function UptimeBoard({
             aria-label={`${formatDay(entry.date)}: ${entry.percent === null ? "no data" : formatPercent(entry.percent)}`}
             title={`${formatDay(entry.date)}: ${entry.percent === null ? "no data" : formatPercent(entry.percent)}`}
             onClick={() => setSelected(entry.date)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+                return;
+              }
+              event.preventDefault();
+              const sibling =
+                event.key === "ArrowLeft"
+                  ? event.currentTarget.previousElementSibling
+                  : event.currentTarget.nextElementSibling;
+              if (sibling instanceof HTMLButtonElement) {
+                sibling.focus();
+                sibling.click();
+              }
+            }}
             className={[
-              "focus-visible:outline-navy min-w-0 flex-1 rounded-[1px] transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2",
+              "min-w-0 flex-1 cursor-pointer rounded-[1px] transition-opacity hover:opacity-75",
               barColor(entry.percent),
               entry.date === day?.date &&
-                "outline-navy outline-2 outline-offset-2",
+                "ring-navy relative z-10 ring-2 ring-offset-1",
             ]
               .filter(Boolean)
               .join(" ")}
           />
         ))}
       </div>
-      <p className="text-ink-muted text-eyebrow tracking-caps mt-3 flex justify-between uppercase">
+      <div className="text-ink-muted text-eyebrow tracking-caps mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 uppercase">
         <span>{barDays} days ago</span>
+        <div
+          aria-hidden="true"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tracking-normal normal-case"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-xs bg-emerald-600" />
+            99.5%+
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="bg-gold size-2 rounded-xs" />
+            95–99.5%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="bg-destructive size-2 rounded-xs" />
+            &lt; 95%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="bg-hairline size-2 rounded-xs" />
+            No data
+          </span>
+        </div>
         <span>Today</span>
-      </p>
+      </div>
 
       {day && <DayDetail day={day} />}
     </div>
@@ -205,14 +314,15 @@ function FeatureCard({
     <li className="border-hairline border-t pt-5">
       <div className="flex items-baseline justify-between gap-4">
         <h4 className="text-navy text-body font-semibold">{feature.name}</h4>
-        <span className="text-ink-muted text-body-sm flex items-center gap-2">
+        <span className="text-ink-muted text-body-sm flex items-center gap-2 font-medium">
           <span
+            aria-hidden="true"
             className={`size-2 rounded-full ${feature.up ? "bg-emerald-600" : "bg-destructive"}`}
           />
           {feature.up ? "Up" : "Down"}
         </span>
       </div>
-      <dl className="mt-3 flex gap-8">
+      <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
         <div>
           <dt className={statLabel}>90-day uptime</dt>
           <dd className="text-ink text-body mt-1 font-semibold tabular-nums">
@@ -304,13 +414,27 @@ function ResponseChart({
         role="img"
         tabIndex={0}
         aria-label={`${feature.name} response time over the last 24 hours. Use the arrow keys to read each check.`}
-        className="focus-visible:outline-navy relative mt-1 h-18 touch-none focus-visible:outline-2 focus-visible:outline-offset-4"
+        className="relative mt-1 h-18 touch-none rounded-sm"
+        onPointerDown={(event) =>
+          pick(event.clientX, event.currentTarget.getBoundingClientRect())
+        }
         onPointerMove={(event) =>
           pick(event.clientX, event.currentTarget.getBoundingClientRect())
         }
         onPointerLeave={() => setActive(null)}
+        onFocus={() => setActive((current) => current ?? samples.length - 1)}
         onBlur={() => setActive(null)}
         onKeyDown={(event) => {
+          if (event.key === "Home") {
+            event.preventDefault();
+            setActive(0);
+            return;
+          }
+          if (event.key === "End") {
+            event.preventDefault();
+            setActive(samples.length - 1);
+            return;
+          }
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
           const step = event.key === "ArrowLeft" ? -1 : 1;
@@ -392,7 +516,7 @@ function ResponseChart({
               />
             )}
             <span
-              className="bg-paper border-hairline text-body-sm pointer-events-none absolute bottom-full mb-2 rounded-md border px-3 py-2 whitespace-nowrap shadow-sm"
+              className="bg-paper border-hairline text-body-sm pointer-events-none absolute bottom-full z-10 mb-2 rounded-md border px-3 py-2 whitespace-nowrap shadow-sm"
               style={{
                 left: left(active),
                 transform: `translateX(-${(x(active) / chartWidth) * 100}%)`,
@@ -408,6 +532,11 @@ function ResponseChart({
           </>
         )}
       </div>
+      <span className="sr-only" aria-live="polite">
+        {shown
+          ? `${feature.name}: ${shown.ms === null ? "Down" : formatMs(shown.ms)} at ${clock.format(shown.at)}`
+          : ""}
+      </span>
       <figcaption className="text-ink-muted text-eyebrow tracking-caps mt-2 flex justify-between uppercase">
         <span>24 hours ago</span>
         <span>Now</span>
@@ -420,9 +549,9 @@ function DayDetail({ day }: { day: DaySummary }) {
   return (
     <section
       aria-live="polite"
-      className="bg-cream mt-8 grid gap-8 p-6 sm:p-8 md:grid-cols-[1fr_1.4fr]"
+      className="border-hairline bg-cream mt-6 grid gap-8 rounded-xl border p-5 sm:p-8 md:grid-cols-[1fr_1.4fr]"
     >
-      <div>
+      <div className="min-w-0">
         <h4 className="font-display text-navy text-h3 font-bold">
           {formatDay(day.date)}
         </h4>
@@ -432,32 +561,46 @@ function DayDetail({ day }: { day: DaySummary }) {
             : `${formatPercent(day.percent)} of checks passed.`}
         </p>
         {day.percent !== null && (
-          <table className="text-body-sm mt-6 w-full">
-            <thead>
-              <tr className={`${statLabel} text-left`}>
-                <th className="pb-2 font-semibold">Feature</th>
-                <th className="pb-2 text-right font-semibold">Uptime</th>
-                <th className="pb-2 text-right font-semibold">Average</th>
-              </tr>
-            </thead>
-            <tbody>
-              {day.features.map((feature) => (
-                <tr key={feature.id} className="border-hairline border-t">
-                  <td className="text-ink py-2">{feature.name}</td>
-                  <td className="text-ink py-2 text-right tabular-nums">
-                    {formatPercent(feature.percent)}
-                  </td>
-                  <td className="text-ink py-2 text-right tabular-nums">
-                    {formatMs(feature.averageMs)}
-                  </td>
+          <div className="mt-6 overflow-x-auto">
+            <table className="text-body-sm w-full">
+              <thead>
+                <tr className={`${statLabel} text-left`}>
+                  <th scope="col" className="pr-3 pb-2 font-semibold">
+                    Feature
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 pb-2 text-right font-semibold"
+                  >
+                    Uptime
+                  </th>
+                  <th
+                    scope="col"
+                    className="pb-2 pl-3 text-right font-semibold"
+                  >
+                    Average
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {day.features.map((feature) => (
+                  <tr key={feature.id} className="border-hairline border-t">
+                    <td className="text-ink py-2.5 pr-3">{feature.name}</td>
+                    <td className="text-ink px-3 py-2.5 text-right tabular-nums">
+                      {formatPercent(feature.percent)}
+                    </td>
+                    <td className="text-ink py-2.5 pl-3 text-right tabular-nums">
+                      {formatMs(feature.averageMs)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      <div>
+      <div className="min-w-0">
         <p className={statLabel}>Failed checks</p>
         {day.incidents.length === 0 ? (
           <p className="text-ink text-body-sm mt-3">None.</p>
@@ -466,9 +609,9 @@ function DayDetail({ day }: { day: DaySummary }) {
             {day.incidents.map((incident) => (
               <li
                 key={`${incident.at.toISOString()}-${incident.name}`}
-                className="border-hairline text-body-sm flex flex-wrap gap-x-4 border-t py-2"
+                className="border-hairline text-body-sm flex flex-wrap gap-x-4 gap-y-1 border-t py-2.5"
               >
-                <span className="text-ink-muted w-24 shrink-0 tabular-nums">
+                <span className="text-ink-muted min-w-28 shrink-0 tabular-nums">
                   {clock.format(incident.at)}
                 </span>
                 <span className="text-ink font-semibold">{incident.name}</span>

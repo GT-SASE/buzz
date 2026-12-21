@@ -18,17 +18,20 @@ export default function StatusPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Status", "/status")} />
-      <PageHeader title="Site status." />
+      <PageHeader
+        title="Site status."
+        body="Live availability, response times, and 90-day uptime history for the SASE at Georgia Tech website and member portal."
+      />
 
       <Section size="sm">
         <UptimeBoard
           responseHeading={
-            <Eyebrow as="h3" className="mt-16">
+            <Eyebrow as="h3" className="mt-12 sm:mt-16">
               Response time, last 24 hours
             </Eyebrow>
           }
           dailyHeading={
-            <Eyebrow as="h3" className="mt-16">
+            <Eyebrow as="h3" className="mt-12 sm:mt-16">
               Daily uptime, last {barDays} days
             </Eyebrow>
           }

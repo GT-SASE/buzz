@@ -25,11 +25,11 @@ export function EventsToolbar({
   ] as const;
 
   return (
-    <div className="mb-10 flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
+    <div className="mb-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
       <nav aria-label="Calendar view">
         <ul
           role="list"
-          className="border-hairline inline-flex rounded-full border p-1"
+          className="border-hairline bg-cream/70 inline-flex gap-1 rounded-full border p-1"
         >
           {views.map((item) => {
             const current = item.id === view;
@@ -39,8 +39,10 @@ export function EventsToolbar({
                   href={item.href}
                   aria-current={current ? "page" : undefined}
                   className={cn(
-                    "text-body-sm inline-flex min-h-11 min-w-20 items-center justify-center rounded-full px-5 font-semibold transition",
-                    current ? "bg-navy text-white" : "text-navy hover:bg-cream",
+                    "text-body-sm inline-flex min-h-11 min-w-22 items-center justify-center rounded-full px-5 font-semibold transition",
+                    current
+                      ? "bg-navy text-white shadow-xs"
+                      : "text-navy hover:bg-paper/80",
                   )}
                 >
                   {item.label}
@@ -51,15 +53,22 @@ export function EventsToolbar({
         </ul>
       </nav>
 
-      <p className="text-ink-muted text-body-sm flex flex-wrap items-center gap-x-5">
-        <span>Subscribe to the calendar</span>
+      <div className="text-ink-muted text-body-sm flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="text-eyebrow tracking-caps font-semibold uppercase">
+          Subscribe
+        </span>
         <a href={webcalUrl} className={linkClass}>
           Calendar app
+          <span className="sr-only"> (subscribes to SASE GT events)</span>
         </a>
+        <span aria-hidden="true" className="text-hairline select-none">
+          /
+        </span>
         <a href={feedUrl} className={linkClass}>
           Feed link (.ics)
+          <span className="sr-only"> (SASE GT events calendar feed)</span>
         </a>
-      </p>
+      </div>
     </div>
   );
 }

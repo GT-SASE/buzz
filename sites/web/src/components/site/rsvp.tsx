@@ -334,12 +334,12 @@ const noSubscription = () => () => undefined;
  */
 
 const primary =
-  "bg-navy hover:bg-navy-deep text-body-sm inline-flex min-h-11 items-center justify-center rounded-full px-6 py-3 font-semibold text-white transition aria-disabled:opacity-70";
+  "bg-navy hover:bg-navy-deep text-body-sm inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-3 font-semibold text-white transition aria-disabled:cursor-wait aria-disabled:opacity-70";
 /** The site's primary `Button`, resolved, for the one RSVP that leads a page. */
 const primaryLarge =
-  "group bg-navy hover:bg-navy-deep text-body inline-flex items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 aria-disabled:opacity-70 max-sm:min-w-0 max-sm:whitespace-normal";
+  "group bg-navy hover:bg-navy-deep text-body inline-flex cursor-pointer items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 aria-disabled:cursor-wait aria-disabled:opacity-70 max-sm:min-w-0 max-sm:whitespace-normal";
 const quiet =
-  "text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center py-3 font-semibold underline decoration-2 underline-offset-4 transition aria-disabled:opacity-60";
+  "text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 cursor-pointer items-center py-3 font-semibold underline decoration-2 underline-offset-4 transition aria-disabled:cursor-wait aria-disabled:opacity-60";
 /** Going, at the pill's size, in the gold of the portal's "Going" badge. */
 const goingLarge =
   "bg-gold-bright text-navy text-body inline-flex items-center justify-center rounded-full px-7 py-4 font-bold [font-stretch:112%]";
@@ -503,7 +503,10 @@ export function RsvpControl({
         )}
       </div>
       {entry.error && (
-        <p role="alert" className="text-destructive text-body-sm pb-2">
+        <p
+          role="alert"
+          className="border-destructive bg-destructive/5 text-destructive text-body-sm mt-2 rounded-md border-l-2 px-3 py-2 font-medium"
+        >
           {entry.error}
         </p>
       )}

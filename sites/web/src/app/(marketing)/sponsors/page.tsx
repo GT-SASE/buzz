@@ -10,11 +10,11 @@ import {
 } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { SponsorWall } from "~/components/site/sponsor-wall";
+import { Badge } from "~/components/ui/badge";
 import {
   CardContent,
   CardFooter,
   CardHeader,
-  CardTitle,
   Card as UiCard,
 } from "~/components/ui/card";
 import { sponsorTiers } from "~/data/content";
@@ -89,13 +89,15 @@ export default function SponsorsPage() {
             : "The chapter is building its corporate partner roster for the coming year."
         }
       >
-        <dl className="grid gap-x-10 gap-y-12 md:grid-cols-3">
+        <dl className="grid gap-x-10 gap-y-8 md:grid-cols-3 md:gap-y-12">
           {reach.map((item) => (
             <Card key={item.label}>
               <Eyebrow as="dt" tone="gold" rule={false}>
                 {item.label}
               </Eyebrow>
-              <dd className="text-ink-muted text-body mt-4">{item.body}</dd>
+              <dd className="text-ink-muted text-body mt-4 leading-relaxed">
+                {item.body}
+              </dd>
             </Card>
           ))}
         </dl>
@@ -128,14 +130,24 @@ export default function SponsorsPage() {
               <UiCard
                 className={
                   i === 0
-                    ? "border-navy/45 flex-1 rounded-lg border-2 shadow-none"
-                    : "border-hairline flex-1 rounded-lg shadow-none"
+                    ? "border-navy bg-cream/40 flex-1 rounded-xl border-2 shadow-none"
+                    : "border-hairline flex-1 rounded-xl shadow-none"
                 }
               >
                 <CardHeader>
-                  <CardTitle className="text-eyebrow tracking-masthead text-gold-ink font-semibold uppercase">
-                    {tier.tier}
-                  </CardTitle>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-eyebrow tracking-masthead text-gold-ink font-semibold uppercase">
+                      {tier.tier}
+                    </h3>
+                    {i === 0 && (
+                      <Badge
+                        variant="secondary"
+                        className="bg-gold-bright text-navy text-eyebrow tracking-caps font-semibold uppercase"
+                      >
+                        Signature
+                      </Badge>
+                    )}
+                  </div>
                   <p className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
                     {tier.amount}
                   </p>
@@ -159,7 +171,7 @@ export default function SponsorsPage() {
                     ))}
                   </ul>
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="pt-2">
                   <Button
                     href={`mailto:${site.email}?subject=${encodeURIComponent(`${tier.tier} tier sponsorship`)}`}
                     variant={i === 0 ? "primary" : "outline"}
@@ -173,22 +185,32 @@ export default function SponsorsPage() {
           ))}
         </ul>
 
-        <div className="max-w-measure mt-14">
-          <p className="text-lead text-ink-muted">
-            Every tier is negotiable. Write to the chapter inbox and the officer
-            who handles corporate relations will pick it up.
-          </p>
-          <Button
-            href={packet.href}
-            external={packet.external}
-            className="mt-7 w-full justify-center sm:w-auto"
-          >
-            {packet.label}
-          </Button>
-          <p className="text-body-sm text-ink-muted mt-6">
-            Custom packages and single-event sponsorships are available. Mention
-            what you are recruiting for at {site.email}.
-          </p>
+        <div className="border-hairline bg-cream mt-12 rounded-xl border p-6 sm:p-8">
+          <div className="max-w-measure">
+            <h3 className="font-display text-navy text-h3 font-bold">
+              Need a custom package?
+            </h3>
+            <p className="text-body text-ink-muted mt-3 leading-relaxed">
+              Every tier is negotiable, and single-event sponsorships are
+              available. Write to the chapter inbox and the officer who handles
+              corporate relations will pick it up.
+            </p>
+            <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
+              <Button
+                href={packet.href}
+                external={packet.external}
+                className="w-full justify-center sm:w-auto"
+              >
+                {packet.label}
+              </Button>
+              <a
+                href={`mailto:${site.email}`}
+                className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold break-all underline decoration-2 underline-offset-4 transition"
+              >
+                {site.email}
+              </a>
+            </div>
+          </div>
         </div>
       </Section>
     </>
