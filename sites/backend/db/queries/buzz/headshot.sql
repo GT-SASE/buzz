@@ -32,7 +32,7 @@ ORDER BY u.name ASC;
 -- name: SaveBoardPhoto :exec
 -- One photo per member, replaced on every upload.
 INSERT INTO buzz_board_photo ("userId", "contentType", "byteSize", bytes, etag, "updatedAt")
-VALUES ($1, 'image/webp', $2, $3, $4, now())
+VALUES ($1, $5, $2, $3, $4, now())
 ON CONFLICT ("userId") DO UPDATE SET
   "contentType" = EXCLUDED."contentType",
   "byteSize" = EXCLUDED."byteSize",

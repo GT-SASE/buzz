@@ -17,8 +17,8 @@ const (
 
 	// maxConcurrent is how many images are decoded and scaled at once; the rest wait. With
 	// maxDecodeBytes and the dozen MB the banded scaler holds (scaleTempBudget) it bounds the
-	// memory uploads can take at about 2 x 250 MB however many arrive together, on an
-	// instance that serves other requests.
+	// memory uploads can take at about 2 x 216 MB (192 MiB and the scaler's 12 MB, then
+	// the output) however many arrive together, on an instance that serves other requests.
 	maxConcurrent = 2
 
 	// scaleTempBudget is the most the scaler's float temporary may take in one call; past it
@@ -45,10 +45,16 @@ const worstBytesPerPixel = 24
 
 // decodeBytesPerPixel is what the decoder for the file will hold per pixel of the image,
 // worked out from the header (cfg) alone. For a JPEG that is jpegBytesPerPixel, from its
-// SOF; the others come from the colour model.
+// SOF, and more for RGB; the others come from the colour model.
 func decodeBytesPerPixel(kind string, b []byte, cfg image.Config, jpegBytesPerPixel float64) float64 {
 	switch kind {
 	case "jpeg":
+		// DecodeConfig reports RGBA for a three-component frame the decoder takes for RGB
+		// (isRGB: no JFIF, and Adobe transform 0 or the ids R, G, B), which convertToRGB
+		// turns into an RGBA, 4 bytes a pixel on top of the planes.
+		if cfg.ColorModel == color.RGBAModel {
+			return jpegBytesPerPixel + 4
+		}
 		return jpegBytesPerPixel
 	case "png":
 		// The decoder makes the image in its own model, and an interlaced PNG also makes
@@ -60,10 +66,13 @@ func decodeBytesPerPixel(kind string, b []byte, cfg image.Config, jpegBytesPerPi
 			bpp = 1
 		default:
 			switch cfg.ColorModel {
+			// DecodeConfig stops at the IHDR and reports grey, but a tRNS chunk, which
+			// comes later, makes the reader build NRGBA (4) or NRGBA64 (8) instead. So
+			// grey counts as that, with a tRNS chunk or without.
 			case color.GrayModel:
-				bpp = 1
+				bpp = 4
 			case color.Gray16Model:
-				bpp = 2
+				bpp = 8
 			case color.RGBA64Model, color.NRGBA64Model:
 				bpp = 8
 			}
@@ -74,13 +83,10 @@ func decodeBytesPerPixel(kind string, b []byte, cfg image.Config, jpegBytesPerPi
 		return bpp
 	}
 	// WebP: lossy is 4:2:0 YCbCr (and an alpha plane); lossless is NRGBA and a working copy.
-	switch cfg.ColorModel {
-	case color.NRGBAModel:
+	if cfg.ColorModel == color.NRGBAModel {
 		return 8
-	case color.NYCbCrAModel:
-		return 2.5
 	}
-	return 1.5
+	return webpBytesPerPixel(b, cfg)
 }
 
 // jpegScans is how many scans the JPEG has.

@@ -60,6 +60,10 @@ mock.module(
   "../../sites/web/src/app/portal/(member)/admin/announcement/revalidate-announcement",
   () => ({ revalidateAnnouncement: () => Promise.resolve() }),
 );
+mock.module(
+  "../../sites/web/src/app/portal/(member)/settings/refresh-board",
+  () => ({ refreshBoard: () => Promise.resolve() }),
+);
 
 const { AnnouncementService } =
   await import("../../packages/contract/src/gen/buzz/v1/announcement_pb");

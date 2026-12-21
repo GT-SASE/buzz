@@ -2,17 +2,12 @@
  * The cap on an image upload. Vercel refuses a request body over 4.5 MB with a
  * plain-text 413 before any route runs, so a picker that lets a 4.5 to 5 MB
  * photo through ends in a failed upload with no reason. The cap has to leave
- * room for the multipart envelope, the routes say the same sentence the picker
- * does, and a 413 that is not JSON is still read as "too large".
+ * room for the multipart envelope, and a 413 that is not JSON is still read as "too large".
  */
-import { describe, expect, it, mock } from "bun:test";
-
-mock.module("server-only", () => ({}));
+import { describe, expect, it } from "bun:test";
 
 const { IMAGE_MAX_UPLOAD_BYTES, IMAGE_TOO_LARGE, uploadFailure } =
   await import("../../sites/web/src/lib/upload-limit");
-const { processHeadshot } = await import("../../sites/web/src/lib/headshot");
-const { processPageImage } = await import("../../sites/web/src/lib/page-image");
 
 /** Vercel's request body limit, read as 4.5 million bytes, the smaller reading. */
 const VERCEL_BODY_LIMIT = 4_500_000;
@@ -32,18 +27,6 @@ describe("the upload cap", () => {
 
     expect(body.byteLength).toBeGreaterThan(IMAGE_MAX_UPLOAD_BYTES);
     expect(body.byteLength).toBeLessThan(VERCEL_BODY_LIMIT);
-  });
-
-  it("is what the routes enforce, in the sentence the picker uses", async () => {
-    const over = new Uint8Array(IMAGE_MAX_UPLOAD_BYTES + 1);
-
-    expect(await processHeadshot(over)).toEqual({ error: IMAGE_TOO_LARGE });
-    expect(await processPageImage(over)).toEqual({ error: IMAGE_TOO_LARGE });
-    // A file at the cap passes the size gate and is stopped by the next check.
-    const at = new Uint8Array(IMAGE_MAX_UPLOAD_BYTES);
-    expect(await processHeadshot(at)).toEqual({
-      error: "Upload a JPEG, PNG or WebP image.",
-    });
   });
 });
 

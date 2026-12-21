@@ -2,6 +2,8 @@ package imageproc
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -95,7 +97,7 @@ func TestAtMostTwoImagesAreProcessedAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { _, err := PageImage(in.Bytes()); done <- err }()
+	go func() { _, err := PageImage(t.Context(), in.Bytes()); done <- err }()
 	select {
 	case err := <-done:
 		t.Fatalf("a third image was processed while two were in flight: %v", err)
@@ -113,4 +115,38 @@ func TestAtMostTwoImagesAreProcessedAtOnce(t *testing.T) {
 	}
 	<-slots
 	released = true
+}
+
+// An upload that waits for a place stops waiting when its caller is gone, and is not decoded.
+func TestWaitingForAPlaceEndsWithTheContext(t *testing.T) {
+	for range maxConcurrent {
+		slots <- struct{}{}
+	}
+	t.Cleanup(func() {
+		for range maxConcurrent {
+			<-slots
+		}
+	})
+
+	var in bytes.Buffer
+	if err := png.Encode(&in, image.NewGray(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { _, err := Headshot(ctx, in.Bytes()); done <- err }()
+	select {
+	case err := <-done:
+		t.Fatalf("returned before the caller was gone: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("error %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still waiting for a place after the context was cancelled")
+	}
 }

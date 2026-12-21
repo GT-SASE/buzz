@@ -124,6 +124,17 @@ destination = { service = "backend" }
 source = "/api/portal/admin/members/(.*)/resume"
 destination = { service = "backend" }
 
+# The image upload routes read the session cookie themselves too
+# (cmd/server/uploads.go). Exact paths: nothing else under /api/admin or
+# /api/portal goes to the backend.
+[[rewrites]]
+source = "/api/portal/headshot"
+destination = { service = "backend" }
+
+[[rewrites]]
+source = "/api/admin/page-image"
+destination = { service = "backend" }
+
 # The public image routes (cmd/server/images.go): a stored page image, and the
 # board photo of someone who holds a seat. No folder of the web app holds
 # /page-image any more, so a rewrite source counts as a taken first segment

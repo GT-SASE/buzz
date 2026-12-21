@@ -13,12 +13,12 @@ import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
 
 /**
- * The methods only the Next upload routes call (the calls `rpc/upload.ts` makes,
- * and the two `Reserve*` calls that come before an image upload). The routes check
- * the file before Go sees it: sharp re-encodes an image and Go's own check reads
- * only the first bytes, and Go counts the limiter token on the route's first call.
- * A browser that called them here would skip all of that, so the proxy never
- * forwards them.
+ * The methods only the Go upload routes (`cmd/server/{resume,uploads}.go`) call,
+ * with `Reserve*` counting the limiter token before an image is decoded. The
+ * routes check the file before the service stores it (a PDF's own rules, and
+ * `imageproc` re-encoding an image), and the service's own RPCs trust their
+ * caller for less. A browser that called them here would skip all of that, so
+ * the proxy never forwards them. They go with the contract's upload methods.
  */
 export const ROUTE_ONLY: ReadonlySet<string> = new Set([
   "buzz.v1.HeadshotService/ReserveUpload",

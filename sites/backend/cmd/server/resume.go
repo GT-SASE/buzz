@@ -80,7 +80,7 @@ func mountResume(engine *gin.Engine, svc resumeService, authenticate authenticat
 // formUpload is the "file" entry of a form, as a browser's FormData gives it.
 type formUpload struct {
 	isFile      bool // the first entry named "file" has a file name, even an empty one
-	tooLarge    bool // it is over resume.MaxBytes: its bytes were not kept
+	tooLarge    bool // it is over the limit readForm was given: its bytes were not kept
 	name        string
 	contentType string
 	data        []byte
@@ -88,8 +88,9 @@ type formUpload struct {
 
 // readForm reads a whole multipart form. Any fault of the form (not multipart, no
 // boundary, a part that is cut short or malformed, a body over body's limit) is an
-// error, as it was for the web's formData(), which parsed all of it or none.
-func readForm(body io.Reader, contentType string) (formUpload, error) {
+// error, as it was for the web's formData(), which parsed all of it or none. A
+// file over limit bytes is not kept.
+func readForm(body io.Reader, contentType string, limit int) (formUpload, error) {
 	var f formUpload
 	mediaType, params, err := mime.ParseMediaType(contentType)
 	if err != nil || mediaType != "multipart/form-data" || params["boundary"] == "" {
@@ -123,11 +124,11 @@ func readForm(body io.Reader, contentType string) (formUpload, error) {
 			continue
 		}
 		f.contentType = part.Header.Get("Content-Type")
-		data, err := io.ReadAll(io.LimitReader(part, resume.MaxBytes+1))
+		data, err := io.ReadAll(io.LimitReader(part, int64(limit)+1))
 		if err != nil {
 			return f, err
 		}
-		f.tooLarge = len(data) > resume.MaxBytes
+		f.tooLarge = len(data) > limit
 		if !f.tooLarge {
 			f.data = data
 		}
@@ -142,11 +143,11 @@ func allowSlowUpload(w http.ResponseWriter) {
 	rc := http.NewResponseController(w)
 	now := time.Now()
 	if err := rc.SetReadDeadline(now.Add(uploadReadTimeout)); err != nil {
-		slog.Warn("resume upload keeps the server's read deadline", "err", err)
+		slog.Warn("upload keeps the server's read deadline", "err", err)
 		return
 	}
 	if err := rc.SetWriteDeadline(now.Add(uploadReadTimeout + callTimeout + uploadAnswerSlack)); err != nil {
-		slog.Warn("resume upload keeps the server's write deadline", "err", err)
+		slog.Warn("upload keeps the server's write deadline", "err", err)
 	}
 }
 
@@ -166,6 +167,34 @@ func (f *faultReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// receiveForm reads the form of an upload whose file may have limit bytes, and
+// answers for a form that cannot be used, so that its caller goes on only when ok:
+// 413 for a body over the limit and a form's envelope, 408 for a body that did
+// not arrive, 400 noFile for a form with no file (or a form that does not parse)
+// and 400 tooLarge for a file over the limit.
+func receiveForm(c *gin.Context, limit int, noFile, tooLarge string) (form formUpload, ok bool) {
+	allowSlowUpload(c.Writer)
+	body := &faultReader{ReadCloser: c.Request.Body}
+	form, err := readForm(http.MaxBytesReader(c.Writer, body, int64(limit)+uploadFormSlack), c.GetHeader("Content-Type"), limit)
+	var overflow *http.MaxBytesError
+	switch {
+	case errors.As(err, &overflow):
+		refuse(c, http.StatusRequestEntityTooLarge, tooLarge)
+	case body.err != nil:
+		// The connection failed, or the body did not arrive in time: not a
+		// fault of the form, so not the sentence of one.
+		slog.Warn("upload body failed", "err", body.err)
+		refuse(c, http.StatusRequestTimeout, "The upload did not finish. Check your connection and try again.")
+	case err != nil || !form.isFile:
+		refuse(c, http.StatusBadRequest, noFile)
+	case form.tooLarge:
+		refuse(c, http.StatusBadRequest, tooLarge)
+	default:
+		return form, true
+	}
+	return form, false
+}
+
 // uploadResume is POST /api/portal/resume. It answers the saved file's name, size
 // and time.
 func uploadResume(svc resumeService) gin.HandlerFunc {
@@ -180,25 +209,8 @@ func uploadResume(svc resumeService) gin.HandlerFunc {
 			return
 		}
 
-		allowSlowUpload(c.Writer)
-		body := &faultReader{ReadCloser: c.Request.Body}
-		form, err := readForm(http.MaxBytesReader(c.Writer, body, most), c.GetHeader("Content-Type"))
-		var overflow *http.MaxBytesError
-		switch {
-		case errors.As(err, &overflow):
-			refuse(c, http.StatusRequestEntityTooLarge, resume.TooLarge)
-			return
-		case body.err != nil:
-			// The connection failed, or the body did not arrive in time: not a
-			// fault of the form, so not the sentence of one.
-			slog.Warn("resume upload body failed", "err", body.err)
-			refuse(c, http.StatusRequestTimeout, "The upload did not finish. Check your connection and try again.")
-			return
-		case err != nil || !form.isFile:
-			refuse(c, http.StatusBadRequest, "Choose a PDF to upload.")
-			return
-		case form.tooLarge:
-			refuse(c, http.StatusBadRequest, resume.TooLarge)
+		form, ok := receiveForm(c, resume.MaxBytes, "Choose a PDF to upload.", resume.TooLarge)
+		if !ok {
 			return
 		}
 
@@ -222,9 +234,11 @@ func uploadResume(svc resumeService) gin.HandlerFunc {
 }
 
 // validUTF8 is s with each run of bytes that are not UTF-8 replaced by U+FFFD, as
-// decoding a header made it for the web. A name or type is text from a header,
-// and Postgres refuses text that is not UTF-8.
+// decoding a header made it for the web, and with its NULs dropped. A name or type is
+// text from a header, and Postgres refuses text that is not UTF-8 or holds a NUL (a name
+// can carry one as a filename* of %00).
 func validUTF8(s string) string {
+	s = strings.ReplaceAll(s, "\x00", "")
 	if utf8.ValidString(s) {
 		return s
 	}

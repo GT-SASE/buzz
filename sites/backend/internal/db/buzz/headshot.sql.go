@@ -136,7 +136,7 @@ func (q *Queries) LatestPublishedElection(ctx context.Context) (string, error) {
 
 const saveBoardPhoto = `-- name: SaveBoardPhoto :exec
 INSERT INTO buzz_board_photo ("userId", "contentType", "byteSize", bytes, etag, "updatedAt")
-VALUES ($1, 'image/webp', $2, $3, $4, now())
+VALUES ($1, $5, $2, $3, $4, now())
 ON CONFLICT ("userId") DO UPDATE SET
   "contentType" = EXCLUDED."contentType",
   "byteSize" = EXCLUDED."byteSize",
@@ -146,10 +146,11 @@ ON CONFLICT ("userId") DO UPDATE SET
 `
 
 type SaveBoardPhotoParams struct {
-	UserId   string
-	ByteSize int32
-	Bytes    string
-	Etag     string
+	UserId      string
+	ByteSize    int32
+	Bytes       string
+	Etag        string
+	ContentType string
 }
 
 // One photo per member, replaced on every upload.
@@ -159,6 +160,7 @@ func (q *Queries) SaveBoardPhoto(ctx context.Context, arg SaveBoardPhotoParams) 
 		arg.ByteSize,
 		arg.Bytes,
 		arg.Etag,
+		arg.ContentType,
 	)
 	return err
 }

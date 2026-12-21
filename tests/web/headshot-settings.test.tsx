@@ -9,6 +9,11 @@ mock.module("sonner", () => ({
   toast: { success: () => undefined, error: () => undefined },
 }));
 
+mock.module(
+  "../../sites/web/src/app/portal/(member)/settings/refresh-board",
+  () => ({ refreshBoard: () => Promise.resolve() }),
+);
+
 const { HeadshotSettings } =
   await import("../../sites/web/src/app/portal/(member)/settings/headshot-settings");
 

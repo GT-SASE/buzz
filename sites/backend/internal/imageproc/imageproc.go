@@ -9,6 +9,7 @@ package imageproc
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -71,9 +72,9 @@ type Image struct {
 
 // Headshot is a board photo: a 400 by 400 JPEG, cropped to fill the square (and scaled
 // up when the upload is smaller), q82, at most 200 KB. Transparency is flattened onto
-// white.
-func Headshot(b []byte) (Image, error) {
-	return process(b, spec{
+// white. It waits for a free place until ctx is done, and returns ctx's error then.
+func Headshot(ctx context.Context, b []byte) (Image, error) {
+	return process(ctx, b, spec{
 		quality:  headshotQuality,
 		maxBytes: HeadshotMaxBytes,
 		plan:     headshotPlan,
@@ -82,8 +83,9 @@ func Headshot(b []byte) (Image, error) {
 
 // PageImage is an image for a page: at most 1600 px wide (never scaled up) and 10000 px
 // tall, at most 1 MB. It is a JPEG at q80, or a PNG when the image has real transparency.
-func PageImage(b []byte) (Image, error) {
-	return process(b, spec{
+// It waits for a free place until ctx is done, and returns ctx's error then.
+func PageImage(ctx context.Context, b []byte) (Image, error) {
+	return process(ctx, b, spec{
 		quality:    pageQuality,
 		maxBytes:   PageImageMaxBytes,
 		plan:       pagePlan,
@@ -126,7 +128,7 @@ func pagePlan(w, h int) (image.Rectangle, int, int) {
 	return image.Rect(0, 0, w, h), outW, outH
 }
 
-func process(b []byte, s spec) (Image, error) {
+func process(ctx context.Context, b []byte, s spec) (Image, error) {
 	if len(b) == 0 {
 		return Image{}, ErrEmpty
 	}
@@ -172,7 +174,16 @@ func process(b []byte, s spec) (Image, error) {
 		return Image{}, ErrTooTall
 	}
 
-	slots <- struct{}{} // At most maxConcurrent images are in memory at once.
+	// At most maxConcurrent images are in memory at once; a caller that is gone stops waiting.
+	// The check first, because a select with a free place and a done context picks either.
+	if err := ctx.Err(); err != nil {
+		return Image{}, err
+	}
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return Image{}, ctx.Err()
+	}
 	defer func() { <-slots }()
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {

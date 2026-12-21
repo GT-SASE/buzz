@@ -122,7 +122,7 @@ func (q *Queries) PageFollowDraft(ctx context.Context, arg PageFollowDraftParams
 
 const pageImageInsert = `-- name: PageImageInsert :one
 INSERT INTO buzz_page_image ("contentType", "byteSize", width, height, bytes, etag, "createdById")
-VALUES ('image/webp', $1, $2, $3, $4, $5, $6)
+VALUES ($7, $1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
@@ -133,6 +133,7 @@ type PageImageInsertParams struct {
 	Bytes       string
 	Etag        string
 	CreatedById pgtype.Text
+	ContentType string
 }
 
 // The id and the instant come from the column defaults.
@@ -144,6 +145,7 @@ func (q *Queries) PageImageInsert(ctx context.Context, arg PageImageInsertParams
 		arg.Bytes,
 		arg.Etag,
 		arg.CreatedById,
+		arg.ContentType,
 	)
 	var id string
 	err := row.Scan(&id)

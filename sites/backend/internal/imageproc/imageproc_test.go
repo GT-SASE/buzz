@@ -2,6 +2,7 @@ package imageproc_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -237,7 +238,7 @@ func checkSize(t *testing.T, img imageproc.Image, decoded image.Image) {
 
 func mustPageImage(t *testing.T, b []byte) imageproc.Image {
 	t.Helper()
-	img, err := imageproc.PageImage(b)
+	img, err := imageproc.PageImage(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +247,7 @@ func mustPageImage(t *testing.T, b []byte) imageproc.Image {
 
 func mustHeadshot(t *testing.T, b []byte) imageproc.Image {
 	t.Helper()
-	img, err := imageproc.Headshot(b)
+	img, err := imageproc.Headshot(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,19 +438,19 @@ func TestPageImageScalesDownAndNeverUp(t *testing.T) {
 }
 
 func TestPageImageHeightLimit(t *testing.T) {
-	if _, err := imageproc.PageImage(encodePNG(t, solid(1, 10_000, color.NRGBA{A: 255}))); err != nil {
+	if _, err := imageproc.PageImage(t.Context(), encodePNG(t, solid(1, 10_000, color.NRGBA{A: 255}))); err != nil {
 		t.Errorf("1x10000: %v", err)
 	}
-	if _, err := imageproc.PageImage(encodePNG(t, solid(1, 10_001, color.NRGBA{A: 255}))); !errors.Is(err, imageproc.ErrTooTall) {
+	if _, err := imageproc.PageImage(t.Context(), encodePNG(t, solid(1, 10_001, color.NRGBA{A: 255}))); !errors.Is(err, imageproc.ErrTooTall) {
 		t.Errorf("1x10001: %v, want ErrTooTall", err)
 	}
 	// The height that counts is the stored one: 1700x10700 scales to 1600x10071.
 	tall := image.NewGray(image.Rect(0, 0, 1700, 10_700))
-	if _, err := imageproc.PageImage(encodePNG(t, tall)); !errors.Is(err, imageproc.ErrTooTall) {
+	if _, err := imageproc.PageImage(t.Context(), encodePNG(t, tall)); !errors.Is(err, imageproc.ErrTooTall) {
 		t.Errorf("1700x10700: %v, want ErrTooTall", err)
 	}
 	// The headshot has no height rule: a tall photo is cropped.
-	if _, err := imageproc.Headshot(encodePNG(t, tall)); err != nil {
+	if _, err := imageproc.Headshot(t.Context(), encodePNG(t, tall)); err != nil {
 		t.Errorf("headshot of 1700x10700: %v", err)
 	}
 }
@@ -579,8 +580,8 @@ func TestRefusals(t *testing.T) {
 		{"an animated WebP cut short", fixture(t, "animated.webp")[:100], imageproc.ErrUnreadable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for name, process := range map[string]func([]byte) (imageproc.Image, error){"Headshot": imageproc.Headshot, "PageImage": imageproc.PageImage} {
-				out, err := process(tc.in)
+			for name, process := range map[string]func(context.Context, []byte) (imageproc.Image, error){"Headshot": imageproc.Headshot, "PageImage": imageproc.PageImage} {
+				out, err := process(t.Context(), tc.in)
 				if tc.name == "exactly 5 MB" {
 					// A JPEG followed by 5 MB of zeros is a valid JPEG with trailing bytes.
 					if err != nil {
@@ -602,10 +603,38 @@ func TestRefusals(t *testing.T) {
 // ihdr is a PNG that is only its header: the size, 8 or 16 bits of RGBA, and the
 // interlace method (0 none, 1 Adam7).
 func ihdr(w, h uint32, depth, interlace byte) []byte {
+	return ihdrOf(w, h, depth, 6, interlace)
+}
+
+// ihdrOf is ihdr with the colour type (0 grey, 2 RGB, 6 RGBA) and the chunks that follow
+// the header, before the end of the file (a tRNS, say).
+func ihdrOf(w, h uint32, depth, colorType, interlace byte, chunks ...[]byte) []byte {
 	data := binary.BigEndian.AppendUint32(nil, w)
 	data = binary.BigEndian.AppendUint32(data, h)
-	data = append(data, depth, 6, 0, 0, interlace)
-	return append(append([]byte("\x89PNG\r\n\x1a\n"), pngChunk("IHDR", data)...), pngChunk("IEND", nil)...)
+	data = append(data, depth, colorType, 0, 0, interlace)
+	out := append([]byte("\x89PNG\r\n\x1a\n"), pngChunk("IHDR", data)...)
+	for _, c := range chunks {
+		out = append(out, c...)
+	}
+	return append(out, pngChunk("IEND", nil)...)
+}
+
+// rgbJPEG is a frame header of three full-size components that the decoder takes for RGB:
+// no JFIF segment, and either the ids R, G, B or an Adobe segment with transform 0.
+func rgbJPEG(marker byte, w, h uint16, ids string, adobe bool, sampling ...byte) []byte {
+	payload := binary.BigEndian.AppendUint16([]byte{8}, h)
+	payload = binary.BigEndian.AppendUint16(payload, w)
+	payload = append(payload, byte(len(sampling))) //nolint:gosec // G115: a few components.
+	for i, s := range sampling {
+		payload = append(payload, ids[i], s, 0)
+	}
+	out := []byte{0xff, 0xd8}
+	if adobe {
+		out = append(out, segment(0xee, []byte("Adobe\x00\x64\x00\x00\x00\x00\x00"))...)
+	}
+	out = append(out, segment(marker, payload)...)
+	// Without a JFIF segment DecodeConfig reads on to the scan, so there is one.
+	return append(out, segment(0xda, []byte{1, 1, 0, 0, 63, 0})...)
 }
 
 // sofOnly is a JPEG that is only a JFIF segment and a frame header (SOF marker 0xc0 for
@@ -623,10 +652,23 @@ func sofOnly(marker byte, w, h uint16, sampling ...byte) []byte {
 }
 
 // vp8x is a WebP that is only its VP8X header, with a canvas of the size.
-func vp8x(w, h uint32) []byte {
-	body := []byte("WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00")
+func vp8x(w, h uint32) []byte { return vp8xWith(w, h, 0) }
+
+// vp8xWith is vp8x with the flags byte and the chunks that follow the header, each as
+// the chunk's type and its payload (a VP8L body, an ALPH chunk).
+func vp8xWith(w, h uint32, flags byte, chunks ...[2]string) []byte {
+	body := []byte("WEBPVP8X\x0a\x00\x00\x00")
+	body = append(body, flags, 0, 0, 0)
 	body = append(body, binary.LittleEndian.AppendUint32(nil, w-1)[:3]...) // 24 bit, little endian
 	body = append(body, binary.LittleEndian.AppendUint32(nil, h-1)[:3]...)
+	for _, c := range chunks {
+		body = append(body, c[0]...)
+		body = binary.LittleEndian.AppendUint32(body, uint32(len(c[1]))) //nolint:gosec // G115: a few bytes.
+		body = append(body, c[1]...)
+		if len(c[1])%2 == 1 {
+			body = append(body, 0)
+		}
+	}
 	return append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...) //nolint:gosec // G115: 22.
 }
 
@@ -651,8 +693,8 @@ func TestHeaderClaimingTooManyPixelsIsRefusedBeforeDecoding(t *testing.T) {
 		"WebP canvas 16384x8192": vp8x(16_384, 8_192),
 	} {
 		t.Run(name, func(t *testing.T) {
-			for _, process := range []func([]byte) (imageproc.Image, error){imageproc.Headshot, imageproc.PageImage} {
-				_, err := process(src)
+			for _, process := range []func(context.Context, []byte) (imageproc.Image, error){imageproc.Headshot, imageproc.PageImage} {
+				_, err := process(t.Context(), src)
 				if !errors.Is(err, imageproc.ErrUnreadable) || !strings.Contains(err.Error(), "pixel limit") {
 					t.Errorf("error %v, want ErrUnreadable from the pixel limit", err)
 				}
@@ -661,7 +703,7 @@ func TestHeaderClaimingTooManyPixelsIsRefusedBeforeDecoding(t *testing.T) {
 	}
 
 	// 40000x1000 is exactly the limit: past the header check, then the missing data fails it.
-	_, err := imageproc.PageImage(png8(40_000, 1000))
+	_, err := imageproc.PageImage(t.Context(), png8(40_000, 1000))
 	if !errors.Is(err, imageproc.ErrUnreadable) || strings.Contains(err.Error(), "pixel limit") || strings.Contains(err.Error(), "to decode") {
 		t.Errorf("40000x1000: %v, want it past the limits and unreadable for its missing data", err)
 	}
@@ -676,7 +718,7 @@ func TestSizeCaps(t *testing.T) {
 	for i := range noise.Pix {
 		noise.Pix[i] = 255 * byte(rng.UintN(2)) //nolint:gosec // G115: 0 or 1.
 	}
-	if _, err := imageproc.PageImage(encodePNG(t, noise)); !errors.Is(err, imageproc.ErrTooDetailed) {
+	if _, err := imageproc.PageImage(t.Context(), encodePNG(t, noise)); !errors.Is(err, imageproc.ErrTooDetailed) {
 		t.Errorf("page image of noise: %v, want ErrTooDetailed", err)
 	}
 
@@ -726,8 +768,8 @@ func TestMetadataIsDropped(t *testing.T) {
 		if !bytes.Contains(src, []byte(marker)) {
 			t.Fatal("the input has no secret")
 		}
-		for name, process := range map[string]func([]byte) (imageproc.Image, error){"Headshot": imageproc.Headshot, "PageImage": imageproc.PageImage} {
-			out, err := process(src)
+		for name, process := range map[string]func(context.Context, []byte) (imageproc.Image, error){"Headshot": imageproc.Headshot, "PageImage": imageproc.PageImage} {
+			out, err := process(t.Context(), src)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -791,8 +833,8 @@ func FuzzUpload(f *testing.F) {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		for _, process := range []func([]byte) (imageproc.Image, error){imageproc.Headshot, imageproc.PageImage} {
-			out, err := process(b)
+		for _, process := range []func(context.Context, []byte) (imageproc.Image, error){imageproc.Headshot, imageproc.PageImage} {
+			out, err := process(t.Context(), b)
 			if err != nil {
 				continue
 			}
