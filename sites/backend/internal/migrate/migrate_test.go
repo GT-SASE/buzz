@@ -435,6 +435,68 @@ func TestTheParityTableIsDroppedFromZeroAndAfterAdopt(t *testing.T) {
 	})
 }
 
+// Migration 00004 lets the two image tables hold a JPEG or a PNG as well as the WebP they
+// were made for, and nothing else. Its Down puts the WebP-only rule back, and refuses
+// while a row of another type is stored rather than delete an upload.
+func TestImageTypesMigrationWidensTheChecksAndDownRestoresThem(t *testing.T) {
+	dbURL := emptyDatabase(t, migrate.Buzz)
+	conn := open(t, dbURL)
+	if _, err := migrate.Up(t.Context(), conn, migrate.Buzz); err != nil {
+		t.Fatal(err)
+	}
+	execSQL(t, dbURL, `INSERT INTO buzz_user (id, email) VALUES ('u1', 'u1@gatech.edu'), ('u2', 'u2@gatech.edu'), ('u3', 'u3@gatech.edu'), ('u4', 'u4@gatech.edu')`)
+
+	store := func(contentType string, n int) error {
+		t.Helper()
+		pg, err := pgx.Connect(t.Context(), dbURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = pg.Close(context.WithoutCancel(t.Context())) }()
+		etag := strings.Repeat("a", 32)
+		if _, err := pg.Exec(t.Context(), `INSERT INTO buzz_board_photo ("userId", "contentType", "byteSize", bytes, etag) VALUES ($1, $2, 3, 'YWJj', $3)`, "u"+strconv.Itoa(n), contentType, etag); err != nil {
+			return err
+		}
+		_, err = pg.Exec(t.Context(), `INSERT INTO buzz_page_image ("contentType", "byteSize", width, height, bytes, etag) VALUES ($1, 3, 1, 1, 'YWJj', $2)`, contentType, etag)
+		return err
+	}
+	refused := func(err error) bool {
+		var pgErr *pgconn.PgError
+		return errors.As(err, &pgErr) && pgErr.Code == "23514"
+	}
+
+	for i, contentType := range []string{"image/webp", "image/jpeg", "image/png"} {
+		if err := store(contentType, i+1); err != nil {
+			t.Errorf("%s after Up: %v", contentType, err)
+		}
+	}
+	if err := store("image/gif", 4); !refused(err) {
+		t.Errorf("image/gif after Up: %v, want the CHECK to refuse it", err)
+	}
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, migrate.Buzz.FS, goose.WithTableName(migrate.Buzz.Ledger))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const image = 4 // 00004_image_types.sql
+	if _, err := provider.DownTo(t.Context(), image-1); err == nil {
+		t.Error("Down with a JPEG and a PNG stored succeeded, want it refused")
+	}
+	execSQL(t, dbURL, `DELETE FROM buzz_board_photo WHERE "contentType" <> 'image/webp'; DELETE FROM buzz_page_image WHERE "contentType" <> 'image/webp'`)
+	if _, err := provider.DownTo(t.Context(), image-1); err != nil {
+		t.Fatalf("Down once only WebP is stored: %v", err)
+	}
+	if err := store("image/jpeg", 4); !refused(err) {
+		t.Errorf("image/jpeg after Down: %v, want the CHECK to refuse it", err)
+	}
+	if _, err := provider.UpTo(t.Context(), image); err != nil {
+		t.Fatalf("Up again: %v", err)
+	}
+	if err := store("image/jpeg", 4); err != nil {
+		t.Errorf("image/jpeg after Up again: %v", err)
+	}
+}
+
 // The owner's role carries the request path's 10 s statement_timeout on Neon, which
 // would cancel a slow migration halfway, and waits on a lock without end. Open's
 // connections run with their own: a long statement, a short wait for a lock.
