@@ -57,12 +57,13 @@ jobs:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-
-      # tsrs is a beta Rust port of TypeScript 7.1: an early look that never
-      # gates a merge. Its false positives have forced code workarounds before.
+      # tsrs is the Rust port of the TypeScript 7.1 checker: a fast early look
+      # that never gates a merge. Its false positives have forced code
+      # workarounds before.
       # The Go service is checked by the go job, which sets up Go.
       - run: bun x turbo run typecheck //#typecheck:self --filter='!@buzz/backend'
         continue-on-error: true
-      # tsc is the deciding check until tsrs has a stable release.
+      # tsc is the deciding check.
       - run: bun x turbo run //#format:check typecheck:tsc //#typecheck:tsc:self
 
   test:

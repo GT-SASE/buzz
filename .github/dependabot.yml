@@ -50,7 +50,7 @@ updates:
       # below 6.1.0 and which refuses TypeScript 7 (see AGENTS.md, Dependencies).
       - dependency-name: typescript
       - dependency-name: typescript-7
-      # Beta, pinned exactly in every workspace. Move it by hand.
+      # Pinned exactly in every workspace, moved together with TypeScript 7. Move it by hand.
       - dependency-name: tsrs
       # Newer majors add many runtime packages for one function, waitUntil.
       - dependency-name: "@vercel/functions"
