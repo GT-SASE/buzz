@@ -70,18 +70,20 @@ has the Root Directory switch, the checks after a deploy and the rollback.
 
 ## TypeScript
 
-Everything type-checks under **TypeScript 7**, targeting **ES2025**, root
-included. `typescript` 6.x stays installed only as a parser library:
+Everything type-checks under **TypeScript 7.1**, targeting **ES2025**, root
+included (ES2026 is valid for 7.1, but `typescript-eslint` parses the tsconfig with
+the 6.x compiler, which rejects it). `typescript` 6.x stays installed only as a parser library:
 `typescript-eslint` reads its compiler API, and its peer range stops at `<6.1.0`.
-TypeScript 7 has no stable JS API yet (only `typescript/unstable/*`), so it
-can't replace it until it does. Where both are installed (the root) the `tsc` bin
-resolves to 6.x, so that `typecheck:tsc` script calls
+TypeScript 7.1 ships its own compiler API (`typescript/sync`, `typescript/async`,
+`typescript/ast`), which is a different surface from the 6.x one, so it can't
+replace it until `typescript-eslint` reads it. Where both are installed (the root)
+the `tsc` bin resolves to 6.x, so that `typecheck:tsc` script calls
 `node_modules/typescript-7/bin/tsc` by path.
 `postcss.config.js` is the one file still in JavaScript —
 Next 16.3 only resolves `postcss.config.{js,mjs,json}`.
 
 `bun run typecheck` runs [tsrs](https://github.com/oxc-project/tsrs), the Rust port
-of the TypeScript compiler. It is a beta, so it is pinned exactly in every
+of the TypeScript compiler (7.1.0, stable). It is pinned exactly in every
 workspace and CI still runs `bun run typecheck:tsc` as the deciding check. It only
 type-checks: Next compiles the site with SWC and dev uses Turbopack.
 
