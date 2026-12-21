@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { SaseDino } from "~/components/site";
@@ -8,6 +9,10 @@ import {
   CardFooter,
   CardHeader,
 } from "~/components/ui/card";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+};
 
 /**
  * The portal's own 404. Without it a bad event or member id — a deleted event
@@ -39,14 +44,14 @@ export default function PortalNotFound() {
         <CardFooter className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button
             asChild
-            className="bg-gold-bright text-navy hover:bg-gold min-h-11 w-full rounded-md font-semibold sm:w-auto"
+            className="bg-gold-bright text-navy hover:bg-gold active:bg-gold min-h-11 w-full rounded-md font-semibold active:scale-[0.98] motion-reduce:transform-none sm:w-auto"
           >
             <Link href="/portal">Back to your card</Link>
           </Button>
           <Button
             asChild
             variant="outline"
-            className="border-hairline text-navy hover:bg-cream min-h-11 w-full rounded-md font-semibold sm:w-auto"
+            className="border-hairline text-navy hover:bg-cream active:bg-sand/60 min-h-11 w-full rounded-md font-semibold sm:w-auto"
           >
             <Link href="/portal/check-in">Check in</Link>
           </Button>
