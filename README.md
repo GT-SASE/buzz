@@ -48,7 +48,10 @@ Run everything from the repo root: `bun run dev`, `bun run build`,
 `bun run check`, `bun run db:migrate`. Each delegates to the workspace that owns
 it. Spell out `bun run`: bare `bun test` and `bun build` are Bun's own test
 runner and bundler, not these scripts (bare `bun test` skips the DOM setup the
-`.tsx` suites need, so use `bun run test`). Bun installs dependencies and runs
+`.tsx` suites need, so use `bun run test`). Bun 1.5 also ships `bun check`,
+`bun lint` and `bun fmt`; a `package.json` script of the same name still wins,
+so `bun run lint` and `bun run check` keep using this repo's scripts, and
+`bun fmt` is Bun's formatter because this repo has no `fmt` script. Bun installs dependencies and runs
 the scripts, the tests and every tool (eslint, prettier, the TypeScript CLIs,
 Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
 through Turborepo, which caches each task by its inputs: a second run with no
