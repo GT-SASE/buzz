@@ -11,16 +11,24 @@ import (
 // four float64s.
 const tempBytesPerElement = 32
 
+// stripRows is how many source rows draw scales at a time in the banded path, so its
+// temporary is stripRows by the output width elements, not the source height.
+const stripRows = 16
+
 // scale draws sr of src onto all of dst with CatmullRom. The scaler makes a temporary of
 // dst width times source height elements (draw's scale.go), which for a tall source is
 // most of a gigabyte: 1600 by 15810 rows is 809 MB. When it would pass budget the work is
 // done in two passes over bands: draw scales the width of a window of source rows into an
-// 8-bit intermediate (its own height unchanged), and scaleRows scales the height of that
+// 8-bit intermediate (its own height unchanged), and scaleRow scales the height of that
 // with draw's weights from the one global mapping of output row to source row. The window
-// is the same size for every band, so the scaler's temporary is made once and reused, and
-// it and the intermediate together are the budget at most. A band's source rows are not
-// rounded to whole rows, which is what moved rows off where one call puts them when each
-// band was drawn by draw alone (checked in TestBandedScaleMatchesOneCall).
+// is the rows whose temporary would fit the budget, and the same size for every band. draw
+// fills it stripRows rows at a time, whose weights down the strip are the identity (its
+// output rows sit on its input rows), so the scaler's temporary is a few hundred KB, made
+// again at no cost whenever its pool is emptied (a garbage collection, or the race
+// detector's random drops), and no large buffer is ever dropped and left to the collector.
+// A band's source rows are not rounded to whole rows, which is what moved rows off where
+// one call puts them when each band was drawn by draw alone (checked in
+// TestBandedScaleMatchesOneCall).
 func scale(dst *image.RGBA, src image.Image, sr image.Rectangle, budget int) {
 	dw, dh, sh := dst.Rect.Dx(), dst.Rect.Dy(), sr.Dy()
 	if dw*sh*tempBytesPerElement <= budget {
@@ -31,8 +39,8 @@ func scale(dst *image.RGBA, src image.Image, sr image.Rectangle, budget int) {
 	ratio := float64(sh) / float64(dh)
 	kernelScale := math.Max(ratio, 1)
 	reach := k.Support * kernelScale
-	// The source rows that fit the budget: a float temporary and an intermediate pixel each.
-	window := min(max(budget/(dw*(tempBytesPerElement+4)), 1), sh)
+	// The source rows whose float temporary would fit the budget.
+	window := min(max(budget/(dw*tempBytesPerElement), 1), sh)
 	// The output rows whose kernel reach fits the window.
 	rows := max(int((float64(window)-2*reach-3)/ratio), 1)
 
@@ -46,11 +54,21 @@ func scale(dst *image.RGBA, src image.Image, sr image.Rectangle, budget int) {
 		if hi-lo > window || inter == nil {
 			window = max(window, hi-lo)
 			inter = image.NewRGBA(image.Rect(0, 0, dw, window))
-			scaler = k.NewScaler(dw, window, sr.Dx(), window)
+			scaler = nil
 		}
 		start := min(lo, sh-window)
-		from := image.Rect(sr.Min.X, sr.Min.Y+start, sr.Max.X, sr.Min.Y+start+window)
-		scaler.Scale(inter, inter.Rect, src, from, draw.Src, nil)
+		strip := min(stripRows, window)
+		if scaler == nil {
+			scaler = k.NewScaler(dw, strip, sr.Dx(), strip)
+		}
+		for r := 0; r < window; r += strip {
+			// The last strip is moved back over the one before it when the window is not a
+			// whole number of them; it writes the same rows again.
+			r0 := min(r, window-strip)
+			to := image.Rect(0, r0, dw, r0+strip)
+			from := image.Rect(sr.Min.X, sr.Min.Y+start+r0, sr.Max.X, sr.Min.Y+start+r0+strip)
+			scaler.Scale(inter, to, src, from, draw.Src, nil)
+		}
 		for oy := y; oy < end; oy++ {
 			scaleRow(dst.Pix[dst.PixOffset(0, oy):][:dw*4], inter, start, oy, sh, ratio, kernelScale, acc)
 		}

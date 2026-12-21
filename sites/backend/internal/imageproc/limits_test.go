@@ -167,7 +167,7 @@ func (s stripes) At(x, _ int) color.Color {
 
 // The most memory a 40 megapixel upload makes the process hold, measured, with the bound each
 // case is held to. The page image of the 8000x5000 RGB PNG is the large photo: 160 MB decoded
-// and a 1600 by 5000 scaler temporary of 256 MB that scale.go cuts to bands of 128 MB. The
+// and a 1600 by 5000 scaler temporary of 256 MB that scale.go cuts to bands of 32 MB. The
 // 2530x15810 grey PNG is the tall one, whose temporary would be 809 MB in one call.
 func TestPeakMemoryOfA40MegapixelUpload(t *testing.T) {
 	if testing.Short() {

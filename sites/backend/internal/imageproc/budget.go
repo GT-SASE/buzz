@@ -16,13 +16,15 @@ const (
 	maxDecodeBytes = 192 << 20
 
 	// maxConcurrent is how many images are decoded and scaled at once; the rest wait. With
-	// maxDecodeBytes and scaleTempBudget it bounds the memory uploads can take at about
-	// 2 x 450 MB however many arrive together, on an instance that serves other requests.
+	// maxDecodeBytes and the dozen MB the banded scaler holds (scaleTempBudget) it bounds the
+	// memory uploads can take at about 2 x 250 MB however many arrive together, on an
+	// instance that serves other requests.
 	maxConcurrent = 2
 
-	// scaleTempBudget is the most the scaler's float temporary may take before the scaling
-	// is done in bands (scale.go).
-	scaleTempBudget = 128 << 20
+	// scaleTempBudget is the most the scaler's float temporary may take in one call; past it
+	// the scaling is done in bands of that many source rows (scale.go), which hold an eighth
+	// of it as 8-bit pixels.
+	scaleTempBudget = 32 << 20
 
 	// maxJPEGScans is the most scans (SOS markers) a JPEG may have. A progressive JPEG has
 	// about 10, and the decoder walks every block once per scan, so a file that is all scans
