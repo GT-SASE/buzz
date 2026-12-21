@@ -175,6 +175,10 @@ func process(ctx context.Context, b []byte, s spec) (Image, error) {
 	}
 
 	// At most maxConcurrent images are in memory at once; a caller that is gone stops waiting.
+	// The check first, because a select with a free place and a done context picks either.
+	if err := ctx.Err(); err != nil {
+		return Image{}, err
+	}
 	select {
 	case slots <- struct{}{}:
 	case <-ctx.Done():
