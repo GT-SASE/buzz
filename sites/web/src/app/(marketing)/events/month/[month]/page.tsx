@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { eventMonthPath } from "~/app/portal/_lib/paths";
-import { EventsToolbar } from "~/components/site/events-toolbar";
 import { MonthGrid } from "~/components/site/month-grid";
+import { SubscribeLinks } from "~/components/site/subscribe-links";
 import { PageHeader, Section } from "~/components/site";
 import { getChapterEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
@@ -50,8 +50,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       description: `Every SASE at Georgia Tech event in ${label}, on a calendar.`,
       path: eventMonthPath(month),
     }),
-    // A grid of the same events /events lists, one page per month with no
-    // end: worth a visit, not worth a search result.
+    // One page per month with no end: worth a visit, not worth a search
+    // result. /events is the one to find.
     robots: { index: false, follow: true },
   };
 }
@@ -73,7 +73,7 @@ export default async function EventsMonthPage({ params }: Params) {
         body="General body meetings, workshops, socials, and conferences. Open to all Georgia Tech students unless noted."
       />
       <Section size="sm">
-        <EventsToolbar view="month" monthHref={eventMonthPath(month)} />
+        <SubscribeLinks />
         <MonthGrid
           month={month}
           weeks={monthGrid(month, events)}

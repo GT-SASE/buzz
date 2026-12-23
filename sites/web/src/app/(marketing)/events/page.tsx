@@ -1,29 +1,22 @@
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
-import {
-  eventMonthPath,
-  eventPagePath,
-  rsvpSignInPath,
-} from "~/app/portal/_lib/paths";
-import {
-  Button,
-  CtaPanel,
-  EventCard,
-  PageHeader,
-  SaseDino,
-  Section,
-  TextLink,
-} from "~/components/site";
-import { AddToCalendar } from "~/components/site/add-to-calendar";
-import { EventsToolbar } from "~/components/site/events-toolbar";
+import { eventPagePath } from "~/app/portal/_lib/paths";
+import { Button, CtaPanel, PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
+import { MonthGrid } from "~/components/site/month-grid";
+import { SubscribeLinks } from "~/components/site/subscribe-links";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
 import { discord, instagram, joinHref } from "~/data/site";
-import { CHAPTER_ZONE, monthKeyOf } from "~/lib/event-time";
+import {
+  CHAPTER_ZONE,
+  localDateKey,
+  monthBounds,
+  monthGrid,
+  monthKeyOf,
+  shiftMonth,
+} from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
 
 // Hourly: an event published in the portal appears without a deploy.
@@ -35,32 +28,6 @@ export const metadata = pageMetadata({
     "General body meetings, recruiter resume workshops, socials, and national conference delegations. Open to all Georgia Tech students unless noted.",
   path: "/events",
 });
-
-function EmptyState({
-  title,
-  tone = "cream",
-  children,
-}: {
-  title: string;
-  tone?: "cream" | "paper";
-  children: React.ReactNode;
-}) {
-  return (
-    <Alert
-      role="note"
-      className={`border-hairline border-t-gold max-w-measure gap-y-3 rounded-xl border-t-2 px-6 py-7 ${
-        tone === "paper" ? "bg-paper" : "bg-cream"
-      }`}
-    >
-      <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
-        {title}
-      </AlertTitle>
-      <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
-        {children}
-      </AlertDescription>
-    </Alert>
-  );
-}
 
 function ArchiveRow({ event }: { event: PublicEvent }) {
   return (
@@ -116,6 +83,10 @@ function groupByYear(events: PublicEvent[]) {
 
 export default async function EventsPage() {
   const { upcoming, past } = await getChapterEvents();
+  const events = [...past, ...upcoming];
+  const now = new Date();
+  const month = monthKeyOf(now);
+  const { first, last } = monthBounds(events, now);
 
   return (
     <>
@@ -130,84 +101,16 @@ export default async function EventsPage() {
         body="General body meetings, workshops, socials, and conferences. Open to all Georgia Tech students unless noted."
       />
 
-      <Section title="On the calendar now.">
-        <EventsToolbar
-          view="list"
-          monthHref={eventMonthPath(monthKeyOf(new Date()))}
+      <Section size="sm">
+        <SubscribeLinks />
+        <MonthGrid
+          month={month}
+          weeks={monthGrid(month, events)}
+          previous={month > first ? shiftMonth(month, -1) : null}
+          next={month < last ? shiftMonth(month, 1) : null}
+          todayKey={localDateKey(now)}
+          currentMonth={month}
         />
-        {upcoming.length > 0 ? (
-          <RsvpProvider
-            eventIds={upcoming
-              .filter((event) => !event.reminder)
-              .map((event) => event.id)}
-          >
-            <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {upcoming.map((event) => (
-                <EventCard key={event.id} event={event}>
-                  {!event.reminder && (
-                    <RsvpControl
-                      eventId={event.id}
-                      title={event.title}
-                      startsAt={event.startsAt.toISOString()}
-                    >
-                      <TextLink href={rsvpSignInPath(event.id)}>
-                        Sign in to RSVP
-                        <span className="sr-only"> for {event.title}</span>
-                      </TextLink>
-                    </RsvpControl>
-                  )}
-                  <TextLink href={eventPagePath(event.id)}>
-                    Event details
-                    <span className="sr-only"> for {event.title}</span>
-                  </TextLink>
-                  <details className="group/cal w-full">
-                    <summary className="text-ink-muted hover:text-navy text-body-sm inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 py-2 font-medium transition [&::-webkit-details-marker]:hidden">
-                      <span>Add to calendar</span>
-                      <span className="sr-only"> for {event.title}</span>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 shrink-0 transition-transform duration-200 group-open/cal:rotate-180"
-                      />
-                    </summary>
-                    <div className="flex flex-col items-start pb-1">
-                      <AddToCalendar event={event} />
-                    </div>
-                  </details>
-                </EventCard>
-              ))}
-            </div>
-          </RsvpProvider>
-        ) : (
-          <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-10">
-            <SaseDino className="h-28 sm:h-36" />
-            <EmptyState title="Nothing scheduled yet.">
-              <p>
-                Dates go up here as soon as the board has rooms confirmed.
-                Announcements go out on the feeds first.
-              </p>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-                {instagram && (
-                  <TextLink href={instagram.href} external>
-                    Follow on {instagram.label}
-                  </TextLink>
-                )}
-                {discord && (
-                  <TextLink href={discord.href} external>
-                    Join the {discord.label}
-                  </TextLink>
-                )}
-              </div>
-            </EmptyState>
-          </div>
-        )}
-
-        <div className="border-hairline mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t pt-4">
-          <TextLink href="/events#past">
-            {past.length > 0
-              ? `See the archive (${past.length} past ${past.length === 1 ? "event" : "events"})`
-              : "See the archive"}
-          </TextLink>
-        </div>
       </Section>
 
       {/* The site nav links straight to #past, so the section renders even when
@@ -238,12 +141,20 @@ export default async function EventsPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="Nothing in the archive yet." tone="paper">
-            <p>
-              Past events show up here after they run. Officers add them from
-              the portal, same table as the upcoming calendar.
-            </p>
-          </EmptyState>
+          <Alert
+            role="note"
+            className="border-hairline border-t-gold max-w-measure bg-paper gap-y-3 rounded-xl border-t-2 px-6 py-7"
+          >
+            <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
+              Nothing in the archive yet.
+            </AlertTitle>
+            <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
+              <p>
+                Past events show up here after they run. Officers add them from
+                the portal, same table as the upcoming calendar.
+              </p>
+            </AlertDescription>
+          </Alert>
         )}
       </Section>
 
