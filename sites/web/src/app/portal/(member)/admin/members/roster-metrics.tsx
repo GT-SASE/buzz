@@ -37,7 +37,7 @@ function TierBars({ data }: { data: Metrics }) {
           Chapter ranks
         </h3>
         <p className="text-ink-muted text-body-sm mt-0.5">
-          Climb by showing up. Consecutive check-ins pay extra.
+          Ranks come from all-time event points.
         </p>
       </div>
       <ul role="list" className="mt-6 grid gap-4">

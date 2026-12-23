@@ -245,7 +245,7 @@ async function DashboardBody() {
           )}
 
           <EventRows
-            title="Where you have been"
+            title="Your check-ins"
             count={
               stats.totalEvents > 0
                 ? `${stats.totalEvents} · ${stats.totalPoints} pts`
@@ -257,9 +257,8 @@ async function DashboardBody() {
                   No check-ins yet.
                 </p>
                 <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-                  Your first one takes about ten seconds.{" "}
                   {open.length > 0
-                    ? `${open.length} ${open.length === 1 ? "event is" : "events are"} open right now. Check into one and it lands here.`
+                    ? `${open.length} ${open.length === 1 ? "event is" : "events are"} open right now. Check in and it shows up here.`
                     : "Check-in opens when an officer starts an event."}
                 </p>
               </div>

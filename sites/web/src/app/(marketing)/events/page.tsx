@@ -115,7 +115,7 @@ export default async function EventsPage() {
 
       {/* The site nav links straight to #past, so the section renders even when
           the live archive is empty rather than dropping the anchor. */}
-      <Section id="past" title="What we have run." tone="cream">
+      <Section id="past" title="Past events." tone="cream">
         {past.length > 0 ? (
           <div className="space-y-12">
             {groupByYear(past).map((group) => (
@@ -146,13 +146,10 @@ export default async function EventsPage() {
             className="border-hairline border-t-gold max-w-measure bg-paper gap-y-3 rounded-xl border-t-2 px-6 py-7"
           >
             <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
-              Nothing in the archive yet.
+              No past events yet.
             </AlertTitle>
             <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
-              <p>
-                Past events show up here after they run. Officers add them from
-                the portal, same table as the upcoming calendar.
-              </p>
+              <p>Events are listed here after they happen.</p>
             </AlertDescription>
           </Alert>
         )}
@@ -160,8 +157,8 @@ export default async function EventsPage() {
 
       <Section size="sm">
         <CtaPanel
-          title="Room announcements go out weekly."
-          body="Dates and rooms shift during the semester. The feed carries every update first, and members get the calendar in their inbox."
+          title="Dates and rooms can change."
+          body="Updates go out on Instagram and Discord first."
         >
           <Button href={joinHref} variant="solid">
             Become a member

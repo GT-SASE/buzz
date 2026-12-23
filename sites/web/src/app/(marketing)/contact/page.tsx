@@ -52,8 +52,8 @@ export default function ContactPage() {
     <>
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
       <PageHeader
-        title="Reach the chapter."
-        body="Three ways in, depending on who you are. Everything here goes to the executive board."
+        title="Contact the chapter."
+        body="Pick the section that fits you. Messages go to the executive board."
       />
 
       <div className="px-5 sm:px-6">
@@ -77,7 +77,7 @@ export default function ContactPage() {
         id="prospective"
         eyebrow="Prospective members"
         title="Start at a general body meeting."
-        lead="Nothing is required to attend. Membership is free, there is no application, and there is no major requirement. Come once and decide from there."
+        lead="You do not need to be a member to attend. Membership is free, with no application and no major requirement."
         layout="split"
       >
         <Card>
@@ -122,7 +122,7 @@ export default function ContactPage() {
       <Section
         id="members"
         eyebrow="Current members"
-        title="Day-to-day channels."
+        title="Discord and email."
         size="sm"
       >
         <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
@@ -135,7 +135,7 @@ export default function ContactPage() {
             </div>
             <p className="text-ink-muted text-body mt-4 leading-relaxed">
               Room changes, project team channels, ride shares to conferences,
-              and the fastest way to get an answer from a chair.
+              and quick questions for the board.
             </p>
             {discord && (
               <p className="mt-auto pt-5">
@@ -171,7 +171,7 @@ export default function ContactPage() {
         <CtaPanel
           eyebrow="Corporate partners"
           title="Recruit from this chapter."
-          body="Info sessions, technical workshops, resume book access, and named sponsorship of a signature event. Write to the chapter inbox and the external vice president will follow up."
+          body="Info sessions, technical workshops, resume book access, and named sponsorship of a signature event. Email the chapter and the external vice president will reply."
         >
           <Button variant="solid" href={packet.href} external={packet.external}>
             {packet.label}

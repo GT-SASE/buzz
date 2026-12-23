@@ -8,6 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Discord",
     title: "Join the Discord.",
-    subtitle: "Where the chapter talks between meetings.",
+    subtitle: "Open to every Georgia Tech student.",
   });
 }

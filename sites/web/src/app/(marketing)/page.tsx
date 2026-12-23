@@ -86,9 +86,9 @@ export default async function Home() {
             </h1>
             <p className="text-lead text-ink-muted max-w-measure mt-6 sm:mt-8">
               We are the Georgia Tech chapter of the Society of Asian Scientists
-              and Engineers. SASE KIN, recruiter workshops, and semester-long
-              build teams, open to every student on campus, any major, any
-              background.
+              and Engineers. We run SASE KIN mentorship, recruiter workshops,
+              and semester-long project teams. Every Georgia Tech student can
+              join.
             </p>
             <div className="mt-8 flex flex-col items-stretch gap-4 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-5">
               <Button
@@ -157,8 +157,8 @@ export default async function Home() {
       </section>
 
       <Section
-        title="Three commitments we hold each other to."
-        lead="SASE's national mission, run at chapter scale on the Flats."
+        title="Our mission."
+        lead="The three parts of SASE's national mission."
       >
         <PillarGrid pillars={missionPillars} />
         <div className="mt-8">
@@ -166,7 +166,7 @@ export default async function Home() {
         </div>
       </Section>
 
-      <Section title="What membership actually gets you.">
+      <Section title="Our programs.">
         <ul role="list" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {programs.map((program) => (
             <li key={program.slug} className="h-full">
@@ -211,8 +211,8 @@ export default async function Home() {
       {/* The hesitation to answer is not "what is SASE" but "what happens if I
           show up alone". */}
       <Section
-        title="What happens if you just show up."
-        lead="You do not need a friend already in it, a technical major, or a plan."
+        title="Your first month."
+        lead="You do not need a technical major or any experience."
         tone="dino"
       >
         <ol
@@ -251,8 +251,8 @@ export default async function Home() {
       </Section>
 
       <Section
-        title="A year of it, roughly."
-        lead="Convention delegations, campus tabling, service nights, Hawks games, and the trips in between."
+        title="Photos."
+        lead="The national convention, campus tabling, service nights, Hawks games, and chapter trips."
         tone="paper"
       >
         <PhotoMosaic photos={galleryPhotos} />
@@ -260,8 +260,8 @@ export default async function Home() {
 
       <Section
         layout="split"
-        title="The people running the chapter."
-        lead="Every seat is elected by the membership each spring."
+        title="The board."
+        lead="Members elect the board each spring."
       >
         <ul role="list" className="border-hairline border-t">
           {board.slice(0, 4).map((member) => (
@@ -273,7 +273,7 @@ export default async function Home() {
         </div>
       </Section>
 
-      <Section title="What's coming up.">
+      <Section title="Upcoming events.">
         {calendar.length > 0 ? (
           <>
             <ul
@@ -301,8 +301,8 @@ export default async function Home() {
           <Card>
             <p className="text-ink-muted text-body">
               {nextUp
-                ? "Nothing else is on the books past the meeting above yet. Instagram gets new dates first."
-                : "No dates are posted right now. Instagram gets new ones first."}
+                ? "Nothing else is scheduled yet. New dates go on Instagram first."
+                : "No events are scheduled right now. New dates go on Instagram first."}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-8">
               {instagram && (
@@ -332,10 +332,9 @@ export default async function Home() {
                 {schoolYear(new Date()).replace("-", "–")}.
               </h3>
               <p className="mt-5 text-white/75">
-                Sponsorship runs from a single info session to a named signature
-                event. Every tier includes access to the member resume book and
-                a direct line to Georgia Tech engineers, scientists, and
-                business students.
+                Sponsors can hold an info session, run a workshop, or put their
+                name on a signature event. Every tier includes the member resume
+                book.
               </p>
               <div className="mt-8">
                 <Button
@@ -376,11 +375,10 @@ export default async function Home() {
         <div className="max-w-content mx-auto">
           <div className="rule-heavy grid gap-x-16 gap-y-6 pt-10 lg:grid-cols-[1.35fr_1fr] lg:items-end">
             <h2 className="font-display text-navy text-h1 font-bold tracking-tight text-balance">
-              Every major. Every year. Everyone welcome.
+              Open to every major and every year.
             </h2>
             <p className="text-ink-muted text-lead max-w-measure lg:pb-2">
-              Show up to one general body meeting. Membership is free, and you
-              will know by the end of it whether this is your crowd.
+              Come to a general body meeting. Membership is free.
             </p>
           </div>
           <div className="mt-10 flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-5">
@@ -392,7 +390,7 @@ export default async function Home() {
               variant="outline"
               className="w-full justify-center sm:w-auto"
             >
-              Ask us anything
+              Email us
             </Button>
             {discord && (
               <Button

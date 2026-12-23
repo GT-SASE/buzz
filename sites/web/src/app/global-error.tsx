@@ -106,8 +106,8 @@ export default function GlobalError({
               fontSize: "0.9375rem",
             }}
           >
-            The site could not load. This is usually temporary — try again, or
-            return to the homepage.
+            The site could not load. This is usually temporary. Try again, or go
+            back to the homepage.
           </p>
           <div className="ge-actions">
             <button

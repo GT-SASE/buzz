@@ -598,7 +598,7 @@ export function MemberDetail({
         ) : (
           <EmptyState
             title="No check-ins yet."
-            body="Every check-in at an event that is not archived lands here, scanned or added by hand, with the points it earned."
+            body="Every check-in at an event that is not archived shows up here, scanned or added by hand, with the points it earned."
           />
         )}
       </div>

@@ -91,7 +91,7 @@ const electionNotice = (done: string) => ({
   done,
   unit: "email",
   audience: "eligible members",
-  followUp: "Post the news in Discord so nobody misses it.",
+  followUp: "Post it in Discord too.",
 });
 
 function CreateElection() {

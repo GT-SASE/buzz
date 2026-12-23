@@ -12,7 +12,7 @@
 
 /** The home page's one line about the chapter. 2007 is the verified founding year. */
 export const chapterLine =
-  "Here since 2007. Free to join, open to every major.";
+  "Founded in 2007. Free to join, open to every major.";
 
 /**
  * Meeting schedule is announced week-to-week on the chapter feeds — the
@@ -63,7 +63,7 @@ export const programs = [
     title: "Professional Development",
     body: "Resume reviews, mock interviews, and info sessions with recruiters from our corporate partners.",
     detail:
-      "Recruiting season workshops run in the first half of the fall semester: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a draft of anything. Nothing here assumes you already have an internship.",
+      "Recruiting season workshops run in the first half of the fall semester: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a resume draft in any state. You do not need to have had an internship.",
   },
   {
     slug: "mentorship",
@@ -71,7 +71,7 @@ export const programs = [
     title: "SASE KIN",
     body: "Small kin groups of underclassmen and upperclassmen, new every semester.",
     detail:
-      "Sign up in the member portal as a mentor or mentee, then join a SASE KIN group: a small cluster of underclassmen and upperclassmen, some with an alum in industry. Groups start fresh every semester. Kin set their own rhythm: coffee between classes, resume passes before a deadline, someone to text when a semester goes sideways.",
+      "Sign up in the member portal as a mentor or mentee, then join a SASE KIN group: a small group of underclassmen and upperclassmen, some with an alum in industry. Groups are new every semester, and each one decides when to meet.",
   },
   {
     slug: "technical-projects",
@@ -79,7 +79,7 @@ export const programs = [
     title: "Technical Projects",
     body: "Semester-long team projects in software, hardware, and data, built and demoed at the end-of-year showcase.",
     detail:
-      "Teams of four to six pick a project in the first weeks of the semester and ship it by the showcase. Past tracks have covered web and mobile software, embedded hardware, and data analysis. Beginners are staffed alongside experienced members on purpose. The point is to leave with something you can talk about in an interview.",
+      "Teams of four to six pick a project in the first weeks of the semester and finish it by the showcase. Past tracks have covered web and mobile software, embedded hardware, and data analysis. Beginners work with experienced members. You finish with a project you can talk about in an interview.",
   },
   {
     slug: "community-service",
@@ -87,7 +87,7 @@ export const programs = [
     title: "Community Service",
     body: "STEM outreach with Atlanta-area K-12 students and volunteering with local nonprofits.",
     detail:
-      "Chapter service pairs hands-on STEM outreach for Atlanta-area K-12 students with recurring volunteer days at local nonprofits. Sessions are short and drop-in. A single Saturday morning counts.",
+      "We run hands-on STEM outreach for Atlanta-area K-12 students and regular volunteer days at local nonprofits. Sessions are short, and you can come to just one.",
   },
   {
     slug: "socials",
@@ -95,7 +95,7 @@ export const programs = [
     title: "Socials",
     body: "Boba runs, game nights, and intramural sports throughout the semester.",
     detail:
-      "The social calendar is the low-stakes way in: boba runs after class, game nights, and intramural teams. No sign-up sheet and no experience required. Just show up.",
+      "Boba runs after class, game nights, and intramural teams. You do not need to sign up or have any experience.",
   },
   {
     slug: "conferences",
@@ -103,7 +103,7 @@ export const programs = [
     title: "Conferences",
     body: "Chapter delegations to the SASE National Convention and the Southeast Regional Conference.",
     detail:
-      "The chapter sends delegations to the SASE National Convention and the Southeast Regional Conference, both of which pair a career fair with technical and leadership workshops. The board announces travel details, and any help the chapter can offer with cost, each semester.",
+      "The chapter sends delegations to the SASE National Convention and the Southeast Regional Conference, which have a career fair and technical and leadership workshops. The board announces travel details, and any help the chapter can offer with cost, each semester.",
   },
 ] as const;
 
@@ -115,23 +115,23 @@ export const programs = [
 export const firstMonth = [
   {
     when: "Week one",
-    title: "Walk into a general body meeting",
-    body: "No application, nothing to pay, no prior involvement assumed. Sit at the back if you want.",
+    title: "Go to a general body meeting",
+    body: "There is no application and nothing to pay.",
   },
   {
     when: "Week two",
     title: "Join a SASE KIN group",
-    body: "Sign up in the member portal and pick a small group of underclassmen and upperclassmen to meet with all year.",
+    body: "Sign up in the member portal and pick a small group of underclassmen and upperclassmen to meet with this semester.",
   },
   {
     when: "Week three",
-    title: "Pick one thing to actually do",
-    body: "A project team, a service Saturday, an intramural roster, or just the boba run. One is enough.",
+    title: "Join one activity",
+    body: "A project team, a service day, an intramural team, or a boba run.",
   },
   {
     when: "Week four",
     title: "Bring a draft resume",
-    body: "Line-by-line edits from recruiters and alumni at the workshop. Nothing here assumes you already have an internship.",
+    body: "Recruiters and alumni edit it line by line at the workshop. You do not need to have had an internship.",
   },
 ] as const;
 

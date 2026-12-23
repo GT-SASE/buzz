@@ -48,7 +48,7 @@ export default function AboutPage() {
         body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit serving Asian heritage students and professionals in STEM."
       />
 
-      <Section title="What we are here to do.">
+      <Section title="Our mission.">
         <PillarGrid pillars={missionPillars} />
 
         <div className="mt-16 grid gap-4 sm:grid-cols-2">
@@ -65,20 +65,19 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <Section title="Where the organization came from." layout="split">
+      <Section title="History." layout="split">
         <div className="text-ink-muted text-lead max-w-measure space-y-6 leading-[1.65]">
           <p>
             SASE was founded nationally in November 2007 to serve Asian heritage
-            scientists and engineers, joining organizations like NSBE, SHPE, and
-            SWE in advancing diversity across STEM.
+            scientists and engineers.
           </p>
           <p>
             Founded in 2007, the Georgia Tech chapter is one of the oldest SASE
             collegiate chapters in the nation. It is run by an elected executive
-            board ({roles}), with committees forming around each of those
-            portfolios. Elections are held every spring, and any member can run.
+            board ({roles}) and its committees. Elections are held every spring,
+            and any member can run.
           </p>
-          <p>A year here follows the same spine:</p>
+          <p>Every year includes:</p>
           <ul role="list" className="text-navy space-y-3 font-semibold">
             {yearSpine.map((item) => (
               <li key={item} className="flex items-start gap-4">
@@ -91,7 +90,7 @@ export default function AboutPage() {
             ))}
           </ul>
           <p>
-            Between those are general body meetings, technical projects, service
+            There are also general body meetings, technical projects, service
             with Atlanta-area students, and socials. The chapter hosted the SASE
             Southeast Regional Conference in 2017 and 2019.
           </p>
@@ -104,8 +103,8 @@ export default function AboutPage() {
 
       <Section size="sm">
         <CtaPanel
-          title="The fastest way to know if this is for you."
-          body="Show up once. Membership is free, there is no application, and no prior involvement is assumed."
+          title="Come to a meeting."
+          body="Membership is free and there is no application."
         >
           <Button href={joinHref} variant="solid">
             Join SASE

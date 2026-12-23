@@ -196,8 +196,8 @@ export default async function EventPage({ params }: Params) {
                   >
                     {event.reminder ? (
                       <p className="text-ink-muted text-body-sm leading-relaxed">
-                        Campus listing &mdash; not hosted by SASE GT. No RSVP or
-                        check-in needed.
+                        Campus event, not hosted by SASE GT. No RSVP or check-in
+                        needed.
                       </p>
                     ) : (
                       <RsvpControl

@@ -23,7 +23,7 @@ export function NotFoundBody() {
         </div>
         <div className="rule-heavy mt-10 grid gap-x-16 gap-y-6 pt-8 lg:grid-cols-[1.35fr_1fr] lg:items-end">
           <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
-            This page took the Tech Trolley somewhere else.
+            We could not find that page.
           </h1>
           <p className="text-lead text-ink-muted max-w-measure lg:pb-2">
             The link may be outdated. Try the calendar or head back to the

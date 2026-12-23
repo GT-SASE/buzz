@@ -33,7 +33,7 @@ export default async function BoardPage() {
       <JsonLd data={breadcrumbSchema("Board", "/board")} />
       <PageHeader
         title="Meet the board."
-        body="The students who run SASE GT. Reach out to any of us. We would rather answer a question than have you guess."
+        body="The students who run SASE GT. Email us with any question."
       />
 
       <Section size="sm">
@@ -57,14 +57,13 @@ export default async function BoardPage() {
           >
             <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
               {openSeats === board.length
-                ? "The roster is set at spring elections."
+                ? "Members elect the board each spring."
                 : "Some seats are still open."}
             </AlertTitle>
             <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
               <p>
-                {openSeats} of {board.length} roles have no name announced yet.
-                Those rows are open seats, not missing data. Every one of them
-                is a position a Georgia Tech student can run for.
+                {openSeats} of {board.length} roles are open. Any Georgia Tech
+                student can run for them.
               </p>
               <TextLink href="/join">Get involved</TextLink>
             </AlertDescription>
@@ -85,7 +84,7 @@ export default async function BoardPage() {
       <Section size="sm">
         <CtaPanel
           title="Not sure who to ask?"
-          body="One address reaches the whole board. Questions about joining, partnering, or a specific program all land in the same inbox."
+          body="This address goes to the whole board."
         >
           <Button href={`mailto:${site.email}`} variant="solid">
             Email the board

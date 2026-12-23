@@ -17,7 +17,7 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Programs | SASE at Georgia Tech",
     description:
-      "Six standing programs at SASE Georgia Tech: professional development, SASE KIN, technical projects, community service, socials, and national conferences.",
+      "Six programs at SASE Georgia Tech: professional development, SASE KIN, technical projects, community service, socials, and national conferences.",
     path: "/programs",
   }),
 );
@@ -27,8 +27,8 @@ export default function ProgramsPage() {
     <>
       <JsonLd data={breadcrumbSchema("Programs", "/programs")} />
       <PageHeader
-        title="What a semester here looks like."
-        body="Six standing programs run every semester. Members pick as many or as few as they want."
+        title="Our programs."
+        body="We run six programs every semester. Join as many as you like."
       />
 
       <Section size="sm">
@@ -85,7 +85,7 @@ export default function ProgramsPage() {
 
       <Section
         title="Seattle, October 2026."
-        lead="What a conference trip looks like: the career fair floor, the convention center, and the city in between sessions."
+        lead="Photos from the conference trip: the career fair, the convention center, and the city."
       >
         <PhotoMosaic photos={seattlePhotos} />
       </Section>
@@ -93,7 +93,7 @@ export default function ProgramsPage() {
       <Section
         size="sm"
         tone="paper"
-        title="Pick one and show up."
+        title="Pick one to start with."
         lead="Every program starts at a general body meeting."
       >
         <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-5">

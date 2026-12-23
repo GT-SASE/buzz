@@ -99,9 +99,8 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
           <div className={column}>
             <h2 className={columnLabel}>Partner with us</h2>
             <p className="text-body-sm mt-4 leading-relaxed">
-              Recruit from a pipeline of Georgia Tech engineers, scientists, and
-              business students. Sponsorship runs from a single info session to
-              a named signature event.
+              Recruit Georgia Tech engineers, scientists, and business students.
+              Sponsor an info session or a signature event.
             </p>
             <TextLink
               href={packet.href}

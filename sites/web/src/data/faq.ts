@@ -24,12 +24,12 @@ export const faqs = [
   {
     id: "join",
     q: "How do I join?",
-    a: "Come to a general body meeting, check in with the member portal, and follow the chapter feeds on Instagram, Discord, and Engage. There is no application. Membership is a member portal account, so the Join SASE button, which signs you in, is how you become a member.",
+    a: "Press Join SASE and sign in to the member portal. That makes you a member, and there is no application. Then come to a general body meeting and follow the chapter on Instagram, Discord, and Engage.",
   },
   {
     id: "cost",
     q: "Are there dues?",
-    a: "No. Membership is free: no application, no dues, and no major requirement. Chapter points come from showing up, not from paying in.",
+    a: "No, there are no dues. Membership is free, with no application and no major requirement. You earn points by checking in at events.",
   },
   {
     id: "heritage",
@@ -39,12 +39,12 @@ export const faqs = [
   {
     id: "major",
     q: "Do I need a technical major?",
-    a: "No. Our members study everything from computer science to business to public policy.",
+    a: "No. Our members study computer science, business, public policy, and more.",
   },
   {
     id: "mid-semester",
     q: "What if I join mid-semester?",
-    a: "Come anyway. You can join a SASE KIN group any time during the school year, and project teams have rolling spots most semesters.",
+    a: "You can still join. SASE KIN groups take members any time during the school year, and project teams have rolling spots most semesters.",
   },
   {
     id: "meetings",
@@ -54,7 +54,7 @@ export const faqs = [
   {
     id: "bring",
     q: "What should I bring?",
-    a: "Nothing is required to attend a general body meeting, and you do not need to be a member to show up. To check in and earn the event's points, scan the QR code on the presentation screen with the member portal. For the resume workshop, bring a draft of your resume. A draft of anything is fine.",
+    a: "Nothing is required to attend a general body meeting, and you do not need to be a member to show up. To check in and earn the event's points, scan the QR code on the presentation screen with the member portal. For the resume workshop, bring a draft of your resume. A rough draft is fine.",
   },
   {
     id: "points",
@@ -69,7 +69,7 @@ export const faqs = [
   {
     id: "sponsor",
     q: "How can my company sponsor the chapter?",
-    a: `Sponsorship runs from a single info session to a named signature event. The Sponsors page lists the tiers. Write to ${site.email} and the officer who handles corporate relations will pick it up.`,
+    a: `Sponsors can hold an info session or put their name on a signature event. The Sponsors page lists the tiers. Email ${site.email} and the officer who handles corporate relations will reply.`,
   },
 ] as const satisfies readonly Faq[];
 

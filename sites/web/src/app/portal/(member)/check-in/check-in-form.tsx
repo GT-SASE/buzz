@@ -158,7 +158,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
             </p>
             <p className="mt-3 text-white/70">
               {totalPoints} points across {totalEvents}{" "}
-              {totalEvents === 1 ? "event" : "events"}. Come back next time.
+              {totalEvents === 1 ? "event" : "events"}.
             </p>
           </AlertDescription>
         </Alert>
