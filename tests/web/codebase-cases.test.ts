@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { signInPath } from "~/app/portal/_lib/paths";
-import { marqueeItems, programs } from "~/data/content";
+import { programs } from "~/data/content";
 import { adminNav, portalNav } from "~/data/portal";
 import { navCta, navGroups, site } from "~/data/site";
 import {
@@ -157,7 +157,6 @@ describe("content", () => {
   });
 
   it("keeps the archived Taste of SASE out of live copy", () => {
-    expect(marqueeItems).not.toContain("Taste of SASE");
     const copy = programs.flatMap((program) => [program.body, program.detail]);
     expect(copy.some((text) => text.includes("Taste of SASE"))).toBe(false);
   });

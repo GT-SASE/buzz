@@ -149,8 +149,6 @@
   --text-h1--line-height: 1;
   --text-hero: clamp(2.5rem, 7.2vw, 6.75rem);
   --text-hero--line-height: 0.98;
-  --text-numeral: clamp(0.75rem, 0.3vw + 0.6rem, 0.8125rem);
-  --text-numeral--line-height: 1;
 
   --tracking-caps: 0.16em;
   --tracking-masthead: 0.28em;
@@ -158,15 +156,6 @@
   --container-measure: 40rem;
   --container-narrow: 46rem;
   --container-content: 72rem;
-}
-
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
 }
 
 /* One short hop with a spring-like overshoot. Squash on takeoff and landing. */
@@ -188,33 +177,36 @@
   }
 }
 
-/* Rises from behind whatever hides its lower half, overshoots, settles. */
-@keyframes dino-pop {
+/* The home hero card lands. It only moves, so it is painted from the start. */
+@keyframes card-drop {
   from {
-    transform: translateY(75%);
+    translate: 0 -2rem;
+    rotate: -2deg;
   }
-  to {
-    transform: translateY(0);
+}
+
+/* The home dino climbs up from behind the card. */
+@keyframes dino-arrive {
+  from {
+    translate: 0 60%;
+  }
+}
+
+/* A block slides into place as it scrolls into view. */
+@keyframes settle {
+  from {
+    translate: 0 1rem;
+    scale: 0.96;
   }
 }
 
 @layer utilities {
-  .dino-pop {
-    animation: dino-pop 650ms cubic-bezier(0.34, 1.56, 0.64, 1) 400ms both;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dino-pop {
-      animation: none;
-    }
-  }
-
   /* Back-to-back sections on one ground share a single gap. The heavy rule
      already divides them, so the second keeps a short lead-in above it
      instead of stacking a second full padding on the first. */
   :is(
     [data-tone="paper"] + [data-tone="paper"],
-    [data-tone="cream"] + [data-tone="cream"],
-    [data-tone="dino"] + [data-tone="dino"]
+    [data-tone="cream"] + [data-tone="cream"]
   ) {
     padding-top: 2rem;
     @media (width >= 40rem) {
@@ -225,35 +217,103 @@
     }
   }
 
-  /* The dino rises further out of whatever hides it while an action in the
-     same .dino-hop-host is hovered or focused, and sinks back after. */
-  .dino-rise {
-    transition: translate 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .dino-hop-host:has(.dino-trigger:is(:hover, :focus-visible)) .dino-rise {
-    translate: 0 -12%;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dino-rise {
-      transition: none;
-    }
-    .dino-hop-host:has(.dino-trigger:is(:hover, :focus-visible)) .dino-rise {
-      translate: none;
-    }
-  }
-
   /* The dino hops once while the primary action inside the same
-     .dino-hop-host is hovered or focused. Mark the action with .dino-trigger. */
+     .dino-hop-host is hovered, focused or pressed. Mark the action with
+     .dino-trigger. */
   .dino-hop {
     transform-origin: 50% 100%;
   }
-  .dino-hop-host:has(.dino-trigger:is(:hover, :focus-visible)) .dino-hop {
-    animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dino-hop-host:has(.dino-trigger:is(:hover, :focus-visible)) .dino-hop {
-      animation: none;
+  @media (prefers-reduced-motion: no-preference) {
+    .dino-hop-host:has(.dino-trigger:is(:focus-visible, :active)) .dino-hop {
+      animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
     }
+    @media (hover: hover) {
+      .dino-hop-host:has(.dino-trigger:hover) .dino-hop {
+        animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+      }
+    }
+
+    .home-card-in {
+      animation: card-drop 600ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
+    }
+    .home-dino-in {
+      animation: dino-arrive 600ms cubic-bezier(0.2, 1.5, 0.4, 1) 350ms both;
+    }
+  }
+
+  /* Tied to scroll position, so it needs a browser with view timelines.
+     Elsewhere, and in print, the block is simply where it belongs. */
+  @supports (animation-timeline: view()) {
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .settle {
+        animation: settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 80%;
+      }
+    }
+  }
+
+  /* Home: a ticket and its day in the calendar mark each other: the day turns
+     navy, the ticket gets an outline and a deeper shadow. A ticket is data-ticket="1" to "4"; a day lists the
+     tickets that fall on it. */
+  @media (hover: hover) {
+    .home-events:has(.home-ticket[data-ticket="1"]:hover)
+      .home-day[data-tickets~="1"],
+    .home-events:has(.home-ticket[data-ticket="2"]:hover)
+      .home-day[data-tickets~="2"],
+    .home-events:has(.home-ticket[data-ticket="3"]:hover)
+      .home-day[data-tickets~="3"],
+    .home-events:has(.home-ticket[data-ticket="4"]:hover)
+      .home-day[data-tickets~="4"] {
+      background-color: var(--navy-deep);
+      color: var(--gold-bright);
+    }
+
+    .home-events:has(.home-day[data-tickets~="1"]:hover)
+      .home-ticket[data-ticket="1"],
+    .home-events:has(.home-day[data-tickets~="2"]:hover)
+      .home-ticket[data-ticket="2"],
+    .home-events:has(.home-day[data-tickets~="3"]:hover)
+      .home-ticket[data-ticket="3"],
+    .home-events:has(.home-day[data-tickets~="4"]:hover)
+      .home-ticket[data-ticket="4"] {
+      outline: 3px solid var(--navy-deep);
+      box-shadow: 8px 8px 0 var(--navy-deep);
+    }
+  }
+
+  .home-events:has(.home-ticket[data-ticket="1"]:is(:focus-visible, :active))
+    .home-day[data-tickets~="1"],
+  .home-events:has(.home-ticket[data-ticket="2"]:is(:focus-visible, :active))
+    .home-day[data-tickets~="2"],
+  .home-events:has(.home-ticket[data-ticket="3"]:is(:focus-visible, :active))
+    .home-day[data-tickets~="3"],
+  .home-events:has(.home-ticket[data-ticket="4"]:is(:focus-visible, :active))
+    .home-day[data-tickets~="4"] {
+    background-color: var(--navy-deep);
+    color: var(--gold-bright);
+  }
+
+  .home-events:has(.home-day[data-tickets~="1"]:is(:focus-visible, :active))
+    .home-ticket[data-ticket="1"],
+  .home-events:has(.home-day[data-tickets~="2"]:is(:focus-visible, :active))
+    .home-ticket[data-ticket="2"],
+  .home-events:has(.home-day[data-tickets~="3"]:is(:focus-visible, :active))
+    .home-ticket[data-ticket="3"],
+  .home-events:has(.home-day[data-tickets~="4"]:is(:focus-visible, :active))
+    .home-ticket[data-ticket="4"] {
+    outline: 3px solid var(--navy-deep);
+    box-shadow: 8px 8px 0 var(--navy-deep);
+  }
+
+  /* Home poster headings: Archivo at the narrowest width shipped, where
+     .font-display is its widest. */
+  .font-poster {
+    font-family: var(--font-display);
+    font-stretch: 100%;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
   }
 
   /* Headings are Archivo at its widest. Weight comes from font-bold on each
@@ -264,16 +324,6 @@
   }
   .font-display.font-bold {
     font-weight: 900;
-  }
-
-  /* The lanyard: navy and gold at 135deg, tapering toward the clip. */
-  .lanyard-strap {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--navy) 0 14px,
-      var(--gold-bright) 14px 22px
-    );
-    clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
   }
 
   /* Section top: a plain hairline. Space does the grouping. */
@@ -289,24 +339,6 @@
   /* Photos get the badge's corner radius. */
   .hex-cut {
     border-radius: 1rem;
-  }
-
-  .marquee-track {
-    display: flex;
-    width: max-content;
-  }
-
-  .marquee-viewport:hover .marquee-track,
-  .marquee-viewport:focus-within .marquee-track {
-    animation-play-state: paused;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .marquee-track {
-        animation: marquee 38s linear infinite;
-      }
-    }
   }
 
   /* A native <details> panel slides open and shut where the browser can

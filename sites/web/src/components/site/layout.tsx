@@ -79,8 +79,6 @@ const sectionPadding = {
 const sectionTones = {
   paper: "",
   cream: "bg-cream",
-  /** The mascot's ground. For dino moments only. */
-  dino: "bg-dino-pale",
 } as const;
 
 /**
@@ -181,13 +179,9 @@ export function Section({
   );
 }
 
-type CardTone = "paper" | "cream" | "navy";
+type CardTone = "paper" | "cream";
 
-/**
- * A column of content, gold-edged at the top rather than boxed. `tone="navy"`
- * fills, because a closing panel genuinely is a block of colour rather than a
- * column.
- */
+/** A column of content, gold-edged at the top rather than boxed. */
 export function Card({
   children,
   className,
@@ -197,19 +191,6 @@ export function Card({
   className?: string;
   tone?: CardTone;
 }) {
-  if (tone === "navy") {
-    return (
-      <UiCard
-        className={cn(
-          "bg-navy relative gap-0 overflow-hidden rounded-xl border-0 p-5 text-white shadow-none sm:p-8 lg:p-12",
-          className,
-        )}
-      >
-        <div className="relative">{children}</div>
-      </UiCard>
-    );
-  }
-
   return (
     <UiCard
       className={cn(
