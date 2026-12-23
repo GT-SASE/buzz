@@ -19,7 +19,7 @@
   "dependencies": {
     "@auth/core": "^0.41.3",
     "@auth/drizzle-adapter": "^1.11.3",
-    "@vercel/functions": "^3.12.2",
+    "@vercel/functions": "^3.13.0",
     "drizzle-orm": "^0.45.4",
     "next-auth": "5.0.0-beta.32",
     "pg": "^8.23.1"
@@ -27,7 +27,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "react": "^19.3.1",
     "tsrs": "7.1.0",
     "typescript-7": "npm:typescript@^7.1.2"
