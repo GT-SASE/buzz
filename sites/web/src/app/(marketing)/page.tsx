@@ -390,7 +390,7 @@ export default async function Home() {
               variant="outline"
               className="w-full justify-center sm:w-auto"
             >
-              Email us
+              Contact us
             </Button>
             {discord && (
               <Button
