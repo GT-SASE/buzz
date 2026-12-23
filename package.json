@@ -22,7 +22,7 @@
     "typecheck": "turbo run typecheck //#typecheck:self",
     "typecheck:self": "tsrs --noEmit --fast -p tsconfig.json",
     "typecheck:tsc": "turbo run typecheck:tsc //#typecheck:tsc:self",
-    "typecheck:tsc:self": "bun node_modules/typescript-7/bin/tsc --noEmit -p tsconfig.json",
+    "typecheck:tsc:self": "tsc --noEmit -p tsconfig.json",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx,css}\" --cache",
     "ui:add": "bun run --cwd sites/web shadcn add",
@@ -42,9 +42,6 @@
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.11",
     "drizzle-orm": "^0.45.4",
-    "eslint": "^10.17.0",
-    "eslint-config-next": "^16.5.3",
-    "jiti": "^2.7.0",
     "playwright-core": "1.65.1",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
@@ -52,9 +49,7 @@
     "react-dom": "^19.3.1",
     "tsrs": "7.1.0",
     "turbo": "^2.11.14",
-    "typescript": "6.0.3",
-    "typescript-7": "npm:typescript@^7.1.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=24.0.0 <25"
