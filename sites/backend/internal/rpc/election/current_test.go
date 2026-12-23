@@ -160,7 +160,7 @@ func seedYear(t testing.TB, pool *pgxpool.Pool) {
 
 // currentJSON is a response as a golden file holds it, indented the same way
 // every time (protojson's own spacing is not stable) and with the school year
-// as {{year}}, which changes on August 1st.
+// as {{year}}, which changes on July 25th.
 func currentJSON(t *testing.T, res *buzzv1.ElectionServiceCurrentResponse) []byte {
 	t.Helper()
 	raw, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(res)

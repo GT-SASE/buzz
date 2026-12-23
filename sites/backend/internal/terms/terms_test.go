@@ -31,7 +31,7 @@ func TestNextSemester(t *testing.T) {
 	})
 }
 
-// The Atlanta midnights are 04:00Z on August 1st (EDT) and 05:00Z on January
+// The Atlanta midnights are 04:00Z on July 25th (EDT) and 05:00Z on January
 // 1st (EST).
 func TestSemester(t *testing.T) {
 	t.Parallel()
@@ -40,9 +40,9 @@ func TestSemester(t *testing.T) {
 		now  string
 		want string
 	}{
-		{"minute before August 1st", "2026-08-01T03:59:00Z", "spring-2026"},
-		{"August 1st midnight", "2026-08-01T04:00:00Z", "fall-2026"},
-		{"minute after August 1st", "2026-08-01T04:01:00Z", "fall-2026"},
+		{"minute before July 25th", "2026-07-25T03:59:00Z", "spring-2026"},
+		{"July 25th midnight", "2026-07-25T04:00:00Z", "fall-2026"},
+		{"minute after July 25th", "2026-07-25T04:01:00Z", "fall-2026"},
 		{"mid fall", "2026-11-23T12:00:00Z", "fall-2026"},
 		{"minute before January 1st", "2027-01-01T04:59:00Z", "fall-2026"},
 		{"January 1st midnight", "2027-01-01T05:00:00Z", "spring-2027"},
@@ -59,9 +59,9 @@ func TestSemester(t *testing.T) {
 
 	t.Run("ignores the zone the instant is expressed in", func(t *testing.T) {
 		t.Parallel()
-		// 03:59Z is already August 1st in UTC+14, still July 31st in Atlanta.
+		// 03:59Z is already July 25th in UTC+14, still July 24th in Atlanta.
 		ahead := time.FixedZone("UTC+14", 14*60*60)
-		if got := Semester(at(t, "2026-08-01T03:59:00Z").In(ahead)); got != "spring-2026" {
+		if got := Semester(at(t, "2026-07-25T03:59:00Z").In(ahead)); got != "spring-2026" {
 			t.Errorf("Semester = %q, want spring-2026", got)
 		}
 	})
@@ -74,11 +74,11 @@ func TestSchoolYear(t *testing.T) {
 		now  string
 		want string
 	}{
-		{"minute before August 1st", "2026-08-01T03:59:00Z", "2025-2026"},
-		{"August 1st midnight", "2026-08-01T04:00:00Z", "2026-2027"},
+		{"minute before July 25th", "2026-07-25T03:59:00Z", "2025-2026"},
+		{"July 25th midnight", "2026-07-25T04:00:00Z", "2026-2027"},
 		{"January of the same year", "2027-01-01T05:00:00Z", "2026-2027"},
-		{"minute before the next August 1st", "2027-08-01T03:59:00Z", "2026-2027"},
-		{"the next August 1st", "2027-08-01T04:00:00Z", "2027-2028"},
+		{"minute before the next July 25th", "2027-07-25T03:59:00Z", "2026-2027"},
+		{"the next July 25th", "2027-07-25T04:00:00Z", "2027-2028"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

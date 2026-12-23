@@ -430,7 +430,7 @@ export const ChapterServiceTurnoutResponse_UpcomingEventSchema: GenMessage<Chapt
  *
  * A period is a string, not an enum, because its names are "30d", "90d",
  * "semester" and "all", which are not UPPER_CASE words.
- * "semester" is the school year so far: it opens on the last August 1st in
+ * "semester" is the school year so far: it opens on the last July 25th in
  * Atlanta, not on the semester's own first day.
  *
  * @generated from service buzz.v1.ChapterService

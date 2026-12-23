@@ -423,7 +423,7 @@ func TestThePostIsClaimedBeforeItIsMade(t *testing.T) {
 }
 
 func TestNominationsGoToTheCohortOfTheYearTheyWereQueuedIn(t *testing.T) {
-	// A row drained after the 1 August rollover must not tell the next year's
+	// A row drained after the 25 July rollover must not tell the next year's
 	// cohort: the members are those who met the rule when the announcement was
 	// queued. The row is queued a year back here, which is a drain a year late.
 	r := newRig(t)

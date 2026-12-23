@@ -526,12 +526,12 @@ func TestHomeIsTheAttendedUpcomingAndTheTotals(t *testing.T) {
 // are not archived, in the window the event started in.
 func TestHomeTotalsThisSemesterFromTheLedger(t *testing.T) {
 	f := setup(t)
-	// Fall 2026 runs from 1 August, Atlanta time, to 1 January. At the fixed
+	// Fall 2026 runs from 25 July, Atlanta time, to 1 January. At the fixed
 	// clock (29 November) the summer events are in the previous semester.
 	f.event(spec{id: "fall1", startsAt: clock.Add(-60 * day)})
 	f.event(spec{id: "fall2", startsAt: clock.Add(-20 * day)})
-	f.event(spec{id: "summer", startsAt: time.Date(2026, time.July, 31, 20, 0, 0, 0, time.UTC)}) // 16:00 on 31 July in Atlanta
-	f.event(spec{id: "edge", startsAt: time.Date(2026, time.August, 1, 4, 0, 0, 0, time.UTC)})   // midnight 1 August in Atlanta
+	f.event(spec{id: "summer", startsAt: time.Date(2026, time.July, 24, 20, 0, 0, 0, time.UTC)}) // 16:00 on 24 July in Atlanta
+	f.event(spec{id: "edge", startsAt: time.Date(2026, time.July, 25, 4, 0, 0, 0, time.UTC)})    // midnight 25 July in Atlanta
 	f.event(spec{id: "gone", startsAt: clock.Add(-30 * day), archived: true})
 	for _, id := range []string{"fall1", "fall2", "summer", "edge", "gone"} {
 		f.checkIn(id, "ada", 10, clock.Add(-day))

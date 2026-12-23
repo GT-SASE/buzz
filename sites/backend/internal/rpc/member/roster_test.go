@@ -816,15 +816,15 @@ func TestMemberMetrics(t *testing.T) {
 			t.Errorf("active %d, new %d, want 2 and 1", res.ActiveLast30, res.NewLast30)
 		}
 		// The 60-day-old visit is September 21st, inside the school year that
-		// began August 1st; the 800-day-old one is not.
+		// began July 25th; the 800-day-old one is not.
 		if res.ActiveThisYear != 3 || res.TotalPoints != 190 {
 			t.Errorf("this year %d, points %d, want 3 and 190", res.ActiveThisYear, res.TotalPoints)
 		}
 		if got := res.Since.Last30.AsTime(); !got.Equal(days(30)) {
 			t.Errorf("since.last30 = %v, want %v", got, days(30))
 		}
-		if got := res.Since.SchoolYear.AsTime(); !got.Equal(at("2026-08-01T04:00:00Z")) {
-			t.Errorf("since.schoolYear = %v, want August 1st, Atlanta midnight", got)
+		if got := res.Since.SchoolYear.AsTime(); !got.Equal(at("2026-07-25T04:00:00Z")) {
+			t.Errorf("since.schoolYear = %v, want July 25th, Atlanta midnight", got)
 		}
 	})
 

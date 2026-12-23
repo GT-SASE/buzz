@@ -355,12 +355,13 @@ cap its seats, place anyone in any group, and award KIN points to one member or 
 after a meeting. KIN points are a separate ledger from event points.
 
 Terms come from `sites/web/src/lib/terms.ts` and the Go service's `internal/terms` (Atlanta time): the school year is `2026-2027`
-and rolls over August 1st; semesters are `fall-2026` (Aug–Dec) and `spring-2027` (Jan–Jul).
+and rolls over July 25th; semesters are `fall-2026` (July 25th to December) and `spring-2027` (January to July 24th).
+Everything reads the term from today's date, so nothing has to be switched by hand.
 
 Groups are per **semester**: each Fall and Spring gets a new set, and a member's seat lives in
 `buzz_kin_membership`, keyed on `(userId, semester)`. The signup (role, note) and KIN points are
 per **school year**, keyed on `(userId, year)`, so points carry from Fall into Spring and reset
-in August. Each seat also tracks the points earned with that group, which is what group
+on July 25th. Each seat also tracks the points earned with that group, which is what group
 standings sum. Officers browse past semesters read-only from the semester picker.
 
 ## Committee recruiting

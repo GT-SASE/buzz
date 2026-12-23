@@ -540,7 +540,7 @@ type MetricsSince struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Thirty days before the request.
 	Last30 *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last30,proto3" json:"last30,omitempty"`
-	// August 1st of the school year the request falls in, Atlanta time.
+	// July 25th of the school year the request falls in, Atlanta time.
 	SchoolYear    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=school_year,json=schoolYear,proto3" json:"school_year,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

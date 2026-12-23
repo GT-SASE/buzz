@@ -230,7 +230,7 @@ export type MetricsSince = Message<"buzz.v1.MetricsSince"> & {
   last30?: Timestamp | undefined;
 
   /**
-   * August 1st of the school year the request falls in, Atlanta time.
+   * July 25th of the school year the request falls in, Atlanta time.
    *
    * @generated from field: google.protobuf.Timestamp school_year = 2;
    */

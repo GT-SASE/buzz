@@ -1,7 +1,8 @@
 // Package terms is the chapter calendar, Atlanta time. A school year runs
-// August through July and holds two semesters: fall (Aug-Dec) and spring
-// (Jan-Jul). Summer counts as spring so there is never a gap with no current
-// term. It ports packages/api/src/terms.ts and periods.ts.
+// from July 25th to the next July 25th and holds two semesters: fall (July 25th
+// to December) and spring (January to July 24th). Summer counts as spring so
+// there is never a gap with no current term. It ports packages/api/src/terms.ts
+// and periods.ts.
 package terms
 
 import (
@@ -35,17 +36,30 @@ var (
 	SemesterPattern = regexp.MustCompile(`^(fall|spring)-\d{4}$`)
 )
 
-// SchoolYear is "2026-2027". It rolls over on August 1st.
+// fallMonth and fallDay are the day fall, and the school year with it, begins.
+// sites/web/src/lib/terms.ts holds the same day.
+const (
+	fallMonth = time.July
+	fallDay   = 25
+)
+
+// inFall reports whether an Atlanta time is on or after its year's first day of
+// fall.
+func inFall(local time.Time) bool {
+	return local.Month() > fallMonth || (local.Month() == fallMonth && local.Day() >= fallDay)
+}
+
+// SchoolYear is "2026-2027". It rolls over on July 25th.
 func SchoolYear(now time.Time) string {
 	start := schoolYearStartYear(now)
 	return fmt.Sprintf("%d-%d", start, start+1)
 }
 
-// Semester is "fall-2026" or "spring-2027". It rolls over on August 1st and
+// Semester is "fall-2026" or "spring-2027". It rolls over on July 25th and
 // January 1st.
 func Semester(now time.Time) string {
 	local := now.In(atlanta)
-	if local.Month() >= time.August {
+	if inFall(local) {
 		return fmt.Sprintf("fall-%d", local.Year())
 	}
 	return fmt.Sprintf("spring-%d", local.Year())

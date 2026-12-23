@@ -32,25 +32,29 @@ type Window struct {
 	From, To time.Time
 }
 
-// monthStart is midnight on the first of a month in Atlanta. DST changes at
-// 02:00, so that midnight is never skipped or repeated.
-func monthStart(year int, month time.Month) time.Time {
-	return time.Date(year, month, 1, 0, 0, 0, 0, atlanta).UTC()
+// fallStart and springStart are the Atlanta midnights a year's semesters begin
+// at. DST changes at 02:00, so a midnight is never skipped or repeated.
+func fallStart(year int) time.Time {
+	return time.Date(year, fallMonth, fallDay, 0, 0, 0, 0, atlanta).UTC()
 }
 
-// schoolYearStartYear is the calendar year of the August 1st that starts the
+func springStart(year int) time.Time {
+	return time.Date(year, time.January, 1, 0, 0, 0, 0, atlanta).UTC()
+}
+
+// schoolYearStartYear is the calendar year of the July 25th that starts the
 // school year now falls in.
 func schoolYearStartYear(now time.Time) int {
 	local := now.In(atlanta)
-	if local.Month() >= time.August {
+	if inFall(local) {
 		return local.Year()
 	}
 	return local.Year() - 1
 }
 
-// SchoolYearStart is August 1st of the school year now falls in.
+// SchoolYearStart is July 25th of the school year now falls in.
 func SchoolYearStart(now time.Time) time.Time {
-	return monthStart(schoolYearStartYear(now), time.August)
+	return fallStart(schoolYearStartYear(now))
 }
 
 // PeriodSince is the start of a period. ok is false for PeriodAll, which has
@@ -69,20 +73,20 @@ func PeriodSince(period Period, now time.Time) (since time.Time, ok bool) {
 	}
 }
 
-// SemesterWindow is the semester now falls in: fall is August 1st to
-// January 1st, spring (summer included) is January 1st to August 1st.
+// SemesterWindow is the semester now falls in: fall is July 25th to
+// January 1st, spring (summer included) is January 1st to July 25th.
 func SemesterWindow(now time.Time) Window {
 	local := now.In(atlanta)
-	if local.Month() >= time.August {
-		return Window{monthStart(local.Year(), time.August), monthStart(local.Year()+1, time.January)}
+	if inFall(local) {
+		return Window{fallStart(local.Year()), springStart(local.Year() + 1)}
 	}
-	return Window{monthStart(local.Year(), time.January), monthStart(local.Year(), time.August)}
+	return Window{springStart(local.Year()), fallStart(local.Year())}
 }
 
 // SchoolYearWindow is the school year now falls in.
 func SchoolYearWindow(now time.Time) Window {
 	start := schoolYearStartYear(now)
-	return Window{monthStart(start, time.August), monthStart(start+1, time.August)}
+	return Window{fallStart(start), fallStart(start + 1)}
 }
 
 // LeaderboardWindow is the range a leaderboard counts. ok is false for
