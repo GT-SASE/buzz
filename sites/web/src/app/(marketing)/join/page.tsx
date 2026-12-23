@@ -32,12 +32,12 @@ const steps: { title: string; body: string; links: StepLink[] }[] = [
   },
   {
     title: "Check in at the door",
-    body: "Scan the QR code on the presentation screen with the member portal. It is free, takes a few seconds, and earns that event's points toward chapter ranks.",
+    body: "Scan the QR code on the presentation screen with the member portal. You earn that event's points.",
     links: [{ label: "Open the member portal", href: "/portal/start" }],
   },
   {
     title: "Follow the chapter feeds",
-    body: "Room changes, corporate info sessions, and internship postings go out on our feeds first. That is where the week-to-week detail lives.",
+    body: "Room changes, corporate info sessions, and internship postings go out on our feeds first.",
     links: [instagram, discord, engage]
       .filter((social) => social !== undefined)
       .map((social) => ({
@@ -111,11 +111,11 @@ export default async function JoinPage() {
               id="join-hero-heading"
               className="font-display text-navy text-h2 max-w-[18ch] font-bold text-balance"
             >
-              Free, open, and one meeting away.
+              Membership is free.
             </h2>
             <p className="text-ink-muted text-body mt-3 max-w-md leading-relaxed">
-              No application and no dues. Sign in to the member portal, then
-              show up to any general body meeting.
+              There are no dues and no application. Sign in to the member
+              portal, then come to a general body meeting.
             </p>
             <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
               <Button
@@ -136,7 +136,7 @@ export default async function JoinPage() {
         </div>
       </section>
 
-      <Section title="Three steps, none of them hard.">
+      <Section title="How to join.">
         <ol role="list" className="grid gap-x-10 gap-y-10 md:grid-cols-3">
           {steps.map((step, i) => (
             <li key={step.title}>
@@ -222,8 +222,8 @@ export default async function JoinPage() {
       )}
 
       <Section
-        title="What the year asks of you."
-        lead="One recurring commitment and no invoice. Everything else is opt-in, semester by semester."
+        title="Time and cost."
+        lead="General body meetings are the only regular commitment. Everything else is optional."
         layout="split"
       >
         <div className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
@@ -257,16 +257,15 @@ export default async function JoinPage() {
               </Badge>
             </div>
             <p className="text-ink-muted text-body-sm mt-5 leading-relaxed">
-              Membership is free: no application, no dues, and no major
-              requirement. Chapter points come from showing up, not from paying
-              in.
+              Membership is free, with no application and no major requirement.
+              You earn points by checking in at events.
             </p>
             <p className="text-body-sm mt-auto pt-5 font-semibold">
               <Link
                 href="/programs"
                 className={`${stepLink} inline-flex min-h-11 items-center`}
               >
-                See what membership opens up
+                See the programs
               </Link>
             </p>
           </Card>
@@ -274,8 +273,8 @@ export default async function JoinPage() {
       </Section>
 
       <Section
-        title="Before you ask."
-        lead="If the answer you need is not here, email the chapter. Someone on the board reads it."
+        title="Common questions."
+        lead="If yours is not here, email the chapter."
         layout="split"
       >
         <div className="border-hairline border-t">
@@ -302,7 +301,7 @@ export default async function JoinPage() {
         </p>
       </Section>
 
-      <Section title="Find us here." size="sm">
+      <Section title="Where to find us." size="sm">
         <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
             {site.socials.map((social) => (

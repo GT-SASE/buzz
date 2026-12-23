@@ -13,7 +13,7 @@ export const committeeExpectations = [
   "Plan one full event with the rest of the committee",
   "Use Discord as the main channel and reply within 48 hours",
   "Attend at least two events or hangouts each month (flexible with notice)",
-  "About 2–4 hours a week",
+  "About 2 to 4 hours a week",
 ] as const;
 
 export const committees = [
@@ -24,7 +24,7 @@ export const committees = [
       "Work with the Events Directors to plan and run chapter events. Members should expect to meet bimonthly, depending on what is coming up.",
     responsibilities: [
       "Room booking",
-      "Activity planning and ideation",
+      "Activity planning",
       "Filling out budget sheets",
       "Managing Engage",
     ],

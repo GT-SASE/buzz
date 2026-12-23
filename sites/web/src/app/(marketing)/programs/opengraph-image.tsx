@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderShareCard({
     label: "Programs",
-    title: "What a semester here looks like.",
-    subtitle: "Six standing programs, every semester.",
+    title: "Our programs.",
+    subtitle: "Six programs, every semester.",
   });
 }

@@ -96,7 +96,7 @@ export default async function WebsiteTeamPage() {
         </ol>
       </Section>
 
-      <Section size="sm" layout="split" title="What it takes.">
+      <Section size="sm" layout="split" title="What we expect.">
         <ul role="list" className="border-hairline border-t">
           {expectations.map((item) => (
             <li

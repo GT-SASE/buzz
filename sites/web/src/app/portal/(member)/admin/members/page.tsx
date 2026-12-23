@@ -42,7 +42,7 @@ async function AdminMembersBody() {
     <HydrateClient>
       <PortalHeader
         title="Roster"
-        body="Who has signed in, what they have earned, when they last came."
+        body="Everyone who has signed in, with their points and last check-in."
       />
 
       <div className="flex flex-col">

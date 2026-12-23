@@ -119,8 +119,8 @@ function SettingsFields({ saved }: { saved: Prefs }) {
         <div className="border-hairline bg-cream rounded-lg border p-4">
           <p className="text-navy font-semibold">Committee application</p>
           <p className="text-ink-muted text-body-sm mt-1">
-            You always get the decision on an application you submitted. It
-            answers something you did, so it has no switch.
+            You always get the decision on an application you submitted. This
+            cannot be turned off.
           </p>
         </div>
 

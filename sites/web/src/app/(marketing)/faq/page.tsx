@@ -33,7 +33,7 @@ const faqGroups = [
   {
     id: "chapter-life",
     title: "Meetings, points & updates",
-    lead: "Showing up, earning points, the digest, and corporate sponsorship.",
+    lead: "What to bring, points, the weekly digest, and sponsorship.",
     items: faqs.filter((faq) => !joiningIds.has(faq.id)),
   },
 ] as const;
@@ -44,7 +44,7 @@ export default function FaqPage() {
       <JsonLd data={breadcrumbSchema("FAQ", "/faq")} />
       <JsonLd data={faqSchema(faqs)} />
       <PageHeader
-        title="Questions, answered."
+        title="Frequently asked questions."
         body="How to join, what it costs, when we meet, what to bring, and how points work."
       />
 
@@ -66,7 +66,7 @@ export default function FaqPage() {
             href="#still-stuck"
             className="text-ink-muted hover:text-navy text-body-sm inline-flex min-h-11 items-center font-medium underline underline-offset-4 transition"
           >
-            Still stuck?
+            Another question?
           </a>
         </nav>
       </div>
@@ -100,8 +100,8 @@ export default function FaqPage() {
 
       <Section id="still-stuck" size="sm">
         <CtaPanel
-          title="Still stuck?"
-          body="Email the chapter or drop a question in Discord. Someone on the board reads both."
+          title="Another question?"
+          body="Email the chapter or ask in Discord. The board reads both."
         >
           <Button href={`mailto:${site.email}`} variant="solid">
             Email {site.email}

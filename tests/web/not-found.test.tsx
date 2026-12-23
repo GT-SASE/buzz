@@ -58,9 +58,7 @@ describe("404 pages", () => {
       nestedMains: 0,
       h1s: 1,
     });
-    expect(
-      getByText("This page took the Tech Trolley somewhere else."),
-    ).toBeTruthy();
+    expect(getByText("We could not find that page.")).toBeTruthy();
     expect(getByText("Back home").closest("a")?.getAttribute("href")).toBe("/");
     expect(getByText("See events").closest("a")?.getAttribute("href")).toBe(
       "/events",
@@ -95,8 +93,6 @@ describe("404 pages", () => {
       nestedMains: 0,
       h1s: 1,
     });
-    expect(
-      getByText("This page took the Tech Trolley somewhere else."),
-    ).toBeTruthy();
+    expect(getByText("We could not find that page.")).toBeTruthy();
   });
 });

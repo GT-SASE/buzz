@@ -30,7 +30,7 @@ const reasons = [
   },
   {
     title: "Ask the board",
-    body: "The fastest way to get an answer from a chair or an officer.",
+    body: "Committee chairs and officers answer questions here.",
   },
 ];
 
@@ -49,13 +49,13 @@ export default async function DiscordPage() {
       <JsonLd data={breadcrumbSchema("Discord", "/discord")} />
       <PageHeader
         title="Join the Discord."
-        body="Where the chapter talks between meetings. Open to every Georgia Tech student, no membership needed."
+        body="Open to every Georgia Tech student. You do not need to be a member."
       />
 
       <Section
         size="sm"
-        title="Get in."
-        lead="One tap on your phone, or scan the code from a slide or flyer."
+        title="Open the invite."
+        lead="Tap the button on your phone, or scan the code."
       >
         <div className="grid gap-10 lg:grid-cols-[1fr_18rem] lg:items-start lg:gap-16">
           <div>

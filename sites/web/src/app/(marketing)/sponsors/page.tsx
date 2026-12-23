@@ -42,7 +42,7 @@ const reach = [
     body: "Undergraduates and graduate students across computing, every engineering discipline, the sciences, and Scheller business.",
   },
   {
-    label: "How we deliver",
+    label: "What you get",
     body: "Info sessions, technical workshops, resume book access, and named sponsorship of a signature chapter event.",
   },
   {
@@ -86,7 +86,7 @@ export default function SponsorsPage() {
         lead={
           hasPartners
             ? "Early partners choose their event first."
-            : "The chapter is building its corporate partner roster for the coming year."
+            : "We are looking for corporate partners for the coming year."
         }
       >
         <dl className="grid gap-x-10 gap-y-8 md:grid-cols-3 md:gap-y-12">
@@ -108,13 +108,13 @@ export default function SponsorsPage() {
           <CtaPanel
             eyebrow="Open to every company"
             title="Become our first partner."
-            body="Early partners choose their event first. Tell us what you are recruiting for and the officer who handles corporate relations will pick it up."
+            body="Early partners choose their event first. Tell us what you are recruiting for and the officer who handles corporate relations will reply."
           >
             <Button
               href={`mailto:${site.email}?subject=${encodeURIComponent("Becoming a SASE GT partner")}`}
               variant="solid"
             >
-              Start the conversation
+              Email us
             </Button>
             <Button href="#tiers" variant="ghost">
               See the tiers
@@ -192,8 +192,8 @@ export default function SponsorsPage() {
             </h3>
             <p className="text-body text-ink-muted mt-3 leading-relaxed">
               Every tier is negotiable, and single-event sponsorships are
-              available. Write to the chapter inbox and the officer who handles
-              corporate relations will pick it up.
+              available. Email the chapter and the officer who handles corporate
+              relations will reply.
             </p>
             <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
               <Button

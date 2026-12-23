@@ -36,7 +36,7 @@ function AdminMentorshipBody() {
       <Section size="sm">
         <KinAdmin currentSemester={currentSemester} />
         <p className="text-ink-muted text-body-sm mt-8">
-          Officers who want a family of their own can{" "}
+          Officers can join a kin group too. They can{" "}
           <Link
             href="/portal/mentorship"
             className="text-navy font-semibold underline underline-offset-4"

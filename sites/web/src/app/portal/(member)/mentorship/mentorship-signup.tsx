@@ -21,12 +21,12 @@ const roles = [
   {
     value: "mentee" as const,
     title: "Mentee",
-    body: "Looking for an upperclassman in your corner.",
+    body: "You want advice from an upperclassman.",
   },
   {
     value: "mentor" as const,
     title: "Mentor",
-    body: "Upperclassman who can take a mentee to coffee and read a resume.",
+    body: "You are an upperclassman who can meet with a mentee and review a resume.",
   },
 ];
 
