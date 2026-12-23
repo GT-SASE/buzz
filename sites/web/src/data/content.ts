@@ -28,16 +28,6 @@ export const meeting = {
     "General body meetings during the semester. Day, time, and room go out on Instagram and Discord each week.",
 } as const;
 
-/** Ribbon under the hero — what a member actually gets, in six words or less. */
-export const marqueeItems = [
-  "SASE KIN",
-  "Recruiter resume workshops",
-  "Technical project teams",
-  "Game nights & socials",
-  "National convention",
-  "Any major, any year",
-] as const;
-
 export const missionPillars = [
   {
     icon: "cap",

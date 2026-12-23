@@ -39,8 +39,7 @@ export function MemberCard({
 
   return (
     <div className="w-full max-w-[26rem]">
-      {/* The member's badge: same stock, strap slot and navy band as the
-          one on the home page. */}
+      {/* The member's badge: paper stock, a strap slot and a navy band. */}
       <Card className="border-hairline bg-paper relative gap-0 overflow-hidden rounded-[1.375rem] border py-0 shadow-[0_1px_0_var(--hairline),0_18px_40px_-18px_rgb(15_31_48/0.35)]">
         <div
           aria-hidden="true"

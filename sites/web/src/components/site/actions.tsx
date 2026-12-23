@@ -10,17 +10,21 @@ function isRouterHref(href: string, external: boolean) {
 }
 
 /**
- * The lanyard system's two action shapes: a pill for the one primary action,
- * a word on a rule for everything quieter. Layered onto the Watermelon Button
- * so it keeps the shared focus ring, disabled handling, and icon sizing.
+ * The lanyard system's action shapes: a pill for the one primary action, a
+ * framed pill for a second one beside it, a word on a rule for the rest.
+ * Layered onto the Watermelon Button so it keeps the shared focus ring,
+ * disabled handling, and icon sizing.
  */
 const actionVariants = {
   /** The one primary action on a light ground. Invisible on navy — use `solid`. */
   primary:
-    "bg-navy text-white hover:bg-navy-deep hover:text-white active:bg-navy-deep active:scale-[0.98] motion-reduce:transform-none",
+    "bg-navy text-white hover:bg-navy-deep hover:text-white active:bg-navy-deep motion-safe:active:scale-[0.98]",
   /** The same weight on a navy ground. */
   solid:
-    "bg-gold-bright text-navy hover:bg-gold hover:text-navy active:bg-gold active:scale-[0.98] motion-reduce:transform-none",
+    "bg-gold-bright text-navy hover:bg-gold hover:text-navy active:bg-gold motion-safe:active:scale-[0.98]",
+  /** A second action on a gold or white ground, where a gold rule is lost. */
+  frame:
+    "border-2 border-navy-deep bg-transparent px-6.5 py-3.5 text-navy-deep hover:bg-navy-deep hover:text-white active:bg-navy active:text-white motion-safe:active:scale-[0.98]",
   /** The quiet action: a word on a gold rule that darkens on hover. No box. */
   outline:
     "text-navy border-b-2 border-gold-bright hover:border-navy hover:text-navy-deep active:border-navy-deep active:opacity-80 rounded-none bg-transparent px-0 pb-1.5 -mb-1.5 hover:bg-transparent",
@@ -44,7 +48,7 @@ export function Button({
   external?: boolean;
   className?: string;
 }) {
-  const boxed = variant === "primary" || variant === "solid";
+  const boxed = variant !== "outline" && variant !== "ghost";
   const content = (
     <>
       {children}
@@ -52,7 +56,7 @@ export function Button({
       {variant === "primary" && (
         <ArrowRight
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none"
+          className="size-4 shrink-0 transition-transform duration-300 motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1"
         />
       )}
     </>
@@ -120,7 +124,7 @@ export function TextLink({
       {external && <span className="sr-only"> (opens in a new tab)</span>}
       <ArrowRight
         aria-hidden="true"
-        className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none"
+        className="size-4 shrink-0 transition-transform duration-300 motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1"
       />
     </>
   );
