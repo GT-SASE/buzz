@@ -125,7 +125,10 @@ describe("the member's SASE KIN signup on Go", () => {
       member(signup({ status: MentorshipStatus.ENROLLED, points: 10 }), []),
     );
 
-    expect(await screen.findByText(/An officer enrolled you/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Pick a kin group for this semester below/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Ask an officer to change your role/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign up" })).toBeNull();
   });
 });

@@ -13,6 +13,9 @@ describe("semester and school year", () => {
     // Midnight Jul 25 is UTC-4 (EDT).
     expect(schoolYear(new Date("2026-07-25T03:59:00Z"))).toBe("2025-2026");
     expect(schoolYear(new Date("2026-07-25T04:00:00Z"))).toBe("2026-2027");
+    // January 1st changes the semester, not the school year.
+    expect(schoolYear(new Date("2027-01-01T04:59:00Z"))).toBe("2026-2027");
+    expect(schoolYear(new Date("2027-01-01T05:00:00Z"))).toBe("2026-2027");
     expect(schoolYear(new Date("2027-03-01T12:00:00Z"))).toBe("2026-2027");
   });
 
