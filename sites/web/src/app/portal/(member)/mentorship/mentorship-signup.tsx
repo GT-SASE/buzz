@@ -121,7 +121,7 @@ function MentorshipSignupForm({
               ? "Signed up. Pick a kin group below."
               : row.groupId
                 ? "In a kin group."
-                : "Enrolled. An officer will place you in a group."}
+                : "Enrolled for the year. Pick a kin group for this semester below, or an officer can place you."}
           </p>
         </div>
       )}
@@ -130,7 +130,7 @@ function MentorshipSignupForm({
         <p className="text-ink-muted text-body-sm mt-8">
           {row.groupId
             ? "Leave your kin group below to change your role or withdraw."
-            : "An officer enrolled you. Ask them if that should change."}
+            : "Ask an officer to change your role or withdraw."}
         </p>
       ) : (
         <form

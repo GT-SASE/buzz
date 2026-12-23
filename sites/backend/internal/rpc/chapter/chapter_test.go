@@ -33,7 +33,7 @@ import (
 const hour = time.Hour
 
 // now is the clock of every test unless it says otherwise: 11:00 in Atlanta on
-// April Fools' Day 2026, in the school year that began on 2025-08-01.
+// April Fools' Day 2026, in the school year that began on 2025-07-25.
 var now = time.Date(2026, 4, 1, 15, 0, 0, 0, time.UTC)
 
 func days(n int) time.Duration { return time.Duration(n) * 24 * hour }
@@ -449,16 +449,16 @@ func TestAttendanceWindowEdges(t *testing.T) {
 	eq(t, "90 days since", res.Since.AsTime(), now.Add(-days(90)))
 }
 
-// ports: "starts the school year on 1 August in Atlanta"
+// ports: "starts the school year on 25 July in Atlanta"
 // ports: "does not bind a lower start date for all time"
 func TestAttendanceSemesterIsTheSchoolYearInAtlanta(t *testing.T) {
 	r := newRig(t)
 	addEvent(t, r.pool, ev{id: "long-ago", at: now.Add(-days(5 * 365))})
 	for name, tc := range map[string]struct{ clock, since time.Time }{
-		"April":                    {now, time.Date(2025, 8, 1, 4, 0, 0, 0, time.UTC)},
-		"the last second of July":  {time.Date(2026, 8, 1, 3, 59, 59, 0, time.UTC), time.Date(2025, 8, 1, 4, 0, 0, 0, time.UTC)},
-		"the first second of Aug.": {time.Date(2026, 8, 1, 4, 0, 0, 0, time.UTC), time.Date(2026, 8, 1, 4, 0, 0, 0, time.UTC)},
-		"December, before EST":     {time.Date(2026, 12, 15, 15, 0, 0, 0, time.UTC), time.Date(2026, 8, 1, 4, 0, 0, 0, time.UTC)},
+		"April":                       {now, time.Date(2025, 7, 25, 4, 0, 0, 0, time.UTC)},
+		"the last second of July 24":  {time.Date(2026, 7, 25, 3, 59, 59, 0, time.UTC), time.Date(2025, 7, 25, 4, 0, 0, 0, time.UTC)},
+		"the first second of July 25": {time.Date(2026, 7, 25, 4, 0, 0, 0, time.UTC), time.Date(2026, 7, 25, 4, 0, 0, 0, time.UTC)},
+		"December, before EST":        {time.Date(2026, 12, 15, 15, 0, 0, 0, time.UTC), time.Date(2026, 7, 25, 4, 0, 0, 0, time.UTC)},
 	} {
 		r.setClock(tc.clock)
 		for label, period := range map[string]*string{"semester": semester(), "unset": nil} {

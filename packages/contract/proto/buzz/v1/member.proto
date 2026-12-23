@@ -166,7 +166,7 @@ message MetricsTier {
 message MetricsSince {
   // Thirty days before the request.
   google.protobuf.Timestamp last30 = 1;
-  // August 1st of the school year the request falls in, Atlanta time.
+  // July 25th of the school year the request falls in, Atlanta time.
   google.protobuf.Timestamp school_year = 2;
 }
 

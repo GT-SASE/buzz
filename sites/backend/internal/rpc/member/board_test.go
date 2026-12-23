@@ -109,7 +109,7 @@ func TestShapeLeaderboard(t *testing.T) {
 
 // fall2031 is a fixed instant in fall 2031 (school year 2031 to 2032). Atlanta
 // is UTC-4 in summer and UTC-5 in winter: the fall semester opens
-// 2031-08-01T04:00Z and closes at 2032-01-01T05:00Z, where spring 2032 begins.
+// 2031-07-25T04:00Z and closes at 2032-01-01T05:00Z, where spring 2032 begins.
 var fall2031 = at("2031-10-15T16:00:00Z")
 
 // boardRig is a rig whose clock reads fall 2031.
@@ -154,10 +154,10 @@ func TestLeaderboard(t *testing.T) {
 			{"lastfall", "2032-01-01T04:30:00Z", 2_000_000},
 			// Midnight January 1st in Atlanta: the first instant of spring.
 			{"firstspring", "2032-01-01T05:00:00Z", 4_000_000},
-			// 23:30 on July 31st in Atlanta: still last school year.
-			{"lastyear", "2031-08-01T03:30:00Z", 8_000_000},
-			// Midnight August 1st in Atlanta: the first instant of this school year.
-			{"firstfall", "2031-08-01T04:00:00Z", 16_000_000},
+			// 23:30 on July 24th in Atlanta: still last school year.
+			{"lastyear", "2031-07-25T03:30:00Z", 8_000_000},
+			// Midnight July 25th in Atlanta: the first instant of this school year.
+			{"firstfall", "2031-07-25T04:00:00Z", 16_000_000},
 		} {
 			r.event(t, e.id, at(e.start), false)
 			r.ledger(t, "alice", e.id, "check_in", e.points, at(e.start))
@@ -344,7 +344,7 @@ func TestLeaderboard(t *testing.T) {
 		// The statement asks for the top three and the viewer, nothing more.
 		rows, err := r.svc.q.Leaderboard(t.Context(), buzz.LeaderboardParams{
 			TopN: 3, Viewer: "ranked5", RowLimit: 4,
-			FromAt: pgtz(at("2031-08-01T04:00:00Z")), ToAt: pgtz(at("2032-08-01T04:00:00Z")),
+			FromAt: pgtz(at("2031-07-25T04:00:00Z")), ToAt: pgtz(at("2032-07-25T04:00:00Z")),
 		})
 		if err != nil || len(rows) != 4 || rows[3].UserID != "ranked5" {
 			t.Fatalf("the query returned %d rows, %v, want the top 3 and ranked5", len(rows), err)

@@ -9,21 +9,24 @@ import {
 } from "~/lib/terms";
 
 describe("semester and school year", () => {
-  it("rolls the school year over at midnight on August 1st, Atlanta time", () => {
-    // Midnight Aug 1 is UTC-4 (EDT).
-    expect(schoolYear(new Date("2026-08-01T03:59:00Z"))).toBe("2025-2026");
-    expect(schoolYear(new Date("2026-08-01T04:00:00Z"))).toBe("2026-2027");
+  it("rolls the school year over at midnight on July 25th, Atlanta time", () => {
+    // Midnight Jul 25 is UTC-4 (EDT).
+    expect(schoolYear(new Date("2026-07-25T03:59:00Z"))).toBe("2025-2026");
+    expect(schoolYear(new Date("2026-07-25T04:00:00Z"))).toBe("2026-2027");
+    // January 1st changes the semester, not the school year.
+    expect(schoolYear(new Date("2027-01-01T04:59:00Z"))).toBe("2026-2027");
+    expect(schoolYear(new Date("2027-01-01T05:00:00Z"))).toBe("2026-2027");
     expect(schoolYear(new Date("2027-03-01T12:00:00Z"))).toBe("2026-2027");
   });
 
-  it("is fall from August and spring from January, summer included", () => {
+  it("is fall from July 25th and spring from January, summer included", () => {
     expect(semester(new Date("2026-11-23T12:00:00Z"))).toBe("fall-2026");
-    expect(semester(new Date("2026-08-01T04:00:00Z"))).toBe("fall-2026");
+    expect(semester(new Date("2026-07-25T04:00:00Z"))).toBe("fall-2026");
     // 23:59 on December 31st in Atlanta is already January 1st in UTC.
     expect(semester(new Date("2027-01-01T04:59:00Z"))).toBe("fall-2026");
     expect(semester(new Date("2027-01-01T05:00:00Z"))).toBe("spring-2027");
     expect(semester(new Date("2027-06-15T12:00:00Z"))).toBe("spring-2027");
-    expect(semester(new Date("2027-08-01T03:59:00Z"))).toBe("spring-2027");
+    expect(semester(new Date("2027-07-25T03:59:00Z"))).toBe("spring-2027");
   });
 
   it("walks back one semester and labels it", () => {

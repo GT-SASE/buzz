@@ -299,7 +299,7 @@ func (f *Flow) work(ctx context.Context, a buzz.ElectionAnnouncementClaimRow, st
 // is kept in. Nominations are told to the members who meet the election's rule in
 // the school year the announcement was queued in (queuedAt, as the flip's own
 // clock was before the outbox), not the year it is drained in: a drain after the
-// 1 August rollover must not tell the next year's cohort. Voting and the results
+// 25 July rollover must not tell the next year's cohort. Voting and the results
 // go to the list that was frozen when voting opened.
 func (f *Flow) recipients(ctx context.Context, e buzz.BuzzElection, phase Phase, queuedAt time.Time) ([]Recipient, error) {
 	if phase == Nominating {
