@@ -2,16 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { eventMonthPath } from "~/app/portal/_lib/paths";
-import { MonthGrid } from "~/components/site/month-grid";
-import { SubscribeLinks } from "~/components/site/subscribe-links";
-import { PageHeader, Section } from "~/components/site";
+import { EventsCalendar } from "~/components/site/month-grid";
 import { getChapterEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import {
   isMonthKey,
-  localDateKey,
   monthBounds,
-  monthGrid,
   monthKeyOf,
   monthLabel,
   shiftMonth,
@@ -66,23 +62,5 @@ export default async function EventsMonthPage({ params }: Params) {
   const { first, last } = monthBounds(events, now);
   if (month < first || month > last) notFound();
 
-  return (
-    <>
-      <PageHeader
-        title="Events."
-        body="General body meetings, workshops, socials, and conferences. Open to all Georgia Tech students unless noted."
-      />
-      <Section size="sm">
-        <SubscribeLinks />
-        <MonthGrid
-          month={month}
-          weeks={monthGrid(month, events)}
-          previous={month > first ? shiftMonth(month, -1) : null}
-          next={month < last ? shiftMonth(month, 1) : null}
-          todayKey={localDateKey(now)}
-          currentMonth={monthKeyOf(now)}
-        />
-      </Section>
-    </>
-  );
+  return <EventsCalendar month={month} events={events} now={now} />;
 }

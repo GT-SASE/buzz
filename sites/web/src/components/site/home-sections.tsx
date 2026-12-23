@@ -1,7 +1,8 @@
 /**
- * The pieces only the home page uses: event tickets, the month beside them, and
- * the program cards. All server markup. Hover, press and the link between a
- * ticket and its day are CSS (`.home-*` in globals.css).
+ * The home page's pieces: event tickets (the events calendar lists them too),
+ * the month beside them, and the program cards. All server markup. Hover, press
+ * and the link between a home ticket and its day are CSS (`.home-*` in
+ * globals.css).
  */
 
 import Image, { type StaticImageData } from "next/image";
@@ -9,7 +10,6 @@ import Link from "next/link";
 
 import { eventMonthPath, eventPagePath } from "~/app/portal/_lib/paths";
 import {
-  CHAPTER_ZONE,
   dayLabel,
   formatClock,
   localDateKey,
@@ -25,11 +25,15 @@ import { cn } from "~/lib/utils";
 const raised =
   "shadow-[4px_4px_0_var(--navy-deep)] transition-[translate,box-shadow] duration-150 hover:shadow-[7px_7px_0_var(--navy-deep)] active:shadow-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
 
-const inChapterZone = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: CHAPTER_ZONE, ...options });
-const dayOfMonth = inChapterZone({ day: "numeric" });
-const weekdayName = inChapterZone({ weekday: "short" });
-const monthName = inChapterZone({ month: "short" });
+// Both read a day key, which is already in the chapter's zone, as UTC.
+const weekdayName = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+});
+const monthName = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+});
 
 /** The two half circles cut where the stub tears off, in the ground's colour. */
 const notches =
@@ -38,6 +42,9 @@ const notches =
 export function EventTicket({
   event,
   slot,
+  day = localDateKey(event.startsAt),
+  time = formatClock(event.startsAt),
+  framed = false,
 }: {
   event: {
     id: string;
@@ -45,54 +52,68 @@ export function EventTicket({
     location: string | null;
     description: string | null;
     startsAt: Date;
+    /** A campus listing SASE did not host, set quieter. */
+    reminder?: boolean;
   };
-  /** 1 to 4: pairs the ticket with its day in the calendar. */
-  slot: number;
+  /** 1 to 4 on the home page: pairs the ticket with its day in the calendar. */
+  slot?: number;
+  /** The day listed. It is not the start day once an event passes midnight. */
+  day?: string;
+  time?: string;
+  /** The month list's look: a navy edge on pale, and no description. */
+  framed?: boolean;
 }) {
+  const date = new Date(day);
+  const quiet = event.reminder === true;
   return (
     <Link
       href={eventPagePath(event.id)}
       data-ticket={slot}
       className={cn(
         "home-ticket text-navy-deep relative grid min-h-28 grid-cols-[5.5rem_1fr] rounded-[0.875rem] bg-white sm:min-h-36 sm:grid-cols-[9.5rem_1fr] xl:grid-cols-[10.5rem_1fr_auto]",
-        raised,
+        framed && "border-navy-deep bg-dino-pale border-2",
+        quiet
+          ? "border-sand bg-paper hover:bg-cream active:bg-cream transition-colors"
+          : raised,
       )}
     >
       <time
-        dateTime={event.startsAt.toISOString()}
+        dateTime={day}
         className={cn(
-          "border-navy relative flex flex-col items-center justify-center gap-1 border-r-2 border-dashed px-2 py-4 sm:flex-row sm:gap-3",
-          notches,
+          "relative flex flex-col items-center justify-center gap-1 border-r-2 border-dashed px-2 py-4 sm:flex-row sm:gap-3",
+          quiet ? "border-sand text-ink-muted" : "border-navy",
+          !framed && notches,
         )}
       >
-        <span className="sr-only">
-          {dayLabel(localDateKey(event.startsAt))}
-        </span>
+        <span className="sr-only">{dayLabel(day)}</span>
         <span
           aria-hidden="true"
           className="font-poster text-[2.75rem] leading-none tabular-nums sm:text-[clamp(3.5rem,5vw,4.5rem)]"
         >
-          {dayOfMonth.format(event.startsAt)}
+          {date.getUTCDate()}
         </span>
         <span
           aria-hidden="true"
           className="text-center font-mono text-sm leading-tight sm:text-left"
         >
-          {weekdayName.format(event.startsAt)}
+          {weekdayName.format(date)}
           <br />
-          {monthName.format(event.startsAt)}
+          {monthName.format(date)}
         </span>
       </time>
       <div className="flex min-w-0 flex-col justify-center px-4 py-4 sm:px-7 sm:py-5">
-        <h3 className="text-[clamp(1.25rem,2.6vw,2rem)] leading-[1.05] font-black tracking-tight break-words">
+        <h3
+          className={cn(
+            "text-[clamp(1.25rem,2.6vw,2rem)] leading-[1.05] font-black tracking-tight break-words",
+            quiet && "font-semibold",
+          )}
+        >
           {event.title}
         </h3>
         <p className="text-ink-muted text-body-sm mt-2 break-words">
-          {[formatClock(event.startsAt), event.location]
-            .filter(Boolean)
-            .join(", ")}
+          {[time, event.location].filter(Boolean).join(", ")}
         </p>
-        {event.description && (
+        {!framed && event.description && (
           <p className="text-body-sm mt-1 line-clamp-2 break-words">
             {event.description}
           </p>

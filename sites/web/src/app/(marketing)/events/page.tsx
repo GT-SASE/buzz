@@ -1,23 +1,14 @@
 import Link from "next/link";
 
 import { eventPagePath } from "~/app/portal/_lib/paths";
-import { Button, CtaPanel, PageHeader, Section } from "~/components/site";
+import { Button } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { MonthGrid } from "~/components/site/month-grid";
-import { SubscribeLinks } from "~/components/site/subscribe-links";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import { Badge } from "~/components/ui/badge";
+import { EventsCalendar } from "~/components/site/month-grid";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
 import { discord, instagram, joinHref } from "~/data/site";
-import {
-  CHAPTER_ZONE,
-  localDateKey,
-  monthBounds,
-  monthGrid,
-  monthKeyOf,
-  shiftMonth,
-} from "~/lib/event-time";
+import { CHAPTER_ZONE, localDateKey, monthKeyOf } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
+import { cn } from "~/lib/utils";
 
 // Hourly: an event published in the portal appears without a deploy.
 export const revalidate = 3600;
@@ -29,37 +20,40 @@ export const metadata = pageMetadata({
   path: "/events",
 });
 
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: CHAPTER_ZONE,
+});
+
+/** One ruled line of the archive. The title's link covers the whole row. */
 function ArchiveRow({ event }: { event: PublicEvent }) {
   return (
-    <li className="grid gap-x-10 gap-y-3 py-6 sm:grid-cols-[minmax(0,15rem)_1fr] sm:py-8">
-      <div className="min-w-0">
-        <p className="text-ink-muted text-eyebrow tracking-masthead font-semibold uppercase">
-          {event.displayDate}
+    <li className="border-navy-deep hover:bg-dino-pale active:bg-dino-pale relative grid grid-cols-[3.875rem_minmax(0,1fr)] content-start items-baseline gap-x-2.5 gap-y-1 border-t-2 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_minmax(0,14rem)] sm:gap-x-5 sm:px-1.5 sm:py-5">
+      <time
+        dateTime={localDateKey(event.startsAt)}
+        className="text-navy text-body-sm font-bold"
+      >
+        {shortDate.format(event.startsAt)}
+      </time>
+      <h4 className="text-[clamp(1.125rem,2vw,1.5rem)] leading-tight font-black tracking-tight break-words">
+        <Link
+          href={eventPagePath(event.id)}
+          className="decoration-gold-bright underline-offset-4 after:absolute after:inset-0 hover:underline hover:decoration-[3px]"
+        >
+          {event.title}
+        </Link>
+      </h4>
+      {event.location && (
+        <p className="text-ink-muted text-body-sm col-start-2 break-words sm:col-start-3 sm:row-start-1 sm:text-right">
+          {event.location}
         </p>
-        {event.location && (
-          <Badge
-            variant="outline"
-            className="border-hairline text-ink-muted text-body-sm mt-2 max-w-full rounded-md px-2.5 py-1 text-left leading-snug font-normal whitespace-normal"
-          >
-            {event.location}
-          </Badge>
-        )}
-      </div>
-      <div className="min-w-0">
-        <h4 className="font-display text-navy text-h3 font-bold">
-          <Link
-            href={eventPagePath(event.id)}
-            className="decoration-gold/70 hover:decoration-gold hover:text-gold-ink underline decoration-2 underline-offset-4 transition"
-          >
-            {event.title}
-          </Link>
-        </h4>
-        {event.description && (
-          <p className="text-ink-muted text-body mt-2 leading-relaxed break-words">
-            {event.description}
-          </p>
-        )}
-      </div>
+      )}
+      {event.description && (
+        <p className="text-ink-muted text-body-sm col-start-2 line-clamp-2 break-words">
+          {event.description}
+        </p>
+      )}
     </li>
   );
 }
@@ -81,12 +75,17 @@ function groupByYear(events: PublicEvent[]) {
   return groups;
 }
 
+const pastHeading = (
+  <div className="@container">
+    <h2 className="font-poster text-[clamp(2.75rem,14cqi,4.75rem)] leading-[0.86] lg:text-[clamp(3rem,23cqi,4.75rem)]">
+      Past events
+    </h2>
+  </div>
+);
+
 export default async function EventsPage() {
   const { upcoming, past } = await getChapterEvents();
-  const events = [...past, ...upcoming];
   const now = new Date();
-  const month = monthKeyOf(now);
-  const { first, last } = monthBounds(events, now);
 
   return (
     <>
@@ -96,85 +95,106 @@ export default async function EventsPage() {
       {upcoming.map((event) => (
         <JsonLd key={event.id} data={eventSchema(event)} />
       ))}
-      <PageHeader
-        title="Events."
-        body="General body meetings, workshops, socials, and conferences. Open to all Georgia Tech students unless noted."
+      <EventsCalendar
+        month={monthKeyOf(now)}
+        events={[...past, ...upcoming]}
+        now={now}
       />
-
-      <Section size="sm">
-        <SubscribeLinks />
-        <MonthGrid
-          month={month}
-          weeks={monthGrid(month, events)}
-          previous={month > first ? shiftMonth(month, -1) : null}
-          next={month < last ? shiftMonth(month, 1) : null}
-          todayKey={localDateKey(now)}
-          currentMonth={month}
-        />
-      </Section>
 
       {/* The site nav links straight to #past, so the section renders even when
           the live archive is empty rather than dropping the anchor. */}
-      <Section id="past" title="Past events." tone="cream">
-        {past.length > 0 ? (
-          <div className="space-y-12">
-            {groupByYear(past).map((group) => (
-              <div key={group.year}>
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h3 className="font-display text-navy text-h3 font-bold">
-                    {group.year}
-                  </h3>
-                  <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-                    {group.events.length}{" "}
-                    {group.events.length === 1 ? "event" : "events"}
-                  </p>
+      <section id="past" className="text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
+        <div className="max-w-content mx-auto">
+          {past.length > 0 ? (
+            groupByYear(past).map((group, i) => (
+              <div
+                key={group.year}
+                className={cn(
+                  "grid gap-x-14 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start",
+                  i > 0 && "mt-12",
+                )}
+              >
+                <div>
+                  {i === 0 && pastHeading}
+                  <div
+                    className={cn(
+                      "flex flex-wrap items-baseline gap-x-3",
+                      i === 0 && "mt-5",
+                    )}
+                  >
+                    <h3 className="text-2xl font-black tracking-tight">
+                      {group.year}
+                    </h3>
+                    <p className="text-ink-muted text-body-sm">
+                      {group.events.length}{" "}
+                      {group.events.length === 1 ? "event" : "events"}
+                    </p>
+                  </div>
                 </div>
-                <ul
-                  role="list"
-                  className="border-hairline divide-hairline mt-5 divide-y border-y"
-                >
+                <ul role="list" className="border-navy-deep border-b-2">
                   {group.events.map((event) => (
                     <ArchiveRow key={event.id} event={event} />
                   ))}
                 </ul>
               </div>
-            ))}
-          </div>
-        ) : (
-          <Alert
-            role="note"
-            className="border-hairline border-t-gold max-w-measure bg-paper gap-y-3 rounded-xl border-t-2 px-6 py-7"
-          >
-            <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
-              No past events yet.
-            </AlertTitle>
-            <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
-              <p>Events are listed here after they happen.</p>
-            </AlertDescription>
-          </Alert>
-        )}
-      </Section>
+            ))
+          ) : (
+            <>
+              {pastHeading}
+              <div
+                role="note"
+                className="border-navy-deep max-w-measure mt-8 rounded-[1.125rem] border-2 p-6 sm:p-8"
+              >
+                <p className="text-h3 font-black tracking-tight">
+                  No past events yet.
+                </p>
+                <p className="text-body-sm mt-2">
+                  Events are listed here after they happen.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
 
-      <Section size="sm">
-        <CtaPanel
-          title="Dates and rooms can change."
-          body="Updates go out on Instagram and Discord first."
-        >
-          <Button href={joinHref} variant="solid">
-            Become a member
-          </Button>
-          {instagram && (
-            <Button href={instagram.href} variant="ghost" external>
-              Follow on {instagram.label}
+      {/* Runs to the footer, as the home page's closing band does. */}
+      <section className="bg-gold-bright text-navy-deep -mb-20 px-5 pt-14 pb-24 sm:-mb-24 sm:px-6 sm:pb-28">
+        <div className="max-w-content mx-auto flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <h2 className="max-w-[30rem] text-[clamp(2rem,4vw,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
+              Dates and rooms can change.
+            </h2>
+            <p className="text-lead mt-3">
+              Updates go out on Instagram and Discord first.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:shrink-0">
+            <Button href={joinHref} className="w-full justify-center sm:w-auto">
+              Become a member
             </Button>
-          )}
-          {discord && (
-            <Button href={discord.href} variant="ghost" external>
-              Join the {discord.label}
-            </Button>
-          )}
-        </CtaPanel>
-      </Section>
+            {instagram && (
+              <Button
+                href={instagram.href}
+                variant="frame"
+                external
+                className="w-full justify-center bg-white sm:w-auto"
+              >
+                Follow on {instagram.label}
+              </Button>
+            )}
+            {discord && (
+              <Button
+                href={discord.href}
+                variant="frame"
+                external
+                className="w-full justify-center bg-white sm:w-auto"
+              >
+                Join the {discord.label}
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
     </>
   );
 }

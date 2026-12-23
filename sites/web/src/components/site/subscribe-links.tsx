@@ -1,26 +1,25 @@
 import { feedUrl, webcalUrl } from "~/lib/events-feed";
 
 const linkClass =
-  "text-navy decoration-gold hover:text-gold-ink inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition";
+  "border-navy-deep bg-navy-deep hover:text-navy-deep active:bg-navy inline-flex min-h-12 items-center justify-center rounded-full border-2 px-3 py-2 text-center text-[0.9375rem] font-bold text-white transition-[background-color,color,scale] duration-150 hover:bg-white active:text-white motion-safe:active:scale-[0.98] sm:px-6 sm:text-base";
 
-/** The strip above the calendar: the subscribable feed. */
+/** The subscribable feed, as two buttons on the gold band. */
 export function SubscribeLinks() {
   return (
-    <div className="text-ink-muted text-body-sm mb-10 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span className="text-eyebrow tracking-caps font-semibold uppercase">
+    <div className="mt-5">
+      <p className="text-eyebrow tracking-caps font-semibold uppercase">
         Subscribe
-      </span>
-      <a href={webcalUrl} className={linkClass}>
-        Calendar app
-        <span className="sr-only"> (subscribes to SASE GT events)</span>
-      </a>
-      <span aria-hidden="true" className="text-hairline select-none">
-        /
-      </span>
-      <a href={feedUrl} className={linkClass}>
-        Feed link (.ics)
-        <span className="sr-only"> (SASE GT events calendar feed)</span>
-      </a>
+      </p>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <a href={webcalUrl} className={linkClass}>
+          Calendar app
+          <span className="sr-only"> (subscribes to SASE GT events)</span>
+        </a>
+        <a href={feedUrl} className={linkClass}>
+          Feed link (.ics)
+          <span className="sr-only"> (SASE GT events calendar feed)</span>
+        </a>
+      </div>
     </div>
   );
 }
