@@ -28,7 +28,7 @@ docs/             site-structure.md, go-backend.md, discord-bot/ (the Discord bo
 
 The files left at the root are the ones a tool only looks for there: `package.json`,
 `bun.lock`, `bunfig.toml`, `turbo.json`, the two `tsconfig` files,
-`eslint.config.ts` and `prettier.config.ts` (editors find them by walking up), `.mcp.json`,
+`prettier.config.ts` (editors find it by walking up), `.mcp.json`,
 `AGENTS.md`/`CLAUDE.md`, `.env.example` (beside the `.env` every tool reads), and the
 git and licence files.
 
@@ -52,9 +52,8 @@ runner and bundler, not these scripts (bare `bun test` skips the DOM setup the
 `bun lint` and `bun fmt`; a `package.json` script of the same name still wins,
 so `bun run lint` and `bun run check` keep using this repo's scripts, and
 `bun fmt` is Bun's formatter because this repo has no `fmt` script. `bun run lint` is `next typegen`
-and then `bun lint --no-script`, Bun's built-in linter reading `eslint.config.ts`
-(a few seconds, where eslint took minutes); CI lints with it and editors keep running eslint on the same
-config. Bun installs dependencies and runs
+and then `bun lint --no-script`, Bun's built-in linter, with its rules in
+`[lint]` in `bunfig.toml`. There is no eslint, so editors show no lint problems. Bun installs dependencies and runs
 the scripts, the tests and every tool (prettier, the TypeScript CLIs,
 Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
 through Turborepo, which caches each task by its inputs: a second run with no
@@ -76,16 +75,9 @@ has the Root Directory switch, the checks after a deploy and the rollback.
 
 ## TypeScript
 
-Everything type-checks under **TypeScript 7.1**, targeting **ES2025**, root
-included (ES2026 is valid for 7.1, and CI's `bun lint` accepts it, but editors' eslint
-runs `typescript-eslint`, which parses the tsconfig with the 6.x compiler, rejects it and
-then errors on every TypeScript file). `typescript` 6.x stays installed only as a parser library:
-`typescript-eslint` reads its compiler API, and its peer range stops at `<6.1.0`.
-TypeScript 7.1 ships its own compiler API (`typescript/sync`, `typescript/async`,
-`typescript/ast`), which is a different surface from the 6.x one, so it can't
-replace it until `typescript-eslint` reads it. Where both are installed (the root)
-the `tsc` bin resolves to 6.x, so that `typecheck:tsc` script calls
-`node_modules/typescript-7/bin/tsc` by path.
+Everything type-checks under **TypeScript 7.1**, targeting **ES2026**, root
+included. No other TypeScript is declared: linting is `bun lint`, which has its own
+TypeScript 7.1 checker, so nothing needs `typescript-eslint` and the 6.x compiler it reads.
 `postcss.config.js` is the one file still in JavaScript —
 Next 16.3 only resolves `postcss.config.{js,mjs,json}`.
 

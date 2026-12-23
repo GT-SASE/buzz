@@ -12,12 +12,174 @@ bun = true
 
 [install]
 linker = "isolated"
-# eslint and prettier are declared once at the root but resolved from every
-# workspace, so they have to sit in a place those workspaces can actually see.
-publicHoistPattern = ["*eslint*", "*prettier*"]
-# install.peer is still valid in Bun 1.5 (default true). typescript-eslint
-# resolves TypeScript 6.0.3 with the isolated linker; keep this on.
-peer = true
+# prettier is declared once at the root but resolved from every workspace, so it
+# has to sit in a place those workspaces can actually see.
+publicHoistPattern = ["*prettier*"]
 
 [test]
 preload = ["./tests/setup/env.ts"]
+
+# bun lint (AGENTS.md, Commands). Bun's own rules and its TypeScript 7.1 checker:
+# no eslint, no typescript-eslint, and so no TypeScript 6. Bun's default rules
+# stay on; the ones below are added or raised to an error.
+[lint]
+# .claude: agents leave git worktrees (full repo copies) there.
+# gen: protoc-gen-es output, from `bun run --cwd packages/contract generate`.
+ignorePatterns = ["/.claude/", "/packages/contract/src/gen/"]
+
+[lint.settings.react]
+version = "19.2"
+
+[lint.rules]
+"@next/next/google-font-display" = "warn"
+"@next/next/google-font-preconnect" = "warn"
+"@next/next/inline-script-id" = "error"
+"@next/next/next-script-for-ga" = "warn"
+"@next/next/no-assign-module-variable" = "error"
+"@next/next/no-async-client-component" = "warn"
+"@next/next/no-before-interactive-script-outside-document" = "warn"
+"@next/next/no-css-tags" = "warn"
+"@next/next/no-document-import-in-page" = "error"
+"@next/next/no-duplicate-head" = "error"
+"@next/next/no-head-element" = "warn"
+"@next/next/no-head-import-in-document" = "error"
+"@next/next/no-img-element" = "warn"
+"@next/next/no-page-custom-font" = "warn"
+"@next/next/no-script-component-in-head" = "error"
+"@next/next/no-styled-jsx-in-document" = "warn"
+"@next/next/no-sync-scripts" = "error"
+"@next/next/no-title-in-document-head" = "warn"
+"@next/next/no-typos" = "warn"
+"@next/next/no-unwanted-polyfillio" = "warn"
+"@typescript-eslint/adjacent-overload-signatures" = "error"
+"@typescript-eslint/ban-ts-comment" = "error"
+"@typescript-eslint/ban-tslint-comment" = "error"
+"@typescript-eslint/class-literal-property-style" = "error"
+"@typescript-eslint/consistent-generic-constructors" = "error"
+"@typescript-eslint/consistent-indexed-object-style" = "error"
+"@typescript-eslint/consistent-type-assertions" = "error"
+"@typescript-eslint/consistent-type-imports" = ["warn", { prefer = "type-imports", fixStyle = "separate-type-imports" }]
+"@typescript-eslint/no-array-constructor" = "error"
+"@typescript-eslint/no-confusing-non-null-assertion" = "error"
+"@typescript-eslint/no-duplicate-enum-values" = "error"
+"@typescript-eslint/no-empty-function" = "error"
+"@typescript-eslint/no-empty-object-type" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"@typescript-eslint/no-inferrable-types" = "error"
+"@typescript-eslint/no-misused-new" = "error"
+"@typescript-eslint/no-namespace" = ["error", { allowDeclarations = false }]
+"@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/no-this-alias" = "error"
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-unused-expressions" = ["error", { allowShortCircuit = false, allowTernary = false }]
+"@typescript-eslint/no-unused-vars" = ["warn", { argsIgnorePattern = "^_", ignoreRestSiblings = false }]
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-for-of" = "error"
+"@typescript-eslint/prefer-function-type" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"@typescript-eslint/triple-slash-reference" = "error"
+"import/no-anonymous-default-export" = "warn"
+"jsx-a11y/alt-text" = ["warn", { elements = ["img"], img = ["Image"] }]
+"jsx-a11y/aria-props" = "warn"
+"jsx-a11y/aria-proptypes" = "warn"
+"jsx-a11y/aria-unsupported-elements" = "warn"
+"jsx-a11y/role-has-required-aria-props" = "warn"
+"jsx-a11y/role-supports-aria-props" = "warn"
+"no-var" = "error"
+"prefer-const" = "error"
+"prefer-rest-params" = "error"
+"prefer-spread" = "error"
+"react-hooks/config" = "error"
+"react-hooks/error-boundaries" = "error"
+"react-hooks/gating" = "error"
+"react-hooks/globals" = "error"
+"react-hooks/immutability" = "error"
+"react-hooks/incompatible-library" = "warn"
+"react-hooks/preserve-manual-memoization" = "error"
+"react-hooks/purity" = "error"
+"react-hooks/refs" = "error"
+"react-hooks/set-state-in-effect" = "error"
+"react-hooks/set-state-in-render" = "error"
+"react-hooks/static-components" = "error"
+"react-hooks/unsupported-syntax" = "warn"
+"react-hooks/use-memo" = "error"
+"react/display-name" = "error"
+"react/jsx-key" = ["error", { checkArraysOutsideJSX = true }]
+"react/jsx-no-comment-textnodes" = "error"
+"react/jsx-no-duplicate-props" = "error"
+"react/jsx-no-undef" = "error"
+"react/no-children-prop" = "error"
+"react/no-danger-with-children" = "error"
+"react/no-deprecated" = "error"
+"react/no-direct-mutation-state" = "error"
+"react/no-find-dom-node" = "error"
+"react/no-is-mounted" = "error"
+"react/no-render-return-value" = "error"
+"react/no-string-refs" = "error"
+"react/no-unescaped-entities" = "error"
+"react/require-render-return" = "error"
+
+# Rules that need types. React test files (tests/**/*.tsx) are in no tsconfig, and
+# components/ui is vendored (`bun run ui:add` overwrites a hand-fix).
+[[lint.overrides]]
+files = ["**/*.ts", "**/*.tsx"]
+excludeFiles = ["sites/web/src/components/ui/**/*.tsx", "tests/**/*.tsx"]
+
+[lint.overrides.rules]
+"@typescript-eslint/await-thenable" = "error"
+"@typescript-eslint/dot-notation" = "error"
+"@typescript-eslint/no-array-delete" = "error"
+"@typescript-eslint/no-base-to-string" = "error"
+"@typescript-eslint/no-duplicate-type-constituents" = "error"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-for-in-array" = "error"
+"@typescript-eslint/no-implied-eval" = "error"
+"@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = { attributes = false } }]
+"@typescript-eslint/no-redundant-type-constituents" = "error"
+"@typescript-eslint/no-unnecessary-type-assertion" = "error"
+"@typescript-eslint/no-unsafe-argument" = "error"
+"@typescript-eslint/no-unsafe-assignment" = "error"
+"@typescript-eslint/no-unsafe-call" = "error"
+"@typescript-eslint/no-unsafe-enum-comparison" = "error"
+"@typescript-eslint/no-unsafe-member-access" = "error"
+"@typescript-eslint/no-unsafe-return" = "error"
+"@typescript-eslint/no-unsafe-unary-minus" = "error"
+"@typescript-eslint/non-nullable-type-assertion-style" = "error"
+"@typescript-eslint/only-throw-error" = "error"
+"@typescript-eslint/prefer-find" = "error"
+"@typescript-eslint/prefer-includes" = "error"
+"@typescript-eslint/prefer-nullish-coalescing" = "error"
+"@typescript-eslint/prefer-optional-chain" = "error"
+"@typescript-eslint/prefer-promise-reject-errors" = "error"
+"@typescript-eslint/prefer-regexp-exec" = "error"
+"@typescript-eslint/prefer-string-starts-ends-with" = "error"
+"@typescript-eslint/restrict-plus-operands" = "error"
+"@typescript-eslint/restrict-template-expressions" = "error"
+"@typescript-eslint/unbound-method" = "error"
+
+[[lint.overrides]]
+files = ["sites/web/src/components/ui/**/*.tsx"]
+
+[lint.overrides.rules]
+"@typescript-eslint/no-empty-function" = "off"
+"@typescript-eslint/no-empty-object-type" = "off"
+"@typescript-eslint/no-explicit-any" = "off"
+"react-hooks/set-state-in-effect" = "off"
+
+# bun-types declares `mock.module` as `void | Promise<void>` and types
+# `expect(...).rejects` as void, so these rules flag correct test code.
+[[lint.overrides]]
+files = ["tests/**/*.ts"]
+
+[lint.overrides.rules]
+"@typescript-eslint/await-thenable" = "off"
+"@typescript-eslint/no-floating-promises" = ["error", { allowForKnownSafeCalls = [{ from = "package", package = "bun-types", name = "module" }] }]
+
+[[lint.overrides]]
+files = ["**/*.js", "**/*.mjs"]
+rules = { "no-empty-function" = "off" }

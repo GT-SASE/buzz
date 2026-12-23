@@ -20,7 +20,6 @@ updates:
       next:
         patterns:
           - next
-          - eslint-config-next
           - "@vercel/*"
       drizzle:
         patterns:
@@ -37,19 +36,14 @@ updates:
           - "@radix-ui/*"
       tooling:
         patterns:
-          - eslint
-          - "@eslint/js"
-          - typescript-eslint
           - prettier
           - "prettier-plugin-*"
           - "@testing-library/*"
           - "@happy-dom/*"
     ignore:
       - dependency-name: next-auth
-      # Installed only as a library for typescript-eslint, whose peer range stops
-      # below 6.1.0 and which refuses TypeScript 7 (see AGENTS.md, Dependencies).
+      # Moved by hand, together with tsrs below.
       - dependency-name: typescript
-      - dependency-name: typescript-7
       # Pinned exactly in every workspace, moved together with TypeScript 7. Move it by hand.
       - dependency-name: tsrs
       # Newer majors add many runtime packages for one function, waitUntil.

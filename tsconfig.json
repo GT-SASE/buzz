@@ -1,7 +1,6 @@
 {
   // Covers the test suite and the root config files, which otherwise belong to
-  // no workspace: eslint reported "was not found by the project service" for
-  // everything under tests/, and tsc never looked at them at all — so the tests
+  // no workspace: tsc never looked at them at all — so the tests
   // guarding the app were themselves unchecked.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
@@ -13,10 +12,9 @@
     }
   },
   // The root-level config files are TypeScript now, so they belong to a
-  // program too — otherwise eslint's type-aware rules report them as "not
-  // found by the project service" and tsc never checks them at all.
+  // program too — otherwise tsc never checks them at all.
   // React component tests (*.tsx) stay out: importing them would pull the
   // Next app into this program without Next's image-module declarations.
-  "include": ["tests/**/*.ts", "eslint.config.ts", "prettier.config.ts"],
+  "include": ["tests/**/*.ts", "prettier.config.ts"],
   "exclude": ["node_modules"]
 }
