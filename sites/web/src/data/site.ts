@@ -90,7 +90,7 @@ export const navGroups: NavGroup[] = [
     label: "Events",
     href: "/events",
     items: [
-      { label: "Upcoming", href: "/events" },
+      { label: "Calendar", href: "/events" },
       { label: "Past events", href: "/events#past" },
     ],
   },

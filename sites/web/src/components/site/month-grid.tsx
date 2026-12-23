@@ -185,15 +185,15 @@ export function MonthGrid({
           </p>
           <p className="text-ink-muted text-body-sm mt-2 leading-relaxed">
             {previous || next
-              ? "Check another month above, or view the full list and past archive."
+              ? "Check another month above, or look through past events."
               : "Dates go up here as soon as the board confirms rooms."}
           </p>
           <p className="mt-3">
             <Link
-              href="/events"
+              href="/events#past"
               className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition"
             >
-              See all events and the archive
+              See past events
             </Link>
           </p>
         </div>

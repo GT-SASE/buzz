@@ -39,7 +39,8 @@ const NAME = "Avery Chen";
 // A banner is on every page; the rest are the pages the data fills.
 export const routes = [
   { path: "/", has: EVENT.next.title },
-  { path: "/events", has: EVENT.next.title },
+  // This month's calendar: the next event can fall in the month after.
+  { path: "/events", has: BANNER },
   { path: "/join", has: "Applications close" },
   { path: "/sponsors", has: BANNER },
   { path: "/board", has: NAME },
