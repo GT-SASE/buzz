@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Action } from "~/app/portal/_components/controls";
+import { SoftButton } from "~/app/portal/_components/controls";
 import { PAGE_IMAGE_TYPES, uploadPageImage } from "../pages/upload-page-image";
 
 /** A button that uploads one picture through the page builder's route. */
@@ -43,12 +43,15 @@ export function ImagePicker({
           if (file) void upload(file);
         }}
       />
-      <Action
+      <SoftButton
+        type="button"
+        variant="outline"
+        className="min-h-11"
         disabled={disabled || uploading}
         onClick={() => input.current?.click()}
       >
         {uploading ? "Uploading..." : label}
-      </Action>
+      </SoftButton>
     </>
   );
 }

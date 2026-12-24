@@ -21,7 +21,7 @@ export function Disclosure({
     <details
       id={id}
       name={name}
-      className="disclosure group border-navy-deep border-t-[3px] last-of-type:border-b-[3px]"
+      className="disclosure group border-navy-deep border-t-[3px] wrap-anywhere last-of-type:border-b-[3px]"
     >
       <summary className="active:bg-navy-deep/10 hover:text-navy flex min-h-11 cursor-pointer list-none items-center justify-between gap-5 py-5 text-left [&::-webkit-details-marker]:hidden">
         <h3 className="min-w-0 flex-1 text-[clamp(1.25rem,2.4vw,1.75rem)] leading-tight font-black tracking-tight">

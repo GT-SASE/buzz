@@ -3,7 +3,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
 
 import {
@@ -12,7 +12,7 @@ import {
   type SiteContentServiceGetResponse,
 } from "@buzz/contract/gen/buzz/v1/site_content_pb";
 
-import { Action } from "~/app/portal/_components/controls";
+import { Action, SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Skeleton } from "~/components/ui/skeleton";
 import type { SiteSection, SiteSections } from "~/lib/site-content";
@@ -47,43 +47,39 @@ export function SectionEditor<K extends SiteSection, D>({
   const saved = useQuery(SiteContentService.method.get, {
     section: spec.section,
   });
-  // A new generation is a new form, from what is saved then. A refetch alone
-  // never resets what the officer is typing.
-  const [generation, setGeneration] = useState(0);
-
   if (saved.isPending) return <Skeleton className="h-40 w-full" />;
   if (!saved.data) {
     return <QueryError query={saved} className="text-body-sm" />;
   }
-  return (
-    <SectionForm
-      key={generation}
-      spec={spec}
-      fallback={fallback}
-      latest={saved.data}
-      reload={() => setGeneration((n) => n + 1)}
-    />
-  );
+  return <SectionForm spec={spec} fallback={fallback} latest={saved.data} />;
 }
 
 function SectionForm<K extends SiteSection, D>({
   spec,
   fallback,
   latest,
-  reload,
 }: {
   spec: SectionSpec<K, D>;
   fallback: SiteSections[K];
   latest: SiteContentServiceGetResponse;
-  reload: () => void;
 }) {
   const invalidate = useInvalidate();
-  // What this form started from, and the version its save names.
-  const [start] = useState(() => {
+  const fromLatest = () => {
     const value = latest.content?.section.value as SiteSections[K] | undefined;
     return { version: latest.version, draft: spec.toDraft(value ?? fallback) };
-  });
+  };
+  // What this form started from, and the version its save names. A refetch
+  // alone never resets what the officer is typing.
+  const [start, setStart] = useState(fromLatest);
   const [draft, setDraft] = useState(start.draft);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const load = () => {
+    const next = fromLatest();
+    setStart(next);
+    setDraft(next.draft);
+    // The button that was pressed goes with its notice: keep focus here.
+    saveButton.current?.focus();
+  };
 
   const save = useMutation(SiteContentService.method.save, {
     onSuccess: async () => {
@@ -95,7 +91,6 @@ function SectionForm<K extends SiteSection, D>({
           "The public site may take a moment to show the change.",
         ),
       ]);
-      reload();
     },
     onError: async (error) => {
       toast.error(errorText(error));
@@ -106,7 +101,7 @@ function SectionForm<K extends SiteSection, D>({
     },
   });
 
-  const outdated = !save.isPending && latest.version !== start.version;
+  const outdated = !save.isPending && latest.version > start.version;
   const dirty = JSON.stringify(draft) !== JSON.stringify(start.draft);
   const problems = save.error ? violations(save.error) : [];
 
@@ -115,24 +110,18 @@ function SectionForm<K extends SiteSection, D>({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({
-          content: { section: spec.toContent(draft) },
-          expectedVersion: start.version,
-        });
+        const sent = draft;
+        save.mutate(
+          {
+            content: { section: spec.toContent(sent) },
+            expectedVersion: start.version,
+          },
+          // The form stays mounted: a new one would drop keyboard focus, and
+          // anything typed while the save ran.
+          { onSuccess: ({ version }) => setStart({ version, draft: sent }) },
+        );
       }}
     >
-      {outdated && (
-        <div
-          role="alert"
-          className="border-destructive grid justify-items-start gap-3 rounded-xl border-2 p-4"
-        >
-          <p className="text-destructive font-semibold">
-            Someone else saved this section after you opened it. Loading their
-            version replaces what you typed here.
-          </p>
-          <Action onClick={reload}>Load their version</Action>
-        </div>
-      )}
       <spec.Fields draft={draft} setDraft={setDraft} />
       {problems.length > 0 && (
         <ul
@@ -144,14 +133,27 @@ function SectionForm<K extends SiteSection, D>({
           ))}
         </ul>
       )}
+      {outdated && (
+        <div
+          role="alert"
+          className="border-destructive grid justify-items-start gap-3 rounded-xl border-2 p-4"
+        >
+          <p className="text-destructive font-semibold">
+            Someone else saved this section after you opened it. Loading their
+            version replaces what you typed here.
+          </p>
+          <Action onClick={load}>Load their version</Action>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <Action
+        <SoftButton
+          ref={saveButton}
           type="submit"
-          tone="primary"
+          className="h-auto min-h-11 px-5 py-2.5"
           disabled={save.isPending || outdated}
         >
           {save.isPending ? "Saving..." : `Save ${spec.name}`}
-        </Action>
+        </SoftButton>
         {/* Always mounted, so the words are announced when they appear. */}
         <p role="status" className="text-ink-muted text-body-sm font-medium">
           {dirty

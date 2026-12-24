@@ -212,7 +212,14 @@ export function Section({
         )}
       </div>
       {lead && (
-        <p className={cn("text-lead max-w-measure", split && "mt-4")}>{lead}</p>
+        <p
+          className={cn(
+            "text-lead max-w-measure wrap-anywhere",
+            split && "mt-4",
+          )}
+        >
+          {lead}
+        </p>
       )}
     </div>
   ) : null;

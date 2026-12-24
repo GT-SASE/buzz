@@ -120,6 +120,16 @@ describe("emptied sponsor tiers", () => {
     expect(link(/sponsorship packet/)).not.toBeNull();
   });
 
+  it("with no perks, say only the name and the amount", async () => {
+    rows.set("sponsorTiers", {
+      tiers: [{ tier: "Platinum", amount: "$9,000", perks: [] }],
+    });
+    render(await SponsorsPage());
+
+    expect(heading("Platinum")).not.toBeNull();
+    expect(screen.queryByText("Includes")).toBeNull();
+  });
+
   it("are replaced by the saved ones otherwise", async () => {
     rows.set("sponsorTiers", {
       tiers: [{ tier: "Platinum", amount: "$9,000", perks: ["A dinner"] }],

@@ -290,7 +290,7 @@ export function ProgramPlate({
         <h3 className={cn("font-poster", titleClassName, "leading-[0.92]")}>
           {title}
         </h3>
-        <p className="text-body mt-3">{body}</p>
+        <p className="text-body mt-3 wrap-anywhere">{body}</p>
       </div>
     </Link>
   );

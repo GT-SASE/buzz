@@ -125,6 +125,23 @@ describe("a section nobody has saved", () => {
   });
 });
 
+describe("after a save", () => {
+  it("keeps the form and its focus, and the next save names the new version", async () => {
+    const { panel, save, user } = await open("Sponsor tiers");
+    await user.click(save);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save.getAttribute("aria-disabled")).toBeNull());
+    expect(save.isConnected).toBe(true);
+    expect(document.activeElement).toBe(save);
+
+    await user.type(panel.querySelector("#tier-amount-0")!, "!");
+    await user.click(save);
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.expectedVersion).toBe(1);
+  });
+});
+
 describe("list rows", () => {
   it("add, move and remove, and save in the order shown", async () => {
     stored.set("sponsorTiers", {
@@ -236,7 +253,7 @@ describe("a refused save", () => {
       name: "Load their version",
       hidden: true,
     });
-    expect(save.hasAttribute("disabled")).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
     expect(values(panel, 'input[id^="link-label-"]')).toHaveLength(
       siteContentDefaults.links.socials.length,
     );
@@ -248,6 +265,7 @@ describe("a refused save", () => {
     expect(
       form.queryByRole("button", { name: "Load their version", hidden: true }),
     ).toBeNull();
+    expect(document.activeElement).toBe(save);
   });
 });
 

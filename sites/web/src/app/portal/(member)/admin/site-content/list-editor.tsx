@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-import { Action, SoftButton } from "~/app/portal/_components/controls";
+import { SoftButton } from "~/app/portal/_components/controls";
 
 /** A row of a list a form edits: `key` follows it as it moves. */
 export type Keyed<T> = T & { key: string };
@@ -133,9 +133,15 @@ export function ListEditor<T>({
         {adder ? (
           adder(add, full)
         ) : (
-          <Action disabled={full} onClick={() => blank && add(blank())}>
+          <SoftButton
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={full}
+            onClick={() => blank && add(blank())}
+          >
             Add {noun}
-          </Action>
+          </SoftButton>
         )}
       </div>
     </div>

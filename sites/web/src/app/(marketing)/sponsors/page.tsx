@@ -56,7 +56,7 @@ export default async function SponsorsPage() {
                   key={tier.tier}
                   className={cn(
                     sheet,
-                    "@container flex flex-col p-6 lg:p-8",
+                    "@container flex flex-col p-6 wrap-anywhere lg:p-8",
                     top && "bg-navy-deep text-white",
                   )}
                 >
@@ -73,16 +73,20 @@ export default async function SponsorsPage() {
                   <p className="font-poster mt-4 text-[clamp(3rem,20cqi,5.5rem)] leading-none">
                     {tier.amount}
                   </p>
-                  <p className="text-eyebrow tracking-caps mt-6 mb-3 font-bold uppercase">
-                    Includes
-                  </p>
-                  <RuledList
-                    items={tier.perks}
-                    className={cn(
-                      "text-body [&>li]:font-medium",
-                      top && "border-white/30 [&>li]:border-white/30",
-                    )}
-                  />
+                  {tier.perks.length > 0 && (
+                    <>
+                      <p className="text-eyebrow tracking-caps mt-6 mb-3 font-bold uppercase">
+                        Includes
+                      </p>
+                      <RuledList
+                        items={tier.perks}
+                        className={cn(
+                          "text-body [&>li]:font-medium",
+                          top && "border-white/30 [&>li]:border-white/30",
+                        )}
+                      />
+                    </>
+                  )}
                   <div className="mt-auto pt-7">
                     <Button
                       href={`mailto:${site.email}?subject=${encodeURIComponent(`${tier.tier} tier sponsorship`)}`}
