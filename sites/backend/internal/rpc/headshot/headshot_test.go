@@ -5,7 +5,9 @@
 package headshot
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
@@ -483,26 +485,6 @@ func TestBoardFromResults(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the other officers when a special election fills one seat", func(t *testing.T) {
-		pool := seeded(t)
-		user(t, pool, "treasurer", "MEMBER", "Treasurer")
-		position(t, pool, "money", "e1", "Treasurer", 1)
-		candidate(t, pool, "money", "bystander", "approved", 1)
-		exec(t, pool, `UPDATE buzz_election SET "createdAt" = '2031-04-01' WHERE id = 'e1'`)
-		election(t, pool, "special", "3000-3001", "published")
-		position(t, pool, "again", "special", " treasurer", 0)
-		candidate(t, pool, "again", "treasurer", "approved", 1)
-		exec(t, pool, `UPDATE buzz_election SET "createdAt" = '2031-09-01' WHERE id = 'special'`)
-		var got []string
-		for _, s := range seatsOf(t, pool) {
-			got = append(got, s.userID)
-		}
-		// In the order of the election that has the most positions.
-		if !slices.Equal(got, []string{"winner", "treasurer"}) {
-			t.Errorf("got %v, want the chair and the new treasurer", got)
-		}
-	})
-
 	t.Run("shares a seat among everyone tied at the top and ignores the rest", func(t *testing.T) {
 		pool := seeded(t)
 		user(t, pool, "tied", "MEMBER", "Tied")
@@ -516,6 +498,19 @@ func TestBoardFromResults(t *testing.T) {
 		// Ordered by name: "Hs winner" before "Tied".
 		if !slices.Equal(ids, []string{"winner", "tied"}) {
 			t.Errorf("got %v, want winner and tied", ids)
+		}
+	})
+
+	t.Run("calls a holder tied only with an account that still exists", func(t *testing.T) {
+		pool := seeded(t)
+		user(t, pool, "other", "MEMBER", "Other")
+		candidate(t, pool, "chair", "other", "approved", 1)
+		if seats := seatsOf(t, pool); len(seats) != 2 || !seats[0].tied || !seats[1].tied {
+			t.Fatalf("got %+v, want two tied holders", seats)
+		}
+		exec(t, pool, `UPDATE buzz_user SET email = 'removed-other@removed.invalid' WHERE id = 'other'`)
+		if seats := seatsOf(t, pool); len(seats) != 1 || seats[0].userID != "winner" || seats[0].tied {
+			t.Errorf("got %+v, want the winner alone and not tied", seats)
 		}
 	})
 
@@ -541,6 +536,67 @@ func TestBoardFromResults(t *testing.T) {
 			t.Errorf("got %+v, want %+v", seats, want)
 		}
 	})
+}
+
+// publish adds an election created on day with a seat "Seat n" for each of
+// seats, held by the member "<id>-<n>".
+func publish(t *testing.T, pool *pgxpool.Pool, id, day string, seats ...int) {
+	t.Helper()
+	election(t, pool, id, "2030-2031", "published")
+	exec(t, pool, `UPDATE buzz_election SET "createdAt" = $2 WHERE id = $1`, id, day)
+	for _, n := range seats {
+		holder := fmt.Sprintf("%s-%d", id, n)
+		user(t, pool, holder, "MEMBER", "")
+		position(t, pool, holder, id, fmt.Sprintf("Seat %d", n), n)
+		candidate(t, pool, holder, holder, "approved", 1)
+	}
+}
+
+// The board is the main election and whatever was published after it. The main
+// one is the newest with a third as many positions as the largest of the two
+// years before the newest.
+func TestWhichElectionsMakeTheBoard(t *testing.T) {
+	all := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+	// holders is the board of "main" with some seats taken over by another
+	// election.
+	holders := func(over map[int]string) (out []string) {
+		for _, n := range all {
+			out = append(out, fmt.Sprintf("%s-%d", cmp.Or(over[n], "main"), n))
+		}
+		return out
+	}
+	type added struct {
+		id, day string
+		seats   []int
+	}
+	main := added{"main", "2031-04-01", all}
+	for _, c := range []struct {
+		name      string
+		elections []added
+		want      []string
+	}{
+		{"one election alone", []added{{"main", "2031-04-01", []int{1, 2, 3}}}, []string{"main-1", "main-2", "main-3"}},
+		{"a special election a month later", []added{main, {"by", "2031-05-01", []int{3}}}, holders(map[int]string{3: "by"})},
+		{"a special election 11 and a half months later", []added{main, {"by", "2032-03-15", []int{3}}}, holders(map[int]string{3: "by"})},
+		{"a special election 14 months later", []added{main, {"by", "2032-06-01", []int{3}}}, holders(map[int]string{3: "by"})},
+		{"two special elections in a row", []added{main, {"by", "2031-09-01", []int{3}}, {"again", "2032-06-01", []int{3, 5}}}, holders(map[int]string{3: "again", 5: "again"})},
+		{"a new main election after a special one", []added{main, {"by", "2031-09-01", []int{3}}, {"next", "2032-04-01", []int{1, 2, 4, 5}}}, []string{"next-1", "next-2", "next-4", "next-5"}},
+		{"a main election half the size", []added{main, {"next", "2032-04-01", []int{1, 2, 3, 4, 5, 6}}}, []string{"next-1", "next-2", "next-3", "next-4", "next-5", "next-6"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pool, _ := testdb.New(t)
+			for _, e := range c.elections {
+				publish(t, pool, e.id, e.day, e.seats...)
+			}
+			var got []string
+			for _, s := range seatsOf(t, pool) {
+				got = append(got, s.userID)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
 }
 
 // Before the election tables exist nobody holds a seat, and an upload says the

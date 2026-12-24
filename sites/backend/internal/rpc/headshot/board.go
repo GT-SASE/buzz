@@ -22,11 +22,10 @@ type seat struct {
 }
 
 // boardFromResults is the board as the published elections decided it, the same
-// rule as sites/web/src/data/board-seats.ts. The newest published election is
-// merged with those of the 11 months before it (BoardElections): each position,
-// by its title, is as the newest election that has it decided it, so a special
-// election replaces only its own seats. The positions of the election that has
-// the most come first, in its order.
+// rule as sites/web/src/data/board-seats.ts. The main election is merged with
+// those published after it (BoardElections): each position, by its title, is as
+// the newest election that has it decided it, so a special election replaces
+// only its own seats. The main election's positions come first, in its order.
 //
 // A position goes to the approved candidate with the most ballots (everyone tied
 // at the top shares the seat), with their name and photo. One nobody voted in is
@@ -55,7 +54,8 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 	}
 
 	decided := map[string][]seat{}
-	var most, found []string
+	// The titles of the oldest of these, the main election, end up in first.
+	var first, found []string
 	for _, e := range recent {
 		here := map[string][]seat{}
 		var titles []string
@@ -70,9 +70,7 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 			// Appended: one election may hold a title in several seats.
 			here[title] = append(here[title], positionSeats(p, candidates)...)
 		}
-		if len(titles) > len(most) {
-			most = titles
-		}
+		first = titles
 		contributed := false
 		for _, title := range titles {
 			if decided[title] == nil {
@@ -86,9 +84,9 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 	}
 
 	seats = []seat{}
-	for _, title := range append(most, found...) {
+	for _, title := range append(first, found...) {
 		seats = append(seats, decided[title]...)
-		// found repeats the titles of most.
+		// found repeats the titles of first.
 		delete(decided, title)
 	}
 	return seats, elections, nil
@@ -102,25 +100,23 @@ func positionSeats(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRo
 			top = max(top, c.Votes)
 		}
 	}
-	var at []buzz.BoardCandidatesRow
+	// The winners whose account still exists. One who was removed holds nothing,
+	// so nobody is tied with them.
+	var won []buzz.BoardCandidatesRow
 	for _, c := range candidates {
-		if c.PositionID == p.ID && c.Votes == top && top > 0 {
-			at = append(at, c)
+		if c.PositionID == p.ID && c.Votes == top && top > 0 && !c.Removed {
+			won = append(won, c)
 		}
 	}
-	var seats []seat
-	for _, c := range at {
-		if c.Removed {
-			continue
-		}
-		s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(at) > 1}
-		if c.Name.Valid {
-			s.name = c.Name.String
-		}
-		seats = append(seats, s)
-	}
-	if len(seats) == 0 {
+	if len(won) == 0 {
 		return []seat{{role: p.Title}}
+	}
+	seats := make([]seat, len(won))
+	for i, c := range won {
+		seats[i] = seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(won) > 1}
+		if c.Name.Valid {
+			seats[i].name = c.Name.String
+		}
 	}
 	return seats
 }

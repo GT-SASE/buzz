@@ -1,13 +1,30 @@
 -- name: BoardElections :many
--- The elections whose results make the board: the newest published one and the
--- published ones created in the 11 months before it, newest first. Not by school
--- year: a special election after July 25 is in a new one, and replaces only its
--- own seats.
-SELECT id, title, year
-FROM buzz_election
-WHERE phase = 'published'
-  AND "createdAt" > (SELECT max("createdAt") FROM buzz_election WHERE phase = 'published') - interval '11 months'
-ORDER BY "createdAt" DESC;
+-- The elections whose results make the board, newest first: the main election
+-- and every published one newer than it. The main one is the newest with at
+-- least a third as many positions as the largest published election of the two
+-- years before the newest. So a special election never replaces the board,
+-- however late it comes, and a new main election replaces the old one.
+-- sites/web/src/data/board-seats.ts runs the same query.
+WITH published AS (
+  SELECT e.id, e.title, e.year, e."createdAt",
+    (SELECT count(*) FROM buzz_election_position p WHERE p."electionId" = e.id) AS positions
+  FROM buzz_election e
+  WHERE e.phase = 'published'
+),
+board_main AS (
+  SELECT m."createdAt"
+  FROM published m
+  WHERE m.positions * 3 >= (
+    SELECT max(w.positions) FROM published w
+    WHERE w."createdAt" >= (SELECT max(n."createdAt") FROM published n) - interval '2 years'
+  )
+  ORDER BY m."createdAt" DESC
+  LIMIT 1
+)
+SELECT b.id, b.title, b.year
+FROM published b
+JOIN board_main ON b."createdAt" >= board_main."createdAt"
+ORDER BY b."createdAt" DESC;
 
 -- name: BoardPositions :many
 SELECT id, title, "electionId" AS election_id

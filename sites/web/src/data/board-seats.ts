@@ -13,11 +13,12 @@ export type BoardSeat = {
 
 /**
  * The board as the published elections decided it, the same rule as
- * boardFromResults in sites/backend/internal/rpc/headshot/board.go. The newest
- * published election is merged with those of the 11 months before it: each
- * position, by its title, is as the newest election that has it decided it, so
- * a special election replaces only its own seats. The positions of the election
- * that has the most come first, in its order.
+ * boardFromResults in sites/backend/internal/rpc/headshot/board.go. The main
+ * election is merged with those published after it: each position, by its
+ * title, is as the newest election that has it decided it, so a special
+ * election replaces only its own seats. The main one is the newest published
+ * election with at least a third as many positions as the largest of the two
+ * years before the newest, and its positions come first, in its order.
  *
  * A position goes to the approved candidate with the most ballots (everyone
  * tied at the top shares the seat), with their name and profile photo. One
@@ -27,11 +28,28 @@ export type BoardSeat = {
  * them. Only ballots per candidate are counted; nothing here touches who voted.
  */
 export async function boardFromResults(): Promise<BoardSeat[] | null> {
+  // The query of BoardElections in sites/backend/db/queries/buzz/headshot.sql.
   const recent = await pool.query<{ id: string }>(
-    `select id from buzz_election
-     where phase = 'published'
-       and "createdAt" > (select max("createdAt") from buzz_election where phase = 'published') - interval '11 months'
-     order by "createdAt" desc`,
+    `with published as (
+       select e.id, e."createdAt",
+         (select count(*) from buzz_election_position p where p."electionId" = e.id) as positions
+       from buzz_election e
+       where e.phase = 'published'
+     ),
+     board_main as (
+       select m."createdAt"
+       from published m
+       where m.positions * 3 >= (
+         select max(w.positions) from published w
+         where w."createdAt" >= (select max(n."createdAt") from published n) - interval '2 years'
+       )
+       order by m."createdAt" desc
+       limit 1
+     )
+     select b.id
+     from published b
+     join board_main on b."createdAt" >= board_main."createdAt"
+     order by b."createdAt" desc`,
   );
   const electionIds = recent.rows.map((row) => row.id);
   if (electionIds.length === 0) return null;
@@ -85,7 +103,8 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
 
   // Newest first, so the first election that has a title decides it.
   const decided = new Map<string, BoardSeat[]>();
-  let most: string[] = [];
+  // The titles of the oldest of these, the main election, end up in first.
+  let first: string[] = [];
   for (const electionId of electionIds) {
     const here = new Map<string, BoardSeat[]>();
     for (const position of positions.rows) {
@@ -93,12 +112,12 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
       const title = position.title.trim().toLowerCase();
       here.set(title, [...(here.get(title) ?? []), ...seatsOf(position)]);
     }
-    if (here.size > most.length) most = [...here.keys()];
+    first = [...here.keys()];
     for (const [title, seats] of here) {
       if (!decided.has(title)) decided.set(title, seats);
     }
   }
-  return [...new Set([...most, ...decided.keys()])].flatMap(
+  return [...new Set([...first, ...decided.keys()])].flatMap(
     (title) => decided.get(title) ?? [],
   );
 }
