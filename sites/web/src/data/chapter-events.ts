@@ -4,7 +4,8 @@ import { unstable_cache } from "next/cache";
 
 import { pool } from "@buzz/auth/db";
 
-import { CHAPTER_ZONE, EVENT_SETTLE_MS, isReminder } from "~/lib/event-time";
+import { CHAPTER_ZONE, isReminder, isSettled } from "~/lib/event-time";
+import { previousSchoolYear, schoolYear, schoolYearDays } from "~/lib/terms";
 
 export const CHAPTER_EVENTS_TAG = "chapter-events";
 
@@ -90,39 +91,39 @@ const revive = (row: StoredEvent): PublicEvent => ({
   modifiedAt: new Date(row.modifiedAt),
 });
 
-type CalendarPayload = { upcoming: StoredEvent[]; past: StoredEvent[] };
-
-// Throws on a database error: unstable_cache does not store a throw, so one
-// transient failure is not served for the whole revalidate window.
-async function fetchChapterEvents(): Promise<CalendarPayload> {
-  if (!process.env.DATABASE_URL) return { upcoming: [], past: [] };
-
-  const cutoff = new Date(Date.now() - EVENT_SETTLE_MS);
-
-  const [upcoming, past] = await Promise.all([
-    pool.query<EventRow>(
-      `select ${COLUMNS} from buzz_event
-       where "archivedAt" is null and "startsAt" >= $1
-       order by "startsAt" asc
-       limit 80`,
-      [cutoff],
-    ),
-    pool.query<EventRow>(
-      `select ${COLUMNS} from buzz_event
-       where "archivedAt" is null and "startsAt" < $1
-       order by "startsAt" desc
-       limit 200`,
-      [cutoff],
-    ),
-  ]);
-
-  return {
-    upcoming: upcoming.rows.map(toStored),
-    past: past.rows.map(toStored),
-  };
+// The first event of each Atlanta day that has one. It answers which months and
+// school years have events without loading them. Throws on a database error, as
+// every read here does: unstable_cache does not store a throw, so one transient
+// failure is not served for the whole revalidate window.
+async function fetchEventDays(): Promise<string[]> {
+  if (!process.env.DATABASE_URL) return [];
+  const { rows } = await pool.query<{ startsAt: Date }>(
+    `select min("startsAt") as "startsAt" from buzz_event
+     where "archivedAt" is null
+     group by ("startsAt" at time zone $1)::date
+     order by 1`,
+    [CHAPTER_ZONE],
+  );
+  return rows.map((row) => row.startsAt.toISOString());
 }
 
-// Throws on a database error, like the list above. A missing row is null.
+// One school year at a time, never a row limit: no event drops off the site as
+// the years add up, and no cache entry nears Next's 2 MB cap.
+async function fetchSchoolYear(year: string): Promise<StoredEvent[]> {
+  if (!process.env.DATABASE_URL) return [];
+  const [from, until] = schoolYearDays(year);
+  const { rows } = await pool.query<EventRow>(
+    `select ${COLUMNS} from buzz_event
+     where "archivedAt" is null
+       and "startsAt" >= ($1::timestamp at time zone $3)
+       and "startsAt" < ($2::timestamp at time zone $3)
+     order by "startsAt" asc`,
+    [from, until, CHAPTER_ZONE],
+  );
+  return rows.map(toStored);
+}
+
+// A missing row is null.
 async function fetchChapterEvent(id: string): Promise<StoredEvent | null> {
   if (!process.env.DATABASE_URL) return null;
   const { rows } = await pool.query<EventRow>(
@@ -143,9 +144,15 @@ const cacheOptions = {
   revalidate: process.env.NODE_ENV === "production" ? 3600 : 60,
 };
 
-const loadChapterEvents = unstable_cache(
-  fetchChapterEvents,
-  [CHAPTER_EVENTS_TAG, "v2"],
+const loadEventDays = unstable_cache(
+  fetchEventDays,
+  [CHAPTER_EVENTS_TAG, "days", "v3"],
+  cacheOptions,
+);
+
+const loadSchoolYear = unstable_cache(
+  fetchSchoolYear,
+  [CHAPTER_EVENTS_TAG, "year", "v3"],
   cacheOptions,
 );
 
@@ -155,17 +162,42 @@ const loadChapterEvent = unstable_cache(
   cacheOptions,
 );
 
+/** The first event of each Atlanta day that has one, soonest first. */
+export async function getEventDays() {
+  const days = await loadEventDays();
+  return days.map((day) => ({ startsAt: new Date(day) }));
+}
+
+/** Every event of one school year (`2026-2027`), soonest first. */
+export async function getSchoolYearEvents(year: string) {
+  return (await loadSchoolYear(year)).map(revive);
+}
+
 /**
- * The calendar. Throws on a database error: a static page that does not render
- * keeps serving its last good copy, instead of publishing an empty calendar
- * over it. (The .ics feed, which an empty answer would turn into every
+ * Every event from the school year `since` on, soonest first. With no `since`,
+ * all of them.
+ */
+export async function getEventsSince(since = "") {
+  const days = await getEventDays();
+  const years = new Set(days.map((day) => schoolYear(day.startsAt)));
+  const wanted = [...years].filter((year) => year >= since);
+  return (await Promise.all(wanted.map(getSchoolYearEvents))).flat();
+}
+
+/**
+ * The calendar as it stands: every upcoming event, soonest first, and what has
+ * happened since the previous school year began, latest first. Older years are
+ * read one at a time. Throws on a database error: a static page that does not
+ * render keeps serving its last good copy, instead of publishing an empty
+ * calendar over it. (The .ics feed, which an empty answer would turn into every
  * subscriber's calendar losing its events, is the Go backend's.)
  */
 export async function getChapterEvents() {
-  const payload = await loadChapterEvents();
+  const now = new Date();
+  const events = await getEventsSince(previousSchoolYear(schoolYear(now)));
   return {
-    upcoming: payload.upcoming.map(revive),
-    past: payload.past.map(revive),
+    upcoming: events.filter((event) => !isSettled(event, now)),
+    past: events.filter((event) => isSettled(event, now)).reverse(),
   };
 }
 
@@ -180,7 +212,7 @@ const EVENT_ID = /^[A-Za-z0-9_-]{1,255}$/;
  */
 export async function getChapterEvent(id: string) {
   if (!EVENT_ID.test(id)) return null;
-  // The list is already cached and holds nearly every event anyone links to.
+  // The lists are already cached and hold nearly every event anyone links to.
   const { upcoming, past } = await getChapterEvents();
   const listed = [...upcoming, ...past].find((event) => event.id === id);
   if (listed) return listed;

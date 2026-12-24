@@ -2,8 +2,12 @@ import { describe, expect, it } from "bun:test";
 
 import { currentCommitteeCycle } from "~/lib/committee-cycle";
 import {
+  pastSchoolYears,
+  previousSchoolYear,
   previousSemester,
   schoolYear,
+  schoolYearDays,
+  schoolYearsOfMonth,
   semester,
   semesterLabel,
 } from "~/lib/terms";
@@ -17,6 +21,32 @@ describe("semester and school year", () => {
     expect(schoolYear(new Date("2027-01-01T04:59:00Z"))).toBe("2026-2027");
     expect(schoolYear(new Date("2027-01-01T05:00:00Z"))).toBe("2026-2027");
     expect(schoolYear(new Date("2027-03-01T12:00:00Z"))).toBe("2026-2027");
+  });
+
+  it("names a year's days, the one before it and a month's years", () => {
+    expect(previousSchoolYear("2026-2027")).toBe("2025-2026");
+    expect(schoolYearDays("2026-2027")).toEqual(["2026-07-25", "2027-07-25"]);
+    expect(schoolYearsOfMonth("2027-07")).toEqual(["2026-2027", "2027-2028"]);
+    expect(schoolYearsOfMonth("2027-06")).toEqual(["2026-2027"]);
+    expect(schoolYearsOfMonth("2027-08")).toEqual(["2027-2028"]);
+    expect(schoolYearsOfMonth("2026-12")).toEqual(["2026-2027"]);
+    expect(schoolYearsOfMonth("2027-01")).toEqual(["2026-2027"]);
+  });
+
+  it("lists the years with something a day old, newest first", () => {
+    const events = [
+      "2024-10-05T22:00:00Z",
+      "2027-07-25T03:00:00Z",
+      "2027-07-25T04:00:00Z",
+    ].map((iso) => ({ startsAt: new Date(iso) }));
+    const years = (now: string) => pastSchoolYears(events, new Date(now));
+
+    expect(years("2027-07-26T03:30:00Z")).toEqual(["2026-2027", "2024-2025"]);
+    expect(years("2027-07-26T04:30:00Z")).toEqual([
+      "2027-2028",
+      "2026-2027",
+      "2024-2025",
+    ]);
   });
 
   it("is fall from July 25th and spring from January, summer included", () => {
