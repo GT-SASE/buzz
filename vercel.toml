@@ -11,12 +11,12 @@ regions = ["cle1"]
 # With services, Vercel does not lift the frontend's next/image config up to the
 # project, and turns its image optimizer on only when the project declares one,
 # so without this every /_next/image request is a 404. These mirror
-# sites/web/next.config.ts: deviceSizes plus Next's default imageSizes, and its
-# quality, formats and cache time. 75 stays for pages opened before a deploy that
-# still ask for it. tests/repo/deploy.test.ts keeps them in step.
+# sites/web/next.config.ts: deviceSizes plus Next's default imageSizes, Next's
+# default quality, and the formats and cache time set there.
+# tests/repo/deploy.test.ts keeps them in step.
 [images]
 sizes = [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920]
-qualities = [75, 85]
+qualities = [75]
 formats = ["image/avif", "image/webp"]
 minimumCacheTTL = 604800
 
