@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function EventsArchivePage({ params }: Params) {
   const { year } = await params;
-  // Checked against the list, so a made-up address is never read or cached.
+  // Checked against the list, so a made-up year never reaches the year query.
   if (!(await archiveYears()).includes(year)) notFound();
 
   const now = new Date();
