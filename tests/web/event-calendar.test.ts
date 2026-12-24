@@ -15,6 +15,7 @@ import {
   monthBounds,
   monthGrid,
   monthKeyOf,
+  openingMonth,
   shiftMonth,
   type SpanEvent,
 } from "~/lib/event-time";
@@ -245,6 +246,20 @@ describe("monthBounds", () => {
   it("reads an event's month in the chapter's zone", () => {
     // 11 pm Nov 30 EST is already Dec 1 in UTC.
     expect(monthKeyOf(at("2026-12-01T04:00:00Z"))).toBe("2026-11");
+  });
+});
+
+describe("openingMonth", () => {
+  it("stays on a month an event runs into past midnight", () => {
+    const upcoming = [
+      // 11:30 pm EST Jan 31 to 1:00 am Feb 1.
+      span("late", "2027-02-01T04:30:00Z"),
+      span("next", "2027-03-10T23:00:00Z"),
+    ];
+    expect(openingMonth(upcoming, at("2027-02-01T05:10:00Z"))).toBe("2027-02");
+    expect(openingMonth(upcoming.slice(1), at("2027-02-01T05:10:00Z"))).toBe(
+      "2027-03",
+    );
   });
 });
 
