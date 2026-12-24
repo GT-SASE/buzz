@@ -31,7 +31,7 @@ async function AdminAuditBody() {
     <HydrateClient>
       <PortalHeader
         title="Audit"
-        body="What officers changed, and every point that moved. "
+        body="What officers changed, and every point that moved."
       />
       <Section size="sm">
         <AuditView />
