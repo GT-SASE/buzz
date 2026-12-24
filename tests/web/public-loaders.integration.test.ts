@@ -123,7 +123,9 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   });
 
   async function cleanup() {
-    await pool.query(`delete from buzz_election where id = $1`, [electionId]);
+    await pool.query(`delete from buzz_election where id = any($1)`, [
+      [electionId, id("special")],
+    ]);
     await pool.query(`delete from buzz_event where id like $1 || '-event%'`, [
       run,
     ]);
@@ -308,5 +310,45 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
 
     const seats = await boardFromResults();
     expect(seats?.filter((seat) => seat.role === "President")).toHaveLength(2);
+  });
+
+  it("keeps the other officers when a special election fills one seat", async () => {
+    const { boardFromResults } = await import("~/data/board-seats");
+    const special = id("special");
+    await pool.query(
+      `insert into buzz_election (id, year, title, phase, "createdAt")
+       values ($1, '9999-9999', 'By-election', 'published', now() + interval '5 months')`,
+      [special],
+    );
+    await pool.query(
+      `insert into buzz_election_position (id, "electionId", title, "sortOrder")
+       values ($1, $2, ' treasurer', 0)`,
+      [id("again"), special],
+    );
+    await pool.query(
+      `insert into buzz_election_candidate (id, "positionId", "userId", statement, status)
+       values ($1, $2, $3, 's', 'approved')`,
+      [id("cand-special"), id("again"), users[0]],
+    );
+    await pool.query(
+      `insert into buzz_election_ballot (id, "positionId", "candidateId") values ($1, $2, $3)`,
+      [id("ballot-special"), id("again"), id("cand-special")],
+    );
+
+    // In the order of the election that has the most positions.
+    const held = async () =>
+      (await boardFromResults())?.map((seat) => [seat.role, seat.userId]);
+    expect(await held()).toEqual([
+      ["President", expect.any(String)],
+      ["President", expect.any(String)],
+      [" treasurer", users[0]!],
+    ]);
+
+    // A year on, the election before it is out of the board.
+    await pool.query(
+      `update buzz_election set "createdAt" = now() + interval '13 months' where id = $1`,
+      [special],
+    );
+    expect(await held()).toEqual([[" treasurer", users[0]!]]);
   });
 });

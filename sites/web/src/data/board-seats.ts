@@ -12,30 +12,36 @@ export type BoardSeat = {
 };
 
 /**
- * The board as the latest published election decided it: for each position,
- * the approved candidate with the most ballots (everyone tied at the top
- * shares the seat), with their name and profile photo. A position nobody voted
- * in is an open seat, and so is one whose winner's account was removed: the
- * runner-up does not take it. Null when no election has been published. Plain SQL:
- * the Go backend owns these tables and the web only reads them. Only ballots
- * per candidate are counted; nothing here touches who voted.
+ * The board as the published elections decided it, the same rule as
+ * boardFromResults in sites/backend/internal/rpc/headshot/board.go. The newest
+ * published election is merged with those of the 11 months before it: each
+ * position, by its title, is as the newest election that has it decided it, so
+ * a special election replaces only its own seats. The positions of the election
+ * that has the most come first, in its order.
+ *
+ * A position goes to the approved candidate with the most ballots (everyone
+ * tied at the top shares the seat), with their name and profile photo. One
+ * nobody voted in is an open seat, and so is one whose winner's account was
+ * removed: the runner-up does not take it. Null when no election has been
+ * published. Plain SQL: the Go backend owns these tables and the web only reads
+ * them. Only ballots per candidate are counted; nothing here touches who voted.
  */
 export async function boardFromResults(): Promise<BoardSeat[] | null> {
-  const latest = await pool.query<{ id: string }>(
+  const recent = await pool.query<{ id: string }>(
     `select id from buzz_election
      where phase = 'published'
-     order by year desc, "createdAt" desc
-     limit 1`,
+       and "createdAt" > (select max("createdAt") from buzz_election where phase = 'published') - interval '11 months'
+     order by "createdAt" desc`,
   );
-  const electionId = latest.rows[0]?.id;
-  if (!electionId) return null;
+  const electionIds = recent.rows.map((row) => row.id);
+  if (electionIds.length === 0) return null;
 
   const [positions, results] = await Promise.all([
-    pool.query<{ id: string; title: string }>(
-      `select id, title from buzz_election_position
-       where "electionId" = $1
+    pool.query<{ id: string; title: string; electionId: string }>(
+      `select id, title, "electionId" from buzz_election_position
+       where "electionId" = any($1)
        order by "sortOrder" asc`,
-      [electionId],
+      [electionIds],
     ),
     pool.query<{
       positionId: string;
@@ -56,31 +62,43 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
        join buzz_user u on u.id = c."userId"
        left join buzz_election_ballot b on b."candidateId" = c.id
        left join buzz_board_photo bp on bp."userId" = u.id
-       where p."electionId" = $1 and c.status = 'approved'
+       where p."electionId" = any($1) and c.status = 'approved'
        group by c.id, u.id, bp.etag
        order by u.name asc`,
-      [electionId],
+      [electionIds],
     ),
   ]);
 
-  const seats: BoardSeat[] = [];
-  for (const position of positions.rows) {
+  const seatsOf = (position: { id: string; title: string }): BoardSeat[] => {
     const here = results.rows.filter((row) => row.positionId === position.id);
     const top = Math.max(0, ...here.map((row) => row.votes));
     const winners =
       top > 0 ? here.filter((row) => row.votes === top && !row.removed) : [];
-    if (winners.length === 0) {
-      seats.push({ role: position.title });
-      continue;
+    if (winners.length === 0) return [{ role: position.title }];
+    return winners.map((winner) => ({
+      role: position.title,
+      name: winner.name ?? "Officer",
+      userId: winner.userId,
+      photoVersion: winner.photoVersion ?? undefined,
+    }));
+  };
+
+  // Newest first, so the first election that has a title decides it.
+  const decided = new Map<string, BoardSeat[]>();
+  let most: string[] = [];
+  for (const electionId of electionIds) {
+    const here = new Map<string, BoardSeat[]>();
+    for (const position of positions.rows) {
+      if (position.electionId !== electionId) continue;
+      const title = position.title.trim().toLowerCase();
+      here.set(title, [...(here.get(title) ?? []), ...seatsOf(position)]);
     }
-    for (const winner of winners) {
-      seats.push({
-        role: position.title,
-        name: winner.name ?? "Officer",
-        userId: winner.userId,
-        photoVersion: winner.photoVersion ?? undefined,
-      });
+    if (here.size > most.length) most = [...here.keys()];
+    for (const [title, seats] of here) {
+      if (!decided.has(title)) decided.set(title, seats);
     }
   }
-  return seats;
+  return [...new Set([...most, ...decided.keys()])].flatMap(
+    (title) => decided.get(title) ?? [],
+  );
 }

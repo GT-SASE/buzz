@@ -50,7 +50,7 @@ service MemberService {
   }
 
   // Handover is everyone with officer or super admin access, and the winners of
-  // the latest school year's published elections who do not have it, for the
+  // the recent published elections who do not have it, for the
   // yearly change of officers. It flags nothing into effect: roles change only
   // through SetRole.
   rpc Handover(MemberServiceHandoverRequest) returns (MemberServiceHandoverResponse) {
@@ -302,12 +302,11 @@ message MemberServiceHandoverResponse {
   repeated HandoverPerson people = 1;
   // False until an election has been published: nobody has a seat to lack.
   bool results_published = 2;
-  // The school year of the results, and the titles of its published elections,
-  // newest first. The newest election that has a position decides it.
-  string year = 3;
-  repeated string election_titles = 4;
+  // The published elections that decided a seat, newest first, each with its
+  // school year, as "Spring election (2026-2027)".
+  repeated string elections = 3;
   // Positions of those elections that nobody holds.
-  repeated string open_seats = 5;
+  repeated string open_seats = 4;
 }
 
 message MemberServiceRemoveSelfRequest {

@@ -1537,12 +1537,11 @@ type MemberServiceHandoverResponse struct {
 	People []*HandoverPerson `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
 	// False until an election has been published: nobody has a seat to lack.
 	ResultsPublished bool `protobuf:"varint,2,opt,name=results_published,json=resultsPublished,proto3" json:"results_published,omitempty"`
-	// The school year of the results, and the titles of its published elections,
-	// newest first. The newest election that has a position decides it.
-	Year           string   `protobuf:"bytes,3,opt,name=year,proto3" json:"year,omitempty"`
-	ElectionTitles []string `protobuf:"bytes,4,rep,name=election_titles,json=electionTitles,proto3" json:"election_titles,omitempty"`
+	// The published elections that decided a seat, newest first, each with its
+	// school year, as "Spring election (2026-2027)".
+	Elections []string `protobuf:"bytes,3,rep,name=elections,proto3" json:"elections,omitempty"`
 	// Positions of those elections that nobody holds.
-	OpenSeats     []string `protobuf:"bytes,5,rep,name=open_seats,json=openSeats,proto3" json:"open_seats,omitempty"`
+	OpenSeats     []string `protobuf:"bytes,4,rep,name=open_seats,json=openSeats,proto3" json:"open_seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1591,16 +1590,9 @@ func (x *MemberServiceHandoverResponse) GetResultsPublished() bool {
 	return false
 }
 
-func (x *MemberServiceHandoverResponse) GetYear() string {
+func (x *MemberServiceHandoverResponse) GetElections() []string {
 	if x != nil {
-		return x.Year
-	}
-	return ""
-}
-
-func (x *MemberServiceHandoverResponse) GetElectionTitles() []string {
-	if x != nil {
-		return x.ElectionTitles
+		return x.Elections
 	}
 	return nil
 }
@@ -2706,14 +2698,13 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"tied_seats\x18\n" +
 	" \x03(\tR\ttiedSeatsB\a\n" +
 	"\x05_nameB\x12\n" +
-	"\x10_graduation_year\"\xd9\x01\n" +
+	"\x10_graduation_year\"\xba\x01\n" +
 	"\x1dMemberServiceHandoverResponse\x12/\n" +
 	"\x06people\x18\x01 \x03(\v2\x17.buzz.v1.HandoverPersonR\x06people\x12+\n" +
-	"\x11results_published\x18\x02 \x01(\bR\x10resultsPublished\x12\x12\n" +
-	"\x04year\x18\x03 \x01(\tR\x04year\x12'\n" +
-	"\x0felection_titles\x18\x04 \x03(\tR\x0eelectionTitles\x12\x1d\n" +
+	"\x11results_published\x18\x02 \x01(\bR\x10resultsPublished\x12\x1c\n" +
+	"\telections\x18\x03 \x03(\tR\telections\x12\x1d\n" +
 	"\n" +
-	"open_seats\x18\x05 \x03(\tR\topenSeats\"I\n" +
+	"open_seats\x18\x04 \x03(\tR\topenSeats\"I\n" +
 	"\x1eMemberServiceRemoveSelfRequest\x12'\n" +
 	"\aconfirm\x18\x01 \x01(\tB\r\xbaH\n" +
 	"r\b\n" +

@@ -13,6 +13,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
+	"github.com/GT-SASE/buzz/sites/backend/internal/terms"
 )
 
 // Removing an account: RemoveSelf by the member, Remove by a super admin. The
@@ -102,7 +103,7 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 		if err := q.RemovalLockElections(ctx, id); err != nil {
 			return err
 		}
-		voting, err := q.RemovalOnBallot(ctx, id)
+		voting, err := q.RemovalOnBallot(ctx, buzz.RemovalOnBallotParams{UserID: id, SchoolYear: terms.SchoolYear(s.now())})
 		if err != nil {
 			return err
 		}
@@ -110,14 +111,16 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 			return rpc.Refuse(connect.CodeFailedPrecondition, "Voting is open. Try again after it closes.")
 		}
 
+		if after, err = s.clear(ctx, tx, id, target.Email); err != nil {
+			return err
+		}
+		// After clear, which waits for a review in progress, so that its row is
+		// there to scrub.
 		name := target.Name.String
 		if name == "" {
 			name = target.Email
 		}
 		if err := q.RemovalScrubAudit(ctx, buzz.RemovalScrubAuditParams{UserID: id, Email: target.Email, Name: name}); err != nil {
-			return err
-		}
-		if after, err = s.clear(ctx, tx, id, target.Email); err != nil {
 			return err
 		}
 		if err := q.RemovalAnonymise(ctx, id); err != nil {
@@ -184,8 +187,12 @@ func (s *Service) Sweep(ctx context.Context) error {
 			if err := q.RemovalLockElections(ctx, id); err != nil {
 				return err
 			}
-			after, err = s.clear(ctx, tx, id, locked[0].Email)
-			return err
+			email := locked[0].Email
+			if after, err = s.clear(ctx, tx, id, email); err != nil {
+				return err
+			}
+			// Rows logged late, by account: the name and address are long gone.
+			return q.RemovalScrubAudit(ctx, buzz.RemovalScrubAuditParams{UserID: id, Email: email, Name: email})
 		})
 		switch {
 		case err != nil:

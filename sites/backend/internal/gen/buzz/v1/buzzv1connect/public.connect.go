@@ -77,7 +77,7 @@ type PublicServiceClient interface {
 	// Recruiting is the committee recruiting the site shows now, or an empty
 	// answer when officers have not opened one.
 	Recruiting(context.Context, *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error)
-	// Board is who sits on the board, as the latest published election decided it.
+	// Board is who sits on the board, as the published elections decided it.
 	Board(context.Context, *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error)
 }
 
@@ -218,7 +218,7 @@ type PublicServiceHandler interface {
 	// Recruiting is the committee recruiting the site shows now, or an empty
 	// answer when officers have not opened one.
 	Recruiting(context.Context, *connect.Request[v1.PublicServiceRecruitingRequest]) (*connect.Response[v1.PublicServiceRecruitingResponse], error)
-	// Board is who sits on the board, as the latest published election decided it.
+	// Board is who sits on the board, as the published elections decided it.
 	Board(context.Context, *connect.Request[v1.PublicServiceBoardRequest]) (*connect.Response[v1.PublicServiceBoardResponse], error)
 }
 

@@ -129,6 +129,16 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	}
 	past := time.Now().Add(-time.Minute)
 	electiontest.Elect(t, pool, electiontest.Spec{Title: "Due", OpensAt: &past, Candidates: []string{"runner"}})
+	// Something left on a removed account, which the same run clears.
+	rpctest.User(t, pool, "gone", "MEMBER")
+	for _, sql := range []string{
+		`UPDATE buzz_user SET email = 'removed-gone@removed.invalid' WHERE id = 'gone'`,
+		`INSERT INTO buzz_session ("sessionToken", "userId", expires) VALUES ('late', 'gone', now() + interval '1 day')`,
+	} {
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := &sink{}
 	n := &notify.Notifier{Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: out}}
 	secret := strings.Repeat("c", 40)
@@ -153,6 +163,10 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	slices.Sort(to)
 	if !slices.Equal(to, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
 		t.Errorf("mailed %v, want the members on the frozen list", to)
+	}
+	var held bool
+	if err := pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM buzz_session WHERE "userId" = 'gone')`).Scan(&held); err != nil || held {
+		t.Errorf("the removed account still holds a session (%v %v), want the sweep to have run", held, err)
 	}
 }
 

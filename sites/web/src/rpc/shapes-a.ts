@@ -194,8 +194,7 @@ export function roster(message: MemberServiceListResponse) {
 export function handover(message: MemberServiceHandoverResponse) {
   return {
     resultsPublished: message.resultsPublished,
-    year: message.year,
-    electionTitles: message.electionTitles,
+    elections: message.elections,
     openSeats: message.openSeats,
     people: message.people.map((person) => ({
       id: person.id,

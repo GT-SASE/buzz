@@ -20,8 +20,8 @@ import (
 )
 
 // publishBoard publishes an election of the given school year with one seat, held
-// by member, who gets an account and a photo if they have none yet. The latest
-// year is the board.
+// by member, who gets an account and a photo if they have none yet. The one
+// published last holds the seat.
 func publishBoard(t *testing.T, pool *pgxpool.Pool, year, member string) {
 	t.Helper()
 	exec := func(sql string, args ...any) {
@@ -70,7 +70,7 @@ func TestAPhotoOfANewSeatIsServedWhileTheKeptSeatsAreOld(t *testing.T) {
 	if res := get("old-chair"); res.status != http.StatusOK {
 		t.Fatalf("GET of the chair = %d, want 200", res.status)
 	}
-	seatReads := []string{"LatestPublishedElection", "BoardPositions", "BoardCandidates"}
+	seatReads := []string{"BoardElections", "BoardPositions", "BoardCandidates"}
 	if got := m.count(seatReads...); got != 3 {
 		t.Fatalf("the first photo ran %d seat queries, want 3 (the one read of the board)", got)
 	}

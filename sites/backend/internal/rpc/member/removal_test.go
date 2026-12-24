@@ -379,12 +379,16 @@ func TestHandoverAcrossASpecialElection(t *testing.T) {
 	r.seat(t, "main", "Treasurer", map[string]int{"member": 1})
 	r.seat(t, "main", "Secretary", map[string]int{})
 	r.seat(t, "main", "Webmaster", map[string]int{"creator": 1, "super": 1})
-	r.election(t, "special", "2030-2031", "published", "Treasurer", map[string]int{"new": 1})
-	r.election(t, "running", "2030-2031", "nominating", "President", map[string]int{"other": 0})
+	// The special election is after July 25, so in the next school year.
+	r.election(t, "special", "2031-2032", "published", "Treasurer", map[string]int{"new": 1})
+	r.election(t, "running", "2031-2032", "nominating", "President", map[string]int{"other": 0})
+	for id, created := range map[string]string{"before": "2030-04-01", "main": "2031-04-01", "special": "2031-09-01", "running": "2031-09-02"} {
+		r.exec(t, `UPDATE buzz_election SET "createdAt" = $2 WHERE id = $1`, id, at(created+"T12:00:00Z"))
+	}
 
 	res := handover(t, r.super())
-	if res.Year != "2030-2031" || !slices.Equal(res.ElectionTitles, []string{"special", "main"}) {
-		t.Errorf("results of %q, %q, want the two of 2030-2031, newest first", res.ElectionTitles, res.Year)
+	if want := []string{"special (2031-2032)", "main (2030-2031)"}; !slices.Equal(res.Elections, want) {
+		t.Errorf("results of %q, want %q", res.Elections, want)
 	}
 	if !slices.Equal(res.OpenSeats, []string{"Secretary"}) {
 		t.Errorf("open seats = %v, want the one nobody stood for", res.OpenSeats)
@@ -416,6 +420,15 @@ func TestHandoverAcrossASpecialElection(t *testing.T) {
 	if got := handover(t, r.super()).OpenSeats; !slices.Equal(got, []string{"Treasurer", "Secretary"}) {
 		t.Errorf("open seats = %v, want the removed winner's too", got)
 	}
+
+	// The next April election replaces both.
+	r.election(t, "next", "2031-2032", "published", "President", map[string]int{"other": 1})
+	r.seat(t, "next", "Treasurer", map[string]int{"old": 1})
+	r.exec(t, `UPDATE buzz_election SET "createdAt" = $1 WHERE id = 'next'`, at("2032-04-01T12:00:00Z"))
+	res = handover(t, r.super())
+	if !slices.Equal(res.Elections, []string{"next (2031-2032)"}) || len(res.OpenSeats) != 0 {
+		t.Errorf("results of %q with %v open, want the next election alone", res.Elections, res.OpenSeats)
+	}
 }
 
 // A candidate on the ballot cannot be removed while the voting is open: the
@@ -424,6 +437,10 @@ func TestRemovalWaitsForVotingToClose(t *testing.T) {
 	r := newRig(t)
 	r.people(t)
 	r.user(t, "stands", ptr("Cal Candidate"), "MEMBER")
+	r.user(t, "stale", ptr("Sol Stale"), "MEMBER")
+	r.svc.now = func() time.Time { return at("2031-10-01T12:00:00Z") }
+	// Left in voting when its school year ended: the site cannot close it.
+	r.election(t, "forgotten", "2030-2031", "voting", "Historian", map[string]int{"stale": 0})
 	r.election(t, "vote", "2031-2032", "voting", "President", map[string]int{"stands": 0, "member": 0})
 	r.exec(t, `UPDATE buzz_election_candidate SET status = 'rejected' WHERE "userId" = 'member'`)
 
@@ -432,6 +449,9 @@ func TestRemovalWaitsForVotingToClose(t *testing.T) {
 	rpctest.Refused(t, "RemoveSelf of a candidate", removeSelf(t, r.as("stands", "MEMBER")), connect.CodeFailedPrecondition, open)
 	if n := r.count(t, `SELECT count(*) FROM buzz_user WHERE email LIKE '%@removed.invalid'`) + r.count(t, `SELECT count(*) FROM buzz_audit_log`); n != 0 {
 		t.Fatalf("the refused calls wrote %d rows", n)
+	}
+	if err := remove(t, r.super(), "stale"); err != nil {
+		t.Errorf("Remove of a candidate in last year's voting: %v", err)
 	}
 	// A candidacy that is not on the ballot holds nobody.
 	if err := removeSelf(t, r.member()); err != nil {
@@ -492,6 +512,92 @@ func TestRemovalScrubsReviewsAndSearches(t *testing.T) {
 		if n := r.count(t, `SELECT count(*) FROM buzz_audit_log WHERE id = $1 AND after = $2::jsonb`, id, want); n != 1 {
 			t.Errorf("%s was not left as %s", id, want)
 		}
+	}
+}
+
+// during runs statements inside the next removal, after the seats are given up
+// and before the last delete, as a request that committed just then would have.
+func (r rig) during(t *testing.T, statements string) {
+	t.Helper()
+	r.exec(t, `CREATE FUNCTION during() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN `+statements+`; RETURN NULL; END $$`)
+	r.exec(t, `CREATE TRIGGER during AFTER DELETE ON buzz_session FOR EACH STATEMENT EXECUTE FUNCTION during()`)
+}
+
+func (r rig) done(t *testing.T) {
+	t.Helper()
+	r.exec(t, `DROP TRIGGER during ON buzz_session`)
+}
+
+// A seat taken while the removal runs is not deleted with the rest, which would
+// leave the line where it is: the sweep gives it up as a cancel does.
+func TestRemovalLeavesALateSeatToTheSweep(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "gone", ptr("Gina Gone"), "MEMBER")
+	r.user(t, "waiting", ptr("Wes Waiting"), "MEMBER")
+	r.event(t, "full", time.Now().Add(48*time.Hour), false)
+	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id = 'full'`)
+	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting')`)
+	// A place in line at an event with no cap, which no cancel reaches.
+	r.event(t, "uncapped", time.Now().Add(-48*time.Hour), false)
+	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('uncapped', 'gone')`)
+	r.during(t, `INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone')`)
+
+	if err := remove(t, r.super(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	r.done(t)
+	if n := r.count(t, `SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'gone'`); n != 0 {
+		t.Errorf("%d places in line left at an event with no cap", n)
+	}
+	if err := r.svc.Sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := r.count(t, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`); n != 1 {
+		t.Error("the member waiting did not get the seat")
+	}
+	if n := r.count(t, `SELECT count(*) FROM buzz_event_rsvp WHERE "userId" = 'gone'`); n != 0 {
+		t.Error("the removed account still holds the seat")
+	}
+}
+
+// An officer's action under way during a removal can log the name or address
+// after the fact. One that commits before the removal ends is scrubbed by it,
+// and the sweep scrubs what comes later, by account.
+func TestLateAuditRowsAreScrubbed(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "gone", ptr("Gina Gone"), "MEMBER")
+	r.during(t, `INSERT INTO buzz_audit_log (id, "actorId", action, "targetType", "targetId", after)
+		VALUES ('during', 'officer', 'election.review_candidate', 'election', 'e', '{"candidate": "Gina Gone", "candidateUserId": "gone"}')`)
+	if err := remove(t, r.super(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	r.done(t)
+	scrubbed := func(id, after, label string) {
+		t.Helper()
+		if n := r.count(t, `SELECT count(*) FROM buzz_audit_log WHERE id = $1 AND after = $2::jsonb AND coalesce("targetLabel", '') = $3`, id, after, label); n != 1 {
+			t.Errorf("row %s was not left as %s with label %q", id, after, label)
+		}
+	}
+	scrubbed("during", `{"candidate": "Former member", "candidateUserId": "gone"}`, "")
+
+	// Each kind alone, so that each one makes the account a leftover by itself.
+	for _, late := range []struct{ id, action, targetType, targetID, label, was, want, wantLabel string }{
+		{"download", "resume.download", "member", "gone", "gone@gatech.edu", `{"fileName": "gina-gone.pdf"}`, `{"fileName": "removed"}`, "Former member"},
+		{"checkin", "event.manual_check_in", "member", "gone", "gone@gatech.edu", `{"eventId": "full"}`, `{"eventId": "full"}`, "Former member"},
+		{"review", "election.review_candidate", "election", "e", "", `{"candidate": "Gina Gone", "candidateUserId": "gone"}`, `{"candidate": "Former member", "candidateUserId": "gone"}`, ""},
+	} {
+		r.exec(t, `INSERT INTO buzz_audit_log (id, "actorId", action, "targetType", "targetId", "targetLabel", after)
+			VALUES ($1, 'officer', $2, $3, $4, NULLIF($5, ''), $6::jsonb)`, late.id, late.action, late.targetType, late.targetID, late.label, late.was)
+		if err := r.svc.Sweep(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		scrubbed(late.id, late.want, late.wantLabel)
+	}
+	// What has been scrubbed, and the removal's own row, make no more work.
+	if left, err := r.svc.q.RemovalLeftovers(t.Context()); err != nil || len(left) != 0 {
+		t.Errorf("leftovers = %v %v, want none", left, err)
 	}
 }
 

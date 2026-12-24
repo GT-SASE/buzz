@@ -130,8 +130,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
     );
   }
 
-  const { people, resultsPublished, year, electionTitles, openSeats } =
-    query.data;
+  const { people, resultsPublished, elections, openSeats } = query.data;
   const officers = people.filter((person) => person.role !== "MEMBER");
   const waiting = people.filter((person) => person.role === "MEMBER");
   const superAdmins = officers.filter(
@@ -164,7 +163,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         </h2>
         {resultsPublished && (
           <p className="text-ink-muted text-body-sm mt-2">
-            {`Results used: ${electionTitles.join(", ")} (${year}). A special election covers only its own seats.`}
+            {`Results used: ${elections.join(", ")}. A special election covers only its own seats.`}
           </p>
         )}
         {waiting.length > 0 ? (

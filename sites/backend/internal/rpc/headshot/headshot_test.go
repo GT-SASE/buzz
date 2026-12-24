@@ -451,14 +451,14 @@ func TestRemoveDoesNotCheckTheSeat(t *testing.T) {
 
 func seatsOf(t *testing.T, pool *pgxpool.Pool) []seat {
 	t.Helper()
-	seats, err := boardFromResults(t.Context(), buzz.New(pool))
+	seats, _, err := boardFromResults(t.Context(), buzz.New(pool))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return seats
 }
 
-// The board is the latest published election's winners, position by position.
+// The board is the published elections' winners, position by position.
 func TestBoardFromResults(t *testing.T) {
 	t.Run("is empty before any election is published", func(t *testing.T) {
 		pool, _ := testdb.New(t)
@@ -472,6 +472,7 @@ func TestBoardFromResults(t *testing.T) {
 		pool := seeded(t)
 		user(t, pool, "old", "MEMBER", "Old")
 		election(t, pool, "e0", "2998-2999", "published")
+		exec(t, pool, `UPDATE buzz_election SET "createdAt" = now() - interval '1 year' WHERE id = 'e0'`)
 		position(t, pool, "e0-chair", "e0", "Old chair", 0)
 		candidate(t, pool, "e0-chair", "old", "approved", 5)
 		election(t, pool, "e2", "3000-3001", "voting")
@@ -479,6 +480,26 @@ func TestBoardFromResults(t *testing.T) {
 		candidate(t, pool, "e2-chair", "bystander", "approved", 5)
 		if seats := seatsOf(t, pool); len(seats) != 1 || seats[0].userID != "winner" || seats[0].role != "Chair" {
 			t.Errorf("got %+v, want only the winner of e1", seats)
+		}
+	})
+
+	t.Run("keeps the other officers when a special election fills one seat", func(t *testing.T) {
+		pool := seeded(t)
+		user(t, pool, "treasurer", "MEMBER", "Treasurer")
+		position(t, pool, "money", "e1", "Treasurer", 1)
+		candidate(t, pool, "money", "bystander", "approved", 1)
+		exec(t, pool, `UPDATE buzz_election SET "createdAt" = '2031-04-01' WHERE id = 'e1'`)
+		election(t, pool, "special", "3000-3001", "published")
+		position(t, pool, "again", "special", " treasurer", 0)
+		candidate(t, pool, "again", "treasurer", "approved", 1)
+		exec(t, pool, `UPDATE buzz_election SET "createdAt" = '2031-09-01' WHERE id = 'special'`)
+		var got []string
+		for _, s := range seatsOf(t, pool) {
+			got = append(got, s.userID)
+		}
+		// In the order of the election that has the most positions.
+		if !slices.Equal(got, []string{"winner", "treasurer"}) {
+			t.Errorf("got %v, want the chair and the new treasurer", got)
 		}
 	})
 

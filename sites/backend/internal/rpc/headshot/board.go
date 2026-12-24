@@ -2,11 +2,8 @@ package headshot
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 )
@@ -24,71 +21,108 @@ type seat struct {
 	tied bool
 }
 
-// boardFromResults is the board as the latest published election decided it:
-// for each position, the approved candidate with the most ballots (everyone
-// tied at the top shares the seat), with their name and photo. A position
-// nobody voted in is an open seat, and so is one whose winner's account was
-// removed: the runner-up does not take it. It returns nil when no election has been
-// published, and a slice that is not nil (empty for an election with no
-// positions) when one has.
-func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
-	electionID, err := q.LatestPublishedElection(ctx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+// boardFromResults is the board as the published elections decided it, the same
+// rule as sites/web/src/data/board-seats.ts. The newest published election is
+// merged with those of the 11 months before it (BoardElections): each position,
+// by its title, is as the newest election that has it decided it, so a special
+// election replaces only its own seats. The positions of the election that has
+// the most come first, in its order.
+//
+// A position goes to the approved candidate with the most ballots (everyone tied
+// at the top shares the seat), with their name and photo. One nobody voted in is
+// an open seat, and so is one whose winner's account was removed: the runner-up
+// does not take it.
+//
+// seats is nil when no election has been published, and not nil (empty for
+// elections with no positions) when one has. elections are those that decided a
+// seat, newest first, each as "Title (2026-2027)".
+func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elections []string, err error) {
+	recent, err := q.BoardElections(ctx)
+	if err != nil || len(recent) == 0 {
+		return nil, nil, err
 	}
+	ids := make([]string, len(recent))
+	for i, e := range recent {
+		ids[i] = e.ID
+	}
+	positions, err := q.BoardPositions(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return electionSeats(ctx, q, electionID)
-}
+	candidates, err := q.BoardCandidates(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
 
-// electionSeats is the seats one election's ballots filled, in the order of its
-// positions.
-func electionSeats(ctx context.Context, q *buzz.Queries, electionID string) ([]seat, error) {
-	positions, err := q.BoardPositions(ctx, electionID)
-	if err != nil {
-		return nil, err
-	}
-	candidates, err := q.BoardCandidates(ctx, electionID)
-	if err != nil {
-		return nil, err
-	}
-
-	seats := []seat{}
-	for _, p := range positions {
-		var here []buzz.BoardCandidatesRow
-		var top int64
-		for _, c := range candidates {
-			if c.PositionID == p.ID {
-				here = append(here, c)
-				top = max(top, c.Votes)
-			}
-		}
-		if top == 0 {
-			seats = append(seats, seat{role: p.Title})
-			continue
-		}
-		held, winners := len(seats), 0
-		for _, c := range here {
-			if c.Votes == top {
-				winners++
-			}
-		}
-		for _, c := range here {
-			if c.Votes != top || c.Removed {
+	decided := map[string][]seat{}
+	var most, found []string
+	for _, e := range recent {
+		here := map[string][]seat{}
+		var titles []string
+		for _, p := range positions {
+			if p.ElectionID != e.ID {
 				continue
 			}
-			s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: winners > 1}
-			if c.Name.Valid {
-				s.name = c.Name.String
+			title := strings.ToLower(strings.TrimSpace(p.Title))
+			if here[title] == nil {
+				titles = append(titles, title)
 			}
-			seats = append(seats, s)
+			// Appended: one election may hold a title in several seats.
+			here[title] = append(here[title], positionSeats(p, candidates)...)
 		}
-		if len(seats) == held {
-			seats = append(seats, seat{role: p.Title})
+		if len(titles) > len(most) {
+			most = titles
+		}
+		contributed := false
+		for _, title := range titles {
+			if decided[title] == nil {
+				decided[title], contributed = here[title], true
+				found = append(found, title)
+			}
+		}
+		if contributed {
+			elections = append(elections, e.Title+" ("+e.Year+")")
 		}
 	}
-	return seats, nil
+
+	seats = []seat{}
+	for _, title := range append(most, found...) {
+		seats = append(seats, decided[title]...)
+		// found repeats the titles of most.
+		delete(decided, title)
+	}
+	return seats, elections, nil
+}
+
+// positionSeats is the seat or seats one position's ballots filled.
+func positionSeats(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRow) []seat {
+	var top int64
+	for _, c := range candidates {
+		if c.PositionID == p.ID {
+			top = max(top, c.Votes)
+		}
+	}
+	var at []buzz.BoardCandidatesRow
+	for _, c := range candidates {
+		if c.PositionID == p.ID && c.Votes == top && top > 0 {
+			at = append(at, c)
+		}
+	}
+	var seats []seat
+	for _, c := range at {
+		if c.Removed {
+			continue
+		}
+		s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(at) > 1}
+		if c.Name.Valid {
+			s.name = c.Name.String
+		}
+		seats = append(seats, s)
+	}
+	if len(seats) == 0 {
+		return []seat{{role: p.Title}}
+	}
+	return seats
 }
 
 // PublicSeat is a seat as the public board page lists it: no more than the page
@@ -106,11 +140,11 @@ type PublicSeat struct {
 }
 
 // PublicBoard is fetchBoard (sites/web/src/data/board.ts): the board as the
-// latest published election decided it, with only the member's own uploaded
+// published elections decided it, with only the member's own uploaded
 // headshot (never an account avatar). published is false when no election has
 // been published, and the page then lists its own people.
 func PublicBoard(ctx context.Context, q *buzz.Queries) (seats []PublicSeat, published bool, err error) {
-	all, err := boardFromResults(ctx, q)
+	all, _, err := boardFromResults(ctx, q)
 	if err != nil || all == nil {
 		return nil, false, err
 	}
@@ -146,43 +180,23 @@ func encodeURIComponent(s string) string {
 	return b.String()
 }
 
-// YearSeat is a position of a school year's board, for the officer handover.
-type YearSeat struct {
+// ResultSeat is a position of the board, for the officer handover.
+type ResultSeat struct {
 	Position string
 	// UserID is empty for a seat nobody holds.
 	UserID string
 	Tied   bool
 }
 
-// YearBoard is the board of the latest school year that has published results:
-// each position as the newest election that has it decided it, so that a special
-// election covers only its own seats. elections are that year's titles, newest
-// first, and empty when nothing has been published.
-func YearBoard(ctx context.Context, q *buzz.Queries) (year string, elections []string, seats []YearSeat, err error) {
-	rows, err := q.LatestYearElections(ctx)
+// Results is the board as boardFromResults has it, with the elections that
+// decided it. Both are empty when nothing has been published.
+func Results(ctx context.Context, q *buzz.Queries) (elections []string, seats []ResultSeat, err error) {
+	all, elections, err := boardFromResults(ctx, q)
 	if err != nil {
-		return "", nil, nil, err
+		return nil, nil, err
 	}
-	decided := map[string]bool{}
-	for _, e := range rows {
-		year, elections = e.Year, append(elections, e.Title)
-		here, err := electionSeats(ctx, q, e.ID)
-		if err != nil {
-			return "", nil, nil, err
-		}
-		var titles []string
-		for _, s := range here {
-			title := strings.ToLower(strings.TrimSpace(s.role))
-			if decided[title] {
-				continue
-			}
-			titles = append(titles, title)
-			seats = append(seats, YearSeat{Position: s.role, UserID: s.userID, Tied: s.tied})
-		}
-		// Marked after the election, which may hold one title in several seats.
-		for _, title := range titles {
-			decided[title] = true
-		}
+	for _, s := range all {
+		seats = append(seats, ResultSeat{Position: s.role, UserID: s.userID, Tied: s.tied})
 	}
-	return year, elections, seats, nil
+	return elections, seats, nil
 }

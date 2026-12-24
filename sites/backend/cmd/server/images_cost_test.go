@@ -213,7 +213,7 @@ func TestBoardPhotosShareOneSeatRead(t *testing.T) {
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
-	seatReads := []string{"LatestPublishedElection", "BoardPositions", "BoardCandidates"}
+	seatReads := []string{"BoardElections", "BoardPositions", "BoardCandidates"}
 	start := time.Now()
 	for i, status := range getAll(t, srv, paths) {
 		if status != http.StatusOK {

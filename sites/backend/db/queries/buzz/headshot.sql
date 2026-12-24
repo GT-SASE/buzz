@@ -1,23 +1,18 @@
--- name: LatestPublishedElection :one
--- The election whose results make the board.
-SELECT id
-FROM buzz_election
-WHERE phase = 'published'
-ORDER BY year DESC, "createdAt" DESC
-LIMIT 1;
-
--- name: LatestYearElections :many
--- The published elections of the latest school year that has results, newest
--- first.
+-- name: BoardElections :many
+-- The elections whose results make the board: the newest published one and the
+-- published ones created in the 11 months before it, newest first. Not by school
+-- year: a special election after July 25 is in a new one, and replaces only its
+-- own seats.
 SELECT id, title, year
 FROM buzz_election
-WHERE phase = 'published' AND year = (SELECT max(year) FROM buzz_election WHERE phase = 'published')
+WHERE phase = 'published'
+  AND "createdAt" > (SELECT max("createdAt") FROM buzz_election WHERE phase = 'published') - interval '11 months'
 ORDER BY "createdAt" DESC;
 
 -- name: BoardPositions :many
-SELECT id, title
+SELECT id, title, "electionId" AS election_id
 FROM buzz_election_position
-WHERE "electionId" = $1
+WHERE "electionId" = ANY(@election_ids::text[])
 ORDER BY "sortOrder" ASC;
 
 -- name: BoardCandidates :many
@@ -34,7 +29,7 @@ JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"
 LEFT JOIN buzz_election_ballot b ON b."candidateId" = c.id
 LEFT JOIN buzz_board_photo ph ON ph."userId" = u.id
-WHERE p."electionId" = $1 AND c.status = 'approved'
+WHERE p."electionId" = ANY(@election_ids::text[]) AND c.status = 'approved'
 GROUP BY c.id, u.id, ph.etag
 ORDER BY u.name ASC;
 

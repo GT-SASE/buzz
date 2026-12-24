@@ -14,11 +14,11 @@ import (
 // Handover is what a super admin reads when officers change: who has access, and
 // who won a seat and does not. It reads only; SetRole is the one writer.
 func (s *Service) Handover(ctx context.Context, _ *connect.Request[buzzv1.MemberServiceHandoverRequest]) (*connect.Response[buzzv1.MemberServiceHandoverResponse], error) {
-	year, elections, seats, err := headshot.YearBoard(ctx, s.q)
+	elections, seats, err := headshot.Results(ctx, s.q)
 	if err != nil {
 		return nil, err
 	}
-	res := &buzzv1.MemberServiceHandoverResponse{ResultsPublished: len(elections) > 0, Year: year, ElectionTitles: elections}
+	res := &buzzv1.MemberServiceHandoverResponse{ResultsPublished: len(elections) > 0, Elections: elections}
 	won, tied := map[string][]string{}, map[string][]string{}
 	var winners []string
 	for _, seat := range seats {

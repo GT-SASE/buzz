@@ -190,8 +190,10 @@ describe("the handover list", () => {
       router.service(MemberService, {
         handover: () => ({
           resultsPublished: true,
-          year: "2026-2027",
-          electionTitles: ["Treasurer by-election", "Spring election"],
+          elections: [
+            "Treasurer by-election (2027-2028)",
+            "Spring election (2026-2027)",
+          ],
           openSeats: ["Secretary", "Webmaster"],
           people: [
             person("me", "Sam Super", Role.SUPER_ADMIN),
@@ -211,7 +213,7 @@ describe("the handover list", () => {
     expect(tie.queryByText(/No seat/)).toBeNull();
     expect(
       screen.getByText(
-        "Results used: Treasurer by-election, Spring election (2026-2027). A special election covers only its own seats.",
+        "Results used: Treasurer by-election (2027-2028), Spring election (2026-2027). A special election covers only its own seats.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("No winner: Secretary, Webmaster.")).toBeTruthy();

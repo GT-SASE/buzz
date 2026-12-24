@@ -29,13 +29,14 @@ ORDER BY e.id
 FOR SHARE;
 
 -- name: RemovalOnBallot :one
--- Whether the member is on a ballot that is taking votes. Read once
--- RemovalLockElections holds the elections.
+-- Whether the member is on a ballot of this school year that is taking votes.
+-- One left in voting from an earlier year cannot be closed on the site, so it
+-- holds nobody. Read once RemovalLockElections holds the elections.
 SELECT EXISTS (
   SELECT 1 FROM buzz_election_candidate c
   JOIN buzz_election_position p ON p.id = c."positionId"
   JOIN buzz_election e ON e.id = p."electionId"
-  WHERE c."userId" = @user_id AND c.status = 'approved' AND e.phase = 'voting'
+  WHERE c."userId" = @user_id AND c.status = 'approved' AND e.phase = 'voting' AND e.year = @school_year
 );
 
 -- name: RemovalActorHistory :one
@@ -62,9 +63,11 @@ DELETE FROM buzz_mentorship_enrollment WHERE "userId" = @user_id;
 -- name: RemovalDelete :exec
 -- Everything else that is the member's alone. Sessions are DeleteSessionsOf and
 -- the headshot is DeleteBoardPhoto. RSVPs and the waitlist have been given up as
--- a cancel gives them up; the sweep here takes one made while that ran.
-WITH rsvp AS (DELETE FROM buzz_event_rsvp v WHERE v."userId" = @user_id::text),
-     waiting AS (DELETE FROM buzz_event_waitlist w WHERE w."userId" = @user_id::text),
+-- a cancel gives them up. One made while that ran stays for the daily sweep,
+-- which gives the seat on; deleting it here would not. The one row a cancel
+-- never reaches is a place in line left on an event with no cap.
+WITH waiting AS (DELETE FROM buzz_event_waitlist w USING buzz_event e
+       WHERE e.id = w."eventId" AND e."maxCheckIns" IS NULL AND w."userId" = @user_id::text),
      account AS (DELETE FROM buzz_account a WHERE a."userId" = @user_id::text),
      token AS (DELETE FROM buzz_verification_token t WHERE lower(t.identifier) = lower(@email::text)),
      profile AS (DELETE FROM buzz_member_profile p WHERE p."userId" = @user_id::text),
@@ -77,7 +80,8 @@ DELETE FROM buzz_kin_membership k WHERE k."userId" = @user_id::text;
 -- name: RemovalScrubAudit :exec
 -- The audit log keeps who did what and when, and loses the removed person's
 -- name, email and resume file name. A review row names the candidate's account;
--- an older one has only the name, so every row with that name loses it.
+-- an older one has only the name, so every row with that name loses it. The
+-- sweep passes the removed address as both, which matches by account alone.
 UPDATE buzz_audit_log SET
   "targetLabel" = CASE
     WHEN ("targetType" = 'member' AND "targetId" = @user_id::text) OR lower("targetLabel") = lower(@email::text)
@@ -107,8 +111,9 @@ UPDATE buzz_user SET
 WHERE id = @user_id;
 
 -- name: RemovalLeftovers :many
--- Removed accounts that hold something again: a request that was past its
--- sign-in check can write after the removal. The daily sweep clears these.
+-- Removed accounts that hold something again, or are named in the audit log: a
+-- request that was past its sign-in check can write after the removal. The
+-- daily sweep clears these.
 SELECT u.id FROM buzz_user u
 WHERE u.email LIKE '%@removed.invalid' AND (
      EXISTS (SELECT 1 FROM buzz_event_rsvp x WHERE x."userId" = u.id)
@@ -128,6 +133,14 @@ WHERE u.email LIKE '%@removed.invalid' AND (
     JOIN buzz_election_position p ON p.id = c."positionId"
     JOIN buzz_election e ON e.id = p."electionId"
     WHERE c."userId" = u.id AND (c.statement <> '' OR e.phase = 'nominating')
+  )
+  OR EXISTS (
+    SELECT 1 FROM buzz_audit_log a
+    WHERE (a."targetType" = 'member' AND a."targetId" = u.id
+        AND (a."targetLabel" <> 'Former member'
+          OR (a.action = 'resume.download' AND a.after->>'fileName' <> 'removed')))
+      OR (a.action = 'election.review_candidate' AND a.after->>'candidateUserId' = u.id
+        AND a.after->>'candidate' <> 'Former member')
   )
 )
 ORDER BY u.id;
