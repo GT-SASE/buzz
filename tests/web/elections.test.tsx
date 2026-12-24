@@ -523,6 +523,24 @@ describe("the officer's elections page", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it("points to the officer handover once results are published, with a link for a super admin", async () => {
+    listed = election(ElectionPhase.PUBLISHED, {});
+    render(<ElectionAdmin currentYear="2026-2027" superAdmin />, { wrapper });
+    const link = await screen.findByRole("link", {
+      name: "Run the officer handover.",
+    });
+    expect(link.getAttribute("href")).toBe("/portal/admin/handover");
+    cleanup();
+
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+    expect(
+      await screen.findByText(/Ask a super admin to run the officer handover/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Run the officer handover." }),
+    ).toBeNull();
+  });
+
   it("clears a time the officer blanks with its switch, and sends one they set", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING, {
