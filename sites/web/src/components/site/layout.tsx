@@ -4,8 +4,7 @@
  * server markup.
  */
 
-import Link from "next/link";
-
+import { JumpLink } from "~/components/site/jump-link";
 import { cn } from "~/lib/utils";
 
 /** Sits on a hard navy shadow, lifts on hover and is pushed onto it on press. */
@@ -20,7 +19,7 @@ export const mainSheet = `${sheet} shadow-[6px_6px_0_var(--navy-deep)] lg:shadow
 
 /** A section heading set outside `Section`, sized by its `@container`. */
 export const posterHeading =
-  "font-poster text-[clamp(2.25rem,13cqi,4.5rem)] leading-[0.9] break-words";
+  "font-poster text-[clamp(1.875rem,13cqi,4.5rem)] leading-[0.9] break-words";
 
 // Written out, not `cn(posterHeading, size)`: twMerge drops the leading when a
 // later font size is merged over it.
@@ -34,8 +33,6 @@ export const inlineLink =
 const eyebrowTones = {
   /** Default: kicker on paper or cream. */
   dark: { text: "text-navy/85", pip: "bg-gold-bright" },
-  /** On navy grounds. */
-  light: { text: "text-gold-bright", pip: "bg-gold-bright" },
   /** Gold made legible as text on light grounds (5.4:1). */
   gold: { text: "text-gold-ink", pip: "bg-gold" },
   /** Secondary kicker on light grounds — labels, not headings. */
@@ -55,7 +52,7 @@ export function Eyebrow({
   children: React.ReactNode;
   tone?: keyof typeof eyebrowTones;
   rule?: boolean;
-  as?: "p" | "h3" | "dt";
+  as?: "p" | "dt";
   className?: string;
 }) {
   const { text, pip } = eyebrowTones[tone];
@@ -101,8 +98,8 @@ export function PageHeader({
   children?: React.ReactNode;
   className?: string;
 }) {
-  // Archivo's 900 capitals average about 0.72em, so 130 / letters keeps the
-  // longest word inside its column. Longer titles also get a lower ceiling.
+  // Archivo's 900 capitals run to about 0.83em in a wide word (WOMEN), so
+  // 118 / letters keeps the longest word inside its column. Longer titles also get a lower ceiling.
   const longestWord = Math.max(
     ...title.split(/\s+/).map((word) => word.length),
   );
@@ -125,7 +122,7 @@ export function PageHeader({
             <h1
               className="font-poster leading-[0.88] text-balance break-words"
               style={{
-                fontSize: `clamp(1.25rem, ${Math.floor(130 / longestWord)}cqi, ${ceiling}rem)`,
+                fontSize: `clamp(1.25rem, ${Math.floor(118 / longestWord)}cqi, ${ceiling}rem)`,
               }}
             >
               {title}
@@ -340,7 +337,7 @@ export function FactList({
           <dt className="text-eyebrow tracking-caps pt-1 font-bold uppercase">
             {term}
           </dt>
-          <dd className="text-body font-semibold">{detail}</dd>
+          <dd className="text-body font-semibold wrap-anywhere">{detail}</dd>
         </div>
       ))}
     </dl>
@@ -348,8 +345,7 @@ export function FactList({
 }
 
 /**
- * Pills to places on this page. `<Link>`, not `<a>`: a plain hash link leaves a
- * history entry the router ignores, so Back sticks.
+ * Pills to places on this page.
  */
 export function JumpPills({
   label,
@@ -363,7 +359,7 @@ export function JumpPills({
   return (
     <nav aria-label={label} className={cn("flex flex-wrap gap-3", className)}>
       {links.map((link) => (
-        <Link
+        <JumpLink
           key={link.href}
           href={link.href}
           className={cn(
@@ -372,7 +368,7 @@ export function JumpPills({
           )}
         >
           {link.label}
-        </Link>
+        </JumpLink>
       ))}
     </nav>
   );

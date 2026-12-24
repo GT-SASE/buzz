@@ -40,7 +40,7 @@ function ClipWire({ front = false }: { front?: boolean }) {
  * The mascot as a die-cut sticker, paper-clipped to the top edge of a card. Put
  * it first in a `relative` card and give it a height and a side; the card needs
  * top padding for the part that hangs over it. It swings on the clip while the
- * `.dino-trigger` in the same `.dino-hop-host` is hovered, focused or pressed.
+ * `.dino-trigger` in the same `.dino-host` is hovered, focused or pressed.
  */
 export function ClippedDino({ className }: { className?: string }) {
   return (

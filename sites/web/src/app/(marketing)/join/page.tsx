@@ -116,7 +116,7 @@ export default async function JoinPage() {
         // Room for the dino, clipped to the card below.
         className="pb-44 lg:pb-60"
       >
-        <section aria-labelledby="join-hero-heading" className="dino-hop-host">
+        <section aria-labelledby="join-hero-heading" className="dino-host">
           <div
             className={cn(
               mainSheet,

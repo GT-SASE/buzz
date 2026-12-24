@@ -150,7 +150,7 @@ export default function SponsorsPage() {
 
       <Section size="sm">
         <div className={cn(sheet, "@container p-6 sm:p-10")}>
-          <h3 className={posterHeading}>Need a custom package?</h3>
+          <h2 className={posterHeading}>Need a custom package?</h2>
           <p className="text-body max-w-measure mt-4">
             Every tier is negotiable, and single-event sponsorships are
             available. Email the chapter and the officer who handles corporate

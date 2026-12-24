@@ -146,7 +146,7 @@ export default async function Home() {
         }}
       />
 
-      <section className="bg-gold-bright dino-hop-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
+      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
         {/* The photo and the card share one grid cell, so they overlap without
             either being positioned out of the flow. */}
         <div className="max-w-content mx-auto grid">
