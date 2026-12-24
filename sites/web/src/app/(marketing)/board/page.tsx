@@ -1,19 +1,20 @@
 import {
   BoardRow,
   Button,
-  CtaPanel,
+  ClosingBand,
   PageHeader,
   PhotoFrame,
   Section,
   TextLink,
 } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { mainSheet, sheet } from "~/components/site/layout";
 import { getBoard } from "~/data/board";
 import { photos } from "~/data/photos";
 import { site } from "~/data/site";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -34,63 +35,53 @@ export default async function BoardPage() {
       <PageHeader
         title="Meet the board."
         body="The students who run SASE GT. Email us with any question."
-      />
-
-      <Section size="sm">
+      >
         <PhotoFrame
           photo={photos.boardPortrait}
           priority
           sizes="(min-width: 75rem) 72rem, calc(100vw - 3rem)"
-          className="aspect-[16/9] sm:aspect-[21/9]"
+          className={cn(mainSheet, "aspect-[16/9] sm:aspect-[21/9]")}
         />
-      </Section>
+      </PageHeader>
 
       <Section
-        size="sm"
         title="Executive board."
         lead="Elected each spring by members in the portal. Every role is open to any Georgia Tech student."
       >
         {openSeats > 0 && (
-          <Alert
+          <div
             role="note"
-            className="border-hairline bg-cream border-t-gold max-w-measure mb-10 gap-y-3 rounded-xl border-t-2 px-6 py-7"
+            className={cn(sheet, "max-w-measure mb-10 p-6 sm:p-8")}
           >
-            <AlertTitle className="font-display text-navy text-h3 line-clamp-none font-bold">
+            <p className="text-2xl leading-tight font-black tracking-tight">
               {openSeats === board.length
                 ? "Members elect the board each spring."
                 : "Some seats are still open."}
-            </AlertTitle>
-            <AlertDescription className="text-ink-muted text-body-sm gap-3 leading-relaxed">
-              <p>
-                {openSeats} of {board.length} roles are open. Any Georgia Tech
-                student can run for them.
-              </p>
-              <TextLink href="/join">Get involved</TextLink>
-            </AlertDescription>
-          </Alert>
+            </p>
+            <p className="text-body mt-3">
+              {openSeats} of {board.length} roles are open. Any Georgia Tech
+              student can run for them.
+            </p>
+            <TextLink href="/join" className="text-navy-deep mt-2 font-bold">
+              Get involved
+            </TextLink>
+          </div>
         )}
 
         {/* A roster, not a grid of empty headshot frames. */}
-        <ul
-          role="list"
-          className="border-hairline border-t lg:grid lg:grid-cols-2 lg:gap-x-10"
-        >
+        <ul role="list" className="lg:grid lg:grid-cols-2 lg:gap-x-10">
           {board.map((member) => (
             <BoardRow key={member.name ?? member.role} member={member} />
           ))}
         </ul>
       </Section>
 
-      <Section size="sm">
-        <CtaPanel
-          title="Not sure who to ask?"
-          body="This address goes to the whole board."
-        >
-          <Button href={`mailto:${site.email}`} variant="solid">
-            Email the board
-          </Button>
-        </CtaPanel>
-      </Section>
+      <ClosingBand
+        title="Not sure who to ask?"
+        body="This address goes to the whole board."
+      >
+        <Button href={`mailto:${site.email}`}>Email the board</Button>
+      </ClosingBand>
     </>
   );
 }

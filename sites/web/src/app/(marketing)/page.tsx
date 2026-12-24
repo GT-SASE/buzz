@@ -1,6 +1,7 @@
 import Image from "next/image";
 
-import { Button, SaseDino, TextLink } from "~/components/site";
+import { Button, TextLink } from "~/components/site";
+import { ClippedDino } from "~/components/site/clipped-dino";
 import {
   EventTicket,
   HomeCalendar,
@@ -145,7 +146,7 @@ export default async function Home() {
         }}
       />
 
-      <section className="bg-gold-bright dino-hop-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
+      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
         {/* The photo and the card share one grid cell, so they overlap without
             either being positioned out of the flow. */}
         <div className="max-w-content mx-auto grid">
@@ -163,10 +164,8 @@ export default async function Home() {
           </div>
 
           <div className="relative z-10 mx-4 -mt-8 self-start sm:mx-6 sm:-mt-12 lg:col-start-1 lg:row-start-1 lg:mx-0 lg:mt-44 lg:w-[29rem] xl:w-[35rem]">
-            <div className="home-dino-in absolute right-3 bottom-full translate-y-1 lg:right-auto lg:left-12">
-              <SaseDino className="dino-hop h-20 sm:h-28 lg:h-36" />
-            </div>
-            <div className="home-card-in @container relative rounded-[1.125rem] bg-white p-5 shadow-[8px_8px_0_var(--navy-deep)] sm:p-8 lg:p-9 lg:shadow-[12px_12px_0_var(--navy-deep)] xl:p-10">
+            <div className="home-card-in @container relative rounded-[1.125rem] bg-white p-5 pt-9 shadow-[8px_8px_0_var(--navy-deep)] sm:p-8 sm:pt-12 lg:p-9 lg:pt-14 lg:shadow-[12px_12px_0_var(--navy-deep)] xl:p-10 xl:pt-16">
+              <ClippedDino className="right-2 h-24 sm:right-4 sm:h-36 lg:right-auto lg:left-10 lg:h-44" />
               <h1 className="font-poster text-navy-deep text-[clamp(2.5rem,17cqi,5.75rem)] leading-[0.9]">
                 <span className="block">Find your</span>{" "}
                 <span className="block">people in</span>{" "}

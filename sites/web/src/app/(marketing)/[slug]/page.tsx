@@ -38,19 +38,25 @@ export default async function PublishedPage({ params }: Params) {
     <>
       <JsonLd data={breadcrumbSchema(page.title, `/${slug}`)} />
       <PageHeader title={page.title} body={page.description || undefined} />
-      <Section size="sm">
+      <Section>
         <article>
-          <Markdown className="max-w-narrow [&_img]:border-hairline [&_img]:rounded-xl [&_img]:border">
+          <Markdown className="max-w-narrow [&_img]:border-navy-deep [&_img]:rounded-[1.125rem] [&_img]:border-2">
             {page.body}
           </Markdown>
         </article>
         <nav
           aria-label="Chapter pages"
-          className="border-hairline max-w-narrow mt-12 flex flex-wrap items-center gap-x-8 gap-y-2 border-t pt-5"
+          className="border-navy-deep max-w-narrow mt-12 flex flex-wrap items-center gap-x-8 gap-y-2 border-t-[3px] pt-5"
         >
-          <TextLink href="/">Back to home</TextLink>
-          <TextLink href="/events">Upcoming events</TextLink>
-          <TextLink href="/contact">Contact the chapter</TextLink>
+          <TextLink href="/" className="text-navy-deep font-bold">
+            Back to home
+          </TextLink>
+          <TextLink href="/events" className="text-navy-deep font-bold">
+            Upcoming events
+          </TextLink>
+          <TextLink href="/contact" className="text-navy-deep font-bold">
+            Contact the chapter
+          </TextLink>
         </nav>
       </Section>
     </>

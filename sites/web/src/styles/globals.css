@@ -147,8 +147,6 @@
   --text-h2--line-height: 1.05;
   --text-h1: clamp(2.25rem, 5vw, 4.5rem);
   --text-h1--line-height: 1;
-  --text-hero: clamp(2.5rem, 7.2vw, 6.75rem);
-  --text-hero--line-height: 0.98;
 
   --tracking-caps: 0.16em;
   --tracking-masthead: 0.28em;
@@ -156,25 +154,6 @@
   --container-measure: 40rem;
   --container-narrow: 46rem;
   --container-content: 72rem;
-}
-
-/* One short hop with a spring-like overshoot. Squash on takeoff and landing. */
-@keyframes dino-hop {
-  0% {
-    transform: translateY(0) scale(1, 1);
-  }
-  18% {
-    transform: translateY(0) scale(1.04, 0.95);
-  }
-  50% {
-    transform: translateY(-9%) scale(0.98, 1.03);
-  }
-  78% {
-    transform: translateY(0) scale(1.03, 0.97);
-  }
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
 }
 
 /* The home hero card lands. It only moves, so it is painted from the start. */
@@ -185,10 +164,16 @@
   }
 }
 
-/* The home dino climbs up from behind the card. */
-@keyframes dino-arrive {
-  from {
-    translate: 0 60%;
+/* The clipped sticker swings on its paper clip. */
+@keyframes dino-swing {
+  25% {
+    rotate: 5deg;
+  }
+  55% {
+    rotate: -4deg;
+  }
+  80% {
+    rotate: 2deg;
   }
 }
 
@@ -201,12 +186,11 @@
 }
 
 @layer utilities {
-  /* Back-to-back sections on one ground share a single gap. The heavy rule
-     already divides them, so the second keeps a short lead-in above it
-     instead of stacking a second full padding on the first. */
+  /* Back-to-back sections on one ground share a single gap: the second keeps a
+     short lead-in instead of stacking a second full padding on the first. */
   :is(
     [data-tone="paper"] + [data-tone="paper"],
-    [data-tone="cream"] + [data-tone="cream"]
+    [data-tone="pale"] + [data-tone="pale"]
   ) {
     padding-top: 2rem;
     @media (width >= 40rem) {
@@ -217,27 +201,24 @@
     }
   }
 
-  /* The dino hops once while the primary action inside the same
-     .dino-hop-host is hovered, focused or pressed. Mark the action with
-     .dino-trigger. */
-  .dino-hop {
-    transform-origin: 50% 100%;
+  /* The clipped sticker swings once while the primary action inside the same
+     .dino-host is hovered, focused or pressed. Mark the action with
+     .dino-trigger. The origin is under the clip. */
+  .dino-swing {
+    transform-origin: 78% 84%;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .dino-hop-host:has(.dino-trigger:is(:focus-visible, :active)) .dino-hop {
-      animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+    .dino-host:has(.dino-trigger:is(:focus-visible, :active)) .dino-swing {
+      animation: dino-swing 700ms ease-in-out 1;
     }
     @media (hover: hover) {
-      .dino-hop-host:has(.dino-trigger:hover) .dino-hop {
-        animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+      .dino-host:has(.dino-trigger:hover) .dino-swing {
+        animation: dino-swing 700ms ease-in-out 1;
       }
     }
 
     .home-card-in {
       animation: card-drop 600ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
-    }
-    .home-dino-in {
-      animation: dino-arrive 600ms cubic-bezier(0.2, 1.5, 0.4, 1) 350ms both;
     }
   }
 
@@ -326,19 +307,9 @@
     font-weight: 900;
   }
 
-  /* Section top: a plain hairline. Space does the grouping. */
-  .rule-heavy {
-    border-top: 1px solid var(--hairline);
-  }
-
   /* Round pip: the punched hole in a badge. */
   .hex-face {
     border-radius: 9999px;
-  }
-
-  /* Photos get the badge's corner radius. */
-  .hex-cut {
-    border-radius: 1rem;
   }
 
   /* A native <details> panel slides open and shut where the browser can
@@ -426,6 +397,12 @@
     outline: 2px solid var(--navy);
     outline-offset: 2px;
     box-shadow: 0 0 0 4px var(--gold-bright);
+  }
+
+  /* A place a JumpLink moved focus to, not a control. */
+  [data-jump-target]:focus-visible {
+    outline: none;
+    box-shadow: none;
   }
 }
 

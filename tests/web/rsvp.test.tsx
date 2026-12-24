@@ -661,9 +661,10 @@ describe("the lead action on an event page", () => {
     const going = await screen.findByText("You’re going");
     for (const token of size)
       expect(going.classList.contains(token)).toBe(true);
-    // The colour the portal's "Going" badge uses, and no icon the badge lacks.
+    // The gold the portal's "Going" badge uses, navy-deep text on it, and no
+    // icon the badge lacks.
     expect(going.classList.contains("bg-gold-bright")).toBe(true);
-    expect(going.classList.contains("text-navy")).toBe(true);
+    expect(going.classList.contains("text-navy-deep")).toBe(true);
     expect(going.querySelector("svg")).toBeNull();
 
     const cancel = screen.getByRole("button", {

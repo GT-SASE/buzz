@@ -1,11 +1,38 @@
-import { Card as UiCard } from "~/components/ui/card";
+/**
+ * The interior pages' pieces: the gold band they open with, their sections, the
+ * gold band they close with, and the navy-edged cards and lists between. All
+ * server markup.
+ */
+
+import { JumpLink } from "~/components/site/jump-link";
 import { cn } from "~/lib/utils";
+
+/** Sits on a hard navy shadow, lifts on hover and is pushed onto it on press. */
+export const raised =
+  "shadow-[4px_4px_0_var(--navy-deep)] transition-[translate,box-shadow] duration-150 hover:shadow-[7px_7px_0_var(--navy-deep)] active:shadow-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
+
+/** A white navy-edged card. */
+export const sheet =
+  "border-navy-deep text-navy-deep rounded-[1.125rem] border-2 bg-white";
+/** The one main card of a page, which also casts the hard shadow. */
+export const mainSheet = `${sheet} shadow-[6px_6px_0_var(--navy-deep)] lg:shadow-[10px_10px_0_var(--navy-deep)]`;
+
+/** A section heading set outside `Section`, sized by its `@container`. */
+export const posterHeading =
+  "font-poster text-[clamp(1.875rem,13cqi,4.5rem)] leading-[0.9] break-words";
+
+// Written out, not `cn(posterHeading, size)`: twMerge drops the leading when a
+// later font size is merged over it.
+const wideHeading =
+  "font-poster text-[clamp(2.25rem,10cqi,5.5rem)] leading-[0.9] break-words";
+
+/** A text link inside a card or a band. */
+export const inlineLink =
+  "decoration-gold-bright hover:decoration-navy-deep active:text-navy rounded-sm font-bold underline decoration-[3px] underline-offset-4";
 
 const eyebrowTones = {
   /** Default: kicker on paper or cream. */
   dark: { text: "text-navy/85", pip: "bg-gold-bright" },
-  /** On navy grounds. */
-  light: { text: "text-gold-bright", pip: "bg-gold-bright" },
   /** Gold made legible as text on light grounds (5.4:1). */
   gold: { text: "text-gold-ink", pip: "bg-gold" },
   /** Secondary kicker on light grounds — labels, not headings. */
@@ -25,7 +52,7 @@ export function Eyebrow({
   children: React.ReactNode;
   tone?: keyof typeof eyebrowTones;
   rule?: boolean;
-  as?: "p" | "h3" | "dt";
+  as?: "p" | "dt";
   className?: string;
 }) {
   const { text, pip } = eyebrowTones[tone];
@@ -48,42 +75,95 @@ export function Eyebrow({
   );
 }
 
-/** Comb header at the top of every interior page. One per page. */
-export function PageHeader({ title, body }: { title: string; body?: string }) {
+export const band = "px-5 pt-9 pb-10 sm:px-6 lg:pt-14 lg:pb-14";
+export const bandGrid =
+  "max-w-content mx-auto grid gap-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-end lg:gap-12";
+
+/** The gold band at the top of every interior page. One per page. */
+export function PageHeader({
+  title,
+  body,
+  above,
+  actions,
+  children,
+  className,
+}: {
+  title: string;
+  body?: string;
+  /** Over the title: breadcrumbs. */
+  above?: React.ReactNode;
+  /** Under the body: jump links. */
+  actions?: React.ReactNode;
+  /** One navy-edged card or photo laid over the band's lower edge. */
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  // Archivo's 900 capitals run to about 0.83em in a wide word (WOMEN), so
+  // 118 / letters keeps the longest word inside its column. Longer titles also get a lower ceiling.
+  const longestWord = Math.max(
+    ...title.split(/\s+/).map((word) => word.length),
+  );
+  const ceiling = title.length <= 12 ? 8.5 : title.length <= 30 ? 6.5 : 4.5;
+  const aside = Boolean(body) || Boolean(actions);
+
   return (
-    <header
-      data-tone="paper"
-      className="relative overflow-hidden px-5 pt-6 pb-8 sm:px-6 sm:pt-10 sm:pb-12"
-    >
-      <div className="max-w-content relative mx-auto">
-        <div className="rule-heavy grid gap-x-16 gap-y-6 pt-8 lg:grid-cols-[1.35fr_1fr] lg:items-end">
-          <h1 className="font-display text-navy text-h1 font-bold tracking-tight text-balance">
-            {title}
-          </h1>
-          {body && (
-            <p className="text-lead text-ink-muted max-w-measure lg:pb-2">
-              {body}
-            </p>
+    <>
+      <header
+        className={cn(
+          "bg-gold-bright text-navy-deep",
+          band,
+          children && "pb-20 lg:pb-36",
+          className,
+        )}
+      >
+        <div className={cn(bandGrid, !aside && "lg:grid-cols-1")}>
+          <div className="@container min-w-0">
+            {above}
+            <h1
+              className="font-poster leading-[0.88] text-balance break-words"
+              style={{
+                fontSize: `clamp(1.25rem, ${Math.floor(118 / longestWord)}cqi, ${ceiling}rem)`,
+              }}
+            >
+              {title}
+            </h1>
+          </div>
+          {aside && (
+            <div className="min-w-0">
+              {body && (
+                <p className="text-lead max-w-measure leading-normal break-words">
+                  {body}
+                </p>
+              )}
+              {actions}
+            </div>
           )}
         </div>
-      </div>
-    </header>
+      </header>
+      {children && (
+        <div className="relative px-5 sm:px-6">
+          <div className="max-w-content mx-auto -mt-14 lg:-mt-24">
+            {children}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 const sectionPadding = {
   sm: "py-8 sm:py-12 lg:py-14",
-  md: "py-10 sm:py-14 lg:py-20",
+  md: "py-16 lg:py-24",
 } as const;
 
 const sectionTones = {
   paper: "",
-  cream: "bg-cream",
+  pale: "bg-dino-pale text-navy-deep",
 } as const;
 
 /**
- * A page division, set the way print sets one: a heavy rule across the measure,
- * the title flush beneath it.
+ * A page division with a poster heading. With no title it is only a padding
+ * wrapper, which the portal's admin pages use.
  */
 export function Section({
   eyebrow,
@@ -111,37 +191,29 @@ export function Section({
   const hasHeader = [eyebrow, title, lead].some(Boolean);
 
   const header = hasHeader ? (
-    <div className="mb-8 sm:mb-10">
-      <div
-        className={
-          split
-            ? "grid gap-y-5"
-            : "grid gap-x-16 gap-y-5 lg:grid-cols-[1.35fr_1fr] lg:items-end"
-        }
-      >
-        <div>
-          {eyebrow && (
-            <p className="text-eyebrow tracking-masthead text-ink-muted pb-4 font-semibold uppercase">
-              {eyebrow}
-            </p>
-          )}
-          {title && (
-            <h2 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
-              {title}
-            </h2>
-          )}
-        </div>
-        {lead && (
-          <p
-            className={cn(
-              "text-ink-muted text-lead max-w-measure",
-              split ? "" : "lg:pb-2",
-            )}
-          >
-            {lead}
+    <div
+      className={
+        split
+          ? "mb-8 sm:mb-10 lg:sticky lg:top-28 lg:mb-0 lg:self-start"
+          : cn(
+              "mb-10 grid gap-x-14 gap-y-4 lg:mb-12 lg:items-end",
+              lead && "lg:grid-cols-[7fr_4fr]",
+            )
+      }
+    >
+      <div className="@container min-w-0">
+        {eyebrow && (
+          <p className="text-eyebrow tracking-masthead pb-3 font-bold uppercase">
+            {eyebrow}
           </p>
         )}
+        {title && (
+          <h2 className={split ? posterHeading : wideHeading}>{title}</h2>
+        )}
       </div>
+      {lead && (
+        <p className={cn("text-lead max-w-measure", split && "mt-4")}>{lead}</p>
+      )}
     </div>
   ) : null;
 
@@ -153,18 +225,13 @@ export function Section({
         "px-5 sm:px-6",
         sectionPadding[size],
         sectionTones[tone],
+        hasHeader && "text-navy-deep",
         className,
       )}
     >
       <div className="max-w-content mx-auto">
-        {hasHeader && (
-          <div
-            role="none"
-            className="bg-border rule-heavy mb-8 h-px w-full shrink-0 border-0"
-          />
-        )}
         {split ? (
-          <div className="lg:grid lg:grid-cols-[minmax(0,24rem)_1fr] lg:gap-16">
+          <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_1fr] lg:gap-14">
             {header}
             <div>{children}</div>
           </div>
@@ -179,64 +246,130 @@ export function Section({
   );
 }
 
-type CardTone = "paper" | "cream";
-
-/** A column of content, gold-edged at the top rather than boxed. */
-export function Card({
-  children,
-  className,
-  tone = "paper",
-}: {
-  children: React.ReactNode;
-  className?: string;
-  tone?: CardTone;
-}) {
-  return (
-    <UiCard
-      className={cn(
-        "border-hairline gap-0 rounded-none border-0 border-t bg-transparent py-0 pt-6 shadow-none",
-        tone === "cream" ? "bg-cream px-6 pb-6" : "",
-        className,
-      )}
-    >
-      {children}
-    </UiCard>
-  );
-}
-
-/** The closing navy panel that ends a page. One geometry, one alignment. */
-export function CtaPanel({
+/**
+ * The gold band that ends a page and runs to the footer: it cancels the footer's
+ * own top margin, and its bottom padding keeps the footer's dino clear of the
+ * text. A button placed directly in it fills the width on a phone.
+ */
+export function ClosingBand({
+  id,
   eyebrow,
   title,
   body,
+  stacked = false,
   children,
 }: {
+  id?: string;
   eyebrow?: string;
   title: string;
   body?: string;
+  /** Keeps the actions under the words, for more than one row of them. */
+  stacked?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-navy relative overflow-hidden px-6 py-16 sm:px-12 lg:py-24">
-      <div className="max-w-measure relative mx-auto text-center">
-        {eyebrow && (
-          <Eyebrow tone="light" rule={false} className="justify-center">
-            {eyebrow}
-          </Eyebrow>
+    <section
+      id={id}
+      className="bg-gold-bright text-navy-deep -mb-20 px-5 pt-14 pb-24 sm:-mb-24 sm:px-6 sm:pb-28"
+    >
+      <div
+        className={cn(
+          "max-w-content mx-auto flex flex-col gap-8",
+          !stacked && "xl:flex-row xl:items-end xl:justify-between",
         )}
-        <h2
+      >
+        <div>
+          {eyebrow && (
+            <p className="text-eyebrow tracking-masthead mb-3 font-bold uppercase">
+              {eyebrow}
+            </p>
+          )}
+          <h2 className="max-w-[30rem] text-[clamp(2rem,4vw,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
+            {title}
+          </h2>
+          {body && <p className="text-lead max-w-measure mt-3">{body}</p>}
+        </div>
+        <div
           className={cn(
-            "font-display text-h2 font-bold text-balance text-white",
-            eyebrow && "mt-5",
+            "flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>a]:w-full [&>a]:justify-center sm:[&>a]:w-auto",
+            !stacked && "xl:shrink-0",
           )}
         >
-          {title}
-        </h2>
-        {body && <p className="text-lead mt-4 text-white/75">{body}</p>}
-        <div className="mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center [&_a]:w-full sm:[&_a]:w-auto">
           {children}
         </div>
       </div>
-    </div>
+    </section>
+  );
+}
+
+/** Short lines between navy rules. */
+export function RuledList({
+  items,
+  className,
+}: {
+  items: readonly string[];
+  className?: string;
+}) {
+  return (
+    <ul role="list" className={cn("border-navy-deep border-b-2", className)}>
+      {items.map((item) => (
+        <li key={item} className="border-navy-deep border-t-2 py-3.5 font-bold">
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Term and detail rows between navy rules. */
+export function FactList({
+  facts,
+}: {
+  facts: readonly { term: string; detail: React.ReactNode }[];
+}) {
+  return (
+    <dl className="border-navy-deep border-b-2">
+      {facts.map(({ term, detail }) => (
+        <div
+          key={term}
+          className="border-navy-deep grid gap-1 border-t-2 py-4 sm:grid-cols-[5.5rem_1fr] sm:gap-5"
+        >
+          <dt className="text-eyebrow tracking-caps pt-1 font-bold uppercase">
+            {term}
+          </dt>
+          <dd className="text-body font-semibold wrap-anywhere">{detail}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Pills to places on this page.
+ */
+export function JumpPills({
+  label,
+  links,
+  className,
+}: {
+  label: string;
+  links: readonly { href: string; label: string }[];
+  className?: string;
+}) {
+  return (
+    <nav aria-label={label} className={cn("flex flex-wrap gap-3", className)}>
+      {links.map((link) => (
+        <JumpLink
+          key={link.href}
+          href={link.href}
+          className={cn(
+            "border-navy-deep text-navy-deep text-body-sm active:bg-dino-pale inline-flex min-h-11 items-center rounded-full border-2 bg-white px-4 py-2 font-bold",
+            raised,
+          )}
+        >
+          {link.label}
+        </JumpLink>
+      ))}
+    </nav>
   );
 }

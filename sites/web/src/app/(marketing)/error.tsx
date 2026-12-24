@@ -25,9 +25,9 @@ export default function MarketingError({
   }, [error]);
 
   return (
-    <section className="bg-cream flex min-h-[50vh] items-center px-5 py-20 sm:px-6">
-      <div className="border-hairline bg-paper mx-auto w-full max-w-lg rounded-lg border p-8 sm:p-10">
-        <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
+    <section className="bg-gold-bright text-navy-deep -mb-20 flex min-h-[50vh] items-center px-5 pt-16 pb-28 sm:-mb-24 sm:px-6">
+      <div className="border-navy-deep mx-auto w-full max-w-lg rounded-[1.125rem] border-2 bg-white p-6 shadow-[6px_6px_0_var(--navy-deep)] sm:p-10">
+        <h1 className="font-poster text-[clamp(2.25rem,10vw,3.25rem)] leading-[0.92]">
           This page could not load.
         </h1>
 
@@ -46,7 +46,7 @@ export default function MarketingError({
         </div>
 
         {error.digest && (
-          <p className="text-ink-muted/80 mt-6 font-mono text-xs">
+          <p className="text-ink-muted mt-6 font-mono text-xs">
             Reference {error.digest}
           </p>
         )}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Button, SaseDino } from "~/components/site";
+import { cn } from "~/lib/utils";
 
 export const notFoundMetadata: Metadata = {
   title: "Page not found",
@@ -12,32 +13,38 @@ export const notFoundMetadata: Metadata = {
  * wraps it in the public nav and footer for URLs that match no route, and
  * (marketing)'s renders it bare because that layout already supplies them.
  */
-export function NotFoundBody() {
+export function NotFoundBody({ className }: { className?: string }) {
   return (
-    <section className="flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
+    <section
+      className={cn(
+        "bg-gold-bright text-navy-deep flex min-h-[60vh] items-center px-5 py-20 sm:px-6",
+        className,
+      )}
+    >
       <div className="max-w-content mx-auto w-full">
-        {/* gold-ink, not gold: real text at display size, not decoration. */}
         <div className="flex items-end justify-between gap-6">
-          <p className="font-display text-gold-ink text-hero font-bold">404</p>
+          <p className="font-poster text-[clamp(6rem,30vw,16rem)] leading-[0.8]">
+            404
+          </p>
           <SaseDino className="h-28 sm:h-40" />
         </div>
-        <div className="rule-heavy mt-10 grid gap-x-16 gap-y-6 pt-8 lg:grid-cols-[1.35fr_1fr] lg:items-end">
-          <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
+        <div className="border-navy-deep mt-8 grid gap-x-14 gap-y-4 border-t-[6px] pt-8 lg:grid-cols-[7fr_4fr] lg:items-end">
+          <h1 className="font-poster text-[clamp(2.25rem,7vw,4.5rem)] leading-[0.9]">
             We could not find that page.
           </h1>
-          <p className="text-lead text-ink-muted max-w-measure lg:pb-2">
+          <p className="text-lead max-w-measure">
             The link may be outdated. Try the calendar or head back to the
             homepage.
           </p>
         </div>
-        <div className="mt-12 flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button href="/" className="w-full justify-center sm:w-auto">
             Back home
           </Button>
           <Button
             href="/events"
-            variant="outline"
-            className="w-full justify-center sm:w-auto"
+            variant="frame"
+            className="w-full justify-center bg-white sm:w-auto"
           >
             See events
           </Button>
