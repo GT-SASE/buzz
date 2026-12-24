@@ -61,6 +61,24 @@ describe("the Go test shards", () => {
   });
 });
 
+describe("the stages", () => {
+  // Build after test would make the pipeline as long as both together.
+  it("run test and build side by side, each after the checks alone", () => {
+    const checks = ["check", "contract", "secret-history"];
+    for (const id of [
+      "test",
+      "go",
+      "go-static",
+      "bot-db",
+      "build",
+      "axe-data",
+      "go-repro",
+    ]) {
+      expect(jobs[id]!.needs, id).toEqual(checks);
+    }
+  });
+});
+
 describe("the CI gate", () => {
   // Branch protection requires ci-ok alone, so a job it does not need could fail
   // and still merge. deploy runs after it.

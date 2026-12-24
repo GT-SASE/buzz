@@ -6,6 +6,8 @@ name: CI
 #   build   the web build with its budget and axe, axe on seeded data, Go bytes
 #   ci-ok   the gate: the one check to require in branch protection
 #   deploy  pushes to main only: wait for Vercel to deploy the commit, smoke it
+# test and build both follow check and run side by side, so that the pipeline
+# takes as long as the slower of the two and not their sum.
 # Uptime probes are apart (uptime.yml): a schedule with its own write access.
 
 # A branch with an open PR is tested once, by the PR. Pushes run only on main.
@@ -499,7 +501,7 @@ jobs:
 
   build:
     name: build / web
-    needs: [test, go, go-static, bot-db]
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -550,7 +552,7 @@ jobs:
   # the pages that data fills. The build job keeps the empty-state run.
   axe-data:
     name: build / axe with data
-    needs: [test, go, go-static, bot-db]
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -616,7 +618,7 @@ jobs:
   # compiled by each build.
   go-repro:
     name: build / go reproducible
-    needs: [test, go, go-static, bot-db]
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
