@@ -39,7 +39,9 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
       <div className="bg-gold-bright h-0.5" />
       <div className="max-w-content mx-auto px-5 py-16 sm:px-6">
         <div className="grid gap-x-12 gap-y-14 sm:grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr_1.4fr]">
-          <div className={`${column} sm:col-span-2 md:col-span-1`}>
+          <div
+            className={`${column} flex flex-col items-start sm:col-span-2 md:col-span-1`}
+          >
             <Link
               href="/"
               className="inline-flex min-h-11 items-center rounded-md"
@@ -49,7 +51,7 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
             <TextLink
               href={`mailto:${site.email}`}
               tone="gold"
-              className="mt-6 min-h-11 py-3"
+              className="mt-3 min-h-11 py-3"
             >
               {site.email}
             </TextLink>
