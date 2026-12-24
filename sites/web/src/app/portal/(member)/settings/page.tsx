@@ -45,7 +45,7 @@ async function SettingsBody() {
         <PageTitle
           kicker="Settings"
           title="Your account."
-          body="Email, your details and how you show up on the leaderboard. Each section saves on its own."
+          body="Each section saves on its own."
         />
       </div>
       <NotificationSettings />

@@ -12,13 +12,14 @@ regions = ["cle1"]
 # project, and turns its image optimizer on only when the project declares one,
 # so without this every /_next/image request is a 404. These mirror
 # sites/web/next.config.ts: deviceSizes plus Next's default imageSizes, Next's
-# default quality, format and cache time. tests/repo/deploy.test.ts keeps them
-# in step.
+# default format, and the quality and cache time set there. 75 stays for pages
+# opened before a deploy that still ask for it.
+# tests/repo/deploy.test.ts keeps them in step.
 [images]
 sizes = [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920]
-qualities = [75]
+qualities = [75, 85]
 formats = ["image/webp"]
-minimumCacheTTL = 14400
+minimumCacheTTL = 604800
 
 # Both crons are routes of the Go backend (the rewrites below).
 [[crons]]

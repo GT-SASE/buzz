@@ -10,22 +10,14 @@
  * site (sites.gatech.edu/gtsase). Partners and the sponsorship packet live in `~/data/sponsors`.
  */
 
-/** The home page's one line about the chapter. 2007 is the verified founding year. */
-export const chapterLine =
-  "Founded in 2007. Free to join, open to every major.";
-
 /**
  * Meeting schedule is announced week-to-week on the chapter feeds — the
  * public site does not publish a fixed day/time, so neither do we.
  */
 export const meeting = {
   cadence: "During the semester",
-  day: "Announced on Instagram & Discord",
-  time: "Posted with each meeting",
-  location: "Room announced with each meeting",
   /** One-sentence version for prose. */
-  summary:
-    "General body meetings during the semester. Day, time, and room go out on Instagram and Discord each week.",
+  summary: "Day, time, and room go out on Instagram and Discord each week.",
 } as const;
 
 export const missionPillars = [
@@ -33,67 +25,71 @@ export const missionPillars = [
     icon: "cap",
     title: "Prepare",
     body: "Prepare Asian heritage scientists and engineers for success in the global business world through technical, professional, and leadership development.",
+    line: "Technical, professional, and leadership development.",
   },
   {
     icon: "globe",
     title: "Celebrate",
     body: "Celebrate diversity on campus and in the workplace, and build a community where students of every background belong.",
+    line: "Diversity on campus and in the workplace.",
   },
   {
     icon: "handshake",
     title: "Contribute",
     body: "Contribute to the Georgia Tech and greater Atlanta communities through outreach, service, and STEM education for the next generation.",
+    line: "Outreach, service, and STEM education.",
   },
 ] as const;
 
+/** `body` is the home page's card, `detail` is /programs. */
 export const programs = [
   {
     slug: "professional-development",
     icon: "briefcase",
     title: "Professional Development",
-    body: "Resume reviews, mock interviews, and info sessions with recruiters from our corporate partners.",
+    body: "Resume reviews, mock interviews, and recruiter info sessions.",
     detail:
-      "Recruiting season workshops run in the first half of the fall semester: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a resume draft in any state. You do not need to have had an internship.",
+      "Workshops run in the first half of fall: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a resume draft in any state; no internship needed.",
   },
   {
     slug: "mentorship",
     icon: "compass",
     title: "SASE KIN",
-    body: "Small kin groups of underclassmen and upperclassmen, new every semester.",
+    body: "Small kin groups, new every semester.",
     detail:
-      "Sign up in the member portal as a mentor or mentee, then join a SASE KIN group: a small group of underclassmen and upperclassmen, some with an alum in industry. Groups are new every semester, and each one decides when to meet.",
+      "Sign up in the member portal as a mentor or mentee. Groups of underclassmen and upperclassmen, some with an alum in industry, are new every semester and set their own meeting times.",
   },
   {
     slug: "technical-projects",
     icon: "terminal",
     title: "Technical Projects",
-    body: "Semester-long team projects in software, hardware, and data, built and demoed at the end-of-year showcase.",
+    body: "Team projects in software, hardware, and data.",
     detail:
-      "Teams of four to six pick a project in the first weeks of the semester and finish it by the showcase. Past tracks have covered web and mobile software, embedded hardware, and data analysis. Beginners work with experienced members. You finish with a project you can talk about in an interview.",
+      "Teams of four to six pick a software, hardware, or data project in the first weeks and finish it by the end-of-year showcase. Beginners work with experienced members.",
   },
   {
     slug: "community-service",
     icon: "heart",
     title: "Community Service",
-    body: "STEM outreach with Atlanta-area K-12 students and volunteering with local nonprofits.",
+    body: "K-12 STEM outreach and local volunteering.",
     detail:
-      "We run hands-on STEM outreach for Atlanta-area K-12 students and regular volunteer days at local nonprofits. Sessions are short, and you can come to just one.",
+      "Hands-on STEM outreach for Atlanta-area K-12 students and volunteer days at local nonprofits. Sessions are short, and you can come to just one.",
   },
   {
     slug: "socials",
     icon: "cup",
     title: "Socials",
-    body: "Boba runs, game nights, and intramural sports throughout the semester.",
+    body: "Boba runs, game nights, and intramural sports.",
     detail:
-      "Boba runs after class, game nights, and intramural teams. You do not need to sign up or have any experience.",
+      "Boba runs after class, game nights, and intramural teams. No sign-up or experience needed.",
   },
   {
     slug: "conferences",
     icon: "trophy",
     title: "Conferences",
-    body: "Chapter delegations to the SASE National Convention and the Southeast Regional Conference.",
+    body: "SASE national and regional conferences.",
     detail:
-      "The chapter sends delegations to the SASE National Convention and the Southeast Regional Conference, which have a career fair and technical and leadership workshops. The board announces travel details, and any help the chapter can offer with cost, each semester.",
+      "Delegations go to the SASE National Convention and the Southeast Regional Conference for the career fair and workshops. The board announces travel and any cost help each semester.",
   },
 ] as const;
 
@@ -103,26 +99,10 @@ export const programs = [
  * real program above — nothing here promises anything the chapter does not run.
  */
 export const firstMonth = [
-  {
-    when: "Week one",
-    title: "Go to a general body meeting",
-    body: "There is no application and nothing to pay.",
-  },
-  {
-    when: "Week two",
-    title: "Join a SASE KIN group",
-    body: "Sign up in the member portal and pick a small group of underclassmen and upperclassmen to meet with this semester.",
-  },
-  {
-    when: "Week three",
-    title: "Join one activity",
-    body: "A project team, a service day, an intramural team, or a boba run.",
-  },
-  {
-    when: "Week four",
-    title: "Bring a draft resume",
-    body: "Recruiters and alumni edit it line by line at the workshop. You do not need to have had an internship.",
-  },
+  { when: "Week one", title: "Go to a general body meeting" },
+  { when: "Week two", title: "Join a SASE KIN group" },
+  { when: "Week three", title: "Join a project, service day, or boba run" },
+  { when: "Week four", title: "Bring a draft resume to the workshop" },
 ] as const;
 
 export type BoardMember = {

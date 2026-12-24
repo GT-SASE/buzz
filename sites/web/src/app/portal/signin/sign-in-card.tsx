@@ -96,8 +96,8 @@ export function SignInView({
       <div className="px-6">
         <p className="text-ink-muted text-body">
           {checkingIn
-            ? "Sign in so the chapter can record your check-in and add your points. You will go back to the check-in screen after."
-            : "Membership is free and there is no application. Sign in with Google and you are a member."}
+            ? "Sign in so the chapter can record your check-in and add your points."
+            : "Sign in with Google and you are a member."}
         </p>
 
         {error && (

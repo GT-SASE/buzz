@@ -185,7 +185,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
     <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
       <PageTitle
         title="Upcoming events."
-        body="RSVP and the event goes on your calendar. Cancel and it comes off. You still check in at the door for points."
+        body="RSVPs go on your calendar. Check in at the door for points."
       />
 
       {upcoming.isPending ? (
@@ -201,10 +201,6 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
           <h2 className="text-navy-deep text-h3 font-extrabold">
             Nothing on the calendar yet.
           </h2>
-          <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
-            When an officer posts an event, it shows up here so you can RSVP.
-            Check-in still happens at the door.
-          </p>
           <Link
             href="/portal/check-in"
             className="text-navy-deep mt-5 inline-flex min-h-11 items-center font-bold underline underline-offset-4"

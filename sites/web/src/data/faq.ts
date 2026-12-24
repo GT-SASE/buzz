@@ -1,15 +1,14 @@
 /**
- * Answers for /faq, and the three the join page repeats. Every answer restates
- * copy that already ships on the site: `meeting` and the programs in
- * `~/data/content`, the join and contact pages, the portal's point tiers and
- * the chapter inbox. Nothing here is a new claim. Where the site has no answer
- * (the weekly meeting day, time and room) the question points at the feeds
- * instead of guessing.
+ * Answers for /faq, and the two the join page repeats. Every answer restates
+ * copy that already ships on the site: the programs in `~/data/content`, the
+ * join and contact pages, the portal's point tiers and the chapter inbox.
+ * Nothing here is a new claim. Where the site has no answer (the weekly meeting
+ * day, time and room) the question points at the events calendar instead of
+ * guessing.
  *
  * Answers are plain strings because they are also the FAQPage JSON-LD text.
  */
 
-import { meeting } from "~/data/content";
 import { mentorshipTiers, tiers } from "~/data/portal";
 import { site } from "~/data/site";
 
@@ -24,17 +23,17 @@ export const faqs = [
   {
     id: "join",
     q: "How do I join?",
-    a: "Press Join SASE and sign in to the member portal. That makes you a member, and there is no application. Then come to a general body meeting and follow the chapter on Instagram, Discord, and Engage.",
+    a: "Press Join SASE and sign in to the member portal. Then come to a general body meeting.",
   },
   {
     id: "cost",
     q: "Are there dues?",
-    a: "No, there are no dues. Membership is free, with no application and no major requirement. You earn points by checking in at events.",
+    a: "No, there are no dues.",
   },
   {
     id: "heritage",
     q: "Do I have to be Asian to join?",
-    a: "No. SASE is open to every Georgia Tech student regardless of heritage, major, or year.",
+    a: "No. SASE is open to every Georgia Tech student.",
   },
   {
     id: "major",
@@ -44,32 +43,27 @@ export const faqs = [
   {
     id: "mid-semester",
     q: "What if I join mid-semester?",
-    a: "You can still join. SASE KIN groups take members any time during the school year, and project teams have rolling spots most semesters.",
+    a: "SASE KIN groups take members any time during the school year, and project teams have rolling spots most semesters.",
   },
   {
     id: "meetings",
     q: "When and where are the meetings?",
-    a: `${meeting.summary} The events calendar lists what is coming up. Nothing is required to attend.`,
+    a: "The events calendar lists what is coming up.",
   },
   {
     id: "bring",
     q: "What should I bring?",
-    a: "Nothing is required to attend a general body meeting, and you do not need to be a member to show up. To check in and earn the event's points, scan the QR code on the presentation screen with the member portal. For the resume workshop, bring a draft of your resume. A rough draft is fine.",
+    a: "Nothing is required, and you do not need to be a member. To check in, scan the QR code on the presentation screen with the member portal. For the resume workshop, bring a draft of your resume.",
   },
   {
     id: "points",
     q: "How do points work?",
-    a: `Each event is worth a set number of points, and checking in at the door earns them. Your total sets your rank. The number in brackets is the total where each rank starts: ${ranks}. SASE KIN points are counted on their own, with their own levels: ${kinLevels}.`,
-  },
-  {
-    id: "digest",
-    q: "How do I get the weekly digest?",
-    a: `It is a weekly email of events, corporate info sessions, and internship postings. Email ${site.email} to be added, or sign up at any general body meeting.`,
+    a: `Checking in at an event earns its points, and your total sets your rank. Ranks start at: ${ranks}. SASE KIN points have their own levels: ${kinLevels}.`,
   },
   {
     id: "sponsor",
     q: "How can my company sponsor the chapter?",
-    a: `Sponsors can hold an info session or put their name on a signature event. The Sponsors page lists the tiers. Email ${site.email} and the officer who handles corporate relations will reply.`,
+    a: `See the Sponsors page for tiers, or email ${site.email}.`,
   },
 ] as const satisfies readonly Faq[];
 

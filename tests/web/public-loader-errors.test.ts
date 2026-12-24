@@ -32,7 +32,7 @@ mock.module("@buzz/auth/db", () => ({ pool: { query }, db: {} }));
 
 const { getPublishedPage, getPublishedPageList, getPageRedirect } =
   await import("../../sites/web/src/data/pages");
-const { getChapterEvent, getChapterEvents } =
+const { getChapterEvent, getChapterEvents, getSchoolYearEvents } =
   await import("../../sites/web/src/data/chapter-events");
 const { getBoard } = await import("../../sites/web/src/data/board");
 const { board: handWritten } = await import("../../sites/web/src/data/content");
@@ -68,6 +68,8 @@ describe("a database error while a public page renders", () => {
 
   it("is not an empty calendar", async () => {
     await expect(getChapterEvents()).rejects.toThrow(BLIP);
+    // On its own: the calendar above already stops at its first query.
+    await expect(getSchoolYearEvents("2026-2027")).rejects.toThrow(BLIP);
     await expect(getChapterEvent("an-event")).rejects.toThrow(BLIP);
   });
 

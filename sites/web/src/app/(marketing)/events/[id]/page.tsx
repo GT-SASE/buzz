@@ -237,19 +237,12 @@ export default async function EventPage({ params }: Params) {
             </div>
           </div>
 
-          {(Boolean(event.description) || !past) && (
+          {event.description && (
             <div className="max-w-measure min-w-0 lg:pt-32">
               <h2 className="sr-only">About this event</h2>
-              {event.description ? (
-                <p className="text-lead leading-relaxed break-words whitespace-pre-line">
-                  {event.description}
-                </p>
-              ) : (
-                <p className="text-lead leading-relaxed">
-                  Open to all Georgia Tech students unless noted. Day-of room
-                  updates go out on Discord and Instagram.
-                </p>
-              )}
+              <p className="text-lead leading-relaxed break-words whitespace-pre-line">
+                {event.description}
+              </p>
             </div>
           )}
         </div>

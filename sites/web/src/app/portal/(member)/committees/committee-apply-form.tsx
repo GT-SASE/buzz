@@ -133,7 +133,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
         <PageTitle
           kicker={data.label}
           title="Not recruiting right now."
-          body="Events, Marketing, Treasury and the website team recruit once a semester. Applications open here when the board announces them. Watch the Discord."
+          body="Events, Marketing, Treasury and the website team recruit once a semester. Watch the Discord."
         />
       </div>
     );
@@ -146,10 +146,9 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
         title={data.open ? "Apply to a committee." : "Committee applications."}
         body={
           <>
-            Membership stays free and open. This is only for{" "}
-            {shown.map((committee) => committee.title).join(", ")}.{" "}
+            For {shown.map((committee) => committee.title).join(", ")}.{" "}
             {data.open
-              ? `Closes ${formatDeadline(data.closesAt)}. We will reach out afterwards to schedule a call.`
+              ? `Closes ${formatDeadline(data.closesAt)}. We will reach out to schedule a call.`
               : "Recruiting for this cycle is over."}
           </>
         }
@@ -287,7 +286,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                 id="committee-pick-hint"
                 className="text-ink-muted text-body-sm"
               >
-                Choose at least one. You can apply to more than one.
+                Choose at least one.
               </p>
             )}
             {shown.map((committee) => {

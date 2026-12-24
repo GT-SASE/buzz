@@ -26,7 +26,7 @@ function AdminPagesBody() {
     <HydrateClient>
       <PortalHeader
         title="Pages"
-        body="Write a page in Markdown and publish it on the public site at its own URL. Drafts stay hidden until you publish."
+        body="Drafts stay hidden until you publish."
       />
       <Section size="sm">
         <PageList />

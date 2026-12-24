@@ -166,6 +166,11 @@ export function rsvpSignInPath(eventId: string) {
   return signInPath(`${eventPagePath(eventId)}?rsvp=1`);
 }
 
+/** One school year's past events, `year` as `"2025-2026"`. */
+export function eventArchivePath(year: string) {
+  return `/events/archive/${year}`;
+}
+
 /** The month view of the public calendar, `month` as `"2026-11"`. */
 export function eventMonthPath(month: string) {
   return `/events/month/${month}`;
