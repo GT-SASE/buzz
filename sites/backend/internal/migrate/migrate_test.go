@@ -16,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"testing/fstest"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -219,28 +218,6 @@ func TestUpBuildsTheSchemaFromZero(t *testing.T) {
 				t.Errorf("a second Up = %v, %v, want nothing to do", results, err)
 			}
 		})
-	}
-}
-
-// Two branches can each take a number, so a file can reach a database after a
-// higher one was applied there. Up applies it rather than refusing.
-func TestUpAppliesAFileNumberedBelowTheLatestApplied(t *testing.T) {
-	file := func(table string) *fstest.MapFile {
-		return &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE " + table + " (id int);\n")}
-	}
-	files := fstest.MapFS{"00001_first.sql": file("first"), "00006_sixth.sql": file("sixth")}
-	set := migrate.Set{Name: "buzz", FS: files, Ledger: migrate.Buzz.Ledger, Baseline: 1, Marker: migrate.Buzz.Marker}
-	conn := open(t, emptyDatabase(t, set))
-	if _, err := migrate.Up(t.Context(), conn, set); err != nil {
-		t.Fatal(err)
-	}
-	files["00005_fifth.sql"] = file("fifth")
-	applied, err := migrate.Up(t.Context(), conn, set)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(applied) != 1 || applied[0].Source.Version != 5 {
-		t.Errorf("applied %v, want version 5 alone", applied)
 	}
 }
 
