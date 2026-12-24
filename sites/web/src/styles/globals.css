@@ -201,12 +201,11 @@
 }
 
 @layer utilities {
-  /* Back-to-back sections on one ground share a single gap. The heavy rule
-     already divides them, so the second keeps a short lead-in above it
-     instead of stacking a second full padding on the first. */
+  /* Back-to-back sections on one ground share a single gap: the second keeps a
+     short lead-in instead of stacking a second full padding on the first. */
   :is(
     [data-tone="paper"] + [data-tone="paper"],
-    [data-tone="cream"] + [data-tone="cream"]
+    [data-tone="pale"] + [data-tone="pale"]
   ) {
     padding-top: 2rem;
     @media (width >= 40rem) {
@@ -326,19 +325,9 @@
     font-weight: 900;
   }
 
-  /* Section top: a plain hairline. Space does the grouping. */
-  .rule-heavy {
-    border-top: 1px solid var(--hairline);
-  }
-
   /* Round pip: the punched hole in a badge. */
   .hex-face {
     border-radius: 9999px;
-  }
-
-  /* Photos get the badge's corner radius. */
-  .hex-cut {
-    border-radius: 1rem;
   }
 
   /* A native <details> panel slides open and shut where the browser can

@@ -4,9 +4,13 @@ import Link from "next/link";
 import { Button as UiButton } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
-/** In-app paths route through <Link>; mail/tel/off-site targets stay <a>. */
+/**
+ * In-app paths and in-page anchors route through <Link>; mail/tel/off-site
+ * targets stay <a>. A plain hash link leaves a history entry the router
+ * ignores, so Back sticks.
+ */
 function isRouterHref(href: string, external: boolean) {
-  return !external && href.startsWith("/");
+  return !external && (href.startsWith("/") || href.startsWith("#"));
 }
 
 /**

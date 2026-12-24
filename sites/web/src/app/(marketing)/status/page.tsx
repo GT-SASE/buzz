@@ -1,4 +1,4 @@
-import { Eyebrow, PageHeader, Section } from "~/components/site";
+import { PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { UptimeBoard } from "~/components/site/uptime-board";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
@@ -14,6 +14,9 @@ export const metadata = withOwnShareImage(
   }),
 );
 
+const heading =
+  "border-navy-deep mt-12 border-t-[3px] pt-5 text-2xl leading-tight font-black tracking-tight sm:mt-16";
+
 export default function StatusPage() {
   return (
     <>
@@ -23,17 +26,13 @@ export default function StatusPage() {
         body="Live availability, response times, and 90-day uptime history for the SASE at Georgia Tech website and member portal."
       />
 
-      <Section size="sm">
+      <Section className="text-navy-deep">
         <UptimeBoard
           responseHeading={
-            <Eyebrow as="h3" className="mt-12 sm:mt-16">
-              Response time, last 24 hours
-            </Eyebrow>
+            <h3 className={heading}>Response time, last 24 hours</h3>
           }
           dailyHeading={
-            <Eyebrow as="h3" className="mt-12 sm:mt-16">
-              Daily uptime, last {barDays} days
-            </Eyebrow>
+            <h3 className={heading}>Daily uptime, last {barDays} days</h3>
           }
         />
       </Section>

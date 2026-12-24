@@ -35,7 +35,7 @@ const headline = {
 } as const;
 
 const statLabel =
-  "text-eyebrow tracking-masthead text-ink-muted font-semibold uppercase";
+  "text-eyebrow tracking-masthead text-ink-muted font-bold uppercase";
 
 function formatPercent(value: number | null) {
   if (value === null) return "—";
@@ -135,13 +135,13 @@ export function UptimeBoard({
           aria-hidden="true"
           className="mt-6 animate-pulse space-y-8 motion-reduce:animate-none"
         >
-          <div className="bg-cream h-24 rounded-xl" />
+          <div className="bg-dino-pale h-24 rounded-[1.125rem]" />
           <div className="grid grid-cols-3 gap-4 sm:gap-8">
-            <div className="bg-cream h-20 rounded-lg" />
-            <div className="bg-cream h-20 rounded-lg" />
-            <div className="bg-cream h-20 rounded-lg" />
+            <div className="bg-dino-pale h-20 rounded-[1.125rem]" />
+            <div className="bg-dino-pale h-20 rounded-[1.125rem]" />
+            <div className="bg-dino-pale h-20 rounded-[1.125rem]" />
           </div>
-          <div className="bg-cream h-10 rounded-md" />
+          <div className="bg-dino-pale h-11 rounded-lg" />
         </div>
       </div>
     );
@@ -150,9 +150,9 @@ export function UptimeBoard({
     return (
       <div
         role="alert"
-        className="border-hairline border-t-gold bg-cream max-w-measure rounded-xl border border-t-2 px-6 py-7"
+        className="border-navy-deep max-w-measure rounded-[1.125rem] border-2 bg-white px-6 py-7"
       >
-        <p className="font-display text-navy text-h3 font-bold">
+        <p className="text-navy-deep text-h3 font-black">
           Uptime history is not available right now.
         </p>
         <p className="text-ink-muted text-body-sm mt-2 leading-relaxed">
@@ -166,7 +166,7 @@ export function UptimeBoard({
               setSummary(null);
               setAttempt((current) => current + 1);
             }}
-            className="bg-navy hover:bg-navy-deep text-body-sm mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-2.5 font-semibold text-white transition"
+            className="bg-navy hover:bg-navy-deep active:bg-navy-deep text-body-sm mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-2.5 font-bold text-white transition motion-safe:active:scale-[0.98]"
           >
             Try again
           </button>
@@ -190,14 +190,14 @@ export function UptimeBoard({
 
   return (
     <div>
-      <div className="border-hairline bg-cream/70 flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-5 sm:px-6">
+      <div className="border-navy-deep flex flex-wrap items-center justify-between gap-4 rounded-[1.125rem] border-2 bg-white px-5 py-5 shadow-[6px_6px_0_var(--navy-deep)] sm:px-6">
         <div>
           <div className="flex items-center gap-3.5">
             <span
               aria-hidden="true"
               className={`size-3 shrink-0 rounded-full ${pip}`}
             />
-            <h2 className="font-display text-navy text-h3 font-bold">
+            <h2 className="text-navy-deep text-[clamp(1.5rem,3vw,2rem)] leading-tight font-black tracking-tight">
               {label}
             </h2>
           </div>
@@ -212,11 +212,11 @@ export function UptimeBoard({
         </span>
       </div>
 
-      <dl className="border-hairline mt-8 grid grid-cols-3 gap-x-3 border-t sm:mt-10 sm:gap-x-8">
+      <dl className="border-navy-deep mt-8 grid grid-cols-3 gap-x-3 border-t-2 sm:mt-10 sm:gap-x-8">
         {summary.windows.map((window) => (
-          <div key={window.days} className="border-hairline border-b py-5">
+          <div key={window.days} className="border-navy-deep border-b-2 py-5">
             <dt className={statLabel}>{window.days} days</dt>
-            <dd className="text-navy text-h3 mt-2 font-bold tabular-nums">
+            <dd className="text-navy-deep text-h3 mt-2 font-black tabular-nums">
               {formatPercent(window.percent)}
             </dd>
           </div>
@@ -237,7 +237,7 @@ export function UptimeBoard({
       <div
         role="group"
         aria-label={`Daily uptime for the last ${barDays} days`}
-        className="mt-4 flex h-10 gap-px"
+        className="mt-4 flex h-11 gap-px"
       >
         {summary.days.map((entry) => (
           <button
@@ -311,9 +311,9 @@ function FeatureCard({
   maxMs: number;
 }) {
   return (
-    <li className="border-hairline border-t pt-5">
+    <li className="border-navy-deep border-t-2 pt-5">
       <div className="flex items-baseline justify-between gap-4">
-        <h4 className="text-navy text-body font-semibold">{feature.name}</h4>
+        <h4 className="text-navy-deep text-body font-black">{feature.name}</h4>
         <span className="text-ink-muted text-body-sm flex items-center gap-2 font-medium">
           <span
             aria-hidden="true"
@@ -516,7 +516,7 @@ function ResponseChart({
               />
             )}
             <span
-              className="bg-paper border-hairline text-body-sm pointer-events-none absolute bottom-full z-10 mb-2 rounded-md border px-3 py-2 whitespace-nowrap shadow-sm"
+              className="bg-paper border-navy-deep text-body-sm pointer-events-none absolute bottom-full z-10 mb-2 rounded-lg border-2 px-3 py-2 whitespace-nowrap shadow-sm"
               style={{
                 left: left(active),
                 transform: `translateX(-${(x(active) / chartWidth) * 100}%)`,
@@ -549,10 +549,10 @@ function DayDetail({ day }: { day: DaySummary }) {
   return (
     <section
       aria-live="polite"
-      className="border-hairline bg-cream mt-6 grid gap-8 rounded-xl border p-5 sm:p-8 md:grid-cols-[1fr_1.4fr]"
+      className="border-navy-deep mt-6 grid gap-8 rounded-[1.125rem] border-2 bg-white p-5 sm:p-8 md:grid-cols-[1fr_1.4fr]"
     >
       <div className="min-w-0">
-        <h4 className="font-display text-navy text-h3 font-bold">
+        <h4 className="text-navy-deep text-h3 font-black">
           {formatDay(day.date)}
         </h4>
         <p className="text-ink-muted text-body-sm mt-1">
@@ -584,7 +584,7 @@ function DayDetail({ day }: { day: DaySummary }) {
               </thead>
               <tbody>
                 {day.features.map((feature) => (
-                  <tr key={feature.id} className="border-hairline border-t">
+                  <tr key={feature.id} className="border-navy-deep/25 border-t">
                     <td className="text-ink py-2.5 pr-3">{feature.name}</td>
                     <td className="text-ink px-3 py-2.5 text-right tabular-nums">
                       {formatPercent(feature.percent)}
@@ -609,7 +609,7 @@ function DayDetail({ day }: { day: DaySummary }) {
             {day.incidents.map((incident) => (
               <li
                 key={`${incident.at.toISOString()}-${incident.name}`}
-                className="border-hairline text-body-sm flex flex-wrap gap-x-4 gap-y-1 border-t py-2.5"
+                className="border-navy-deep/25 text-body-sm flex flex-wrap gap-x-4 gap-y-1 border-t py-2.5"
               >
                 <span className="text-ink-muted min-w-28 shrink-0 tabular-nums">
                   {clock.format(incident.at)}

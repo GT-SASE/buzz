@@ -24,7 +24,7 @@ const groups = navGroups.filter((group) => group.href !== "/join");
 const toPath = (href: string) => href.split("#")[0];
 
 const linkBase =
-  "text-body-sm relative flex items-center gap-1.5 rounded-md px-2.5 py-2.5 font-semibold whitespace-nowrap transition-colors xl:px-3";
+  "text-body-sm relative flex items-center gap-1.5 rounded-md px-2.5 py-2.5 font-bold whitespace-nowrap transition-colors xl:px-3";
 
 /** Icon button for opening and closing the mobile sheet; inherits the global two-tone focus ring. */
 const iconButton =
@@ -145,7 +145,7 @@ export function SiteNavShell({
     <header
       // Scrolling closes the ground: once copy runs under the bar it has to be
       // opaque paper rather than a tint over the text.
-      className={`border-gold sticky top-0 z-50 border-b-2 backdrop-blur-md transition-[background-color,box-shadow] duration-300 ${
+      className={`border-navy-deep sticky top-0 z-50 border-b-2 backdrop-blur-md transition-[background-color,box-shadow] duration-300 ${
         scrolled
           ? "bg-paper shadow-[0_1px_12px_rgb(15_31_48/0.07)]"
           : "bg-paper/90"
@@ -172,8 +172,8 @@ export function SiteNavShell({
               group.items.some((item) => toPath(item.href) === pathname);
             const linkClass = `${linkBase} ${
               active
-                ? "text-navy hover:bg-cream/60 active:bg-sand/60 after:bg-navy after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:rounded-full"
-                : "text-ink-muted hover:text-navy hover:bg-cream/60 active:bg-sand/60"
+                ? "text-navy-deep hover:bg-dino-pale active:bg-dino-pale after:bg-navy-deep after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-[3px] after:rounded-full"
+                : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale"
             }`;
 
             if (group.items.length === 0) {
@@ -243,7 +243,7 @@ export function SiteNavShell({
                         links[links.length - 1]?.focus();
                       }
                     }}
-                    className="border-gold ring-hairline bg-paper group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 absolute top-full left-0 z-50 mt-3 w-56 origin-top-left overflow-hidden rounded-xl border-t-2 shadow-md ring-1 duration-200"
+                    className="border-navy-deep bg-paper group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 absolute top-full left-0 z-50 mt-3 w-56 origin-top-left overflow-hidden rounded-[1.125rem] border-2 shadow-md duration-200"
                   >
                     {group.items.map((item) => {
                       const itemActive =
@@ -255,10 +255,10 @@ export function SiteNavShell({
                           href={item.href}
                           onClick={() => closeMenus(menusRef.current)}
                           aria-current={itemActive ? "page" : undefined}
-                          className={`text-body-sm border-hairline block w-full border-b px-4 py-3 transition-colors last:border-b-0 focus-visible:shadow-none focus-visible:-outline-offset-2 ${
+                          className={`text-body-sm border-navy-deep/20 text-navy-deep block w-full border-b px-4 py-3 transition-colors last:border-b-0 focus-visible:shadow-none focus-visible:-outline-offset-2 ${
                             itemActive
-                              ? "border-l-gold-bright bg-cream/70 text-navy border-l-3 pl-3.5 font-semibold"
-                              : "text-ink-muted hover:bg-cream hover:text-navy active:bg-sand/60 focus-visible:bg-cream focus-visible:text-navy font-medium"
+                              ? "border-l-gold-bright bg-dino-pale border-l-3 pl-3.5 font-bold"
+                              : "hover:bg-dino-pale active:bg-dino-pale focus-visible:bg-dino-pale font-medium"
                           }`}
                         >
                           {item.label}
@@ -306,7 +306,7 @@ export function SiteNavShell({
           className="bg-paper fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-none translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 motion-reduce:transition-none motion-reduce:backdrop:transition-none sm:max-w-sm starting:open:translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
         >
           <div className="flex h-full flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-            <div className="border-hairline flex flex-row items-center justify-between gap-2 border-b pb-3">
+            <div className="border-navy-deep flex flex-row items-center justify-between gap-2 border-b-2 pb-3">
               <h2
                 id={titleId}
                 className="text-eyebrow tracking-masthead text-ink-muted font-semibold uppercase"
@@ -337,21 +337,21 @@ export function SiteNavShell({
                 return (
                   <div
                     key={group.href}
-                    className="border-hairline border-b py-2"
+                    className="border-navy-deep border-b-2 py-2"
                   >
                     <Link
                       href={group.href}
                       aria-current={groupActive ? "page" : undefined}
                       className={`font-display text-h3 relative flex min-h-11 items-center rounded-lg px-3 py-2.5 font-bold transition-colors ${
                         groupActive
-                          ? "bg-cream text-navy after:bg-gold-bright after:absolute after:inset-y-2.5 after:left-0 after:w-1 after:rounded-full"
-                          : "text-navy hover:bg-cream active:bg-sand/60"
+                          ? "bg-dino-pale text-navy-deep after:bg-gold-bright after:absolute after:inset-y-2.5 after:left-0 after:w-1 after:rounded-full"
+                          : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale"
                       }`}
                     >
                       {group.label}
                     </Link>
                     {group.items.length > 0 && (
-                      <ul className="border-hairline mt-1 ml-3 border-l pl-3">
+                      <ul className="border-navy-deep/30 mt-1 ml-3 border-l-2 pl-3">
                         {group.items.map((item) => {
                           const itemActive =
                             toPath(item.href) === pathname &&
@@ -363,8 +363,8 @@ export function SiteNavShell({
                                 aria-current={itemActive ? "page" : undefined}
                                 className={`text-body-sm flex min-h-11 items-center rounded-md px-3 py-2.5 transition-colors ${
                                   itemActive
-                                    ? "bg-cream/80 text-navy font-semibold"
-                                    : "text-ink-muted hover:bg-cream hover:text-navy active:bg-sand/60 font-medium"
+                                    ? "bg-dino-pale text-navy-deep font-bold"
+                                    : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale font-medium"
                                 }`}
                               >
                                 {item.label}

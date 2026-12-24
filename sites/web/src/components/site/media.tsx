@@ -26,7 +26,7 @@ export function PhotoFrame({
   return (
     <div
       className={cn(
-        "bg-sand group hex-cut relative overflow-hidden",
+        "bg-sand group border-navy-deep relative overflow-hidden rounded-[1.125rem] border-2",
         className,
       )}
     >

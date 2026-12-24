@@ -1,11 +1,19 @@
-import { Button, Eyebrow, PageHeader, Section } from "~/components/site";
+import {
+  Button,
+  Eyebrow,
+  PageHeader,
+  RuledList,
+  Section,
+} from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
+import { mainSheet } from "~/components/site/layout";
 import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { getCommitteeRecruiting } from "~/data/committee-recruiting";
 import { committeeExpectations, committees } from "~/data/committees";
 import { discord } from "~/data/site";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -32,12 +40,12 @@ export default async function WebsiteTeamPage() {
   const notRecruiting = (
     <>
       <Eyebrow tone="muted">Not recruiting right now</Eyebrow>
-      <p className="text-ink text-body mt-3">
+      <p className="text-lead mt-3">
         The team recruits once a semester. Applications open in the portal when
         the board announces them on Discord.
       </p>
       {discord && (
-        <div className="mt-5">
+        <div className="mt-6">
           <Button
             href={discord.href}
             external
@@ -56,10 +64,10 @@ export default async function WebsiteTeamPage() {
       closed={notRecruiting}
     >
       <Eyebrow tone="gold">Recruiting now</Eyebrow>
-      <p className="text-ink text-body mt-3">
+      <p className="text-lead mt-3">
         {`Applications for ${recruiting.label} close ${recruiting.closesLabel}.`}
       </p>
-      <div className="mt-5">
+      <div className="mt-6">
         <Button
           href="/portal/committees?committee=website"
           className="w-full justify-center sm:w-auto"
@@ -75,38 +83,32 @@ export default async function WebsiteTeamPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Website Team", "/website-team")} />
-      <PageHeader title="Join the website team." body={team.blurb} />
-
-      <Section size="sm">
-        <div className="bg-cream border-hairline border-t-gold max-w-measure rounded-xl border border-t-2 p-6 sm:p-8">
+      <PageHeader title="Join the website team." body={team.blurb}>
+        <div className={cn(mainSheet, "max-w-measure p-6 sm:p-8")}>
           {status}
         </div>
-      </Section>
+      </PageHeader>
 
-      <Section size="sm" layout="split" title="What you do.">
-        <ol role="list" className="border-hairline border-t">
+      <Section layout="split" title="What you do.">
+        <ol role="list" className="border-navy-deep border-b-[3px]">
           {team.responsibilities.map((item, index) => (
-            <li key={item} className="border-hairline flex gap-6 border-b py-5">
-              <span className="text-gold-ink text-body-sm w-6 shrink-0 pt-0.5 font-semibold tabular-nums">
+            <li
+              key={item}
+              className="border-navy-deep flex items-center gap-5 border-t-[3px] py-6 sm:gap-8"
+            >
+              <span className="font-poster w-18 shrink-0 text-[3.5rem] leading-none tabular-nums sm:w-28 sm:text-[5rem]">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <span className="text-navy text-body font-semibold">{item}</span>
+              <span className="text-[clamp(1.25rem,2.6vw,2rem)] leading-tight font-black tracking-tight">
+                {item}
+              </span>
             </li>
           ))}
         </ol>
       </Section>
 
-      <Section size="sm" layout="split" title="What we expect.">
-        <ul role="list" className="border-hairline border-t">
-          {expectations.map((item) => (
-            <li
-              key={item}
-              className="border-hairline text-ink-muted text-body border-b py-4"
-            >
-              {item}
-            </li>
-          ))}
-        </ul>
+      <Section tone="pale" layout="split" title="What we expect.">
+        <RuledList items={expectations} className="text-lead [&>li]:py-5" />
       </Section>
     </>
   );

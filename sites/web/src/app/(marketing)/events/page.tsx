@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { eventPagePath } from "~/app/portal/_lib/paths";
-import { Button } from "~/components/site";
+import { Button, ClosingBand } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { EventsCalendar } from "~/components/site/month-grid";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
@@ -157,44 +157,32 @@ export default async function EventsPage() {
         </div>
       </section>
 
-      {/* Runs to the footer, as the home page's closing band does. */}
-      <section className="bg-gold-bright text-navy-deep -mb-20 px-5 pt-14 pb-24 sm:-mb-24 sm:px-6 sm:pb-28">
-        <div className="max-w-content mx-auto flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <h2 className="max-w-[30rem] text-[clamp(2rem,4vw,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
-              Dates and rooms can change.
-            </h2>
-            <p className="text-lead mt-3">
-              Updates go out on Instagram and Discord first.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:shrink-0">
-            <Button href={joinHref} className="w-full justify-center sm:w-auto">
-              Become a member
-            </Button>
-            {instagram && (
-              <Button
-                href={instagram.href}
-                variant="frame"
-                external
-                className="w-full justify-center bg-white sm:w-auto"
-              >
-                Follow on {instagram.label}
-              </Button>
-            )}
-            {discord && (
-              <Button
-                href={discord.href}
-                variant="frame"
-                external
-                className="w-full justify-center bg-white sm:w-auto"
-              >
-                Join the {discord.label}
-              </Button>
-            )}
-          </div>
-        </div>
-      </section>
+      <ClosingBand
+        title="Dates and rooms can change."
+        body="Updates go out on Instagram and Discord first."
+      >
+        <Button href={joinHref}>Become a member</Button>
+        {instagram && (
+          <Button
+            href={instagram.href}
+            variant="frame"
+            external
+            className="bg-white"
+          >
+            Follow on {instagram.label}
+          </Button>
+        )}
+        {discord && (
+          <Button
+            href={discord.href}
+            variant="frame"
+            external
+            className="bg-white"
+          >
+            Join the {discord.label}
+          </Button>
+        )}
+      </ClosingBand>
     </>
   );
 }

@@ -2,9 +2,11 @@ import { toString as qrSvg } from "qrcode";
 
 import { Button, Eyebrow, PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
+import { mainSheet, posterHeading } from "~/components/site/layout";
 import { discord } from "~/data/site";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -50,60 +52,48 @@ export default async function DiscordPage() {
       <PageHeader
         title="Join the Discord."
         body="Open to every Georgia Tech student. You do not need to be a member."
-      />
-
-      <Section
-        size="sm"
-        title="Open the invite."
-        lead="Tap the button on your phone, or scan the code."
       >
-        <div className="grid gap-10 lg:grid-cols-[1fr_18rem] lg:items-start lg:gap-16">
-          <div>
-            <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
+        <div
+          className={cn(
+            mainSheet,
+            "grid gap-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-center lg:gap-14",
+          )}
+        >
+          <div className="@container">
+            <h2 className={posterHeading}>Open the invite.</h2>
+            <p className="text-lead mt-4">
+              Tap the button on your phone, or scan the code.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {invite && (
                 <Button
                   href={invite}
-                  variant="primary"
                   external
                   className="w-full justify-center sm:w-auto"
                 >
                   Join the server
                 </Button>
               )}
-              <Button href="/events" variant="outline">
+              <Button
+                href="/events"
+                variant="frame"
+                className="w-full justify-center sm:w-auto"
+              >
                 See upcoming events
               </Button>
             </div>
-
-            <ul
-              role="list"
-              className="mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2"
-            >
-              {reasons.map((reason) => (
-                <li
-                  key={reason.title}
-                  className="border-hairline border-t pt-5"
-                >
-                  <h3 className="font-display text-navy text-h3 font-bold">
-                    {reason.title}
-                  </h3>
-                  <p className="text-ink-muted text-body-sm mt-2 leading-relaxed">
-                    {reason.body}
-                  </p>
-                </li>
-              ))}
-            </ul>
           </div>
 
           {qr && (
             <aside
               aria-label="Discord invite QR code"
-              className="border-hairline border-t-gold bg-cream mx-auto w-full max-w-72 rounded-xl border border-t-2 p-6 lg:mx-0"
+              className="mx-auto w-full max-w-72 text-center"
             >
               <Eyebrow tone="gold" rule={false} className="justify-center">
                 Scan on your phone
               </Eyebrow>
-              <div className="border-hairline bg-paper mt-4 rounded-lg border p-4">
+              {/* The quiet zone: 36px keeps 4 modules of white above and below. */}
+              <div className="px-4 py-9">
                 <div
                   role="img"
                   aria-label="QR code that opens the SASE GT Discord invite"
@@ -112,12 +102,28 @@ export default async function DiscordPage() {
                   dangerouslySetInnerHTML={{ __html: qr }}
                 />
               </div>
-              <p className="text-ink-muted text-body-sm mt-4 text-center font-mono break-all">
+              <p className="text-body-sm font-mono break-all">
                 {invite.replace("https://", "")}
               </p>
             </aside>
           )}
         </div>
+      </PageHeader>
+
+      <Section>
+        <ul role="list" className="text-navy-deep grid gap-x-14 sm:grid-cols-2">
+          {reasons.map((reason) => (
+            <li
+              key={reason.title}
+              className="border-navy-deep border-t-[3px] pt-5 pb-8"
+            >
+              <h3 className="text-2xl leading-tight font-black tracking-tight">
+                {reason.title}
+              </h3>
+              <p className="text-body mt-2">{reason.body}</p>
+            </li>
+          ))}
+        </ul>
       </Section>
     </>
   );

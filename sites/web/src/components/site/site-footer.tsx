@@ -16,13 +16,13 @@ const explore = [
 
 // On this ground the near-black --rule would be invisible, so the column
 // weight has to come from white instead.
-const column = "border-t-2 border-white/25 pt-6";
+const column = "border-t-2 border-white/40 pt-6";
 const columnLabel =
-  "text-eyebrow tracking-masthead font-semibold text-white/75 uppercase";
+  "text-eyebrow tracking-masthead font-black text-white/85 uppercase";
 // Block and taller than the text needs: these stack, and an inline-block at
 // py-1.5 gave a ~34px row on 0.9375rem copy, under the 44px touch target.
 const footerLink =
-  "group flex items-center justify-between gap-2 rounded-sm py-3 transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright";
+  "group flex items-center justify-between gap-2 rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright motion-safe:active:translate-y-px";
 
 export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
   const packet = packetAction();
@@ -121,13 +121,13 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link
               href="/status"
-              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4"
+              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-bold transition-colors hover:text-white hover:underline hover:underline-offset-4"
             >
               Status
             </Link>
             <Link
               href={joinHref}
-              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4"
+              className="active:text-gold-bright inline-flex min-h-11 items-center rounded-sm py-3 font-bold transition-colors hover:text-white hover:underline hover:underline-offset-4"
             >
               Join SASE
             </Link>

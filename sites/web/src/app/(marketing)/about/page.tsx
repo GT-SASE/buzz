@@ -1,17 +1,20 @@
 import {
   Button,
-  CtaPanel,
+  ClosingBand,
   PageHeader,
   PhotoFrame,
   PillarGrid,
+  RuledList,
   Section,
 } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
+import { mainSheet, posterHeading } from "~/components/site/layout";
 import { board, missionPillars } from "~/data/content";
 import { photos } from "~/data/photos";
 import { joinHref } from "~/data/site";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -46,74 +49,73 @@ export default function AboutPage() {
       <PageHeader
         title="About SASE GT."
         body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit serving Asian heritage students and professionals in STEM."
-      />
+      >
+        <PhotoFrame
+          photo={photos.workshop}
+          priority
+          sizes="(min-width: 75rem) 72rem, calc(100vw - 3rem)"
+          className={cn(mainSheet, "aspect-[4/3] sm:aspect-[21/9]")}
+        />
+      </PageHeader>
 
       <Section title="Our mission.">
         <PillarGrid pillars={missionPillars} />
+      </Section>
 
-        <div className="mt-16 grid gap-4 sm:grid-cols-2">
-          <PhotoFrame
-            photo={photos.workshop}
-            sizes="(min-width: 640px) 36rem, 100vw"
-            className="aspect-[4/3]"
-          />
-          <PhotoFrame
-            photo={photos.serviceCards}
-            sizes="(min-width: 640px) 36rem, 100vw"
-            className="aspect-[4/3]"
-          />
+      <Section tone="pale">
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-14">
+          <div className="@container">
+            <h2 className={posterHeading}>History.</h2>
+            <div className="text-lead mt-6 space-y-5">
+              <p>
+                SASE was founded nationally in November 2007 to serve Asian
+                heritage scientists and engineers.
+              </p>
+              <p>
+                Founded in 2007, the Georgia Tech chapter is one of the oldest
+                SASE collegiate chapters in the nation. It is run by an elected
+                executive board ({roles}) and its committees. Elections are held
+                every spring, and any member can run.
+              </p>
+            </div>
+            <PhotoFrame
+              photo={photos.serviceCards}
+              sizes="(min-width: 1024px) 36rem, 100vw"
+              className="mt-8 aspect-[4/3]"
+            />
+          </div>
+          <div>
+            <p className="text-2xl font-black tracking-tight">
+              Every year includes:
+            </p>
+            <RuledList
+              items={yearSpine}
+              className="mt-4 text-[clamp(1.25rem,2.4vw,1.75rem)] leading-tight tracking-tight [&>li]:py-5 [&>li]:font-black"
+            />
+            <div className="text-body mt-8 space-y-5">
+              <p>
+                There are also general body meetings, technical projects,
+                service with Atlanta-area students, and socials. The chapter
+                hosted the SASE Southeast Regional Conference in 2017 and 2019.
+              </p>
+              <p>
+                Membership is open to all Georgia Tech students regardless of
+                major, year, or background.
+              </p>
+            </div>
+          </div>
         </div>
       </Section>
 
-      <Section title="History." layout="split">
-        <div className="text-ink-muted text-lead max-w-measure space-y-6 leading-[1.65]">
-          <p>
-            SASE was founded nationally in November 2007 to serve Asian heritage
-            scientists and engineers.
-          </p>
-          <p>
-            Founded in 2007, the Georgia Tech chapter is one of the oldest SASE
-            collegiate chapters in the nation. It is run by an elected executive
-            board ({roles}) and its committees. Elections are held every spring,
-            and any member can run.
-          </p>
-          <p>Every year includes:</p>
-          <ul role="list" className="text-navy space-y-3 font-semibold">
-            {yearSpine.map((item) => (
-              <li key={item} className="flex items-start gap-4">
-                <span
-                  aria-hidden="true"
-                  className="hex-face bg-gold-bright mt-[0.65em] size-2.5 shrink-0"
-                />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <p>
-            There are also general body meetings, technical projects, service
-            with Atlanta-area students, and socials. The chapter hosted the SASE
-            Southeast Regional Conference in 2017 and 2019.
-          </p>
-          <p>
-            Membership is open to all Georgia Tech students regardless of major,
-            year, or background.
-          </p>
-        </div>
-      </Section>
-
-      <Section size="sm">
-        <CtaPanel
-          title="Come to a meeting."
-          body="Membership is free and there is no application."
-        >
-          <Button href={joinHref} variant="solid">
-            Join SASE
-          </Button>
-          <Button href="/programs" variant="ghost">
-            See the programs
-          </Button>
-        </CtaPanel>
-      </Section>
+      <ClosingBand
+        title="Come to a meeting."
+        body="Membership is free and there is no application."
+      >
+        <Button href={joinHref}>Join SASE</Button>
+        <Button href="/programs" variant="frame" className="bg-white">
+          See the programs
+        </Button>
+      </ClosingBand>
     </>
   );
 }

@@ -1,10 +1,23 @@
 import Link from "next/link";
 
-import { Button, Card, PageHeader, SaseDino, Section } from "~/components/site";
+import {
+  Button,
+  ClosingBand,
+  FactList,
+  PageHeader,
+  RuledList,
+  SaseDino,
+  Section,
+} from "~/components/site";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
+import {
+  inlineLink,
+  mainSheet,
+  posterHeading,
+  sheet,
+} from "~/components/site/layout";
 import { RecruitingGate } from "~/components/site/recruiting-gate";
-import { Badge } from "~/components/ui/badge";
 import { meeting } from "~/data/content";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { committeeExpectations } from "~/data/committees";
@@ -12,6 +25,7 @@ import { faqsById } from "~/data/faq";
 import { discord, engage, instagram, joinHref, site } from "~/data/site";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -57,13 +71,14 @@ const meetingRows = [
 
 const faqs = faqsById("heritage", "major", "mid-semester");
 
-const stepLink =
-  "text-navy decoration-gold hover:text-gold-ink underline decoration-2 underline-offset-4 transition";
+const stepLink = cn(inlineLink, "inline-flex min-h-11 items-center");
+
+const cardTitle = "text-2xl leading-tight font-black tracking-tight";
 
 function StepLinks({ links }: { links: StepLink[] }) {
   if (links.length === 0) return null;
   return (
-    <p className="text-body-sm mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5 font-semibold">
+    <p className="text-body-sm mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5">
       {links.map((link) =>
         link.external ? (
           <a
@@ -71,17 +86,13 @@ function StepLinks({ links }: { links: StepLink[] }) {
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${stepLink} inline-flex min-h-11 items-center`}
+            className={stepLink}
           >
             {link.label}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`${stepLink} inline-flex min-h-11 items-center`}
-          >
+          <Link key={link.href} href={link.href} className={stepLink}>
             {link.label}
           </Link>
         ),
@@ -102,60 +113,65 @@ export default async function JoinPage() {
       <PageHeader
         title="Join SASE GT."
         body="Open to every Georgia Tech student: any major, any year, any background."
-      />
-
-      <section aria-labelledby="join-hero-heading" className="px-5 sm:px-6">
-        <div className="max-w-content bg-dino-pale dino-hop-host border-navy/10 mx-auto flex flex-col gap-6 overflow-hidden rounded-xl border p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:px-12 sm:pt-12 sm:pb-0">
-          <div className="sm:pb-12">
-            <h2
-              id="join-hero-heading"
-              className="font-display text-navy text-h2 max-w-[18ch] font-bold text-balance"
+        // Room for the dino, which stands on the card below.
+        className="pb-44 lg:pb-60"
+      >
+        <section aria-labelledby="join-hero-heading" className="dino-hop-host">
+          <div className="relative">
+            <div className="home-dino-in absolute right-4 bottom-full translate-y-1 sm:right-10">
+              <SaseDino flip className="dino-hop h-24 lg:h-28" />
+            </div>
+            <div
+              className={cn(
+                mainSheet,
+                "home-card-in relative grid gap-6 p-6 sm:p-9 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12",
+              )}
             >
-              Membership is free.
-            </h2>
-            <p className="text-ink-muted text-body mt-3 max-w-md leading-relaxed">
-              There are no dues and no application. Sign in to the member
-              portal, then come to a general body meeting.
-            </p>
-            <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4">
-              <Button
-                href={joinHref}
-                className="dino-trigger w-full justify-center sm:w-auto"
-              >
-                Become a member
-              </Button>
-              <Button href="/events" variant="outline">
-                Find the next meeting
-              </Button>
+              <div className="@container">
+                <h2 id="join-hero-heading" className={posterHeading}>
+                  Membership is free.
+                </h2>
+                <p className="text-lead mt-4 max-w-md">
+                  There are no dues and no application. Sign in to the member
+                  portal, then come to a general body meeting.
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button
+                  href={joinHref}
+                  className="dino-trigger w-full justify-center sm:w-auto"
+                >
+                  Become a member
+                </Button>
+                <Button
+                  href="/events"
+                  variant="frame"
+                  className="w-full justify-center sm:w-auto"
+                >
+                  Find the next meeting
+                </Button>
+              </div>
             </div>
           </div>
-          <SaseDino
-            flip
-            className="dino-hop -mb-6 h-32 self-end sm:mb-0 sm:h-40 lg:h-48"
-          />
-        </div>
-      </section>
+        </section>
+      </PageHeader>
 
       <Section title="How to join.">
-        <ol role="list" className="grid gap-x-10 gap-y-10 md:grid-cols-3">
+        <ol role="list" className="grid gap-5 md:grid-cols-3">
           {steps.map((step, i) => (
-            <li key={step.title}>
-              <Card className="flex h-full flex-col">
-                <span
-                  aria-hidden="true"
-                  className="text-eyebrow tracking-masthead text-gold-ink inline-flex items-center gap-2 font-semibold uppercase"
-                >
-                  <span className="hex-face bg-gold-bright size-2 shrink-0" />
-                  Step 0{i + 1}
-                </span>
-                <h3 className="font-display text-navy text-h3 mt-4 font-bold">
-                  {step.title}
-                </h3>
-                <p className="text-ink-muted text-body-sm mt-3 leading-relaxed">
-                  {step.body}
-                </p>
-                <StepLinks links={step.links} />
-              </Card>
+            <li
+              key={step.title}
+              className={cn(sheet, "settle flex flex-col p-6 lg:p-8")}
+            >
+              <span
+                aria-hidden="true"
+                className="font-poster text-[7rem] leading-[0.8] tabular-nums"
+              >
+                {i + 1}
+              </span>
+              <h3 className={cn(cardTitle, "mt-7")}>{step.title}</h3>
+              <p className="text-body mt-3">{step.body}</p>
+              <StepLinks links={step.links} />
             </li>
           ))}
         </ol>
@@ -164,49 +180,33 @@ export default async function JoinPage() {
       {recruiting?.open && (
         <RecruitingGate closesAt={recruiting.closesAt.getTime()}>
           <Section
+            tone="pale"
             title="Want to help run the chapter?"
             lead={`${listNames(recruiting.names)} ${recruiting.names.length === 1 ? "is" : "are"} recruiting for ${recruiting.label}. Membership is still free and does not need this form. Applications close ${recruiting.closesLabel}.`}
           >
-            <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+            <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
               {recruiting.committees.map((committee) => (
-                <Card key={committee.id} className="h-full">
-                  <h3 className="font-display text-navy text-h3 font-bold">
-                    {committee.title}
-                  </h3>
-                  <p className="text-ink-muted text-body-sm mt-3 leading-relaxed">
-                    {committee.blurb}
-                  </p>
-                  <ul className="text-ink-muted text-body-sm mt-5 grid gap-2.5">
-                    {committee.responsibilities.map((item) => (
-                      <li key={item} className="flex gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="bg-gold-bright mt-2 size-1.5 shrink-0 rounded-full"
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                <div
+                  key={committee.id}
+                  className="border-navy-deep flex flex-col border-t-[3px] pt-5"
+                >
+                  <h3 className={cardTitle}>{committee.title}</h3>
+                  <p className="text-body mt-3 mb-5">{committee.blurb}</p>
+                  <RuledList
+                    items={committee.responsibilities}
+                    className="text-body-sm mt-auto"
+                  />
+                </div>
               ))}
             </div>
-            <div className="border-hairline bg-cream mt-10 rounded-xl border p-6 sm:p-8">
-              <h3 className="text-eyebrow tracking-masthead text-navy font-semibold uppercase">
-                What committee members can expect
-              </h3>
-              <ul className="text-ink-muted text-body-sm mt-4 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
-                {committeeExpectations.map((item) => (
-                  <li key={item} className="flex gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="bg-gold-bright mt-2 size-1.5 shrink-0 rounded-full"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="border-hairline mt-6 flex flex-col items-start gap-4 border-t pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <p className="text-body-sm text-navy font-semibold">
+            <div className={cn(sheet, "mt-10 p-6 sm:p-8")}>
+              <h3 className={cardTitle}>What committee members can expect</h3>
+              <RuledList
+                items={committeeExpectations}
+                className="text-body-sm mt-5 sm:grid sm:grid-cols-2 sm:gap-x-8"
+              />
+              <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <p className="text-body font-bold">
                   Applications close {recruiting.closesLabel}.
                 </p>
                 <Button
@@ -226,103 +226,62 @@ export default async function JoinPage() {
         lead="General body meetings are the only regular commitment. Everything else is optional."
         layout="split"
       >
-        <div className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
-          <Card className="flex h-full flex-col">
-            <h3 className="font-display text-navy text-h3 font-bold">
-              General body meetings
-            </h3>
-            <dl className="border-hairline mt-5 border-b">
-              {meetingRows.map((row) => (
-                <div
-                  key={row.term}
-                  className="border-hairline grid gap-y-1 border-t py-3.5 sm:grid-cols-[5.5rem_1fr] sm:gap-x-6"
-                >
-                  <dt className="text-eyebrow tracking-masthead text-ink-muted pt-0.5 font-semibold uppercase">
-                    {row.term}
-                  </dt>
-                  <dd className="text-ink text-body-sm">{row.detail}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
+        <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
+          <div>
+            <h3 className={cn(cardTitle, "mb-4")}>General body meetings</h3>
+            <FactList facts={meetingRows} />
+          </div>
 
-          <Card className="flex h-full flex-col">
-            <div className="flex flex-wrap items-center gap-4">
-              <h3 className="font-display text-navy text-h3 font-bold">Dues</h3>
-              <Badge
-                variant="secondary"
-                className="text-eyebrow tracking-caps uppercase"
-              >
-                None
-              </Badge>
+          <div>
+            <h3 className={cn(cardTitle, "mb-4")}>Dues</h3>
+            <div className="border-navy-deep border-t-2 pt-5">
+              <p className="font-poster text-[5.5rem] leading-[0.85]">None</p>
+              <p className="text-body mt-4">
+                Membership is free, with no application and no major
+                requirement. You earn points by checking in at events.
+              </p>
+              <p className="mt-3">
+                <Link href="/programs" className={cn(stepLink, "text-body-sm")}>
+                  See the programs
+                </Link>
+              </p>
             </div>
-            <p className="text-ink-muted text-body-sm mt-5 leading-relaxed">
-              Membership is free, with no application and no major requirement.
-              You earn points by checking in at events.
-            </p>
-            <p className="text-body-sm mt-auto pt-5 font-semibold">
-              <Link
-                href="/programs"
-                className={`${stepLink} inline-flex min-h-11 items-center`}
-              >
-                See the programs
-              </Link>
-            </p>
-          </Card>
+          </div>
         </div>
       </Section>
 
       <Section
+        tone="pale"
         title="Common questions."
         lead="If yours is not here, email the chapter."
         layout="split"
       >
-        <div className="border-hairline border-t">
-          {faqs.map((faq) => (
-            <Disclosure
-              key={faq.q}
-              name="faq"
-              summary={faq.q}
-              className="border-hairline last:border-b"
-              summaryClassName="font-display text-navy text-h3 items-center gap-6 rounded-lg -mx-2 px-2 py-5 font-bold hover:bg-cream/60 hover:text-gold-ink transition-colors [&>svg]:size-5 [&>svg]:translate-y-0 [&>svg]:text-navy"
-              panelClassName="text-ink-muted text-body max-w-measure pb-6 leading-relaxed"
-            >
-              {faq.a}
-            </Disclosure>
-          ))}
-        </div>
-        <p className="text-body-sm mt-8 font-semibold">
-          <Link
-            href="/faq"
-            className={`${stepLink} inline-flex min-h-11 items-center`}
-          >
+        {faqs.map((faq) => (
+          <Disclosure key={faq.q} name="faq" summary={faq.q}>
+            {faq.a}
+          </Disclosure>
+        ))}
+        <p className="mt-6">
+          <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
             More questions and answers
           </Link>
         </p>
       </Section>
 
-      <Section title="Where to find us." size="sm">
-        <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            {site.socials.map((social) => (
-              <Button
-                key={social.id}
-                href={social.href}
-                variant="outline"
-                external
-              >
-                {social.label}
-              </Button>
-            ))}
-          </div>
+      <ClosingBand title="Where to find us." stacked>
+        {site.socials.map((social) => (
           <Button
-            href={`mailto:${site.email}`}
-            className="w-full justify-center sm:w-auto"
+            key={social.id}
+            href={social.href}
+            variant="frame"
+            external
+            className="bg-white"
           >
-            Email us
+            {social.label}
           </Button>
-        </div>
-      </Section>
+        ))}
+        <Button href={`mailto:${site.email}`}>Email us</Button>
+      </ClosingBand>
     </>
   );
 }

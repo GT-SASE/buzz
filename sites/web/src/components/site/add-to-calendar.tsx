@@ -17,11 +17,19 @@ type CalendarEvent = Parameters<typeof googleCalendarUrl>[0] & { id: string };
 export function AddToCalendar({ event }: { event: CalendarEvent }) {
   return (
     <>
-      <TextLink href={googleCalendarUrl(event)} external>
+      <TextLink
+        href={googleCalendarUrl(event)}
+        external
+        className="text-navy-deep font-bold"
+      >
         Add to Google Calendar
         <span className="sr-only"> for {event.title}</span>
       </TextLink>
-      <TextLink href={eventCalendarPath(event.id)} plain>
+      <TextLink
+        href={eventCalendarPath(event.id)}
+        plain
+        className="text-navy-deep font-bold"
+      >
         Add to Apple Calendar or Outlook (.ics)
         <span className="sr-only"> for {event.title}</span>
       </TextLink>

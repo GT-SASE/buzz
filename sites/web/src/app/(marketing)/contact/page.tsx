@@ -1,18 +1,20 @@
 import {
   Button,
-  Card,
-  CtaPanel,
+  ClosingBand,
+  FactList,
+  JumpPills,
   PageHeader,
   Section,
   TextLink,
 } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { Badge } from "~/components/ui/badge";
+import { inlineLink, mainSheet, sheet } from "~/components/site/layout";
 import { meeting } from "~/data/content";
 import { discord, instagram, site } from "~/data/site";
 import { packetAction } from "~/data/sponsors";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -33,11 +35,13 @@ const meetingRows = [
 const packet = packetAction();
 const mailingListHref = `mailto:${site.email}?subject=${encodeURIComponent("Mailing list")}`;
 
+const cardTitle = "text-2xl leading-tight font-black tracking-tight";
+
 function ChannelBadge({ children }: { children: React.ReactNode }) {
   return (
-    <Badge variant="secondary" className="text-eyebrow tracking-caps uppercase">
+    <span className="bg-gold-bright text-navy-deep text-eyebrow tracking-caps rounded-full px-3 py-1 font-bold uppercase">
       {children}
-    </Badge>
+    </span>
   );
 }
 
@@ -54,24 +58,14 @@ export default function ContactPage() {
       <PageHeader
         title="Contact the chapter."
         body="Pick the section that fits you. Messages go to the executive board."
+        actions={
+          <JumpPills
+            label="Jump to contact section"
+            links={audienceLinks}
+            className="mt-5"
+          />
+        }
       />
-
-      <div className="px-5 sm:px-6">
-        <nav
-          aria-label="Jump to contact section"
-          className="max-w-content mx-auto flex flex-wrap gap-x-6 gap-y-2 pb-2"
-        >
-          {audienceLinks.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-      </div>
 
       <Section
         id="prospective"
@@ -80,116 +74,111 @@ export default function ContactPage() {
         lead="You do not need to be a member to attend. Membership is free, with no application and no major requirement."
         layout="split"
       >
-        <Card>
-          <div className="flex flex-wrap items-center gap-4">
-            <h3 className="font-display text-navy text-h3 font-bold">
-              General body meetings
-            </h3>
+        <div className={cn(mainSheet, "p-6 sm:p-8")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className={cardTitle}>General body meetings</h3>
             <ChannelBadge>{meeting.cadence}</ChannelBadge>
           </div>
 
-          <dl className="border-hairline mt-6 border-b">
-            {meetingRows.map((row) => (
-              <div
-                key={row.term}
-                className="border-hairline grid gap-y-1 border-t py-4 sm:grid-cols-[8rem_1fr] sm:gap-x-8"
-              >
-                <dt className="text-eyebrow tracking-masthead text-ink-muted pt-0.5 font-semibold uppercase">
-                  {row.term}
-                </dt>
-                <dd className="text-ink text-body">{row.detail}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-5">
+            <FactList facts={meetingRows} />
+          </div>
 
-          <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
-            <Button
-              href="/events"
-              variant="primary"
-              className="w-full justify-center sm:w-auto"
-            >
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Button href="/events" className="w-full justify-center sm:w-auto">
               Upcoming events
             </Button>
             {instagram && (
-              <Button href={instagram.href} variant="outline" external>
+              <Button
+                href={instagram.href}
+                variant="frame"
+                external
+                className="w-full justify-center sm:w-auto"
+              >
                 Follow on {instagram.label}
               </Button>
             )}
           </div>
-        </Card>
+        </div>
       </Section>
 
       <Section
         id="members"
+        tone="pale"
         eyebrow="Current members"
         title="Discord and email."
-        size="sm"
       >
-        <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
-          <Card className="flex h-full flex-col">
-            <div className="flex flex-wrap items-center gap-4">
-              <h3 className="font-display text-navy text-h3 font-bold">
-                Discord
-              </h3>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className={cardTitle}>Discord</h3>
               <ChannelBadge>Fastest reply</ChannelBadge>
             </div>
-            <p className="text-ink-muted text-body mt-4 leading-relaxed">
+            <p className="text-body mt-4">
               Room changes, project team channels, ride shares to conferences,
               and quick questions for the board.
             </p>
             {discord && (
               <p className="mt-auto pt-5">
-                <TextLink href={discord.href} external>
+                <TextLink
+                  href={discord.href}
+                  external
+                  className="text-navy-deep font-bold"
+                >
                   Open the server
                 </TextLink>
               </p>
             )}
-          </Card>
+          </div>
 
-          <Card className="flex h-full flex-col">
-            <div className="flex flex-wrap items-center gap-4">
-              <h3 className="font-display text-navy text-h3 font-bold">
-                Mailing list
-              </h3>
+          <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className={cardTitle}>Mailing list</h3>
               <ChannelBadge>Weekly digest</ChannelBadge>
             </div>
-            <p className="text-ink-muted text-body mt-4 leading-relaxed">
+            <p className="text-body mt-4">
               A weekly digest of events, corporate info sessions, and internship
               postings. Email the chapter inbox to be added, or sign up at any
               general body meeting.
             </p>
             <p className="mt-auto pt-5">
-              <TextLink href={mailingListHref} className="break-all">
+              <TextLink
+                href={mailingListHref}
+                className="text-navy-deep font-bold break-all"
+              >
                 Email {site.email}
               </TextLink>
             </p>
-          </Card>
+          </div>
         </div>
       </Section>
 
-      <Section id="partners" size="sm">
-        <CtaPanel
-          eyebrow="Corporate partners"
-          title="Recruit from this chapter."
-          body="Info sessions, technical workshops, resume book access, and named sponsorship of a signature event. Email the chapter and the external vice president will reply."
-        >
-          <Button variant="solid" href={packet.href} external={packet.external}>
-            {packet.label}
-          </Button>
-          <Button href="/sponsors" variant="ghost">
-            See the tiers
-          </Button>
-          <p className="text-body-sm mt-2 w-full text-white/85">
-            Direct inbox:{" "}
-            <a
-              href={`mailto:${site.email}`}
-              className="hover:text-gold-bright hover:decoration-gold-bright inline-flex min-h-11 w-auto! items-center font-semibold underline decoration-white/45 underline-offset-4 transition"
-            >
-              {site.email}
-            </a>
-          </p>
-        </CtaPanel>
-      </Section>
+      <ClosingBand
+        id="partners"
+        eyebrow="Corporate partners"
+        title="Recruit from this chapter."
+        body="Info sessions, technical workshops, resume book access, and named sponsorship of a signature event. Email the chapter and the external vice president will reply."
+        stacked
+      >
+        <Button href={packet.href} external={packet.external}>
+          {packet.label}
+        </Button>
+        <Button href="/sponsors" variant="frame" className="bg-white">
+          See the tiers
+        </Button>
+        <p className="text-body-sm w-full">
+          Direct inbox:{" "}
+          <a
+            href={`mailto:${site.email}`}
+            className={cn(
+              inlineLink,
+              "decoration-navy-deep inline-flex min-h-11 items-center",
+            )}
+          >
+            {site.email}
+          </a>
+        </p>
+      </ClosingBand>
     </>
   );
 }
