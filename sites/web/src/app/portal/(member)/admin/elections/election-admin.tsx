@@ -2,6 +2,7 @@
 
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -440,7 +441,13 @@ function ElectionPanel({
   );
 }
 
-export function ElectionAdmin({ currentYear }: { currentYear: string }) {
+export function ElectionAdmin({
+  currentYear,
+  superAdmin = false,
+}: {
+  currentYear: string;
+  superAdmin?: boolean;
+}) {
   const [picked, setYear] = useState<string | null>(null);
   const year = picked ?? currentYear;
   const years = useQuery(
@@ -478,6 +485,23 @@ export function ElectionAdmin({ currentYear }: { currentYear: string }) {
         </div>
         {!readOnly && <CreateElection />}
       </div>
+
+      {!readOnly &&
+        list.data?.some((election) => election.phase === "published") && (
+          <p className="text-navy-deep text-body mb-5">
+            Winning a seat does not give officer access.{" "}
+            {superAdmin ? (
+              <Link
+                href="/portal/admin/handover"
+                className="font-bold underline underline-offset-4"
+              >
+                Run the officer handover.
+              </Link>
+            ) : (
+              "Ask a super admin to run the officer handover."
+            )}
+          </p>
+        )}
 
       {list.isPending ? (
         <Skeleton className="h-40 w-full rounded-[1.125rem]" />

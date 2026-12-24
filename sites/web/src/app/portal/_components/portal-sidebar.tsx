@@ -12,6 +12,8 @@ import { cn } from "~/lib/utils";
 
 type SidebarProps = {
   isOfficer: boolean;
+  /** Adds the officer links only a super admin can use. */
+  isSuperAdmin?: boolean;
   name: string | null;
   email: string | null;
   /** The server-action sign-out form, passed in so this file stays client-only. */
@@ -26,6 +28,7 @@ function isOfficerPath(pathname: string) {
 /** Route links, not panel switchers — real anchors keep prefetch and open-in-tab. */
 export function PortalSidebar({
   isOfficer,
+  isSuperAdmin,
   name,
   email,
   signOut,
@@ -107,6 +110,7 @@ export function PortalSidebar({
           </div>
           <SidebarContents
             isOfficer={isOfficer}
+            isSuperAdmin={isSuperAdmin}
             name={name}
             email={email}
             signOut={signOut}
@@ -120,6 +124,7 @@ export function PortalSidebar({
       <aside className="border-navy-deep z-40 hidden w-64 shrink-0 border-r-2 bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <SidebarContents
           isOfficer={isOfficer}
+          isSuperAdmin={isSuperAdmin}
           name={name}
           email={email}
           signOut={signOut}
@@ -145,6 +150,7 @@ function Brand() {
 
 export function SidebarContents({
   isOfficer,
+  isSuperAdmin = false,
   name,
   email,
   signOut,
@@ -157,7 +163,9 @@ export function SidebarContents({
 }) {
   // Derived from the URL, so a link is the whole switch: no cookie, no state.
   const officerView = isOfficer && isOfficerPath(pathname);
-  const links = officerView ? adminNav : portalNav;
+  const links = officerView
+    ? adminNav.filter((link) => isSuperAdmin || !("superAdminOnly" in link))
+    : portalNav;
 
   // Longest matching href wins, so a nested route lights one link rather than
   // putting aria-current="page" on itself and on its parent.

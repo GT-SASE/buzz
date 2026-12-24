@@ -1,0 +1,89 @@
+-- Removing an account. The buzz_user row stays, so that check-ins, points,
+-- election participation and the events an officer made still have their
+-- owner, and everything that says who that was goes.
+--
+-- A removed account is one whose email is at "removed.invalid", a domain no
+-- Google sign-in can have. Every query that lists people or writes to them
+-- leaves those rows out, and SessionUser refuses them.
+
+-- name: LockUsersForRemoval :many
+-- The caller's row and the target's, in id order as LockUsersForRoleChange
+-- takes them, so a removal and a role change queue behind each other. NO KEY
+-- UPDATE leaves free the foreign-key lock of an RSVP or a check-in: those lock
+-- the event first and then this row, the other way round from here.
+SELECT id, role, email, name FROM buzz_user
+WHERE id = ANY(@ids::text[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: RemovalLockElections :many
+-- The elections the member stands in, locked against a phase flip.
+SELECT e.id FROM buzz_election e
+WHERE e.id IN (
+  SELECT p."electionId"
+  FROM buzz_election_position p
+  JOIN buzz_election_candidate c ON c."positionId" = p.id
+  WHERE c."userId" = @user_id
+)
+ORDER BY e.id
+FOR SHARE;
+
+-- name: RemovalNominations :exec
+-- Candidacies in elections still taking nominations are withdrawn, as the
+-- member could have withdrawn them. Later ones stay: ballots hang off them.
+DELETE FROM buzz_election_candidate c
+USING buzz_election_position p, buzz_election e
+WHERE c."positionId" = p.id AND p."electionId" = e.id
+  AND c."userId" = @user_id AND e.phase = 'nominating';
+
+-- name: RemovalStatements :exec
+-- What the member wrote on the ballots they are still on.
+UPDATE buzz_election_candidate SET statement = '' WHERE "userId" = @user_id;
+
+-- name: RemovalDelete :exec
+-- Everything else that is the member's alone. Sessions are DeleteSessionsOf and
+-- the headshot is DeleteBoardPhoto. RSVPs and the waitlist have been given up as
+-- a cancel gives them up; the sweep here takes one made while that ran.
+WITH rsvp AS (DELETE FROM buzz_event_rsvp v WHERE v."userId" = @user_id::text),
+     waiting AS (DELETE FROM buzz_event_waitlist w WHERE w."userId" = @user_id::text),
+     account AS (DELETE FROM buzz_account a WHERE a."userId" = @user_id::text),
+     token AS (DELETE FROM buzz_verification_token t WHERE lower(t.identifier) = lower(@email::text)),
+     profile AS (DELETE FROM buzz_member_profile p WHERE p."userId" = @user_id::text),
+     resume AS (DELETE FROM buzz_resume r WHERE r."userId" = @user_id::text),
+     notification AS (DELETE FROM buzz_notification_preference n WHERE n."userId" = @user_id::text),
+     leaderboard AS (DELETE FROM buzz_leaderboard_preference l WHERE l."userId" = @user_id::text),
+     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = @user_id::text),
+     mentorship AS (DELETE FROM buzz_mentorship_enrollment m WHERE m."userId" = @user_id::text)
+DELETE FROM buzz_kin_membership k WHERE k."userId" = @user_id::text;
+
+-- name: RemovalScrubAudit :exec
+-- The audit log keeps who did what and when, and loses the removed person's
+-- name, email and resume file name. A name is only matched where the row is
+-- about an election they stand in: a namesake's rows elsewhere are not theirs.
+UPDATE buzz_audit_log SET
+  "targetLabel" = CASE
+    WHEN ("targetType" = 'member' AND "targetId" = @user_id::text) OR lower("targetLabel") = lower(@email::text)
+    THEN 'Former member' ELSE "targetLabel" END,
+  after = CASE
+    WHEN action = 'resume.download' AND "targetId" = @user_id::text
+      THEN after || '{"fileName": "removed"}'::jsonb
+    WHEN action = 'election.review_candidate'
+      AND (lower(after->>'candidate') = lower(@email::text)
+        OR ("targetId" = ANY(@election_ids::text[]) AND lower(after->>'candidate') = lower(@name::text)))
+      THEN after || '{"candidate": "Former member"}'::jsonb
+    WHEN action = 'export.roster' AND lower(after->>'search') IN (lower(@email::text), lower(@name::text))
+      THEN after - 'search'
+    ELSE after END
+WHERE ("targetType" = 'member' AND "targetId" = @user_id::text)
+   OR lower("targetLabel") = lower(@email::text)
+   OR (action = 'election.review_candidate'
+     AND (lower(after->>'candidate') = lower(@email::text) OR "targetId" = ANY(@election_ids::text[])))
+   OR (action = 'export.roster' AND lower(after->>'search') IN (lower(@email::text), lower(@name::text)));
+
+-- name: RemovalAnonymise :exec
+UPDATE buzz_user SET
+  name = 'Former member',
+  email = 'removed-' || gen_random_uuid()::text || '@removed.invalid',
+  "emailVerified" = NULL,
+  image = NULL
+WHERE id = @user_id;

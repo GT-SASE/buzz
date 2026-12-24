@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/member.proto.
  */
 export const file_buzz_v1_member: GenFile = /*@__PURE__*/
-  fileDesc("ChRidXp6L3YxL21lbWJlci5wcm90bxIHYnV6ei52MSLEAQoMUm9zdGVyTWVtYmVyEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRIbCgRyb2xlGAQgASgOMg0uYnV6ei52MS5Sb2xlEhQKDHRvdGFsX3BvaW50cxgFIAEoBRIUCgx0b3RhbF9ldmVudHMYBiABKAUSNAoQbGFzdF9jaGVja19pbl9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25hbWUiugEKDkV4cG9ydGVkTWVtYmVyEhEKBG5hbWUYASABKAlIAIgBARINCgVlbWFpbBgCIAEoCRIbCgRyb2xlGAMgASgOMg0uYnV6ei52MS5Sb2xlEhQKDHRvdGFsX3BvaW50cxgEIAEoBRIUCgx0b3RhbF9ldmVudHMYBSABKAUSNAoQbGFzdF9jaGVja19pbl9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25hbWUimwEKGE1lbWJlclNlcnZpY2VMaXN0UmVxdWVzdBITCgZzZWFyY2gYASABKAlIAIgBARIhCgRzb3J0GAIgASgOMhMuYnV6ei52MS5Sb3N0ZXJTb3J0EhIKBWxpbWl0GAMgASgFSAGIAQESEwoGb2Zmc2V0GAQgASgFSAKIAQFCCQoHX3NlYXJjaEIICgZfbGltaXRCCQoHX29mZnNldCJSChlNZW1iZXJTZXJ2aWNlTGlzdFJlc3BvbnNlEiYKB21lbWJlcnMYASADKAsyFS5idXp6LnYxLlJvc3Rlck1lbWJlchINCgV0b3RhbBgCIAEoBSIsChtNZW1iZXJTZXJ2aWNlTWV0cmljc1JlcXVlc3QSDQoFdGllcnMYASADKAUiKwoLTWV0cmljc1RpZXISCwoDbWluGAEgASgFEg8KB21lbWJlcnMYAiABKAUiawoMTWV0cmljc1NpbmNlEioKBmxhc3QzMBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLc2Nob29sX3llYXIYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIq8CChxNZW1iZXJTZXJ2aWNlTWV0cmljc1Jlc3BvbnNlEg0KBXRvdGFsGAEgASgFEhAKCG9mZmljZXJzGAIgASgFEhYKDndpdGhfY2hlY2tfaW5zGAMgASgFEhgKEG5ldmVyX2NoZWNrZWRfaW4YBCABKAUSFQoNYWN0aXZlX2xhc3QzMBgFIAEoBRIYChBhY3RpdmVfdGhpc195ZWFyGAYgASgFEhIKCm5ld19sYXN0MzAYByABKAUSFAoMdG90YWxfcG9pbnRzGAggASgFEhYKDmF2ZXJhZ2VfcG9pbnRzGAkgASgBEiMKBXRpZXJzGAogAygLMhQuYnV6ei52MS5NZXRyaWNzVGllchIkCgVzaW5jZRgLIAEoCzIVLmJ1enoudjEuTWV0cmljc1NpbmNlIkIKIE1lbWJlclNlcnZpY2VFeHBvcnRSb3N0ZXJSZXF1ZXN0EhMKBnNlYXJjaBgBIAEoCUgAiAEBQgkKB19zZWFyY2giYAohTWVtYmVyU2VydmljZUV4cG9ydFJvc3RlclJlc3BvbnNlEigKB21lbWJlcnMYASADKAsyFy5idXp6LnYxLkV4cG9ydGVkTWVtYmVyEhEKCXRydW5jYXRlZBgCIAEoCCImChhNZW1iZXJTZXJ2aWNlQnlJZFJlcXVlc3QSCgoCaWQYASABKAkifgoKTWVtYmVyQ2FyZBIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSGwoEcm9sZRgEIAEoDjINLmJ1enoudjEuUm9sZRISCgVpbWFnZRgFIAEoCUgBiAEBQgcKBV9uYW1lQggKBl9pbWFnZSJlCgxNZW1iZXJSZXN1bWUSEQoJZmlsZV9uYW1lGAEgASgJEhEKCWJ5dGVfc2l6ZRgCIAEoBRIvCgt1cGxvYWRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi3QEKDU1lbWJlckNoZWNrSW4SEAoIZXZlbnRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSLQoJc3RhcnRzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghsb2NhdGlvbhgEIAEoCUgAiAEBEhUKDXBvaW50c19lYXJuZWQYBSABKAUSDgoGbWV0aG9kGAYgASgJEjEKDWNoZWNrZWRfaW5fYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9sb2NhdGlvbiLuAQoZTWVtYmVyU2VydmljZUJ5SWRSZXNwb25zZRIjCgZtZW1iZXIYASABKAsyEy5idXp6LnYxLk1lbWJlckNhcmQSFAoMdG90YWxfcG9pbnRzGAIgASgFEhQKDHRvdGFsX2V2ZW50cxgDIAEoBRIwCgxtZW1iZXJfc2luY2UYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiUKBnJlc3VtZRgFIAEoCzIVLmJ1enoudjEuTWVtYmVyUmVzdW1lEicKB2hpc3RvcnkYBiADKAsyFi5idXp6LnYxLk1lbWJlckNoZWNrSW4iNQoiTWVtYmVyU2VydmljZVJldm9rZVNlc3Npb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkcKI01lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSDwoHcmV2b2tlZBgCIAEoBSJLChtNZW1iZXJTZXJ2aWNlU2V0Um9sZVJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIbCgRyb2xlGAIgASgOMg0uYnV6ei52MS5Sb2xlIkwKHE1lbWJlclNlcnZpY2VTZXRSb2xlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIbCgRyb2xlGAIgASgOMg0uYnV6ei52MS5Sb2xlImsKH01lbWJlclNlcnZpY2VMZWFkZXJib2FyZFJlcXVlc3QSEgoFbGltaXQYASABKAVIAIgBARIqCgZwZXJpb2QYAiABKA4yGi5idXp6LnYxLkxlYWRlcmJvYXJkUGVyaW9kQggKBl9saW1pdCKLAQoQTGVhZGVyYm9hcmRFbnRyeRIMCgRyYW5rGAEgASgFEhEKBG5hbWUYAiABKAlIAIgBARIRCglhbm9ueW1vdXMYAyABKAgSFAoMdG90YWxfcG9pbnRzGAQgASgFEhQKDHRvdGFsX2V2ZW50cxgFIAEoBRIOCgZpc195b3UYBiABKAhCBwoFX25hbWUiTwoTTGVhZGVyYm9hcmRTdGFuZGluZxIMCgRyYW5rGAEgASgFEhQKDHRvdGFsX3BvaW50cxgCIAEoBRIUCgx0b3RhbF9ldmVudHMYAyABKAUidQogTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVzcG9uc2USJgoDdG9wGAEgAygLMhkuYnV6ei52MS5MZWFkZXJib2FyZEVudHJ5EikKA3lvdRgCIAEoCzIcLmJ1enoudjEuTGVhZGVyYm9hcmRTdGFuZGluZyIdChtNZW1iZXJTZXJ2aWNlUHJvZmlsZVJlcXVlc3QiUAocTWVtYmVyU2VydmljZVByb2ZpbGVSZXNwb25zZRIcCg9ncmFkdWF0aW9uX3llYXIYASABKAVIAIgBAUISChBfZ3JhZHVhdGlvbl95ZWFyIlIKHk1lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVxdWVzdBIcCg9ncmFkdWF0aW9uX3llYXIYASABKAVIAIgBAUISChBfZ3JhZHVhdGlvbl95ZWFyIlMKH01lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVzcG9uc2USHAoPZ3JhZHVhdGlvbl95ZWFyGAEgASgFSACIAQFCEgoQX2dyYWR1YXRpb25feWVhciI3CiNNZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVxdWVzdBIQCgh1c2VyX2lkcxgBIAMoCSKdAQokTWVtYmVyU2VydmljZUdyYWR1YXRpb25ZZWFyc1Jlc3BvbnNlEkcKBXllYXJzGAEgAygLMjguYnV6ei52MS5NZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVzcG9uc2UuWWVhcnNFbnRyeRosCgpZZWFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEiagolTWVtYmVyU2VydmljZVNldEdyYWR1YXRpb25ZZWFyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEhwKD2dyYWR1YXRpb25feWVhchgCIAEoBUgAiAEBQhIKEF9ncmFkdWF0aW9uX3llYXIiWgomTWVtYmVyU2VydmljZVNldEdyYWR1YXRpb25ZZWFyUmVzcG9uc2USHAoPZ3JhZHVhdGlvbl95ZWFyGAEgASgFSACIAQFCEgoQX2dyYWR1YXRpb25feWVhciIrCilNZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVxdWVzdCI/CipNZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVzcG9uc2USEQoJaGlkZV9uYW1lGAEgASgIIlQKLE1lbWJlclNlcnZpY2VTZXRMZWFkZXJib2FyZFByZWZlcmVuY2VSZXF1ZXN0EhYKCWhpZGVfbmFtZRgBIAEoCEgAiAEBQgwKCl9oaWRlX25hbWUiQgotTWVtYmVyU2VydmljZVNldExlYWRlcmJvYXJkUHJlZmVyZW5jZVJlc3BvbnNlEhEKCWhpZGVfbmFtZRgBIAEoCCpvCgpSb3N0ZXJTb3J0EhsKF1JPU1RFUl9TT1JUX1VOU1BFQ0lGSUVEEAASFgoSUk9TVEVSX1NPUlRfUE9JTlRTEAESFAoQUk9TVEVSX1NPUlRfTkFNRRACEhYKElJPU1RFUl9TT1JUX1JFQ0VOVBADKpEBChFMZWFkZXJib2FyZFBlcmlvZBIiCh5MRUFERVJCT0FSRF9QRVJJT0RfVU5TUEVDSUZJRUQQABIfChtMRUFERVJCT0FSRF9QRVJJT0RfU0VNRVNURVIQARIbChdMRUFERVJCT0FSRF9QRVJJT0RfWUVBUhACEhoKFkxFQURFUkJPQVJEX1BFUklPRF9BTEwQAzKRCwoNTWVtYmVyU2VydmljZRJTCgRMaXN0EiEuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTGlzdFJlcXVlc3QaIi5idXp6LnYxLk1lbWJlclNlcnZpY2VMaXN0UmVzcG9uc2UiBIi1GAISXAoHTWV0cmljcxIkLmJ1enoudjEuTWVtYmVyU2VydmljZU1ldHJpY3NSZXF1ZXN0GiUuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTWV0cmljc1Jlc3BvbnNlIgSItRgCEmsKDEV4cG9ydFJvc3RlchIpLmJ1enoudjEuTWVtYmVyU2VydmljZUV4cG9ydFJvc3RlclJlcXVlc3QaKi5idXp6LnYxLk1lbWJlclNlcnZpY2VFeHBvcnRSb3N0ZXJSZXNwb25zZSIEiLUYAhJTCgRCeUlkEiEuYnV6ei52MS5NZW1iZXJTZXJ2aWNlQnlJZFJlcXVlc3QaIi5idXp6LnYxLk1lbWJlclNlcnZpY2VCeUlkUmVzcG9uc2UiBIi1GAIScQoOUmV2b2tlU2Vzc2lvbnMSKy5idXp6LnYxLk1lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1JlcXVlc3QaLC5idXp6LnYxLk1lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1Jlc3BvbnNlIgSItRgCElwKB1NldFJvbGUSJC5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRSb2xlUmVxdWVzdBolLmJ1enoudjEuTWVtYmVyU2VydmljZVNldFJvbGVSZXNwb25zZSIEiLUYAxJoCgtMZWFkZXJib2FyZBIoLmJ1enoudjEuTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVxdWVzdBopLmJ1enoudjEuTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVzcG9uc2UiBIi1GAESXAoHUHJvZmlsZRIkLmJ1enoudjEuTWVtYmVyU2VydmljZVByb2ZpbGVSZXF1ZXN0GiUuYnV6ei52MS5NZW1iZXJTZXJ2aWNlUHJvZmlsZVJlc3BvbnNlIgSItRgBEmUKClNldFByb2ZpbGUSJy5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVxdWVzdBooLmJ1enoudjEuTWVtYmVyU2VydmljZVNldFByb2ZpbGVSZXNwb25zZSIEiLUYARJ0Cg9HcmFkdWF0aW9uWWVhcnMSLC5idXp6LnYxLk1lbWJlclNlcnZpY2VHcmFkdWF0aW9uWWVhcnNSZXF1ZXN0Gi0uYnV6ei52MS5NZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVzcG9uc2UiBIi1GAISegoRU2V0R3JhZHVhdGlvblllYXISLi5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRHcmFkdWF0aW9uWWVhclJlcXVlc3QaLy5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRHcmFkdWF0aW9uWWVhclJlc3BvbnNlIgSItRgCEoYBChVMZWFkZXJib2FyZFByZWZlcmVuY2USMi5idXp6LnYxLk1lbWJlclNlcnZpY2VMZWFkZXJib2FyZFByZWZlcmVuY2VSZXF1ZXN0GjMuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVzcG9uc2UiBIi1GAESjwEKGFNldExlYWRlcmJvYXJkUHJlZmVyZW5jZRI1LmJ1enoudjEuTWVtYmVyU2VydmljZVNldExlYWRlcmJvYXJkUHJlZmVyZW5jZVJlcXVlc3QaNi5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRMZWFkZXJib2FyZFByZWZlcmVuY2VSZXNwb25zZSIEiLUYAUKaAQoLY29tLmJ1enoudjFCC01lbWJlclByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buzz_v1_options, file_buzz_v1_role, file_google_protobuf_timestamp]);
+  fileDesc("ChRidXp6L3YxL21lbWJlci5wcm90bxIHYnV6ei52MSLEAQoMUm9zdGVyTWVtYmVyEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRIbCgRyb2xlGAQgASgOMg0uYnV6ei52MS5Sb2xlEhQKDHRvdGFsX3BvaW50cxgFIAEoBRIUCgx0b3RhbF9ldmVudHMYBiABKAUSNAoQbGFzdF9jaGVja19pbl9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25hbWUiugEKDkV4cG9ydGVkTWVtYmVyEhEKBG5hbWUYASABKAlIAIgBARINCgVlbWFpbBgCIAEoCRIbCgRyb2xlGAMgASgOMg0uYnV6ei52MS5Sb2xlEhQKDHRvdGFsX3BvaW50cxgEIAEoBRIUCgx0b3RhbF9ldmVudHMYBSABKAUSNAoQbGFzdF9jaGVja19pbl9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25hbWUimwEKGE1lbWJlclNlcnZpY2VMaXN0UmVxdWVzdBITCgZzZWFyY2gYASABKAlIAIgBARIhCgRzb3J0GAIgASgOMhMuYnV6ei52MS5Sb3N0ZXJTb3J0EhIKBWxpbWl0GAMgASgFSAGIAQESEwoGb2Zmc2V0GAQgASgFSAKIAQFCCQoHX3NlYXJjaEIICgZfbGltaXRCCQoHX29mZnNldCJSChlNZW1iZXJTZXJ2aWNlTGlzdFJlc3BvbnNlEiYKB21lbWJlcnMYASADKAsyFS5idXp6LnYxLlJvc3Rlck1lbWJlchINCgV0b3RhbBgCIAEoBSIsChtNZW1iZXJTZXJ2aWNlTWV0cmljc1JlcXVlc3QSDQoFdGllcnMYASADKAUiKwoLTWV0cmljc1RpZXISCwoDbWluGAEgASgFEg8KB21lbWJlcnMYAiABKAUiawoMTWV0cmljc1NpbmNlEioKBmxhc3QzMBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLc2Nob29sX3llYXIYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIq8CChxNZW1iZXJTZXJ2aWNlTWV0cmljc1Jlc3BvbnNlEg0KBXRvdGFsGAEgASgFEhAKCG9mZmljZXJzGAIgASgFEhYKDndpdGhfY2hlY2tfaW5zGAMgASgFEhgKEG5ldmVyX2NoZWNrZWRfaW4YBCABKAUSFQoNYWN0aXZlX2xhc3QzMBgFIAEoBRIYChBhY3RpdmVfdGhpc195ZWFyGAYgASgFEhIKCm5ld19sYXN0MzAYByABKAUSFAoMdG90YWxfcG9pbnRzGAggASgFEhYKDmF2ZXJhZ2VfcG9pbnRzGAkgASgBEiMKBXRpZXJzGAogAygLMhQuYnV6ei52MS5NZXRyaWNzVGllchIkCgVzaW5jZRgLIAEoCzIVLmJ1enoudjEuTWV0cmljc1NpbmNlIkIKIE1lbWJlclNlcnZpY2VFeHBvcnRSb3N0ZXJSZXF1ZXN0EhMKBnNlYXJjaBgBIAEoCUgAiAEBQgkKB19zZWFyY2giYAohTWVtYmVyU2VydmljZUV4cG9ydFJvc3RlclJlc3BvbnNlEigKB21lbWJlcnMYASADKAsyFy5idXp6LnYxLkV4cG9ydGVkTWVtYmVyEhEKCXRydW5jYXRlZBgCIAEoCCImChhNZW1iZXJTZXJ2aWNlQnlJZFJlcXVlc3QSCgoCaWQYASABKAkifgoKTWVtYmVyQ2FyZBIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSGwoEcm9sZRgEIAEoDjINLmJ1enoudjEuUm9sZRISCgVpbWFnZRgFIAEoCUgBiAEBQgcKBV9uYW1lQggKBl9pbWFnZSJlCgxNZW1iZXJSZXN1bWUSEQoJZmlsZV9uYW1lGAEgASgJEhEKCWJ5dGVfc2l6ZRgCIAEoBRIvCgt1cGxvYWRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi3QEKDU1lbWJlckNoZWNrSW4SEAoIZXZlbnRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSLQoJc3RhcnRzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCghsb2NhdGlvbhgEIAEoCUgAiAEBEhUKDXBvaW50c19lYXJuZWQYBSABKAUSDgoGbWV0aG9kGAYgASgJEjEKDWNoZWNrZWRfaW5fYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9sb2NhdGlvbiLuAQoZTWVtYmVyU2VydmljZUJ5SWRSZXNwb25zZRIjCgZtZW1iZXIYASABKAsyEy5idXp6LnYxLk1lbWJlckNhcmQSFAoMdG90YWxfcG9pbnRzGAIgASgFEhQKDHRvdGFsX2V2ZW50cxgDIAEoBRIwCgxtZW1iZXJfc2luY2UYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiUKBnJlc3VtZRgFIAEoCzIVLmJ1enoudjEuTWVtYmVyUmVzdW1lEicKB2hpc3RvcnkYBiADKAsyFi5idXp6LnYxLk1lbWJlckNoZWNrSW4iNQoiTWVtYmVyU2VydmljZVJldm9rZVNlc3Npb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkcKI01lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSDwoHcmV2b2tlZBgCIAEoBSJLChtNZW1iZXJTZXJ2aWNlU2V0Um9sZVJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIbCgRyb2xlGAIgASgOMg0uYnV6ei52MS5Sb2xlIkwKHE1lbWJlclNlcnZpY2VTZXRSb2xlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIbCgRyb2xlGAIgASgOMg0uYnV6ei52MS5Sb2xlIh4KHE1lbWJlclNlcnZpY2VIYW5kb3ZlclJlcXVlc3Qi9gEKDkhhbmRvdmVyUGVyc29uEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRIbCgRyb2xlGAQgASgOMg0uYnV6ei52MS5Sb2xlEhwKD2dyYWR1YXRpb25feWVhchgFIAEoBUgBiAEBEhkKEWdyYWR1YXRpb25fcGFzc2VkGAYgASgIEjQKEGxhc3RfY2hlY2tfaW5fYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXNlYXRzGAggAygJQgcKBV9uYW1lQhIKEF9ncmFkdWF0aW9uX3llYXIiYwodTWVtYmVyU2VydmljZUhhbmRvdmVyUmVzcG9uc2USJwoGcGVvcGxlGAEgAygLMhcuYnV6ei52MS5IYW5kb3ZlclBlcnNvbhIZChFyZXN1bHRzX3B1Ymxpc2hlZBgCIAEoCCIxCh5NZW1iZXJTZXJ2aWNlUmVtb3ZlU2VsZlJlcXVlc3QSDwoHY29uZmlybRgBIAEoCSIyCh9NZW1iZXJTZXJ2aWNlUmVtb3ZlU2VsZlJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgiPgoaTWVtYmVyU2VydmljZVJlbW92ZVJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjb25maXJtGAIgASgJIi4KG01lbWJlclNlcnZpY2VSZW1vdmVSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIImsKH01lbWJlclNlcnZpY2VMZWFkZXJib2FyZFJlcXVlc3QSEgoFbGltaXQYASABKAVIAIgBARIqCgZwZXJpb2QYAiABKA4yGi5idXp6LnYxLkxlYWRlcmJvYXJkUGVyaW9kQggKBl9saW1pdCKLAQoQTGVhZGVyYm9hcmRFbnRyeRIMCgRyYW5rGAEgASgFEhEKBG5hbWUYAiABKAlIAIgBARIRCglhbm9ueW1vdXMYAyABKAgSFAoMdG90YWxfcG9pbnRzGAQgASgFEhQKDHRvdGFsX2V2ZW50cxgFIAEoBRIOCgZpc195b3UYBiABKAhCBwoFX25hbWUiTwoTTGVhZGVyYm9hcmRTdGFuZGluZxIMCgRyYW5rGAEgASgFEhQKDHRvdGFsX3BvaW50cxgCIAEoBRIUCgx0b3RhbF9ldmVudHMYAyABKAUidQogTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVzcG9uc2USJgoDdG9wGAEgAygLMhkuYnV6ei52MS5MZWFkZXJib2FyZEVudHJ5EikKA3lvdRgCIAEoCzIcLmJ1enoudjEuTGVhZGVyYm9hcmRTdGFuZGluZyIdChtNZW1iZXJTZXJ2aWNlUHJvZmlsZVJlcXVlc3QiUAocTWVtYmVyU2VydmljZVByb2ZpbGVSZXNwb25zZRIcCg9ncmFkdWF0aW9uX3llYXIYASABKAVIAIgBAUISChBfZ3JhZHVhdGlvbl95ZWFyIlIKHk1lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVxdWVzdBIcCg9ncmFkdWF0aW9uX3llYXIYASABKAVIAIgBAUISChBfZ3JhZHVhdGlvbl95ZWFyIlMKH01lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVzcG9uc2USHAoPZ3JhZHVhdGlvbl95ZWFyGAEgASgFSACIAQFCEgoQX2dyYWR1YXRpb25feWVhciI3CiNNZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVxdWVzdBIQCgh1c2VyX2lkcxgBIAMoCSKdAQokTWVtYmVyU2VydmljZUdyYWR1YXRpb25ZZWFyc1Jlc3BvbnNlEkcKBXllYXJzGAEgAygLMjguYnV6ei52MS5NZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVzcG9uc2UuWWVhcnNFbnRyeRosCgpZZWFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEiagolTWVtYmVyU2VydmljZVNldEdyYWR1YXRpb25ZZWFyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEhwKD2dyYWR1YXRpb25feWVhchgCIAEoBUgAiAEBQhIKEF9ncmFkdWF0aW9uX3llYXIiWgomTWVtYmVyU2VydmljZVNldEdyYWR1YXRpb25ZZWFyUmVzcG9uc2USHAoPZ3JhZHVhdGlvbl95ZWFyGAEgASgFSACIAQFCEgoQX2dyYWR1YXRpb25feWVhciIrCilNZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVxdWVzdCI/CipNZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVzcG9uc2USEQoJaGlkZV9uYW1lGAEgASgIIlQKLE1lbWJlclNlcnZpY2VTZXRMZWFkZXJib2FyZFByZWZlcmVuY2VSZXF1ZXN0EhYKCWhpZGVfbmFtZRgBIAEoCEgAiAEBQgwKCl9oaWRlX25hbWUiQgotTWVtYmVyU2VydmljZVNldExlYWRlcmJvYXJkUHJlZmVyZW5jZVJlc3BvbnNlEhEKCWhpZGVfbmFtZRgBIAEoCCpvCgpSb3N0ZXJTb3J0EhsKF1JPU1RFUl9TT1JUX1VOU1BFQ0lGSUVEEAASFgoSUk9TVEVSX1NPUlRfUE9JTlRTEAESFAoQUk9TVEVSX1NPUlRfTkFNRRACEhYKElJPU1RFUl9TT1JUX1JFQ0VOVBADKpEBChFMZWFkZXJib2FyZFBlcmlvZBIiCh5MRUFERVJCT0FSRF9QRVJJT0RfVU5TUEVDSUZJRUQQABIfChtMRUFERVJCT0FSRF9QRVJJT0RfU0VNRVNURVIQARIbChdMRUFERVJCT0FSRF9QRVJJT0RfWUVBUhACEhoKFkxFQURFUkJPQVJEX1BFUklPRF9BTEwQAzK0DQoNTWVtYmVyU2VydmljZRJTCgRMaXN0EiEuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTGlzdFJlcXVlc3QaIi5idXp6LnYxLk1lbWJlclNlcnZpY2VMaXN0UmVzcG9uc2UiBIi1GAISXAoHTWV0cmljcxIkLmJ1enoudjEuTWVtYmVyU2VydmljZU1ldHJpY3NSZXF1ZXN0GiUuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTWV0cmljc1Jlc3BvbnNlIgSItRgCEmsKDEV4cG9ydFJvc3RlchIpLmJ1enoudjEuTWVtYmVyU2VydmljZUV4cG9ydFJvc3RlclJlcXVlc3QaKi5idXp6LnYxLk1lbWJlclNlcnZpY2VFeHBvcnRSb3N0ZXJSZXNwb25zZSIEiLUYAhJTCgRCeUlkEiEuYnV6ei52MS5NZW1iZXJTZXJ2aWNlQnlJZFJlcXVlc3QaIi5idXp6LnYxLk1lbWJlclNlcnZpY2VCeUlkUmVzcG9uc2UiBIi1GAIScQoOUmV2b2tlU2Vzc2lvbnMSKy5idXp6LnYxLk1lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1JlcXVlc3QaLC5idXp6LnYxLk1lbWJlclNlcnZpY2VSZXZva2VTZXNzaW9uc1Jlc3BvbnNlIgSItRgCElwKB1NldFJvbGUSJC5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRSb2xlUmVxdWVzdBolLmJ1enoudjEuTWVtYmVyU2VydmljZVNldFJvbGVSZXNwb25zZSIEiLUYAxJfCghIYW5kb3ZlchIlLmJ1enoudjEuTWVtYmVyU2VydmljZUhhbmRvdmVyUmVxdWVzdBomLmJ1enoudjEuTWVtYmVyU2VydmljZUhhbmRvdmVyUmVzcG9uc2UiBIi1GAMSZQoKUmVtb3ZlU2VsZhInLmJ1enoudjEuTWVtYmVyU2VydmljZVJlbW92ZVNlbGZSZXF1ZXN0GiguYnV6ei52MS5NZW1iZXJTZXJ2aWNlUmVtb3ZlU2VsZlJlc3BvbnNlIgSItRgBElkKBlJlbW92ZRIjLmJ1enoudjEuTWVtYmVyU2VydmljZVJlbW92ZVJlcXVlc3QaJC5idXp6LnYxLk1lbWJlclNlcnZpY2VSZW1vdmVSZXNwb25zZSIEiLUYAxJoCgtMZWFkZXJib2FyZBIoLmJ1enoudjEuTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVxdWVzdBopLmJ1enoudjEuTWVtYmVyU2VydmljZUxlYWRlcmJvYXJkUmVzcG9uc2UiBIi1GAESXAoHUHJvZmlsZRIkLmJ1enoudjEuTWVtYmVyU2VydmljZVByb2ZpbGVSZXF1ZXN0GiUuYnV6ei52MS5NZW1iZXJTZXJ2aWNlUHJvZmlsZVJlc3BvbnNlIgSItRgBEmUKClNldFByb2ZpbGUSJy5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRQcm9maWxlUmVxdWVzdBooLmJ1enoudjEuTWVtYmVyU2VydmljZVNldFByb2ZpbGVSZXNwb25zZSIEiLUYARJ0Cg9HcmFkdWF0aW9uWWVhcnMSLC5idXp6LnYxLk1lbWJlclNlcnZpY2VHcmFkdWF0aW9uWWVhcnNSZXF1ZXN0Gi0uYnV6ei52MS5NZW1iZXJTZXJ2aWNlR3JhZHVhdGlvblllYXJzUmVzcG9uc2UiBIi1GAISegoRU2V0R3JhZHVhdGlvblllYXISLi5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRHcmFkdWF0aW9uWWVhclJlcXVlc3QaLy5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRHcmFkdWF0aW9uWWVhclJlc3BvbnNlIgSItRgCEoYBChVMZWFkZXJib2FyZFByZWZlcmVuY2USMi5idXp6LnYxLk1lbWJlclNlcnZpY2VMZWFkZXJib2FyZFByZWZlcmVuY2VSZXF1ZXN0GjMuYnV6ei52MS5NZW1iZXJTZXJ2aWNlTGVhZGVyYm9hcmRQcmVmZXJlbmNlUmVzcG9uc2UiBIi1GAESjwEKGFNldExlYWRlcmJvYXJkUHJlZmVyZW5jZRI1LmJ1enoudjEuTWVtYmVyU2VydmljZVNldExlYWRlcmJvYXJkUHJlZmVyZW5jZVJlcXVlc3QaNi5idXp6LnYxLk1lbWJlclNlcnZpY2VTZXRMZWFkZXJib2FyZFByZWZlcmVuY2VSZXNwb25zZSIEiLUYAUKaAQoLY29tLmJ1enoudjFCC01lbWJlclByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buzz_v1_options, file_buzz_v1_role, file_google_protobuf_timestamp]);
 
 /**
  * RosterMember is one row of the roster.
@@ -620,6 +620,180 @@ export const MemberServiceSetRoleResponseSchema: GenMessage<MemberServiceSetRole
   messageDesc(file_buzz_v1_member, 18);
 
 /**
+ * @generated from message buzz.v1.MemberServiceHandoverRequest
+ */
+export type MemberServiceHandoverRequest = Message<"buzz.v1.MemberServiceHandoverRequest"> & {
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceHandoverRequest.
+ * Use `create(MemberServiceHandoverRequestSchema)` to create a new message.
+ */
+export const MemberServiceHandoverRequestSchema: GenMessage<MemberServiceHandoverRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 19);
+
+/**
+ * @generated from message buzz.v1.HandoverPerson
+ */
+export type HandoverPerson = Message<"buzz.v1.HandoverPerson"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: string email = 3;
+   */
+  email: string;
+
+  /**
+   * @generated from field: buzz.v1.Role role = 4;
+   */
+  role: Role;
+
+  /**
+   * @generated from field: optional int32 graduation_year = 5;
+   */
+  graduationYear?: number | undefined;
+
+  /**
+   * Their graduation year is over: a school year has started since (July 25th).
+   *
+   * @generated from field: bool graduation_passed = 6;
+   */
+  graduationPassed: boolean;
+
+  /**
+   * Their latest check-in at an event that is not archived.
+   *
+   * @generated from field: google.protobuf.Timestamp last_check_in_at = 7;
+   */
+  lastCheckInAt?: Timestamp | undefined;
+
+  /**
+   * The positions they won in the latest published election.
+   *
+   * @generated from field: repeated string seats = 8;
+   */
+  seats: string[];
+};
+
+/**
+ * Describes the message buzz.v1.HandoverPerson.
+ * Use `create(HandoverPersonSchema)` to create a new message.
+ */
+export const HandoverPersonSchema: GenMessage<HandoverPerson> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 20);
+
+/**
+ * @generated from message buzz.v1.MemberServiceHandoverResponse
+ */
+export type MemberServiceHandoverResponse = Message<"buzz.v1.MemberServiceHandoverResponse"> & {
+  /**
+   * Super admins, then officers, then winners without access (role MEMBER).
+   *
+   * @generated from field: repeated buzz.v1.HandoverPerson people = 1;
+   */
+  people: HandoverPerson[];
+
+  /**
+   * False until an election has been published: nobody has a seat to lack.
+   *
+   * @generated from field: bool results_published = 2;
+   */
+  resultsPublished: boolean;
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceHandoverResponse.
+ * Use `create(MemberServiceHandoverResponseSchema)` to create a new message.
+ */
+export const MemberServiceHandoverResponseSchema: GenMessage<MemberServiceHandoverResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 21);
+
+/**
+ * @generated from message buzz.v1.MemberServiceRemoveSelfRequest
+ */
+export type MemberServiceRemoveSelfRequest = Message<"buzz.v1.MemberServiceRemoveSelfRequest"> & {
+  /**
+   * The word the member typed, so that no call removes an account by mistake.
+   *
+   * @generated from field: string confirm = 1;
+   */
+  confirm: string;
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceRemoveSelfRequest.
+ * Use `create(MemberServiceRemoveSelfRequestSchema)` to create a new message.
+ */
+export const MemberServiceRemoveSelfRequestSchema: GenMessage<MemberServiceRemoveSelfRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 22);
+
+/**
+ * @generated from message buzz.v1.MemberServiceRemoveSelfResponse
+ */
+export type MemberServiceRemoveSelfResponse = Message<"buzz.v1.MemberServiceRemoveSelfResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceRemoveSelfResponse.
+ * Use `create(MemberServiceRemoveSelfResponseSchema)` to create a new message.
+ */
+export const MemberServiceRemoveSelfResponseSchema: GenMessage<MemberServiceRemoveSelfResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 23);
+
+/**
+ * @generated from message buzz.v1.MemberServiceRemoveRequest
+ */
+export type MemberServiceRemoveRequest = Message<"buzz.v1.MemberServiceRemoveRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * As in RemoveSelf.
+   *
+   * @generated from field: string confirm = 2;
+   */
+  confirm: string;
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceRemoveRequest.
+ * Use `create(MemberServiceRemoveRequestSchema)` to create a new message.
+ */
+export const MemberServiceRemoveRequestSchema: GenMessage<MemberServiceRemoveRequest> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 24);
+
+/**
+ * @generated from message buzz.v1.MemberServiceRemoveResponse
+ */
+export type MemberServiceRemoveResponse = Message<"buzz.v1.MemberServiceRemoveResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+};
+
+/**
+ * Describes the message buzz.v1.MemberServiceRemoveResponse.
+ * Use `create(MemberServiceRemoveResponseSchema)` to create a new message.
+ */
+export const MemberServiceRemoveResponseSchema: GenMessage<MemberServiceRemoveResponse> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_member, 25);
+
+/**
  * @generated from message buzz.v1.MemberServiceLeaderboardRequest
  */
 export type MemberServiceLeaderboardRequest = Message<"buzz.v1.MemberServiceLeaderboardRequest"> & {
@@ -643,7 +817,7 @@ export type MemberServiceLeaderboardRequest = Message<"buzz.v1.MemberServiceLead
  * Use `create(MemberServiceLeaderboardRequestSchema)` to create a new message.
  */
 export const MemberServiceLeaderboardRequestSchema: GenMessage<MemberServiceLeaderboardRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 19);
+  messageDesc(file_buzz_v1_member, 26);
 
 /**
  * @generated from message buzz.v1.LeaderboardEntry
@@ -689,7 +863,7 @@ export type LeaderboardEntry = Message<"buzz.v1.LeaderboardEntry"> & {
  * Use `create(LeaderboardEntrySchema)` to create a new message.
  */
 export const LeaderboardEntrySchema: GenMessage<LeaderboardEntry> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 20);
+  messageDesc(file_buzz_v1_member, 27);
 
 /**
  * @generated from message buzz.v1.LeaderboardStanding
@@ -716,7 +890,7 @@ export type LeaderboardStanding = Message<"buzz.v1.LeaderboardStanding"> & {
  * Use `create(LeaderboardStandingSchema)` to create a new message.
  */
 export const LeaderboardStandingSchema: GenMessage<LeaderboardStanding> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 21);
+  messageDesc(file_buzz_v1_member, 28);
 
 /**
  * @generated from message buzz.v1.MemberServiceLeaderboardResponse
@@ -740,7 +914,7 @@ export type MemberServiceLeaderboardResponse = Message<"buzz.v1.MemberServiceLea
  * Use `create(MemberServiceLeaderboardResponseSchema)` to create a new message.
  */
 export const MemberServiceLeaderboardResponseSchema: GenMessage<MemberServiceLeaderboardResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 22);
+  messageDesc(file_buzz_v1_member, 29);
 
 /**
  * @generated from message buzz.v1.MemberServiceProfileRequest
@@ -753,7 +927,7 @@ export type MemberServiceProfileRequest = Message<"buzz.v1.MemberServiceProfileR
  * Use `create(MemberServiceProfileRequestSchema)` to create a new message.
  */
 export const MemberServiceProfileRequestSchema: GenMessage<MemberServiceProfileRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 23);
+  messageDesc(file_buzz_v1_member, 30);
 
 /**
  * @generated from message buzz.v1.MemberServiceProfileResponse
@@ -770,7 +944,7 @@ export type MemberServiceProfileResponse = Message<"buzz.v1.MemberServiceProfile
  * Use `create(MemberServiceProfileResponseSchema)` to create a new message.
  */
 export const MemberServiceProfileResponseSchema: GenMessage<MemberServiceProfileResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 24);
+  messageDesc(file_buzz_v1_member, 31);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetProfileRequest
@@ -789,7 +963,7 @@ export type MemberServiceSetProfileRequest = Message<"buzz.v1.MemberServiceSetPr
  * Use `create(MemberServiceSetProfileRequestSchema)` to create a new message.
  */
 export const MemberServiceSetProfileRequestSchema: GenMessage<MemberServiceSetProfileRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 25);
+  messageDesc(file_buzz_v1_member, 32);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetProfileResponse
@@ -806,7 +980,7 @@ export type MemberServiceSetProfileResponse = Message<"buzz.v1.MemberServiceSetP
  * Use `create(MemberServiceSetProfileResponseSchema)` to create a new message.
  */
 export const MemberServiceSetProfileResponseSchema: GenMessage<MemberServiceSetProfileResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 26);
+  messageDesc(file_buzz_v1_member, 33);
 
 /**
  * @generated from message buzz.v1.MemberServiceGraduationYearsRequest
@@ -823,7 +997,7 @@ export type MemberServiceGraduationYearsRequest = Message<"buzz.v1.MemberService
  * Use `create(MemberServiceGraduationYearsRequestSchema)` to create a new message.
  */
 export const MemberServiceGraduationYearsRequestSchema: GenMessage<MemberServiceGraduationYearsRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 27);
+  messageDesc(file_buzz_v1_member, 34);
 
 /**
  * @generated from message buzz.v1.MemberServiceGraduationYearsResponse
@@ -842,7 +1016,7 @@ export type MemberServiceGraduationYearsResponse = Message<"buzz.v1.MemberServic
  * Use `create(MemberServiceGraduationYearsResponseSchema)` to create a new message.
  */
 export const MemberServiceGraduationYearsResponseSchema: GenMessage<MemberServiceGraduationYearsResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 28);
+  messageDesc(file_buzz_v1_member, 35);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetGraduationYearRequest
@@ -866,7 +1040,7 @@ export type MemberServiceSetGraduationYearRequest = Message<"buzz.v1.MemberServi
  * Use `create(MemberServiceSetGraduationYearRequestSchema)` to create a new message.
  */
 export const MemberServiceSetGraduationYearRequestSchema: GenMessage<MemberServiceSetGraduationYearRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 29);
+  messageDesc(file_buzz_v1_member, 36);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetGraduationYearResponse
@@ -883,7 +1057,7 @@ export type MemberServiceSetGraduationYearResponse = Message<"buzz.v1.MemberServ
  * Use `create(MemberServiceSetGraduationYearResponseSchema)` to create a new message.
  */
 export const MemberServiceSetGraduationYearResponseSchema: GenMessage<MemberServiceSetGraduationYearResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 30);
+  messageDesc(file_buzz_v1_member, 37);
 
 /**
  * @generated from message buzz.v1.MemberServiceLeaderboardPreferenceRequest
@@ -896,7 +1070,7 @@ export type MemberServiceLeaderboardPreferenceRequest = Message<"buzz.v1.MemberS
  * Use `create(MemberServiceLeaderboardPreferenceRequestSchema)` to create a new message.
  */
 export const MemberServiceLeaderboardPreferenceRequestSchema: GenMessage<MemberServiceLeaderboardPreferenceRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 31);
+  messageDesc(file_buzz_v1_member, 38);
 
 /**
  * @generated from message buzz.v1.MemberServiceLeaderboardPreferenceResponse
@@ -913,7 +1087,7 @@ export type MemberServiceLeaderboardPreferenceResponse = Message<"buzz.v1.Member
  * Use `create(MemberServiceLeaderboardPreferenceResponseSchema)` to create a new message.
  */
 export const MemberServiceLeaderboardPreferenceResponseSchema: GenMessage<MemberServiceLeaderboardPreferenceResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 32);
+  messageDesc(file_buzz_v1_member, 39);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetLeaderboardPreferenceRequest
@@ -932,7 +1106,7 @@ export type MemberServiceSetLeaderboardPreferenceRequest = Message<"buzz.v1.Memb
  * Use `create(MemberServiceSetLeaderboardPreferenceRequestSchema)` to create a new message.
  */
 export const MemberServiceSetLeaderboardPreferenceRequestSchema: GenMessage<MemberServiceSetLeaderboardPreferenceRequest> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 33);
+  messageDesc(file_buzz_v1_member, 40);
 
 /**
  * @generated from message buzz.v1.MemberServiceSetLeaderboardPreferenceResponse
@@ -949,7 +1123,7 @@ export type MemberServiceSetLeaderboardPreferenceResponse = Message<"buzz.v1.Mem
  * Use `create(MemberServiceSetLeaderboardPreferenceResponseSchema)` to create a new message.
  */
 export const MemberServiceSetLeaderboardPreferenceResponseSchema: GenMessage<MemberServiceSetLeaderboardPreferenceResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_member, 34);
+  messageDesc(file_buzz_v1_member, 41);
 
 /**
  * RosterSort orders the roster. Unset is POINTS.
@@ -1099,6 +1273,40 @@ export const MemberService: GenService<{
     methodKind: "unary";
     input: typeof MemberServiceSetRoleRequestSchema;
     output: typeof MemberServiceSetRoleResponseSchema;
+  },
+  /**
+   * Handover is everyone with officer or super admin access, and the winners of
+   * the latest published election who do not have it, for the yearly change of
+   * officers. It flags nothing into effect: roles change only through SetRole.
+   *
+   * @generated from rpc buzz.v1.MemberService.Handover
+   */
+  handover: {
+    methodKind: "unary";
+    input: typeof MemberServiceHandoverRequestSchema;
+    output: typeof MemberServiceHandoverResponseSchema;
+  },
+  /**
+   * RemoveSelf removes the caller's own account: their personal data is deleted
+   * and what counts (check-ins, points, election participation) stays on an
+   * anonymous row. Officers and super admins are moved to member first.
+   *
+   * @generated from rpc buzz.v1.MemberService.RemoveSelf
+   */
+  removeSelf: {
+    methodKind: "unary";
+    input: typeof MemberServiceRemoveSelfRequestSchema;
+    output: typeof MemberServiceRemoveSelfResponseSchema;
+  },
+  /**
+   * Remove is RemoveSelf for someone else, by a super admin.
+   *
+   * @generated from rpc buzz.v1.MemberService.Remove
+   */
+  remove: {
+    methodKind: "unary";
+    input: typeof MemberServiceRemoveRequestSchema;
+    output: typeof MemberServiceRemoveResponseSchema;
   },
   /**
    * Leaderboard is the attendance standings of one period, ranked from the

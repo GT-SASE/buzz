@@ -31,14 +31,16 @@ type Service struct {
 	pool  *pgxpool.Pool
 	q     *buzz.Queries
 	limit *ratelimit.Limiter
+	// seats is what a removal gives up its RSVPs through.
+	seats Seats
 	// now is the clock the reporting windows come from. A test moves it.
 	now func() time.Time
 }
 
 // New serves from pool. A nil pool is for tests of the Mux, which refuse every
 // call before a handler runs.
-func New(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), now: time.Now}
+func New(pool *pgxpool.Pool, seats Seats) *Service {
+	return &Service{pool: pool, q: buzz.New(pool), limit: ratelimit.New(pool), seats: seats, now: time.Now}
 }
 
 // notFound is built per call: a connect error allocates its headers on first

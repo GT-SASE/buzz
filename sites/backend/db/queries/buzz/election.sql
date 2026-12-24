@@ -163,6 +163,7 @@ JOIN buzz_event ev ON ev.id = ci."eventId"
 WHERE ci."checkedInAt" >= @from_at
   AND ci."checkedInAt" < @to_at
   AND ev."archivedAt" IS NULL
+  AND ci."userId" NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')
 GROUP BY ci."userId"
 HAVING count(*) >= @min_check_ins::int
 ON CONFLICT DO NOTHING;
@@ -194,7 +195,7 @@ SELECT unnest(@position_ids::text[]), unnest(@candidate_ids::text[]);
 SELECT u.id, u.email
 FROM buzz_election_roll r
 JOIN buzz_user u ON u.id = r."userId"
-WHERE r."electionId" = $1
+WHERE r."electionId" = $1 AND u.email NOT LIKE '%@removed.invalid'
 ORDER BY u.id COLLATE "C";
 
 -- name: ElectionRuleRecipients :many
@@ -212,6 +213,7 @@ FROM (
   HAVING count(*) >= @min_check_ins::int
 ) q
 JOIN buzz_user u ON u.id = q."userId"
+WHERE u.email NOT LIKE '%@removed.invalid'
 ORDER BY u.id COLLATE "C";
 
 -- name: ElectionYears :many
@@ -290,8 +292,10 @@ DELETE FROM buzz_election WHERE id = $1;
 SELECT id, title FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder";
 
 -- name: ElectionTallyCandidates :many
--- The approved candidates of an election, by name.
-SELECT c.id, c."positionId", u.name, u.email
+-- The approved candidates of an election, by name. One whose account was
+-- removed keeps their votes and has no address.
+SELECT c.id, c."positionId", u.name,
+  (CASE WHEN u.email LIKE '%@removed.invalid' THEN '' ELSE u.email END)::text AS email
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"

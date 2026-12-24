@@ -17,6 +17,7 @@ SELECT
   u.id AS user_id,
   u.name,
   ph.etag AS photo_version,
+  (u.email LIKE '%@removed.invalid')::boolean AS removed,
   count(b.id) AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
@@ -33,6 +34,7 @@ type BoardCandidatesRow struct {
 	UserID       string
 	Name         pgtype.Text
 	PhotoVersion pgtype.Text
+	Removed      bool
 	Votes        int64
 }
 
@@ -51,6 +53,7 @@ func (q *Queries) BoardCandidates(ctx context.Context, electionid string) ([]Boa
 			&i.UserID,
 			&i.Name,
 			&i.PhotoVersion,
+			&i.Removed,
 			&i.Votes,
 		); err != nil {
 			return nil, err

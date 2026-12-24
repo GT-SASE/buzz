@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import type { UserRole } from "@buzz/auth/roles";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,30 +12,17 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
+import {
+  RemovalTerms,
+  RemoveAccountForm,
+} from "~/app/portal/_components/remove-account-form";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
+import { RolePicker } from "~/app/portal/_components/role-picker";
 import { formatDate, formatMonth } from "~/app/portal/_lib/format";
-import { roleLabel } from "~/app/portal/_lib/roles";
 import { kicker, pageTitle, panel } from "~/app/portal/_components/styles";
 import { InitialDisc } from "~/components/site";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
@@ -48,14 +35,11 @@ import {
 } from "~/components/ui/table";
 import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText, isNotFound } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
-import {
-  graduationYears,
-  memberDetail,
-  roleValue,
-  type HistoryRow,
-} from "~/rpc/shapes-a";
+import { graduationYears, memberDetail, type HistoryRow } from "~/rpc/shapes-a";
+import { revalidateBoard } from "../../elections/revalidate-board";
 
 const columnHeading = "h-auto py-3";
 
@@ -190,123 +174,6 @@ function SkeletonRows() {
   );
 }
 
-const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: "MEMBER", label: "Member" },
-  { value: "ADMIN", label: "Officer" },
-  { value: "SUPER_ADMIN", label: "Super admin" },
-];
-
-function roleChangeBody(role: UserRole) {
-  switch (role) {
-    case "MEMBER":
-      return "They lose officer tools the next time they load the portal.";
-    case "SUPER_ADMIN":
-      return "They keep every officer tool, and they will be able to change anyone's role.";
-    case "ADMIN":
-      return "They will see the officer tools the next time they load the portal.";
-  }
-}
-
-/**
- * The roster's role control. Only mounted for a super admin — an officer never
- * sees it, and the procedure refuses them if they call it anyway.
- */
-function RolePicker({
-  memberId,
-  role,
-  displayName,
-}: {
-  memberId: string;
-  role: UserRole;
-  displayName: string;
-}) {
-  const invalidate = useInvalidate();
-  const [next, setNext] = useState<UserRole | null>(null);
-  // The mutation lives here so a refusal closes this dialog before it is
-  // reported: an error written to the page behind an open modal is hidden from
-  // everyone, screen readers included. A success remounts the picker (the
-  // parent keys it on the role), which closes the dialog as well.
-  const setRole = useMutation(MemberService.method.setRole, {
-    onSuccess: async () => {
-      // `next` is still the role that was asked for: the dialog cannot close
-      // while the call is out.
-      toast.success(`${displayName} is now ${roleLabel(next ?? role)}.`);
-      await invalidate(
-        MemberService.method.byId,
-        MemberService.method.list,
-        MemberService.method.metrics,
-      );
-    },
-    onError: (error) => {
-      setNext(null);
-      toast.error(errorText(error));
-    },
-  });
-  const pending = setRole.isPending;
-
-  return (
-    <>
-      <Select
-        value={role}
-        disabled={pending}
-        onValueChange={(value) => {
-          if (value !== role) setNext(value as UserRole);
-        }}
-      >
-        <SelectTrigger
-          aria-label={`Role for ${displayName}`}
-          className="h-auto min-h-11 w-44"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {ROLE_OPTIONS.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <AlertDialog
-        open={next !== null}
-        onOpenChange={(open) => {
-          if (!open && !pending) setNext(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Change {displayName} to {next ? roleLabel(next) : "this role"}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {next ? roleChangeBody(next) : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={pending || next === null}
-              className={
-                next === "MEMBER"
-                  ? "bg-destructive hover:bg-destructive/90 text-white"
-                  : undefined
-              }
-              onClick={(event) => {
-                event.preventDefault();
-                if (next) {
-                  setRole.mutate({ userId: memberId, role: roleValue(next) });
-                }
-              }}
-            >
-              {pending ? "Saving..." : "Change role"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
-}
-
 function GraduationYearEditor({
   memberId,
   displayName,
@@ -397,6 +264,53 @@ function GraduationYearEditor({
         )}
       </form>
     </section>
+  );
+}
+
+/** Super admins only, like the role control, and Go refuses anyone else. */
+function RemoveMember({
+  memberId,
+  displayName,
+}: {
+  memberId: string;
+  displayName: string;
+}) {
+  const invalidate = useInvalidate();
+  const router = useRouter();
+  const remove = useMutation(MemberService.method.remove, {
+    onSuccess: async () => {
+      // Leave first: this member's page is gone.
+      router.replace("/portal/admin/members");
+      toast.success(`Removed ${displayName}'s account.`);
+      await dropCache(
+        revalidateBoard,
+        "The public board may take a moment to update.",
+      );
+      await invalidate(
+        MemberService.method.list,
+        MemberService.method.metrics,
+        MemberService.method.handover,
+        AuditService.method.log,
+      );
+    },
+  });
+
+  return (
+    <div className="mt-4 grid gap-4">
+      <RemovalTerms whose="their" />
+      <RemoveAccountForm
+        action={(form) => {
+          const typed = form.get("confirm");
+          remove.mutate({
+            userId: memberId,
+            confirm: typeof typed === "string" ? typed : "",
+          });
+        }}
+        pending={remove.isPending}
+        error={remove.error ? errorText(remove.error) : null}
+        label={`Remove ${displayName}'s account`}
+      />
+    </div>
   );
 }
 
@@ -625,6 +539,22 @@ export function MemberDetail({
               </ConfirmDialog>
             )}
           </div>
+        </section>
+      )}
+
+      {canManageRoles && (
+        <section className="border-navy-deep mt-12 border-t-2 pt-6">
+          <h2 className="text-navy-deep text-body font-semibold">
+            Remove account
+          </h2>
+          {member.role === "MEMBER" ? (
+            <RemoveMember memberId={member.id} displayName={displayName} />
+          ) : (
+            <p className="text-ink-muted text-body-sm mt-3">
+              Change their role to Member first, then their account can be
+              removed.
+            </p>
+          )}
         </section>
       )}
     </div>

@@ -15,7 +15,8 @@ export type BoardSeat = {
  * The board as the latest published election decided it: for each position,
  * the approved candidate with the most ballots (everyone tied at the top
  * shares the seat), with their name and profile photo. A position nobody voted
- * in is an open seat. Null when no election has been published. Plain SQL:
+ * in is an open seat, and so is one whose winner's account was removed: the
+ * runner-up does not take it. Null when no election has been published. Plain SQL:
  * the Go backend owns these tables and the web only reads them. Only ballots
  * per candidate are counted; nothing here touches who voted.
  */
@@ -41,12 +42,14 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
       userId: string;
       name: string | null;
       photoVersion: string | null;
+      removed: boolean;
       votes: number;
     }>(
       `select c."positionId" as "positionId",
               u.id as "userId",
               u.name as name,
               bp.etag as "photoVersion",
+              u.email like '%@removed.invalid' as removed,
               count(b.id)::int as votes
        from buzz_election_candidate c
        join buzz_election_position p on p.id = c."positionId"
@@ -64,7 +67,8 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
   for (const position of positions.rows) {
     const here = results.rows.filter((row) => row.positionId === position.id);
     const top = Math.max(0, ...here.map((row) => row.votes));
-    const winners = top > 0 ? here.filter((row) => row.votes === top) : [];
+    const winners =
+      top > 0 ? here.filter((row) => row.votes === top && !row.removed) : [];
     if (winners.length === 0) {
       seats.push({ role: position.title });
       continue;

@@ -25,7 +25,8 @@ type seat struct {
 // boardFromResults is the board as the latest published election decided it:
 // for each position, the approved candidate with the most ballots (everyone
 // tied at the top shares the seat), with their name and photo. A position
-// nobody voted in is an open seat. It returns nil when no election has been
+// nobody voted in is an open seat, and so is one whose winner's account was
+// removed: the runner-up does not take it. It returns nil when no election has been
 // published, and a slice that is not nil (empty for an election with no
 // positions) when one has.
 func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
@@ -59,8 +60,9 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 			seats = append(seats, seat{role: p.Title})
 			continue
 		}
+		held := len(seats)
 		for _, c := range here {
-			if c.Votes != top {
+			if c.Votes != top || c.Removed {
 				continue
 			}
 			s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String}
@@ -68,6 +70,9 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 				s.name = c.Name.String
 			}
 			seats = append(seats, s)
+		}
+		if len(seats) == held {
+			seats = append(seats, seat{role: p.Title})
 		}
 	}
 	return seats, nil

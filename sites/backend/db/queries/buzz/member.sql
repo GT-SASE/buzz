@@ -22,9 +22,10 @@ LEFT JOIN (
   JOIN buzz_event e ON e.id = ci."eventId"
   WHERE e."archivedAt" IS NULL
 ) live ON live."userId" = u.id
-WHERE sqlc.narg(pattern)::text IS NULL
-   OR u.name ILIKE sqlc.narg(pattern)::text
-   OR u.email ILIKE sqlc.narg(pattern)::text
+WHERE u.email NOT LIKE '%@removed.invalid'
+  AND (sqlc.narg(pattern)::text IS NULL
+    OR u.name ILIKE sqlc.narg(pattern)::text
+    OR u.email ILIKE sqlc.narg(pattern)::text)
 GROUP BY u.id
 ORDER BY
   CASE WHEN sqlc.arg(sort)::text = 'points' THEN sum(live."pointsEarned") END DESC NULLS LAST,
@@ -39,9 +40,10 @@ OFFSET sqlc.arg(row_offset)::int;
 -- of its joined rows.
 SELECT count(*)::int
 FROM buzz_user u
-WHERE sqlc.narg(pattern)::text IS NULL
-   OR u.name ILIKE sqlc.narg(pattern)::text
-   OR u.email ILIKE sqlc.narg(pattern)::text;
+WHERE u.email NOT LIKE '%@removed.invalid'
+  AND (sqlc.narg(pattern)::text IS NULL
+    OR u.name ILIKE sqlc.narg(pattern)::text
+    OR u.email ILIKE sqlc.narg(pattern)::text);
 
 -- name: OfficerCount :one
 -- Super admins hold officer access, so the roster counts them as officers.
@@ -60,10 +62,11 @@ JOIN (
   JOIN buzz_event e ON e.id = ci."eventId"
   WHERE e."archivedAt" IS NULL
 ) live ON live."userId" = u.id
+WHERE u.email NOT LIKE '%@removed.invalid'
 GROUP BY u.id;
 
 -- name: MemberCard :one
-SELECT id, name, email, role, image FROM buzz_user WHERE id = $1;
+SELECT id, name, email, role, image FROM buzz_user WHERE id = $1 AND email NOT LIKE '%@removed.invalid';
 
 -- name: MemberTotals :one
 -- A member's live check-ins in total. "Member since" is the earliest of them:
@@ -140,6 +143,7 @@ WITH totals AS (
          rank() OVER (ORDER BY t.total_points DESC) AS rank,
          row_number() OVER (ORDER BY t.total_points DESC, t.first_at ASC, t.user_id ASC) AS position
   FROM totals t
+  WHERE t.user_id NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')
 )
 SELECT r.user_id, r.rank::int AS rank, r.position::int AS position, u.name,
        r.total_points::int AS total_points, r.total_events::int AS total_events,
@@ -179,3 +183,20 @@ VALUES ($1, $2, now())
 ON CONFLICT ("userId") DO UPDATE SET
   "hideName" = EXCLUDED."hideName",
   "updatedAt" = now();
+
+-- name: HandoverPeople :many
+-- Everyone with officer access, and the listed members without it (the winners
+-- of the latest published election): super admins, officers, then the rest.
+SELECT u.id, u.name, u.email, u.role, p."graduationYear", latest."checkedInAt" AS last_check_in_at
+FROM buzz_user u
+LEFT JOIN buzz_member_profile p ON p."userId" = u.id
+LEFT JOIN buzz_event_check_in latest ON latest.id = (
+  SELECT ci.id
+  FROM buzz_event_check_in ci
+  JOIN buzz_event e ON e.id = ci."eventId"
+  WHERE ci."userId" = u.id AND e."archivedAt" IS NULL
+  ORDER BY ci."checkedInAt" DESC
+  LIMIT 1
+)
+WHERE u.role IN ('ADMIN', 'SUPER_ADMIN') OR u.id = ANY(@winner_ids::text[])
+ORDER BY CASE u.role WHEN 'SUPER_ADMIN' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, u.name, u.email;

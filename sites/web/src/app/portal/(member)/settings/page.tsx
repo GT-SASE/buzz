@@ -1,3 +1,4 @@
+import { isOfficerRole } from "@buzz/auth/roles";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -15,6 +16,7 @@ import { HeadshotSettings } from "./headshot-settings";
 import { LeaderboardSettings } from "./leaderboard-settings";
 import { ProfileSettings } from "./profile-settings";
 import { NotificationSettings } from "./notification-settings";
+import { RemoveAccountSettings } from "./remove-account-settings";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -52,6 +54,7 @@ async function SettingsBody() {
       <HeadshotSettings
         name={session.user.name ?? session.user.email ?? "Member"}
       />
+      <RemoveAccountSettings officer={isOfficerRole(session.user.role)} />
       <Toaster position="bottom-center" />
     </HydrateClient>
   );
