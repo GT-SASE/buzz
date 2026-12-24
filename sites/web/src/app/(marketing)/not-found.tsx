@@ -11,5 +11,6 @@ export const metadata = notFoundMetadata;
  * root not-found would nest a second set inside them.
  */
 export default function MarketingNotFound() {
-  return <NotFoundBody />;
+  // Runs to the footer, whose top margin the root 404 does not have.
+  return <NotFoundBody className="-mb-20 pb-28 sm:-mb-24" />;
 }

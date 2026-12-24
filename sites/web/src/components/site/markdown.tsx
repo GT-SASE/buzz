@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 
 import { cn } from "~/lib/utils";
 
-const heading = "font-display text-navy font-bold tracking-tight text-balance";
+const heading = "text-navy-deep font-black tracking-tight text-balance";
 
 /**
  * The page title is the only h1, so a `#` in the body renders as an h2.
@@ -41,11 +41,11 @@ const components: Components = {
   blockquote: ({ node: _node, ...props }) => (
     <blockquote
       {...props}
-      className="border-gold text-ink-muted my-6 border-l-4 pl-5"
+      className="border-navy-deep text-ink-muted my-6 border-l-4 pl-5"
     />
   ),
   hr: ({ node: _node, ...props }) => (
-    <hr {...props} className="border-hairline my-10" />
+    <hr {...props} className="border-navy-deep my-10 border-t-2" />
   ),
   a: ({ node: _node, href, ...props }) => {
     const external = href !== undefined && /^(https?:)?\/\//i.test(href);
@@ -54,7 +54,7 @@ const components: Components = {
         {...props}
         href={href}
         rel={external ? "noopener noreferrer" : undefined}
-        className="text-navy decoration-gold hover:text-gold-ink hover:decoration-gold-ink active:text-navy-deep rounded-sm font-semibold underline decoration-2 underline-offset-4 transition-colors"
+        className="text-navy-deep decoration-gold-bright hover:decoration-navy-deep active:text-navy rounded-sm font-bold underline decoration-[3px] underline-offset-4 transition-colors"
       />
     );
   },
@@ -66,12 +66,15 @@ const components: Components = {
     <img {...props} loading="lazy" decoding="async" />
   ),
   code: ({ node: _node, ...props }) => (
-    <code {...props} className="bg-cream rounded px-1.5 py-0.5 text-[0.9em]" />
+    <code
+      {...props}
+      className="bg-dino-pale rounded px-1.5 py-0.5 text-[0.9em]"
+    />
   ),
   pre: ({ node: _node, ...props }) => (
     <pre
       {...props}
-      className="bg-cream my-6 overflow-x-auto rounded-lg p-4 text-sm [&_code]:bg-transparent [&_code]:p-0"
+      className="bg-dino-pale my-6 overflow-x-auto rounded-lg p-4 text-sm [&_code]:bg-transparent [&_code]:p-0"
     />
   ),
   table: ({ node: _node, ...props }) => (
@@ -82,11 +85,11 @@ const components: Components = {
   th: ({ node: _node, ...props }) => (
     <th
       {...props}
-      className="border-hairline text-navy border-b px-3 py-2 text-left font-semibold"
+      className="border-navy-deep text-navy-deep border-b-2 px-3 py-2 text-left font-bold"
     />
   ),
   td: ({ node: _node, ...props }) => (
-    <td {...props} className="border-hairline border-b px-3 py-2" />
+    <td {...props} className="border-navy-deep/25 border-b px-3 py-2" />
   ),
 };
 

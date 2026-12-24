@@ -8,11 +8,12 @@ import {
   eventPagePath,
   rsvpSignInPath,
 } from "~/app/portal/_lib/paths";
-import { Button, Card, Eyebrow, TextLink } from "~/components/site";
+import { Button, FactList, PageHeader, TextLink } from "~/components/site";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
+import { monthName, weekdayName } from "~/components/site/home-sections";
 import { JsonLd } from "~/components/site/json-ld";
+import { mainSheet, sheet } from "~/components/site/layout";
 import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
-import { Badge } from "~/components/ui/badge";
 import {
   getChapterEvent,
   getChapterEvents,
@@ -28,6 +29,7 @@ import {
   monthLabel,
 } from "~/lib/event-time";
 import { clipText, eventSchema, pageMetadata } from "~/lib/seo";
+import { cn } from "~/lib/utils";
 
 // Hourly, like /events: an event an officer edits shows up without a deploy.
 export const revalidate = 3600;
@@ -74,6 +76,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   });
 }
 
+const crumb =
+  "text-body-sm inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:decoration-[3px] active:text-navy";
+const mark =
+  "border-navy-deep text-eyebrow tracking-caps rounded-full border-2 bg-white px-3 py-1 font-bold uppercase";
+
 export default async function EventPage({ params }: Params) {
   const { id } = await params;
   const event = await getChapterEvent(id);
@@ -81,111 +88,112 @@ export default async function EventPage({ params }: Params) {
 
   // The same cut /events uses between "on the calendar" and "what we have run".
   const past = isSettled(event);
+  const quiet = past || event.reminder;
   const time = event.reminder ? null : formatClockWithZone(event.startsAt);
   const eventMonth = monthKeyOf(event.startsAt);
   const eventMonthName = monthLabel(eventMonth);
+  // The day in the chapter's zone, read back as UTC.
+  const day = new Date(localDateKey(event.startsAt));
+
+  const when = (
+    <time
+      dateTime={
+        event.reminder
+          ? localDateKey(event.startsAt)
+          : event.startsAt.toISOString()
+      }
+    >
+      {formatLongDate(event.startsAt)}
+      {time && (
+        <>
+          <br />
+          <span className="font-normal">{time}</span>
+        </>
+      )}
+    </time>
+  );
 
   return (
     <>
       <JsonLd data={eventSchema({ ...event, image: cardImage(event).url })} />
 
-      {/* The header's own geometry (PageHeader's rule, padding and two columns),
-          with the back link above it and the facts and actions beside the title.
-          On a phone the order is title, facts and actions, then the description,
-          so the RSVP is never below a long description. */}
-      <div className="relative overflow-hidden px-5 pt-6 pb-12 sm:px-6 sm:pt-10 sm:pb-20">
-        <div className="max-w-content relative mx-auto">
-          <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap gap-x-6">
-            <Link
-              href="/events"
-              className="text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 transition"
+      {/* On a phone the order is title, facts and actions, then the
+          description, so the RSVP is never below a long description. */}
+      <PageHeader
+        title={event.title}
+        className={quiet ? "bg-dino-pale" : undefined}
+        above={
+          <>
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-4 flex flex-wrap gap-x-6"
             >
-              <span aria-hidden="true">&larr;&nbsp;</span>All events
-            </Link>
-            <Link
-              href={eventMonthPath(eventMonth)}
-              className="text-ink-muted hover:text-navy text-body-sm inline-flex min-h-11 items-center font-medium underline underline-offset-4 transition"
-            >
-              {eventMonthName} calendar
-            </Link>
-          </nav>
-
-          <div className="rule-heavy grid gap-x-16 gap-y-8 pt-8 lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start">
-            <div className="lg:col-start-1 lg:row-start-1">
-              {(past || event.reminder) && (
-                <div className="mb-5 flex flex-wrap items-center gap-2">
-                  {past && (
-                    <Badge
-                      variant="secondary"
-                      className="text-eyebrow tracking-masthead rounded-md px-2.5 py-1 font-semibold uppercase"
-                    >
-                      Past event
-                    </Badge>
-                  )}
-                  {event.reminder && (
-                    <Badge
-                      variant="outline"
-                      className="border-hairline text-ink-muted text-eyebrow tracking-masthead rounded-md px-2.5 py-1 font-semibold uppercase"
-                    >
-                      Campus reminder
-                    </Badge>
-                  )}
-                </div>
+              <Link href="/events" className={cn(crumb, "font-bold")}>
+                <span aria-hidden="true">&larr;&nbsp;</span>All events
+              </Link>
+              <Link
+                href={eventMonthPath(eventMonth)}
+                className={cn(crumb, "font-medium")}
+              >
+                {eventMonthName} calendar
+              </Link>
+            </nav>
+            {quiet && (
+              <div className="mb-5 flex flex-wrap gap-2">
+                {past && <span className={mark}>Past event</span>}
+                {event.reminder && (
+                  <span className={mark}>Campus reminder</span>
+                )}
+              </div>
+            )}
+          </>
+        }
+      >
+        <div className="grid gap-y-10 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] xl:gap-x-14">
+          <div
+            className={cn(
+              quiet ? sheet : mainSheet,
+              "grid sm:grid-cols-[11rem_minmax(0,1fr)]",
+            )}
+          >
+            {/* The date again, very large, for the eye: the list beside it says
+                it in full. */}
+            <div
+              aria-hidden="true"
+              className={cn(
+                "border-navy-deep flex items-center justify-center gap-4 border-b-2 border-dashed p-5 sm:flex-col sm:gap-3 sm:border-r-2 sm:border-b-0 sm:px-3",
+                quiet && "text-ink-muted",
               )}
-              <h1 className="font-display text-navy text-h1 font-bold tracking-tight text-balance">
-                {event.title}
-              </h1>
+            >
+              <span className="font-poster text-[6rem] leading-[0.8] tabular-nums sm:text-[7rem]">
+                {day.getUTCDate()}
+              </span>
+              <span className="font-mono text-lg leading-tight sm:text-center">
+                {weekdayName.format(day)}
+                <br />
+                {monthName.format(day)}
+              </span>
             </div>
 
-            <Card
-              tone="cream"
-              className="border-hairline border-t-gold rounded-xl border border-t-2 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-            >
-              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-[5rem_1fr]">
-                <Eyebrow as="dt" tone="gold" rule={false} className="sm:pt-1">
-                  When
-                </Eyebrow>
-                <dd className="text-body text-ink font-medium">
-                  <time
-                    dateTime={
-                      event.reminder
-                        ? localDateKey(event.startsAt)
-                        : event.startsAt.toISOString()
-                    }
-                  >
-                    {formatLongDate(event.startsAt)}
-                    {time && (
-                      <>
-                        <br />
-                        <span className="text-ink-muted font-normal">
-                          {time}
-                        </span>
-                      </>
-                    )}
-                  </time>
-                </dd>
-                {event.location && (
-                  <>
-                    <Eyebrow
-                      as="dt"
-                      tone="gold"
-                      rule={false}
-                      className="sm:pt-1"
-                    >
-                      Where
-                    </Eyebrow>
-                    <dd className="text-body text-ink">{event.location}</dd>
-                  </>
-                )}
-              </dl>
+            {/* The card's edge and the stub's already rule off the first fact. */}
+            <div className="min-w-0 p-5 sm:p-7 [&_dl>:first-child]:border-t-0 [&_dl>:first-child]:pt-0">
+              <FactList
+                facts={[
+                  { term: "When", detail: when },
+                  ...(event.location
+                    ? [{ term: "Where", detail: event.location }]
+                    : []),
+                ]}
+              />
 
-              <div className="border-hairline mt-6 flex flex-col items-start border-t pt-5">
+              <div className="mt-6 flex flex-col items-start">
                 {past ? (
                   <>
-                    <p className="text-ink-muted text-body-sm">
-                      This event has passed.
-                    </p>
-                    <TextLink href="/events" className="mt-1">
+                    <p className="text-body-sm">This event has passed.</p>
+                    <TextLink
+                      href="/events"
+                      className="text-navy-deep mt-1 font-bold"
+                    >
                       See what is coming up
                     </TextLink>
                   </>
@@ -195,7 +203,7 @@ export default async function EventPage({ params }: Params) {
                     returnTo={event.id}
                   >
                     {event.reminder ? (
-                      <p className="text-ink-muted text-body-sm leading-relaxed">
+                      <p className="text-body-sm leading-relaxed">
                         Campus event, not hosted by SASE GT. No RSVP or check-in
                         needed.
                       </p>
@@ -215,8 +223,8 @@ export default async function EventPage({ params }: Params) {
                         </Button>
                       </RsvpControl>
                     )}
-                    <div className="border-hairline mt-5 w-full border-t pt-4">
-                      <p className="text-eyebrow tracking-masthead text-ink-muted mb-1 font-semibold uppercase">
+                    <div className="mt-6 w-full">
+                      <p className="text-eyebrow tracking-caps mb-1 font-bold uppercase">
                         Add to your calendar
                       </p>
                       <div className="flex flex-col items-start">
@@ -226,26 +234,26 @@ export default async function EventPage({ params }: Params) {
                   </RsvpProvider>
                 )}
               </div>
-            </Card>
-
-            {(Boolean(event.description) || !past) && (
-              <div className="max-w-measure lg:col-start-1 lg:row-start-2">
-                <h2 className="sr-only">About this event</h2>
-                {event.description ? (
-                  <p className="text-body text-ink leading-relaxed break-words whitespace-pre-line">
-                    {event.description}
-                  </p>
-                ) : (
-                  <p className="text-body text-ink-muted leading-relaxed">
-                    Open to all Georgia Tech students unless noted. Day-of room
-                    updates go out on Discord and Instagram.
-                  </p>
-                )}
-              </div>
-            )}
+            </div>
           </div>
+
+          {(Boolean(event.description) || !past) && (
+            <div className="max-w-measure min-w-0 lg:pt-32">
+              <h2 className="sr-only">About this event</h2>
+              {event.description ? (
+                <p className="text-lead leading-relaxed break-words whitespace-pre-line">
+                  {event.description}
+                </p>
+              ) : (
+                <p className="text-lead leading-relaxed">
+                  Open to all Georgia Tech students unless noted. Day-of room
+                  updates go out on Discord and Instagram.
+                </p>
+              )}
+            </div>
+          )}
         </div>
-      </div>
+      </PageHeader>
     </>
   );
 }

@@ -9,6 +9,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 
 import { eventMonthPath, eventPagePath } from "~/app/portal/_lib/paths";
+import { raised } from "~/components/site/layout";
 import {
   dayLabel,
   formatClock,
@@ -21,16 +22,12 @@ import {
 } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 
-/** Sits on a hard navy shadow, lifts on hover and is pushed onto it on press. */
-const raised =
-  "shadow-[4px_4px_0_var(--navy-deep)] transition-[translate,box-shadow] duration-150 hover:shadow-[7px_7px_0_var(--navy-deep)] active:shadow-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
-
 // Both read a day key, which is already in the chapter's zone, as UTC.
-const weekdayName = new Intl.DateTimeFormat("en-US", {
+export const weekdayName = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   weekday: "short",
 });
-const monthName = new Intl.DateTimeFormat("en-US", {
+export const monthName = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   month: "short",
 });

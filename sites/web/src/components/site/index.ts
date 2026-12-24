@@ -4,10 +4,12 @@ export { InitialDisc, Wordmark } from "~/components/site/brand";
 export { SaseDino } from "~/components/site/hive";
 export { Icon } from "~/components/site/icons";
 export {
-  Card,
-  CtaPanel,
+  ClosingBand,
   Eyebrow,
+  FactList,
+  JumpPills,
   PageHeader,
+  RuledList,
   Section,
 } from "~/components/site/layout";
 export { PhotoFrame, PhotoMosaic } from "~/components/site/media";

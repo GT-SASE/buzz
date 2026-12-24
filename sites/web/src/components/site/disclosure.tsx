@@ -1,48 +1,40 @@
 import { ChevronDownIcon } from "lucide-react";
 
-import { cn } from "~/lib/utils";
-
 /**
- * A native <details> row: no client JavaScript. Rows that share a `name` open
- * one at a time, and an open row closes by pressing it again. The summary sits
- * in a heading so the question or title stays in the document outline.
+ * A question and its answer as a native <details> row: no client JavaScript.
+ * Rows that share a `name` open one at a time, and an open row closes by
+ * pressing it again. The summary sits in a heading so the question stays in the
+ * document outline.
  */
 export function Disclosure({
   id,
   name,
   summary,
   children,
-  className,
-  summaryClassName,
-  panelClassName,
 }: {
   id?: string;
   name: string;
   summary: React.ReactNode;
   children: React.ReactNode;
-  className?: string;
-  summaryClassName?: string;
-  panelClassName?: string;
 }) {
   return (
     <details
       id={id}
       name={name}
-      className={cn("disclosure group border-b last:border-b-0", className)}
+      className="disclosure group border-navy-deep border-t-[3px] last-of-type:border-b-[3px]"
     >
-      <summary
-        className={cn(
-          "hover:text-navy active:bg-cream/60 flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-colors [&::-webkit-details-marker]:hidden",
-          summaryClassName,
-        )}
-      >
-        <h3 className="min-w-0 flex-1">{summary}</h3>
+      <summary className="active:bg-navy-deep/10 hover:text-navy flex min-h-11 cursor-pointer list-none items-center justify-between gap-5 py-5 text-left [&::-webkit-details-marker]:hidden">
+        <h3 className="min-w-0 flex-1 text-[clamp(1.25rem,2.4vw,1.75rem)] leading-tight font-black tracking-tight">
+          {summary}
+        </h3>
         <ChevronDownIcon
           aria-hidden="true"
-          className="text-muted-foreground pointer-events-none size-4 shrink-0 translate-y-0.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+          className="pointer-events-none size-6 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className={cn("pt-0 pb-4", panelClassName)}>{children}</div>
+      <div className="text-body max-w-measure pb-6 leading-relaxed">
+        {children}
+      </div>
     </details>
   );
 }

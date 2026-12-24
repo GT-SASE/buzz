@@ -33,7 +33,7 @@ export function AnnouncementBanner({
         aria-label="Announcement"
         data-version={version}
         suppressHydrationWarning
-        className="bg-navy text-white"
+        className="bg-navy-deep text-white"
       >
         <div className="max-w-content mx-auto flex items-start gap-3 px-5 sm:items-center sm:px-6">
           <p className="text-body-sm flex-1 py-3 leading-snug">
@@ -65,7 +65,7 @@ export function AnnouncementBanner({
             hidden
             suppressHydrationWarning
             aria-label="Dismiss announcement"
-            className="hover:bg-navy-deep -mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white/80 transition-colors hover:text-white active:bg-white/10"
+            className="hover:bg-navy -mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white/80 transition-colors hover:text-white active:bg-white/10"
           >
             <X aria-hidden="true" className="size-4" />
           </button>

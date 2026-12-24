@@ -1,17 +1,22 @@
+import Image from "next/image";
+
 import {
   Button,
+  ClosingBand,
   Icon,
+  JumpPills,
   PageHeader,
   PhotoMosaic,
   Section,
 } from "~/components/site";
-import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
 import { programs } from "~/data/content";
+import { programPhotos } from "~/data/photos-home";
 import { seattlePhotos } from "~/data/photos-seattle";
 import { joinHref } from "~/data/site";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
+import { cn } from "~/lib/utils";
 
 export const metadata = withOwnShareImage(
   pageMetadata({
@@ -22,6 +27,11 @@ export const metadata = withOwnShareImage(
   }),
 );
 
+const jumpLinks = programs.map((program) => ({
+  href: `#${program.slug}`,
+  label: program.title,
+}));
+
 export default function ProgramsPage() {
   return (
     <>
@@ -31,84 +41,85 @@ export default function ProgramsPage() {
         body="We run six programs every semester. Join as many as you like."
       />
 
+      <div className="px-5 pt-8 sm:px-6">
+        <JumpPills
+          label="Programs"
+          links={jumpLinks}
+          className="max-w-content mx-auto"
+        />
+      </div>
+
       <Section size="sm">
         <h2 className="sr-only">Programs</h2>
-        <div className="rule-heavy border-hairline border-b">
-          {programs.map((program) => (
-            <Disclosure
+        {programs.map((program, i) => {
+          const photo = programPhotos[program.slug];
+          return (
+            <div
               key={program.slug}
               id={program.slug}
-              name="programs"
-              className="border-hairline rounded-none"
-              summaryClassName="[&>svg]:text-gold-ink items-center gap-6 rounded-none py-7"
-              // pr-10 clears the summary's chevron so the detail lines up under
-              // the summary it expands.
-              panelClassName="grid gap-x-16 pb-10 lg:grid-cols-[1.35fr_1fr] lg:pr-10"
-              summary={
-                <span className="grid min-w-0 flex-1 gap-x-16 gap-y-4 lg:grid-cols-[1.35fr_1fr] lg:items-center">
-                  <span className="flex min-w-0 items-center gap-5 sm:gap-8">
-                    <span
-                      aria-hidden="true"
-                      className="hex-face bg-gold-bright size-3 shrink-0"
-                    />
-                    <Icon
-                      name={program.icon}
-                      className="text-gold-ink size-7 shrink-0"
-                    />
-                    <span className="font-display text-navy text-h3 min-w-0 font-bold">
-                      {program.title}
-                    </span>
-                  </span>
-                  <span className="text-ink-muted text-body-sm leading-relaxed font-normal">
-                    {program.body}
-                  </span>
-                </span>
-              }
+              className="border-navy-deep text-navy-deep grid gap-6 border-t-[3px] py-10 lg:grid-cols-2 lg:items-center lg:gap-14 lg:py-14"
             >
-              <div className="grid gap-5 lg:col-start-2">
-                <p className="text-ink-muted text-body max-w-measure leading-relaxed">
-                  {program.detail}
-                </p>
+              <div
+                className={cn(
+                  "border-navy-deep bg-navy-deep relative aspect-[4/3] overflow-hidden rounded-[1.125rem] border-2",
+                  i % 2 === 1 && "lg:order-last",
+                )}
+              >
+                {photo ? (
+                  <Image
+                    src={photo.src}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1280px) 548px, (min-width: 1024px) 50vw, 100vw"
+                    loading={i === 0 ? "eager" : undefined}
+                    placeholder="blur"
+                    className="object-cover"
+                    style={{ objectPosition: photo.position }}
+                  />
+                ) : (
+                  <Icon
+                    name={program.icon}
+                    className="text-gold-bright absolute inset-0 m-auto size-24 lg:size-36"
+                  />
+                )}
+              </div>
+              <div className="@container">
+                <h3 className="font-poster text-[clamp(2rem,10cqi,3.75rem)] leading-[0.92] break-words">
+                  {program.title}
+                </h3>
+                <p className="text-lead mt-5 font-bold">{program.body}</p>
+                <p className="text-body mt-4">{program.detail}</p>
                 {program.slug === "mentorship" && (
                   <Button
                     href="/portal/mentorship"
-                    className="w-full justify-center sm:w-auto"
+                    className="mt-6 w-full justify-center sm:w-auto"
                   >
                     Join a SASE KIN group
                   </Button>
                 )}
               </div>
-            </Disclosure>
-          ))}
-        </div>
+            </div>
+          );
+        })}
       </Section>
 
       <Section
+        tone="pale"
         title="Seattle, October 2026."
         lead="Photos from the conference trip: the career fair, the convention center, and the city."
       >
         <PhotoMosaic photos={seattlePhotos} />
       </Section>
 
-      <Section
-        size="sm"
-        tone="paper"
+      <ClosingBand
         title="Pick one to start with."
-        lead="Every program starts at a general body meeting."
+        body="Every program starts at a general body meeting."
       >
-        <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-5">
-          <Button href={joinHref} className="w-full justify-center sm:w-auto">
-            Join SASE
-          </Button>
-          <Button
-            href="/events"
-            variant="outline"
-            className="w-full justify-center sm:w-auto"
-          >
-            See upcoming events
-          </Button>
-        </div>
-      </Section>
+        <Button href={joinHref}>Join SASE</Button>
+        <Button href="/events" variant="frame" className="bg-white">
+          See upcoming events
+        </Button>
+      </ClosingBand>
     </>
   );
 }

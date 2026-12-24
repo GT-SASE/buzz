@@ -334,15 +334,15 @@ const noSubscription = () => () => undefined;
  */
 
 const primary =
-  "bg-navy hover:bg-navy-deep text-body-sm inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-3 font-semibold text-white transition aria-disabled:cursor-wait aria-disabled:opacity-70";
+  "bg-navy hover:bg-navy-deep active:bg-navy-deep text-body-sm inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-6 py-3 font-bold text-white transition aria-disabled:cursor-wait aria-disabled:opacity-70 motion-safe:active:scale-[0.98]";
 /** The site's primary `Button`, resolved, for the one RSVP that leads a page. */
 const primaryLarge =
-  "group bg-navy hover:bg-navy-deep text-body inline-flex cursor-pointer items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 aria-disabled:cursor-wait aria-disabled:opacity-70 max-sm:min-w-0 max-sm:whitespace-normal";
+  "group bg-navy hover:bg-navy-deep active:bg-navy-deep text-body inline-flex cursor-pointer items-center justify-center gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] text-white transition duration-200 aria-disabled:cursor-wait aria-disabled:opacity-70 motion-safe:active:scale-[0.98] max-sm:w-full max-sm:min-w-0 max-sm:whitespace-normal";
 const quiet =
-  "text-navy decoration-gold hover:text-gold-ink text-body-sm inline-flex min-h-11 cursor-pointer items-center py-3 font-semibold underline decoration-2 underline-offset-4 transition aria-disabled:cursor-wait aria-disabled:opacity-60";
+  "text-navy-deep decoration-gold-bright hover:decoration-navy-deep active:text-navy text-body-sm inline-flex min-h-11 cursor-pointer items-center py-3 font-bold underline decoration-[3px] underline-offset-4 transition aria-disabled:cursor-wait aria-disabled:opacity-60";
 /** Going, at the pill's size, in the gold of the portal's "Going" badge. */
 const goingLarge =
-  "bg-gold-bright text-navy text-body inline-flex items-center justify-center rounded-full px-7 py-4 font-bold [font-stretch:112%]";
+  "bg-gold-bright text-navy-deep text-body inline-flex items-center justify-center rounded-full px-7 py-4 font-bold [font-stretch:112%] shadow-[inset_0_0_0_2px_var(--navy-deep)]";
 const quietLarge = quiet.replace("text-body-sm", "text-body");
 
 function Check() {
@@ -505,7 +505,7 @@ export function RsvpControl({
       {entry.error && (
         <p
           role="alert"
-          className="border-destructive bg-destructive/5 text-destructive text-body-sm mt-2 rounded-md border-l-2 px-3 py-2 font-medium"
+          className="border-destructive bg-destructive/5 text-destructive text-body-sm mt-2 rounded-lg border-2 px-3 py-2 font-semibold"
         >
           {entry.error}
         </p>
