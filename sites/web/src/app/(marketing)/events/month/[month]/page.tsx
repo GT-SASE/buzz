@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { eventMonthPath } from "~/app/portal/_lib/paths";
 import { EventsCalendar } from "~/components/site/month-grid";
-import { getChapterEvents } from "~/data/chapter-events";
+import { getEventDays, getSchoolYearEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import {
   isMonthKey,
@@ -13,6 +13,7 @@ import {
   shiftMonth,
 } from "~/lib/event-time";
 import { pageMetadata } from "~/lib/seo";
+import { schoolYearsOfMonth } from "~/lib/terms";
 
 // Hourly, like /events: an event an officer edits shows up without a deploy.
 export const revalidate = 3600;
@@ -25,9 +26,8 @@ type Params = { params: Promise<{ month: string }> };
  * visit and is cached from then on.
  */
 export async function generateStaticParams() {
-  const { upcoming, past } = await getChapterEvents();
   const current = monthKeyOf(new Date());
-  const bounds = monthBounds([...upcoming, ...past], new Date());
+  const bounds = monthBounds(await getEventDays(), new Date());
   const months: string[] = [];
   for (let month = shiftMonth(current, -6); month <= shiftMonth(current, 12);) {
     if (month >= bounds.first && month <= bounds.last) months.push(month);
@@ -56,11 +56,14 @@ export default async function EventsMonthPage({ params }: Params) {
   const { month } = await params;
   if (!isMonthKey(month)) notFound();
 
-  const { upcoming, past } = await getChapterEvents();
-  const events = [...past, ...upcoming];
   const now = new Date();
-  const { first, last } = monthBounds(events, now);
-  if (month < first || month > last) notFound();
+  const bounds = monthBounds(await getEventDays(), now);
+  if (month < bounds.first || month > bounds.last) notFound();
 
-  return <EventsCalendar month={month} events={events} now={now} />;
+  const years = schoolYearsOfMonth(month);
+  const events = (await Promise.all(years.map(getSchoolYearEvents))).flat();
+
+  return (
+    <EventsCalendar month={month} events={events} bounds={bounds} now={now} />
+  );
 }

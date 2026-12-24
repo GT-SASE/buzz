@@ -16,7 +16,7 @@
 import { SQL } from "bun";
 
 import { monthKeyOf } from "../sites/web/src/lib/event-time.ts";
-import { semester } from "../sites/web/src/lib/terms.ts";
+import { schoolYear, semester } from "../sites/web/src/lib/terms.ts";
 import { guardTestDatabase } from "../tests/setup/guard.ts";
 
 const DAY = 86_400_000;
@@ -33,6 +33,9 @@ const BANNER = "Spring kickoff is open to everyone";
 const EVENT = {
   next: { id: "axe-event-next", title: "General Body Meeting: Kickoff" },
 };
+// Over a year back, so it is always in an earlier school year and on that
+// year's own page.
+const OLD = { days: -400, title: "Lunar New Year potluck" };
 const PAGE = { slug: "axe-handbook", title: "Chapter handbook" };
 const NAME = "Avery Chen";
 
@@ -47,6 +50,7 @@ export const routes = [
   { path: "/faq", has: BANNER },
   { path: `/events/${EVENT.next.id}`, has: EVENT.next.title },
   { path: `/events/month/${monthKeyOf(at(3))}`, has: EVENT.next.title },
+  { path: `/events/archive/${schoolYear(at(OLD.days))}`, has: OLD.title },
   { path: "/website-team", has: "Applications for" },
   { path: `/${PAGE.slug}`, has: "Order of a meeting" },
 ];
@@ -118,6 +122,7 @@ const events = [
     days: -75,
     description: "Build something small. Ship it by midnight.",
   },
+  { ...OLD, id: "axe-event-past-old", location: "Exhibition Hall" },
 ];
 
 // [position, [[candidate, ballots], ...]]. Equal ballots at the top share the

@@ -1,16 +1,18 @@
 import type { MetadataRoute } from "next";
 
-import { getChapterEvents } from "~/data/chapter-events";
+import { getEventsSince } from "~/data/chapter-events";
 import { getPublishedPageList } from "~/data/pages";
+import { isSettled } from "~/lib/event-time";
 import { buildSitemap } from "~/lib/sitemap";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [pages, { upcoming, past }] = await Promise.all([
+  const [pages, events] = await Promise.all([
     getPublishedPageList(),
-    getChapterEvents(),
+    getEventsSince(),
   ]);
-  return buildSitemap(pages, [
-    ...upcoming.map((event) => ({ ...event, upcoming: true })),
-    ...past.map((event) => ({ ...event, upcoming: false })),
-  ]);
+  const now = new Date();
+  return buildSitemap(
+    pages,
+    events.map((event) => ({ ...event, upcoming: !isSettled(event, now) })),
+  );
 }

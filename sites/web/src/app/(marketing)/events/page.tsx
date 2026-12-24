@@ -1,13 +1,20 @@
 import Link from "next/link";
 
-import { eventPagePath } from "~/app/portal/_lib/paths";
+import { eventArchivePath } from "~/app/portal/_lib/paths";
 import { Button, ClosingBand } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
+import { raised } from "~/components/site/layout";
 import { EventsCalendar } from "~/components/site/month-grid";
-import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
+import { PastEventList } from "~/components/site/past-events";
+import {
+  getChapterEvents,
+  getEventDays,
+  getSchoolYearEvents,
+} from "~/data/chapter-events";
 import { discord, instagram, joinHref } from "~/data/site";
-import { CHAPTER_ZONE, localDateKey, monthKeyOf } from "~/lib/event-time";
+import { isSettled, monthBounds, openingMonth } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
+import { pastSchoolYears } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 
 // Hourly: an event published in the portal appears without a deploy.
@@ -20,61 +27,6 @@ export const metadata = pageMetadata({
   path: "/events",
 });
 
-const shortDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: CHAPTER_ZONE,
-});
-
-/** One ruled line of the archive. The title's link covers the whole row. */
-function ArchiveRow({ event }: { event: PublicEvent }) {
-  return (
-    <li className="border-navy-deep hover:bg-dino-pale active:bg-dino-pale relative grid grid-cols-[3.875rem_minmax(0,1fr)] content-start items-baseline gap-x-2.5 gap-y-1 border-t-2 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_minmax(0,14rem)] sm:gap-x-5 sm:px-1.5 sm:py-5">
-      <time
-        dateTime={localDateKey(event.startsAt)}
-        className="text-navy text-body-sm font-bold"
-      >
-        {shortDate.format(event.startsAt)}
-      </time>
-      <h4 className="text-[clamp(1.125rem,2vw,1.5rem)] leading-tight font-black tracking-tight break-words">
-        <Link
-          href={eventPagePath(event.id)}
-          className="decoration-gold-bright underline-offset-4 after:absolute after:inset-0 hover:underline hover:decoration-[3px]"
-        >
-          {event.title}
-        </Link>
-      </h4>
-      {event.location && (
-        <p className="text-ink-muted text-body-sm col-start-2 break-words sm:col-start-3 sm:row-start-1 sm:text-right">
-          {event.location}
-        </p>
-      )}
-      {event.description && (
-        <p className="text-ink-muted text-body-sm col-start-2 line-clamp-2 break-words">
-          {event.description}
-        </p>
-      )}
-    </li>
-  );
-}
-
-const yearOf = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  timeZone: CHAPTER_ZONE,
-});
-
-/** Past rows arrive newest-first, so years come out newest-first too. */
-function groupByYear(events: PublicEvent[]) {
-  const groups: { year: string; events: PublicEvent[] }[] = [];
-  for (const event of events) {
-    const year = yearOf.format(event.startsAt);
-    const last = groups[groups.length - 1];
-    if (last?.year === year) last.events.push(event);
-    else groups.push({ year, events: [event] });
-  }
-  return groups;
-}
-
 const pastHeading = (
   <div className="@container">
     <h2 className="font-poster text-[clamp(2.75rem,14cqi,4.75rem)] leading-[0.86] lg:text-[clamp(3rem,23cqi,4.75rem)]">
@@ -84,8 +36,19 @@ const pastHeading = (
 );
 
 export default async function EventsPage() {
-  const { upcoming, past } = await getChapterEvents();
+  const [days, { upcoming, past }] = await Promise.all([
+    getEventDays(),
+    getChapterEvents(),
+  ]);
   const now = new Date();
+  // The latest school year with something behind it: this one, or until it has
+  // that, the one before.
+  const [shownYear, ...earlierYears] = pastSchoolYears(days, now);
+  const shown = shownYear
+    ? (await getSchoolYearEvents(shownYear))
+        .filter((event) => isSettled(event, now))
+        .reverse()
+    : [];
 
   return (
     <>
@@ -96,8 +59,9 @@ export default async function EventsPage() {
         <JsonLd key={event.id} data={eventSchema(event)} />
       ))}
       <EventsCalendar
-        month={monthKeyOf(now)}
+        month={openingMonth(upcoming, now)}
         events={[...past, ...upcoming]}
+        bounds={monthBounds(days, now)}
         now={now}
       />
 
@@ -105,39 +69,43 @@ export default async function EventsPage() {
           the live archive is empty rather than dropping the anchor. */}
       <section id="past" className="text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
         <div className="max-w-content mx-auto">
-          {past.length > 0 ? (
-            groupByYear(past).map((group, i) => (
-              <div
-                key={group.year}
-                className={cn(
-                  "grid gap-x-14 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start",
-                  i > 0 && "mt-12",
-                )}
-              >
-                <div>
-                  {i === 0 && pastHeading}
-                  <div
-                    className={cn(
-                      "flex flex-wrap items-baseline gap-x-3",
-                      i === 0 && "mt-5",
-                    )}
-                  >
-                    <h3 className="text-2xl font-black tracking-tight">
-                      {group.year}
-                    </h3>
-                    <p className="text-ink-muted text-body-sm">
-                      {group.events.length}{" "}
-                      {group.events.length === 1 ? "event" : "events"}
-                    </p>
-                  </div>
+          {shownYear ? (
+            <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+              <div>
+                {pastHeading}
+                <div className="mt-5 flex flex-wrap items-baseline gap-x-3">
+                  <h3 className="text-2xl font-black tracking-tight">
+                    {shownYear}
+                  </h3>
+                  <p className="text-ink-muted text-body-sm">
+                    {shown.length} {shown.length === 1 ? "event" : "events"}
+                  </p>
                 </div>
-                <ul role="list" className="border-navy-deep border-b-2">
-                  {group.events.map((event) => (
-                    <ArchiveRow key={event.id} event={event} />
-                  ))}
-                </ul>
+                {earlierYears.length > 0 && (
+                  <nav aria-label="Earlier school years" className="mt-6">
+                    <p className="text-eyebrow tracking-caps font-bold uppercase">
+                      Earlier years
+                    </p>
+                    <ul role="list" className="mt-3 flex flex-wrap gap-3">
+                      {earlierYears.map((year) => (
+                        <li key={year}>
+                          <Link
+                            href={eventArchivePath(year)}
+                            className={cn(
+                              "border-navy-deep text-navy-deep text-body-sm active:bg-dino-pale inline-flex min-h-11 items-center rounded-full border-2 bg-white px-4 py-2 font-bold tabular-nums",
+                              raised,
+                            )}
+                          >
+                            {year}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                )}
               </div>
-            ))
+              <PastEventList events={shown} heading="h4" />
+            </div>
           ) : (
             <>
               {pastHeading}
