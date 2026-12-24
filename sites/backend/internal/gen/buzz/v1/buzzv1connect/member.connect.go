@@ -97,8 +97,9 @@ type MemberServiceClient interface {
 	// nobody changes their own role to anything but the one they have.
 	SetRole(context.Context, *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error)
 	// Handover is everyone with officer or super admin access, and the winners of
-	// the latest published election who do not have it, for the yearly change of
-	// officers. It flags nothing into effect: roles change only through SetRole.
+	// the latest school year's published elections who do not have it, for the
+	// yearly change of officers. It flags nothing into effect: roles change only
+	// through SetRole.
 	Handover(context.Context, *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error)
 	// RemoveSelf removes the caller's own account: their personal data is deleted
 	// and what counts (check-ins, points, election participation) stays on an
@@ -357,8 +358,9 @@ type MemberServiceHandler interface {
 	// nobody changes their own role to anything but the one they have.
 	SetRole(context.Context, *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error)
 	// Handover is everyone with officer or super admin access, and the winners of
-	// the latest published election who do not have it, for the yearly change of
-	// officers. It flags nothing into effect: roles change only through SetRole.
+	// the latest school year's published elections who do not have it, for the
+	// yearly change of officers. It flags nothing into effect: roles change only
+	// through SetRole.
 	Handover(context.Context, *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error)
 	// RemoveSelf removes the caller's own account: their personal data is deleted
 	// and what counts (check-ins, points, election participation) stays on an

@@ -28,7 +28,7 @@ function flags(person: HandoverRow, resultsPublished: boolean) {
     person.graduatesThisYear && "Graduates this year",
     resultsPublished &&
       elected(person).length === 0 &&
-      "No seat in the latest election",
+      "No seat in these results",
   ].filter((flag) => flag !== false);
 }
 
@@ -189,7 +189,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         ) : (
           <p className={cn(emptyPanel, "text-ink-muted mt-4")}>
             {resultsPublished
-              ? "Every winner of the latest election has officer access."
+              ? "Every winner in these results has officer access."
               : "No election results have been published yet."}
           </p>
         )}

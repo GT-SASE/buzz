@@ -23,7 +23,7 @@ Open **Officer**, then **Officer handover** (super admins only).
 
 - Check the line that says which election results the screen used. A special election covers only its own seats.
 - **Winners without officer access:** press **Give officer access** for each. If a seat says **Tied for**, settle who holds it first. Seats under **No winner** need filling another way.
-- **Officers and super admins:** read the "Review" notes (graduation year passed, graduates this year, or no seat in the latest election). They are only suggestions. Press **Remove access** for people who have left the board. Some officers are not elected, so check before removing.
+- **Officers and super admins:** read the "Review" notes (graduation year passed, graduates this year, or no seat in those results). They are only suggestions. Press **Remove access** for people who have left the board. Some officers are not elected, so check before removing.
 - Everything you change is recorded under **Audit log**.
 
 ## 4. Set up SASE KIN for the new semester

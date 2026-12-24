@@ -105,9 +105,7 @@ describe("the handover list", () => {
 
     const old = await row("Olga Old");
     expect(old.getByText("Review: Graduation year has passed")).toBeTruthy();
-    expect(
-      old.getByText("Review: No seat in the latest election"),
-    ).toBeTruthy();
+    expect(old.getByText("Review: No seat in these results")).toBeTruthy();
     expect(old.getByText("2025")).toBeTruthy();
 
     const me = await row("Sam Super");
@@ -117,9 +115,7 @@ describe("the handover list", () => {
       "There is only one super admin.",
     );
     expect(
-      screen.getByText(
-        "Every winner of the latest election has officer access.",
-      ),
+      screen.getByText("Every winner in these results has officer access."),
     ).toBeTruthy();
   });
 

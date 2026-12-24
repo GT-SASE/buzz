@@ -186,7 +186,8 @@ ON CONFLICT ("userId") DO UPDATE SET
 
 -- name: HandoverPeople :many
 -- Everyone with officer access, and the listed members without it (the winners
--- of the latest published election): super admins, officers, then the rest.
+-- of this school year's published elections): super admins, officers, then the
+-- rest.
 SELECT u.id, u.name, u.email, u.role, p."graduationYear", latest."checkedInAt" AS last_check_in_at
 FROM buzz_user u
 LEFT JOIN buzz_member_profile p ON p."userId" = u.id

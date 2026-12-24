@@ -38,7 +38,7 @@ func (s *Service) Handover(ctx context.Context, _ *connect.Request[buzzv1.Member
 		return nil, err
 	}
 
-	thisYear := int32(s.now().In(terms.Atlanta()).Year())
+	thisYear := s.now().In(terms.Atlanta()).Year()
 	res.People = make([]*buzzv1.HandoverPerson, len(rows))
 	for i, r := range rows {
 		p := &buzzv1.HandoverPerson{Id: r.ID, Email: r.Email, Role: roleOf(r.Role), Seats: won[r.ID], TiedSeats: tied[r.ID]}
@@ -47,7 +47,7 @@ func (s *Service) Handover(ctx context.Context, _ *connect.Request[buzzv1.Member
 		}
 		if r.GraduationYear.Valid {
 			y := int32(r.GraduationYear.Int16)
-			p.GraduationYear, p.GraduationPassed, p.GraduatesThisYear = &y, y < thisYear, y == thisYear
+			p.GraduationYear, p.GraduationPassed, p.GraduatesThisYear = &y, int(y) < thisYear, int(y) == thisYear
 		}
 		if r.LastCheckInAt.Valid {
 			p.LastCheckInAt = jstime.Timestamp(r.LastCheckInAt.Time)

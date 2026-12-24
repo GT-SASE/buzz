@@ -125,7 +125,8 @@ type HandoverPeopleRow struct {
 }
 
 // Everyone with officer access, and the listed members without it (the winners
-// of the latest published election): super admins, officers, then the rest.
+// of this school year's published elections): super admins, officers, then the
+// rest.
 func (q *Queries) HandoverPeople(ctx context.Context, winnerIds []string) ([]HandoverPeopleRow, error) {
 	rows, err := q.db.Query(ctx, handoverPeople, winnerIds)
 	if err != nil {

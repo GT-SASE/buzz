@@ -1318,8 +1318,9 @@ export const MemberService: GenService<{
   },
   /**
    * Handover is everyone with officer or super admin access, and the winners of
-   * the latest published election who do not have it, for the yearly change of
-   * officers. It flags nothing into effect: roles change only through SetRole.
+   * the latest school year's published elections who do not have it, for the
+   * yearly change of officers. It flags nothing into effect: roles change only
+   * through SetRole.
    *
    * @generated from rpc buzz.v1.MemberService.Handover
    */
