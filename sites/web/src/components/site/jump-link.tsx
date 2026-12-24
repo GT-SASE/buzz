@@ -21,6 +21,7 @@ export function JumpLink({
         const target = document.getElementById(href.slice(1));
         if (!target) return;
         target.tabIndex = -1;
+        target.dataset.jumpTarget = "";
         target.focus({ preventScroll: true });
       }}
     />

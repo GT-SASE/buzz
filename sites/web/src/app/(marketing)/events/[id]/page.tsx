@@ -153,7 +153,7 @@ export default async function EventPage({ params }: Params) {
           <div
             className={cn(
               quiet ? sheet : mainSheet,
-              "grid sm:grid-cols-[11rem_minmax(0,1fr)] lg:sticky lg:top-28",
+              "grid sm:grid-cols-[11rem_minmax(0,1fr)]",
             )}
           >
             {/* The date again, very large, for the eye: the list beside it says

@@ -400,7 +400,7 @@
   }
 
   /* A place a JumpLink moved focus to, not a control. */
-  :is(section, div)[tabindex="-1"]:focus-visible {
+  [data-jump-target]:focus-visible {
     outline: none;
     box-shadow: none;
   }
