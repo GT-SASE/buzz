@@ -253,8 +253,8 @@ keeps Google's one callback working), and in dev `http://localhost:3000`. Set
 `SITE_URL` only if that domain is the wrong one. A build on Vercel with neither
 fails rather than print localhost. `/status` reads `NEXT_PUBLIC_UPTIME_URL`, which
 defaults to the `uptime-data` branch of the repository Vercel built from
-(`VERCEL_GIT_REPO_OWNER`, `VERCEL_GIT_REPO_SLUG`). The smoke and uptime workflows
-read the repository variable `SITE_URL`.
+(`VERCEL_GIT_REPO_OWNER`, `VERCEL_GIT_REPO_SLUG`). CI's deploy job and the uptime
+workflow read the repository variable `SITE_URL`.
 
 The Discord bot runs in this project too, as the Go service. In Production only, the
 Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`,
