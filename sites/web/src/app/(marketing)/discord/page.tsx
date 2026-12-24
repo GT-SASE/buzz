@@ -18,22 +18,10 @@ export const metadata = withOwnShareImage(
 );
 
 const reasons = [
-  {
-    title: "Where the meeting is",
-    body: "Day, time, and room for each general body meeting go out here every week.",
-  },
-  {
-    title: "Project teams",
-    body: "Each build team has its own channel for planning and questions between meetings.",
-  },
-  {
-    title: "Conference rides",
-    body: "Ride shares and room plans for the regional and national conventions.",
-  },
-  {
-    title: "Ask the board",
-    body: "Committee chairs and officers answer questions here.",
-  },
+  "Where the meeting is",
+  "Project teams",
+  "Conference rides",
+  "Ask the board",
 ];
 
 export default async function DiscordPage() {
@@ -51,7 +39,7 @@ export default async function DiscordPage() {
       <JsonLd data={breadcrumbSchema("Discord", "/discord")} />
       <PageHeader
         title="Join the Discord."
-        body="Open to every Georgia Tech student. You do not need to be a member."
+        body="Open to every Georgia Tech student, member or not."
       >
         <div
           className={cn(
@@ -61,9 +49,6 @@ export default async function DiscordPage() {
         >
           <div className="@container">
             <h2 className={posterHeading}>Open the invite.</h2>
-            <p className="text-lead mt-4">
-              Tap the button on your phone, or scan the code.
-            </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {invite && (
                 <Button
@@ -114,13 +99,12 @@ export default async function DiscordPage() {
         <ul role="list" className="text-navy-deep grid gap-x-14 sm:grid-cols-2">
           {reasons.map((reason) => (
             <li
-              key={reason.title}
+              key={reason}
               className="border-navy-deep border-t-[3px] pt-5 pb-8"
             >
               <h3 className="text-2xl leading-tight font-black tracking-tight">
-                {reason.title}
+                {reason}
               </h3>
-              <p className="text-body mt-2">{reason.body}</p>
             </li>
           ))}
         </ul>

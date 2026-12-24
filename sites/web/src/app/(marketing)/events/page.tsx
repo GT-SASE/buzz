@@ -116,19 +116,13 @@ export default async function EventsPage() {
                 <p className="text-h3 font-black tracking-tight">
                   No past events yet.
                 </p>
-                <p className="text-body-sm mt-2">
-                  Events are listed here after they happen.
-                </p>
               </div>
             </>
           )}
         </div>
       </section>
 
-      <ClosingBand
-        title="Dates and rooms can change."
-        body="Updates go out on Instagram and Discord first."
-      >
+      <ClosingBand title="Changes go out on Instagram and Discord first.">
         <Button href={joinHref}>Become a member</Button>
         {instagram && (
           <Button

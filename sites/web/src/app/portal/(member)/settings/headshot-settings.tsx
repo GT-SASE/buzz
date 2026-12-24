@@ -101,8 +101,8 @@ export function HeadshotSettings({ name }: { name: string }) {
       </h2>
       <p className="text-ink-muted text-body-sm mt-2">
         You hold {roles.join(" and ")} on the current board. The public board
-        page shows this photo, cropped to a square. Until you add one it shows
-        your initials. JPEG, PNG or WebP, up to {IMAGE_MAX_UPLOAD_MB} MB.
+        page shows this photo, cropped to a square. JPEG, PNG or WebP, up to{" "}
+        {IMAGE_MAX_UPLOAD_MB} MB.
       </p>
       <div className="mt-4 flex items-center gap-4">
         <InitialDisc

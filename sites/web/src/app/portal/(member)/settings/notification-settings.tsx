@@ -84,9 +84,6 @@ function SettingsFields({ saved }: { saved: Prefs }) {
       <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
         Email from the chapter.
       </h2>
-      <p className="text-ink-muted text-body-sm mt-2">
-        Choose which updates reach your inbox.
-      </p>
 
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
         <fieldset className="grid gap-3">

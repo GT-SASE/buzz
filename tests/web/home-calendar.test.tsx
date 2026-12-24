@@ -129,7 +129,7 @@ describe("Home page events", () => {
     expect(container.querySelectorAll("[data-ticket]")).toHaveLength(1);
     expect(screen.getByRole("table")).toBeTruthy();
     expect(screen.getByText(/Nothing else is scheduled yet/)).toBeTruthy();
-    expect(screen.queryByText("Every event, past and upcoming")).toBeNull();
+    expect(screen.queryByText("All events")).toBeNull();
   });
 
   it("drops the calendar when only a reminder is coming", async () => {

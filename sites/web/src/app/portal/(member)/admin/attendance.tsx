@@ -197,9 +197,6 @@ export function Attendance() {
               >
                 Attendance over time
               </h2>
-              <p className="text-ink-muted text-body-sm mt-1">
-                Trends and turnout across chapter events.
-              </p>
             </div>
             <PeriodSwitch value={period} onChange={setPeriod} />
           </div>

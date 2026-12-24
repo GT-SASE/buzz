@@ -1,14 +1,13 @@
 import {
   Button,
   ClosingBand,
-  FactList,
   JumpPills,
   PageHeader,
   Section,
   TextLink,
 } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { inlineLink, mainSheet, sheet } from "~/components/site/layout";
+import { mainSheet, sheet } from "~/components/site/layout";
 import { meeting } from "~/data/content";
 import { discord, instagram, site } from "~/data/site";
 import { packetAction } from "~/data/sponsors";
@@ -24,13 +23,6 @@ export const metadata = withOwnShareImage(
     path: "/contact",
   }),
 );
-
-const meetingRows = [
-  { term: "Cadence", detail: meeting.cadence },
-  { term: "Day", detail: meeting.day },
-  { term: "Time", detail: meeting.time },
-  { term: "Where", detail: meeting.location },
-];
 
 const packet = packetAction();
 const mailingListHref = `mailto:${site.email}?subject=${encodeURIComponent("Mailing list")}`;
@@ -57,13 +49,8 @@ export default function ContactPage() {
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
       <PageHeader
         title="Contact the chapter."
-        body="Pick the section that fits you. Messages go to the executive board."
         actions={
-          <JumpPills
-            label="Jump to contact section"
-            links={audienceLinks}
-            className="mt-5"
-          />
+          <JumpPills label="Jump to contact section" links={audienceLinks} />
         }
       />
 
@@ -71,7 +58,6 @@ export default function ContactPage() {
         id="prospective"
         eyebrow="Prospective members"
         title="Start at a general body meeting."
-        lead="You do not need to be a member to attend. Membership is free, with no application and no major requirement."
         layout="split"
       >
         <div className={cn(mainSheet, "p-6 sm:p-8")}>
@@ -80,9 +66,7 @@ export default function ContactPage() {
             <ChannelBadge>{meeting.cadence}</ChannelBadge>
           </div>
 
-          <div className="mt-5">
-            <FactList facts={meetingRows} />
-          </div>
+          <p className="text-body mt-4">{meeting.summary}</p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button href="/events" className="w-full justify-center sm:w-auto">
@@ -115,8 +99,7 @@ export default function ContactPage() {
               <ChannelBadge>Fastest reply</ChannelBadge>
             </div>
             <p className="text-body mt-4">
-              Room changes, project team channels, ride shares to conferences,
-              and quick questions for the board.
+              Room changes and quick questions for the board.
             </p>
             {discord && (
               <p className="mt-auto pt-5">
@@ -137,9 +120,8 @@ export default function ContactPage() {
               <ChannelBadge>Weekly digest</ChannelBadge>
             </div>
             <p className="text-body mt-4">
-              A weekly digest of events, corporate info sessions, and internship
-              postings. Email the chapter inbox to be added, or sign up at any
-              general body meeting.
+              Events, info sessions, and internship postings. Email us to be
+              added, or sign up at a general body meeting.
             </p>
             <p className="mt-auto pt-5">
               <TextLink
@@ -157,7 +139,6 @@ export default function ContactPage() {
         id="partners"
         eyebrow="Corporate partners"
         title="Recruit from this chapter."
-        body="Info sessions, technical workshops, resume book access, and named sponsorship of a signature event. Email the chapter and the external vice president will reply."
         stacked
       >
         <Button href={packet.href} external={packet.external}>
@@ -166,18 +147,6 @@ export default function ContactPage() {
         <Button href="/sponsors" variant="frame" className="bg-white">
           See the tiers
         </Button>
-        <p className="text-body-sm w-full">
-          Direct inbox:{" "}
-          <a
-            href={`mailto:${site.email}`}
-            className={cn(
-              inlineLink,
-              "decoration-navy-deep inline-flex min-h-11 items-center",
-            )}
-          >
-            {site.email}
-          </a>
-        </p>
       </ClosingBand>
     </>
   );

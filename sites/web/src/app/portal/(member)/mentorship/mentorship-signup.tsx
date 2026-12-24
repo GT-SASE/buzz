@@ -99,11 +99,7 @@ function MentorshipSignupForm({
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle
-        kicker={`SASE KIN · ${term}`}
-        title="Find your kin."
-        body="Sign up as a mentor or mentee, then join a kin group below."
-      />
+      <PageTitle kicker={`SASE KIN · ${term}`} title="Find your kin." />
 
       {row && row.status !== "withdrawn" && (
         <div className="mt-8">

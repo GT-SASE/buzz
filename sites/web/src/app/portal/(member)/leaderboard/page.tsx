@@ -109,7 +109,7 @@ async function LeaderboardBody({
             >
               settings
             </Link>
-            . They keep their place on the board.
+            .
           </p>
         }
       />

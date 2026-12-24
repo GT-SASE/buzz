@@ -32,10 +32,7 @@ export default async function BoardPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Board", "/board")} />
-      <PageHeader
-        title="Meet the board."
-        body="The students who run SASE GT. Email us with any question."
-      >
+      <PageHeader title="Meet the board.">
         <PhotoFrame
           photo={photos.boardPortrait}
           priority
@@ -46,7 +43,7 @@ export default async function BoardPage() {
 
       <Section
         title="Executive board."
-        lead="Elected each spring by members in the portal. Every role is open to any Georgia Tech student."
+        lead="Elected each spring by members in the portal; any member can run."
       >
         {openSeats > 0 && (
           <div
@@ -54,13 +51,7 @@ export default async function BoardPage() {
             className={cn(sheet, "max-w-measure mb-10 p-6 sm:p-8")}
           >
             <p className="text-2xl leading-tight font-black tracking-tight">
-              {openSeats === board.length
-                ? "Members elect the board each spring."
-                : "Some seats are still open."}
-            </p>
-            <p className="text-body mt-3">
-              {openSeats} of {board.length} roles are open. Any Georgia Tech
-              student can run for them.
+              {openSeats} of {board.length} roles are open.
             </p>
             <TextLink href="/join" className="text-navy-deep mt-2 font-bold">
               Get involved
@@ -76,10 +67,7 @@ export default async function BoardPage() {
         </ul>
       </Section>
 
-      <ClosingBand
-        title="Not sure who to ask?"
-        body="This address goes to the whole board."
-      >
+      <ClosingBand title="Not sure who to ask?">
         <Button href={`mailto:${site.email}`}>Email the board</Button>
       </ClosingBand>
     </>
