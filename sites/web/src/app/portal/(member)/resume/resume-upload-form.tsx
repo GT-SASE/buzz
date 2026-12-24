@@ -112,7 +112,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
       <PageTitle
         kicker="Resume book"
         title="Upload your resume."
-        body="PDF only, 2 MB or less. Officers use this for the member resume book. It is not posted on the public site."
+        body="Officers use this for the member resume book. It is not posted on the public site."
       />
 
       {row && (

@@ -28,21 +28,6 @@ export const metadata = withOwnShareImage(
   }),
 );
 
-const reach = [
-  {
-    label: "Who you reach",
-    body: "Undergraduates and graduate students across computing, every engineering discipline, the sciences, and Scheller business.",
-  },
-  {
-    label: "What you get",
-    body: "Info sessions, technical workshops, resume book access, and named sponsorship of a signature chapter event.",
-  },
-  {
-    label: "When to start",
-    body: "Fall recruiting slots are set over the summer. Spring slots are set in December.",
-  },
-];
-
 export default function SponsorsPage() {
   // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- server component, the school year is computed once on the server
   const year = schoolYear(new Date());
@@ -54,7 +39,7 @@ export default function SponsorsPage() {
       <JsonLd data={breadcrumbSchema("Sponsors", "/sponsors")} />
       <PageHeader
         title="Sponsors."
-        body="Sponsoring SASE GT puts your company in front of hundreds of Georgia Tech students in engineering, computing, and the sciences."
+        body="Recruit from hundreds of Georgia Tech undergraduate and graduate students in computing, engineering, the sciences, and business."
       />
 
       <Section id="tiers" title="Pick a level, or ask for something custom.">
@@ -111,50 +96,18 @@ export default function SponsorsPage() {
       {/* Until there are logos the page invites the first partner instead: an
           empty wall advertises that the chapter has none. */}
       {hasPartners && (
-        <Section
-          tone="pale"
-          eyebrow={year}
-          title="Our partners."
-          lead="The companies that recruit with and support SASE GT this year."
-        >
+        <Section tone="pale" eyebrow={year} title="Our partners.">
           <SponsorWall sponsors={sponsors} />
         </Section>
       )}
-
-      <Section
-        tone={hasPartners ? "paper" : "pale"}
-        eyebrow={hasPartners ? undefined : year}
-        title={
-          hasPartners ? "Why partner with SASE GT." : "Partner slots are open."
-        }
-        lead={
-          hasPartners
-            ? "Early partners choose their event first."
-            : "We are looking for corporate partners for the coming year."
-        }
-      >
-        <dl className="grid gap-x-10 gap-y-8 md:grid-cols-3">
-          {reach.map((item) => (
-            <div
-              key={item.label}
-              className="border-navy-deep border-t-[3px] pt-5"
-            >
-              <dt className="text-xl font-black tracking-tight uppercase">
-                {item.label}
-              </dt>
-              <dd className="text-body mt-3">{item.body}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
 
       <Section size="sm">
         <div className={cn(sheet, "@container p-6 sm:p-10")}>
           <h2 className={posterHeading}>Need a custom package?</h2>
           <p className="text-body max-w-measure mt-4">
             Every tier is negotiable, and single-event sponsorships are
-            available. Email the chapter and the officer who handles corporate
-            relations will reply.
+            available. Early partners choose their event first. Fall recruiting
+            slots are set over the summer; spring slots in December.
           </p>
           <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
             <Button
@@ -178,18 +131,11 @@ export default function SponsorsPage() {
       </Section>
 
       {!hasPartners && (
-        <ClosingBand
-          eyebrow="Open to every company"
-          title="Become our first partner."
-          body="Early partners choose their event first. Tell us what you are recruiting for and the officer who handles corporate relations will reply."
-        >
+        <ClosingBand title="Become our first partner.">
           <Button
             href={`mailto:${site.email}?subject=${encodeURIComponent("Becoming a SASE GT partner")}`}
           >
             Email us
-          </Button>
-          <Button href="#tiers" variant="frame" className="bg-white">
-            See the tiers
           </Button>
         </ClosingBand>
       )}

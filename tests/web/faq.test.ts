@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
 import { faqs, faqsById } from "../../sites/web/src/data/faq";
-import { meeting } from "../../sites/web/src/data/content";
 import { mentorshipTiers, tiers } from "../../sites/web/src/data/portal";
 import { site } from "../../sites/web/src/data/site";
 import { faqSchema } from "../../sites/web/src/lib/seo";
@@ -20,7 +19,7 @@ describe("faqs", () => {
     const answer = (id: string) => faqs.find((faq) => faq.id === id)?.a ?? "";
 
     expect(answer("cost")).toMatch(/no dues/i);
-    expect(answer("meetings")).toContain(meeting.summary);
+    expect(answer("meetings")).toContain("events calendar");
     expect(answer("bring")).toMatch(/QR code/);
     expect(answer("bring")).toMatch(/resume/);
     expect(answer("join")).toMatch(/general body meeting/);

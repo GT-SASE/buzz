@@ -33,7 +33,7 @@ export function PageList() {
         <EmptyState
           headingLevel="h2"
           title="No pages yet."
-          body="Create one to publish something on the public site without a code change."
+          body="Create one to publish on the public site."
         >
           <Action asChild tone="primary">
             <Link href="/portal/admin/pages/new">New page</Link>

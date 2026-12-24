@@ -20,8 +20,7 @@ export const committees = [
   {
     id: "events" as const,
     title: "Events Committee",
-    blurb:
-      "Work with the Events Directors to plan and run chapter events. Members should expect to meet bimonthly, depending on what is coming up.",
+    blurb: "Plan and run chapter events with the Events Directors.",
     responsibilities: [
       "Room booking",
       "Activity planning",
@@ -33,7 +32,7 @@ export const committees = [
     id: "marketing" as const,
     title: "Marketing Committee",
     blurb:
-      "Help grow the chapter by connecting with other classes, clubs, and organizations on campus, and spreading the word about SASE at GT.",
+      "Connect with other classes and clubs and spread the word about SASE.",
     responsibilities: [
       "Graphic design",
       "Posting on Discord and Instagram",
@@ -44,7 +43,7 @@ export const committees = [
     id: "treasury" as const,
     title: "Treasury Committee",
     blurb:
-      "Work with the Treasurer on how the chapter handles money: SGA bills, the yearly budget, fundraisers, and the payment ledger.",
+      "Help the Treasurer with SGA bills, the yearly budget, and fundraisers.",
     responsibilities: [
       "Managing SGA bill requests",
       "Meeting with the accountant to purchase materials and food",
@@ -55,7 +54,7 @@ export const committees = [
     id: "website" as const,
     title: "Website Team",
     blurb:
-      "Build and run this site and Buzz, the member portal: check-in, RSVPs, SASE KIN, elections. Any experience level; you learn the codebase with the team.",
+      "Build and run this site and Buzz, the member portal. Any experience level.",
     responsibilities: [
       "Shipping features officers and members ask for",
       "Fixing bugs and reviewing each other's code",

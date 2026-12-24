@@ -31,7 +31,7 @@ function AdminMentorshipBody() {
     <HydrateClient>
       <PortalHeader
         title="Kin groups"
-        body="Groups change every semester; signups and KIN points last the school year. Set up groups, place people who signed up, and tap +5 after a meeting."
+        body="Groups change every semester; signups and KIN points last the school year.  Tap +5 after a meeting."
       />
       <Section size="sm">
         <KinAdmin currentSemester={currentSemester} />

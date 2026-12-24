@@ -441,9 +441,6 @@ export function ElectionsView() {
           <p className="text-navy-deep text-h3 font-extrabold">
             No election yet.
           </p>
-          <p className="text-ink-muted text-body-sm mt-2">
-            Nominations open here when the board starts one.
-          </p>
         </div>
       ) : (
         elections.map((election) => (

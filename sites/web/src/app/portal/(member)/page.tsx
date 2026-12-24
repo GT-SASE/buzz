@@ -156,39 +156,29 @@ async function DashboardBody() {
                   {
                     href: "/portal/events",
                     title: "Upcoming events",
-                    body: "RSVP for what is coming up.",
                   },
                   {
                     href: "/portal/mentorship",
                     title: "SASE KIN",
-                    body: "Sign up and join a kin group this semester.",
                   },
                   {
                     href: "/portal/elections",
                     title: "Elections",
-                    body: "Run for the board or vote for next year's officers.",
                   },
                   {
                     href: "/portal/resume",
                     title: "Resume",
-                    body: "Upload a PDF for the member resume book.",
                   },
                   {
                     href: "/portal/settings",
                     title: "Settings",
-                    body: "Email, your details, and how you show up on the leaderboard.",
                   },
                 ] as const
               ).map((item) => (
                 <li key={item.href} className="grid sm:last:col-span-2">
                   <Link href={item.href} className={shortcut}>
-                    <span className="min-w-0">
-                      <span className="text-navy-deep block text-lg font-extrabold">
-                        {item.title}
-                      </span>
-                      <span className="text-ink-muted mt-1 block text-sm">
-                        {item.body}
-                      </span>
+                    <span className="text-navy-deep min-w-0 text-lg font-extrabold">
+                      {item.title}
                     </span>
                     <ArrowRight
                       aria-hidden="true"
@@ -224,8 +214,7 @@ async function DashboardBody() {
               title="Open now"
               empty={
                 <p className="text-ink-muted text-body-sm text-center">
-                  Nothing is open at the moment. Check-in opens when an officer
-                  starts an event.
+                  Check-in opens when an officer starts an event.
                 </p>
               }
               rows={open.map((event) => ({
@@ -252,11 +241,11 @@ async function DashboardBody() {
                 <p className="text-navy-deep text-h3 font-extrabold">
                   No check-ins yet.
                 </p>
-                <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-                  {open.length > 0
-                    ? `${open.length} ${open.length === 1 ? "event is" : "events are"} open right now. Check in and it shows up here.`
-                    : "Check-in opens when an officer starts an event."}
-                </p>
+                {open.length > 0 && (
+                  <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
+                    {`${open.length} ${open.length === 1 ? "event is" : "events are"} open right now.`}
+                  </p>
+                )}
               </div>
             }
             totalCount={stats.totalEvents}

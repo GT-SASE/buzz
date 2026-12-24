@@ -90,7 +90,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
             className="h-11 max-w-40 text-base tabular-nums"
           />
           <p id="graduation-year-hint" className="text-ink-muted text-body-sm">
-            Officers see it on the roster. Leave it blank to keep it unset.
+            Officers see it on the roster.
           </p>
           {invalid && (
             <p

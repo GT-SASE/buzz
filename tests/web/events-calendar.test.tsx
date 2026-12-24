@@ -177,7 +177,6 @@ describe("Events calendar", () => {
 
     const note = screen.getByRole("note");
     expect(note.textContent).toContain("Nothing scheduled in January 2027.");
-    expect(note.textContent).toContain("Check another month above");
     expect(
       within(note)
         .getByRole("link", { name: "See past events" })
@@ -316,7 +315,7 @@ describe("Events page past events", () => {
     const view = await pastSection();
 
     expect(view.section.textContent).toContain("No past events yet.");
-    expect(screen.getByText(/Dates go up here as soon as/)).toBeTruthy();
+    expect(screen.getByText(/Nothing scheduled in/)).toBeTruthy();
   });
 });
 
@@ -415,7 +414,7 @@ describe("Past school year page", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual(["GBM", "Welcome"]);
-    expect(screen.getByText("2 past events, latest first.")).toBeTruthy();
+    expect(screen.getByText("2 past events.")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "All events" }).getAttribute("href"),
     ).toBe("/events#past");
