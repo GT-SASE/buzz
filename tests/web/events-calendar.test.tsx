@@ -12,6 +12,7 @@ import {
 
 import type { PublicEvent } from "../../sites/web/src/data/chapter-events";
 import { fakeSiteContent } from "../helpers/site-content";
+import { schoolYear } from "../../sites/web/src/lib/terms";
 
 mock.module("next/link", () => ({
   default: ({
@@ -32,15 +33,32 @@ mock.module("next/image", () => ({ default: () => null }));
 
 let upcoming: PublicEvent[] = [];
 let past: PublicEvent[] = [];
+/** Both lists, soonest first, as the year loader reads them. */
+const all = () => [...past].reverse().concat(upcoming);
 mock.module("~/data/chapter-events", () => ({
   getChapterEvents: async () => ({ upcoming, past }),
+  getEventDays: async () => all(),
+  getSchoolYearEvents: async (year: string) =>
+    all().filter((e) => schoolYear(e.startsAt) === year),
+}));
+// What next/navigation throws: Next turns this error into the 404 response.
+const NOT_FOUND = "NEXT_HTTP_ERROR_FALLBACK;404";
+mock.module("next/navigation", () => ({
+  notFound: () => {
+    throw new Error(NOT_FOUND);
+  },
 }));
 
 fakeSiteContent();
 const { default: EventsPage } = await import("~/app/(marketing)/events/page");
 const { default: EventsMonthPage } =
   await import("~/app/(marketing)/events/month/[month]/page");
-const { eventMonthPath, eventPagePath } =
+const {
+  default: EventsArchivePage,
+  generateMetadata: archiveMetadata,
+  generateStaticParams: archiveParams,
+} = await import("~/app/(marketing)/events/archive/[year]/page");
+const { eventArchivePath, eventMonthPath, eventPagePath } =
   await import("~/app/portal/_lib/paths");
 
 beforeEach(() => {
@@ -161,7 +179,6 @@ describe("Events calendar", () => {
 
     const note = screen.getByRole("note");
     expect(note.textContent).toContain("Nothing scheduled in January 2027.");
-    expect(note.textContent).toContain("Check another month above");
     expect(
       within(note)
         .getByRole("link", { name: "See past events" })
@@ -204,38 +221,226 @@ describe("Events calendar", () => {
   });
 });
 
-describe("Events page archive", () => {
-  it("lists every past event by year, newest first, at #past", async () => {
+/** The /events page's past section, and what its rows and year links say. */
+async function pastSection() {
+  const { container } = render(await EventsPage());
+  const section = container.querySelector<HTMLElement>("#past")!;
+  const scope = within(section);
+  const rows = scope.queryAllByRole("heading", { level: 4 });
+  const nav = scope.queryByRole("navigation", { name: "Earlier school years" });
+  return {
+    section,
+    years: scope
+      .queryAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent),
+    titles: rows.map((row) => row.textContent),
+    hrefs: rows.map((row) => row.querySelector("a")!.getAttribute("href")),
+    earlier: nav
+      ? within(nav)
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")])
+      : [],
+  };
+}
+
+const earlierLinks = (...years: string[]) =>
+  years.map((year) => [year, eventArchivePath(year)]);
+
+describe("Events page past events", () => {
+  it("lists this school year's, newest first, and links the older years", async () => {
     past = [
       event("December GBM", "2026-12-08T23:30:00Z", {
         description: "Exam destress.",
       }),
       event("Movie night", "2026-11-06T23:00:00Z", { location: null }),
-      ...Array.from({ length: 5 }, (_, i) =>
-        event(`Social ${5 - i}`, `2025-10-0${5 - i}T22:00:00Z`),
-      ),
+      event("Old social", "2025-10-05T22:00:00Z"),
+      event("Older social", "2024-10-05T22:00:00Z"),
     ];
-    const { container } = render(await EventsPage());
+    const view = await pastSection();
 
-    const archive = within(container.querySelector<HTMLElement>("#past")!);
+    expect(view.years).toEqual(["2026-2027"]);
+    expect(within(view.section).getByText("2 events")).toBeTruthy();
+    expect(view.titles).toEqual(["December GBM", "Movie night"]);
+    expect(view.hrefs).toEqual(
+      ["December GBM", "Movie night"].map(eventPagePath),
+    );
+    expect(view.earlier).toEqual(earlierLinks("2025-2026", "2024-2025"));
+    expect(view.section.textContent).toContain(
+      "Dec 8December GBMIC 209Exam destress.",
+    );
+  });
+
+  it("shows last year's until this school year has one behind it", async () => {
+    // Noon on July 25, the first day of 2027-2028. Neither the 11 pm send-off
+    // the night before nor today's welcome is a day old yet.
+    setSystemTime(new Date("2027-07-25T16:00:00Z"));
+    upcoming = [
+      event("Send-off", "2027-07-25T03:00:00Z"),
+      event("Welcome", "2027-07-25T22:00:00Z"),
+    ];
+    past = [
+      event("Banquet", "2027-04-20T23:00:00Z"),
+      event("Old social", "2025-10-05T22:00:00Z"),
+    ];
+    const before = await pastSection();
+    expect(before.years).toEqual(["2026-2027"]);
+    expect(before.titles).toEqual(["Banquet"]);
+    expect(before.earlier).toEqual(earlierLinks("2025-2026"));
+    cleanup();
+
+    // Two days on, both have happened, each in its own school year.
+    setSystemTime(new Date("2027-07-27T16:00:00Z"));
+    past = [...[...upcoming].reverse(), ...past];
+    upcoming = [];
+    const after = await pastSection();
+    expect(after.years).toEqual(["2027-2028"]);
+    expect(after.titles).toEqual(["Welcome"]);
+    expect(after.earlier).toEqual(earlierLinks("2026-2027", "2025-2026"));
+  });
+
+  it("keeps one school year together across January 1", async () => {
+    past = [
+      // 12:30 am and 11:30 pm Atlanta time, either side of the new year.
+      event("After midnight", "2027-01-01T05:30:00Z"),
+      event("New Year's Eve", "2027-01-01T04:30:00Z"),
+    ];
+    const view = await pastSection();
+
+    expect(view.years).toEqual(["2026-2027"]);
     expect(
-      archive.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["2026", "2025"]);
-    expect(archive.getByText("2 events")).toBeTruthy();
-    expect(archive.getByText("5 events")).toBeTruthy();
-    expect(
-      archive.getAllByRole("link").map((link) => link.getAttribute("href")),
-    ).toEqual(past.map((item) => eventPagePath(item.id)));
-    const first = archive.getAllByRole("listitem")[0]!;
-    expect(first.textContent).toBe("Dec 8December GBMIC 209Exam destress.");
+      [...view.section.querySelectorAll("time")].map((t) => t.textContent),
+    ).toEqual(["Jan 1", "Dec 31"]);
+    expect(view.earlier).toEqual([]);
   });
 
   it("keeps the anchor when nothing has happened yet", async () => {
+    const view = await pastSection();
+
+    expect(view.section.textContent).toContain("No past events yet.");
+    expect(screen.getByText(/Nothing scheduled in/)).toBeTruthy();
+  });
+});
+
+describe("The month /events opens on", () => {
+  const monthHeading = (container: HTMLElement) =>
+    container.querySelector('nav[aria-label="Month"] h2')!.textContent;
+
+  it("is the next event's once this month has none left", async () => {
+    past = [event("Kickoff", "2027-01-05T23:00:00Z")];
+    upcoming = [
+      event("Banquet", "2027-03-05T23:00:00Z"),
+      event("Social", "2027-04-09T23:00:00Z"),
+    ];
     const { container } = render(await EventsPage());
 
-    expect(container.querySelector("#past")!.textContent).toContain(
-      "No past events yet.",
+    expect(monthHeading(container)).toBe("March 2027");
+    expect(container.querySelector('[aria-current="date"]')).toBeNull();
+    for (const [name, month] of [
+      ["Previous month, February 2027", "2027-02"],
+      ["Next month, April 2027", "2027-04"],
+      ["Jump to January 2027", "2027-01"],
+    ] as const) {
+      expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+        eventMonthPath(month),
+      );
+    }
+  });
+
+  it("is this one while it has an event left, with today marked", async () => {
+    upcoming = [
+      event("SERC", "2027-01-17T20:00:00Z"),
+      event("Banquet", "2027-03-05T23:00:00Z"),
+    ];
+    const { container } = render(await EventsPage());
+
+    expect(monthHeading(container)).toBe("January 2027");
+    expect(container.querySelectorAll('td[aria-current="date"]')).toHaveLength(
+      2,
     );
-    expect(screen.getByText(/Dates go up here as soon as/)).toBeTruthy();
+  });
+
+  it("is this one when nothing at all is coming", async () => {
+    past = [event("Kickoff", "2026-11-05T23:00:00Z")];
+    const { container } = render(await EventsPage());
+
+    expect(monthHeading(container)).toBe("January 2027");
+    expect(
+      screen
+        .getByRole("link", { name: "Previous month, December 2026" })
+        .getAttribute("href"),
+    ).toBe(eventMonthPath("2026-12"));
+  });
+});
+
+describe("A month from a past year", () => {
+  it("shows both school years that July has days in", async () => {
+    past = [
+      event("Welcome", "2025-07-28T22:00:00Z"),
+      event("Summer social", "2025-07-10T22:00:00Z"),
+    ];
+    await month("2025-07");
+
+    const [full] = screen.getAllByRole("table");
+    expect(
+      within(full!)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["Summer social", "Welcome"].map(eventPagePath));
+  });
+
+  it("is a 404 outside the months with events", async () => {
+    past = [event("Kickoff", "2026-11-05T23:00:00Z")];
+    await expect(month("2026-10")).rejects.toThrow(NOT_FOUND);
+    await expect(month("2027-02")).rejects.toThrow(NOT_FOUND);
+  });
+});
+
+const archive = (year: string) => ({ params: Promise.resolve({ year }) });
+
+describe("Past school year page", () => {
+  beforeEach(() => {
+    upcoming = [event("Banquet", "2027-03-05T23:00:00Z")];
+    past = [
+      event("GBM", "2025-11-06T23:00:00Z"),
+      event("Welcome", "2025-09-01T22:00:00Z"),
+      event("Older social", "2023-10-05T22:00:00Z"),
+    ];
+  });
+
+  it("lists that year's events, newest first", async () => {
+    render(await EventsArchivePage(archive("2025-2026")));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "2025-2026 events",
+    );
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["GBM", "Welcome"]);
+    expect(screen.getByText("2 past events.")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "All events" }).getAttribute("href"),
+    ).toBe("/events#past");
+  });
+
+  it("names the year in its metadata and builds the years with events", async () => {
+    const metadata = await archiveMetadata(archive("2025-2026"));
+    expect(metadata.title).toEqual({
+      absolute: "2025-2026 events | SASE at Georgia Tech",
+    });
+    expect(metadata.alternates?.canonical).toEndWith(
+      "/events/archive/2025-2026",
+    );
+    expect(await archiveParams()).toEqual([
+      { year: "2025-2026" },
+      { year: "2023-2024" },
+    ]);
+  });
+
+  it("is a 404 for a year that is empty, unfinished or not a year", async () => {
+    // 2024-2025 is a gap, 2026-2027 has only an event still to come.
+    for (const year of ["2024-2025", "2026-2027", "2025-2027", "2025", "x"]) {
+      await expect(EventsArchivePage(archive(year))).rejects.toThrow(NOT_FOUND);
+      expect(await archiveMetadata(archive(year))).toEqual({});
+    }
   });
 });

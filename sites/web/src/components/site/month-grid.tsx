@@ -10,13 +10,13 @@ import {
   eventEnd,
   formatClock,
   localDateKey,
-  monthBounds,
   monthGrid,
   monthKeyOf,
   monthLabel,
   shiftMonth,
   type GridDay,
   type GridEntry,
+  type MonthBounds,
   type MonthKey,
   type SpanEvent,
 } from "~/lib/event-time";
@@ -155,16 +155,19 @@ function MonthLink({
 export function EventsCalendar({
   month,
   events,
+  bounds: { first, last },
   now,
 }: {
   month: MonthKey;
+  /** At least this month's events. Others are ignored. */
   events: readonly PublicEvent[];
+  /** How far the previous and next links go. */
+  bounds: MonthBounds;
   now: Date;
 }) {
   const label = monthLabel(month);
   const weeks = monthGrid(month, events);
   const busyDays = weeks.flat().filter((day) => day.entries.length > 0);
-  const { first, last } = monthBounds(events, now);
   const previous = month > first ? shiftMonth(month, -1) : null;
   const next = month < last ? shiftMonth(month, 1) : null;
   const todayKey = localDateKey(now);
@@ -179,13 +182,7 @@ export function EventsCalendar({
               Events
             </h1>
           </div>
-          <div>
-            <p className="text-lead max-w-measure leading-normal">
-              General body meetings, workshops, socials, and conferences. Open
-              to all Georgia Tech students unless noted.
-            </p>
-            <SubscribeLinks />
-          </div>
+          <SubscribeLinks />
         </div>
       </header>
 
@@ -219,11 +216,6 @@ export function EventsCalendar({
             >
               <p className="text-h3 font-black tracking-tight">
                 Nothing scheduled in {label}.
-              </p>
-              <p className="text-body-sm mt-2">
-                {previous || next
-                  ? "Check another month above, or look through past events."
-                  : "Dates go up here as soon as the board confirms rooms."}
               </p>
               <p className="mt-2">
                 <Link

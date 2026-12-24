@@ -6,19 +6,11 @@
  * (`sites/backend/internal/terms`) for what it stores and counts.
  */
 
-import { CHAPTER_ZONE } from "./event-time";
+import { isSettled, localDateKey, type MonthKey } from "./event-time";
 
 function atlantaParts(at: Date) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: CHAPTER_ZONE,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(at);
-  const get = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value ?? 0);
-  return { year: get("year"), month: get("month"), day: get("day") };
+  const [year, month, day] = localDateKey(at).split("-").map(Number);
+  return { year: year!, month: month!, day: day! };
 }
 
 /** The day fall, and the school year with it, begins: `terms.go` has the same. */
@@ -34,6 +26,37 @@ export function schoolYear(now: Date) {
   const today = atlantaParts(now);
   const start = inFall(today) ? today.year : today.year - 1;
   return `${start}-${start + 1}`;
+}
+
+/** `2026-2027` -> `2025-2026`. */
+export function previousSchoolYear(year: string) {
+  const start = Number(year.slice(0, 4)) - 1;
+  return `${start}-${start + 1}`;
+}
+
+/** A school year's first day, and the first day after it, in Atlanta. */
+export function schoolYearDays(year: string): [from: string, until: string] {
+  const start = Number(year.slice(0, 4));
+  const fall = [FALL_MONTH, FALL_DAY]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  return [`${start}-${fall}`, `${start + 1}-${fall}`];
+}
+
+/** The school years a month has days in: two for July, when fall starts. */
+export function schoolYearsOfMonth(month: MonthKey) {
+  const first = schoolYear(new Date(`${month}-01T12:00:00Z`));
+  const last = schoolYear(new Date(`${month}-28T12:00:00Z`));
+  return first === last ? [first] : [first, last];
+}
+
+/** School years with a settled event, newest first. Takes events oldest first. */
+export function pastSchoolYears(
+  events: readonly { startsAt: Date }[],
+  now: Date,
+) {
+  const settled = events.filter((event) => isSettled(event, now));
+  return [...new Set(settled.map((e) => schoolYear(e.startsAt)))].reverse();
 }
 
 /** `fall-2026` or `spring-2027`. Rolls over on July 25th and January 1st. */

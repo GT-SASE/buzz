@@ -434,7 +434,7 @@ function ProgramFields({ draft, setDraft }: Props<ProgramDraft>) {
           <Field
             label="Summary"
             htmlFor={`program-body-${text.slug}`}
-            hint="On the home page and the programs page."
+            hint="On the home page."
           >
             <textarea
               id={`program-body-${text.slug}`}
@@ -511,7 +511,11 @@ function GalleryFields({ draft, setDraft }: Props<GalleryDraft>) {
           className={inputClass}
         />
       </Field>
-      <Field label="Line under the heading" htmlFor="gallery-lead">
+      <Field
+        label="Line under the heading"
+        htmlFor="gallery-lead"
+        hint="Optional."
+      >
         <textarea
           id="gallery-lead"
           rows={2}

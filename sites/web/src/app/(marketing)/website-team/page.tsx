@@ -43,10 +43,7 @@ export default async function WebsiteTeamPage() {
   const notRecruiting = (
     <>
       <Eyebrow tone="muted">Not recruiting right now</Eyebrow>
-      <p className="text-lead mt-3">
-        The team recruits once a semester. Applications open in the portal when
-        the board announces them on Discord.
-      </p>
+      <p className="text-lead mt-3">The team recruits once a semester.</p>
       {discord && (
         <div className="mt-6">
           <Button

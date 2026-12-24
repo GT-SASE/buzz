@@ -29,7 +29,7 @@ async function AdminCommitteesBody() {
     <HydrateClient>
       <PortalHeader
         title="Committee applications"
-        body="Open this semester's recruiting, read the answers, run the callback from the prompts on each application, and mark who moves forward. Notes stay on the row. Members never see them."
+        body="Notes stay on the row. Members never see them."
       />
       <Section size="sm">
         <CommitteeAdmin />

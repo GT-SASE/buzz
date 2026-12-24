@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
 import { faqs } from "../../sites/web/src/data/faq";
-import { meeting } from "../../sites/web/src/data/content";
 import { mentorshipTiers, tiers } from "../../sites/web/src/data/portal";
 import { site } from "../../sites/web/src/data/site";
 import { faqSchema } from "../../sites/web/src/lib/seo";
@@ -20,7 +19,7 @@ describe("faqs", () => {
     const answer = (id: string) => faqs.find((faq) => faq.id === id)?.a ?? "";
 
     expect(answer("cost")).toMatch(/no dues/i);
-    expect(answer("meetings")).toContain(meeting.summary);
+    expect(answer("meetings")).toContain("events calendar");
     expect(answer("bring")).toMatch(/QR code/);
     expect(answer("bring")).toMatch(/resume/);
     expect(answer("join")).toMatch(/general body meeting/);
@@ -47,7 +46,7 @@ describe("faqs", () => {
     for (const faq of faqs) expect(faq.a).not.toMatch(/[<>]/);
   });
 
-  it("files each under a heading and repeats three on /join", () => {
+  it("files each under a heading and repeats two on /join", () => {
     const idsWhere = (keep: (faq: (typeof faqs)[number]) => boolean) =>
       faqs.filter(keep).map((faq) => faq.id);
     expect(idsWhere((faq) => faq.group === "joining")).toEqual([
@@ -61,14 +60,9 @@ describe("faqs", () => {
       "meetings",
       "bring",
       "points",
-      "digest",
       "sponsor",
     ]);
-    expect(idsWhere((faq) => faq.onJoin)).toEqual([
-      "heritage",
-      "major",
-      "mid-semester",
-    ]);
+    expect(idsWhere((faq) => faq.onJoin)).toEqual(["heritage", "mid-semester"]);
   });
 });
 

@@ -16,25 +16,15 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "FAQ | SASE at Georgia Tech",
     description:
-      "Answers about SASE at Georgia Tech: how to join, dues, when and where we meet, what to bring, and how chapter points work.",
+      "Answers about SASE at Georgia Tech: how to join, dues, meetings, what to bring, and how chapter points work.",
     path: "/faq",
   }),
 );
 
 /** The two headings. Which one a question sits under is the officer's choice. */
 const headings = [
-  {
-    id: "joining",
-    group: "joining",
-    title: "Joining & membership",
-    lead: "Who can join, dues, and starting mid-semester.",
-  },
-  {
-    id: "chapter-life",
-    group: "chapter",
-    title: "Meetings, points & updates",
-    lead: "What to bring, points, the weekly digest, and sponsorship.",
-  },
+  { id: "joining", group: "joining", title: "Joining & membership" },
+  { id: "chapter-life", group: "chapter", title: "Meetings, points & updates" },
 ] as const;
 
 export default async function FaqPage() {
@@ -56,10 +46,7 @@ export default async function FaqPage() {
       {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
         title="Frequently asked questions."
-        body="How to join, what it costs, when we meet, what to bring, and how points work."
-        actions={
-          <JumpPills label="FAQ topics" links={topicLinks} className="mt-5" />
-        }
+        actions={<JumpPills label="FAQ topics" links={topicLinks} />}
       />
 
       {faqGroups.map((group, i) => (
@@ -69,7 +56,6 @@ export default async function FaqPage() {
           tone={i % 2 === 0 ? "paper" : "pale"}
           layout="split"
           title={group.title}
-          lead={group.lead}
         >
           {group.items.map((faq) => (
             <Disclosure key={faq.id} id={faq.id} name="faq" summary={faq.q}>
@@ -79,11 +65,7 @@ export default async function FaqPage() {
         </Section>
       ))}
 
-      <ClosingBand
-        id="still-stuck"
-        title="Another question?"
-        body="Email the chapter or ask in Discord. The board reads both."
-      >
+      <ClosingBand id="still-stuck" title="Another question?">
         <Button href={`mailto:${site.email}`}>Email {site.email}</Button>
         <Button href="/discord" variant="frame" className="bg-white">
           Ask on Discord

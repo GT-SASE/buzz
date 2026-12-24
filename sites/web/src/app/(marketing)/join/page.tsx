@@ -1,13 +1,6 @@
 import Link from "next/link";
 
-import {
-  Button,
-  ClosingBand,
-  FactList,
-  PageHeader,
-  RuledList,
-  Section,
-} from "~/components/site";
+import { Button, PageHeader, RuledList, Section } from "~/components/site";
 import { ClippedDino } from "~/components/site/clipped-dino";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
@@ -21,7 +14,7 @@ import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { meeting } from "~/data/content";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { committeeExpectations } from "~/data/committees";
-import { joinHref, site } from "~/data/site";
+import { joinHref } from "~/data/site";
 import { getFaqs, getLinks } from "~/data/site-content";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
@@ -38,35 +31,27 @@ export const metadata = withOwnShareImage(
 
 type StepLink = { label: string; href: string; external?: boolean };
 
-type Step = { title: string; body: string; links: StepLink[] };
+type Step = { title: string; body?: string; links: StepLink[] };
 
 const stepsWith = (feeds: { label: string; href: string }[]): Step[] => [
   {
     title: "Come to a general body meeting",
-    body: `No membership required to show up. ${meeting.summary}`,
+    body: meeting.summary,
     links: [{ label: "See the calendar", href: "/events" }],
   },
   {
     title: "Check in at the door",
-    body: "Scan the QR code on the presentation screen with the member portal. You earn that event's points.",
+    body: "Scan the QR code on the presentation screen with the member portal to earn points.",
     links: [{ label: "Open the member portal", href: "/portal/start" }],
   },
   {
     title: "Follow the chapter feeds",
-    body: "Room changes, corporate info sessions, and internship postings go out on our feeds first.",
     links: feeds.map((social) => ({
       label: social.label,
       href: social.href,
       external: true,
     })),
   },
-];
-
-const meetingRows = [
-  { term: "Cadence", detail: meeting.cadence },
-  { term: "Day", detail: meeting.day },
-  { term: "Time", detail: meeting.time },
-  { term: "Where", detail: meeting.location },
 ];
 
 const stepLink = cn(inlineLink, "inline-flex min-h-11 items-center");
@@ -102,13 +87,9 @@ function StepLinks({ links }: { links: StepLink[] }) {
 export const revalidate = 3600;
 
 export default async function JoinPage() {
-  const [recruiting, allFaqs, links] = await Promise.all([
-    getCommitteeRecruiting(),
-    getFaqs(),
-    getLinks(),
-  ]);
+  const [recruiting, allFaqs, { instagram, discord, engage }] =
+    await Promise.all([getCommitteeRecruiting(), getFaqs(), getLinks()]);
   const faqs = allFaqs.filter((faq) => faq.onJoin);
-  const { socials, instagram, discord, engage } = links;
   const steps = stepsWith(
     [instagram, discord, engage].filter((social) => social !== undefined),
   );
@@ -136,8 +117,8 @@ export default async function JoinPage() {
                 Membership is free.
               </h2>
               <p className="text-lead mt-4 max-w-md">
-                There are no dues and no application. Sign in to the member
-                portal, then come to a general body meeting.
+                No application. Sign in to the member portal, then come to a
+                general body meeting, the only regular commitment.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -173,7 +154,7 @@ export default async function JoinPage() {
                 {i + 1}
               </span>
               <h3 className={cn(cardTitle, "mt-7")}>{step.title}</h3>
-              <p className="text-body mt-3">{step.body}</p>
+              {step.body && <p className="text-body mt-3">{step.body}</p>}
               <StepLinks links={step.links} />
             </li>
           ))}
@@ -185,7 +166,7 @@ export default async function JoinPage() {
           <Section
             tone="pale"
             title="Want to help run the chapter?"
-            lead={`${listNames(recruiting.names)} ${recruiting.names.length === 1 ? "is" : "are"} recruiting for ${recruiting.label}. Membership is still free and does not need this form. Applications close ${recruiting.closesLabel}.`}
+            lead={`${listNames(recruiting.names)} ${recruiting.names.length === 1 ? "is" : "are"} recruiting for ${recruiting.label}.`}
           >
             <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
               {recruiting.committees.map((committee) => (
@@ -224,42 +205,8 @@ export default async function JoinPage() {
         </RecruitingGate>
       )}
 
-      <Section
-        title="Time and cost."
-        lead="General body meetings are the only regular commitment. Everything else is optional."
-        layout="split"
-      >
-        <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
-          <div>
-            <h3 className={cn(cardTitle, "mb-4")}>General body meetings</h3>
-            <FactList facts={meetingRows} />
-          </div>
-
-          <div>
-            <h3 className={cn(cardTitle, "mb-4")}>Dues</h3>
-            <div className="border-navy-deep border-t-2 pt-5">
-              <p className="font-poster text-[5.5rem] leading-[0.85]">None</p>
-              <p className="text-body mt-4">
-                Membership is free, with no application and no major
-                requirement. You earn points by checking in at events.
-              </p>
-              <p className="mt-3">
-                <Link href="/programs" className={cn(stepLink, "text-body-sm")}>
-                  See the programs
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </Section>
-
       {faqs.length > 0 && (
-        <Section
-          tone="pale"
-          title="Common questions."
-          lead="If yours is not here, email the chapter."
-          layout="split"
-        >
+        <Section tone="pale" title="Common questions." layout="split">
           {faqs.map((faq) => (
             <Disclosure key={faq.id} name="faq" summary={faq.q}>
               {faq.a}
@@ -272,21 +219,6 @@ export default async function JoinPage() {
           </p>
         </Section>
       )}
-
-      <ClosingBand title="Where to find us." stacked>
-        {socials.map((social) => (
-          <Button
-            key={social.label}
-            href={social.href}
-            variant="frame"
-            external
-            className="bg-white"
-          >
-            {social.label}
-          </Button>
-        ))}
-        <Button href={`mailto:${site.email}`}>Email us</Button>
-      </ClosingBand>
     </>
   );
 }

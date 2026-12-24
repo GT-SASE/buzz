@@ -84,10 +84,6 @@ function Figures({ data }: { data: Metrics }) {
         <p className="text-navy-deep text-h3 font-extrabold">
           Nobody has signed in yet.
         </p>
-        <p className="text-ink-muted text-body max-w-measure mt-3">
-          Members appear here the first time they sign in to the portal, whether
-          or not they have been to an event.
-        </p>
       </div>
     );
   }

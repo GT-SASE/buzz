@@ -10,18 +10,12 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { getBoard } from "~/data/board";
 import { getChapterEvents } from "~/data/chapter-events";
-import {
-  chapterLine,
-  firstMonth,
-  meeting,
-  missionPillars,
-} from "~/data/content";
+import { firstMonth, missionPillars } from "~/data/content";
 import { homePhotos, programPhotos } from "~/data/photos-home";
 import { joinHref, site } from "~/data/site";
 import { getLinks, getPrograms, getSponsorTiers } from "~/data/site-content";
 import { monthKeyOf } from "~/lib/event-time";
 import { pageMetadata } from "~/lib/seo";
-import { schoolYear } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 
 // The calendar band reads the live event table, so a prerendered build would
@@ -185,9 +179,7 @@ export default async function Home() {
               </h1>
               <p className="text-body mt-4 sm:mt-6">
                 We are the Georgia Tech chapter of the Society of Asian
-                Scientists and Engineers. We run SASE KIN mentorship, recruiter
-                workshops, and semester-long project teams. Every Georgia Tech
-                student can join.
+                Scientists and Engineers. Every Georgia Tech student can join.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap">
                 <Button
@@ -211,16 +203,10 @@ export default async function Home() {
 
       <section className="bg-dino-pale text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
         <div className="max-w-content mx-auto">
-          <div className="grid gap-6 lg:grid-cols-[7fr_4fr] lg:items-end lg:gap-14">
-            <div className="@container">
-              <h2 className="font-poster text-[clamp(2.75rem,16cqi,7rem)] leading-[0.86]">
-                Upcoming events
-              </h2>
-            </div>
-            <div>
-              <h3 className="text-xl font-extrabold">When we meet</h3>
-              <p className="text-body mt-1">{meeting.summary}</p>
-            </div>
+          <div className="@container">
+            <h2 className="font-poster text-[clamp(2.75rem,16cqi,7rem)] leading-[0.86]">
+              Upcoming events
+            </h2>
           </div>
 
           {monthEvent ? (
@@ -236,7 +222,7 @@ export default async function Home() {
                 {hosted.length === 1 && (
                   <div className="mt-6">
                     <MoreDates
-                      message="Nothing else is scheduled yet. New dates go on Instagram first."
+                      message="Nothing else is scheduled yet."
                       links={links}
                     />
                   </div>
@@ -253,7 +239,7 @@ export default async function Home() {
           ) : (
             <div className="border-navy-deep mt-10 rounded-[1.125rem] border-2 bg-white p-6 sm:p-8">
               <MoreDates
-                message="No events are scheduled right now. New dates go on Instagram first."
+                message="No events are scheduled right now."
                 links={links}
               />
             </div>
@@ -264,7 +250,7 @@ export default async function Home() {
               href="/events"
               className="mt-9 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
             >
-              Every event, past and upcoming
+              All events
             </Button>
           )}
         </div>
@@ -275,10 +261,6 @@ export default async function Home() {
           <h2 className="font-poster text-[clamp(3.5rem,20cqi,4.5rem)] leading-[0.86] sm:text-[clamp(4.5rem,13.5cqi,9.5rem)]">
             Our mission
           </h2>
-          <p className="text-lead mt-5">
-            The three parts of SASE&apos;s national mission.
-          </p>
-
           <ul
             role="list"
             className="mt-10 grid gap-y-12 md:grid-cols-3 md:gap-x-5"
@@ -309,18 +291,15 @@ export default async function Home() {
                   <h3 className="font-poster mt-6 text-[clamp(1.75rem,13cqi,3.125rem)] leading-none">
                     {pillar.title}
                   </h3>
-                  <p className="text-body mt-3">{pillar.body}</p>
+                  <p className="text-body mt-3">{pillar.line}</p>
                 </li>
               );
             })}
           </ul>
 
-          <p className="mt-14 text-[clamp(1.5rem,3.4cqi,2.125rem)] leading-tight font-extrabold tracking-tight text-balance">
-            {chapterLine}
-          </p>
           <TextLink
             href="/about"
-            className="text-navy-deep hover:text-navy-deep mt-3"
+            className="text-navy-deep hover:text-navy-deep mt-10"
           >
             More about the chapter
           </TextLink>
@@ -366,9 +345,6 @@ export default async function Home() {
             <h2 className="font-poster text-[clamp(2.75rem,15.5cqi,7rem)] leading-[0.86] lg:text-[clamp(4rem,20cqi,7rem)]">
               Your first month
             </h2>
-            <p className="text-lead mt-6">
-              You do not need a technical major or any experience.
-            </p>
             <div className="relative mt-9 aspect-[556/560] max-w-[34.75rem]">
               <div className="settle border-navy-deep absolute top-0 left-0 aspect-[47/33] w-[84%] overflow-hidden rounded-[1.125rem] border-[6px]">
                 <Image
@@ -403,12 +379,9 @@ export default async function Home() {
                   <span className="text-gold-ink pt-1.5 font-mono text-sm">
                     {step.when}
                   </span>
-                  <div>
-                    <h3 className="text-[clamp(1.5rem,2.6vw,2rem)] leading-[1.05] font-black tracking-tight">
-                      {step.title}
-                    </h3>
-                    <p className="text-body mt-2">{step.body}</p>
-                  </div>
+                  <h3 className="text-[clamp(1.5rem,2.6vw,2rem)] leading-[1.05] font-black tracking-tight">
+                    {step.title}
+                  </h3>
                 </li>
               ))}
             </ol>
@@ -428,9 +401,6 @@ export default async function Home() {
             <h2 className="font-poster text-[clamp(3rem,15.5cqi,5.75rem)] leading-[0.86] lg:text-[clamp(3rem,20cqi,5.75rem)]">
               The board
             </h2>
-            <p className="text-lead mt-5">
-              Members elect the board each spring.
-            </p>
             <ul role="list" className="mt-6">
               {board.slice(0, 4).map((member) => (
                 <li
@@ -458,16 +428,6 @@ export default async function Home() {
             <h2 className="font-poster text-[clamp(1.75rem,12cqi,4.5rem)] leading-[0.9]">
               Recruit from this chapter
             </h2>
-            <h3 className="mt-6 text-[clamp(1.375rem,5cqi,1.875rem)] leading-tight font-extrabold tracking-tight">
-              Partner slots are open for{" "}
-              {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- server component, the school year is computed once on the server */}
-              {schoolYear(new Date()).replace("-", "–")}.
-            </h3>
-            <p className="text-body mt-3">
-              Sponsors can hold an info session, run a workshop, or put their
-              name on a signature event. Every tier includes the member resume
-              book.
-            </p>
             <ul role="list" className="border-gold-bright mt-6 border-t-2">
               {[
                 "Info sessions and technical workshops",
@@ -503,11 +463,8 @@ export default async function Home() {
           <div className="border-navy-deep flex flex-col gap-8 border-t-[6px] pt-10 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="max-w-[30rem] text-[clamp(2rem,4cqi,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
-                Open to every major and every year.
+                Come to a general body meeting.
               </h2>
-              <p className="text-lead mt-3">
-                Come to a general body meeting. Membership is free.
-              </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button

@@ -50,7 +50,7 @@ export const siteContentDefaults: SiteSections = {
   },
   gallery: {
     heading: "Seattle, October 2026.",
-    lead: "Photos from the conference trip: the career fair, the convention center, and the city.",
+    lead: "",
     photos: seattlePhotos.map(({ path, alt }) => ({ src: path, alt })),
   },
 };

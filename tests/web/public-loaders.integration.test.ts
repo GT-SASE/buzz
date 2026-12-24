@@ -125,7 +125,9 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   async function cleanup() {
     await pool.query(`delete from buzz_site_content where section = 'faq'`);
     await pool.query(`delete from buzz_election where id = $1`, [electionId]);
-    await pool.query(`delete from buzz_event where id = any($1)`, [eventIds]);
+    await pool.query(`delete from buzz_event where id like $1 || '-event%'`, [
+      run,
+    ]);
     await pool.query(`delete from buzz_page where slug = any($1)`, [pageSlugs]);
     await pool.query(`delete from buzz_committee_cycle where id = $1`, [
       cycleId,
@@ -212,6 +214,54 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     expect((await getChapterEvent(eventIds[0]!))?.title).toBe("Live event");
     expect(await getChapterEvent(eventIds[1]!)).toBeNull();
     expect(await getChapterEvent("not/an id")).toBeNull();
+  });
+
+  it("keeps every event of every year, filed by Atlanta's school year", async () => {
+    const events = await import("~/data/chapter-events");
+    const { getChapterEvents, getEventDays, getSchoolYearEvents } = events;
+    const prefix = id("event-many");
+    const insert = (kind: string, count: number, from: string, gap: string) =>
+      pool.query(
+        `insert into buzz_event (id, title, "startsAt", "checkInCode", "createdById")
+         select $1 || '-' || n, 'Many', $2::timestamptz + n * $3::interval,
+                substr(md5($1 || n), 1, 12), $4
+         from generate_series(0, $5::int - 1) n`,
+        [`${prefix}-${kind}`, from, gap, users[0], count],
+      );
+    // Five school years of weekly events, then more upcoming ones than the old
+    // limit of 80.
+    await insert("weekly", 260, "2011-09-01T22:00:00Z", "7 days");
+    await insert("soon", 100, new Date().toISOString(), "1 day");
+    // Either side of midnight in Atlanta on July 25th and on January 1st.
+    const edges = {
+      july24: "2012-07-25T03:59:59Z",
+      july25: "2012-07-25T04:00:00Z",
+      december31: "2013-01-01T04:59:59Z",
+      january1: "2013-01-01T05:00:00Z",
+    };
+    for (const [name, at] of Object.entries(edges)) {
+      await insert(name, 1, at, "0");
+    }
+
+    const mine = (list: { id: string }[]) =>
+      list.map((e) => e.id).filter((i) => i.startsWith(prefix));
+
+    expect(mine(await events.getEventsSince())).toHaveLength(364);
+    expect(mine((await getChapterEvents()).upcoming)).toHaveLength(100);
+
+    const first = mine(await getSchoolYearEvents("2011-2012"));
+    const second = mine(await getSchoolYearEvents("2012-2013"));
+    expect(first).toContain(`${prefix}-july24-0`);
+    expect(first).not.toContain(`${prefix}-july25-0`);
+    expect(second).toContain(`${prefix}-july25-0`);
+    expect(second).toContain(`${prefix}-december31-0`);
+    expect(second).toContain(`${prefix}-january1-0`);
+
+    // One entry per Atlanta day, and both sides of each midnight are days.
+    const days = (await getEventDays()).map((d) => d.startsAt.toISOString());
+    for (const at of Object.values(edges)) {
+      expect(days).toContain(new Date(at).toISOString());
+    }
   });
 
   it("finds the open committee cycle, with its committees", async () => {

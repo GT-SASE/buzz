@@ -27,6 +27,12 @@ const config: NextConfig = {
     // A retina visitor to a 72rem slot asked for w=3840 and paid a cold
     // resize that nobody else had warmed.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    // Photos looked soft at the default 75. Next moves every image to the nearest
+    // quality listed, so none has to name one. No AVIF: Vercel's encoder at 75
+    // lost 1 to 5 dB against WebP 75, measured on the live site.
+    qualities: [85],
+    // A week: only the first visitor to a size waits for its resize.
+    minimumCacheTTL: 604800,
   },
   async headers() {
     const base = [

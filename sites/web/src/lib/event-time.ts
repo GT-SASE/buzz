@@ -233,13 +233,32 @@ export function monthGrid<E extends SpanEvent>(
 }
 
 /**
+ * The month /events opens on: this one, unless it has no upcoming event left
+ * and a later month does. An event that runs past midnight into this month
+ * counts, as it is on the grid. Takes the upcoming events soonest first.
+ */
+export function openingMonth(
+  upcoming: readonly SpanEvent[],
+  now: Date,
+): MonthKey {
+  const current = monthKeyOf(now);
+  const months = upcoming.flatMap((event) =>
+    eventDays(event).map((day) => day.slice(0, 7)),
+  );
+  if (months.includes(current)) return current;
+  return months.find((month) => month > current) ?? current;
+}
+
+export type MonthBounds = { first: MonthKey; last: MonthKey };
+
+/**
  * The months worth a page: from the earliest event to the latest, always
  * including the current one. Anything else is an empty month nobody linked to.
  */
 export function monthBounds(
   events: readonly Pick<SpanEvent, "startsAt">[],
   now: Date,
-): { first: MonthKey; last: MonthKey } {
+): MonthBounds {
   const current = monthKeyOf(now);
   let first = current;
   let last = current;

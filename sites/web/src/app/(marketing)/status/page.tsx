@@ -21,10 +21,7 @@ export default function StatusPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Status", "/status")} />
-      <PageHeader
-        title="Site status."
-        body="Live availability, response times, and 90-day uptime history for the SASE at Georgia Tech website and member portal."
-      />
+      <PageHeader title="Site status." />
 
       <Section className="text-navy-deep">
         <UptimeBoard

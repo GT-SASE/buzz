@@ -38,10 +38,7 @@ export default async function ProgramsPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Programs", "/programs")} />
-      <PageHeader
-        title="Our programs."
-        body="We run six programs every semester. Join as many as you like."
-      />
+      <PageHeader title="Our programs." />
 
       <div className="px-5 pt-8 sm:px-6">
         <JumpPills
@@ -89,8 +86,7 @@ export default async function ProgramsPage() {
                 <h3 className="font-poster text-[clamp(2rem,10cqi,3.75rem)] leading-[0.92] break-words">
                   {program.title}
                 </h3>
-                <p className="text-lead mt-5 font-bold">{program.body}</p>
-                <p className="text-body mt-4">{program.detail}</p>
+                <p className="text-body mt-5">{program.detail}</p>
                 {program.slug === "mentorship" && (
                   <Button
                     href="/portal/mentorship"
@@ -111,10 +107,7 @@ export default async function ProgramsPage() {
         </Section>
       )}
 
-      <ClosingBand
-        title="Pick one to start with."
-        body="Every program starts at a general body meeting."
-      >
+      <ClosingBand title="Every program starts at a general body meeting.">
         <Button href={joinHref}>Join SASE</Button>
         <Button href="/events" variant="frame" className="bg-white">
           See upcoming events
