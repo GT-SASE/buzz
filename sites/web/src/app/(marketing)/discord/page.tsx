@@ -37,7 +37,10 @@ export default async function DiscordPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Discord", "/discord")} />
-      <PageHeader title="Join the Discord.">
+      <PageHeader
+        title="Join the Discord."
+        body="Open to every Georgia Tech student, member or not."
+      >
         <div
           className={cn(
             mainSheet,
