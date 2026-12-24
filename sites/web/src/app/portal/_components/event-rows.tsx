@@ -127,7 +127,7 @@ export function EventRows({
               <TableCaption className="sr-only">{title}</TableCaption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-36 px-0">When</TableHead>
+                  <TableHead className="w-44 pr-6 pl-0">When</TableHead>
                   <TableHead className="px-0">Event</TableHead>
                   <TableHead className="px-0 text-right">Points</TableHead>
                 </TableRow>
@@ -135,7 +135,7 @@ export function EventRows({
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.key}>
-                    <TableCell className="text-ink-muted text-body-sm px-0 py-4 align-top whitespace-normal tabular-nums">
+                    <TableCell className="text-ink-muted text-body-sm py-4 pr-6 pl-0 align-top whitespace-normal tabular-nums">
                       {formatEventTime(row.at)}
                     </TableCell>
 
