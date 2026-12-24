@@ -27,6 +27,12 @@ const config: NextConfig = {
     // A retina visitor to a 72rem slot asked for w=3840 and paid a cold
     // resize that nobody else had warmed.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    // Photos looked soft as WebP. At the same default quality, 75, AVIF keeps
+    // about 3 dB more of the photo for 20 to 75% more bytes (30 to 60 KB at
+    // 1200 px). WebP at 85 costs more for less. A browser without AVIF gets WebP.
+    formats: ["image/avif", "image/webp"],
+    // A week: only the first visitor to a size waits for its resize.
+    minimumCacheTTL: 604800,
   },
   async headers() {
     const base = [

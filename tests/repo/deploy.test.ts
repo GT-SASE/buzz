@@ -696,15 +696,16 @@ describe("vercel deploy", () => {
       ?.split(",")
       .map((size) => Number(size.trim()));
     expect(deviceSizes?.length).toBeGreaterThan(0);
-    const otherKeys = /imageSizes|qualities|formats|minimumCacheTTL/;
-    expect(otherKeys.test(nextConfig)).toBe(false);
+    expect(/imageSizes:|qualities:/.test(nextConfig)).toBe(false);
     const nextDefaultImageSizes = [16, 32, 48, 64, 96, 128, 256, 384];
     expect(vercel.images?.sizes).toEqual(
       [...nextDefaultImageSizes, ...(deviceSizes ?? [])].sort((a, b) => a - b),
     );
     expect(vercel.images?.qualities).toEqual([75]);
-    expect(vercel.images?.formats).toEqual(["image/webp"]);
-    expect(vercel.images?.minimumCacheTTL).toBe(14400);
+    expect(nextConfig).toContain('formats: ["image/avif", "image/webp"],');
+    expect(vercel.images?.formats).toEqual(["image/avif", "image/webp"]);
+    expect(nextConfig).toContain("minimumCacheTTL: 604800,");
+    expect(vercel.images?.minimumCacheTTL).toBe(604800);
   });
 
   it("schedules each cron on a route its service serves", () => {
