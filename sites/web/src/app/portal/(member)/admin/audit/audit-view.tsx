@@ -423,7 +423,7 @@ function AuditLogPanel() {
           <EmptyState
             headingLevel="h2"
             title="Nothing logged yet."
-            body="Role changes, application decisions, manual check-ins, point awards, exports and resume downloads appear here as they happen."
+            body="Role changes, application decisions, manual check-ins, point awards, exports and resume downloads appear here."
           />
         )}
       </div>
@@ -687,7 +687,7 @@ function LedgerPanel() {
           <EmptyState
             headingLevel="h2"
             title="No points yet."
-            body="Check-ins and KIN awards appear here as they happen."
+            body="Check-ins and KIN awards appear here."
           />
         )}
       </div>

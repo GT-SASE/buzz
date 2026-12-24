@@ -53,7 +53,7 @@ export default async function EventsArchivePage({ params }: Params) {
       />
       <PageHeader
         title={`${year} events`}
-        body={`${events.length} past ${events.length === 1 ? "event" : "events"}, latest first.`}
+        body={`${events.length} past ${events.length === 1 ? "event" : "events"}.`}
         above={
           <nav aria-label="Breadcrumb" className="mb-4">
             <Link

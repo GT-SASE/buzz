@@ -46,9 +46,6 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
             >
               <Wordmark tone="light" />
             </Link>
-            <p className="text-body-sm mt-6 max-w-sm leading-relaxed">
-              {site.description}
-            </p>
             <TextLink
               href={`mailto:${site.email}`}
               tone="gold"
@@ -98,10 +95,6 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
 
           <div className={column}>
             <h2 className={columnLabel}>Partner with us</h2>
-            <p className="text-body-sm mt-4 leading-relaxed">
-              Recruit Georgia Tech engineers, scientists, and business students.
-              Sponsor an info session or a signature event.
-            </p>
             <TextLink
               href={packet.href}
               external={packet.external}

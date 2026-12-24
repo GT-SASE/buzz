@@ -351,8 +351,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           <h2>Scan the QR code.</h2>
         </CardTitle>
         <CardDescription className="text-ink-muted text-body-sm">
-          It is on the screen at the front of the room. Pinch the camera to zoom
-          if you are far back.
+          It is on the screen at the front of the room.
         </CardDescription>
       </CardHeader>
 

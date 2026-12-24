@@ -232,7 +232,7 @@ export function UptimeBoard({
 
       {dailyHeading}
       <p className="text-ink-muted text-body-sm mt-2">
-        Select a day below to inspect per-feature uptime and incidents.
+        Select a day for details.
       </p>
       <div
         role="group"

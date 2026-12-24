@@ -32,10 +32,7 @@ export function NotFoundBody({ className }: { className?: string }) {
           <h1 className="font-poster text-[clamp(2.25rem,7vw,4.5rem)] leading-[0.9]">
             We could not find that page.
           </h1>
-          <p className="text-lead max-w-measure">
-            The link may be outdated. Try the calendar or head back to the
-            homepage.
-          </p>
+          <p className="text-lead max-w-measure">The link may be outdated.</p>
         </div>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button href="/" className="w-full justify-center sm:w-auto">

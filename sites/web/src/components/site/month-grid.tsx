@@ -182,13 +182,7 @@ export function EventsCalendar({
               Events
             </h1>
           </div>
-          <div>
-            <p className="text-lead max-w-measure leading-normal">
-              General body meetings, workshops, socials, and conferences. Open
-              to all Georgia Tech students unless noted.
-            </p>
-            <SubscribeLinks />
-          </div>
+          <SubscribeLinks />
         </div>
       </header>
 
@@ -222,11 +216,6 @@ export function EventsCalendar({
             >
               <p className="text-h3 font-black tracking-tight">
                 Nothing scheduled in {label}.
-              </p>
-              <p className="text-body-sm mt-2">
-                {previous || next
-                  ? "Check another month above, or look through past events."
-                  : "Dates go up here as soon as the board confirms rooms."}
               </p>
               <p className="mt-2">
                 <Link

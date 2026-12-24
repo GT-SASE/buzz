@@ -164,9 +164,8 @@ export function KinGroups({
               : "Sign up above first, then join a group."}
         </p>
         <p className="text-ink-muted text-body-sm mt-2">
-          KIN points are separate from event points. An officer adds them after
-          your group meets. Groups change every semester. Your signup and KIN
-          points last the whole school year.
+          An officer adds KIN points after your group meets. Groups change every
+          semester; signups and points last the school year.
         </p>
 
         {all.length === 0 ? (
@@ -175,8 +174,7 @@ export function KinGroups({
               No kin groups yet.
             </p>
             <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
-              Officers set them up at the start of the semester. Your signup
-              stays on file until then.
+              Officers set them up at the start of the semester.
             </p>
           </div>
         ) : (
