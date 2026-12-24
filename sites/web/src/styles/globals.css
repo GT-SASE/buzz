@@ -185,10 +185,16 @@
   }
 }
 
-/* The home dino climbs up from behind the card. */
-@keyframes dino-arrive {
-  from {
-    translate: 0 60%;
+/* The clipped sticker swings on its paper clip. */
+@keyframes dino-swing {
+  25% {
+    rotate: 5deg;
+  }
+  55% {
+    rotate: -4deg;
+  }
+  80% {
+    rotate: 2deg;
   }
 }
 
@@ -223,11 +229,21 @@
   .dino-hop {
     transform-origin: 50% 100%;
   }
+  /* The clipped sticker swings instead: the origin is under the clip. */
+  .dino-swing {
+    transform-origin: 78% 84%;
+  }
   @media (prefers-reduced-motion: no-preference) {
     .dino-hop-host:has(.dino-trigger:is(:focus-visible, :active)) .dino-hop {
       animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
     }
+    .dino-hop-host:has(.dino-trigger:is(:focus-visible, :active)) .dino-swing {
+      animation: dino-swing 700ms ease-in-out 1;
+    }
     @media (hover: hover) {
+      .dino-hop-host:has(.dino-trigger:hover) .dino-swing {
+        animation: dino-swing 700ms ease-in-out 1;
+      }
       .dino-hop-host:has(.dino-trigger:hover) .dino-hop {
         animation: dino-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
       }
@@ -235,9 +251,6 @@
 
     .home-card-in {
       animation: card-drop 600ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
-    }
-    .home-dino-in {
-      animation: dino-arrive 600ms cubic-bezier(0.2, 1.5, 0.4, 1) 350ms both;
     }
   }
 
