@@ -194,6 +194,9 @@ export function roster(message: MemberServiceListResponse) {
 export function handover(message: MemberServiceHandoverResponse) {
   return {
     resultsPublished: message.resultsPublished,
+    year: message.year,
+    electionTitles: message.electionTitles,
+    openSeats: message.openSeats,
     people: message.people.map((person) => ({
       id: person.id,
       name: person.name ?? null,
@@ -201,8 +204,10 @@ export function handover(message: MemberServiceHandoverResponse) {
       role: roleName(person.role),
       graduationYear: person.graduationYear ?? null,
       graduationPassed: person.graduationPassed,
+      graduatesThisYear: person.graduatesThisYear,
       lastCheckInAt: maybeInstant(person.lastCheckInAt),
       seats: person.seats,
+      tiedSeats: person.tiedSeats,
     })),
   };
 }

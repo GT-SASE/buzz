@@ -1417,12 +1417,16 @@ type HandoverPerson struct {
 	Email          string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	Role           Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=buzz.v1.Role" json:"role,omitempty"`
 	GraduationYear *int32                 `protobuf:"varint,5,opt,name=graduation_year,json=graduationYear,proto3,oneof" json:"graduation_year,omitempty"`
-	// Their graduation year is over: a school year has started since (July 25th).
+	// Their graduation year is before this calendar year.
 	GraduationPassed bool `protobuf:"varint,6,opt,name=graduation_passed,json=graduationPassed,proto3" json:"graduation_passed,omitempty"`
 	// Their latest check-in at an event that is not archived.
 	LastCheckInAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_check_in_at,json=lastCheckInAt,proto3" json:"last_check_in_at,omitempty"`
-	// The positions they won in the latest published election.
-	Seats         []string `protobuf:"bytes,8,rep,name=seats,proto3" json:"seats,omitempty"`
+	// The positions they won outright, in the results the response names.
+	Seats []string `protobuf:"bytes,8,rep,name=seats,proto3" json:"seats,omitempty"`
+	// Their graduation year is this calendar year.
+	GraduatesThisYear bool `protobuf:"varint,9,opt,name=graduates_this_year,json=graduatesThisYear,proto3" json:"graduates_this_year,omitempty"`
+	// The positions they tied for the most votes in.
+	TiedSeats     []string `protobuf:"bytes,10,rep,name=tied_seats,json=tiedSeats,proto3" json:"tied_seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1513,14 +1517,34 @@ func (x *HandoverPerson) GetSeats() []string {
 	return nil
 }
 
+func (x *HandoverPerson) GetGraduatesThisYear() bool {
+	if x != nil {
+		return x.GraduatesThisYear
+	}
+	return false
+}
+
+func (x *HandoverPerson) GetTiedSeats() []string {
+	if x != nil {
+		return x.TiedSeats
+	}
+	return nil
+}
+
 type MemberServiceHandoverResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Super admins, then officers, then winners without access (role MEMBER).
 	People []*HandoverPerson `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
 	// False until an election has been published: nobody has a seat to lack.
 	ResultsPublished bool `protobuf:"varint,2,opt,name=results_published,json=resultsPublished,proto3" json:"results_published,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The school year of the results, and the titles of its published elections,
+	// newest first. The newest election that has a position decides it.
+	Year           string   `protobuf:"bytes,3,opt,name=year,proto3" json:"year,omitempty"`
+	ElectionTitles []string `protobuf:"bytes,4,rep,name=election_titles,json=electionTitles,proto3" json:"election_titles,omitempty"`
+	// Positions of those elections that nobody holds.
+	OpenSeats     []string `protobuf:"bytes,5,rep,name=open_seats,json=openSeats,proto3" json:"open_seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MemberServiceHandoverResponse) Reset() {
@@ -1565,6 +1589,27 @@ func (x *MemberServiceHandoverResponse) GetResultsPublished() bool {
 		return x.ResultsPublished
 	}
 	return false
+}
+
+func (x *MemberServiceHandoverResponse) GetYear() string {
+	if x != nil {
+		return x.Year
+	}
+	return ""
+}
+
+func (x *MemberServiceHandoverResponse) GetElectionTitles() []string {
+	if x != nil {
+		return x.ElectionTitles
+	}
+	return nil
+}
+
+func (x *MemberServiceHandoverResponse) GetOpenSeats() []string {
+	if x != nil {
+		return x.OpenSeats
+	}
+	return nil
 }
 
 type MemberServiceRemoveSelfRequest struct {
@@ -2045,6 +2090,9 @@ func (*MemberServiceProfileRequest) Descriptor() ([]byte, []int) {
 type MemberServiceProfileResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	GraduationYear *int32                 `protobuf:"varint,1,opt,name=graduation_year,json=graduationYear,proto3,oneof" json:"graduation_year,omitempty"`
+	// The caller has acted as an officer, so only a super admin can remove their
+	// account.
+	OfficerHistory bool `protobuf:"varint,2,opt,name=officer_history,json=officerHistory,proto3" json:"officer_history,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2084,6 +2132,13 @@ func (x *MemberServiceProfileResponse) GetGraduationYear() int32 {
 		return *x.GraduationYear
 	}
 	return 0
+}
+
+func (x *MemberServiceProfileResponse) GetOfficerHistory() bool {
+	if x != nil {
+		return x.OfficerHistory
+	}
+	return false
 }
 
 type MemberServiceSetProfileRequest struct {
@@ -2636,7 +2691,7 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\x1cMemberServiceSetRoleResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12!\n" +
 	"\x04role\x18\x02 \x01(\x0e2\r.buzz.v1.RoleR\x04role\"\x1e\n" +
-	"\x1cMemberServiceHandoverRequest\"\xc5\x02\n" +
+	"\x1cMemberServiceHandoverRequest\"\x94\x03\n" +
 	"\x0eHandoverPerson\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
@@ -2645,12 +2700,20 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\x0fgraduation_year\x18\x05 \x01(\x05H\x01R\x0egraduationYear\x88\x01\x01\x12+\n" +
 	"\x11graduation_passed\x18\x06 \x01(\bR\x10graduationPassed\x12C\n" +
 	"\x10last_check_in_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\rlastCheckInAt\x12\x14\n" +
-	"\x05seats\x18\b \x03(\tR\x05seatsB\a\n" +
+	"\x05seats\x18\b \x03(\tR\x05seats\x12.\n" +
+	"\x13graduates_this_year\x18\t \x01(\bR\x11graduatesThisYear\x12\x1d\n" +
+	"\n" +
+	"tied_seats\x18\n" +
+	" \x03(\tR\ttiedSeatsB\a\n" +
 	"\x05_nameB\x12\n" +
-	"\x10_graduation_year\"}\n" +
+	"\x10_graduation_year\"\xd9\x01\n" +
 	"\x1dMemberServiceHandoverResponse\x12/\n" +
 	"\x06people\x18\x01 \x03(\v2\x17.buzz.v1.HandoverPersonR\x06people\x12+\n" +
-	"\x11results_published\x18\x02 \x01(\bR\x10resultsPublished\"I\n" +
+	"\x11results_published\x18\x02 \x01(\bR\x10resultsPublished\x12\x12\n" +
+	"\x04year\x18\x03 \x01(\tR\x04year\x12'\n" +
+	"\x0felection_titles\x18\x04 \x03(\tR\x0eelectionTitles\x12\x1d\n" +
+	"\n" +
+	"open_seats\x18\x05 \x03(\tR\topenSeats\"I\n" +
 	"\x1eMemberServiceRemoveSelfRequest\x12'\n" +
 	"\aconfirm\x18\x01 \x01(\tB\r\xbaH\n" +
 	"r\b\n" +
@@ -2683,9 +2746,10 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	" MemberServiceLeaderboardResponse\x12+\n" +
 	"\x03top\x18\x01 \x03(\v2\x19.buzz.v1.LeaderboardEntryR\x03top\x12.\n" +
 	"\x03you\x18\x02 \x01(\v2\x1c.buzz.v1.LeaderboardStandingR\x03you\"\x1d\n" +
-	"\x1bMemberServiceProfileRequest\"`\n" +
+	"\x1bMemberServiceProfileRequest\"\x89\x01\n" +
 	"\x1cMemberServiceProfileResponse\x12,\n" +
-	"\x0fgraduation_year\x18\x01 \x01(\x05H\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +
+	"\x0fgraduation_year\x18\x01 \x01(\x05H\x00R\x0egraduationYear\x88\x01\x01\x12'\n" +
+	"\x0fofficer_history\x18\x02 \x01(\bR\x0eofficerHistoryB\x12\n" +
 	"\x10_graduation_year\"o\n" +
 	"\x1eMemberServiceSetProfileRequest\x129\n" +
 	"\x0fgraduation_year\x18\x01 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xb4\x10(\xd0\x0fH\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +

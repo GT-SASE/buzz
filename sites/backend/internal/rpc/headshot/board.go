@@ -20,6 +20,8 @@ type seat struct {
 	userID string
 	// photoVersion is the etag of the stored photo, empty when there is none.
 	photoVersion string
+	// tied is a holder who shares the most votes with someone.
+	tied bool
 }
 
 // boardFromResults is the board as the latest published election decided it:
@@ -37,6 +39,12 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 	if err != nil {
 		return nil, err
 	}
+	return electionSeats(ctx, q, electionID)
+}
+
+// electionSeats is the seats one election's ballots filled, in the order of its
+// positions.
+func electionSeats(ctx context.Context, q *buzz.Queries, electionID string) ([]seat, error) {
 	positions, err := q.BoardPositions(ctx, electionID)
 	if err != nil {
 		return nil, err
@@ -60,12 +68,17 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) ([]seat, error) {
 			seats = append(seats, seat{role: p.Title})
 			continue
 		}
-		held := len(seats)
+		held, winners := len(seats), 0
+		for _, c := range here {
+			if c.Votes == top {
+				winners++
+			}
+		}
 		for _, c := range here {
 			if c.Votes != top || c.Removed {
 				continue
 			}
-			s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String}
+			s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: winners > 1}
 			if c.Name.Valid {
 				s.name = c.Name.String
 			}
@@ -131,4 +144,45 @@ func encodeURIComponent(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// YearSeat is a position of a school year's board, for the officer handover.
+type YearSeat struct {
+	Position string
+	// UserID is empty for a seat nobody holds.
+	UserID string
+	Tied   bool
+}
+
+// YearBoard is the board of the latest school year that has published results:
+// each position as the newest election that has it decided it, so that a special
+// election covers only its own seats. elections are that year's titles, newest
+// first, and empty when nothing has been published.
+func YearBoard(ctx context.Context, q *buzz.Queries) (year string, elections []string, seats []YearSeat, err error) {
+	rows, err := q.LatestYearElections(ctx)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	decided := map[string]bool{}
+	for _, e := range rows {
+		year, elections = e.Year, append(elections, e.Title)
+		here, err := electionSeats(ctx, q, e.ID)
+		if err != nil {
+			return "", nil, nil, err
+		}
+		var titles []string
+		for _, s := range here {
+			title := strings.ToLower(strings.TrimSpace(s.role))
+			if decided[title] {
+				continue
+			}
+			titles = append(titles, title)
+			seats = append(seats, YearSeat{Position: s.role, UserID: s.userID, Tied: s.tied})
+		}
+		// Marked after the election, which may hold one title in several seats.
+		for _, title := range titles {
+			decided[title] = true
+		}
+	}
+	return year, elections, seats, nil
 }

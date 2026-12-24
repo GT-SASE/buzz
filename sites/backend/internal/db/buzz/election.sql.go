@@ -52,7 +52,7 @@ func (q *Queries) ElectionCandidate(ctx context.Context, id string) (ElectionCan
 }
 
 const electionCandidateReview = `-- name: ElectionCandidateReview :one
-SELECT c.status, u.name, u.email
+SELECT c.status, c."userId" AS user_id, u.name, u.email
 FROM buzz_election_candidate c
 JOIN buzz_user u ON u.id = c."userId"
 WHERE c.id = $1
@@ -60,6 +60,7 @@ WHERE c.id = $1
 
 type ElectionCandidateReviewRow struct {
 	Status string
+	UserID string
 	Name   pgtype.Text
 	Email  string
 }
@@ -68,7 +69,12 @@ type ElectionCandidateReviewRow struct {
 func (q *Queries) ElectionCandidateReview(ctx context.Context, id string) (ElectionCandidateReviewRow, error) {
 	row := q.db.QueryRow(ctx, electionCandidateReview, id)
 	var i ElectionCandidateReviewRow
-	err := row.Scan(&i.Status, &i.Name, &i.Email)
+	err := row.Scan(
+		&i.Status,
+		&i.UserID,
+		&i.Name,
+		&i.Email,
+	)
 	return i, err
 }
 

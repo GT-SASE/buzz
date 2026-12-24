@@ -342,7 +342,9 @@ func (s *Service) leave(ctx context.Context, tx pgx.Tx, eventID, userID string) 
 
 // Release gives up every seat and place in line userID holds, inside tx, each as
 // CancelRsvp gives one up. The function it returns tells the members a line
-// moved up: call it once tx has committed.
+// moved up: call it once tx has committed. All of them are told under one
+// WithBudget, however many events there are, so the caller still answers inside
+// the web's 15 s; each one not told in time is logged, as nothing sends it again.
 func (s *Service) Release(ctx context.Context, tx pgx.Tx, userID string) (func(context.Context), error) {
 	q := s.q.WithTx(tx)
 	ids, err := q.EventIDsHeldBy(ctx, userID)
@@ -366,8 +368,18 @@ func (s *Service) Release(ctx context.Context, tx pgx.Tx, userID string) (func(c
 		}
 	}
 	return func(ctx context.Context) {
+		budget, stop := s.notify.WithBudget(ctx)
+		defer stop()
+		var notices []notify.SeatNotice
 		for _, l := range moved {
-			s.notify.MemberChange(ctx, inviteEvent(l.event), nil, s.inviteBudgeted(ctx, l.promoted))
+			for _, m := range l.promoted {
+				if s.mayMailInvite(budget, promotionMail, m.ID, promotionKind) {
+					notices = append(notices, notify.SeatNotice{Event: inviteEvent(l.event), To: m})
+				}
+			}
+		}
+		for _, n := range s.notify.PromotionInvites(budget, notices) {
+			s.notify.Logger().ErrorContext(ctx, "promotion not sent: a member holds a seat they have not been told of", "member", n.To.ID, "event", n.Event.ID)
 		}
 	}, nil
 }

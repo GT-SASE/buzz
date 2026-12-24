@@ -277,7 +277,7 @@ DELETE FROM buzz_election_position WHERE id = $1 RETURNING title;
 
 -- name: ElectionCandidateReview :one
 -- The candidate's status and who they are, for the audit row of a review.
-SELECT c.status, u.name, u.email
+SELECT c.status, c."userId" AS user_id, u.name, u.email
 FROM buzz_election_candidate c
 JOIN buzz_user u ON u.id = c."userId"
 WHERE c.id = $1;

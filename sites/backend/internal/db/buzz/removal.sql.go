@@ -62,6 +62,18 @@ func (q *Queries) LockUsersForRemoval(ctx context.Context, ids []string) ([]Lock
 	return items, nil
 }
 
+const removalActorHistory = `-- name: RemovalActorHistory :one
+SELECT EXISTS (SELECT 1 FROM buzz_audit_log WHERE "actorId" = $1)
+`
+
+// Whether the member did something the audit log records. Only officers do.
+func (q *Queries) RemovalActorHistory(ctx context.Context, userID string) (bool, error) {
+	row := q.db.QueryRow(ctx, removalActorHistory, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const removalAnonymise = `-- name: RemovalAnonymise :exec
 UPDATE buzz_user SET
   name = 'Former member',
@@ -85,8 +97,7 @@ WITH rsvp AS (DELETE FROM buzz_event_rsvp v WHERE v."userId" = $1::text),
      resume AS (DELETE FROM buzz_resume r WHERE r."userId" = $1::text),
      notification AS (DELETE FROM buzz_notification_preference n WHERE n."userId" = $1::text),
      leaderboard AS (DELETE FROM buzz_leaderboard_preference l WHERE l."userId" = $1::text),
-     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = $1::text),
-     mentorship AS (DELETE FROM buzz_mentorship_enrollment m WHERE m."userId" = $1::text)
+     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = $1::text)
 DELETE FROM buzz_kin_membership k WHERE k."userId" = $1::text
 `
 
@@ -103,21 +114,35 @@ func (q *Queries) RemovalDelete(ctx context.Context, arg RemovalDeleteParams) er
 	return err
 }
 
-const removalLockElections = `-- name: RemovalLockElections :many
-SELECT e.id FROM buzz_election e
-WHERE e.id IN (
-  SELECT p."electionId"
-  FROM buzz_election_position p
-  JOIN buzz_election_candidate c ON c."positionId" = p.id
-  WHERE c."userId" = $1
+const removalLeftovers = `-- name: RemovalLeftovers :many
+SELECT u.id FROM buzz_user u
+WHERE u.email LIKE '%@removed.invalid' AND (
+     EXISTS (SELECT 1 FROM buzz_event_rsvp x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_event_waitlist x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_account x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_session x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_member_profile x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_resume x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_board_photo x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_notification_preference x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_leaderboard_preference x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_committee_application x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_mentorship_enrollment x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_kin_membership x WHERE x."userId" = u.id)
+  OR EXISTS (
+    SELECT 1 FROM buzz_election_candidate c
+    JOIN buzz_election_position p ON p.id = c."positionId"
+    JOIN buzz_election e ON e.id = p."electionId"
+    WHERE c."userId" = u.id AND (c.statement <> '' OR e.phase = 'nominating')
+  )
 )
-ORDER BY e.id
-FOR SHARE
+ORDER BY u.id
 `
 
-// The elections the member stands in, locked against a phase flip.
-func (q *Queries) RemovalLockElections(ctx context.Context, userID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, removalLockElections, userID)
+// Removed accounts that hold something again: a request that was past its
+// sign-in check can write after the removal. The daily sweep clears these.
+func (q *Queries) RemovalLeftovers(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, removalLeftovers)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +161,24 @@ func (q *Queries) RemovalLockElections(ctx context.Context, userID string) ([]st
 	return items, nil
 }
 
+const removalLockElections = `-- name: RemovalLockElections :exec
+SELECT e.id FROM buzz_election e
+WHERE e.id IN (
+  SELECT p."electionId"
+  FROM buzz_election_position p
+  JOIN buzz_election_candidate c ON c."positionId" = p.id
+  WHERE c."userId" = $1
+)
+ORDER BY e.id
+FOR SHARE
+`
+
+// The elections the member stands in, locked against a phase flip.
+func (q *Queries) RemovalLockElections(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, removalLockElections, userID)
+	return err
+}
+
 const removalNominations = `-- name: RemovalNominations :exec
 DELETE FROM buzz_election_candidate c
 USING buzz_election_position p, buzz_election e
@@ -150,6 +193,24 @@ func (q *Queries) RemovalNominations(ctx context.Context, userID string) error {
 	return err
 }
 
+const removalOnBallot = `-- name: RemovalOnBallot :one
+SELECT EXISTS (
+  SELECT 1 FROM buzz_election_candidate c
+  JOIN buzz_election_position p ON p.id = c."positionId"
+  JOIN buzz_election e ON e.id = p."electionId"
+  WHERE c."userId" = $1 AND c.status = 'approved' AND e.phase = 'voting'
+)
+`
+
+// Whether the member is on a ballot that is taking votes. Read once
+// RemovalLockElections holds the elections.
+func (q *Queries) RemovalOnBallot(ctx context.Context, userID string) (bool, error) {
+	row := q.db.QueryRow(ctx, removalOnBallot, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const removalScrubAudit = `-- name: RemovalScrubAudit :exec
 UPDATE buzz_audit_log SET
   "targetLabel" = CASE
@@ -159,36 +220,41 @@ UPDATE buzz_audit_log SET
     WHEN action = 'resume.download' AND "targetId" = $1::text
       THEN after || '{"fileName": "removed"}'::jsonb
     WHEN action = 'election.review_candidate'
-      AND (lower(after->>'candidate') = lower($2::text)
-        OR ("targetId" = ANY($3::text[]) AND lower(after->>'candidate') = lower($4::text)))
+      AND (after->>'candidateUserId' = $1::text
+        OR (after->>'candidateUserId' IS NULL AND lower(after->>'candidate') IN (lower($2::text), lower($3::text))))
       THEN after || '{"candidate": "Former member"}'::jsonb
-    WHEN action = 'export.roster' AND lower(after->>'search') IN (lower($2::text), lower($4::text))
-      THEN after - 'search'
+    WHEN action = 'export.roster' AND lower(after->>'search') IN (lower($2::text), lower($3::text))
+      THEN after || '{"search": "removed"}'::jsonb
     ELSE after END
 WHERE ("targetType" = 'member' AND "targetId" = $1::text)
    OR lower("targetLabel") = lower($2::text)
    OR (action = 'election.review_candidate'
-     AND (lower(after->>'candidate') = lower($2::text) OR "targetId" = ANY($3::text[])))
-   OR (action = 'export.roster' AND lower(after->>'search') IN (lower($2::text), lower($4::text)))
+     AND (after->>'candidateUserId' = $1::text OR lower(after->>'candidate') IN (lower($2::text), lower($3::text))))
+   OR (action = 'export.roster' AND lower(after->>'search') IN (lower($2::text), lower($3::text)))
 `
 
 type RemovalScrubAuditParams struct {
-	UserID      string
-	Email       string
-	ElectionIds []string
-	Name        string
+	UserID string
+	Email  string
+	Name   string
 }
 
 // The audit log keeps who did what and when, and loses the removed person's
-// name, email and resume file name. A name is only matched where the row is
-// about an election they stand in: a namesake's rows elsewhere are not theirs.
+// name, email and resume file name. A review row names the candidate's account;
+// an older one has only the name, so every row with that name loses it.
 func (q *Queries) RemovalScrubAudit(ctx context.Context, arg RemovalScrubAuditParams) error {
-	_, err := q.db.Exec(ctx, removalScrubAudit,
-		arg.UserID,
-		arg.Email,
-		arg.ElectionIds,
-		arg.Name,
-	)
+	_, err := q.db.Exec(ctx, removalScrubAudit, arg.UserID, arg.Email, arg.Name)
+	return err
+}
+
+const removalSignups = `-- name: RemovalSignups :exec
+DELETE FROM buzz_mentorship_enrollment WHERE "userId" = $1
+`
+
+// Before the KIN seat of RemovalDelete: the signup is locked first, as every
+// SASE KIN call does (mentorship_officer.sql).
+func (q *Queries) RemovalSignups(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, removalSignups, userID)
 	return err
 }
 

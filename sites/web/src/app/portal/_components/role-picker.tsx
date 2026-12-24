@@ -2,7 +2,7 @@
 
 import { useMutation } from "@connectrpc/connect-query";
 import type { UserRole } from "@buzz/auth/roles";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
@@ -58,6 +58,7 @@ export function RolePicker({
   displayName,
   select = true,
   shortcut,
+  onSaved,
 }: {
   memberId: string;
   role: UserRole;
@@ -66,15 +67,22 @@ export function RolePicker({
   select?: boolean;
   /** One button for the usual change, behind the same confirm step. */
   shortcut?: { role: UserRole; label: string };
+  /**
+   * Where focus goes after a change, for a list whose row moves or remounts and
+   * so has nothing left to give the focus back to.
+   */
+  onSaved?: () => void;
 }) {
   const invalidate = useInvalidate();
   const [next, setNext] = useState<UserRole | null>(null);
+  const saved = useRef(false);
   // The mutation lives here so a refusal closes this dialog before it is
   // reported: an error written to the page behind an open modal is hidden from
   // everyone, screen readers included. A success remounts the picker (it is
   // keyed on the role), which closes the dialog as well.
   const setRole = useMutation(MemberService.method.setRole, {
     onSuccess: async () => {
+      saved.current = true;
       // `next` is still the role that was asked for: the dialog cannot close
       // while the call is out.
       toast.success(`${displayName} is now ${roleLabel(next ?? role)}.`);
@@ -135,7 +143,14 @@ export function RolePicker({
           if (!open && !pending) setNext(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            if (saved.current && onSaved) {
+              event.preventDefault();
+              onSaved();
+            }
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               Change {displayName} to {next ? roleLabel(next) : "this role"}?

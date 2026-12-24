@@ -112,7 +112,10 @@ func (q *Queries) ResumeInfo(ctx context.Context, userid string) (ResumeInfoRow,
 
 const saveResume = `-- name: SaveResume :one
 INSERT INTO buzz_resume ("userId", "fileName", "mimeType", "byteSize", "fileBytes", "uploadedAt")
-VALUES ($1, $2, $3, $4, $5, now())
+SELECT u.id, $2, $3, $4, $5, now()
+FROM buzz_user u
+WHERE u.id = $1 AND u.email NOT LIKE '%@removed.invalid'
+FOR SHARE
 ON CONFLICT ("userId") DO UPDATE SET
   "fileName" = EXCLUDED."fileName",
   "mimeType" = EXCLUDED."mimeType",
@@ -123,7 +126,7 @@ RETURNING "uploadedAt"
 `
 
 type SaveResumeParams struct {
-	UserId    string
+	ID        string
 	FileName  string
 	MimeType  string
 	ByteSize  int32
@@ -131,10 +134,12 @@ type SaveResumeParams struct {
 }
 
 // One resume per member: a new upload replaces the old one. Returns the time
-// both the insert and the update stamp.
+// both the insert and the update stamp, and no row for a removed account: an
+// upload can still be arriving when the account goes. FOR SHARE makes it wait
+// for a removal that is under way and then read what it left.
 func (q *Queries) SaveResume(ctx context.Context, arg SaveResumeParams) (time.Time, error) {
 	row := q.db.QueryRow(ctx, saveResume,
-		arg.UserId,
+		arg.ID,
 		arg.FileName,
 		arg.MimeType,
 		arg.ByteSize,

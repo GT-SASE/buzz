@@ -2,6 +2,8 @@ package member
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -15,7 +17,7 @@ import (
 
 // Removing an account: RemoveSelf by the member, Remove by a super admin. The
 // row stays and goes anonymous; db/queries/buzz/removal.sql says what happens
-// to everything else.
+// to everything else. Sweep, run daily, clears what landed on the row after.
 
 // removedDomain ends the email of a removed account. removal.sql writes it, and
 // the queries that list people leave it out.
@@ -85,40 +87,37 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 			}
 			return rpc.Refuse(connect.CodeFailedPrecondition, message)
 		}
-
-		// The seats first: the event rows are what the RSVPs, cancels and officer
-		// edits queue on.
-		if after, err = s.seats.Release(ctx, tx, id); err != nil {
+		// Someone who was an officer does not take their own name off what they did.
+		if self {
+			acted, err := q.RemovalActorHistory(ctx, id)
+			if err != nil {
+				return err
+			}
+			if acted {
+				return rpc.Refuse(connect.CodeFailedPrecondition, "You have officer history. Ask a super admin to remove your account.")
+			}
+		}
+		// The elections are locked before the ballot is read, so a flip to voting
+		// lands before or after the removal and never under it.
+		if err := q.RemovalLockElections(ctx, id); err != nil {
 			return err
 		}
-		// The elections are locked before the nominations are read, so a flip to
-		// voting lands before or after the withdrawal and never under it.
-		elections, err := q.RemovalLockElections(ctx, id)
+		voting, err := q.RemovalOnBallot(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := q.RemovalNominations(ctx, id); err != nil {
-			return err
+		if voting {
+			return rpc.Refuse(connect.CodeFailedPrecondition, "Voting is open. Try again after it closes.")
 		}
-		if err := q.RemovalStatements(ctx, id); err != nil {
-			return err
-		}
+
 		name := target.Name.String
 		if name == "" {
 			name = target.Email
 		}
-		if err := q.RemovalScrubAudit(ctx, buzz.RemovalScrubAuditParams{
-			UserID: id, Email: target.Email, Name: name, ElectionIds: elections,
-		}); err != nil {
+		if err := q.RemovalScrubAudit(ctx, buzz.RemovalScrubAuditParams{UserID: id, Email: target.Email, Name: name}); err != nil {
 			return err
 		}
-		if _, err := q.DeleteSessionsOf(ctx, id); err != nil {
-			return err
-		}
-		if _, err := q.DeleteBoardPhoto(ctx, id); err != nil {
-			return err
-		}
-		if err := q.RemovalDelete(ctx, buzz.RemovalDeleteParams{UserID: id, Email: target.Email}); err != nil {
+		if after, err = s.clear(ctx, tx, id, target.Email); err != nil {
 			return err
 		}
 		if err := q.RemovalAnonymise(ctx, id); err != nil {
@@ -134,4 +133,66 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 	}
 	after(ctx)
 	return nil
+}
+
+// clear gives up and deletes what the account holds, inside tx, with its
+// elections locked. It is safe to run again on an account already cleared. The
+// function it returns is Seats.Release's.
+func (s *Service) clear(ctx context.Context, tx pgx.Tx, id, email string) (func(context.Context), error) {
+	q := s.q.WithTx(tx)
+	// The seats first: the event rows are what the RSVPs, cancels and officer
+	// edits queue on.
+	after, err := s.seats.Release(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.RemovalNominations(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := q.RemovalStatements(ctx, id); err != nil {
+		return nil, err
+	}
+	if _, err := q.DeleteSessionsOf(ctx, id); err != nil {
+		return nil, err
+	}
+	if _, err := q.DeleteBoardPhoto(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := q.RemovalSignups(ctx, id); err != nil {
+		return nil, err
+	}
+	return after, q.RemovalDelete(ctx, buzz.RemovalDeleteParams{UserID: id, Email: email})
+}
+
+// Sweep clears what was written to removed accounts after they were removed, by
+// requests already past their sign-in check: a seat taken then goes to the line.
+// The daily cron runs it. One account's failure does not stop the others.
+func (s *Service) Sweep(ctx context.Context) error {
+	ids, err := s.q.RemovalLeftovers(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, id := range ids {
+		var after func(context.Context)
+		err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := s.q.WithTx(tx)
+			locked, err := q.LockUsersForRemoval(ctx, []string{id})
+			if err != nil || len(locked) == 0 || !isRemoved(locked[0].Email) {
+				return err
+			}
+			if err := q.RemovalLockElections(ctx, id); err != nil {
+				return err
+			}
+			after, err = s.clear(ctx, tx, id, locked[0].Email)
+			return err
+		})
+		switch {
+		case err != nil:
+			failed = append(failed, fmt.Errorf("sweeping removed account %s: %w", id, err))
+		case after != nil:
+			after(ctx)
+		}
+	}
+	return errors.Join(failed...)
 }

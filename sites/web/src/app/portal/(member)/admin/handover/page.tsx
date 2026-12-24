@@ -32,7 +32,7 @@ async function HandoverBody() {
     <HydrateClient>
       <PortalHeader
         title="Officer handover"
-        body="Run this after an election: give the winners officer access and remove it from people who have left. Flags are advice. Nothing changes until you confirm it."
+        body="Run this after an election: give the winners officer access and remove it from people who have left. Review notes are advice. Nothing changes until you confirm it."
       />
       <Section size="sm">
         <HandoverList viewerId={session.user.id} />

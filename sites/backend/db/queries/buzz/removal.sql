@@ -16,7 +16,7 @@ WHERE id = ANY(@ids::text[])
 ORDER BY id
 FOR NO KEY UPDATE;
 
--- name: RemovalLockElections :many
+-- name: RemovalLockElections :exec
 -- The elections the member stands in, locked against a phase flip.
 SELECT e.id FROM buzz_election e
 WHERE e.id IN (
@@ -27,6 +27,20 @@ WHERE e.id IN (
 )
 ORDER BY e.id
 FOR SHARE;
+
+-- name: RemovalOnBallot :one
+-- Whether the member is on a ballot that is taking votes. Read once
+-- RemovalLockElections holds the elections.
+SELECT EXISTS (
+  SELECT 1 FROM buzz_election_candidate c
+  JOIN buzz_election_position p ON p.id = c."positionId"
+  JOIN buzz_election e ON e.id = p."electionId"
+  WHERE c."userId" = @user_id AND c.status = 'approved' AND e.phase = 'voting'
+);
+
+-- name: RemovalActorHistory :one
+-- Whether the member did something the audit log records. Only officers do.
+SELECT EXISTS (SELECT 1 FROM buzz_audit_log WHERE "actorId" = @user_id);
 
 -- name: RemovalNominations :exec
 -- Candidacies in elections still taking nominations are withdrawn, as the
@@ -40,6 +54,11 @@ WHERE c."positionId" = p.id AND p."electionId" = e.id
 -- What the member wrote on the ballots they are still on.
 UPDATE buzz_election_candidate SET statement = '' WHERE "userId" = @user_id;
 
+-- name: RemovalSignups :exec
+-- Before the KIN seat of RemovalDelete: the signup is locked first, as every
+-- SASE KIN call does (mentorship_officer.sql).
+DELETE FROM buzz_mentorship_enrollment WHERE "userId" = @user_id;
+
 -- name: RemovalDelete :exec
 -- Everything else that is the member's alone. Sessions are DeleteSessionsOf and
 -- the headshot is DeleteBoardPhoto. RSVPs and the waitlist have been given up as
@@ -52,14 +71,13 @@ WITH rsvp AS (DELETE FROM buzz_event_rsvp v WHERE v."userId" = @user_id::text),
      resume AS (DELETE FROM buzz_resume r WHERE r."userId" = @user_id::text),
      notification AS (DELETE FROM buzz_notification_preference n WHERE n."userId" = @user_id::text),
      leaderboard AS (DELETE FROM buzz_leaderboard_preference l WHERE l."userId" = @user_id::text),
-     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = @user_id::text),
-     mentorship AS (DELETE FROM buzz_mentorship_enrollment m WHERE m."userId" = @user_id::text)
+     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = @user_id::text)
 DELETE FROM buzz_kin_membership k WHERE k."userId" = @user_id::text;
 
 -- name: RemovalScrubAudit :exec
 -- The audit log keeps who did what and when, and loses the removed person's
--- name, email and resume file name. A name is only matched where the row is
--- about an election they stand in: a namesake's rows elsewhere are not theirs.
+-- name, email and resume file name. A review row names the candidate's account;
+-- an older one has only the name, so every row with that name loses it.
 UPDATE buzz_audit_log SET
   "targetLabel" = CASE
     WHEN ("targetType" = 'member' AND "targetId" = @user_id::text) OR lower("targetLabel") = lower(@email::text)
@@ -68,16 +86,16 @@ UPDATE buzz_audit_log SET
     WHEN action = 'resume.download' AND "targetId" = @user_id::text
       THEN after || '{"fileName": "removed"}'::jsonb
     WHEN action = 'election.review_candidate'
-      AND (lower(after->>'candidate') = lower(@email::text)
-        OR ("targetId" = ANY(@election_ids::text[]) AND lower(after->>'candidate') = lower(@name::text)))
+      AND (after->>'candidateUserId' = @user_id::text
+        OR (after->>'candidateUserId' IS NULL AND lower(after->>'candidate') IN (lower(@email::text), lower(@name::text))))
       THEN after || '{"candidate": "Former member"}'::jsonb
     WHEN action = 'export.roster' AND lower(after->>'search') IN (lower(@email::text), lower(@name::text))
-      THEN after - 'search'
+      THEN after || '{"search": "removed"}'::jsonb
     ELSE after END
 WHERE ("targetType" = 'member' AND "targetId" = @user_id::text)
    OR lower("targetLabel") = lower(@email::text)
    OR (action = 'election.review_candidate'
-     AND (lower(after->>'candidate') = lower(@email::text) OR "targetId" = ANY(@election_ids::text[])))
+     AND (after->>'candidateUserId' = @user_id::text OR lower(after->>'candidate') IN (lower(@email::text), lower(@name::text))))
    OR (action = 'export.roster' AND lower(after->>'search') IN (lower(@email::text), lower(@name::text)));
 
 -- name: RemovalAnonymise :exec
@@ -87,3 +105,29 @@ UPDATE buzz_user SET
   "emailVerified" = NULL,
   image = NULL
 WHERE id = @user_id;
+
+-- name: RemovalLeftovers :many
+-- Removed accounts that hold something again: a request that was past its
+-- sign-in check can write after the removal. The daily sweep clears these.
+SELECT u.id FROM buzz_user u
+WHERE u.email LIKE '%@removed.invalid' AND (
+     EXISTS (SELECT 1 FROM buzz_event_rsvp x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_event_waitlist x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_account x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_session x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_member_profile x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_resume x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_board_photo x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_notification_preference x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_leaderboard_preference x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_committee_application x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_mentorship_enrollment x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_kin_membership x WHERE x."userId" = u.id)
+  OR EXISTS (
+    SELECT 1 FROM buzz_election_candidate c
+    JOIN buzz_election_position p ON p.id = c."positionId"
+    JOIN buzz_election e ON e.id = p."electionId"
+    WHERE c."userId" = u.id AND (c.statement <> '' OR e.phase = 'nominating')
+  )
+)
+ORDER BY u.id;

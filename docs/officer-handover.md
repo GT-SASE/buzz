@@ -7,7 +7,8 @@ Do this once a year, after elections and before the old board leaves. No coding 
 A super admin is the only person who can give or remove officer access.
 
 - Always have at least two, and one of them should not be graduating this year.
-- Nobody can change their own role. Before you leave, make your replacement a super admin and ask them to remove your access.
+- To make your replacement a super admin: give them officer access first (step 3), then choose **Super admin** from the role menu on the same screen.
+- Nobody can change their own role. Before you leave, ask your replacement to remove your access.
 
 ## 2. Publish the election results
 
@@ -20,8 +21,9 @@ Winning an election does **not** give officer access. Do step 3 next.
 
 Open **Officer**, then **Officer handover** (super admins only).
 
-- **Winners without officer access:** press **Give officer access** for each.
-- **Officers and super admins:** read the "Review" notes (graduation year passed, or no seat in the latest election). They are only suggestions. Press **Remove access** for people who have left the board. Some officers are not elected, so check before removing.
+- Check the line that says which election results the screen used. A special election covers only its own seats.
+- **Winners without officer access:** press **Give officer access** for each. If a seat says **Tied for**, settle who holds it first. Seats under **No winner** need filling another way.
+- **Officers and super admins:** read the "Review" notes (graduation year passed, graduates this year, or no seat in the latest election). They are only suggestions. Press **Remove access** for people who have left the board. Some officers are not elected, so check before removing.
 - Everything you change is recorded under **Audit log**.
 
 ## 4. Set up SASE KIN for the new semester
@@ -31,6 +33,8 @@ Each fall and spring, open **Officer**, then **SASE KIN**. New semesters start w
 ## 5. Accounts and privacy
 
 - A member can remove their own account in **Settings**. A super admin can remove one from the member's page. It cannot be undone.
+- Anyone who has been an officer asks a super admin to remove their account. A candidate cannot be removed while voting is open.
+- Restoring a database backup brings removed people back. Remove them again.
 - Never share a password in chat or email. Use the chapter's password manager, if it has one.
 
 ## 6. Outside accounts

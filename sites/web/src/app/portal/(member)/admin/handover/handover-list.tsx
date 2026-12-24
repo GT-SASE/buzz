@@ -2,6 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
+import { useRef } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
@@ -24,10 +25,18 @@ import { handover, type HandoverRow } from "~/rpc/shapes-a";
 function flags(person: HandoverRow, resultsPublished: boolean) {
   return [
     person.graduationPassed && "Graduation year has passed",
+    person.graduatesThisYear && "Graduates this year",
     resultsPublished &&
-      person.seats.length === 0 &&
+      elected(person).length === 0 &&
       "No seat in the latest election",
   ].filter((flag) => flag !== false);
+}
+
+function elected(person: HandoverRow) {
+  return [
+    ...person.seats,
+    ...person.tiedSeats.map((seat) => `Tied for ${seat}`),
+  ];
 }
 
 function Person({
@@ -60,7 +69,7 @@ function Person({
             "Last check-in",
             person.lastCheckInAt ? formatDate(person.lastCheckInAt) : "Never",
           ],
-          ["Elected seat", person.seats.join(", ") || "None"],
+          ["Elected seat", elected(person).join(", ") || "None"],
         ].map(([term, value]) => (
           <div key={term}>
             <dt className="text-ink-muted">{term}</dt>
@@ -98,6 +107,9 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
     {},
     { select: handover },
   );
+  // Focus goes to a section's heading after a change made in it.
+  const winners = useRef<HTMLHeadingElement>(null);
+  const access = useRef<HTMLHeadingElement>(null);
 
   if (query.isPending) {
     return (
@@ -118,7 +130,8 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
     );
   }
 
-  const { people, resultsPublished } = query.data;
+  const { people, resultsPublished, year, electionTitles, openSeats } =
+    query.data;
   const officers = people.filter((person) => person.role !== "MEMBER");
   const waiting = people.filter((person) => person.role === "MEMBER");
   const superAdmins = officers.filter(
@@ -141,9 +154,19 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
       )}
 
       <section aria-labelledby="winners-without-access">
-        <h2 id="winners-without-access" className={sectionTitle}>
+        <h2
+          id="winners-without-access"
+          ref={winners}
+          tabIndex={-1}
+          className={sectionTitle}
+        >
           Winners without officer access
         </h2>
+        {resultsPublished && (
+          <p className="text-ink-muted text-body-sm mt-2">
+            {`Results used: ${electionTitles.join(", ")} (${year}). A special election covers only its own seats.`}
+          </p>
+        )}
         {waiting.length > 0 ? (
           <ul role="list" className="mt-4 grid gap-3">
             {waiting.map((person) => (
@@ -158,6 +181,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
                   displayName={person.name ?? person.email}
                   select={false}
                   shortcut={{ role: "ADMIN", label: "Give officer access" }}
+                  onSaved={() => winners.current?.focus()}
                 />
               </Person>
             ))}
@@ -169,10 +193,20 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
               : "No election results have been published yet."}
           </p>
         )}
+        {openSeats.length > 0 && (
+          <p className="text-ink-muted text-body-sm mt-3">
+            {`No winner: ${openSeats.join(", ")}.`}
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="people-with-access">
-        <h2 id="people-with-access" className={sectionTitle}>
+        <h2
+          id="people-with-access"
+          ref={access}
+          tabIndex={-1}
+          className={sectionTitle}
+        >
           Officers and super admins
         </h2>
         <ul role="list" className="mt-4 grid gap-3">
@@ -192,6 +226,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
                   role={person.role}
                   displayName={person.name ?? person.email}
                   shortcut={{ role: "MEMBER", label: "Remove access" }}
+                  onSaved={() => access.current?.focus()}
                 />
               )}
             </Person>

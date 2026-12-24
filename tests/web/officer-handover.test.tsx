@@ -168,6 +168,12 @@ describe("the handover list", () => {
       ).toBeNull(),
     );
     expect(screen.queryByText("There is only one super admin.")).toBeNull();
+    // The row that opened the dialog is gone, so focus goes to its section.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe(
+        "Winners without officer access",
+      ),
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Remove access: Tia Two" }),
@@ -176,6 +182,43 @@ describe("the handover list", () => {
       await screen.findByRole("button", { name: "Change role" }),
     );
     await waitFor(() => expect(asked[1]).toEqual(["two", Role.MEMBER]));
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe(
+        "Officers and super admins",
+      ),
+    );
+  });
+
+  it("names the results it uses, ties, empty seats and this year's graduates", async () => {
+    renderWithRpc(<HandoverList viewerId="me" />, (router) => {
+      router.service(MemberService, {
+        handover: () => ({
+          resultsPublished: true,
+          year: "2026-2027",
+          electionTitles: ["Treasurer by-election", "Spring election"],
+          openSeats: ["Secretary", "Webmaster"],
+          people: [
+            person("me", "Sam Super", Role.SUPER_ADMIN),
+            person("tie", "Tia Tie", Role.ADMIN, {
+              tiedSeats: ["President"],
+              graduationYear: 2027,
+              graduatesThisYear: true,
+            }),
+          ],
+        }),
+      });
+    });
+
+    const tie = await row("Tia Tie");
+    expect(tie.getByText("Tied for President")).toBeTruthy();
+    expect(tie.getByText("Review: Graduates this year")).toBeTruthy();
+    expect(tie.queryByText(/No seat/)).toBeNull();
+    expect(
+      screen.getByText(
+        "Results used: Treasurer by-election, Spring election (2026-2027). A special election covers only its own seats.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("No winner: Secretary, Webmaster.")).toBeTruthy();
   });
 });
 
@@ -201,7 +244,7 @@ describe("removing an account", () => {
     });
 
     const button = await screen.findByRole("button", {
-      name: "Remove Ada's account",
+      name: "Remove account",
     });
     const field = screen.getByLabelText("Type REMOVE to confirm");
     await user.type(field, "remove{Enter}");
@@ -229,6 +272,21 @@ describe("removing an account", () => {
 
     expect(
       await screen.findByText(/Change their role to Member first/),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Type REMOVE to confirm")).toBeNull();
+  });
+
+  it("tells a former officer to ask, before they type anything", async () => {
+    renderWithRpc(<RemoveAccountSettings officer={false} />, (router) => {
+      router.service(MemberService, {
+        profile: () => ({ officerHistory: true }),
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        "You have officer history. Ask a super admin to remove your account.",
+      ),
     ).toBeTruthy();
     expect(screen.queryByLabelText("Type REMOVE to confirm")).toBeNull();
   });

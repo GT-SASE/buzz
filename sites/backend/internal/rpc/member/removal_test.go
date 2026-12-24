@@ -61,9 +61,9 @@ func (r rig) seat(t *testing.T, election, position string, ballots map[string]in
 func TestHandover(t *testing.T) {
 	r := newRig(t)
 	r.people(t)
-	r.svc.now = func() time.Time { return at("2031-09-01T12:00:00Z") }
-	// The class of 2031 has left once the school year of fall 2031 starts.
-	r.exec(t, `INSERT INTO buzz_member_profile ("userId", "graduationYear") VALUES ('officer', 2031), ('super', 2032)`)
+	// Spring: the class of 2031 graduates this year, and the class of 2030 has left.
+	r.svc.now = func() time.Time { return at("2031-04-02T12:00:00Z") }
+	r.exec(t, `INSERT INTO buzz_member_profile ("userId", "graduationYear") VALUES ('officer', 2030), ('super', 2031), ('creator', 2032)`)
 	r.event(t, "kept", at("2031-03-01T18:00:00Z"), false)
 	r.event(t, "gone", at("2031-04-01T18:00:00Z"), true)
 	r.checkIn(t, "officer", "kept", 10, at("2031-03-01T18:05:00Z"))
@@ -82,14 +82,17 @@ func TestHandover(t *testing.T) {
 		t.Fatalf("before any election: %v published %v, want %v and false", got, before.ResultsPublished, want)
 	}
 	olive := before.People[1]
-	if olive.GetGraduationYear() != 2031 || !olive.GraduationPassed || olive.Role != buzzv1.Role_ROLE_ADMIN || olive.Email != "officer@gatech.edu" {
-		t.Errorf("the officer = %v, want a 2031 graduate who has left", olive)
+	if olive.GetGraduationYear() != 2030 || !olive.GraduationPassed || olive.GraduatesThisYear || olive.Role != buzzv1.Role_ROLE_ADMIN || olive.Email != "officer@gatech.edu" {
+		t.Errorf("the officer = %v, want a 2030 graduate who has left", olive)
+	}
+	if this, later := before.People[0], before.People[2]; !this.GraduatesThisYear || this.GraduationPassed || later.GraduatesThisYear || later.GraduationPassed {
+		t.Errorf("this year's graduate = %v and next year's = %v", this, later)
 	}
 	if got := olive.LastCheckInAt.AsTime(); !got.Equal(at("2031-03-01T18:05:00Z")) {
 		t.Errorf("last check-in %v, want the one at the event that is not archived", got)
 	}
-	if p := before.People[0]; p.GraduationPassed || p.LastCheckInAt != nil || len(p.Seats) != 0 {
-		t.Errorf("the super admin = %v, want nothing to say about them", p)
+	if p := before.People[0]; p.LastCheckInAt != nil || len(p.Seats) != 0 {
+		t.Errorf("the super admin = %v, want no check-in and no seat", p)
 	}
 
 	r.election(t, "done", "2030-2031", "published", "President", map[string]int{"officer": 2})
@@ -323,6 +326,12 @@ func TestRemoval(t *testing.T) {
 		t.Errorf("the board = %v %v %v, want one open seat", seats, published, err)
 	}
 
+	// The attendance file adds up to the count, with no address for them.
+	exported, err := r.svc.q.EventExportRows(t.Context(), buzz.EventExportRowsParams{EventId: "past", Limit: 10})
+	if err != nil || len(exported) != 1 || exported[0].Email != "" || exported[0].Name.String != "Former member" {
+		t.Errorf("the attendance file = %+v %v, want the one check-in with no address", exported, err)
+	}
+
 	// No list has them.
 	list, err := r.officer().List(t.Context(), connect.NewRequest(&buzzv1.MemberServiceListRequest{}))
 	members := must(t, list, err)
@@ -354,4 +363,185 @@ func TestRemoval(t *testing.T) {
 	// The same Google account is free to sign up again.
 	r.exec(t, `INSERT INTO buzz_user (id, email, role) VALUES ('again', 'gone@gatech.edu', 'MEMBER')`)
 	r.exec(t, `INSERT INTO buzz_account ("userId", type, provider, "providerAccountId") VALUES ('again', 'oidc', 'google', 'g-1')`)
+}
+
+// The seats are those of every published election of the latest school year, the
+// newest election deciding each position, so that a special election for one seat
+// takes nothing from the rest of the board.
+func TestHandoverAcrossASpecialElection(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	for _, id := range []string{"old", "new", "other"} {
+		r.user(t, id, nil, "MEMBER")
+	}
+	r.election(t, "before", "2029-2030", "published", "Historian", map[string]int{"old": 1})
+	r.election(t, "main", "2030-2031", "published", "President", map[string]int{"officer": 2})
+	r.seat(t, "main", "Treasurer", map[string]int{"member": 1})
+	r.seat(t, "main", "Secretary", map[string]int{})
+	r.seat(t, "main", "Webmaster", map[string]int{"creator": 1, "super": 1})
+	r.election(t, "special", "2030-2031", "published", "Treasurer", map[string]int{"new": 1})
+	r.election(t, "running", "2030-2031", "nominating", "President", map[string]int{"other": 0})
+
+	res := handover(t, r.super())
+	if res.Year != "2030-2031" || !slices.Equal(res.ElectionTitles, []string{"special", "main"}) {
+		t.Errorf("results of %q, %q, want the two of 2030-2031, newest first", res.ElectionTitles, res.Year)
+	}
+	if !slices.Equal(res.OpenSeats, []string{"Secretary"}) {
+		t.Errorf("open seats = %v, want the one nobody stood for", res.OpenSeats)
+	}
+	seats, tied := map[string][]string{}, map[string][]string{}
+	for _, p := range res.People {
+		seats[p.Id], tied[p.Id] = p.Seats, p.TiedSeats
+	}
+	for id, want := range map[string][]string{"officer": {"President"}, "new": {"Treasurer"}, "creator": nil, "super": nil} {
+		if !slices.Equal(seats[id], want) {
+			t.Errorf("%s's seats = %v, want %v", id, seats[id], want)
+		}
+	}
+	for _, id := range []string{"creator", "super"} {
+		if !slices.Equal(tied[id], []string{"Webmaster"}) {
+			t.Errorf("%s's tied seats = %v, want Webmaster", id, tied[id])
+		}
+	}
+	for _, id := range []string{"member", "old", "other"} {
+		if _, listed := seats[id]; listed {
+			t.Errorf("%s is listed, and holds no seat of this year and no access", id)
+		}
+	}
+
+	// A winner whose account is removed leaves their seat without one.
+	if err := remove(t, r.super(), "new"); err != nil {
+		t.Fatal(err)
+	}
+	if got := handover(t, r.super()).OpenSeats; !slices.Equal(got, []string{"Treasurer", "Secretary"}) {
+		t.Errorf("open seats = %v, want the removed winner's too", got)
+	}
+}
+
+// A candidate on the ballot cannot be removed while the voting is open: the
+// ballot would show nobody, and a win would leave the seat empty.
+func TestRemovalWaitsForVotingToClose(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "stands", ptr("Cal Candidate"), "MEMBER")
+	r.election(t, "vote", "2031-2032", "voting", "President", map[string]int{"stands": 0, "member": 0})
+	r.exec(t, `UPDATE buzz_election_candidate SET status = 'rejected' WHERE "userId" = 'member'`)
+
+	const open = "Voting is open. Try again after it closes."
+	rpctest.Refused(t, "Remove of a candidate", remove(t, r.super(), "stands"), connect.CodeFailedPrecondition, open)
+	rpctest.Refused(t, "RemoveSelf of a candidate", removeSelf(t, r.as("stands", "MEMBER")), connect.CodeFailedPrecondition, open)
+	if n := r.count(t, `SELECT count(*) FROM buzz_user WHERE email LIKE '%@removed.invalid'`) + r.count(t, `SELECT count(*) FROM buzz_audit_log`); n != 0 {
+		t.Fatalf("the refused calls wrote %d rows", n)
+	}
+	// A candidacy that is not on the ballot holds nobody.
+	if err := removeSelf(t, r.member()); err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `UPDATE buzz_election SET phase = 'closed' WHERE id = 'vote'`)
+	if err := removeSelf(t, r.as("stands", "MEMBER")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An officer who was demoted cannot take their name off what they did.
+func TestRemoveSelfKeepsOfficerHistory(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "was", ptr("Fran Former"), "MEMBER")
+	r.exec(t, `INSERT INTO buzz_audit_log ("actorId", action, "targetType") VALUES ('was', 'export.roster', 'roster')`)
+
+	history := func(id string) bool {
+		res, err := r.as(id, "MEMBER").Profile(t.Context(), connect.NewRequest(&buzzv1.MemberServiceProfileRequest{}))
+		return must(t, res, err).OfficerHistory
+	}
+	if !history("was") || history("member") {
+		t.Error("Profile does not say who has officer history")
+	}
+	rpctest.Refused(t, "RemoveSelf with officer history", removeSelf(t, r.as("was", "MEMBER")), connect.CodeFailedPrecondition,
+		"You have officer history. Ask a super admin to remove your account.")
+	if n := r.count(t, `SELECT count(*) FROM buzz_user WHERE email LIKE '%@removed.invalid'`); n != 0 {
+		t.Fatal("it was removed anyway")
+	}
+	if err := remove(t, r.super(), "was"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A review row is scrubbed by the account it names, so a namesake's rows stay.
+// An older row has only the name, and every one with that name is scrubbed.
+func TestRemovalScrubsReviewsAndSearches(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "gone", ptr("Gina Gone"), "MEMBER")
+	r.user(t, "namesake", ptr("Gina Gone"), "MEMBER")
+	r.exec(t, `INSERT INTO buzz_audit_log (id, "actorId", action, "targetType", "targetId", after) VALUES
+		('theirs', 'officer', 'election.review_candidate', 'election', 'deleted', '{"candidate": "Gina Gone", "candidateUserId": "gone"}'),
+		('namesakes', 'officer', 'election.review_candidate', 'election', 'deleted', '{"candidate": "Gina Gone", "candidateUserId": "namesake"}'),
+		('old', 'officer', 'election.review_candidate', 'election', 'withdrawn', '{"candidate": "gina gone"}'),
+		('search', 'officer', 'export.roster', 'roster', NULL, '{"rows": 1, "search": "Gina Gone"}')`)
+
+	if err := remove(t, r.super(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{
+		"theirs":    `{"candidate": "Former member", "candidateUserId": "gone"}`,
+		"namesakes": `{"candidate": "Gina Gone", "candidateUserId": "namesake"}`,
+		"old":       `{"candidate": "Former member"}`,
+		"search":    `{"rows": 1, "search": "removed"}`,
+	} {
+		if n := r.count(t, `SELECT count(*) FROM buzz_audit_log WHERE id = $1 AND after = $2::jsonb`, id, want); n != 1 {
+			t.Errorf("%s was not left as %s", id, want)
+		}
+	}
+}
+
+// A request that was past its sign-in check can still write after the account
+// has gone. The daily sweep takes that off again, and a seat goes to the line.
+func TestSweepClearsWhatLandedLate(t *testing.T) {
+	r := newRig(t)
+	r.people(t)
+	r.user(t, "gone", ptr("Gina Gone"), "MEMBER")
+	r.user(t, "waiting", ptr("Wes Waiting"), "MEMBER")
+	if err := remove(t, r.super(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.Sweep(t.Context()); err != nil {
+		t.Fatalf("a sweep with nothing to do: %v", err)
+	}
+
+	r.event(t, "full", time.Now().Add(48*time.Hour), false)
+	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id = 'full'`)
+	r.election(t, "open", "2031-2032", "nominating", "President", map[string]int{"gone": 0})
+	r.election(t, "done", "2030-2031", "published", "President", map[string]int{"gone": 1})
+	for _, q := range []string{
+		`INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone')`,
+		`INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting')`,
+		`INSERT INTO buzz_committee_cycle (id, "closesAt") VALUES ('fall-2031', now())`,
+		`INSERT INTO buzz_committee_application ("userId", cycle, "wantsEvents", "discordHandle") VALUES ('gone', 'fall-2031', true, 'gina')`,
+		`INSERT INTO buzz_mentorship_enrollment ("userId", role, year, note) VALUES ('gone', 'mentee', '2031-2032', 'call me')`,
+		`INSERT INTO buzz_member_profile ("userId", "graduationYear") VALUES ('gone', 2032)`,
+	} {
+		r.exec(t, q)
+	}
+
+	if err := r.svc.Sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{
+		`SELECT count(*) FROM buzz_event_rsvp WHERE "userId" = 'gone'`:                             0,
+		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`:   1,
+		`SELECT count(*) FROM buzz_committee_application`:                                          0,
+		`SELECT count(*) FROM buzz_mentorship_enrollment`:                                          0,
+		`SELECT count(*) FROM buzz_member_profile WHERE "userId" = 'gone'`:                         0,
+		`SELECT count(*) FROM buzz_election_candidate WHERE id = 'open-President-gone'`:            0,
+		`SELECT count(*) FROM buzz_election_candidate WHERE "userId" = 'gone' AND statement <> ''`: 0,
+		// The row stays anonymous, the others are untouched, and nothing new is logged.
+		`SELECT count(*) FROM buzz_user WHERE id = 'gone' AND email LIKE '%@removed.invalid'`: 1,
+		`SELECT count(*) FROM buzz_user WHERE id = 'waiting' AND name = 'Wes Waiting'`:        1,
+		`SELECT count(*) FROM buzz_audit_log`:                                                 1,
+	} {
+		if n := r.count(t, query); n != want {
+			t.Errorf("%s = %d, want %d", query, n, want)
+		}
+	}
 }

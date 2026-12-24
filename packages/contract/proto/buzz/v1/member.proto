@@ -284,12 +284,16 @@ message HandoverPerson {
   string email = 3;
   Role role = 4;
   optional int32 graduation_year = 5;
-  // Their graduation year is over: a school year has started since (July 25th).
+  // Their graduation year is before this calendar year.
   bool graduation_passed = 6;
   // Their latest check-in at an event that is not archived.
   google.protobuf.Timestamp last_check_in_at = 7;
-  // The positions they won in the latest published election.
+  // The positions they won outright, in the results the response names.
   repeated string seats = 8;
+  // Their graduation year is this calendar year.
+  bool graduates_this_year = 9;
+  // The positions they tied for the most votes in.
+  repeated string tied_seats = 10;
 }
 
 message MemberServiceHandoverResponse {
@@ -297,6 +301,12 @@ message MemberServiceHandoverResponse {
   repeated HandoverPerson people = 1;
   // False until an election has been published: nobody has a seat to lack.
   bool results_published = 2;
+  // The school year of the results, and the titles of its published elections,
+  // newest first. The newest election that has a position decides it.
+  string year = 3;
+  repeated string election_titles = 4;
+  // Positions of those elections that nobody holds.
+  repeated string open_seats = 5;
 }
 
 message MemberServiceRemoveSelfRequest {
@@ -352,6 +362,9 @@ message MemberServiceProfileRequest {}
 
 message MemberServiceProfileResponse {
   optional int32 graduation_year = 1;
+  // The caller has acted as an officer, so only a super admin can remove their
+  // account.
+  bool officer_history = 2;
 }
 
 message MemberServiceSetProfileRequest {

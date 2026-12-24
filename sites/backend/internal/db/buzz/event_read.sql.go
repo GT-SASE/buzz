@@ -168,10 +168,11 @@ func (q *Queries) EventDetailByID(ctx context.Context, id string) (EventDetailBy
 }
 
 const eventExportRows = `-- name: EventExportRows :many
-SELECT c."userId", u.name, u.email, c.method, c."pointsEarned", c."checkedInAt"
+SELECT c."userId", u.name,
+  (CASE WHEN u.email LIKE '%@removed.invalid' THEN '' ELSE u.email END)::text AS email, c.method, c."pointsEarned", c."checkedInAt"
 FROM buzz_event_check_in c
 JOIN buzz_user u ON u.id = c."userId"
-WHERE c."eventId" = $1 AND u.email NOT LIKE '%@removed.invalid'
+WHERE c."eventId" = $1
 ORDER BY c."checkedInAt" DESC
 LIMIT $2
 `
@@ -190,7 +191,8 @@ type EventExportRowsRow struct {
 	CheckedInAt  time.Time
 }
 
-// The door list of one event for the CSV, capped by the caller.
+// The door list of one event for the CSV, capped by the caller. A removed
+// account stays, as on EventRoster, so the file adds up to the count.
 func (q *Queries) EventExportRows(ctx context.Context, arg EventExportRowsParams) ([]EventExportRowsRow, error) {
 	rows, err := q.db.Query(ctx, eventExportRows, arg.EventId, arg.Limit)
 	if err != nil {

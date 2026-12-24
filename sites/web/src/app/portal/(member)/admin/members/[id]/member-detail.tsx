@@ -308,7 +308,7 @@ function RemoveMember({
         }}
         pending={remove.isPending}
         error={remove.error ? errorText(remove.error) : null}
-        label={`Remove ${displayName}'s account`}
+        label="Remove account"
       />
     </div>
   );

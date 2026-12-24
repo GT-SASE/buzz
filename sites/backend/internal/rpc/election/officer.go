@@ -597,7 +597,8 @@ func (s *Service) SetCandidateStatus(ctx context.Context, req *connect.Request[b
 			ActorID: caller.ID, Action: "election.review_candidate", TargetType: "election",
 			TargetID: position.ElectionId, TargetLabel: electionTitle,
 			Before: map[string]any{"status": before.Status},
-			After:  map[string]any{"status": status, "candidate": who},
+			// The id is what a removal of the account scrubs the name by.
+			After: map[string]any{"status": status, "candidate": who, "candidateUserId": before.UserID},
 		})
 	})
 	if err != nil {

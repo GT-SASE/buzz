@@ -6,6 +6,14 @@ WHERE phase = 'published'
 ORDER BY year DESC, "createdAt" DESC
 LIMIT 1;
 
+-- name: LatestYearElections :many
+-- The published elections of the latest school year that has results, newest
+-- first.
+SELECT id, title, year
+FROM buzz_election
+WHERE phase = 'published' AND year = (SELECT max(year) FROM buzz_election WHERE phase = 'published')
+ORDER BY "createdAt" DESC;
+
 -- name: BoardPositions :many
 SELECT id, title
 FROM buzz_election_position

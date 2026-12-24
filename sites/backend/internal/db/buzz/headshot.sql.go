@@ -137,6 +137,41 @@ func (q *Queries) LatestPublishedElection(ctx context.Context) (string, error) {
 	return id, err
 }
 
+const latestYearElections = `-- name: LatestYearElections :many
+SELECT id, title, year
+FROM buzz_election
+WHERE phase = 'published' AND year = (SELECT max(year) FROM buzz_election WHERE phase = 'published')
+ORDER BY "createdAt" DESC
+`
+
+type LatestYearElectionsRow struct {
+	ID    string
+	Title string
+	Year  string
+}
+
+// The published elections of the latest school year that has results, newest
+// first.
+func (q *Queries) LatestYearElections(ctx context.Context) ([]LatestYearElectionsRow, error) {
+	rows, err := q.db.Query(ctx, latestYearElections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestYearElectionsRow
+	for rows.Next() {
+		var i LatestYearElectionsRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Year); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveBoardPhoto = `-- name: SaveBoardPhoto :exec
 INSERT INTO buzz_board_photo ("userId", "contentType", "byteSize", bytes, etag, "updatedAt")
 VALUES ($1, $5, $2, $3, $4, now())
