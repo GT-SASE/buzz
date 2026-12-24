@@ -125,7 +125,7 @@ export function PageHeader({
             <h1
               className="font-poster leading-[0.88] text-balance break-words"
               style={{
-                fontSize: `clamp(2rem, ${Math.floor(130 / longestWord)}cqi, ${ceiling}rem)`,
+                fontSize: `clamp(1.25rem, ${Math.floor(130 / longestWord)}cqi, ${ceiling}rem)`,
               }}
             >
               {title}

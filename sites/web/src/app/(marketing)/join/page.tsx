@@ -6,9 +6,9 @@ import {
   FactList,
   PageHeader,
   RuledList,
-  SaseDino,
   Section,
 } from "~/components/site";
+import { ClippedDino } from "~/components/site/clipped-dino";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
 import {
@@ -113,44 +113,40 @@ export default async function JoinPage() {
       <PageHeader
         title="Join SASE GT."
         body="Open to every Georgia Tech student: any major, any year, any background."
-        // Room for the dino, which stands on the card below.
+        // Room for the dino, clipped to the card below.
         className="pb-44 lg:pb-60"
       >
         <section aria-labelledby="join-hero-heading" className="dino-hop-host">
-          <div className="relative">
-            <div className="home-dino-in absolute right-4 bottom-full translate-y-1 sm:right-10">
-              <SaseDino flip className="dino-hop h-24 lg:h-28" />
+          <div
+            className={cn(
+              mainSheet,
+              "home-card-in relative grid gap-6 p-6 pt-10 sm:p-9 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12",
+            )}
+          >
+            <ClippedDino className="right-3 h-28 sm:right-10 lg:h-36" />
+            <div className="@container">
+              <h2 id="join-hero-heading" className={posterHeading}>
+                Membership is free.
+              </h2>
+              <p className="text-lead mt-4 max-w-md">
+                There are no dues and no application. Sign in to the member
+                portal, then come to a general body meeting.
+              </p>
             </div>
-            <div
-              className={cn(
-                mainSheet,
-                "home-card-in relative grid gap-6 p-6 sm:p-9 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12",
-              )}
-            >
-              <div className="@container">
-                <h2 id="join-hero-heading" className={posterHeading}>
-                  Membership is free.
-                </h2>
-                <p className="text-lead mt-4 max-w-md">
-                  There are no dues and no application. Sign in to the member
-                  portal, then come to a general body meeting.
-                </p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Button
-                  href={joinHref}
-                  className="dino-trigger w-full justify-center sm:w-auto"
-                >
-                  Become a member
-                </Button>
-                <Button
-                  href="/events"
-                  variant="frame"
-                  className="w-full justify-center sm:w-auto"
-                >
-                  Find the next meeting
-                </Button>
-              </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button
+                href={joinHref}
+                className="dino-trigger w-full justify-center sm:w-auto"
+              >
+                Become a member
+              </Button>
+              <Button
+                href="/events"
+                variant="frame"
+                className="w-full justify-center sm:w-auto"
+              >
+                Find the next meeting
+              </Button>
             </div>
           </div>
         </section>
