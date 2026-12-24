@@ -4,7 +4,7 @@ import Link from "next/link";
 import { TextLink } from "~/components/site/actions";
 import { Wordmark } from "~/components/site/brand";
 import { SaseDino } from "~/components/site/hive";
-import { packetAction } from "~/data/sponsors";
+import { packetAction, type SponsorPacket } from "~/data/sponsors";
 import { cn } from "~/lib/utils";
 import { footerLinks, joinHref, navGroups, site } from "~/data/site";
 
@@ -24,8 +24,16 @@ const columnLabel =
 const footerLink =
   "group flex items-center justify-between gap-2 rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright motion-safe:active:translate-y-px";
 
-export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
-  const packet = packetAction();
+export function SiteFooter({
+  dino = true,
+  socials,
+  packet: saved,
+}: {
+  dino?: boolean;
+  socials: readonly { label: string; href: string }[];
+  packet: SponsorPacket | null;
+}) {
+  const packet = packetAction(saved);
   return (
     <footer
       className={cn("bg-navy relative text-white/80", dino && "mt-20 sm:mt-24")}
@@ -71,30 +79,32 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
             </ul>
           </div>
 
-          <div className={column}>
-            <h2 className={columnLabel}>Connect</h2>
-            <ul className="text-body-sm mt-2 divide-y divide-white/10">
-              {site.socials.map((social) => (
-                <li key={social.label}>
-                  <a
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={footerLink}
-                  >
-                    <span>
-                      {social.label}
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </span>
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="group-hover:text-gold-bright size-3.5 shrink-0 text-white/45 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-                    />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {socials.length > 0 && (
+            <div className={column}>
+              <h2 className={columnLabel}>Connect</h2>
+              <ul className="text-body-sm mt-2 divide-y divide-white/10">
+                {socials.map((social) => (
+                  <li key={social.label}>
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLink}
+                    >
+                      <span>
+                        {social.label}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="group-hover:text-gold-bright size-3.5 shrink-0 text-white/45 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className={column}>
             <h2 className={columnLabel}>Partner with us</h2>

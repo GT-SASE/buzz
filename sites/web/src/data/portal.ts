@@ -78,6 +78,7 @@ export const adminNav = [
   { href: "/portal/admin/elections", label: "Elections" },
   { href: "/portal/admin/announcement", label: "Site banner" },
   { href: "/portal/admin/pages", label: "Pages" },
+  { href: "/portal/admin/site-content", label: "Site content" },
   { href: "/portal/admin/audit", label: "Audit log" },
 ] as const;
 

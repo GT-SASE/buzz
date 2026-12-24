@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { faqs, faqsById } from "../../sites/web/src/data/faq";
+import { faqs } from "../../sites/web/src/data/faq";
 import { meeting } from "../../sites/web/src/data/content";
 import { mentorshipTiers, tiers } from "../../sites/web/src/data/portal";
 import { site } from "../../sites/web/src/data/site";
@@ -47,10 +47,27 @@ describe("faqs", () => {
     for (const faq of faqs) expect(faq.a).not.toMatch(/[<>]/);
   });
 
-  it("picks answers by id, in the order asked", () => {
-    expect(faqsById("major", "heritage").map((faq) => faq.id)).toEqual([
-      "major",
+  it("files each under a heading and repeats three on /join", () => {
+    const idsWhere = (keep: (faq: (typeof faqs)[number]) => boolean) =>
+      faqs.filter(keep).map((faq) => faq.id);
+    expect(idsWhere((faq) => faq.group === "joining")).toEqual([
+      "join",
+      "cost",
       "heritage",
+      "major",
+      "mid-semester",
+    ]);
+    expect(idsWhere((faq) => faq.group === "chapter")).toEqual([
+      "meetings",
+      "bring",
+      "points",
+      "digest",
+      "sponsor",
+    ]);
+    expect(idsWhere((faq) => faq.onJoin)).toEqual([
+      "heritage",
+      "major",
+      "mid-semester",
     ]);
   });
 });

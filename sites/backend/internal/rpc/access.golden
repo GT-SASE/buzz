@@ -117,3 +117,5 @@ buzz.v1.ResumeService/DownloadMember OFFICER
 buzz.v1.ResumeService/Mine MEMBER
 buzz.v1.ResumeService/Remove MEMBER
 buzz.v1.ResumeService/Upload MEMBER
+buzz.v1.SiteContentService/Get OFFICER
+buzz.v1.SiteContentService/Save OFFICER

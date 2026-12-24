@@ -15,6 +15,10 @@
   // program too — otherwise tsc never checks them at all.
   // React component tests (*.tsx) stay out: importing them would pull the
   // Next app into this program without Next's image-module declarations.
+  // Next's declarations for image imports: the loader of the text officers edit
+  // (sites/web/src/data/site-content.ts) imports photographs, and its tests are
+  // in this program.
+  "files": ["./sites/web/node_modules/next/image-types/global.d.ts"],
   "include": ["tests/**/*.ts", "prettier.config.ts"],
   "exclude": ["node_modules"]
 }

@@ -123,6 +123,7 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   });
 
   async function cleanup() {
+    await pool.query(`delete from buzz_site_content where section = 'faq'`);
     await pool.query(`delete from buzz_election where id = $1`, [electionId]);
     await pool.query(`delete from buzz_event where id = any($1)`, [eventIds]);
     await pool.query(`delete from buzz_page where slug = any($1)`, [pageSlugs]);
@@ -247,6 +248,26 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
       // Nobody voted, and the only candidate is not approved: an open seat.
       { role: "Treasurer" },
     ]);
+  });
+
+  it("shows the code's text until a section is saved, then the saved text", async () => {
+    const { getFaqs } = await import("~/data/site-content");
+
+    expect((await getFaqs()).length).toBeGreaterThan(1);
+
+    const item = {
+      id: id("faq"),
+      q: "Saved?",
+      a: "Yes.",
+      group: "joining",
+      onJoin: true,
+    };
+    await pool.query(
+      `insert into buzz_site_content (section, content, "updatedById")
+       values ('faq', $1, $2)`,
+      [JSON.stringify({ items: [item] }), users[0]],
+    );
+    expect(await getFaqs()).toEqual([item]);
   });
 
   it("shares a seat among everyone tied at the top", async () => {

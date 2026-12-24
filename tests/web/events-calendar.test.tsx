@@ -11,6 +11,7 @@ import {
 } from "bun:test";
 
 import type { PublicEvent } from "../../sites/web/src/data/chapter-events";
+import { fakeSiteContent } from "../helpers/site-content";
 
 mock.module("next/link", () => ({
   default: ({
@@ -35,6 +36,7 @@ mock.module("~/data/chapter-events", () => ({
   getChapterEvents: async () => ({ upcoming, past }),
 }));
 
+fakeSiteContent();
 const { default: EventsPage } = await import("~/app/(marketing)/events/page");
 const { default: EventsMonthPage } =
   await import("~/app/(marketing)/events/month/[month]/page");

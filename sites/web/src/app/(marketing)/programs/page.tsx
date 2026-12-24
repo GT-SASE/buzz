@@ -12,8 +12,8 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { programs } from "~/data/content";
 import { programPhotos } from "~/data/photos-home";
-import { seattlePhotos } from "~/data/photos-seattle";
 import { joinHref } from "~/data/site";
+import { getGallery, getPrograms } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -32,7 +32,9 @@ const jumpLinks = programs.map((program) => ({
   label: program.title,
 }));
 
-export default function ProgramsPage() {
+export default async function ProgramsPage() {
+  const [texts, gallery] = await Promise.all([getPrograms(), getGallery()]);
+
   return (
     <>
       <JsonLd data={breadcrumbSchema("Programs", "/programs")} />
@@ -51,7 +53,7 @@ export default function ProgramsPage() {
 
       <Section size="sm">
         <h2 className="sr-only">Programs</h2>
-        {programs.map((program, i) => {
+        {texts.map((program, i) => {
           const photo = programPhotos[program.slug];
           return (
             <div
@@ -103,13 +105,11 @@ export default function ProgramsPage() {
         })}
       </Section>
 
-      <Section
-        tone="pale"
-        title="Seattle, October 2026."
-        lead="Photos from the conference trip: the career fair, the convention center, and the city."
-      >
-        <PhotoMosaic photos={seattlePhotos} />
-      </Section>
+      {gallery.photos.length > 0 && (
+        <Section tone="pale" title={gallery.heading} lead={gallery.lead}>
+          <PhotoMosaic photos={gallery.photos} />
+        </Section>
+      )}
 
       <ClosingBand
         title="Pick one to start with."

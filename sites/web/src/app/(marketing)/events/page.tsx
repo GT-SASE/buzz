@@ -5,7 +5,8 @@ import { Button, ClosingBand } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { EventsCalendar } from "~/components/site/month-grid";
 import { getChapterEvents, type PublicEvent } from "~/data/chapter-events";
-import { discord, instagram, joinHref } from "~/data/site";
+import { joinHref } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { CHAPTER_ZONE, localDateKey, monthKeyOf } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
 import { cn } from "~/lib/utils";
@@ -84,7 +85,10 @@ const pastHeading = (
 );
 
 export default async function EventsPage() {
-  const { upcoming, past } = await getChapterEvents();
+  const [{ upcoming, past }, { instagram, discord }] = await Promise.all([
+    getChapterEvents(),
+    getLinks(),
+  ]);
   const now = new Date();
 
   return (

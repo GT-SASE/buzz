@@ -17,7 +17,6 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import {
-  committeeDiscordHref,
   committeeExpectations,
   committees,
   type PublicCommitteeId,
@@ -31,7 +30,8 @@ import { useInvalidate } from "~/rpc/invalidate";
 
 type Mine = ReturnType<typeof toMine>;
 
-export function CommitteeApplyForm() {
+/** `discordHref` is the invite officers edit, or "" for none. */
+export function CommitteeApplyForm({ discordHref }: { discordHref: string }) {
   const mine = useQuery(CommitteeService.method.mine, {}, { select: toMine });
 
   if (mine.isPending) {
@@ -54,10 +54,16 @@ export function CommitteeApplyForm() {
     return <QueryError query={mine} className="mx-auto max-w-lg px-5 py-10" />;
   }
 
-  return <CommitteeApplyFields data={mine.data} />;
+  return <CommitteeApplyFields data={mine.data} discordHref={discordHref} />;
 }
 
-function CommitteeApplyFields({ data }: { data: Mine }) {
+function CommitteeApplyFields({
+  data,
+  discordHref,
+}: {
+  data: Mine;
+  discordHref: string;
+}) {
   const invalidate = useInvalidate();
   const preselect = useSearchParams().get("committee");
   const row = data.application;
@@ -203,17 +209,13 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
         ))}
       </ul>
 
-      {!canEdit && !row && (
+      {!canEdit && !row && discordHref && (
         <Button
           asChild
           variant="outline"
           className="mt-8 min-h-11 w-full sm:w-auto"
         >
-          <a
-            href={committeeDiscordHref}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={discordHref} target="_blank" rel="noopener noreferrer">
             Join the SASE Discord
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -261,17 +263,22 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               className="mt-2 h-11 text-base"
             />
             <p className="text-ink-muted text-body-sm mt-1.5">
-              We will use a Discord channel for the committee.{" "}
-              <a
-                href={committeeDiscordHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-navy-deep decoration-gold py-3 font-semibold underline decoration-2 underline-offset-4"
-              >
-                Join the server
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-              .
+              We will use a Discord channel for the committee.
+              {discordHref && (
+                <>
+                  {" "}
+                  <a
+                    href={discordHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-navy-deep decoration-gold py-3 font-semibold underline decoration-2 underline-offset-4"
+                  >
+                    Join the server
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  .
+                </>
+              )}
             </p>
           </div>
 

@@ -2,6 +2,7 @@ import Image from "next/image";
 
 import { raised, sheet } from "~/components/site/layout";
 import type { Sponsor } from "~/data/sponsors";
+import { isUploadedImage } from "~/lib/site-content";
 
 /**
  * The partners' logos, one tile each. Logos are contained, never cropped or
@@ -24,8 +25,11 @@ export function SponsorWall({ sponsors }: { sponsors: readonly Sponsor[] }) {
             fill
             sizes="(min-width: 1024px) 16rem, (min-width: 640px) 33vw, 50vw"
             // An SVG is already resolution independent, and the optimizer
-            // refuses it unless dangerouslyAllowSVG is on.
-            unoptimized={sponsor.logo.endsWith(".svg")}
+            // refuses it unless dangerouslyAllowSVG is on. An upload is already
+            // re-encoded and sized, and Go serves it.
+            unoptimized={
+              sponsor.logo.endsWith(".svg") || isUploadedImage(sponsor.logo)
+            }
             className="object-contain"
           />
         );

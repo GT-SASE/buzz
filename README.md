@@ -94,7 +94,7 @@ The public site (`/`, `/about`, `/programs`, `/events`, `/join`, `/board`, `/spo
 `/contact`, `/discord`) never reads the session. A few pages read the database through
 cached loaders in `src/data`: `/` and `/events` the event calendar (`chapter-events.ts`),
 `/join` the open committee cycle, `/board` the published election's winners, `/{slug}` the
-CMS pages, and the announcement banner. They read the Go backend's tables with plain SQL
+CMS pages, the announcement banner, and the text officers edit under Site content. They read the Go backend's tables with plain SQL
 through the one pool of `@buzz/auth/db`, because no Connect method answers an anonymous
 caller (every method needs MEMBER or more). With `DATABASE_URL` unset they render without
 them, an empty calendar for one. The root layout mounts no client providers, so those

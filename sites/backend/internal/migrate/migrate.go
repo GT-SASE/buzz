@@ -148,7 +148,11 @@ func Up(ctx context.Context, conn *sql.DB, set Set) ([]*goose.MigrationResult, e
 	if err != nil {
 		return nil, err
 	}
-	p, err := goose.NewProvider(goose.DialectPostgres, conn, set.FS, goose.WithTableName(set.Ledger), goose.WithSessionLocker(locker))
+	// Out of order is allowed: two branches can each take a number, and the lower
+	// one may reach a database after the higher one has been applied there. goose
+	// would otherwise refuse it, and with it the production build.
+	p, err := goose.NewProvider(goose.DialectPostgres, conn, set.FS, goose.WithTableName(set.Ledger), goose.WithSessionLocker(locker),
+		goose.WithAllowOutofOrder(true))
 	if err != nil {
 		return nil, err
 	}

@@ -21,8 +21,8 @@ import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { meeting } from "~/data/content";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { committeeExpectations } from "~/data/committees";
-import { faqsById } from "~/data/faq";
-import { discord, engage, instagram, joinHref, site } from "~/data/site";
+import { joinHref, site } from "~/data/site";
+import { getFaqs, getLinks } from "~/data/site-content";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -38,7 +38,9 @@ export const metadata = withOwnShareImage(
 
 type StepLink = { label: string; href: string; external?: boolean };
 
-const steps: { title: string; body: string; links: StepLink[] }[] = [
+type Step = { title: string; body: string; links: StepLink[] };
+
+const stepsWith = (feeds: { label: string; href: string }[]): Step[] => [
   {
     title: "Come to a general body meeting",
     body: `No membership required to show up. ${meeting.summary}`,
@@ -52,13 +54,11 @@ const steps: { title: string; body: string; links: StepLink[] }[] = [
   {
     title: "Follow the chapter feeds",
     body: "Room changes, corporate info sessions, and internship postings go out on our feeds first.",
-    links: [instagram, discord, engage]
-      .filter((social) => social !== undefined)
-      .map((social) => ({
-        label: social.label,
-        href: social.href,
-        external: true,
-      })),
+    links: feeds.map((social) => ({
+      label: social.label,
+      href: social.href,
+      external: true,
+    })),
   },
 ];
 
@@ -68,8 +68,6 @@ const meetingRows = [
   { term: "Time", detail: meeting.time },
   { term: "Where", detail: meeting.location },
 ];
-
-const faqs = faqsById("heritage", "major", "mid-semester");
 
 const stepLink = cn(inlineLink, "inline-flex min-h-11 items-center");
 
@@ -104,12 +102,21 @@ function StepLinks({ links }: { links: StepLink[] }) {
 export const revalidate = 3600;
 
 export default async function JoinPage() {
-  const recruiting = await getCommitteeRecruiting();
+  const [recruiting, allFaqs, links] = await Promise.all([
+    getCommitteeRecruiting(),
+    getFaqs(),
+    getLinks(),
+  ]);
+  const faqs = allFaqs.filter((faq) => faq.onJoin);
+  const { socials, instagram, discord, engage } = links;
+  const steps = stepsWith(
+    [instagram, discord, engage].filter((social) => social !== undefined),
+  );
 
   return (
     <>
       <JsonLd data={breadcrumbSchema("Join", "/join")} />
-      <JsonLd data={faqSchema(faqs)} />
+      {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
         title="Join SASE GT."
         body="Open to every Georgia Tech student: any major, any year, any background."
@@ -246,28 +253,30 @@ export default async function JoinPage() {
         </div>
       </Section>
 
-      <Section
-        tone="pale"
-        title="Common questions."
-        lead="If yours is not here, email the chapter."
-        layout="split"
-      >
-        {faqs.map((faq) => (
-          <Disclosure key={faq.q} name="faq" summary={faq.q}>
-            {faq.a}
-          </Disclosure>
-        ))}
-        <p className="mt-6">
-          <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
-            More questions and answers
-          </Link>
-        </p>
-      </Section>
+      {faqs.length > 0 && (
+        <Section
+          tone="pale"
+          title="Common questions."
+          lead="If yours is not here, email the chapter."
+          layout="split"
+        >
+          {faqs.map((faq) => (
+            <Disclosure key={faq.id} name="faq" summary={faq.q}>
+              {faq.a}
+            </Disclosure>
+          ))}
+          <p className="mt-6">
+            <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
+              More questions and answers
+            </Link>
+          </p>
+        </Section>
+      )}
 
       <ClosingBand title="Where to find us." stacked>
-        {site.socials.map((social) => (
+        {socials.map((social) => (
           <Button
-            key={social.id}
+            key={social.label}
             href={social.href}
             variant="frame"
             external

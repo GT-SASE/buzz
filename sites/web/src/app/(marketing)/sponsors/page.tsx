@@ -8,9 +8,9 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { inlineLink, posterHeading, sheet } from "~/components/site/layout";
 import { SponsorWall } from "~/components/site/sponsor-wall";
-import { sponsorTiers } from "~/data/content";
 import { site } from "~/data/site";
-import { packetAction, sponsors } from "~/data/sponsors";
+import { getSponsors, getSponsorTiers } from "~/data/site-content";
+import { packetAction } from "~/data/sponsors";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { schoolYear } from "~/lib/terms";
@@ -43,10 +43,14 @@ const reach = [
   },
 ];
 
-export default function SponsorsPage() {
+export default async function SponsorsPage() {
+  const [tiers, { sponsors, packet: savedPacket }] = await Promise.all([
+    getSponsorTiers(),
+    getSponsors(),
+  ]);
   // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- server component, the school year is computed once on the server
   const year = schoolYear(new Date());
-  const packet = packetAction();
+  const packet = packetAction(savedPacket);
   const hasPartners = sponsors.length > 0;
 
   return (
@@ -57,56 +61,58 @@ export default function SponsorsPage() {
         body="Sponsoring SASE GT puts your company in front of hundreds of Georgia Tech students in engineering, computing, and the sciences."
       />
 
-      <Section id="tiers" title="Pick a level, or ask for something custom.">
-        <ul role="list" className="grid gap-5 lg:grid-cols-3">
-          {sponsorTiers.map((tier, i) => {
-            const top = i === 0;
-            return (
-              <li
-                key={tier.tier}
-                className={cn(
-                  sheet,
-                  "@container flex flex-col p-6 lg:p-8",
-                  top && "bg-navy-deep text-white",
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-2xl font-black tracking-tight uppercase">
-                    {tier.tier}
-                  </h3>
-                  {top && (
-                    <span className="bg-gold-bright text-navy-deep text-eyebrow tracking-caps rounded-full px-3 py-1 font-bold uppercase">
-                      Signature
-                    </span>
-                  )}
-                </div>
-                <p className="font-poster mt-4 text-[clamp(3rem,20cqi,5.5rem)] leading-none">
-                  {tier.amount}
-                </p>
-                <p className="text-eyebrow tracking-caps mt-6 mb-3 font-bold uppercase">
-                  Includes
-                </p>
-                <RuledList
-                  items={tier.perks}
+      {tiers.length > 0 && (
+        <Section id="tiers" title="Pick a level, or ask for something custom.">
+          <ul role="list" className="grid gap-5 lg:grid-cols-3">
+            {tiers.map((tier, i) => {
+              const top = i === 0;
+              return (
+                <li
+                  key={tier.tier}
                   className={cn(
-                    "text-body [&>li]:font-medium",
-                    top && "border-white/30 [&>li]:border-white/30",
+                    sheet,
+                    "@container flex flex-col p-6 lg:p-8",
+                    top && "bg-navy-deep text-white",
                   )}
-                />
-                <div className="mt-auto pt-7">
-                  <Button
-                    href={`mailto:${site.email}?subject=${encodeURIComponent(`${tier.tier} tier sponsorship`)}`}
-                    variant={top ? "solid" : "frame"}
-                    className="w-full justify-center"
-                  >
-                    Start with {tier.tier}
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Section>
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-2xl font-black tracking-tight uppercase">
+                      {tier.tier}
+                    </h3>
+                    {top && (
+                      <span className="bg-gold-bright text-navy-deep text-eyebrow tracking-caps rounded-full px-3 py-1 font-bold uppercase">
+                        Signature
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-poster mt-4 text-[clamp(3rem,20cqi,5.5rem)] leading-none">
+                    {tier.amount}
+                  </p>
+                  <p className="text-eyebrow tracking-caps mt-6 mb-3 font-bold uppercase">
+                    Includes
+                  </p>
+                  <RuledList
+                    items={tier.perks}
+                    className={cn(
+                      "text-body [&>li]:font-medium",
+                      top && "border-white/30 [&>li]:border-white/30",
+                    )}
+                  />
+                  <div className="mt-auto pt-7">
+                    <Button
+                      href={`mailto:${site.email}?subject=${encodeURIComponent(`${tier.tier} tier sponsorship`)}`}
+                      variant={top ? "solid" : "frame"}
+                      className="w-full justify-center"
+                    >
+                      Start with {tier.tier}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
 
       {/* Until there are logos the page invites the first partner instead: an
           empty wall advertises that the chapter has none. */}
@@ -188,9 +194,11 @@ export default function SponsorsPage() {
           >
             Email us
           </Button>
-          <Button href="#tiers" variant="frame" className="bg-white">
-            See the tiers
-          </Button>
+          {tiers.length > 0 && (
+            <Button href="#tiers" variant="frame" className="bg-white">
+              See the tiers
+            </Button>
+          )}
         </ClosingBand>
       )}
     </>

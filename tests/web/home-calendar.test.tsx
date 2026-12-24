@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
 import type { PublicEvent } from "../../sites/web/src/data/chapter-events";
+import { fakeSiteContent } from "../helpers/site-content";
 
 mock.module("next/link", () => ({
   default: ({
@@ -28,6 +29,7 @@ mock.module("~/data/chapter-events", () => ({
 }));
 mock.module("~/data/board", () => ({ getBoard: async () => [] }));
 
+fakeSiteContent();
 const { default: Home } = await import("~/app/(marketing)/page");
 const { eventMonthPath, eventPagePath } =
   await import("~/app/portal/_lib/paths");

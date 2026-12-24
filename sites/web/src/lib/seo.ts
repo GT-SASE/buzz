@@ -93,8 +93,8 @@ export function jsonLd(data: Record<string, unknown>) {
   return { __html: JSON.stringify(data).replace(/</g, "\\u003c") };
 }
 
-/** The chapter itself. Rendered once, in the root layout. */
-export function organizationSchema() {
+/** The chapter itself. Rendered once on a public page, beside its footer. */
+export function organizationSchema(socials: readonly { href: string }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "CollegeOrStudentOrganization",
@@ -120,7 +120,7 @@ export function organizationSchema() {
       addressRegion: site.region,
       addressCountry: "US",
     },
-    sameAs: site.socials.map((social) => social.href),
+    sameAs: socials.map((social) => social.href),
   };
 }
 

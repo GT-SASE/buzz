@@ -2,7 +2,7 @@ import {
   NotFoundBody,
   notFoundMetadata,
 } from "~/components/site/not-found-body";
-import { SiteFooter } from "~/components/site/site-footer";
+import { SiteFooterSlot } from "~/components/site/site-footer-slot";
 import { SiteNav } from "~/components/site/site-nav";
 import { SkipLink } from "~/components/site/skip-link";
 
@@ -25,7 +25,7 @@ export default function NotFound() {
       >
         <NotFoundBody />
       </main>
-      <SiteFooter dino={false} />
+      <SiteFooterSlot dino={false} />
     </>
   );
 }

@@ -317,6 +317,14 @@ type BuzzSession struct {
 	Expires      time.Time
 }
 
+type BuzzSiteContent struct {
+	Section     string
+	Content     []byte
+	Version     int32
+	UpdatedById pgtype.Text
+	UpdatedAt   time.Time
+}
+
 type BuzzUser struct {
 	ID            string
 	Name          pgtype.Text

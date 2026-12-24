@@ -15,10 +15,10 @@ import {
   firstMonth,
   meeting,
   missionPillars,
-  programs,
 } from "~/data/content";
 import { homePhotos, programPhotos } from "~/data/photos-home";
-import { discord, instagram, joinHref, site } from "~/data/site";
+import { joinHref, site } from "~/data/site";
+import { getLinks, getPrograms, getSponsorTiers } from "~/data/site-content";
 import { monthKeyOf } from "~/lib/event-time";
 import { pageMetadata } from "~/lib/seo";
 import { schoolYear } from "~/lib/terms";
@@ -58,7 +58,7 @@ const third =
   "(min-width: 1280px) 374px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw";
 const half = "(min-width: 1280px) 568px, (min-width: 640px) 50vw, 100vw";
 
-/** In `programs` order: an uneven grid, the first card twice the height. */
+/** In the programs' order: an uneven grid, the first card twice the height. */
 const plates = [
   {
     cell: "sm:col-span-2 lg:col-span-3 lg:row-span-2",
@@ -93,7 +93,13 @@ const plates = [
 ] as const;
 
 /** What to say, and where to send people, when there is little on the calendar. */
-function MoreDates({ message }: { message: string }) {
+function MoreDates({
+  message,
+  links: { instagram, discord },
+}: {
+  message: string;
+  links: Awaited<ReturnType<typeof getLinks>>;
+}) {
   return (
     <>
       <p className="text-body">{message}</p>
@@ -115,10 +121,16 @@ function MoreDates({ message }: { message: string }) {
 }
 
 export default async function Home() {
-  const [{ upcoming, past }, board] = await Promise.all([
-    getChapterEvents(),
-    getBoard(),
-  ]);
+  const [{ upcoming, past }, board, links, programs, tiers] = await Promise.all(
+    [
+      getChapterEvents(),
+      getBoard(),
+      getLinks(),
+      getPrograms(),
+      getSponsorTiers(),
+    ],
+  );
+  const { discord } = links;
   const hosted = upcoming.filter((event) => !event.reminder);
   const nextUp = hosted[0];
   const tickets = hosted.slice(0, 4);
@@ -223,7 +235,10 @@ export default async function Home() {
                 </ul>
                 {hosted.length === 1 && (
                   <div className="mt-6">
-                    <MoreDates message="Nothing else is scheduled yet. New dates go on Instagram first." />
+                    <MoreDates
+                      message="Nothing else is scheduled yet. New dates go on Instagram first."
+                      links={links}
+                    />
                   </div>
                 )}
               </div>
@@ -237,7 +252,10 @@ export default async function Home() {
             </div>
           ) : (
             <div className="border-navy-deep mt-10 rounded-[1.125rem] border-2 bg-white p-6 sm:p-8">
-              <MoreDates message="No events are scheduled right now. New dates go on Instagram first." />
+              <MoreDates
+                message="No events are scheduled right now. New dates go on Instagram first."
+                links={links}
+              />
             </div>
           )}
 
@@ -470,7 +488,9 @@ export default async function Home() {
               variant="solid"
               className="mt-8 w-full justify-center sm:w-auto"
             >
-              See sponsorship tiers
+              {tiers.length > 0
+                ? "See sponsorship tiers"
+                : "Sponsor the chapter"}
             </Button>
           </div>
         </div>

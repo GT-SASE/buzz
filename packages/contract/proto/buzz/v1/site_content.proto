@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package buzz.v1;
+
+import "buf/validate/validate.proto";
+import "buzz/v1/options.proto";
+
+// SiteContentService holds the text of the public pages that officers edit:
+// each section is one document in buzz_site_content. A section nobody has saved
+// has no row, and the public site shows the text in the web app's code. The web
+// reads the rows itself (sites/web/src/data/site-content.ts), so the field names
+// below, as protojson writes them, are what that loader reads.
+service SiteContentService {
+  // Get is what is saved for a section: nothing, with version 0, when it has
+  // never been saved.
+  rpc Get(SiteContentServiceGetRequest) returns (SiteContentServiceGetResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+
+  // Save stores a whole section. It is refused (aborted) when someone else
+  // saved the section after the caller read it.
+  rpc Save(SiteContentServiceSaveRequest) returns (SiteContentServiceSaveResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
+}
+
+// SiteContent is one section. The texts and lists are checked in the handler,
+// after trimming, which a schema rule cannot do.
+message SiteContent {
+  oneof section {
+    FaqContent faq = 1;
+    SponsorTiersContent sponsor_tiers = 2;
+    SponsorsContent sponsors = 3;
+    LinksContent links = 4;
+    ProgramsContent programs = 5;
+    GalleryContent gallery = 6;
+  }
+}
+
+// FaqContent is /faq, in order, and the questions /join repeats.
+message FaqContent {
+  repeated FaqItem items = 1;
+}
+
+message FaqItem {
+  // The anchor on /faq: lowercase letters, numbers and hyphens.
+  string id = 1;
+  string q = 2;
+  string a = 3;
+  // Which of the two headings on /faq it sits under: "joining" or "chapter".
+  string group = 4;
+  // Whether /join shows it too.
+  bool on_join = 5;
+}
+
+// SponsorTiersContent is the tiers on /sponsors. The first is the signature one.
+message SponsorTiersContent {
+  repeated SponsorTier tiers = 1;
+}
+
+message SponsorTier {
+  string tier = 1;
+  string amount = 2;
+  repeated string perks = 3;
+}
+
+// SponsorsContent is the partner logos and the sponsorship packet.
+message SponsorsContent {
+  repeated Sponsor sponsors = 1;
+  // An https address, or a PDF under /sponsors/. Empty for none: every packet
+  // link then opens an email to the chapter.
+  string packet = 2;
+}
+
+message Sponsor {
+  // Also the logo's alt text.
+  string name = 1;
+  // An uploaded image (/page-image/{id}) or a file under /sponsors/.
+  string logo = 2;
+  // The partner's own site, https. Empty for no link.
+  string href = 3;
+}
+
+// LinksContent is the social links and invites.
+message LinksContent {
+  repeated SocialLink socials = 1;
+  // The Discord invite on the portal's committee application. Empty for none.
+  string committee_discord = 2;
+}
+
+message SocialLink {
+  // "instagram", "linkedin", "discord", "engage", "national" or "other". Pages
+  // that link to one feed find it by this.
+  string id = 1;
+  string label = 2;
+  // https.
+  string href = 3;
+}
+
+// ProgramsContent is the text of the programs, which the code names and orders.
+// A program this leaves out keeps the text in the code.
+message ProgramsContent {
+  repeated ProgramText programs = 1;
+}
+
+message ProgramText {
+  string slug = 1;
+  string body = 2;
+  string detail = 3;
+}
+
+// GalleryContent is the trip photos on /programs.
+message GalleryContent {
+  string heading = 1;
+  string lead = 2;
+  repeated GalleryPhoto photos = 3;
+}
+
+message GalleryPhoto {
+  // An uploaded image (/page-image/{id}) or a file under /photos/.
+  string src = 1;
+  string alt = 2;
+}
+
+message SiteContentServiceGetRequest {
+  string section = 1 [(buf.validate.field).string = {
+    in: [
+      "faq",
+      "sponsorTiers",
+      "sponsors",
+      "links",
+      "programs",
+      "gallery"
+    ]
+  }];
+}
+
+message SiteContentServiceGetResponse {
+  // Unset until the section is first saved.
+  SiteContent content = 1;
+  // 0 until the section is first saved.
+  int32 version = 2;
+}
+
+message SiteContentServiceSaveRequest {
+  SiteContent content = 1 [(buf.validate.field).required = true];
+  // The version Get answered when the caller read the section.
+  int32 expected_version = 2 [(buf.validate.field).int32.gte = 0];
+}
+
+message SiteContentServiceSaveResponse {
+  int32 version = 1;
+}

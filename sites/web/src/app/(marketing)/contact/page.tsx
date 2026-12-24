@@ -10,7 +10,8 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { inlineLink, mainSheet, sheet } from "~/components/site/layout";
 import { meeting } from "~/data/content";
-import { discord, instagram, site } from "~/data/site";
+import { site } from "~/data/site";
+import { getLinks, getSponsors, getSponsorTiers } from "~/data/site-content";
 import { packetAction } from "~/data/sponsors";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
@@ -32,7 +33,6 @@ const meetingRows = [
   { term: "Where", detail: meeting.location },
 ];
 
-const packet = packetAction();
 const mailingListHref = `mailto:${site.email}?subject=${encodeURIComponent("Mailing list")}`;
 
 const cardTitle = "text-2xl leading-tight font-black tracking-tight";
@@ -51,7 +51,14 @@ const audienceLinks = [
   { href: "#partners", label: "Corporate partners" },
 ] as const;
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [{ instagram, discord }, sponsorship, tiers] = await Promise.all([
+    getLinks(),
+    getSponsors(),
+    getSponsorTiers(),
+  ]);
+  const packet = packetAction(sponsorship.packet);
+
   return (
     <>
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
@@ -163,9 +170,11 @@ export default function ContactPage() {
         <Button href={packet.href} external={packet.external}>
           {packet.label}
         </Button>
-        <Button href="/sponsors" variant="frame" className="bg-white">
-          See the tiers
-        </Button>
+        {tiers.length > 0 && (
+          <Button href="/sponsors" variant="frame" className="bg-white">
+            See the tiers
+          </Button>
+        )}
         <p className="text-body-sm w-full">
           Direct inbox:{" "}
           <a

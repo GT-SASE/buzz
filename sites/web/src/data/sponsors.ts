@@ -1,26 +1,23 @@
 /**
- * Who sponsors the chapter, and the sponsorship packet. Pure data: /sponsors,
- * the footer and /contact all read it.
+ * Who sponsors the chapter, and the sponsorship packet: the defaults, until an
+ * officer saves their own in the portal (data/site-content.ts). Pure data.
  *
- * To add a partner, drop the logo in `public/sponsors/` and add a row to
- * `sponsors`. To publish the packet, drop the PDF in `public/sponsors/` and set
- * `sponsorPacket`. While `sponsors` is empty /sponsors invites the first
- * partner, and while `sponsorPacket` is null every packet link opens an email
- * to the chapter inbox instead.
+ * With no sponsors /sponsors invites the first partner, and with no packet
+ * every packet link opens an email to the chapter inbox instead.
  */
 
 import { site } from "~/data/site";
 
 export type Sponsor = {
   name: string;
-  /** Path under `/sponsors/` in `public`, PNG, WebP or SVG. */
+  /** An uploaded image (`/page-image/{id}`) or a file under `/sponsors/`. */
   logo: string;
   /** The partner's own site, if it should link there. */
   href?: string;
 };
 
 export type SponsorPacket = {
-  /** Path under `/sponsors/` in `public`, a PDF. */
+  /** A PDF under `/sponsors/` in `public`, or an https address. */
   href: string;
 };
 

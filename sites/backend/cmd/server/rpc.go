@@ -25,6 +25,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/notification"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/page"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/resume"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/sitecontent"
 )
 
 // stack is everything the services run on: who may call them, and the pool they
@@ -74,6 +75,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewAnnouncementServiceHandler(announcement.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return buzzv1connect.NewSiteContentServiceHandler(sitecontent.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewHeadshotServiceHandler(headshot.New(pool), opts...)
