@@ -175,6 +175,9 @@ jobs:
           cache-dependency-path: sites/backend/go.sum
       - run: bun run db:migrate
       - run: bun x turbo run //#test
+      # Apart from turbo: its hash of //#test covers neither the workflows nor the
+      # Go tests, which this file reads, so there it can replay an old pass.
+      - run: bun test --isolate tests/repo/ci.test.ts
 
   # The Go service's tests in two shards. `peak-memory` runs the one test that
   # SLOW_TEST names, and `rest` runs every other test of the module (./... with
@@ -304,9 +307,19 @@ jobs:
         run: go test -race -skip "$SLOW_TEST" ./...
         env:
           PG_DUMP: docker exec -e PGPASSWORD ${{ job.services.postgres.id }} pg_dump
+      # go test passes when -run matches nothing or the test skips itself, and
+      # `rest` skips it by name, so this asks for the line that says it passed.
+      # `shell: bash` sets pipefail: go test's failure stays the step's.
       - name: The slow test
         if: matrix.shard == 'peak-memory'
-        run: go test -race -run "$SLOW_TEST" ./internal/imageproc
+        shell: bash
+        run: |
+          go test -race -v -run "$SLOW_TEST" ./internal/imageproc | tee "$RUNNER_TEMP/slow.txt"
+          name=${SLOW_TEST#^}
+          if ! grep -q "^--- PASS: ${name%$} " "$RUNNER_TEMP/slow.txt"; then
+            echo "::error::${name%$} did not run and pass"
+            exit 1
+          fi
       - name: Save the Go caches
         if: matrix.shard == 'rest' && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -383,10 +396,10 @@ jobs:
             ~/.cache/golangci-lint
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
-  # The bot's role and concurrent writes on Postgres 18. Its steps run only when
-  # the bot's database layer or the migrations change. The job itself always runs
-  # and passes: a skipped job would skip every job after it that does not say
-  # otherwise, and would read as neither pass nor fail at the gate.
+  # The bot's role and concurrent writes on Postgres 18. Its steps run on every
+  # push to main, and on a PR when the bot's database layer or the migrations
+  # change. The job itself always runs: a skipped job would skip every job after
+  # it that does not say otherwise, and would not pass the gate.
   bot-db:
     name: test / bot database
     needs: [check, contract, secret-history]
@@ -415,20 +428,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The base of the change, which the next step compares with.
-          fetch-depth: 0
+          # The base of a PR, which the next step compares with.
+          fetch-depth: 2
           persist-credentials: false
-      # A PR is checked out as its merge commit, whose first parent is the base;
-      # a push names the commit main was at. When git cannot compare, the tests run.
+      # A PR is checked out as its merge commit, whose first parent is the base.
+      # When git cannot compare, the tests run. A push to main always runs them:
+      # GitHub cancels a run that waits behind another, so the commit before this
+      # one may never have been tested.
       - name: Did the bot's database files change?
         id: changes
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
         run: |
-          base=HEAD^1
-          if [ "$EVENT" = push ]; then base=$BEFORE; fi
-          if git diff --quiet "$base" HEAD -- \
+          if [ "$EVENT" != push ] && git diff --quiet HEAD^1 HEAD -- \
             sites/backend/internal/db \
             sites/backend/internal/testdb \
             sites/backend/db \

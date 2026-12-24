@@ -251,7 +251,7 @@ test ! -e .gitleaksignore
 .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
 ```
 
-The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. Its `bot-db` job runs the bot's database tests on Postgres 18, only when the database layer, the migrations, `buzzctl` or the workflow change.
+The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. Its `bot-db` job runs the bot's database tests on Postgres 18: on every push to `main`, and on a PR when the database layer, the migrations, `buzzctl` or the workflow change.
 
 ### Commits
 
