@@ -522,7 +522,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
 function ApplyProblems({ error }: { error: Error }) {
   const broken = violations(error);
   return (
-    <Alert variant="destructive" className="border-navy-deep" role="alert">
+    <Alert variant="destructive" role="alert">
       <AlertDescription>
         {broken.length > 1 ? (
           <ul className="grid gap-1">

@@ -32,7 +32,7 @@ export function KinCard({
   return (
     <div className="w-full max-w-[26rem]">
       <Card className="bg-dino-pale text-navy-deep gap-0 overflow-hidden py-0">
-        <CardHeader className="border-navy-deep flex items-center justify-between gap-3 border-b-2 px-5 py-4 sm:px-6 [.border-b]:pb-4">
+        <CardHeader className="border-navy-deep flex items-center justify-between gap-3 border-b-2 px-5 py-4 sm:px-6">
           <div>
             <CardTitle className="text-xl leading-none font-extrabold">
               SASE KIN

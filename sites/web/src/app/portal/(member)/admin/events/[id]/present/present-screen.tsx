@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
+import { cn } from "~/lib/utils";
 import { doorIsShut, eventDetail, projectorInput } from "~/rpc/events";
 
 /** How often the wall asks while the door is open, or about to be. */
@@ -102,7 +103,15 @@ export function PresentScreen({ eventId }: { eventId: string }) {
     // the only way to be rid of the site header and the portal sidebar.
     <div className="bg-navy-deep fixed inset-0 z-50 flex flex-col overflow-hidden px-8 py-5 sm:px-12">
       <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <h1 className="font-poster line-clamp-3 min-w-0 text-[clamp(1.75rem,min(5vw,8vh),6rem)] leading-[0.9] break-words text-white landscape:flex-1">
+        <h1
+          className={cn(
+            "font-poster min-w-0 break-words text-white landscape:flex-1",
+            // A long title is smaller, so all of it fits above the QR.
+            (event?.title.length ?? 0) > 40
+              ? "text-[clamp(1.25rem,min(3.2vw,6vh),4rem)] leading-[0.95]"
+              : "text-[clamp(1.75rem,min(5vw,8vh),6rem)] leading-[0.9]",
+          )}
+        >
           {event?.title ?? "Loading"}
         </h1>
         {detail.data && (
@@ -134,7 +143,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
           // Side by side when the screen is wider than tall: stacked, the QR
           // at its full size covers the title and this text on a 720p wall.
           <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 sm:gap-5 landscape:flex-row landscape:gap-10">
-            <div className="flex min-h-0 w-full flex-1 items-center justify-center landscape:w-auto landscape:flex-none">
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center landscape:w-auto landscape:flex-none landscape:self-stretch">
               <RotatingCheckInQr
                 eventId={event.id}
                 showCode

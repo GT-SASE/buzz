@@ -527,9 +527,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         {/* Quick event stats */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-body-sm text-navy-deep text-xs font-bold">
-              Attendance
-            </span>
+            <span className="text-navy-deep text-xs font-bold">Attendance</span>
             <div className="mt-4">
               <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
                 {rosterTotal}
@@ -548,9 +546,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </div>
 
           <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-body-sm text-navy-deep text-xs font-bold">
-              Points
-            </span>
+            <span className="text-navy-deep text-xs font-bold">Points</span>
             <div className="mt-4">
               <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
                 +{event.pointsValue}
@@ -562,9 +558,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </div>
 
           <div className="border-navy-deep col-span-2 rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-body-sm text-navy-deep text-xs font-bold">
-              RSVPs
-            </span>
+            <span className="text-navy-deep text-xs font-bold">RSVPs</span>
             <span className="font-poster text-navy-deep mt-4 block text-3xl tabular-nums sm:text-4xl">
               {rsvps.length}
             </span>
@@ -583,7 +577,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             )}
             {waitlist.length > 0 && (
               <div className="border-navy-deep mt-5 border-t-2 pt-4">
-                <span className="text-body-sm text-navy-deep text-xs font-bold">
+                <span className="text-navy-deep text-xs font-bold">
                   Waitlist
                 </span>
                 <ol className="text-ink-muted text-body-sm mt-2 grid list-inside list-decimal gap-1">
@@ -665,7 +659,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       </div>
 
       <Card className="mt-10 shadow-none">
-        <CardHeader className="border-navy-deep border-b-2">
+        <CardHeader className="border-navy-deep border-b-2 pb-6">
           <CardTitle className="text-navy-deep text-h3 font-extrabold">
             Manual check-in
           </CardTitle>
@@ -717,7 +711,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </p>
 
           {manual.error && (
-            <Alert variant="destructive" className="border-navy-deep mt-4">
+            <Alert variant="destructive" className="mt-4">
               <AlertDescription>{errorText(manual.error)}</AlertDescription>
             </Alert>
           )}

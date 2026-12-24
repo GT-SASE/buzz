@@ -432,7 +432,7 @@ export function ElectionsView() {
     <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
       <PageTitle
         kicker={`Elections · ${year}`}
-        title="Elect next year’s board."
+        title="Elect next year's board."
         body="Run for a position with a short statement; officers approve the ballot. Members with enough event check-ins this school year can vote, once per position. Ballots are secret."
       />
 

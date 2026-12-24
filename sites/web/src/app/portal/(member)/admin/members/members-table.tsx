@@ -168,7 +168,7 @@ function MemberCard({
     <li>
       <Link
         href={`/portal/admin/members/${member.id}`}
-        className="border-navy-deep hover:border-gold-ink/30 block min-h-11 rounded-[1.125rem] border-2 bg-white p-4 transition-colors"
+        className="border-navy-deep block min-h-11 rounded-[1.125rem] border-2 bg-white p-4 transition-colors"
       >
         <div className="flex items-start justify-between gap-3">
           <p className="text-navy-deep text-base font-extrabold">

@@ -74,7 +74,7 @@ function CommitteePicker({
         {committees.map((committee) => (
           <label
             key={committee.id}
-            className="border-navy-deep text-navy-deep hover:bg-dino-pale group has-[:checked]:bg-navy/10 has-[:checked]:ring-navy has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
+            className="border-navy-deep text-navy-deep hover:bg-dino-pale group has-[:checked]:bg-navy/10 has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
           >
             <input
               type="checkbox"

@@ -64,7 +64,7 @@ function Standing({
   return (
     <TableRow
       className={cn(
-        isYou && "bg-dino-pale",
+        isYou && "bg-dino-pale hover:bg-dino-pale",
         // On the cells, not the row: TableBody carries
         // `[&_tr:last-child]:border-0`, which outranks a border set here and
         // the pinned row is always last.
@@ -156,7 +156,7 @@ export function Leaderboard({
             key={row.rank}
             className={cn(
               "flex items-baseline justify-between gap-3 px-2 py-3",
-              row.isYou && "bg-dino-pale",
+              row.isYou && "bg-dino-pale hover:bg-dino-pale",
             )}
           >
             <p className="min-w-0">

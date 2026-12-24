@@ -773,7 +773,7 @@ function EventRow({ event }: { event: AdminEvent }) {
   const archived = event.archivedAt !== null;
 
   return (
-    <TableRow className={cn(archived && "bg-dino-pale opacity-80")}>
+    <TableRow className={cn(archived && "bg-dino-pale")}>
       <TableCell className="py-4 whitespace-normal">
         <EventIdentity event={event} />
       </TableCell>
@@ -805,7 +805,7 @@ function EventCard({ event }: { event: AdminEvent }) {
     <li
       className={cn(
         "border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 transition",
-        archived && "bg-dino-pale opacity-80",
+        archived && "bg-dino-pale",
       )}
     >
       <EventIdentity event={event} />
