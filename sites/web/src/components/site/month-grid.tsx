@@ -330,7 +330,11 @@ export function EventsCalendar({
                     {week.map((day) => (
                       <td
                         key={day.key}
-                        aria-current={day.key === todayKey ? "date" : undefined}
+                        aria-current={
+                          day.inMonth && day.key === todayKey
+                            ? "date"
+                            : undefined
+                        }
                         className="h-12"
                       >
                         {day.inMonth && (
