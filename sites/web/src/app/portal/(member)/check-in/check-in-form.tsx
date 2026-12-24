@@ -9,9 +9,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { checkInAction, kicker } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { checkInPath, signInPath } from "~/app/portal/_lib/paths";
-import { Eyebrow } from "~/components/site";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -24,6 +24,7 @@ import {
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
 import { focusIfLost } from "~/lib/focus";
+import { cn } from "~/lib/utils";
 import { errorText, isUnauthenticated } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { peekedEvent } from "~/rpc/events";
@@ -123,12 +124,12 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
 
   if (!hydrated) {
     return (
-      <Card className="border-hairline bg-paper rounded-lg">
+      <Card>
         <CardContent
           role="status"
           className="grid justify-items-center gap-4 py-14 text-center"
         >
-          <Spinner className="text-gold-bright size-8" />
+          <Spinner className="text-navy-deep size-8" />
           <p className="text-ink-muted text-body-sm">Loading check-in.</p>
         </CardContent>
       </Card>
@@ -144,16 +145,16 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           ref={focusIfLost}
           tabIndex={-1}
           role="status"
-          className="border-navy-deep bg-navy relative overflow-hidden rounded-lg px-6 py-12 text-center text-white outline-none"
+          className="bg-navy-deep relative overflow-hidden border-2 px-5 py-10 text-center text-white outline-none sm:px-6"
         >
-          <AlertTitle className="text-eyebrow tracking-masthead text-gold-bright relative font-semibold uppercase">
+          <AlertTitle className="text-body-sm text-gold-bright relative font-bold">
             Checked in
           </AlertTitle>
           <AlertDescription className="relative justify-items-center text-white">
-            <p className="font-display text-gold-bright mt-5 text-6xl leading-none font-bold tabular-nums">
+            <p className="font-poster text-gold-bright mt-4 text-[clamp(5rem,30vw,8rem)] leading-none tabular-nums">
               +{pointsEarned}
             </p>
-            <p className="font-display mt-6 text-xl font-bold text-white">
+            <p className="mt-6 text-xl font-extrabold text-white">
               {eventTitle}
             </p>
             <p className="mt-3 text-white/70">
@@ -167,7 +168,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           <Button
             asChild
             size="lg"
-            className="bg-gold-bright text-navy hover:bg-gold text-eyebrow tracking-caps h-auto min-h-12 rounded-md px-6 font-semibold uppercase"
+            className="h-auto min-h-12 w-full px-8 sm:w-auto"
           >
             <Link href="/portal">See your card</Link>
           </Button>
@@ -180,14 +181,14 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   // viewfinder rather than sitting under it.
   if (checkIn.isPending) {
     return (
-      <Card className="border-hairline bg-paper rounded-lg">
+      <Card>
         <CardContent
           ref={focusIfLost}
           tabIndex={-1}
           role="status"
           className="grid justify-items-center gap-4 py-14 text-center outline-none"
         >
-          <Spinner className="text-gold-bright size-8" />
+          <Spinner className="text-navy-deep size-8" />
           <p className="text-ink-muted text-body-sm">Checking you in...</p>
         </CardContent>
       </Card>
@@ -196,12 +197,12 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
 
   if (isUnauthenticated(checkIn.error)) {
     return (
-      <Card className="border-hairline bg-paper rounded-lg">
+      <Card>
         <CardContent
           role="status"
           className="grid justify-items-center gap-4 py-14 text-center"
         >
-          <Spinner className="text-gold-bright size-8" />
+          <Spinner className="text-navy-deep size-8" />
           <p className="text-ink-muted text-body-sm">Signing you back in...</p>
         </CardContent>
       </Card>
@@ -211,10 +212,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   if (checkIn.error) {
     return (
       <div>
-        <Alert
-          variant="destructive"
-          className="border-destructive/30 bg-paper rounded-lg"
-        >
+        <Alert variant="destructive" className="border-2 bg-white">
           <OctagonXIcon />
           <AlertTitle>Not checked in</AlertTitle>
           <AlertDescription>
@@ -229,7 +227,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
             dismiss();
             checkIn.reset();
           }}
-          className="bg-gold-bright text-navy hover:bg-gold mt-5 h-auto min-h-12 w-full rounded-md py-6 text-base font-semibold"
+          className={cn(checkInAction, "mt-5")}
         >
           Scan again
         </Button>
@@ -247,10 +245,10 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     const event = peek.data;
     const closed = event?.checkInOpen === false;
     return (
-      <Card className="border-hairline bg-paper rounded-lg">
+      <Card>
         <CardHeader>
-          <Eyebrow tone="muted">QR scanned</Eyebrow>
-          <CardTitle className="font-display text-navy text-h3 mt-2 leading-tight font-bold">
+          <p className={kicker}>QR scanned</p>
+          <CardTitle className="text-navy-deep text-h3 mt-2 leading-tight font-extrabold">
             <h2>
               {event
                 ? `Check in to ${event.title}?`
@@ -264,7 +262,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
               {event.pointsValue > 0 && (
                 <>
                   {" · "}
-                  <span className="text-gold-ink font-semibold whitespace-nowrap">
+                  <span className="text-gold-ink font-extrabold whitespace-nowrap">
                     +{event.pointsValue} pts
                   </span>
                 </>
@@ -282,7 +280,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
             <Button
               size="lg"
               onClick={() => submit(confirm)}
-              className="bg-gold-bright text-navy hover:bg-gold h-auto min-h-12 w-full rounded-md py-6 text-base font-semibold"
+              className={checkInAction}
             >
               Check in
             </Button>
@@ -292,7 +290,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
             <Button
               variant="ghost"
               onClick={dismiss}
-              className="text-ink-muted hover:text-navy hover:bg-cream text-body-sm min-h-11 rounded-md font-semibold"
+              className="text-ink-muted hover:text-navy-deep text-body-sm min-h-11"
             >
               Scan a different QR
             </Button>
@@ -304,18 +302,15 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
 
   if (cameraNote) {
     return (
-      <Card className="border-hairline bg-paper rounded-lg">
+      <Card>
         <CardHeader>
-          <Eyebrow tone="gold">Check in</Eyebrow>
-          <CardTitle className="font-display text-navy text-h3 mt-2 font-bold">
+          <p className={kicker}>Check in</p>
+          <CardTitle className="text-navy-deep text-h3 mt-2 font-extrabold">
             <h2>Camera is off.</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Alert
-            variant="destructive"
-            className="border-destructive/30 bg-paper rounded-lg"
-          >
+          <Alert variant="destructive" className="border-2 bg-white">
             <CameraOffIcon />
             <AlertTitle>The scanner cannot start</AlertTitle>
             <AlertDescription>
@@ -329,7 +324,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
             you, or email{" "}
             <a
               href={`mailto:${site.email}`}
-              className="text-navy py-3 underline"
+              className="text-navy-deep py-3 underline"
             >
               {site.email}
             </a>
@@ -339,7 +334,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           <Button
             variant="outline"
             onClick={() => setCameraNote(null)}
-            className="border-hairline text-navy hover:bg-cream mt-6 min-h-11 w-full rounded-md"
+            className="mt-6 min-h-11 w-full"
           >
             Try the camera again
           </Button>
@@ -349,10 +344,10 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   }
 
   return (
-    <Card className="border-hairline bg-paper rounded-lg">
+    <Card>
       <CardHeader>
-        <Eyebrow tone="gold">Check in</Eyebrow>
-        <CardTitle className="font-display text-navy text-h3 mt-2 font-bold">
+        <p className={kicker}>Check in</p>
+        <CardTitle className="text-navy-deep text-h3 mt-2 font-extrabold">
           <h2>Scan the QR code.</h2>
         </CardTitle>
         <CardDescription className="text-ink-muted text-body-sm">

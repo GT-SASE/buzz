@@ -57,13 +57,16 @@ export default async function AdminMemberPage({
         <Breadcrumb className="mb-8">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>
-              <BreadcrumbLink asChild className="hover:text-navy font-semibold">
+              <BreadcrumbLink
+                asChild
+                className="hover:text-navy-deep font-semibold"
+              >
                 <Link href="/portal/admin/members">All members</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage className="text-navy max-w-[16rem] truncate font-semibold">
+              <BreadcrumbPage className="text-navy-deep max-w-[16rem] truncate font-semibold">
                 {member.name ?? member.email}
               </BreadcrumbPage>
             </BreadcrumbItem>

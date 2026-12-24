@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { SkipLink } from "~/components/site/skip-link";
+import "~/styles/portal.css";
 
 export const metadata: Metadata = {
   title: { default: "Member portal", template: "%s · GT SASE" },
@@ -19,9 +20,10 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    // `contents` makes no box; the class is what styles/portal.css looks for.
+    <div className="portal-scope contents">
       <SkipLink />
       {children}
-    </>
+    </div>
   );
 }

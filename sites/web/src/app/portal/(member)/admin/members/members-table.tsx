@@ -59,8 +59,7 @@ const sorts = {
   recent: { direction: "descending", phrase: "most recent first" },
 } as const;
 
-const columnHeading =
-  "text-eyebrow tracking-caps text-ink-muted h-auto py-3 font-semibold uppercase";
+const columnHeading = "h-auto py-3";
 
 function SortHeader({
   label,
@@ -91,7 +90,7 @@ function SortHeader({
         }
         className={cn(
           "inline-flex min-h-11 items-center gap-1.5",
-          active ? "text-navy" : "hover:text-navy",
+          active ? "text-navy-deep" : "hover:text-navy-deep",
         )}
       >
         {label}
@@ -115,11 +114,11 @@ function RosterTable({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
+    <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
       <Table label="Members" className="min-w-[52rem] text-left">
         <TableCaption className="sr-only">Members</TableCaption>
-        <TableHeader className="bg-cream/40 border-hairline border-b">
-          <TableRow className="border-hairline">
+        <TableHeader>
+          <TableRow>
             {/* w-full on the one elastic column; the rest hug their text. */}
             <SortHeader
               label="Name"
@@ -128,13 +127,9 @@ function RosterTable({
               onSort={onSort}
               className="w-full pr-6 font-semibold"
             />
-            <TableHead className={cn(columnHeading, "pr-6 font-semibold")}>
-              Email
-            </TableHead>
-            <TableHead className={cn(columnHeading, "pr-6 font-semibold")}>
-              Role
-            </TableHead>
-            <TableHead className={cn(columnHeading, "pr-6 font-semibold")}>
+            <TableHead className={cn(columnHeading, "pr-6")}>Email</TableHead>
+            <TableHead className={cn(columnHeading, "pr-6")}>Role</TableHead>
+            <TableHead className={cn(columnHeading, "pr-6")}>
               Class of
             </TableHead>
             <SortHeader
@@ -144,9 +139,7 @@ function RosterTable({
               onSort={onSort}
               className="pr-6 text-right font-semibold"
             />
-            <TableHead
-              className={cn(columnHeading, "pr-6 text-right font-semibold")}
-            >
+            <TableHead className={cn(columnHeading, "pr-6 text-right")}>
               Events
             </TableHead>
             <SortHeader
@@ -175,10 +168,10 @@ function MemberCard({
     <li>
       <Link
         href={`/portal/admin/members/${member.id}`}
-        className="border-hairline bg-paper/80 hover:border-gold-ink/30 block min-h-11 rounded-xl border p-4 shadow-xs transition-colors"
+        className="border-navy-deep block min-h-11 rounded-[1.125rem] border-2 bg-white p-4 transition-colors"
       >
         <div className="flex items-start justify-between gap-3">
-          <p className="font-display text-navy text-base font-bold">
+          <p className="text-navy-deep text-base font-extrabold">
             {member.name ?? "—"}
           </p>
           <RoleBadge role={member.role} className="shrink-0" />
@@ -186,7 +179,7 @@ function MemberCard({
         <p className="text-ink-muted text-body-sm mt-1 break-all">
           {member.email}
         </p>
-        <div className="border-hairline text-ink-muted text-body-sm mt-3 flex items-center justify-between border-t pt-2.5 tabular-nums">
+        <div className="border-navy-deep text-ink-muted text-body-sm mt-3 flex items-center justify-between border-t-2 pt-2.5 tabular-nums">
           <span>
             {member.totalPoints} pts all time · {member.totalEvents}{" "}
             {member.totalEvents === 1 ? "event" : "events"}
@@ -210,14 +203,14 @@ function MemberRow({
   graduationYear: number | undefined;
 }) {
   return (
-    <TableRow className="border-hairline hover:bg-cream/30 transition-colors">
+    <TableRow>
       <TableCell className="py-3.5 pr-6 whitespace-normal">
         {/* A real anchor, so middle-click and open-in-new-tab work. The label
             carries the email when there is no name to read out. */}
         <Link
           href={`/portal/admin/members/${member.id}`}
           aria-label={member.name ?? `Member ${member.email}`}
-          className="font-display text-navy hover:text-gold-ink inline-flex min-h-9 items-center text-base font-bold"
+          className="text-navy-deep hover:text-gold-ink inline-flex min-h-9 items-center text-base font-extrabold"
         >
           {member.name ?? "—"}
         </Link>
@@ -235,7 +228,7 @@ function MemberRow({
         {graduationYear ?? "—"}
       </TableCell>
 
-      <TableCell className="text-navy py-3.5 pr-6 text-right font-bold tabular-nums">
+      <TableCell className="text-navy-deep py-3.5 pr-6 text-right font-bold tabular-nums">
         {member.totalPoints}
       </TableCell>
 
@@ -254,7 +247,7 @@ function SkeletonRows() {
   return (
     <>
       {Array.from({ length: 6 }, (_, index) => (
-        <TableRow key={index} className="border-hairline">
+        <TableRow key={index}>
           <TableCell className="py-4 pr-6">
             <Skeleton className="h-4 w-40" />
           </TableCell>
@@ -445,7 +438,7 @@ export function MembersTable() {
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint="search"
-              className={cn(inputClass, "bg-paper/80 h-11")}
+              className={cn(inputClass, "h-11")}
             />
           </Field>
           {/* The desktop table sorts from its headers; phones get this. */}
@@ -455,7 +448,7 @@ export function MembersTable() {
                 id="member-sort"
                 value={sort}
                 onChange={(event) => changeSort(event.target.value as SortKey)}
-                className={cn(inputClass, "bg-paper/80 h-11 w-full px-3")}
+                className={cn(inputClass, "h-11 w-full bg-white px-3")}
               >
                 <option value="points">Points</option>
                 <option value="name">Name</option>
@@ -469,7 +462,7 @@ export function MembersTable() {
           <Action
             onClick={() => void exportRoster()}
             disabled={exporting || total === 0}
-            className="min-h-11 shadow-xs"
+            className="min-h-11"
           >
             {exporting ? "Exporting..." : "Export CSV"}
           </Action>
@@ -485,7 +478,7 @@ export function MembersTable() {
             query={listing}
             variant="card"
             title="Could not load members."
-            className="border-hairline"
+            className="border-navy-deep"
           />
         ) : listing.isPending ? (
           // inert as well as hidden: the sort headers are real buttons, and a
@@ -495,7 +488,7 @@ export function MembersTable() {
               {Array.from({ length: 4 }, (_, index) => (
                 <li
                   key={index}
-                  className="border-hairline rounded-lg border px-4 py-4"
+                  className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
                 >
                   <Skeleton className="h-4 w-32" />
                   <Skeleton className="mt-2 h-3 w-48" />
@@ -570,7 +563,7 @@ export function MembersTable() {
           className={cn(
             "mt-4 flex flex-wrap items-center justify-between gap-4",
             (total > PAGE_SIZE || offset > 0) &&
-              "border-hairline bg-paper/50 rounded-xl border p-4 shadow-xs",
+              "border-navy-deep rounded-[1.125rem] border-2 bg-white p-4",
           )}
         >
           {/* The only thing that tells a screen reader the page moved, and the
@@ -586,7 +579,7 @@ export function MembersTable() {
           <Action
             onClick={() => void exportRoster()}
             disabled={exporting || total === 0}
-            className="min-h-11 shadow-xs sm:hidden"
+            className="min-h-11 sm:hidden"
           >
             {exporting ? "Exporting..." : "Export CSV"}
           </Action>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { SaseDino } from "~/components/site";
 import { Card, CardContent } from "~/components/ui/card";
 
@@ -12,19 +13,9 @@ export function PortalHeader({
   aside?: React.ReactNode;
 }) {
   return (
-    <section className="bg-cream border-hairline relative overflow-hidden border-b">
-      <div className="max-w-content relative mx-auto grid gap-6 px-5 py-6 sm:gap-10 sm:px-6 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center lg:gap-16">
-        <div className="max-w-xl">
-          <h1 className="font-display text-navy text-h2 sm:text-h1 font-bold tracking-tight text-balance sm:mt-5">
-            {title}
-          </h1>
-          {body && (
-            <p className="text-body sm:text-lead text-ink-muted max-w-measure mt-3 sm:mt-5">
-              {body}
-            </p>
-          )}
-        </div>
-        {aside}
+    <section className="px-5 pt-5 sm:px-6 sm:pt-10">
+      <div className="max-w-content mx-auto">
+        <PageTitle title={title} body={body} aside={aside} />
       </div>
     </section>
   );
@@ -44,10 +35,10 @@ export function EmptyState({
   headingLevel?: "h2" | "h3";
 }) {
   return (
-    <Card className="border-hairline bg-paper/60 rounded-xl border-dashed py-12 text-center shadow-xs">
+    <Card className="border-dashed py-10 text-center">
       <CardContent>
-        <SaseDino className="mx-auto mb-5 h-20" />
-        <Heading className="font-display text-navy text-h3 font-bold text-balance">
+        <SaseDino className="mx-auto mb-4 h-20" />
+        <Heading className="text-navy-deep text-h3 font-extrabold text-balance">
           {title}
         </Heading>
         <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">

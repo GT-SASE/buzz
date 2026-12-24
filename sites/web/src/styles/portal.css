@@ -1,0 +1,212 @@
+/*
+ * The portal's look for the vendored parts in components/ui, which stay as is.
+ *
+ * Scoped with `body:has(.portal-scope)` rather than to the wrapper itself:
+ * dialogs, select lists and toasts render straight into <body>. The wrapper is
+ * gone once you leave the portal, so public pages are untouched.
+ *
+ * Unlayered, so it wins over the parts' own utilities. To leave a call site's
+ * className in charge, a rule targets the default class it replaces
+ * (`.rounded-md`, `.font-medium`): tailwind-merge drops that class when a call
+ * site sets its own.
+ */
+body:has(.portal-scope) {
+  --primary: var(--navy-deep);
+  --secondary: var(--dino-pale);
+  --secondary-foreground: var(--navy-deep);
+  --accent: var(--dino-pale);
+  --accent-foreground: var(--navy-deep);
+  --muted: var(--dino-pale);
+  --border: var(--navy-deep);
+  --input: var(--navy-deep);
+
+  /* Every Button. Not by data-slot: a dialog trigger replaces it on its child. */
+  :is(
+    [data-variant][data-size],
+    [data-slot="alert-dialog-action"],
+    [data-slot="alert-dialog-cancel"]
+  ) {
+    &.rounded-md {
+      border-radius: 9999px;
+    }
+    &.font-medium {
+      font-weight: 700;
+    }
+    &.border {
+      border-width: 2px;
+      --tw-shadow: 0 0 #0000;
+    }
+    &.bg-primary:hover {
+      background-color: var(--navy);
+    }
+    /* A call site with its own press (`raised`) keeps it. */
+    &:not([class*="active:"]):active {
+      @media (prefers-reduced-motion: no-preference) {
+        translate: 0 1px;
+      }
+    }
+  }
+
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"]
+  ) {
+    --tw-shadow: 0 0 #0000;
+
+    &.border {
+      border-width: 2px;
+    }
+    &.rounded-md {
+      border-radius: 0.75rem;
+    }
+    &.bg-transparent {
+      background-color: var(--paper);
+    }
+  }
+
+  [data-slot="label"].font-medium {
+    color: var(--navy-deep);
+    font-weight: 700;
+  }
+
+  [data-slot="badge"].font-medium {
+    font-weight: 700;
+  }
+
+  [data-slot="card"] {
+    &.border {
+      border-width: 2px;
+    }
+    &.rounded-xl {
+      border-radius: 1.125rem;
+    }
+    &.shadow-sm {
+      --tw-shadow: 0 0 #0000;
+    }
+  }
+
+  [data-slot="card-title"].font-semibold {
+    font-weight: 800;
+  }
+
+  [data-slot="alert"] {
+    &.rounded-lg {
+      border-radius: 1.125rem;
+    }
+    &.text-destructive {
+      border-color: var(--destructive);
+    }
+  }
+
+  [data-slot="alert-title"].font-medium {
+    font-weight: 800;
+  }
+
+  [data-slot="table-row"].border-b {
+    border-bottom-width: 2px;
+  }
+
+  [data-slot="table-header"] [data-slot="table-row"] {
+    border-bottom-width: 3px;
+  }
+
+  /* The panel around a table already closes it. */
+  [data-slot="table-body"] [data-slot="table-row"]:last-child {
+    border-bottom-width: 0;
+  }
+
+  [data-slot="table-head"] {
+    &.font-medium {
+      font-weight: 800;
+    }
+    &.text-foreground {
+      color: var(--navy-deep);
+    }
+  }
+
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+    background-color: color-mix(in oklab, var(--navy-deep) 60%, transparent);
+  }
+
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    &.border {
+      border-width: 2px;
+    }
+    &.rounded-lg {
+      border-radius: 1.125rem;
+    }
+    &.shadow-lg {
+      --tw-shadow: 6px 6px 0 var(--navy-deep);
+    }
+  }
+
+  :is([data-slot="dialog-title"], [data-slot="alert-dialog-title"]) {
+    color: var(--navy-deep);
+    font-weight: 800;
+  }
+
+  /* The dialog's own close cross, as a 44px target. */
+  [data-slot="dialog-content"] > button.absolute {
+    display: grid;
+    place-items: center;
+    top: 0.125rem;
+    right: 0.125rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    color: var(--navy-deep);
+    opacity: 1;
+
+    &:hover {
+      background-color: var(--dino-pale);
+    }
+  }
+
+  [data-slot="select-content"] {
+    &.border {
+      border-width: 2px;
+    }
+    &.rounded-md {
+      border-radius: 0.75rem;
+    }
+    &.shadow-md {
+      --tw-shadow: 4px 4px 0 var(--navy-deep);
+    }
+  }
+
+  [data-slot="select-item"][data-state="checked"] {
+    font-weight: 700;
+  }
+
+  /* ui-sdk.css draws a tick on every option; the chosen one already has one. */
+  [data-slot="select-item-indicator"]:not(:has(svg))::before {
+    content: none;
+  }
+
+  [data-slot="breadcrumb-page"] {
+    color: var(--navy-deep);
+    font-weight: 800;
+  }
+
+  [data-slot="breadcrumb-link"]:hover {
+    color: var(--navy-deep);
+    text-decoration-line: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-slot="progress"].bg-primary\/20 {
+    background-color: var(--dino-pale);
+  }
+
+  [data-slot="skeleton"] {
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  /* Sonner sets this inline on the toaster, so it takes !important. */
+  [data-sonner-toaster] {
+    --border-radius: 1.125rem !important;
+  }
+}

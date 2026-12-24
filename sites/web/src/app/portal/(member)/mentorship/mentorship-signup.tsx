@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { KinCard } from "~/app/portal/_components/kin-card";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
@@ -44,13 +45,13 @@ export function MentorshipSignup({
       <div
         aria-busy="true"
         aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14"
+        className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
       >
         <span className="sr-only">Loading SASE KIN signup.</span>
         <Skeleton className="h-4 w-24 rounded-full" />
-        <Skeleton className="mt-3 h-10 w-64 rounded-lg" />
-        <Skeleton className="mt-4 h-16 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-28 w-full rounded-lg" />
+        <Skeleton className="mt-3 h-10 w-64" />
+        <Skeleton className="mt-4 h-12 w-full" />
+        <Skeleton className="mt-8 h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -97,16 +98,12 @@ function MentorshipSignupForm({
   const locked = row?.status === "enrolled";
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14">
-      <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-        SASE KIN · {term}
-      </p>
-      <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-        Find your kin.
-      </h1>
-      <p className="text-ink-muted text-body mt-4">
-        Sign up as a mentor or mentee, then join a kin group below.
-      </p>
+    <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+      <PageTitle
+        kicker={`SASE KIN · ${term}`}
+        title="Find your kin."
+        body="Sign up as a mentor or mentee, then join a kin group below."
+      />
 
       {row && row.status !== "withdrawn" && (
         <div className="mt-8">
@@ -145,13 +142,13 @@ function MentorshipSignupForm({
           }}
         >
           <fieldset className="grid gap-3">
-            <legend className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+            <legend className="text-body-sm text-navy-deep font-bold">
               I want to be a
             </legend>
             {roles.map((option) => (
               <label
                 key={option.value}
-                className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-cream has-[:focus-visible]:ring-navy flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 has-[:focus-visible]:ring-2"
+                className="border-navy-deep has-[:checked]:bg-dino-pale has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px"
               >
                 <input
                   type="radio"
@@ -162,7 +159,7 @@ function MentorshipSignupForm({
                   className="accent-navy mt-1 size-4 shrink-0"
                 />
                 <span>
-                  <span className="text-navy block font-semibold">
+                  <span className="text-navy-deep block font-semibold">
                     {option.title}
                   </span>
                   <span className="text-ink-muted text-body-sm mt-1 block">
@@ -184,16 +181,12 @@ function MentorshipSignupForm({
               maxLength={400}
               rows={3}
               placeholder="Major, year, what you want out of it"
-              className="border-hairline mt-2 text-base"
+              className="mt-2 text-base"
             />
           </div>
 
           {enroll.error && (
-            <Alert
-              variant="destructive"
-              className="border-hairline"
-              role="alert"
-            >
+            <Alert variant="destructive" className="border-2" role="alert">
               <AlertDescription>{errorText(enroll.error)}</AlertDescription>
             </Alert>
           )}
@@ -201,7 +194,7 @@ function MentorshipSignupForm({
           <SoftButton
             type="submit"
             disabled={enroll.isPending}
-            className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+            className="h-12 w-full sm:w-auto"
           >
             {enroll.isPending
               ? "Saving..."

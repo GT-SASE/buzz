@@ -235,7 +235,7 @@ function PageForm({ saved }: { saved: Page | null }) {
       >
         <div className="grid content-start gap-5">
           <p
-            className="text-navy text-body-sm font-semibold"
+            className="text-navy-deep text-body-sm font-semibold"
             data-testid="page-status"
           >
             {status}
@@ -410,11 +410,9 @@ function PageForm({ saved }: { saved: Page | null }) {
         </div>
 
         <section aria-label="Preview" className="min-w-0">
-          <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-            Preview
-          </p>
-          <div className="border-hairline mt-2 rounded-xl border p-6">
-            <h2 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
+          <p className="text-body-sm text-navy-deep font-bold">Preview</p>
+          <div className="border-navy-deep mt-2 rounded-[1.125rem] border-2 p-6">
+            <h2 className="text-navy-deep text-h2 font-extrabold tracking-tight text-balance">
               {draft.title || "Untitled"}
             </h2>
             {draft.description && (

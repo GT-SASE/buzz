@@ -40,14 +40,14 @@ export function PageList() {
           </Action>
         </EmptyState>
       ) : (
-        <ul role="list" className="border-hairline border-t">
+        <ul role="list" className="border-navy-deep border-t-2">
           {pages.data.map((page) => (
-            <li key={page.id} className="border-hairline border-b">
+            <li key={page.id} className="border-navy-deep border-b-2">
               <Link
                 href={`/portal/admin/pages/${page.id}`}
-                className="hover:bg-cream flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-4 transition"
+                className="hover:bg-dino-pale flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-4 transition"
               >
-                <span className="text-navy text-body font-semibold">
+                <span className="text-navy-deep text-body font-semibold">
                   {page.title}
                 </span>
                 <span className="text-ink-muted text-body-sm">

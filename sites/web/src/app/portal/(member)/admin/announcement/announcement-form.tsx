@@ -149,7 +149,7 @@ function AnnouncementFields({
               : "Add the link label, or clear the address."}
           </p>
         )}
-        <label className="text-navy flex min-h-11 items-center gap-3 text-sm font-semibold">
+        <label className="text-navy-deep flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
             type="checkbox"
             checked={draft.enabled}
@@ -174,10 +174,10 @@ function AnnouncementFields({
       </div>
 
       <section aria-label="Preview" className="min-w-0">
-        <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+        <p className="text-body-sm text-navy-deep font-bold">
           Preview{draft.enabled ? "" : " (switched off)"}
         </p>
-        <div className="bg-navy text-body-sm mt-2 rounded-lg px-5 py-3 leading-snug text-white">
+        <div className="bg-navy-deep text-body-sm mt-2 rounded-lg px-5 py-3 leading-snug text-white">
           {message || "Your message appears here."}
           {showsLink && (
             <>

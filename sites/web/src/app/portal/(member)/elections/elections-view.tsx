@@ -5,7 +5,9 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { emptyPanel, panel } from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -17,6 +19,7 @@ import { CHAPTER_ZONE } from "~/lib/event-time";
 import { currentElections, type CurrentElections } from "~/rpc/elections";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
+import { cn } from "~/lib/utils";
 
 type Election = CurrentElections["elections"][number];
 type Position = Election["positions"][number];
@@ -95,7 +98,7 @@ function RunForPosition({ position }: { position: Position }) {
         type="button"
         variant="outline"
         onClick={() => setOpen(true)}
-        className="mt-3 min-h-11"
+        className="mt-3 h-auto min-h-11 max-w-full py-2 whitespace-normal"
       >
         Run for {position.title}
       </Button>
@@ -125,7 +128,7 @@ function RunForPosition({ position }: { position: Position }) {
         <SoftButton
           type="submit"
           disabled={nominate.isPending}
-          className="bg-navy hover:bg-navy-deep min-h-11 text-white"
+          className="min-h-11"
         >
           {nominate.isPending ? "Sending..." : "Submit nomination"}
         </SoftButton>
@@ -181,7 +184,7 @@ function Ballot({
         {position.candidates.map((candidate) => (
           <label
             key={candidate.id}
-            className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-cream flex cursor-pointer gap-3 rounded-lg border p-4 has-[:disabled]:cursor-default"
+            className="border-navy-deep hover:bg-dino-pale has-[:checked]:bg-dino-pale flex cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:disabled]:cursor-default has-[:disabled]:hover:bg-transparent"
           >
             <input
               type="radio"
@@ -192,7 +195,7 @@ function Ballot({
               className="accent-navy mt-1 size-4 shrink-0"
             />
             <span>
-              <span className="text-navy block font-semibold">
+              <span className="text-navy-deep block font-semibold">
                 {candidate.name}
               </span>
               <span className="text-ink-muted text-body-sm mt-1 block">
@@ -236,7 +239,7 @@ function Ballot({
                 aria-describedby={
                   !choice ? `vote-hint-${position.id}` : undefined
                 }
-                className="bg-navy hover:bg-navy-deep min-h-11 w-full text-white sm:w-auto"
+                className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
               >
                 {vote.isPending
                   ? "Voting..."
@@ -267,7 +270,7 @@ function Results({ position }: { position: Position }) {
   const tie = top > 0 && leaders.length > 1;
 
   return (
-    <ol className="border-hairline divide-hairline mt-3 divide-y rounded-xl border">
+    <ol className="border-navy-deep divide-navy-deep mt-3 divide-y-2 rounded-[1.125rem] border-2">
       {sorted.map((candidate) => {
         const won = top > 0 && (candidate.votes ?? 0) === top;
         return (
@@ -275,15 +278,15 @@ function Results({ position }: { position: Position }) {
             key={candidate.id}
             className="flex items-center justify-between gap-3 px-4 py-3"
           >
-            <span className="text-navy min-w-0 font-semibold">
+            <span className="text-navy-deep min-w-0 font-semibold">
               {candidate.name}
               {won && (
-                <Badge className="bg-gold-bright text-navy ml-2 border-transparent">
+                <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent">
                   {tie ? "Tied" : "Elected"}
                 </Badge>
               )}
             </span>
-            <span className="text-navy shrink-0 font-bold tabular-nums">
+            <span className="text-navy-deep shrink-0 font-bold tabular-nums">
               {candidate.votes ?? 0}
             </span>
           </li>
@@ -335,9 +338,9 @@ function ElectionCard({
 }) {
   const { eligible } = election;
   return (
-    <section className="border-hairline bg-paper/80 mt-8 rounded-xl border p-5 shadow-xs sm:p-6">
+    <section className={cn(panel, "mt-6 p-5 sm:p-6")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+        <h2 className="text-navy-deep text-h3 font-extrabold tracking-tight">
           {election.title}
         </h2>
         <Badge variant="secondary">{phaseLabel[election.phase]}</Badge>
@@ -367,10 +370,12 @@ function ElectionCard({
       )}
 
       {election.phase !== "closed" && (
-        <div className="mt-4 grid gap-6">
+        <div className="border-navy-deep divide-navy-deep mt-4 divide-y-2 border-t-2">
           {election.positions.map((position) => (
-            <div key={position.id}>
-              <h3 className="text-navy font-semibold">{position.title}</h3>
+            <div key={position.id} className="py-4 last:pb-0">
+              <h3 className="text-navy-deep text-lg font-extrabold">
+                {position.title}
+              </h3>
               {election.phase === "nominating" && (
                 <>
                   {position.candidates.length > 0 && (
@@ -408,11 +413,11 @@ export function ElectionsView() {
       <div
         aria-busy="true"
         aria-live="polite"
-        className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14"
+        className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
       >
         <span className="sr-only">Loading elections.</span>
-        <Skeleton className="h-10 w-64 rounded-lg" />
-        <Skeleton className="mt-8 h-48 w-full rounded-xl" />
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="mt-6 h-48 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -424,22 +429,16 @@ export function ElectionsView() {
 
   const { year, checkIns, elections } = current.data;
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14">
-      <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-        Elections · {year}
-      </p>
-      <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-        Elect next year&apos;s board.
-      </h1>
-      <p className="text-ink-muted text-body mt-4">
-        Run for a position with a short statement; officers approve the ballot.
-        Members with enough event check-ins this school year can vote, once per
-        position. Ballots are secret.
-      </p>
+    <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+      <PageTitle
+        kicker={`Elections · ${year}`}
+        title="Elect next year's board."
+        body="Run for a position with a short statement; officers approve the ballot. Members with enough event check-ins this school year can vote, once per position. Ballots are secret."
+      />
 
       {elections.length === 0 ? (
-        <div className="border-hairline bg-cream mt-8 rounded-lg border border-dashed px-6 py-10 text-center">
-          <p className="font-display text-navy text-h3 font-bold">
+        <div className={cn(emptyPanel, "mt-6")}>
+          <p className="text-navy-deep text-h3 font-extrabold">
             No election yet.
           </p>
           <p className="text-ink-muted text-body-sm mt-2">

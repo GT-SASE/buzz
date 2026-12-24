@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { emptyPanel, sectionTitle } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -12,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
+import { cn } from "~/lib/utils";
 
 export type EventRow = {
   key: string;
@@ -48,11 +50,9 @@ export function EventRows({
     totalCount !== undefined && rows.length > 0 && rows.length < totalCount;
 
   return (
-    <section className="mt-12">
-      <div className="border-hairline flex items-baseline justify-between gap-4 border-b pb-3">
-        <h2 className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-          {title}
-        </h2>
+    <section className="mt-10">
+      <div className="border-navy-deep flex items-baseline justify-between gap-4 border-b-[3px] pb-2">
+        <h2 className={sectionTitle}>{title}</h2>
         {/* react-doctor-disable-next-line react-doctor/rendering-conditional-render -- count is a string, not a number */}
         {count && (
           <p className="text-ink-muted text-body-sm tabular-nums">{count}</p>
@@ -60,61 +60,62 @@ export function EventRows({
       </div>
 
       {rows.length === 0 ? (
-        <div className="border-hairline bg-cream mt-6 rounded-lg border border-dashed px-6 py-10">
-          {empty}
-        </div>
+        <div className={cn(emptyPanel, "mt-4")}>{empty}</div>
       ) : (
         <>
-          <ul className="mt-4 grid gap-4 md:hidden">
+          <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2 md:hidden">
             {rows.map((row) => {
               const body = (
                 <>
                   <p className="text-ink-muted text-body-sm">
                     {formatEventTime(row.at)}
                   </p>
-                  <p className="text-navy mt-1 font-semibold">{row.title}</p>
+                  <p className="text-navy-deep mt-1 font-extrabold">
+                    {row.title}
+                  </p>
                   {row.location && (
                     <p className="text-ink-muted text-body-sm mt-1">
                       {row.location}
                     </p>
                   )}
                   {row.note && (
-                    <p className="text-ink-muted/80 text-body-sm mt-1 italic">
+                    <p className="text-ink-muted text-body-sm mt-1 italic">
                       {row.note}
                     </p>
                   )}
-                  <p className="mt-3 flex items-center justify-between gap-3">
+                  <p className="mt-2 flex items-center justify-between gap-3">
                     {row.done ? (
-                      <Badge
-                        variant="secondary"
-                        className="text-ink-muted font-semibold"
-                      >
-                        Checked in
-                      </Badge>
+                      <Badge variant="secondary">Checked in</Badge>
                     ) : (
-                      <span className="text-gold-ink text-body-sm font-semibold tabular-nums">
+                      <span className="font-poster text-gold-ink text-xl tabular-nums">
                         +{row.points}
                       </span>
                     )}
                     {row.href && !row.done && (
                       <ArrowRight
                         aria-hidden="true"
-                        className="text-gold-ink size-5 shrink-0"
+                        className="text-navy-deep size-5 shrink-0"
                       />
                     )}
                   </p>
                 </>
               );
-              const cardClass = "block min-h-11 px-4 py-4";
+              const rowClass = "block min-h-11 px-1 py-4";
 
               return (
-                <li key={row.key} className="border-hairline rounded-lg border">
+                <li key={row.key}>
                   {row.href && !row.done ? (
-                    <Link href={row.href} className={cardClass}>
+                    <Link
+                      href={row.href}
+                      className={cn(
+                        rowClass,
+                        "hover:bg-dino-pale active:bg-dino-pale",
+                      )}
+                    >
                       {body}
                     </Link>
                   ) : (
-                    <div className={cardClass}>{body}</div>
+                    <div className={rowClass}>{body}</div>
                   )}
                 </li>
               );
@@ -126,26 +127,20 @@ export function EventRows({
               <TableCaption className="sr-only">{title}</TableCaption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-eyebrow tracking-caps text-ink-muted w-36 px-0 font-semibold uppercase">
-                    When
-                  </TableHead>
-                  <TableHead className="text-eyebrow tracking-caps text-ink-muted px-0 font-semibold uppercase">
-                    Event
-                  </TableHead>
-                  <TableHead className="text-eyebrow tracking-caps text-ink-muted px-0 text-right font-semibold uppercase">
-                    Points
-                  </TableHead>
+                  <TableHead className="w-44 pr-6 pl-0">When</TableHead>
+                  <TableHead className="px-0">Event</TableHead>
+                  <TableHead className="px-0 text-right">Points</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.key}>
-                    <TableCell className="text-ink-muted text-body-sm px-0 py-4 align-top whitespace-normal tabular-nums">
+                    <TableCell className="text-ink-muted text-body-sm py-4 pr-6 pl-0 align-top whitespace-normal tabular-nums">
                       {formatEventTime(row.at)}
                     </TableCell>
 
                     <TableCell className="px-0 py-4 align-top whitespace-normal">
-                      <span className="text-navy font-semibold">
+                      <span className="text-navy-deep font-extrabold">
                         {row.title}
                       </span>
                       {row.location && (
@@ -155,7 +150,7 @@ export function EventRows({
                         </span>
                       )}
                       {row.note && (
-                        <span className="text-ink-muted/80 text-body-sm block italic">
+                        <span className="text-ink-muted text-body-sm block italic">
                           {row.note}
                         </span>
                       )}
@@ -163,14 +158,9 @@ export function EventRows({
 
                     <TableCell className="px-0 py-4 text-right align-top">
                       {row.done ? (
-                        <Badge
-                          variant="secondary"
-                          className="text-ink-muted font-semibold"
-                        >
-                          Checked in
-                        </Badge>
+                        <Badge variant="secondary">Checked in</Badge>
                       ) : (
-                        <span className="text-gold-ink text-body-sm font-semibold tabular-nums">
+                        <span className="font-poster text-gold-ink text-xl tabular-nums">
                           +{row.points}
                         </span>
                       )}

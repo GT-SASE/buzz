@@ -113,7 +113,7 @@ function CreateElection() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Action tone="solid">New election</Action>
+        <Action tone="primary">New election</Action>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -268,10 +268,10 @@ function ElectionPanel({
     election.phase === "closed" || election.phase === "published";
 
   return (
-    <li className="border-hairline bg-paper/80 rounded-xl border p-5 shadow-xs sm:p-6">
+    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-navy text-lg font-bold">
+          <h2 className="text-navy-deep text-lg font-extrabold">
             {election.title}
           </h2>
           <p className="text-ink-muted text-body-sm">{election.year}</p>
@@ -289,7 +289,9 @@ function ElectionPanel({
           return (
             <div key={position.id}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-navy font-semibold">{position.title}</h3>
+                <h3 className="text-navy-deep font-semibold">
+                  {position.title}
+                </h3>
                 {election.phase !== "nominating" && (
                   <p className="text-ink-muted text-body-sm tabular-nums">
                     {position.voters}{" "}
@@ -302,17 +304,17 @@ function ElectionPanel({
                   No nominations yet.
                 </p>
               ) : (
-                <ul className="border-hairline divide-hairline mt-2 divide-y rounded-lg border">
+                <ul className="border-navy-deep divide-navy-deep mt-2 divide-y-2 rounded-[1.125rem] border-2">
                   {position.candidates.map((candidate) => (
                     <li key={candidate.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-navy font-semibold">
+                          <p className="text-navy-deep font-semibold">
                             {candidate.name ?? candidate.email}
                             {showCounts &&
                               top > 0 &&
                               candidate.votes === top && (
-                                <Badge className="bg-gold-bright text-navy ml-2 border-transparent">
+                                <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent">
                                   Leading
                                 </Badge>
                               )}
@@ -322,7 +324,7 @@ function ElectionPanel({
                           </p>
                         </div>
                         {showCounts ? (
-                          <span className="text-navy font-bold tabular-nums">
+                          <span className="text-navy-deep font-bold tabular-nums">
                             {candidate.votes} votes
                           </span>
                         ) : (
@@ -338,7 +340,7 @@ function ElectionPanel({
                         <div className="mt-2 flex flex-wrap gap-2">
                           {candidate.status !== "approved" && (
                             <Action
-                              tone="solid"
+                              tone="primary"
                               disabled={busy}
                               aria-label={`Approve ${candidate.name ?? candidate.email} for ${position.title}`}
                               onClick={() =>
@@ -378,13 +380,13 @@ function ElectionPanel({
       </div>
 
       {showCounts && (
-        <div className="border-hairline mt-5 flex flex-wrap gap-2 border-t pt-4">
+        <div className="border-navy-deep mt-5 flex flex-wrap gap-2 border-t-2 pt-4">
           <ExportTally election={election} />
         </div>
       )}
 
       {!readOnly && (next ?? election.phase === "voting") && (
-        <div className="border-hairline mt-5 flex flex-wrap gap-2 border-t pt-4">
+        <div className="border-navy-deep mt-5 flex flex-wrap gap-2 border-t-2 pt-4">
           {(election.phase === "nominating" || election.phase === "voting") && (
             <ScheduleDialog election={election} disabled={busy} />
           )}
@@ -478,7 +480,7 @@ export function ElectionAdmin({ currentYear }: { currentYear: string }) {
       </div>
 
       {list.isPending ? (
-        <Skeleton className="h-40 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-[1.125rem]" />
       ) : list.error ? (
         <QueryError query={list} />
       ) : list.data.length === 0 ? (

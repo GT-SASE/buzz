@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { sectionTitle } from "~/app/portal/_components/styles";
 import {
   Table,
   TableBody,
@@ -13,9 +14,6 @@ import { cn } from "~/lib/utils";
 import { tierFor } from "~/data/portal";
 import type { LeaderboardData } from "~/rpc/shapes-a";
 
-const columnHeading =
-  "text-eyebrow tracking-caps text-ink-muted px-0 font-semibold uppercase";
-
 function Board({
   children,
   heading,
@@ -26,9 +24,11 @@ function Board({
   label: string;
 }) {
   return (
-    <section className={heading ? "mt-12" : "mt-6"}>
+    <section className={heading ? "mt-10" : "mt-6"}>
       {heading && (
-        <h2 className="text-eyebrow tracking-caps text-ink-muted border-hairline border-b pb-3 font-semibold uppercase">
+        <h2
+          className={cn(sectionTitle, "border-navy-deep border-b-[3px] pb-2")}
+        >
           {label}
         </h2>
       )}
@@ -64,35 +64,34 @@ function Standing({
   return (
     <TableRow
       className={cn(
-        isYou && "bg-cream hover:bg-cream",
+        isYou && "bg-dino-pale hover:bg-dino-pale",
         // On the cells, not the row: TableBody carries
         // `[&_tr:last-child]:border-0`, which outranks a border set here and
         // the pinned row is always last.
-        pinned && "[&>td]:border-rule [&>td]:border-t-2",
+        pinned && "[&>td]:border-navy-deep [&>td]:border-t-[3px]",
       )}
     >
-      <TableCell className="text-gold-ink px-0 py-4 font-bold tabular-nums">
+      <TableCell className="font-poster text-gold-ink px-1 py-3 text-xl tabular-nums">
         {rank}
       </TableCell>
       <TableCell
         className={cn(
-          "text-navy px-0 py-4 whitespace-normal",
-          isYou ? "font-bold" : "font-medium",
+          "text-navy-deep px-0 py-3 whitespace-normal",
+          isYou ? "font-extrabold" : "font-semibold",
         )}
       >
         {isYou && !pinned && <span className="sr-only">Your rank. </span>}
         {name}
-        <span className="text-ink-muted mt-0.5 block text-xs font-medium tracking-wide uppercase">
+        <span className="text-ink-muted mt-0.5 block text-xs font-medium">
           {rankName}
         </span>
       </TableCell>
-      <TableCell className="text-ink-muted text-body-sm px-0 py-4 text-right tabular-nums">
+      <TableCell className="text-ink-muted text-body-sm px-0 py-3 text-right tabular-nums">
         {totalEvents}
       </TableCell>
       <TableCell
         className={cn(
-          "text-navy px-0 py-4 text-right tabular-nums",
-          isYou ? "font-bold" : "font-semibold",
+          "font-poster text-navy-deep px-1 py-3 text-right text-xl tabular-nums",
         )}
       >
         {totalPoints}
@@ -125,7 +124,7 @@ export function Leaderboard({
           Leaderboard could not be loaded.{" "}
           <a
             href=""
-            className="text-navy inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
           >
             Try again
           </a>
@@ -151,50 +150,50 @@ export function Leaderboard({
 
   return (
     <Board heading={heading} label={label}>
-      <ul className="mt-4 grid gap-3 md:hidden">
+      <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2 md:hidden">
         {top.map((row) => (
           <li
             key={row.rank}
             className={cn(
-              "border-hairline flex items-baseline justify-between gap-3 rounded-lg border px-4 py-3",
-              row.isYou && "bg-cream",
+              "flex items-baseline justify-between gap-3 px-2 py-3",
+              row.isYou && "bg-dino-pale hover:bg-dino-pale",
             )}
           >
             <p className="min-w-0">
-              <span className="text-gold-ink font-bold tabular-nums">
+              <span className="font-poster text-gold-ink text-xl tabular-nums">
                 {row.rank}
               </span>
               <span
                 className={cn(
-                  "text-navy ml-3",
-                  row.isYou ? "font-bold" : "font-medium",
+                  "text-navy-deep ml-3",
+                  row.isYou ? "font-extrabold" : "font-semibold",
                 )}
               >
                 {row.isYou && row.name ? `${row.name} (you)` : displayName(row)}
-                <span className="text-ink-muted ml-2 text-xs font-medium tracking-wide uppercase">
+                <span className="text-ink-muted ml-2 text-xs font-medium">
                   {tierFor(row.totalPoints).name}
                 </span>
               </span>
             </p>
-            <p className="text-navy shrink-0 text-right font-semibold tabular-nums">
+            <p className="font-poster text-navy-deep shrink-0 text-right text-xl tabular-nums">
               {row.totalPoints}
-              <span className="text-ink-muted mt-0.5 block text-xs font-medium">
+              <span className="text-ink-muted block font-sans text-xs font-medium tracking-normal normal-case">
                 {row.totalEvents} {row.totalEvents === 1 ? "event" : "events"}
               </span>
             </p>
           </li>
         ))}
         {pinned && (
-          <li className="border-rule bg-cream flex items-baseline justify-between gap-3 rounded-lg border-t-2 px-4 py-3">
+          <li className="border-navy-deep bg-dino-pale flex items-baseline justify-between gap-3 border-t-[3px] px-2 py-3">
             <p className="min-w-0">
-              <span className="text-gold-ink font-bold tabular-nums">
+              <span className="font-poster text-gold-ink text-xl tabular-nums">
                 {pinned.rank}
               </span>
-              <span className="text-navy ml-3 font-bold">You</span>
+              <span className="text-navy-deep ml-3 font-extrabold">You</span>
             </p>
-            <p className="text-navy shrink-0 text-right font-semibold tabular-nums">
+            <p className="font-poster text-navy-deep shrink-0 text-right text-xl tabular-nums">
               {pinned.totalPoints}
-              <span className="text-ink-muted mt-0.5 block text-xs font-medium">
+              <span className="text-ink-muted block font-sans text-xs font-medium tracking-normal normal-case">
                 {pinned.totalEvents}{" "}
                 {pinned.totalEvents === 1 ? "event" : "events"}
               </span>
@@ -210,14 +209,10 @@ export function Leaderboard({
           </TableCaption>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(columnHeading, "w-12")}>Rank</TableHead>
-              <TableHead className={columnHeading}>Member</TableHead>
-              <TableHead className={cn(columnHeading, "text-right")}>
-                Events
-              </TableHead>
-              <TableHead className={cn(columnHeading, "text-right")}>
-                Points
-              </TableHead>
+              <TableHead className="w-14 px-1">Rank</TableHead>
+              <TableHead className="px-0">Member</TableHead>
+              <TableHead className="px-0 text-right">Events</TableHead>
+              <TableHead className="px-1 text-right">Points</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -250,7 +245,7 @@ export function Leaderboard({
           You are not on the board yet.{" "}
           <Link
             href="/portal/check-in"
-            className="text-navy inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
           >
             Check in at your next event
           </Link>{" "}

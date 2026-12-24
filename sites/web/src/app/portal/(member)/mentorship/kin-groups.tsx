@@ -6,11 +6,13 @@ import { toast } from "sonner";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { emptyPanel } from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
+import { cn } from "~/lib/utils";
 import { toGroups, toMyGroup, type Group } from "~/rpc/mentorship";
 
 export function seatsLabel(group: Group) {
@@ -64,8 +66,8 @@ export function KinGroups({
       <div aria-busy="true" aria-live="polite" className="mt-12 grid gap-3">
         <span className="sr-only">Loading kin groups.</span>
         <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -87,31 +89,29 @@ export function KinGroups({
     <>
       {mine && (
         <section aria-labelledby="my-kin-group" className="mt-12">
-          <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-            Your kin group
-          </p>
+          <p className="text-body-sm text-gold-ink font-bold">Your kin group</p>
           <h2
             id="my-kin-group"
-            className="font-display text-navy text-h3 mt-2 font-bold tracking-tight"
+            className="text-navy-deep text-h3 mt-2 font-extrabold tracking-tight"
           >
             {mine.name}
           </h2>
           {mine.description && (
             <p className="text-ink-muted text-body mt-2">{mine.description}</p>
           )}
-          <ul className="border-hairline divide-hairline mt-5 divide-y rounded-xl border">
+          <ul className="border-navy-deep divide-navy-deep mt-5 divide-y-2 rounded-[1.125rem] border-2">
             {mine.members.map((member) => (
               <li
                 key={member.userId}
                 className="flex items-start justify-between gap-3 px-4 py-3"
               >
                 <div className="min-w-0">
-                  <p className="text-navy font-semibold">
+                  <p className="text-navy-deep font-semibold">
                     {member.name ?? member.email}
                   </p>
                   <a
                     href={`mailto:${member.email}`}
-                    className="text-ink-muted text-body-sm hover:text-navy break-all underline-offset-2 hover:underline"
+                    className="text-ink-muted text-body-sm hover:text-navy-deep break-all underline-offset-2 hover:underline"
                   >
                     {member.email}
                   </a>
@@ -149,7 +149,7 @@ export function KinGroups({
       <section aria-labelledby="kin-groups" className="mt-12">
         <h2
           id="kin-groups"
-          className="font-display text-navy text-h3 font-bold tracking-tight"
+          className="text-navy-deep text-h3 font-extrabold tracking-tight"
         >
           {mine ? "All kin groups" : "Pick a kin group"}
           <span className="text-ink-muted ml-2 text-base font-semibold">
@@ -170,8 +170,8 @@ export function KinGroups({
         </p>
 
         {all.length === 0 ? (
-          <div className="border-hairline bg-cream mt-6 rounded-lg border border-dashed px-6 py-10 text-center">
-            <p className="font-display text-navy text-h3 font-bold">
+          <div className={cn(emptyPanel, "mt-6")}>
+            <p className="text-navy-deep text-h3 font-extrabold">
               No kin groups yet.
             </p>
             <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
@@ -190,10 +190,10 @@ export function KinGroups({
               return (
                 <li
                   key={group.id}
-                  className="border-hairline bg-paper/80 rounded-xl border p-5 shadow-xs"
+                  className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <p className="font-display text-navy text-lg font-bold">
+                    <p className="text-navy-deep text-lg font-extrabold">
                       {group.name}
                     </p>
                     <Badge
@@ -216,7 +216,7 @@ export function KinGroups({
                   )}
                   <p className="text-ink-muted text-body-sm mt-3">
                     {seatsLabel(group)} ·{" "}
-                    <span className="text-navy font-semibold tabular-nums">
+                    <span className="text-navy-deep font-semibold tabular-nums">
                       {group.points} KIN pts
                     </span>
                   </p>
@@ -230,7 +230,7 @@ export function KinGroups({
                       type="button"
                       disabled={busy}
                       onClick={() => join.mutate({ groupId: group.id })}
-                      className="bg-navy hover:bg-navy-deep mt-4 min-h-11 font-semibold text-white"
+                      className="mt-4 min-h-11"
                     >
                       Join {group.name}
                     </SoftButton>
@@ -246,23 +246,23 @@ export function KinGroups({
         <section aria-labelledby="kin-standings" className="mt-12">
           <h2
             id="kin-standings"
-            className="font-display text-navy text-h3 font-bold tracking-tight"
+            className="text-navy-deep text-h3 font-extrabold tracking-tight"
           >
             Group standings
           </h2>
-          <ol className="border-hairline divide-hairline mt-5 divide-y rounded-xl border">
+          <ol className="border-navy-deep divide-navy-deep mt-5 divide-y-2 rounded-[1.125rem] border-2">
             {standings.map((group, index) => (
               <li
                 key={group.id}
                 className="flex items-center justify-between gap-3 px-4 py-3"
               >
-                <span className="text-navy min-w-0 font-semibold">
-                  <span className="text-ink-muted mr-3 tabular-nums">
+                <span className="text-navy-deep min-w-0 font-semibold">
+                  <span className="font-poster text-gold-ink mr-3 text-xl tabular-nums">
                     {index + 1}
                   </span>
                   {group.name}
                 </span>
-                <span className="text-navy shrink-0 font-bold tabular-nums">
+                <span className="font-poster text-navy-deep shrink-0 text-xl tabular-nums">
                   {group.points}
                 </span>
               </li>

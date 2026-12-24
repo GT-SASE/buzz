@@ -16,7 +16,7 @@ export function SignOutButton() {
         type="submit"
         variant="ghost"
         size="sm"
-        className="text-ink-muted hover:text-navy hover:bg-cream active:bg-sand/60 text-body-sm min-h-11 w-full justify-start rounded-md px-3 font-semibold"
+        className="active:bg-dino-pale text-body-sm min-h-11 w-full justify-start px-3"
       >
         Sign out
       </Button>

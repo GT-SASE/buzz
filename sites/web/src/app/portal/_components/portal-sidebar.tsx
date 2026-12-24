@@ -54,23 +54,23 @@ export function PortalSidebar({
   return (
     <>
       {/* Mobile: a top bar with the menu in a sheet. */}
-      <header className="border-gold bg-paper/95 sticky top-0 z-40 border-b-2 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
+      <header className="border-navy-deep sticky top-0 z-40 border-b-2 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <Brand />
             {officerView && (
-              <span className="bg-navy text-eyebrow tracking-caps shrink-0 rounded-full px-2.5 py-1 font-semibold text-white uppercase">
+              <span className="bg-navy-deep shrink-0 rounded-full px-2.5 py-1 text-xs font-bold text-white">
                 Officer
               </span>
             )}
           </div>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             aria-haspopup="dialog"
             onClick={() => sheetRef.current?.showModal()}
-            className="border-hairline text-navy hover:bg-cream active:bg-sand/70 text-body-sm min-h-11 rounded-md border px-3.5 font-semibold"
+            className="active:bg-dino-pale text-body-sm min-h-11 px-3.5"
           >
             <Menu aria-hidden="true" className="size-4" />
             Menu
@@ -91,8 +91,8 @@ export function PortalSidebar({
         }}
         className="fixed inset-y-0 right-auto left-0 m-0 h-full max-h-none w-72 max-w-[85vw] -translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 motion-reduce:transition-none motion-reduce:backdrop:transition-none lg:hidden starting:open:-translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
       >
-        <div className="bg-paper border-hairline flex h-full flex-col overflow-y-auto overscroll-contain border-r pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="border-hairline flex items-center justify-between border-b px-4 pb-3">
+        <div className="border-navy-deep flex h-full flex-col overflow-y-auto overscroll-contain border-r-2 bg-white pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="border-navy-deep flex items-center justify-between border-b-2 px-4 pb-3">
             <Brand />
             <Button
               type="button"
@@ -100,7 +100,7 @@ export function PortalSidebar({
               size="icon"
               aria-label="Close menu"
               onClick={() => sheetRef.current?.close()}
-              className="text-navy hover:bg-cream active:bg-sand/70 size-11"
+              className="active:bg-dino-pale size-11"
             >
               <X aria-hidden="true" className="size-6" />
             </Button>
@@ -117,7 +117,7 @@ export function PortalSidebar({
       </dialog>
 
       {/* Desktop: a fixed-width column that stays put while the page scrolls. */}
-      <aside className="bg-paper border-hairline z-40 hidden w-64 shrink-0 border-r lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
+      <aside className="border-navy-deep z-40 hidden w-64 shrink-0 border-r-2 bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <SidebarContents
           isOfficer={isOfficer}
           name={name}
@@ -178,7 +178,7 @@ export function SidebarContents({
         <div
           role="group"
           aria-label="View"
-          className="border-hairline bg-cream/60 grid grid-cols-2 gap-1 rounded-lg border p-1"
+          className="border-navy-deep grid grid-cols-2 gap-1 rounded-full border-2 p-1"
         >
           {[
             { href: "/portal/admin", label: "Officer", selected: officerView },
@@ -190,10 +190,10 @@ export function SidebarContents({
               onClick={onNavigate}
               aria-current={view.selected ? "true" : undefined}
               className={cn(
-                "text-body-sm flex min-h-11 items-center justify-center rounded-md font-semibold transition-colors",
+                "text-body-sm flex min-h-11 items-center justify-center rounded-full font-bold transition-colors motion-safe:active:translate-y-px",
                 view.selected
-                  ? "bg-navy text-white shadow-xs"
-                  : "text-ink-muted hover:bg-paper/80 hover:text-navy active:bg-sand/60",
+                  ? "bg-navy-deep text-white"
+                  : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale",
               )}
             >
               {view.label}
@@ -222,10 +222,10 @@ export function SidebarContents({
                         : "true"
                   }
                   className={cn(
-                    "text-body-sm relative flex min-h-11 items-center rounded-md px-3 font-medium transition-colors",
+                    "text-body-sm flex min-h-11 items-center rounded-xl px-3 transition-colors motion-safe:active:translate-y-px",
                     active
-                      ? "text-navy bg-cream after:bg-gold-bright font-semibold after:absolute after:inset-y-2 after:left-0 after:w-1 after:rounded-full"
-                      : "text-ink-muted hover:text-navy hover:bg-cream/70 active:bg-sand/60",
+                      ? "bg-navy-deep active:bg-navy font-extrabold text-white"
+                      : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale font-semibold",
                   )}
                 >
                   {link.label}
@@ -236,9 +236,9 @@ export function SidebarContents({
         </ul>
       </nav>
 
-      <div className="border-hairline mt-auto grid gap-1 border-t pt-4">
+      <div className="border-navy-deep mt-auto grid gap-1 border-t-2 pt-4">
         <div className="px-3 pb-1">
-          <p className="text-ink text-body-sm truncate font-semibold">
+          <p className="text-navy-deep text-body-sm truncate font-extrabold">
             {name ?? email}
           </p>
           {name && email && (

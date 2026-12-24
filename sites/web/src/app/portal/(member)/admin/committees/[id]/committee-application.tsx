@@ -44,10 +44,10 @@ function Answer({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
   return (
     <div>
-      <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-        {label}
+      <p className="text-body-sm text-navy-deep font-bold">{label}</p>
+      <p className="text-navy-deep text-body mt-2 whitespace-pre-wrap">
+        {value}
       </p>
-      <p className="text-ink text-body mt-2 whitespace-pre-wrap">{value}</p>
     </div>
   );
 }
@@ -135,11 +135,11 @@ function ApplicationBody({
     <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
       <div>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="font-display text-navy text-h2 font-bold tracking-tight">
+          <div className="min-w-0">
+            <h1 className="text-navy-deep text-h2 font-extrabold tracking-tight">
               {row.name ?? row.email}
             </h1>
-            <p className="text-ink-muted text-body-sm mt-2 break-all">
+            <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere">
               {row.email}
               <span aria-hidden="true"> · </span>
               {row.discordHandle}
@@ -162,7 +162,7 @@ function ApplicationBody({
           </Badge>
         </div>
 
-        <p className="text-navy mt-6 font-semibold">
+        <p className="text-navy-deep mt-6 font-semibold">
           {picked
             .map(
               (id) =>
@@ -193,16 +193,17 @@ function ApplicationBody({
 
       <aside className="grid gap-8">
         <div>
-          <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-            Status
-          </p>
+          <p className="text-body-sm text-navy-deep font-bold">Status</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {statuses.map((status) => {
               const decision = status === "accepted" || status === "declined";
               const button = (
                 <Action
-                  tone={status === row.status ? "solid" : "quiet"}
+                  tone={status === row.status ? "primary" : "quiet"}
                   disabled={statusPending || status === row.status}
+                  className={
+                    status === row.status ? "disabled:opacity-100" : undefined
+                  }
                   onClick={decision ? undefined : () => onStatus(status)}
                 >
                   {statusLabel[status]}
@@ -242,7 +243,7 @@ function ApplicationBody({
             onChange={(event) => setNotes(event.target.value)}
             maxLength={4000}
             rows={8}
-            className="border-hairline text-base"
+            className="text-base"
           />
           <Action type="submit" tone="primary" disabled={notesPending}>
             {notesPending ? "Saving..." : "Save notes"}
@@ -250,7 +251,7 @@ function ApplicationBody({
         </form>
 
         <div>
-          <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+          <p className="text-body-sm text-navy-deep font-bold">
             Shared expectations
           </p>
           <ul className="text-ink-muted text-body-sm mt-3 grid gap-2">
@@ -262,7 +263,7 @@ function ApplicationBody({
 
         {script.map((block) => (
           <div key={block.id}>
-            <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+            <p className="text-body-sm text-navy-deep font-bold">
               {block.title} interview
             </p>
             <p className="text-ink-muted text-body-sm mt-3 font-semibold">
@@ -276,7 +277,7 @@ function ApplicationBody({
             <p className="text-ink-muted text-body-sm mt-4 font-semibold">
               Questions
             </p>
-            <ol className="text-ink text-body-sm mt-2 grid list-decimal gap-2 pl-5">
+            <ol className="text-navy-deep text-body-sm mt-2 grid list-decimal gap-2 pl-5">
               {block.questions.map((question) => (
                 <li key={question.id}>{question.prompt}</li>
               ))}

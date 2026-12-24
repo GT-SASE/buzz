@@ -10,6 +10,7 @@ import {
   checkInPath,
   safeRedirectPath,
 } from "~/app/portal/_lib/paths";
+import { pageTitle } from "~/app/portal/_components/styles";
 
 /**
  * The mascot and the portal-name eyebrow are static, so the page renders them
@@ -67,7 +68,7 @@ function GoogleSubmit() {
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="bg-navy hover:bg-navy-deep focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-auto min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md px-6 py-6 text-sm font-semibold whitespace-nowrap text-white transition-all outline-none focus-visible:ring-[3px] disabled:opacity-70"
+      className="bg-navy-deep hover:bg-navy focus-visible:outline-navy-deep inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold whitespace-nowrap text-white transition focus-visible:outline-[3px] focus-visible:outline-offset-4 disabled:opacity-70 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-px"
     >
       {pending ? "Redirecting to Google..." : "Continue with Google"}
     </button>
@@ -83,11 +84,11 @@ export function SignInView({
   const checkingIn = from.startsWith(checkInPath());
 
   return (
-    <div className="border-hairline bg-paper text-card-foreground relative mx-auto flex w-full max-w-md flex-col gap-6 rounded-xl border py-6 shadow-sm">
-      <div className="grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6">
-        {dino}
+    <div className="border-navy-deep relative mx-auto flex w-full max-w-md flex-col gap-5 rounded-[1.125rem] border-2 bg-white py-7 shadow-[6px_6px_0_var(--navy-deep)]">
+      {dino}
+      <div className="@container grid gap-2 px-6">
         {eyebrow}
-        <h1 className="font-display text-navy text-h2 mt-5 font-bold tracking-tight text-balance">
+        <h1 className={pageTitle}>
           {checkingIn ? "Sign in to check in." : "Become a member."}
         </h1>
       </div>
@@ -105,7 +106,7 @@ export function SignInView({
           </p>
         )}
 
-        <form action={signInWithGoogle} className="mt-8">
+        <form action={signInWithGoogle} className="mt-7">
           <input type="hidden" name="from" value={from} />
           <GoogleSubmit />
         </form>

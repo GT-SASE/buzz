@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
+import { cn } from "~/lib/utils";
 import { doorIsShut, eventDetail, projectorInput } from "~/rpc/events";
 
 /** How often the wall asks while the door is open, or about to be. */
@@ -100,27 +101,35 @@ export function PresentScreen({ eventId }: { eventId: string }) {
   return (
     // A nested layout renders inside its parents, so covering the viewport is
     // the only way to be rid of the site header and the portal sidebar.
-    <div className="bg-navy fixed inset-0 z-50 flex flex-col overflow-hidden px-8 py-7 sm:px-12 sm:py-9">
-      <header className="relative flex shrink-0 flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
-        <h1 className="font-display text-[clamp(1.75rem,3vw,3.25rem)] leading-none font-bold text-white">
+    <div className="bg-navy-deep fixed inset-0 z-50 flex flex-col overflow-hidden px-8 py-5 sm:px-12">
+      <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <h1
+          className={cn(
+            "font-poster min-w-0 break-words text-white landscape:flex-1",
+            // A long title is smaller, so all of it fits above the QR.
+            (event?.title.length ?? 0) > 40
+              ? "text-[clamp(1.25rem,min(3.2vw,6vh),4rem)] leading-[0.95]"
+              : "text-[clamp(1.75rem,min(5vw,8vh),6rem)] leading-[0.9]",
+          )}
+        >
           {event?.title ?? "Loading"}
         </h1>
         {detail.data && (
-          <Badge className="bg-gold-bright text-navy border-transparent px-5 py-1.5 text-[clamp(1.125rem,1.9vw,2.25rem)] leading-none font-bold tabular-nums">
+          <Badge className="bg-gold-bright text-navy-deep border-transparent px-5 py-1.5 text-[clamp(1.125rem,1.9vw,2.25rem)] leading-none font-extrabold tabular-nums">
             {`${detail.data.rosterTotal} checked in`}
           </Badge>
         )}
       </header>
 
-      <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-center py-6">
+      <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-center">
         {closed ? (
           <div className="text-center">
-            <p className="font-display text-[clamp(2.5rem,6vw,6rem)] leading-none font-bold text-white">
+            <p className="font-poster text-[clamp(2.5rem,7vw,7rem)] leading-[0.9] text-white">
               {detail.data?.notYetOpen && event?.checkInEnabled
                 ? "Check-in opens soon."
                 : "Check-in is closed."}
             </p>
-            <p className="mt-8 text-[clamp(1.125rem,1.8vw,2rem)] font-semibold text-white/75">
+            <p className="mt-8 text-[clamp(1.125rem,1.8vw,2rem)] font-semibold text-white">
               {event?.archivedAt
                 ? "This event is archived. This QR will not admit anyone."
                 : detail.data?.notYetOpen && event?.checkInEnabled
@@ -131,33 +140,37 @@ export function PresentScreen({ eventId }: { eventId: string }) {
             </p>
           </div>
         ) : event ? (
-          <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 sm:gap-5">
-            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+          // Side by side when the screen is wider than tall: stacked, the QR
+          // at its full size covers the title and this text on a 720p wall.
+          <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 sm:gap-5 landscape:flex-row landscape:gap-10">
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center landscape:w-auto landscape:flex-none landscape:self-stretch">
               <RotatingCheckInQr
                 eventId={event.id}
                 showCode
-                codeClassName="text-[clamp(1rem,2vw,1.75rem)] text-white/80"
+                codeClassName="text-[clamp(1rem,2vw,1.75rem)] text-white"
                 statusClassName="text-[clamp(1.125rem,2.2vw,2.25rem)]"
-                className="aspect-square h-full max-h-[min(66vh,40rem)] w-auto max-w-full rounded-lg bg-white p-5 sm:p-8"
+                className="aspect-square h-full max-h-[min(66vh,40rem)] w-auto max-w-full rounded-[1.125rem] bg-white p-5 sm:p-8"
               />
             </div>
-            <p className="text-gold-bright tracking-masthead shrink-0 text-[clamp(1rem,2vw,2rem)] font-semibold uppercase">
-              Scan to check in
-            </p>
-            <p className="shrink-0 text-[clamp(0.875rem,1.4vw,1.25rem)] text-white/55">
-              The code stays the same for the whole event.
-            </p>
+            <div className="shrink-0 text-center landscape:max-w-[30vw] landscape:text-left">
+              <p className="text-gold-bright text-[clamp(1rem,3vw,3.5rem)] leading-tight font-black">
+                Scan to check in
+              </p>
+              <p className="mt-3 text-[clamp(0.875rem,1.4vw,1.25rem)] text-white/80">
+                The code stays the same for the whole event.
+              </p>
+            </div>
           </div>
         ) : null}
       </div>
 
-      <footer className="relative flex shrink-0 items-center justify-end">
+      <footer className="relative flex shrink-0 items-center justify-end landscape:absolute landscape:right-6 landscape:bottom-1">
         <Link
           href={eventPath}
-          className="text-body-sm inline-flex min-h-11 items-center font-semibold text-white/50 transition hover:text-white"
+          className="text-body-sm inline-flex min-h-11 items-center font-bold text-white/80 underline-offset-4 transition hover:text-white hover:underline"
         >
           Leave the projector view
-          <span className="ml-2 hidden font-normal text-white/35 sm:inline">
+          <span className="ml-2 hidden font-normal text-white/70 sm:inline">
             (Esc)
           </span>
         </Link>

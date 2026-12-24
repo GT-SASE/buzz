@@ -10,15 +10,15 @@ import type { Turnout } from "~/rpc/shapes-a";
 type TurnoutEvent = Turnout["events"][number];
 
 /**
- * Checked with the dataviz palette validator against the paper surface:
- * CVD and normal-vision separation pass; gold is under 3:1 contrast, so both
- * charts keep a legend and a table view.
+ * Brand tokens. Navy against gold passes the dataviz palette validator's CVD
+ * and normal-vision separation on white; gold is under 3:1 contrast there, so
+ * both charts keep a legend and a table view.
  */
 const series = {
-  returning: { label: "Returning", color: "#2a6db0" },
-  firstTimers: { label: "First-timers", color: "#c48a00" },
+  returning: { label: "Returning", color: "var(--navy)" },
+  firstTimers: { label: "First-timers", color: "var(--gold-bright)" },
 } as const;
-const GRID = "rgb(36 31 26 / 0.12)";
+const GRID = "var(--hairline)";
 
 const CHART_HEIGHT = 220;
 const AXIS_WIDTH = 32;
@@ -121,7 +121,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                 x2={width}
                 y1={y(tick)}
                 y2={y(tick)}
-                stroke={GRID}
+                style={{ stroke: GRID }}
               />
               <text
                 x={AXIS_WIDTH - 8}
@@ -156,7 +156,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                             4,
                           )
                     }
-                    fill={series.returning.color}
+                    style={{ fill: series.returning.color }}
                   />
                 )}
                 {hasFirst && (
@@ -171,7 +171,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                       ),
                       4,
                     )}
-                    fill={series.firstTimers.color}
+                    style={{ fill: series.firstTimers.color }}
                   />
                 )}
                 {index % labelEvery === 0 && (
@@ -202,7 +202,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
       {active && hovered !== null && (
         <div
           role="status"
-          className="border-hairline bg-paper pointer-events-none absolute top-0 z-10 w-56 rounded-lg border p-3 shadow-md"
+          className="border-navy-deep pointer-events-none absolute top-0 z-10 w-56 rounded-[1.125rem] border-2 bg-white p-3"
           style={{
             left: Math.min(
               Math.max(0, AXIS_WIDTH + hovered * band + band / 2 - 112),
@@ -210,7 +210,9 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
             ),
           }}
         >
-          <p className="text-navy text-body-sm font-semibold">{active.title}</p>
+          <p className="text-navy-deep text-body-sm font-semibold">
+            {active.title}
+          </p>
           <p className="text-ink-muted text-xs">
             {formatDate(active.startsAt)}
           </p>
@@ -225,11 +227,11 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                   />
                   {series[key].label}
                 </dt>
-                <dd className="text-ink text-right">{active[key]}</dd>
+                <dd className="text-navy-deep text-right">{active[key]}</dd>
               </div>
             ))}
-            <dt className="text-ink font-semibold">Total</dt>
-            <dd className="text-ink text-right font-semibold">
+            <dt className="text-navy-deep font-semibold">Total</dt>
+            <dd className="text-navy-deep text-right font-semibold">
               {active.checkIns}
             </dd>
           </dl>
@@ -245,22 +247,22 @@ export function TurnoutTable({ events }: { events: TurnoutEvent[] }) {
     <div className="overflow-x-auto">
       <table className="text-body-sm w-full min-w-[32rem] tabular-nums">
         <caption className="sr-only">Turnout by event</caption>
-        <thead className="text-ink-muted text-left text-xs uppercase">
-          <tr className="border-hairline border-b">
-            <th className="py-2 font-semibold">Event</th>
-            <th className="py-2 font-semibold">Date</th>
-            <th className="py-2 text-right font-semibold">Returning</th>
-            <th className="py-2 text-right font-semibold">First-timers</th>
-            <th className="py-2 text-right font-semibold">Total</th>
+        <thead className="text-navy-deep text-left text-xs">
+          <tr className="border-navy-deep border-b-[3px]">
+            <th className="py-2 font-extrabold">Event</th>
+            <th className="py-2 font-extrabold">Date</th>
+            <th className="py-2 text-right font-extrabold">Returning</th>
+            <th className="py-2 text-right font-extrabold">First-timers</th>
+            <th className="py-2 text-right font-extrabold">Total</th>
           </tr>
         </thead>
         <tbody>
           {[...events].reverse().map((row) => (
-            <tr key={row.id} className="border-hairline border-b">
+            <tr key={row.id} className="border-navy-deep border-b-2">
               <td className="py-2 pr-4">
                 <Link
                   href={`/portal/admin/events/${row.id}`}
-                  className="text-navy font-semibold hover:underline"
+                  className="text-navy-deep font-semibold hover:underline"
                 >
                   {row.title}
                 </Link>
@@ -288,10 +290,10 @@ export function RsvpBars({ upcoming }: { upcoming: Turnout["upcoming"] }) {
         <li key={row.id}>
           <Link
             href={`/portal/admin/events/${row.id}`}
-            className="hover:bg-cream/40 focus-visible:ring-gold-bright grid gap-1.5 rounded-md p-1 transition focus-visible:ring-2 focus-visible:outline-none sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center sm:gap-4"
+            className="hover:bg-dino-pale focus-visible:ring-gold-bright grid gap-1.5 rounded-md p-1 transition focus-visible:ring-2 focus-visible:outline-none sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center sm:gap-4"
           >
             <span className="min-w-0">
-              <span className="text-navy text-body-sm line-clamp-2 block font-semibold">
+              <span className="text-navy-deep text-body-sm line-clamp-2 block font-semibold">
                 {row.title}
               </span>
               <span className="text-ink-muted block text-xs">
@@ -308,7 +310,7 @@ export function RsvpBars({ upcoming }: { upcoming: Turnout["upcoming"] }) {
                   backgroundColor: series.returning.color,
                 }}
               />
-              <span className="text-ink text-body-sm font-semibold tabular-nums">
+              <span className="text-navy-deep text-body-sm font-semibold whitespace-nowrap tabular-nums">
                 {row.rsvps}
                 <span className="text-ink-muted font-normal"> RSVPs</span>
               </span>

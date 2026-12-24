@@ -339,7 +339,7 @@ export function PositionsDialog({
               className="text-base"
             />
           </div>
-          <Action tone="solid" type="submit" disabled={add.isPending}>
+          <Action tone="primary" type="submit" disabled={add.isPending}>
             Add
           </Action>
         </form>

@@ -18,14 +18,12 @@ function Figures({ data }: { data: ChapterOverview }) {
   // anything yet.
   if (events.total === 0) {
     return (
-      <div className="border-hairline bg-paper rounded-xl border p-6">
-        <p className="font-display text-navy text-h3 font-bold">
-          No events yet.
-        </p>
+      <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
+        <p className="text-navy-deep text-h3 font-extrabold">No events yet.</p>
         <p className="text-ink-muted text-body max-w-measure mt-3">
           Attendance figures appear here once the first event is on the
           calendar.{" "}
-          <span className="text-navy font-semibold tabular-nums">
+          <span className="text-navy-deep font-semibold tabular-nums">
             {members.total}
           </span>{" "}
           {members.total === 1 ? "member has" : "members have"} signed in to the
@@ -90,13 +88,13 @@ export function Overview() {
   return (
     <section
       aria-labelledby="chapter-overview-heading"
-      className="border-hairline bg-cream/30 border-b"
+      className="border-navy-deep bg-dino-pale border-b-2"
     >
       <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
         <div className="mb-6 flex items-center justify-between">
           <h2
             id="chapter-overview-heading"
-            className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
+            className="text-navy-deep text-lg font-extrabold tracking-tight"
           >
             Chapter at a glance
           </h2>

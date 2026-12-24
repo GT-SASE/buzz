@@ -49,10 +49,9 @@ type View = "log" | "ledger";
 const DEBOUNCE_MS = 250;
 const SEARCH_MAX = 100;
 
-const columnHeading =
-  "text-eyebrow tracking-caps text-ink-muted h-auto py-3 font-semibold uppercase";
+const columnHeading = "h-auto py-3";
 
-const controlClass = cn(inputClass, "bg-paper/80 h-11 w-full px-3");
+const controlClass = cn(inputClass, "bg-white h-11 w-full px-3");
 
 function who(name: string | null, email: string | null, fallback: string) {
   return name ?? email ?? fallback;
@@ -76,7 +75,7 @@ export function AuditView() {
       <div
         role="group"
         aria-label="Choose a list"
-        className="ring-hairline bg-cream inline-grid max-w-full grid-cols-2 gap-1 rounded-xl p-1 ring-1"
+        className="border-navy-deep bg-dino-pale inline-grid max-w-full grid-cols-2 gap-1 rounded-[1.125rem] border-2 p-1"
       >
         {(
           [
@@ -91,10 +90,9 @@ export function AuditView() {
             aria-pressed={view === key}
             onClick={() => setView(key)}
             className={cn(
-              "min-h-11 rounded-lg px-4 text-sm font-semibold transition-all sm:min-h-9 sm:text-xs",
-              view === key
-                ? "bg-navy text-white shadow-xs"
-                : "text-ink-muted hover:bg-paper hover:text-navy",
+              "min-h-11 px-4 text-sm transition-all sm:min-h-9 sm:text-xs",
+              view !== key &&
+                "text-ink-muted hover:text-navy-deep hover:bg-white",
             )}
           >
             {label}
@@ -129,7 +127,7 @@ function Pager({
     <div
       className={cn(
         "mt-4 flex flex-wrap items-center justify-between gap-4",
-        paged && "border-hairline bg-paper/50 rounded-xl border p-4 shadow-xs",
+        paged && "border-navy-deep rounded-[1.125rem] border-2 bg-white p-4",
       )}
     >
       <p
@@ -166,7 +164,7 @@ function SkeletonList() {
       {Array.from({ length: 5 }, (_, index) => (
         <div
           key={index}
-          className="border-hairline rounded-lg border px-4 py-4"
+          className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
         >
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-2 h-3 w-64 max-w-full" />
@@ -357,7 +355,7 @@ function AuditLogPanel() {
             query={listing}
             variant="card"
             title="Could not load the audit log."
-            className="border-hairline"
+            className="border-navy-deep"
           />
         ) : listing.isPending ? (
           <SkeletonList />
@@ -373,11 +371,11 @@ function AuditLogPanel() {
                 <AuditCard key={row.id} row={row} />
               ))}
             </ul>
-            <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
+            <div className="border-navy-deep hidden overflow-hidden rounded-[1.125rem] border-2 bg-white md:block">
               <Table label="Audit log" className="min-w-[48rem] text-left">
                 <TableCaption className="sr-only">Audit log</TableCaption>
-                <TableHeader className="bg-cream/40 border-hairline border-b">
-                  <TableRow className="border-hairline">
+                <TableHeader>
+                  <TableRow>
                     <TableHead className={cn(columnHeading, "pr-6")}>
                       When
                     </TableHead>
@@ -451,22 +449,22 @@ function AuditLogPanel() {
 
 function AuditRow({ row }: { row: LogRow }) {
   return (
-    <TableRow className="border-hairline hover:bg-cream/30 transition-colors">
+    <TableRow>
       <TableCell className="text-ink-muted text-body-sm py-3.5 pr-6 whitespace-nowrap tabular-nums">
         {formatEventTime(row.at)}
       </TableCell>
-      <TableCell className="text-navy py-3.5 pr-6 font-semibold">
+      <TableCell className="text-navy-deep py-3.5 pr-6 font-semibold">
         {who(row.actorName, row.actorEmail, "Removed account")}
       </TableCell>
       <TableCell className="py-3.5 pr-6">
         <Badge
           variant="outline"
-          className="border-hairline text-navy font-semibold whitespace-nowrap"
+          className="text-navy-deep font-semibold whitespace-nowrap"
         >
           {actionLabels[row.action]}
         </Badge>
       </TableCell>
-      <TableCell className="text-ink py-3.5 pr-6 break-words whitespace-normal">
+      <TableCell className="text-navy-deep py-3.5 pr-6 break-words whitespace-normal">
         {describeTarget(row)}
       </TableCell>
       <TableCell className="text-ink-muted text-body-sm py-3.5 whitespace-normal">
@@ -478,25 +476,22 @@ function AuditRow({ row }: { row: LogRow }) {
 
 function AuditCard({ row }: { row: LogRow }) {
   return (
-    <li className="border-hairline bg-paper/80 rounded-xl border p-4 shadow-xs">
+    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge
-          variant="outline"
-          className="border-hairline text-navy font-semibold"
-        >
+        <Badge variant="outline" className="text-navy-deep font-semibold">
           {actionLabels[row.action]}
         </Badge>
         <span className="text-ink-muted text-body-sm tabular-nums">
           {formatEventTime(row.at)}
         </span>
       </div>
-      <p className="text-ink mt-3 font-semibold break-words">
+      <p className="text-navy-deep mt-3 font-semibold break-words">
         {describeTarget(row)}
       </p>
       <p className="text-ink-muted text-body-sm mt-1 break-words">
         {describeChange(row)}
       </p>
-      <p className="text-ink-muted text-body-sm border-hairline mt-3 border-t pt-2.5">
+      <p className="text-ink-muted text-body-sm border-navy-deep mt-3 border-t-2 pt-2.5">
         By {who(row.actorName, row.actorEmail, "a removed account")}
       </p>
     </li>
@@ -588,7 +583,7 @@ function LedgerPanel() {
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="search"
-            className={cn(inputClass, "bg-paper/80 h-11")}
+            className={cn(inputClass, "h-11")}
           />
         </Field>
         <Field label="Source" htmlFor="ledger-source">
@@ -624,7 +619,7 @@ function LedgerPanel() {
             query={listing}
             variant="card"
             title="Could not load the ledger."
-            className="border-hairline"
+            className="border-navy-deep"
           />
         ) : listing.isPending ? (
           <SkeletonList />
@@ -640,11 +635,11 @@ function LedgerPanel() {
                 <LedgerCard key={row.id} row={row} />
               ))}
             </ul>
-            <div className="border-hairline bg-paper/50 hidden overflow-hidden rounded-xl border shadow-xs md:block">
+            <div className="border-navy-deep hidden overflow-hidden rounded-[1.125rem] border-2 bg-white md:block">
               <Table label="Points ledger" className="min-w-[48rem] text-left">
                 <TableCaption className="sr-only">Points ledger</TableCaption>
-                <TableHeader className="bg-cream/40 border-hairline border-b">
-                  <TableRow className="border-hairline">
+                <TableHeader>
+                  <TableRow>
                     <TableHead className={cn(columnHeading, "pr-6")}>
                       When
                     </TableHead>
@@ -719,7 +714,7 @@ function PointsFigure({ delta }: { delta: number }) {
     <span
       className={cn(
         "font-bold tabular-nums",
-        delta < 0 ? "text-destructive" : "text-navy",
+        delta < 0 ? "text-destructive" : "text-navy-deep",
       )}
     >
       {signed(delta)}
@@ -729,12 +724,12 @@ function PointsFigure({ delta }: { delta: number }) {
 
 function LedgerTableRow({ row }: { row: LedgerRow }) {
   return (
-    <TableRow className="border-hairline hover:bg-cream/30 transition-colors">
+    <TableRow>
       <TableCell className="text-ink-muted text-body-sm py-3.5 pr-6 whitespace-nowrap tabular-nums">
         {formatEventTime(row.at)}
       </TableCell>
       <TableCell className="py-3.5 pr-6 whitespace-normal">
-        <span className="text-navy block font-semibold">
+        <span className="text-navy-deep block font-semibold">
           {who(row.name, row.email, row.userId)}
         </span>
         {row.name && (
@@ -746,7 +741,7 @@ function LedgerTableRow({ row }: { row: LedgerRow }) {
       <TableCell className="py-3.5 pr-6 text-right">
         <PointsFigure delta={row.delta} />
       </TableCell>
-      <TableCell className="text-ink py-3.5 pr-6 break-words whitespace-normal">
+      <TableCell className="text-navy-deep py-3.5 pr-6 break-words whitespace-normal">
         {row.reason}
       </TableCell>
       <TableCell className="text-ink-muted text-body-sm py-3.5 whitespace-normal">
@@ -761,15 +756,15 @@ function LedgerTableRow({ row }: { row: LedgerRow }) {
 
 function LedgerCard({ row }: { row: LedgerRow }) {
   return (
-    <li className="border-hairline bg-paper/80 rounded-xl border p-4 shadow-xs">
+    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-navy font-semibold break-words">
+        <p className="text-navy-deep font-semibold break-words">
           {who(row.name, row.email, row.userId)}
         </p>
         <PointsFigure delta={row.delta} />
       </div>
-      <p className="text-ink mt-1 break-words">{row.reason}</p>
-      <p className="text-ink-muted text-body-sm border-hairline mt-3 flex flex-wrap justify-between gap-2 border-t pt-2.5">
+      <p className="text-navy-deep mt-1 break-words">{row.reason}</p>
+      <p className="text-ink-muted text-body-sm border-navy-deep mt-3 flex flex-wrap justify-between gap-2 border-t-2 pt-2.5">
         <span>
           {sourceLabels[row.source]}
           {(row.actorName ?? row.actorEmail)

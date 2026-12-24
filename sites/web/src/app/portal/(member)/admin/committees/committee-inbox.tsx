@@ -23,7 +23,6 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { committees, selectedCommitteeIds } from "~/data/committees";
-import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import {
   toApplicationRows,
@@ -181,11 +180,11 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
               <li key={row.id}>
                 <Link
                   href={`/portal/admin/committees/${row.id}`}
-                  className="border-hairline bg-paper/80 block rounded-xl border p-5 shadow-xs"
+                  className="border-navy-deep block rounded-[1.125rem] border-2 bg-white p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-display text-navy text-base font-bold">
+                      <p className="text-navy-deep text-base font-extrabold">
                         {row.name ?? row.email}
                       </p>
                       <p className="text-ink-muted text-body-sm mt-0.5 break-all">
@@ -203,37 +202,26 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
           </ul>
 
           <div className="hidden md:block">
-            <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
+            <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
               <Table label="Committee applications">
                 <TableCaption className="sr-only">
                   Committee applications
                 </TableCaption>
-                <TableHeader className="bg-cream/40 border-hairline border-b">
+                <TableHeader>
                   <TableRow>
-                    <TableHead className="text-ink-muted font-semibold">
-                      Applicant
-                    </TableHead>
-                    <TableHead className="text-ink-muted font-semibold">
-                      Committees
-                    </TableHead>
-                    <TableHead className="text-ink-muted font-semibold">
-                      Status
-                    </TableHead>
-                    <TableHead className="text-ink-muted font-semibold">
-                      Submitted
-                    </TableHead>
+                    <TableHead>Applicant</TableHead>
+                    <TableHead>Committees</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Submitted</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
-                    <TableRow
-                      key={row.id}
-                      className={cn("hover:bg-cream/30 transition-colors")}
-                    >
+                    <TableRow key={row.id}>
                       <TableCell className="py-4 whitespace-normal">
                         <Link
                           href={`/portal/admin/committees/${row.id}`}
-                          className="text-navy font-semibold hover:underline"
+                          className="text-navy-deep font-semibold hover:underline"
                         >
                           {row.name ?? row.email}
                         </Link>
@@ -244,7 +232,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
                           {row.discordHandle}
                         </p>
                       </TableCell>
-                      <TableCell className="text-navy font-medium">
+                      <TableCell className="text-navy-deep font-medium">
                         {committeePhrase(row)}
                       </TableCell>
                       <TableCell>

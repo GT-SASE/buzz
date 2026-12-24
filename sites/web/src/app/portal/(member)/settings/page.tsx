@@ -5,6 +5,7 @@ import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
 import { HydrateClient } from "~/rpc/hydrate";
@@ -38,18 +39,13 @@ async function SettingsBody() {
 
   return (
     <HydrateClient>
-      <header className="mx-auto w-full max-w-lg px-5 pt-10 pb-8 sm:px-6 sm:pt-14">
-        <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-          Settings
-        </p>
-        <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-          Your account.
-        </h1>
-        <p className="text-ink-muted text-body mt-4">
-          Email, your details and how you show up on the leaderboard. Each
-          section saves on its own.
-        </p>
-      </header>
+      <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-8 sm:px-6 sm:pt-10">
+        <PageTitle
+          kicker="Settings"
+          title="Your account."
+          body="Email, your details and how you show up on the leaderboard. Each section saves on its own."
+        />
+      </div>
       <NotificationSettings />
       <ProfileSettings />
       <LeaderboardSettings />
