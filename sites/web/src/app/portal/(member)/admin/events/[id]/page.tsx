@@ -56,13 +56,16 @@ export default async function AdminEventPage({
         <Breadcrumb className="mb-8">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>
-              <BreadcrumbLink asChild className="hover:text-navy font-semibold">
+              <BreadcrumbLink
+                asChild
+                className="hover:text-navy-deep font-semibold"
+              >
                 <Link href="/portal/admin">All events</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage className="text-navy font-semibold">
+              <BreadcrumbPage className="text-navy-deep font-semibold">
                 Attendance
               </BreadcrumbPage>
             </BreadcrumbItem>

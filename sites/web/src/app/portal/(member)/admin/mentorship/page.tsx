@@ -39,7 +39,7 @@ function AdminMentorshipBody() {
           Officers can join a kin group too. They can{" "}
           <Link
             href="/portal/mentorship"
-            className="text-navy font-semibold underline underline-offset-4"
+            className="text-navy-deep font-semibold underline underline-offset-4"
           >
             sign up here
           </Link>

@@ -5,7 +5,7 @@ export default function PresentLoading() {
       role="status"
       aria-busy="true"
       aria-live="polite"
-      className="bg-navy fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-8"
+      className="bg-navy-deep fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-8"
     >
       <span className="sr-only">Loading present screen.</span>
       <div
@@ -16,7 +16,7 @@ export default function PresentLoading() {
         aria-hidden="true"
         className="bg-gold-bright/30 mt-8 h-14 w-full max-w-2xl animate-pulse rounded-lg motion-reduce:animate-none"
       />
-      <p className="text-gold-bright/80 mt-10 text-sm tracking-wide uppercase">
+      <p className="text-gold-bright/80 mt-10 text-sm">
         Loading present screen
       </p>
     </div>

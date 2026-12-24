@@ -31,7 +31,7 @@ export function ProfileSettings() {
         className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6"
       >
         <span className="sr-only">Loading your details.</span>
-        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-24 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -69,7 +69,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
-      <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
         About you.
       </h2>
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
@@ -87,7 +87,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
               invalid ? "graduation-year-error" : "graduation-year-hint"
             }
             onChange={(event) => setText(event.target.value)}
-            className="max-w-40 text-base tabular-nums"
+            className="h-11 max-w-40 text-base tabular-nums"
           />
           <p id="graduation-year-hint" className="text-ink-muted text-body-sm">
             Officers see it on the roster. Leave it blank to keep it unset.
@@ -105,7 +105,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
         <SoftButton
           type="submit"
           disabled={save.isPending || !changed || invalid}
-          className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+          className="h-12 w-full sm:w-auto"
         >
           {save.isPending ? "Saving..." : "Save about you"}
         </SoftButton>

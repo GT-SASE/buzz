@@ -56,8 +56,7 @@ function keepFocusInPage(node: HTMLElement | null) {
   };
 }
 
-const actionClass =
-  "ring-hairline text-navy hover:bg-cream h-auto min-h-11 rounded-md bg-transparent px-5 py-2.5 font-semibold ring-1";
+const actionClass = "h-auto min-h-11 px-5 py-2.5";
 
 /**
  * Sign-in that lands back on this page, query string included. Its own
@@ -68,7 +67,7 @@ function SignInLink() {
   const search = useSearchParams().toString();
   const from = search === "" ? pathname : `${pathname}?${search}`;
   return (
-    <SoftButton asChild variant="ghost" className={actionClass}>
+    <SoftButton asChild variant="outline" className={actionClass}>
       <Link href={signInPath(from)}>Sign in</Link>
     </SoftButton>
   );
@@ -125,7 +124,7 @@ export function QueryError({
       ) : (
         <SoftButton
           type="button"
-          variant="ghost"
+          variant="outline"
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
           className={actionClass}

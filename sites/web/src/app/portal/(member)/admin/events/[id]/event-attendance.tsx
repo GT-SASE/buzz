@@ -19,7 +19,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { formatClock } from "~/lib/event-time";
-import { Eyebrow } from "~/components/site";
+import { kicker } from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
@@ -49,8 +49,7 @@ import { useInvalidate } from "~/rpc/invalidate";
 
 type DoorState = "open" | "scheduled" | "closed" | "archived";
 
-const columnHeading =
-  "text-eyebrow tracking-caps text-ink-muted h-auto py-3 font-semibold uppercase";
+const columnHeading = "h-auto py-3";
 
 /**
  * The door, as a state rather than a sentence. A filled disc and a hollow one
@@ -69,10 +68,8 @@ function CheckInStatus({
     <Badge
       variant="outline"
       className={cn(
-        "text-eyebrow tracking-caps gap-2.5 px-4 py-1.5 font-semibold uppercase",
-        open
-          ? "bg-gold-bright/15 text-gold-ink border-gold-bright/45"
-          : "border-hairline text-ink-muted",
+        "text-body-sm gap-2.5 px-4 py-1.5 font-bold",
+        open && "bg-gold-bright/15 text-gold-ink border-gold-bright/45",
       )}
     >
       <span
@@ -118,7 +115,7 @@ function RemoveCheckIn({
         variant="ghost"
         disabled={removing}
         aria-label={`Remove ${name}'s check-in`}
-        className="text-ink-muted hover:text-destructive text-body-sm min-h-11 font-semibold"
+        className="text-ink-muted hover:text-destructive text-body-sm min-h-11"
       >
         Remove
       </Button>
@@ -138,15 +135,17 @@ function RosterRows({
   return (
     <>
       {rows.map((row) => (
-        <TableRow key={row.userId} className="border-hairline align-top">
+        <TableRow key={row.userId} className="align-top">
           <TableCell className="py-4 pr-6 whitespace-normal">
-            <p className="text-navy font-semibold">{row.name ?? row.email}</p>
+            <p className="text-navy-deep font-semibold">
+              {row.name ?? row.email}
+            </p>
             <p className="text-ink-muted text-body-sm mt-0.5">{row.email}</p>
           </TableCell>
           <TableCell className="py-4 pr-6">
             <Badge
               variant={row.method === "manual" ? "secondary" : "outline"}
-              className="text-body-sm border-hairline font-semibold"
+              className="text-body-sm font-semibold"
             >
               {row.method === "manual" ? "Officer" : "Code"}
             </Badge>
@@ -185,16 +184,18 @@ function RosterCards({
       {rows.map((row) => (
         <li
           key={row.userId}
-          className="border-hairline rounded-lg border px-4 py-4"
+          className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
         >
-          <p className="text-navy font-semibold">{row.name ?? row.email}</p>
+          <p className="text-navy-deep font-semibold">
+            {row.name ?? row.email}
+          </p>
           <p className="text-ink-muted text-body-sm mt-0.5 break-all">
             {row.email}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Badge
               variant={row.method === "manual" ? "secondary" : "outline"}
-              className="text-body-sm border-hairline font-semibold"
+              className="text-body-sm font-semibold"
             >
               {row.method === "manual" ? "Officer" : "Code"}
             </Badge>
@@ -223,7 +224,7 @@ function SkeletonRows() {
   return (
     <>
       {Array.from({ length: 5 }, (_, index) => (
-        <TableRow key={index} className="border-hairline">
+        <TableRow key={index}>
           <TableCell className="py-4 pr-6">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="mt-2 h-3 w-56" />
@@ -250,7 +251,7 @@ function RosterTable({ children }: { children: React.ReactNode }) {
   return (
     <Table label="Attendance" className="min-w-[34rem] text-left">
       <TableHeader>
-        <TableRow className="border-hairline">
+        <TableRow>
           {/* w-full on the one elastic column; the rest hug their text. */}
           <TableHead className={cn(columnHeading, "w-full pr-6")}>
             Name
@@ -278,7 +279,7 @@ function EventSkeleton() {
       <span className="sr-only">Loading event...</span>
       <Skeleton className="h-9 w-2/3" />
       <Skeleton className="mt-3 h-4 w-72" />
-      <Skeleton className="mt-8 h-64 w-full rounded-lg" />
+      <Skeleton className="mt-8 h-64 w-full rounded-[1.125rem]" />
       <div className="mt-14">
         <Skeleton className="h-6 w-48" />
       </div>
@@ -373,7 +374,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   // screen, and the next one fills it in again.
   if (detail.error && !detail.data) {
     return (
-      <QueryError query={detail} variant="card" className="border-hairline" />
+      <QueryError query={detail} variant="card" className="border-navy-deep" />
     );
   }
 
@@ -445,7 +446,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-navy text-h3 sm:text-h2 font-bold tracking-tight text-balance">
+            <h1 className="font-poster text-navy-deep text-[clamp(1.75rem,5vw,2.75rem)] leading-[0.95] text-balance break-words">
               {event.title}
             </h1>
             <CheckInStatus state={state} opensAt={opensAt} />
@@ -466,10 +467,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {(state === "open" || state === "scheduled") && (
-            <Button
-              asChild
-              className="bg-navy hover:bg-navy-deep min-h-11 w-full rounded-lg px-4 font-semibold text-white shadow-xs sm:w-auto"
-            >
+            <Button asChild className="min-h-11 w-full px-4 sm:w-auto">
               <Link href={`/portal/admin/events/${event.id}/present`}>
                 Open projector view
               </Link>
@@ -481,11 +479,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       {/* Overview Grid: QR Preview & Quick Metrics */}
       <div className="mt-8 grid gap-6 md:grid-cols-[auto_1fr]">
         {/* Preview of the wall QR */}
-        <div className="bg-navy border-navy-deep relative flex flex-col justify-between overflow-hidden rounded-xl border p-6 text-white md:w-80">
+        <div className="bg-navy-deep border-navy-deep relative flex flex-col justify-between overflow-hidden rounded-[1.125rem] border-2 p-6 text-white md:w-80">
           <div className="relative">
-            <Eyebrow tone="onNavy" rule={false}>
+            <p className="text-body-sm text-gold-bright font-bold">
               Check-in QR
-            </Eyebrow>
+            </p>
             {state === "open" || state === "scheduled" ? (
               <div className="mt-4 flex justify-center">
                 <RotatingCheckInQr
@@ -518,7 +516,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               <Button
                 variant="outline"
                 disabled={rotate.isPending}
-                className="border-hairline text-navy hover:bg-cream min-h-11 rounded-lg px-4 font-semibold"
+                className="text-navy-deep min-h-11 px-4"
               >
                 {rotate.isPending ? "Revoking..." : "Revoke codes"}
               </Button>
@@ -528,12 +526,12 @@ export function EventAttendance({ eventId }: { eventId: string }) {
 
         {/* Quick event stats */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <div className="border-hairline bg-paper/80 flex flex-col rounded-xl border p-5 shadow-xs">
-            <span className="text-eyebrow tracking-caps text-ink-muted text-xs font-semibold uppercase">
+          <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
+            <span className="text-body-sm text-navy-deep text-xs font-bold">
               Attendance
             </span>
             <div className="mt-4">
-              <span className="font-display text-navy block text-3xl font-bold tabular-nums sm:text-4xl">
+              <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
                 {rosterTotal}
               </span>
               <span className="text-ink-muted text-body-sm mt-1 block tabular-nums">
@@ -549,12 +547,12 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             )}
           </div>
 
-          <div className="border-hairline bg-paper/80 flex flex-col rounded-xl border p-5 shadow-xs">
-            <span className="text-eyebrow tracking-caps text-ink-muted text-xs font-semibold uppercase">
+          <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
+            <span className="text-body-sm text-navy-deep text-xs font-bold">
               Points
             </span>
             <div className="mt-4">
-              <span className="font-display text-navy block text-3xl font-bold tabular-nums sm:text-4xl">
+              <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
                 +{event.pointsValue}
               </span>
               <span className="text-ink-muted text-body-sm mt-1 block">
@@ -563,11 +561,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             </div>
           </div>
 
-          <div className="border-hairline bg-paper/80 col-span-2 rounded-xl border p-5 shadow-xs">
-            <span className="text-eyebrow tracking-caps text-ink-muted text-xs font-semibold uppercase">
+          <div className="border-navy-deep col-span-2 rounded-[1.125rem] border-2 bg-white p-5">
+            <span className="text-body-sm text-navy-deep text-xs font-bold">
               RSVPs
             </span>
-            <span className="font-display text-navy mt-4 block text-3xl font-bold tabular-nums sm:text-4xl">
+            <span className="font-poster text-navy-deep mt-4 block text-3xl tabular-nums sm:text-4xl">
               {rsvps.length}
             </span>
             {rsvps.length > 0 ? (
@@ -584,8 +582,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               </p>
             )}
             {waitlist.length > 0 && (
-              <div className="border-hairline mt-5 border-t pt-4">
-                <span className="text-eyebrow tracking-caps text-ink-muted text-xs font-semibold uppercase">
+              <div className="border-navy-deep mt-5 border-t-2 pt-4">
+                <span className="text-body-sm text-navy-deep text-xs font-bold">
                   Waitlist
                 </span>
                 <ol className="text-ink-muted text-body-sm mt-2 grid list-inside list-decimal gap-1">
@@ -604,8 +602,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       <div className="mt-12">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
           <div>
-            <Eyebrow tone="gold">Roster</Eyebrow>
-            <h2 className="font-display text-navy text-h3 mt-2 font-bold tabular-nums">
+            <p className={kicker}>Roster</p>
+            <h2 className="text-navy-deep text-h3 mt-2 font-extrabold tabular-nums">
               {rosterTotal} checked in
               {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
             </h2>
@@ -626,7 +624,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             <Button
               variant="outline"
               onClick={() => void exportAttendance()}
-              className="border-hairline text-navy hover:bg-cream min-h-11 rounded-lg px-4 font-semibold"
+              className="min-h-11 px-4"
             >
               Export CSV
             </Button>
@@ -644,7 +642,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 }
               />
               <div className="hidden md:block">
-                <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
+                <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
                   <RosterTable>
                     <RosterRows
                       rows={roster}
@@ -666,9 +664,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         </div>
       </div>
 
-      <Card className="border-hairline mt-10 rounded-lg shadow-none">
-        <CardHeader className="border-hairline border-b">
-          <CardTitle className="font-display text-navy text-h3 font-bold">
+      <Card className="mt-10 shadow-none">
+        <CardHeader className="border-navy-deep border-b-2">
+          <CardTitle className="text-navy-deep text-h3 font-extrabold">
             Manual check-in
           </CardTitle>
         </CardHeader>
@@ -684,7 +682,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             <div className="w-full min-w-0 flex-1 sm:min-w-64">
               <Label
                 htmlFor="manual-email"
-                className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
+                className="text-body-sm text-navy-deep font-bold"
               >
                 Member email
               </Label>
@@ -699,13 +697,13 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 value={email}
                 onChange={(changeEvent) => setEmail(changeEvent.target.value)}
                 placeholder="member@gatech.edu"
-                className="border-hairline bg-cream/60 focus-visible:bg-paper mt-2 h-11 rounded-lg"
+                className="mt-2 h-11 focus-visible:bg-white"
               />
             </div>
             <Button
               type="submit"
               disabled={manual.isPending}
-              className="bg-navy hover:bg-navy-deep h-11 w-full rounded-md font-semibold text-white sm:w-auto"
+              className="h-11 w-full sm:w-auto"
             >
               {manual.isPending ? "Adding..." : "Add to roster"}
             </Button>
@@ -719,7 +717,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </p>
 
           {manual.error && (
-            <Alert variant="destructive" className="border-hairline mt-4">
+            <Alert variant="destructive" className="border-navy-deep mt-4">
               <AlertDescription>{errorText(manual.error)}</AlertDescription>
             </Alert>
           )}

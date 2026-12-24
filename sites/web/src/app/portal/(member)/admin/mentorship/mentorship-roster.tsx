@@ -93,7 +93,7 @@ function RowActions({
   return (
     <div className="flex flex-wrap gap-2 md:justify-end">
       {row.status !== "enrolled" && (
-        <Action tone="solid" disabled={busy} onClick={onEnroll}>
+        <Action tone="primary" disabled={busy} onClick={onEnroll}>
           Enroll
         </Action>
       )}
@@ -199,7 +199,7 @@ export function MentorshipRoster({
     groupList.find((group) => group.id === row.groupId)?.name ?? "No group";
   const picker = (row: Row) =>
     readOnly ? (
-      <span className="text-navy text-body-sm font-medium">
+      <span className="text-navy-deep text-body-sm font-medium">
         {groupName(row)}
       </span>
     ) : (
@@ -239,11 +239,11 @@ export function MentorshipRoster({
         {rows.map((row) => (
           <li
             key={row.userId}
-            className="border-hairline bg-paper/80 rounded-xl border p-5 shadow-xs transition"
+            className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 transition"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-display text-navy text-base font-bold">
+                <p className="text-navy-deep text-base font-extrabold">
                   {row.name ?? row.email}
                 </p>
                 <p className="text-ink-muted text-body-sm mt-0.5 break-all">
@@ -263,16 +263,16 @@ export function MentorshipRoster({
             </div>
             <p className="text-ink-muted text-body-sm mt-2.5 font-medium capitalize">
               {row.role} ·{" "}
-              <span className="text-navy font-semibold tabular-nums">
+              <span className="text-navy-deep font-semibold tabular-nums">
                 {row.points} pts
               </span>
             </p>
             {row.note && (
-              <p className="text-ink-muted/80 text-body-sm mt-1 italic">
+              <p className="text-ink-muted text-body-sm mt-1 italic">
                 {row.note}
               </p>
             )}
-            <div className="border-hairline mt-4 grid gap-3 border-t pt-3">
+            <div className="border-navy-deep mt-4 grid gap-3 border-t-2 pt-3">
               {picker(row)}
               {actions(row)}
             </div>
@@ -281,51 +281,38 @@ export function MentorshipRoster({
       </ul>
 
       <div className="hidden md:block">
-        <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
+        <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
           <Table label="SASE KIN">
             <TableCaption className="sr-only">SASE KIN roster</TableCaption>
-            <TableHeader className="bg-cream/40 border-hairline border-b">
+            <TableHeader>
               <TableRow>
-                <TableHead className="text-ink-muted font-semibold">
-                  Member
-                </TableHead>
-                <TableHead className="text-ink-muted font-semibold">
-                  Role
-                </TableHead>
-                <TableHead className="text-ink-muted font-semibold">
-                  Status
-                </TableHead>
-                <TableHead className="text-ink-muted font-semibold">
-                  Group
-                </TableHead>
-                <TableHead className="text-ink-muted font-semibold">
-                  Points
-                </TableHead>
-                <TableHead className="text-ink-muted text-right font-semibold">
+                <TableHead>Member</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Group</TableHead>
+                <TableHead>Points</TableHead>
+                <TableHead className="text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
-                <TableRow
-                  key={row.userId}
-                  className="hover:bg-cream/30 transition-colors"
-                >
+                <TableRow key={row.userId}>
                   <TableCell className="py-4 whitespace-normal">
-                    <p className="text-navy font-semibold">
+                    <p className="text-navy-deep font-semibold">
                       {row.name ?? row.email}
                     </p>
                     <p className="text-ink-muted text-body-sm mt-0.5">
                       {row.email}
                     </p>
                     {row.note && (
-                      <p className="text-ink-muted/80 text-body-sm mt-1 italic">
+                      <p className="text-ink-muted text-body-sm mt-1 italic">
                         {row.note}
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="text-navy font-medium capitalize">
+                  <TableCell className="text-navy-deep font-medium capitalize">
                     {row.role}
                   </TableCell>
                   <TableCell>
@@ -343,7 +330,7 @@ export function MentorshipRoster({
                     </Badge>
                   </TableCell>
                   <TableCell>{picker(row)}</TableCell>
-                  <TableCell className="text-navy font-bold tabular-nums">
+                  <TableCell className="text-navy-deep font-bold tabular-nums">
                     {row.points}
                   </TableCell>
                   <TableCell>{actions(row)}</TableCell>

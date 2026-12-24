@@ -1,5 +1,6 @@
-import { Eyebrow } from "~/components/site";
+import { panel } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 
 export const figureGrid = "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4";
 
@@ -13,20 +14,13 @@ export function Figure({
   note: React.ReactNode;
 }) {
   return (
-    <div className="border-hairline bg-paper/80 hover:border-gold-ink/30 flex flex-col rounded-xl border p-4 shadow-xs transition-colors sm:p-5">
-      <Eyebrow
-        as="dt"
-        tone="muted"
-        rule={false}
-        className="text-ink-muted text-xs font-semibold tracking-wider uppercase"
-      >
-        {label}
-      </Eyebrow>
-      <dd className="mt-4">
-        <span className="font-display text-navy block text-2xl font-bold tracking-tight tabular-nums sm:text-4xl">
+    <div className={cn(panel, "flex flex-col p-4 sm:p-5")}>
+      <dt className="text-navy-deep text-body-sm font-bold">{label}</dt>
+      <dd className="mt-3">
+        <span className="font-poster text-navy-deep block text-4xl leading-none tabular-nums sm:text-5xl">
           {value}
         </span>
-        <span className="text-ink-muted text-body-sm mt-1.5 block tabular-nums">
+        <span className="text-ink-muted text-body-sm mt-2 block tabular-nums">
           {note}
         </span>
       </dd>
@@ -39,13 +33,10 @@ export function FigureSkeletons() {
   return (
     <div className={figureGrid}>
       {[0, 1, 2, 3].map((figure) => (
-        <div
-          key={figure}
-          className="border-hairline bg-paper/50 rounded-xl border p-5"
-        >
-          <Skeleton className="h-3.5 w-24" />
-          <Skeleton className="mt-4 h-9 w-20" />
-          <Skeleton className="mt-2.5 h-3.5 w-32" />
+        <div key={figure} className={cn(panel, "p-4 sm:p-5")}>
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="mt-3 h-10 w-20 sm:h-12" />
+          <Skeleton className="mt-2 h-4 w-28 max-w-full" />
         </div>
       ))}
     </div>

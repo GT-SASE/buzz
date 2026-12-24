@@ -22,7 +22,7 @@ export function SignInRedirect() {
       role="status"
       className="grid justify-items-center gap-4 py-14 text-center"
     >
-      <Spinner className="text-gold-bright size-8" />
+      <Spinner className="text-navy-deep size-8" />
       <p className="text-ink-muted text-body-sm">Taking you to sign in...</p>
     </div>
   );

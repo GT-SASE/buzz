@@ -73,7 +73,7 @@ export function RotatingCheckInQr({
         {notice ? (
           <p
             className={cn(
-              "text-navy flex size-full items-center justify-center text-center text-sm font-semibold",
+              "text-navy-deep flex size-full items-center justify-center text-center text-sm font-semibold",
               statusClassName,
             )}
           >

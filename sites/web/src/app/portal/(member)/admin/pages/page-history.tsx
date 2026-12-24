@@ -44,7 +44,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
 
   return (
     <section aria-label="Version history" className="grid gap-3">
-      <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+      <h2 className="text-navy-deep text-h3 font-extrabold tracking-tight">
         Version history
       </h2>
       {versions.isPending ? (
@@ -54,13 +54,13 @@ export function PageHistory({ pageId }: { pageId: string }) {
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>
       ) : (
-        <ul role="list" className="border-hairline border-t">
+        <ul role="list" className="border-navy-deep border-t-2">
           {versions.data.map((version) => (
             <li
               key={version.number}
-              className="border-hairline flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-2 py-3"
+              className="border-navy-deep flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 px-2 py-3"
             >
-              <span className="text-navy text-body font-semibold tabular-nums">
+              <span className="text-navy-deep text-body font-semibold tabular-nums">
                 v{version.number}
               </span>
               <span className="text-body-sm min-w-0 flex-1">

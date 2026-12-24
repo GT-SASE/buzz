@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { checkInAction, emptyPanel } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
@@ -17,6 +19,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { isReminder } from "~/lib/event-time";
 import { useInvalidate } from "~/rpc/invalidate";
+import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 
 type Upcoming = UpcomingEvent;
@@ -72,14 +75,14 @@ function EventRow({
       ref={rowRef}
       id={eventRowId(event.id)}
       data-focused={focused || undefined}
-      className="border-hairline bg-paper/80 data-[focused]:border-navy data-[focused]:ring-navy scroll-mt-20 rounded-xl border p-5 shadow-xs data-[focused]:ring-2 sm:p-6"
+      className="data-[focused]:bg-dino-pale data-[focused]:outline-navy-deep scroll-mt-20 py-5 data-[focused]:px-3 data-[focused]:outline-2 sm:py-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-gold-ink text-eyebrow tracking-caps font-semibold uppercase">
+          <p className="text-gold-ink text-body-sm font-bold">
             {formatEventTime(event.startsAt)}
           </p>
-          <h2 className="font-display text-navy sm:text-h3 mt-2 text-xl font-bold break-words">
+          <h2 className="text-navy-deep sm:text-h3 mt-1 text-xl font-extrabold break-words">
             {event.title}
           </h2>
           {event.location && (
@@ -89,11 +92,11 @@ function EventRow({
         {event.attendedAt ? (
           <Badge variant="secondary">Checked in</Badge>
         ) : event.checkInOpen ? (
-          <Badge className="bg-gold-bright text-navy border-transparent">
+          <Badge className="bg-gold-bright text-navy-deep border-transparent">
             Check-in open
           </Badge>
         ) : event.rsvpedAt ? (
-          <Badge className="bg-gold-bright text-navy border-transparent">
+          <Badge className="bg-gold-bright text-navy-deep border-transparent">
             Going
           </Badge>
         ) : event.waitlistPosition !== null ? (
@@ -121,7 +124,10 @@ function EventRow({
         {event.checkInOpen && !event.attendedAt && (
           <Button
             asChild
-            className="bg-gold-bright text-navy hover:bg-gold min-h-11 rounded-md font-semibold"
+            className={cn(
+              checkInAction,
+              "mr-1 mb-1 min-h-12 py-3 text-base sm:w-auto sm:px-10",
+            )}
           >
             <Link href="/portal/check-in">Check in</Link>
           </Button>
@@ -135,10 +141,10 @@ function EventRow({
           (event.rsvpedAt || event.waitlistPosition !== null ? (
             <SoftButton
               type="button"
-              variant="ghost"
+              variant="outline"
               disabled={busy}
               onClick={() => cancel.mutate({ eventId: event.id })}
-              className="text-ink-muted min-h-11"
+              className="min-h-11 w-full sm:w-auto"
             >
               {cancel.isPending
                 ? "Cancelling..."
@@ -151,7 +157,7 @@ function EventRow({
               type="button"
               disabled={busy}
               onClick={() => rsvp.mutate({ eventId: event.id })}
-              className="bg-navy hover:bg-navy-deep min-h-11 text-white"
+              className="min-h-11 w-full sm:w-auto"
             >
               {rsvp.isPending
                 ? "Saving..."
@@ -176,26 +182,23 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-14">
-      <h1 className="font-display text-navy text-h2 font-bold tracking-tight">
-        Upcoming events.
-      </h1>
-      <p className="text-ink-muted text-body mt-4">
-        RSVP and the event goes on your calendar. Cancel and it comes off. You
-        still check in at the door for points.
-      </p>
+    <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+      <PageTitle
+        title="Upcoming events."
+        body="RSVP and the event goes on your calendar. Cancel and it comes off. You still check in at the door for points."
+      />
 
       {upcoming.isPending ? (
-        <div aria-busy="true" aria-live="polite" className="mt-8 grid gap-4">
+        <div aria-busy="true" aria-live="polite" className="mt-6 grid gap-4">
           <span className="sr-only">Loading upcoming events.</span>
-          <Skeleton className="h-36 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-[1.125rem]" />
+          <Skeleton className="h-36 w-full rounded-[1.125rem]" />
         </div>
       ) : upcoming.error ? (
-        <QueryError query={upcoming} className="mt-8" />
+        <QueryError query={upcoming} className="mt-6" />
       ) : upcoming.data.length === 0 ? (
-        <div className="border-hairline bg-cream mt-10 rounded-lg border border-dashed px-6 py-10 text-center">
-          <h2 className="font-display text-navy text-h3 font-bold">
+        <div className={cn(emptyPanel, "mt-6")}>
+          <h2 className="text-navy-deep text-h3 font-extrabold">
             Nothing on the calendar yet.
           </h2>
           <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
@@ -204,13 +207,13 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
           </p>
           <Link
             href="/portal/check-in"
-            className="text-navy mt-5 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            className="text-navy-deep mt-5 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
           >
             Go to check-in
           </Link>
         </div>
       ) : (
-        <ul className="mt-8 grid gap-4">
+        <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2">
           {upcoming.data.map((event) => (
             <EventRow
               key={event.id}

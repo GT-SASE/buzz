@@ -10,15 +10,13 @@ import { cn } from "~/lib/utils";
  * so the whole portal inherits their focus and disabled behaviour.
  */
 const actionTones = {
-  /** The one committing action in a form. */
-  primary: "bg-gold-bright text-navy hover:bg-gold",
-  /** Secondary commit, or a navigation that matters. */
-  solid: "bg-navy text-white hover:bg-navy-deep",
+  /** The one committing action in a form, or a navigation that matters. */
+  primary: "bg-navy-deep text-white hover:bg-navy hover:text-white",
   /** Everything reversible. */
-  quiet: "ring-hairline text-navy hover:bg-cream bg-transparent ring-1",
+  quiet: "border-navy-deep text-navy-deep hover:bg-dino-pale border-2 bg-white",
   /** Reserved for the confirm step of something destructive. */
   danger:
-    "text-destructive ring-1 ring-destructive/30 hover:bg-destructive/10 bg-transparent",
+    "border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive border-2 bg-white",
 } as const;
 
 export function Action({
@@ -37,7 +35,7 @@ export function Action({
       type={type}
       variant="ghost"
       className={cn(
-        "h-auto min-h-11 rounded-md px-5 py-2.5 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-45",
+        "h-auto min-h-11 px-5 py-2.5 transition duration-200 disabled:cursor-not-allowed disabled:opacity-45",
         actionTones[tone],
         className,
       )}
@@ -79,14 +77,9 @@ export function SoftButton({
   );
 }
 
-/**
- * Sinking inputs a shade below the panel is what says "type here" without a
- * heavier border. Placeholder is full-strength muted ink: at /50 it measured
- * 2.27:1 on this ground, less than half the 4.5:1 minimum, and a placeholder
- * is text content with no exemption.
- */
+/** The placeholder is full-strength muted ink: it is text, so it needs 4.5:1. */
 export const inputClass =
-  "border-hairline bg-cream/60 text-ink placeholder:text-ink-muted focus:bg-paper w-full rounded-lg border px-4 py-2.5 text-base transition";
+  "border-navy-deep text-ink placeholder:text-ink-muted w-full rounded-xl border-2 bg-white px-4 py-2.5 text-base transition";
 
 export function Field({
   label,
@@ -118,12 +111,7 @@ export function Field({
 
   return (
     <div className={className}>
-      <Label
-        htmlFor={htmlFor}
-        className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
-      >
-        {label}
-      </Label>
+      <Label htmlFor={htmlFor}>{label}</Label>
       <div className="mt-2">{control}</div>
       {hint && (
         <p id={hintId} className="text-ink-muted text-body-sm mt-1.5">

@@ -25,8 +25,8 @@ export function NotificationSettings() {
         className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6"
       >
         <span className="sr-only">Loading settings.</span>
-        <Skeleton className="h-8 w-48 rounded-lg" />
-        <Skeleton className="mt-4 h-24 w-full rounded-lg" />
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="mt-4 h-24 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -81,7 +81,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
-      <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
         Email from the chapter.
       </h2>
       <p className="text-ink-muted text-body-sm mt-2">
@@ -94,7 +94,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           {switches.map(({ name, title, body }) => (
             <label
               key={name}
-              className="border-hairline has-[:focus-visible]:ring-navy flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 has-[:focus-visible]:ring-2"
+              className="border-navy-deep has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px"
             >
               <input
                 type="checkbox"
@@ -107,7 +107,9 @@ function SettingsFields({ saved }: { saved: Prefs }) {
                 className="accent-navy mt-1 size-4 shrink-0"
               />
               <span>
-                <span className="text-navy block font-semibold">{title}</span>
+                <span className="text-navy-deep block font-semibold">
+                  {title}
+                </span>
                 <span className="text-ink-muted text-body-sm mt-1 block">
                   {body}
                 </span>
@@ -116,8 +118,8 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           ))}
         </fieldset>
 
-        <div className="border-hairline bg-cream rounded-lg border p-4">
-          <p className="text-navy font-semibold">Committee application</p>
+        <div className="border-navy-deep bg-dino-pale rounded-[1.125rem] border-2 p-4">
+          <p className="text-navy-deep font-semibold">Committee application</p>
           <p className="text-ink-muted text-body-sm mt-1">
             You always get the decision on an application you submitted. This
             cannot be turned off.
@@ -127,7 +129,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
         <SoftButton
           type="submit"
           disabled={save.isPending || !changed}
-          className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+          className="h-12 w-full sm:w-auto"
         >
           {save.isPending ? "Saving..." : "Save email settings"}
         </SoftButton>

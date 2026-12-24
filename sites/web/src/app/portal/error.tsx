@@ -7,6 +7,7 @@ import {
   errorButtonOutline,
   errorButtonPrimary,
 } from "~/components/site/error-alert";
+import { pageTitle } from "~/app/portal/_components/styles";
 
 /**
  * Portal shell boundary. Plain markup on purpose: every public page prefetches
@@ -27,13 +28,11 @@ export default function PortalShellError({
     <main
       id="content"
       tabIndex={-1}
-      className="bg-cream flex min-h-[60vh] flex-1 items-center px-5 py-20 focus:shadow-none focus:outline-none sm:px-6"
+      className="bg-dino-pale flex min-h-[60vh] flex-1 items-center px-5 py-20 focus:shadow-none focus:outline-none sm:px-6"
     >
-      <div className="text-card-foreground border-hairline bg-paper mx-auto flex w-full max-w-lg flex-col gap-6 rounded-lg border py-6 shadow-sm">
-        <div className="grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6">
-          <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
-            This portal page could not load.
-          </h1>
+      <div className="border-navy-deep mx-auto flex w-full max-w-lg flex-col gap-6 rounded-[1.125rem] border-2 bg-white py-6 shadow-[6px_6px_0_var(--navy-deep)]">
+        <div className="@container px-6">
+          <h1 className={pageTitle}>This portal page could not load.</h1>
         </div>
 
         <div className="px-6">
@@ -61,7 +60,7 @@ export default function PortalShellError({
           </div>
 
           {error.digest && (
-            <p className="text-ink-muted/80 font-mono text-xs">
+            <p className="text-ink-muted font-mono text-xs">
               Reference {error.digest}
             </p>
           )}

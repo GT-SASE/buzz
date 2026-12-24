@@ -10,6 +10,7 @@ import {
   type ResumeServiceMineResponse,
 } from "@buzz/contract/gen/buzz/v1/resume_pb";
 
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { formatDate } from "~/app/portal/_lib/format";
@@ -38,13 +39,13 @@ export function ResumeUploadForm() {
       <div
         aria-busy="true"
         aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14"
+        className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
       >
         <span className="sr-only">Loading resume.</span>
         <Skeleton className="h-4 w-24 rounded-full" />
-        <Skeleton className="mt-3 h-10 w-64 rounded-lg" />
-        <Skeleton className="mt-4 h-16 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-28 w-full rounded-lg" />
+        <Skeleton className="mt-3 h-10 w-64" />
+        <Skeleton className="mt-4 h-16 w-full rounded-[1.125rem]" />
+        <Skeleton className="mt-8 h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -107,21 +108,18 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14">
-      <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-        Resume book
-      </p>
-      <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-        Upload your resume.
-      </h1>
-      <p className="text-ink-muted text-body mt-4">
-        PDF only, 2 MB or less. Officers use this for the member resume book. It
-        is not posted on the public site.
-      </p>
+    <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+      <PageTitle
+        kicker="Resume book"
+        title="Upload your resume."
+        body="PDF only, 2 MB or less. Officers use this for the member resume book. It is not posted on the public site."
+      />
 
       {row && (
-        <div className="border-hairline bg-cream mt-8 rounded-lg border px-5 py-5">
-          <p className="text-navy font-semibold">{row.fileName}</p>
+        <div className="border-navy-deep bg-dino-pale mt-8 rounded-[1.125rem] border-2 px-5 py-5">
+          <p className="text-navy-deep font-extrabold break-words">
+            {row.fileName}
+          </p>
           <p className="text-ink-muted text-body-sm mt-2">
             {row.byteSize < 1024
               ? `${row.byteSize} B`
@@ -131,7 +129,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
           {/* react-doctor-disable-next-line react-doctor/nextjs-no-a-element -- file download from a route handler, not a page */}
           <a
             href="/api/portal/resume"
-            className="text-navy decoration-gold mt-3 inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4"
+            className="text-navy-deep decoration-gold mt-3 inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
           >
             Download the file on record
           </a>
@@ -154,7 +152,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
               setError("That file must be a PDF of 2 MB or less.")
             }
           >
-            <div className="border-hairline mt-2 flex min-h-12 items-center gap-3 rounded-md border px-2 py-2 text-base">
+            <div className="border-navy-deep mt-2 flex min-h-12 items-center gap-3 rounded-xl border-2 bg-white px-2 py-2 text-base">
               <FileInputTrigger
                 id="resume-pdf"
                 aria-label={file ? "Replace resume PDF" : "Choose resume PDF"}
@@ -162,7 +160,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
                   error ? "resume-file-error" : "resume-file-hint"
                 }
                 aria-invalid={error ? true : undefined}
-                className="bg-navy hover:bg-navy-deep focus-visible:ring-navy min-h-11 shrink-0 rounded-md px-3 font-semibold text-white focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
+                className="bg-navy-deep hover:bg-navy focus-visible:ring-navy min-h-11 shrink-0 rounded-full px-4 font-bold text-white focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 motion-safe:active:translate-y-px"
               >
                 {file ? "Replace file" : "Choose File"}
               </FileInputTrigger>
@@ -197,7 +195,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
         <SoftButton
           type="submit"
           disabled={busy || !file}
-          className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+          className="h-12 w-full sm:w-auto"
         >
           {busy ? "Saving..." : row ? "Replace resume" : "Upload resume"}
         </SoftButton>

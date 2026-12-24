@@ -98,9 +98,7 @@ function ScopeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-navy text-h3 font-bold">
-            {title}
-          </DialogTitle>
+          <DialogTitle className="text-h3">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -109,7 +107,7 @@ function ScopeDialog({
             variant="outline"
             disabled={busy}
             onClick={() => onChoose("one")}
-            className="border-hairline text-navy hover:bg-cream min-h-11 justify-start font-semibold"
+            className="min-h-11 justify-start"
           >
             Only this event
           </Button>
@@ -117,7 +115,7 @@ function ScopeDialog({
             type="button"
             disabled={busy}
             onClick={() => onChoose("future")}
-            className="bg-navy hover:bg-navy-deep min-h-11 justify-start font-semibold text-white"
+            className="min-h-11 justify-start"
           >
             This and all later events
           </Button>
@@ -295,7 +293,7 @@ function EventForm({
           required
           maxLength={200}
           defaultValue={event?.title ?? ""}
-          className="font-display text-base font-bold"
+          className="text-base font-extrabold"
         />
       </div>
 
@@ -367,7 +365,7 @@ function EventForm({
       </div>
 
       {!event && (
-        <div className="border-hairline grid gap-5 rounded-lg border p-4 sm:grid-cols-2">
+        <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="repeatMode">Repeats</Label>
             <Select
@@ -472,7 +470,7 @@ function EventForm({
 
       {/* Editing the value re-prices future attendance only. */}
       {event && (
-        <p className="border-hairline text-ink-muted text-body-sm border-t pt-4">
+        <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
           Changing the points here affects check-ins from now on. Members who
           already attended keep what they earned.
         </p>
@@ -507,7 +505,7 @@ function EventDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-navy text-h3 font-bold">
+          <DialogTitle className="text-h3">
             {event ? "Edit event" : "New event"}
           </DialogTitle>
           <DialogDescription>
@@ -530,37 +528,24 @@ function StatusBadges({ event }: { event: AdminEvent }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {archived ? (
-        <Badge
-          variant="secondary"
-          className="border-hairline bg-cream/70 text-ink-muted"
-        >
-          Archived
-        </Badge>
+        <Badge variant="secondary">Archived</Badge>
       ) : event.checkInEnabled && event.notYetOpen ? (
-        <Badge variant="outline" className="border-hairline text-ink-muted">
-          Opens {formatEventTime(event.opensAt)}
-        </Badge>
+        <Badge variant="outline">Opens {formatEventTime(event.opensAt)}</Badge>
       ) : event.checkInEnabled ? (
         <Badge className="gap-1.5 border-emerald-600/30 bg-emerald-600/10 font-medium text-emerald-800 shadow-none">
           <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" />
           Check-in open
         </Badge>
       ) : (
-        <Badge variant="outline" className="border-hairline text-ink-muted">
-          Check-in closed
-        </Badge>
+        <Badge variant="outline">Check-in closed</Badge>
       )}
       {full && <Badge variant="destructive">At capacity</Badge>}
       {event.series && (
-        <Badge variant="outline" className="border-hairline text-ink-muted">
+        <Badge variant="outline">
           Repeats {cadenceLabel(event.series.cadence)}
         </Badge>
       )}
-      {event.isPast && !archived && (
-        <Badge variant="outline" className="border-hairline text-ink-muted/80">
-          Past
-        </Badge>
-      )}
+      {event.isPast && !archived && <Badge variant="outline">Past</Badge>}
     </div>
   );
 }
@@ -572,8 +557,8 @@ function EventIdentity({ event }: { event: AdminEvent }) {
     <>
       <span
         className={cn(
-          "font-display block text-base leading-snug font-bold",
-          archived ? "text-ink-muted" : "text-navy",
+          "block text-base leading-snug font-extrabold",
+          archived ? "text-ink-muted" : "text-navy-deep",
         )}
       >
         {event.title}
@@ -583,7 +568,7 @@ function EventIdentity({ event }: { event: AdminEvent }) {
         {event.location ? ` · ${event.location}` : ""}
       </span>
       {archived && (
-        <span className="text-ink-muted/80 text-body-sm mt-1 block italic">
+        <span className="text-ink-muted text-body-sm mt-1 block italic">
           Hidden from members
         </span>
       )}
@@ -675,7 +660,7 @@ function EventActions({ event }: { event: AdminEvent }) {
         asChild
         variant="outline"
         size="sm"
-        className="border-hairline text-navy hover:bg-cream h-11 min-h-11 w-full rounded-md font-semibold md:h-9 md:min-h-9 md:w-auto"
+        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
       >
         <Link
           href={`/portal/admin/events/${event.id}`}
@@ -691,7 +676,7 @@ function EventActions({ event }: { event: AdminEvent }) {
           nothing left to toggle. */}
       <Button
         size="sm"
-        className="h-11 min-h-11 w-full rounded-md font-semibold md:h-9 md:min-h-9 md:w-auto"
+        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
         variant={openingIsUrgent ? "default" : "outline"}
         disabled={toggle.isPending || archived || event.isPast}
         aria-label={`${toggleLabel} for ${event.title}`}
@@ -707,7 +692,7 @@ function EventActions({ event }: { event: AdminEvent }) {
         trigger={
           <Button
             size="sm"
-            className="text-ink-muted hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
+            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
             variant="ghost"
             aria-label={`Edit ${event.title}`}
           >
@@ -742,7 +727,7 @@ function EventActions({ event }: { event: AdminEvent }) {
           <Button
             size="sm"
             variant="ghost"
-            className="text-ink-muted hover:bg-cream hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
+            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
             disabled={archive.isPending}
             aria-label={`${archiveLabel} ${event.title}`}
             onClick={() => setScopeOpen(true)}
@@ -772,7 +757,7 @@ function EventActions({ event }: { event: AdminEvent }) {
           <Button
             size="sm"
             variant="ghost"
-            className="text-ink-muted hover:bg-cream hover:text-navy max-md:border-hairline h-11 min-h-11 w-full rounded-md font-semibold max-md:border md:h-9 md:min-h-9 md:w-auto"
+            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
             disabled={archive.isPending}
             aria-label={`${archiveLabel} ${event.title}`}
           >
@@ -788,12 +773,7 @@ function EventRow({ event }: { event: AdminEvent }) {
   const archived = event.archivedAt !== null;
 
   return (
-    <TableRow
-      className={cn(
-        "hover:bg-cream/30 transition-colors",
-        archived && "bg-cream/60 opacity-80",
-      )}
-    >
+    <TableRow className={cn(archived && "bg-dino-pale opacity-80")}>
       <TableCell className="py-4 whitespace-normal">
         <EventIdentity event={event} />
       </TableCell>
@@ -802,12 +782,12 @@ function EventRow({ event }: { event: AdminEvent }) {
         <StatusBadges event={event} />
       </TableCell>
 
-      <TableCell className="text-navy py-4 font-semibold tabular-nums">
+      <TableCell className="text-navy-deep py-4 font-semibold tabular-nums">
         {event.pointsValue} pts
       </TableCell>
 
       <TableCell className="text-ink-muted py-4 tabular-nums">
-        <span className="text-navy font-semibold">{event.attendees}</span>
+        <span className="text-navy-deep font-semibold">{event.attendees}</span>
         {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
       </TableCell>
 
@@ -824,8 +804,8 @@ function EventCard({ event }: { event: AdminEvent }) {
   return (
     <li
       className={cn(
-        "border-hairline bg-paper/80 rounded-xl border p-5 shadow-xs transition",
-        archived && "bg-cream/60 opacity-80",
+        "border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 transition",
+        archived && "bg-dino-pale opacity-80",
       )}
     >
       <EventIdentity event={event} />
@@ -837,7 +817,7 @@ function EventCard({ event }: { event: AdminEvent }) {
           in
         </span>
       </div>
-      <div className="border-hairline mt-4 border-t pt-3">
+      <div className="border-navy-deep mt-4 border-t-2 pt-3">
         <EventActions event={event} />
       </div>
     </li>
@@ -862,11 +842,7 @@ export function AdminEvents() {
 
   const createAction = (
     <EventDialog
-      trigger={
-        <Button className="bg-navy hover:bg-navy-deep min-h-11 rounded-lg px-4 font-semibold text-white shadow-xs">
-          + New event
-        </Button>
-      }
+      trigger={<Button className="min-h-11 px-4">+ New event</Button>}
     />
   );
 
@@ -877,7 +853,7 @@ export function AdminEvents() {
         <div
           role="group"
           aria-label="Filter events"
-          className="ring-hairline bg-cream grid max-w-full grid-cols-4 gap-1 rounded-xl p-1 ring-1 sm:flex"
+          className="border-navy-deep bg-dino-pale grid max-w-full grid-cols-4 gap-1 rounded-[1.375rem] border-2 p-1 sm:flex sm:rounded-full"
         >
           {adminEventFilters.map((option) => (
             <Button
@@ -887,10 +863,9 @@ export function AdminEvents() {
               aria-pressed={filter === option}
               onClick={() => setFilter(option)}
               className={cn(
-                "min-h-11 w-full shrink-0 rounded-lg px-2 text-sm font-semibold transition-all sm:min-h-9 sm:w-auto sm:px-3.5 sm:text-xs",
-                filter === option
-                  ? "bg-navy text-white shadow-xs"
-                  : "text-ink-muted hover:bg-paper hover:text-navy",
+                "min-h-11 w-full shrink-0 px-2 text-sm transition-all sm:min-h-9 sm:w-auto sm:px-3.5 sm:text-xs",
+                filter !== option &&
+                  "text-ink-muted hover:text-navy-deep hover:bg-white",
               )}
             >
               {option}
@@ -905,11 +880,11 @@ export function AdminEvents() {
         {listing.isPending ? (
           <>
             <p className="sr-only">Loading events.</p>
-            <div aria-hidden="true" className="border-hairline border-y">
+            <div aria-hidden="true" className="border-navy-deep border-y-2">
               {[0, 1, 2].map((row) => (
                 <div
                   key={row}
-                  className="border-hairline border-b px-3 py-6 last:border-0"
+                  className="border-navy-deep border-b-2 px-3 py-6 last:border-0"
                 >
                   <Skeleton className="h-4 w-1/3" />
                   <Skeleton className="mt-3 h-3 w-1/2" />
@@ -929,12 +904,12 @@ export function AdminEvents() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
               <h2
                 id={tableHeadingId}
-                className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
+                className="text-body-sm text-navy-deep font-bold"
               >
                 {filter === "All" ? "All events" : `${filter} events`}
               </h2>
               <p className="text-ink-muted text-body-sm tabular-nums">
-                <span className="text-navy font-semibold">
+                <span className="text-navy-deep font-semibold">
                   {visible.length}
                 </span>{" "}
                 of {allEvents.length} on record
@@ -948,23 +923,15 @@ export function AdminEvents() {
             </ul>
 
             <div className="hidden md:block">
-              <div className="border-hairline bg-paper/50 overflow-hidden rounded-xl border shadow-xs">
+              <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
                 <Table label="Events" aria-labelledby={tableHeadingId}>
-                  <TableHeader className="bg-cream/40 border-hairline border-b">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="text-ink-muted font-semibold">
-                        Event
-                      </TableHead>
-                      <TableHead className="text-ink-muted font-semibold">
-                        Status
-                      </TableHead>
-                      <TableHead className="text-ink-muted font-semibold">
-                        Points
-                      </TableHead>
-                      <TableHead className="text-ink-muted font-semibold">
-                        Checked in
-                      </TableHead>
-                      <TableHead className="text-ink-muted text-right font-semibold">
+                      <TableHead>Event</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Points</TableHead>
+                      <TableHead>Checked in</TableHead>
+                      <TableHead className="text-right">
                         <span className="sr-only">Actions</span>
                       </TableHead>
                     </TableRow>
@@ -979,8 +946,8 @@ export function AdminEvents() {
             </div>
           </>
         ) : (
-          <div className="border-hairline bg-cream rounded-lg border border-dashed px-6 py-14 text-center">
-            <h3 className="font-display text-navy text-h3 font-bold text-balance">
+          <div className="border-navy-deep bg-dino-pale rounded-[1.125rem] border-2 border-dashed px-6 py-14 text-center">
+            <h3 className="text-navy-deep text-h3 font-extrabold text-balance">
               {filter === "All"
                 ? "No events yet."
                 : `No ${filter.toLowerCase()} events.`}
@@ -996,7 +963,7 @@ export function AdminEvents() {
                   type="button"
                   variant="outline"
                   onClick={() => setFilter("All")}
-                  className="border-hairline text-navy hover:bg-cream min-h-11 rounded-lg px-4 font-semibold"
+                  className="min-h-11 px-4"
                 >
                   Show all events
                 </Button>

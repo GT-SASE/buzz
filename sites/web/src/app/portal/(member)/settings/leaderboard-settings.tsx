@@ -23,7 +23,7 @@ export function LeaderboardSettings() {
         className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
       >
         <span className="sr-only">Loading leaderboard setting.</span>
-        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -56,11 +56,11 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
-      <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
         Leaderboard.
       </h2>
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
-        <label className="border-hairline has-[:focus-visible]:ring-navy flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 has-[:focus-visible]:ring-2">
+        <label className="border-navy-deep has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px">
           <input
             type="checkbox"
             name="hideName"
@@ -70,7 +70,9 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
             className="accent-navy mt-1 size-4 shrink-0"
           />
           <span>
-            <span className="text-navy block font-semibold">Hide my name</span>
+            <span className="text-navy-deep block font-semibold">
+              Hide my name
+            </span>
             <span className="text-ink-muted text-body-sm mt-1 block">
               Other members see &quot;Anonymous member&quot; in your place. You
               keep your rank, and you still see yourself on the board.
@@ -80,7 +82,7 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
         <SoftButton
           type="submit"
           disabled={save.isPending || hideName === saved}
-          className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+          className="h-12 w-full sm:w-auto"
         >
           {save.isPending ? "Saving..." : "Save leaderboard setting"}
         </SoftButton>

@@ -145,7 +145,7 @@ function GroupDialog({ group }: { group?: Group }) {
             Edit
           </Action>
         ) : (
-          <Action tone="solid">New kin group</Action>
+          <Action tone="primary">New kin group</Action>
         )}
       </DialogTrigger>
       <DialogContent>
@@ -234,7 +234,7 @@ export function KinGroupManager({
   });
 
   if (groups.isPending) {
-    return <Skeleton className="h-24 w-full rounded-xl" />;
+    return <Skeleton className="h-24 w-full rounded-[1.125rem]" />;
   }
   if (groups.error) {
     return <QueryError query={groups} />;
@@ -247,7 +247,7 @@ export function KinGroupManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="kin-groups-admin"
-          className="font-display text-navy text-h3 font-bold tracking-tight"
+          className="text-navy-deep text-h3 font-extrabold tracking-tight"
         >
           Groups
         </h2>
@@ -279,10 +279,10 @@ export function KinGroupManager({
           {all.map((group) => (
             <li
               key={group.id}
-              className="border-hairline bg-paper/80 rounded-xl border p-5 shadow-xs"
+              className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5"
             >
               <div className="flex items-start justify-between gap-3">
-                <p className="font-display text-navy text-lg font-bold">
+                <p className="text-navy-deep text-lg font-extrabold">
                   {group.name}
                 </p>
                 <Badge variant="secondary" className="shrink-0">
@@ -296,7 +296,7 @@ export function KinGroupManager({
               )}
               <p className="text-ink-muted text-body-sm mt-3">
                 {seatsLabel(group)} ·{" "}
-                <span className="text-navy font-semibold tabular-nums">
+                <span className="text-navy-deep font-semibold tabular-nums">
                   {group.points} pts
                 </span>
               </p>
@@ -306,7 +306,7 @@ export function KinGroupManager({
                 </p>
               )}
               {!readOnly && (
-                <div className="border-hairline mt-4 flex flex-wrap gap-2 border-t pt-3">
+                <div className="border-navy-deep mt-4 flex flex-wrap gap-2 border-t-2 pt-3">
                   <ConfirmDialog
                     title={`Give everyone in ${group.name} 5 KIN points?`}
                     body={`Adds 5 points to ${group.memberCount === 1 ? "its 1 member" : `each of its ${group.memberCount} members`}. There is no undo.`}

@@ -31,11 +31,9 @@ function TierBars({ data }: { data: Metrics }) {
   }));
 
   return (
-    <div className="border-hairline bg-paper/60 mt-8 rounded-xl border p-6 shadow-xs">
-      <div className="border-hairline border-b pb-4">
-        <h3 className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-          Chapter ranks
-        </h3>
+    <div className="border-navy-deep mt-8 rounded-[1.125rem] border-2 bg-white p-6">
+      <div className="border-navy-deep border-b-2 pb-4">
+        <h3 className="text-body-sm text-navy-deep font-bold">Chapter ranks</h3>
         <p className="text-ink-muted text-body-sm mt-0.5">
           Ranks come from all-time event points.
         </p>
@@ -46,7 +44,7 @@ function TierBars({ data }: { data: Metrics }) {
           return (
             <li key={band.name}>
               <div className="flex items-baseline justify-between gap-4">
-                <p className="text-navy font-semibold">
+                <p className="text-navy-deep font-semibold">
                   <span className="text-gold-ink mr-2 tabular-nums">
                     {index + 1}
                   </span>
@@ -55,7 +53,7 @@ function TierBars({ data }: { data: Metrics }) {
                     {band.min}+ pts
                   </span>
                 </p>
-                <p className="text-navy shrink-0 font-semibold tabular-nums">
+                <p className="text-navy-deep shrink-0 font-semibold tabular-nums">
                   {band.members}
                   <span className="text-ink-muted ml-2 font-normal">
                     {percent}%
@@ -63,7 +61,7 @@ function TierBars({ data }: { data: Metrics }) {
                 </p>
               </div>
               <div
-                className="bg-sand/60 mt-2 h-2.5 overflow-hidden rounded-full"
+                className="bg-dino-pale mt-2 h-2.5 overflow-hidden rounded-full"
                 aria-hidden="true"
               >
                 <div
@@ -82,8 +80,8 @@ function TierBars({ data }: { data: Metrics }) {
 function Figures({ data }: { data: Metrics }) {
   if (data.total === 0) {
     return (
-      <div className="border-hairline bg-paper rounded-xl border p-6">
-        <p className="font-display text-navy text-h3 font-bold">
+      <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
+        <p className="text-navy-deep text-h3 font-extrabold">
           Nobody has signed in yet.
         </p>
         <p className="text-ink-muted text-body max-w-measure mt-3">
@@ -135,7 +133,7 @@ function MetricsSkeleton() {
       <p className="sr-only">Loading roster figures.</p>
       <div aria-hidden="true">
         <FigureSkeletons />
-        <div className="border-hairline bg-paper/50 mt-8 rounded-xl border p-6">
+        <div className="border-navy-deep mt-8 rounded-[1.125rem] border-2 bg-white p-6">
           <Skeleton className="h-4 w-40" />
           <div className="mt-6 grid gap-4">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((band) => (
@@ -160,13 +158,13 @@ export function RosterMetrics() {
   return (
     <section
       aria-labelledby="roster-metrics-heading"
-      className="border-hairline bg-cream/30 border-b"
+      className="border-navy-deep bg-dino-pale border-b-2"
     >
       <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
         <div className="mb-6 flex items-center justify-between">
           <h2
             id="roster-metrics-heading"
-            className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase"
+            className="text-body-sm text-navy-deep font-bold"
           >
             Roster at a glance
           </h2>

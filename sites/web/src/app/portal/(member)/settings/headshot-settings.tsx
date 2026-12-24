@@ -42,7 +42,7 @@ export function HeadshotSettings({ name }: { name: string }) {
         className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
       >
         <span className="sr-only">Loading board photo.</span>
-        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -96,7 +96,7 @@ export function HeadshotSettings({ name }: { name: string }) {
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
-      <h2 className="font-display text-navy text-h3 font-bold tracking-tight">
+      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
         Board photo.
       </h2>
       <p className="text-ink-muted text-body-sm mt-2">
@@ -110,7 +110,10 @@ export function HeadshotSettings({ name }: { name: string }) {
           photo={photo ?? undefined}
           className="size-20 text-2xl"
         />
-        <form className="grid min-w-0 flex-1 gap-3" onSubmit={onSubmit}>
+        <form
+          className="grid min-w-0 flex-1 grid-cols-1 gap-3"
+          onSubmit={onSubmit}
+        >
           <FileInput
             accept={ACCEPT}
             maxSize={IMAGE_MAX_UPLOAD_BYTES}
@@ -138,7 +141,7 @@ export function HeadshotSettings({ name }: { name: string }) {
                 }
                 aria-describedby={error ? "board-photo-error" : undefined}
                 aria-invalid={error ? true : undefined}
-                className="border-hairline text-navy hover:bg-cream focus-visible:ring-navy min-h-11 shrink-0 rounded-lg border bg-transparent px-4 font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
+                className="border-navy-deep text-navy-deep hover:bg-dino-pale focus-visible:ring-navy min-h-11 shrink-0 rounded-full border-2 bg-white px-4 font-bold focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 motion-safe:active:translate-y-px"
               >
                 {file ? "Replace file" : "Choose File"}
               </FileInputTrigger>
@@ -160,7 +163,7 @@ export function HeadshotSettings({ name }: { name: string }) {
             <SoftButton
               type="submit"
               disabled={busy}
-              className="bg-navy hover:bg-navy-deep min-h-11 text-white"
+              className="min-h-11 w-full sm:w-auto"
             >
               {busy ? "Saving..." : photo ? "Replace photo" : "Upload photo"}
             </SoftButton>
@@ -169,7 +172,7 @@ export function HeadshotSettings({ name }: { name: string }) {
                 type="button"
                 variant="outline"
                 disabled={busy}
-                className="min-h-11"
+                className="min-h-11 w-full sm:w-auto"
                 onClick={() => void send("DELETE")}
               >
                 Remove photo

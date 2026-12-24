@@ -36,7 +36,7 @@ function PeriodSwitch({
     <div
       role="radiogroup"
       aria-label="Attendance period"
-      className="ring-hairline bg-cream grid grid-cols-2 gap-1 rounded-lg p-1 ring-1 sm:flex sm:flex-wrap"
+      className="border-navy-deep grid grid-cols-2 gap-1 rounded-[1.375rem] border-2 bg-white p-1 sm:flex sm:flex-wrap sm:rounded-full"
     >
       {periods.map((period) => {
         const selected = period.id === value;
@@ -48,10 +48,10 @@ function PeriodSwitch({
             aria-checked={selected}
             onClick={() => onChange(period.id)}
             className={cn(
-              "min-h-11 rounded-md px-3 py-1.5 text-sm font-semibold transition-all sm:min-h-9 sm:text-xs",
+              "min-h-11 rounded-full px-3 py-1.5 text-sm font-bold transition-colors motion-safe:active:translate-y-px sm:min-h-9 sm:text-xs",
               selected
-                ? "bg-navy text-white shadow-xs"
-                : "text-ink-muted hover:bg-paper hover:text-navy",
+                ? "bg-navy-deep text-white"
+                : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale",
             )}
           >
             {period.label}
@@ -65,7 +65,7 @@ function PeriodSwitch({
 /** One sentence instead of a second row of tiles under the chapter figures. */
 function PeriodSummary({ data }: { data: Attendance }) {
   return (
-    <p className="text-ink text-body">
+    <p className="text-navy-deep text-body">
       <span className="font-semibold tabular-nums">{data.checkIns}</span>{" "}
       {data.checkIns === 1 ? "check-in" : "check-ins"} from{" "}
       <span className="font-semibold tabular-nums">{data.uniqueMembers}</span>{" "}
@@ -80,7 +80,7 @@ function PeriodSummary({ data }: { data: Attendance }) {
   );
 }
 
-const panel = "border-hairline bg-paper rounded-lg border p-5 shadow-xs";
+const panel = "border-navy-deep bg-white rounded-[1.125rem] border-2 p-5";
 
 function Charts({ turnout }: { turnout: Turnout }) {
   return (
@@ -89,7 +89,7 @@ function Charts({ turnout }: { turnout: Turnout }) {
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h3
             id="turnout-heading"
-            className="text-navy text-body font-semibold"
+            className="text-navy-deep text-body font-extrabold"
           >
             Check-ins per event
           </h3>
@@ -99,7 +99,7 @@ function Charts({ turnout }: { turnout: Turnout }) {
           <TurnoutChart events={turnout.events} />
         </div>
         <details className="mt-4">
-          <summary className="text-navy text-body-sm cursor-pointer font-semibold">
+          <summary className="text-navy-deep text-body-sm flex min-h-11 cursor-pointer items-center font-bold underline underline-offset-4">
             Show as table
           </summary>
           <div className="mt-3">
@@ -109,7 +109,10 @@ function Charts({ turnout }: { turnout: Turnout }) {
       </section>
 
       <section aria-labelledby="rsvp-heading" className={panel}>
-        <h3 id="rsvp-heading" className="text-navy text-body font-semibold">
+        <h3
+          id="rsvp-heading"
+          className="text-navy-deep text-body font-extrabold"
+        >
           RSVPs for upcoming events
         </h3>
         <div className="mt-4">
@@ -157,7 +160,7 @@ function AttendanceSkeleton() {
   return (
     <div aria-hidden="true" className="mt-6">
       <Skeleton className="h-5 w-3/4 max-w-lg" />
-      <div className="border-hairline bg-paper/50 mt-6 rounded-lg border p-5">
+      <div className="border-navy-deep mt-6 rounded-[1.125rem] border-2 bg-white p-5">
         <Skeleton className="h-4 w-40" />
         <Skeleton className="mt-4 h-52 w-full" />
       </div>
@@ -182,15 +185,15 @@ export function Attendance() {
   return (
     <section
       aria-labelledby="attendance-heading"
-      className="border-hairline border-b py-8 sm:py-10"
+      className="border-navy-deep border-b-2 py-8 sm:py-10"
     >
       <div className="max-w-content mx-auto px-5 sm:px-6">
-        <div className="border-hairline bg-paper/50 rounded-xl border p-6 sm:p-8">
-          <div className="border-hairline flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="border-navy-deep flex flex-col gap-4 border-b-[3px] pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2
                 id="attendance-heading"
-                className="font-display text-navy text-xl font-bold tracking-tight"
+                className="text-navy-deep text-xl font-extrabold tracking-tight"
               >
                 Attendance over time
               </h2>

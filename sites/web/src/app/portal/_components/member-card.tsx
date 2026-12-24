@@ -15,7 +15,7 @@ import { SaseMark } from "~/components/site/hive";
 
 /**
  * The chapter membership card — the one element on the portal allowed to read as
- * a physical object rather than a panel, so radius and shadow are set literally.
+ * a physical object rather than a panel, so it alone casts a shadow unpressed.
  */
 export function MemberCard({
   name,
@@ -40,14 +40,14 @@ export function MemberCard({
   return (
     <div className="w-full max-w-[26rem]">
       {/* The member's badge: paper stock, a strap slot and a navy band. */}
-      <Card className="border-hairline bg-paper relative gap-0 overflow-hidden rounded-[1.375rem] border py-0 shadow-[0_1px_0_var(--hairline),0_18px_40px_-18px_rgb(15_31_48/0.35)]">
+      <Card className="relative gap-0 overflow-hidden py-0 shadow-[6px_6px_0_var(--navy-deep)]">
         <div
           aria-hidden="true"
-          className="border-hairline bg-cream mx-auto mt-4 h-3 w-[4.5rem] rounded-full border"
+          className="border-navy-deep bg-dino-pale mx-auto mt-4 h-3 w-[4.5rem] rounded-full border-2"
         />
-        <CardHeader className="bg-navy mt-3.5 flex items-center justify-between gap-3 px-5 py-4 text-white sm:px-6">
+        <CardHeader className="bg-navy-deep mt-3.5 flex items-center justify-between gap-3 px-5 py-4 text-white sm:px-6">
           <div>
-            <CardTitle className="font-display text-xl leading-none font-bold">
+            <CardTitle className="text-xl leading-none font-extrabold">
               {site.portalName}
             </CardTitle>
             <CardDescription className="mt-1 text-[0.8125rem] text-white/75">
@@ -63,7 +63,7 @@ export function MemberCard({
           <p className="text-ink-muted text-[0.8125rem] font-semibold">
             Hello, my name is
           </p>
-          <p className="font-display text-navy mt-1 text-[1.75rem] leading-tight font-bold break-words">
+          <p className="text-navy-deep mt-1 text-[1.75rem] leading-tight font-black tracking-tight break-words">
             {name}
           </p>
           {memberSince && (
@@ -73,9 +73,9 @@ export function MemberCard({
           )}
         </CardContent>
 
-        <CardFooter className="border-sand mx-5 mt-5 mb-5 flex-wrap items-end justify-between gap-4 border-t-2 border-dashed px-0 pt-4 sm:mx-6">
+        <CardFooter className="border-navy-deep mx-5 mt-5 mb-5 flex-wrap items-end justify-between gap-4 border-t-2 border-dashed px-0 pt-4 sm:mx-6">
           <div>
-            <p className="font-display text-navy text-5xl leading-none font-bold tabular-nums">
+            <p className="font-poster text-navy-deep text-6xl leading-none tabular-nums">
               {totalPoints}
             </p>
             <p className="text-ink-muted text-body-sm mt-2">
@@ -83,7 +83,7 @@ export function MemberCard({
               {totalEvents === 1 ? "event" : "events"}
             </p>
           </div>
-          <Badge className="bg-gold-bright text-navy max-w-full shrink rounded-full border-transparent px-3 py-1 text-[0.8125rem] font-bold whitespace-normal">
+          <Badge className="bg-gold-bright text-navy-deep max-w-full shrink border-transparent px-3 py-1 text-[0.8125rem] whitespace-normal">
             Rank {tier.level} · {tier.name}
           </Badge>
         </CardFooter>
@@ -94,7 +94,6 @@ export function MemberCard({
           <Progress
             value={Math.round(tier.progress * 100)}
             aria-label="Progress to the next tier"
-            className="bg-sand [&_[data-slot=progress-indicator]]:bg-navy h-1"
           />
           <p className="text-ink-muted text-body-sm mt-2.5">
             All-time {tierPoints} pts · {tier.pointsToNext} more to reach{" "}

@@ -37,7 +37,7 @@ async function AdminCommitteesBody() {
           Applicants use{" "}
           <Link
             href="/portal/committees"
-            className="text-navy font-semibold underline underline-offset-4"
+            className="text-navy-deep font-semibold underline underline-offset-4"
           >
             this form
           </Link>

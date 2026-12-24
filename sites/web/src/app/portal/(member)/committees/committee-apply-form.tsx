@@ -10,6 +10,7 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -38,13 +39,13 @@ export function CommitteeApplyForm() {
       <div
         aria-busy="true"
         aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14"
+        className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
       >
         <span className="sr-only">Loading committee application.</span>
         <Skeleton className="h-4 w-24 rounded-full" />
-        <Skeleton className="mt-3 h-10 w-64 rounded-lg" />
-        <Skeleton className="mt-4 h-16 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-28 w-full rounded-lg" />
+        <Skeleton className="mt-3 h-10 w-64" />
+        <Skeleton className="mt-4 h-16 w-full rounded-[1.125rem]" />
+        <Skeleton className="mt-8 h-28 w-full rounded-[1.125rem]" />
       </div>
     );
   }
@@ -128,40 +129,34 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
 
   if (!data.cycle || !data.closesAt) {
     return (
-      <div className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14">
-        <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-          {data.label}
-        </p>
-        <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-          Not recruiting right now.
-        </h1>
-        <p className="text-ink-muted text-body mt-4">
-          Events, Marketing, Treasury and the website team recruit once a
-          semester. Applications open here when the board announces them. Watch
-          the Discord.
-        </p>
+      <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+        <PageTitle
+          kicker={data.label}
+          title="Not recruiting right now."
+          body="Events, Marketing, Treasury and the website team recruit once a semester. Applications open here when the board announces them. Watch the Discord."
+        />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 py-10 sm:px-6 sm:py-14">
-      <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-        {data.label}
-      </p>
-      <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-        {data.open ? "Apply to a committee." : "Committee applications."}
-      </h1>
-      <p className="text-ink-muted text-body mt-4">
-        Membership stays free and open. This is only for{" "}
-        {shown.map((committee) => committee.title).join(", ")}.{" "}
-        {data.open
-          ? `Closes ${formatDeadline(data.closesAt)}. We will reach out afterwards to schedule a call.`
-          : "Recruiting for this cycle is over."}
-      </p>
+    <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+      <PageTitle
+        kicker={data.label}
+        title={data.open ? "Apply to a committee." : "Committee applications."}
+        body={
+          <>
+            Membership stays free and open. This is only for{" "}
+            {shown.map((committee) => committee.title).join(", ")}.{" "}
+            {data.open
+              ? `Closes ${formatDeadline(data.closesAt)}. We will reach out afterwards to schedule a call.`
+              : "Recruiting for this cycle is over."}
+          </>
+        }
+      />
 
       {row && (
-        <div className="border-hairline bg-cream mt-8 rounded-lg border px-5 py-5">
+        <div className="border-navy-deep bg-dino-pale mt-8 rounded-[1.125rem] border-2 px-5 py-5">
           <Badge
             variant={
               row.status === "accepted"
@@ -263,7 +258,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               spellCheck={false}
               autoComplete="off"
               enterKeyHint="next"
-              className="border-hairline mt-2 h-11 text-base"
+              className="mt-2 h-11 text-base"
             />
             <p className="text-ink-muted text-body-sm mt-1.5">
               We will use a Discord channel for the committee.{" "}
@@ -271,7 +266,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                 href={committeeDiscordHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-navy decoration-gold py-3 font-semibold underline decoration-2 underline-offset-4"
+                className="text-navy-deep decoration-gold py-3 font-semibold underline decoration-2 underline-offset-4"
               >
                 Join the server
                 <span className="sr-only"> (opens in a new tab)</span>
@@ -284,7 +279,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
             className="grid gap-3"
             aria-describedby={canEdit ? "committee-pick-hint" : undefined}
           >
-            <legend className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
+            <legend className="text-body-sm text-navy-deep font-bold">
               Which committee(s)
             </legend>
             {canEdit && (
@@ -301,7 +296,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               return (
                 <label
                   key={committee.id}
-                  className="border-hairline has-[:checked]:border-navy has-[:checked]:bg-navy has-[:focus-visible]:ring-navy group flex min-h-11 cursor-pointer gap-3 rounded-lg border p-4 transition has-[:focus-visible]:ring-2"
+                  className="border-navy-deep has-[:checked]:border-navy-deep has-[:checked]:bg-navy-deep has-[:focus-visible]:ring-navy hover:bg-dino-pale has-[:checked]:hover:bg-navy group flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px"
                 >
                   <input
                     type="checkbox"
@@ -313,7 +308,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                     className="mt-1 size-4 shrink-0 accent-white"
                   />
                   <span>
-                    <span className="text-navy block font-semibold group-has-[:checked]:text-white">
+                    <span className="text-navy-deep block font-semibold group-has-[:checked]:text-white">
                       {committee.title}
                     </span>
                     <span className="text-ink-muted text-body-sm mt-1 block group-has-[:checked]:text-white/80">
@@ -339,7 +334,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   maxLength={2000}
                   rows={5}
                   disabled={!canEdit}
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
               <div>
@@ -353,7 +348,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   maxLength={1000}
                   rows={3}
                   disabled={!canEdit}
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
             </>
@@ -371,7 +366,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   maxLength={2000}
                   rows={5}
                   disabled={!canEdit}
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
               <div>
@@ -388,7 +383,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   maxLength={1000}
                   rows={3}
                   disabled={!canEdit}
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
             </>
@@ -405,7 +400,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                 maxLength={2000}
                 rows={5}
                 disabled={!canEdit}
-                className="border-hairline mt-2 text-base"
+                className="mt-2 text-base"
               />
             </div>
           )}
@@ -422,7 +417,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   maxLength={2000}
                   rows={5}
                   disabled={!canEdit}
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
               <div>
@@ -437,7 +432,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
                   rows={2}
                   disabled={!canEdit}
                   placeholder="GitHub, a portfolio, a class project"
-                  className="border-hairline mt-2 text-base"
+                  className="mt-2 text-base"
                 />
               </div>
             </>
@@ -454,7 +449,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               maxLength={1000}
               rows={3}
               disabled={!canEdit}
-              className="border-hairline mt-2 text-base"
+              className="mt-2 text-base"
             />
           </div>
 
@@ -467,7 +462,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               maxLength={1000}
               rows={3}
               disabled={!canEdit}
-              className="border-hairline mt-2 text-base"
+              className="mt-2 text-base"
             />
           </div>
 
@@ -489,7 +484,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
               aria-describedby={
                 !pickedCommittee ? "committee-submit-hint" : undefined
               }
-              className="bg-navy hover:bg-navy-deep h-12 w-full rounded-md font-semibold text-white sm:w-auto"
+              className="h-12 w-full sm:w-auto"
             >
               {apply.isPending
                 ? "Saving..."
@@ -527,7 +522,7 @@ function CommitteeApplyFields({ data }: { data: Mine }) {
 function ApplyProblems({ error }: { error: Error }) {
   const broken = violations(error);
   return (
-    <Alert variant="destructive" className="border-hairline" role="alert">
+    <Alert variant="destructive" className="border-navy-deep" role="alert">
       <AlertDescription>
         {broken.length > 1 ? (
           <ul className="grid gap-1">

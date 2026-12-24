@@ -74,7 +74,7 @@ function CommitteePicker({
         {committees.map((committee) => (
           <label
             key={committee.id}
-            className="ring-hairline text-navy hover:bg-cream group has-[:checked]:bg-navy/10 has-[:checked]:ring-navy has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
+            className="border-navy-deep text-navy-deep hover:bg-dino-pale group has-[:checked]:bg-navy/10 has-[:checked]:ring-navy has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
           >
             <input
               type="checkbox"
@@ -120,7 +120,7 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
 
   return (
     <form
-      className="border-hairline bg-paper/80 grid gap-4 rounded-xl border p-5 sm:grid-cols-[1fr_auto] sm:items-end"
+      className="border-navy-deep grid gap-4 rounded-[1.125rem] border-2 bg-white p-5 sm:grid-cols-[1fr_auto] sm:items-end"
       onSubmit={(event) => {
         event.preventDefault();
         open.mutate({
@@ -204,7 +204,7 @@ function CycleSettings({
   );
 
   return (
-    <div className="border-hairline bg-paper/80 rounded-xl border p-5">
+    <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5">
       <div className="flex flex-wrap items-center gap-3">
         <Badge variant={cycle.open ? "default" : "secondary"}>
           {cycle.open ? "Open" : "Closed"}
@@ -258,7 +258,7 @@ function CycleSettings({
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Action type="submit" tone="solid" disabled={update.isPending}>
+            <Action type="submit" tone="primary" disabled={update.isPending}>
               Save date
             </Action>
             {cycle.open && (
@@ -295,7 +295,7 @@ export function CommitteeAdmin() {
   const [picked, setPicked] = useState<string | null>(null);
 
   if (cycles.isPending) {
-    return <Skeleton className="h-24 w-full rounded-xl" />;
+    return <Skeleton className="h-24 w-full rounded-[1.125rem]" />;
   }
   if (cycles.error) {
     return <QueryError query={cycles} />;

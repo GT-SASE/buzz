@@ -3,6 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 
+import { pageTitle } from "~/app/portal/_components/styles";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -28,16 +29,14 @@ export default function PortalError({
   }, [error]);
 
   return (
-    <section className="bg-cream flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
-      <Card className="border-hairline bg-paper mx-auto w-full max-w-lg rounded-lg">
-        <CardHeader>
-          <h1 className="font-display text-navy text-h2 font-bold tracking-tight text-balance">
-            The portal could not load.
-          </h1>
+    <section className="bg-dino-pale flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
+      <Card className="mx-auto w-full max-w-lg shadow-[6px_6px_0_var(--navy-deep)]">
+        <CardHeader className="@container">
+          <h1 className={pageTitle}>The portal could not load.</h1>
         </CardHeader>
 
         <CardContent>
-          <Alert variant="destructive" className="border-destructive/30">
+          <Alert variant="destructive" className="border-2">
             <TriangleAlert />
             <AlertTitle>Something went wrong</AlertTitle>
             <AlertDescription>
@@ -54,14 +53,14 @@ export default function PortalError({
             <Button
               type="button"
               onClick={reset}
-              className="bg-gold-bright text-navy hover:bg-gold active:bg-gold min-h-11 w-full rounded-md font-semibold active:scale-[0.98] motion-reduce:transform-none sm:w-auto"
+              className="min-h-11 w-full sm:w-auto"
             >
               Try again
             </Button>
             <Button
               asChild
               variant="outline"
-              className="border-hairline text-navy hover:bg-cream active:bg-sand/60 min-h-11 w-full rounded-md font-semibold sm:w-auto"
+              className="active:bg-dino-pale min-h-11 w-full sm:w-auto"
             >
               {/* A real navigation, not a soft one: the tree that threw is discarded. */}
               {/* react-doctor-disable-next-line react-doctor/nextjs-no-a-element -- full reload on purpose, see above */}
@@ -71,7 +70,7 @@ export default function PortalError({
 
           {/* What an officer quotes when asking someone to check the logs. */}
           {error.digest && (
-            <p className="text-ink-muted/80 font-mono text-xs">
+            <p className="text-ink-muted font-mono text-xs">
               Reference {error.digest}
             </p>
           )}

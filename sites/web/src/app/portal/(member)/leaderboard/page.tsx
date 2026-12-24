@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Leaderboard } from "~/app/portal/_components/leaderboard";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { firstParam } from "~/app/portal/_lib/paths";
 import { requireSession } from "~/app/portal/_lib/session";
 import { cn } from "~/lib/utils";
@@ -68,14 +69,9 @@ async function LeaderboardBody({
   const current = tabs.find((tab) => tab.period === period)!;
 
   return (
-    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-14">
-      <p className="text-eyebrow tracking-caps text-gold-ink font-semibold uppercase">
-        {current.note}
-      </p>
-      <h1 className="font-display text-navy text-h2 mt-3 font-bold tracking-tight">
-        Leaderboard
-      </h1>
-      <nav aria-label="Leaderboard period" className="mt-6">
+    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-10">
+      <PageTitle kicker={current.note} title="Leaderboard" />
+      <nav aria-label="Leaderboard period" className="mt-5">
         <ul className="flex flex-wrap gap-2">
           {tabs.map((tab) => (
             <li key={tab.period}>
@@ -87,10 +83,10 @@ async function LeaderboardBody({
                 }
                 aria-current={tab.period === period ? "page" : undefined}
                 className={cn(
-                  "border-hairline focus-visible:ring-navy inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+                  "border-navy-deep focus-visible:ring-navy inline-flex min-h-11 items-center rounded-full border-2 px-4 text-sm font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-safe:active:translate-y-px",
                   tab.period === period
-                    ? "bg-navy border-navy text-white"
-                    : "text-navy hover:bg-cream",
+                    ? "bg-navy-deep border-navy-deep text-white"
+                    : "text-navy-deep hover:bg-dino-pale",
                 )}
               >
                 {tab.label}
@@ -109,7 +105,7 @@ async function LeaderboardBody({
             Members can hide their name in{" "}
             <Link
               href="/portal/settings"
-              className="text-navy inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
             >
               settings
             </Link>

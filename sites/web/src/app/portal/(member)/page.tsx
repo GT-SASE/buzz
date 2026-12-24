@@ -15,10 +15,11 @@ import { MemberCard } from "~/app/portal/_components/member-card";
 import { SignOutButton } from "~/app/portal/_components/portal-ui";
 import { formatMonth } from "~/app/portal/_lib/format";
 import { requireSession } from "~/app/portal/_lib/session";
-import { Card } from "~/components/ui/card";
+import { panel, raised, sectionTitle } from "~/app/portal/_components/styles";
 import { Separator } from "~/components/ui/separator";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { logLoadError } from "~/lib/log-error";
+import { cn } from "~/lib/utils";
 import { toMine as toApplication } from "~/rpc/committee";
 import { homeEvents } from "~/rpc/events";
 import { toMine as toSeat, toMyGroup } from "~/rpc/mentorship";
@@ -29,6 +30,12 @@ import PortalLoading from "./loading";
 export const metadata: Metadata = {
   title: "My card",
 };
+
+const shortcut = cn(
+  panel,
+  raised,
+  "hover:bg-dino-pale flex min-h-11 items-center justify-between gap-4 px-5 py-4",
+);
 
 /**
  * The whole member portal, on one screen: the card is the heading, the check-in
@@ -81,38 +88,39 @@ async function DashboardBody() {
   const open = upcoming.filter((event) => event.checkInOpen);
 
   const checkInCard = (
-    <Card className="bg-navy hover:bg-navy-deep group gap-0 rounded-lg border-0 py-0 transition-colors duration-300">
-      <Link
-        href="/portal/check-in"
-        className="focus-visible:ring-gold-bright flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7 sm:py-6"
-      >
-        <span className="min-w-0">
-          <span className="font-display block text-xl font-bold text-white">
-            Check in
-          </span>
-          {open.length === 1 ? (
-            <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-white/70">
-              <span>{open[0]!.title}</span>
-              <span className="text-gold-bright font-semibold whitespace-nowrap">
-                +{open[0]!.pointsValue}
-              </span>
-            </span>
-          ) : (
-            <span className="mt-1 block text-white/70">
-              Scan the QR on the screen
-            </span>
-          )}
+    <Link
+      href="/portal/check-in"
+      className={cn(
+        raised,
+        "bg-gold-bright border-navy-deep text-navy-deep group flex min-h-11 items-center justify-between gap-4 rounded-[1.125rem] border-2 px-5 py-7 sm:px-7",
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block text-4xl leading-none font-black tracking-tight">
+          Check in
         </span>
-        <ArrowRight
-          aria-hidden="true"
-          className="text-gold-bright size-6 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
-        />
-      </Link>
-    </Card>
+        {open.length === 1 ? (
+          <span className="mt-3 flex flex-wrap items-baseline gap-x-3 font-bold">
+            <span className="min-w-0 break-words">{open[0]!.title}</span>
+            <span className="font-poster text-2xl whitespace-nowrap tabular-nums">
+              +{open[0]!.pointsValue}
+            </span>
+          </span>
+        ) : (
+          <span className="mt-3 block font-semibold">
+            Scan the QR on the screen
+          </span>
+        )}
+      </span>
+      <ArrowRight
+        aria-hidden="true"
+        className="size-9 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-1"
+      />
+    </Link>
   );
 
   return (
-    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-14">
+    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-10">
       <h1 className="sr-only">My card</h1>
       <div className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14">
         <div className="grid gap-5 lg:gap-8">
@@ -140,11 +148,9 @@ async function DashboardBody() {
         <div>
           <div className="hidden xl:block">{checkInCard}</div>
 
-          <nav aria-label="Portal shortcuts" className="mt-3">
-            <h2 className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-              Around the portal
-            </h2>
-            <ul className="mt-3 grid gap-3">
+          <nav aria-label="Portal shortcuts" className="xl:mt-10">
+            <h2 className={sectionTitle}>Around the portal</h2>
+            <ul className="mt-3 grid gap-4 sm:grid-cols-2">
               {(
                 [
                   {
@@ -174,53 +180,43 @@ async function DashboardBody() {
                   },
                 ] as const
               ).map((item) => (
-                <li key={item.href}>
-                  <Card className="border-hairline gap-0 rounded-lg py-0 shadow-none">
-                    <Link
-                      href={item.href}
-                      className="focus-visible:ring-navy flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7"
-                    >
-                      <span className="min-w-0">
-                        <span className="font-display text-navy block text-lg font-bold">
-                          {item.title}
-                        </span>
-                        <span className="text-ink-muted mt-1 block text-sm">
-                          {item.body}
-                        </span>
+                <li key={item.href} className="grid sm:last:col-span-2">
+                  <Link href={item.href} className={shortcut}>
+                    <span className="min-w-0">
+                      <span className="text-navy-deep block text-lg font-extrabold">
+                        {item.title}
                       </span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="text-gold-ink size-5 shrink-0"
-                      />
-                    </Link>
-                  </Card>
+                      <span className="text-ink-muted mt-1 block text-sm">
+                        {item.body}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="text-navy-deep size-5 shrink-0"
+                    />
+                  </Link>
                 </li>
               ))}
             </ul>
           </nav>
 
           {(!!recruiting?.open || hasApplication) && (
-            <Card className="border-hairline mt-3 gap-0 rounded-lg py-0 shadow-none">
-              <Link
-                href="/portal/committees"
-                className="focus-visible:ring-navy flex min-h-11 items-center justify-between gap-4 px-5 py-5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-6 sm:px-7"
-              >
-                <span className="min-w-0">
-                  <span className="font-display text-navy block text-lg font-bold">
-                    Committees
-                  </span>
-                  <span className="text-ink-muted mt-1 block text-sm">
-                    {recruiting?.open
-                      ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
-                      : "Check the status of your application."}
-                  </span>
+            <Link href="/portal/committees" className={cn(shortcut, "mt-4")}>
+              <span className="min-w-0">
+                <span className="text-navy-deep block text-lg font-extrabold">
+                  Committees
                 </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-gold-ink size-5 shrink-0"
-                />
-              </Link>
-            </Card>
+                <span className="text-ink-muted mt-1 block text-sm">
+                  {recruiting?.open
+                    ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
+                    : "Check the status of your application."}
+                </span>
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="text-navy-deep size-5 shrink-0"
+              />
+            </Link>
           )}
 
           {open.length !== 1 && (
@@ -253,7 +249,7 @@ async function DashboardBody() {
             }
             empty={
               <div className="text-center">
-                <p className="font-display text-navy text-h3 font-bold">
+                <p className="text-navy-deep text-h3 font-extrabold">
                   No check-ins yet.
                 </p>
                 <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
@@ -280,14 +276,14 @@ async function DashboardBody() {
             footer={
               <Link
                 href="/portal/leaderboard"
-                className="text-navy mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
               >
                 School year and all time
               </Link>
             }
           />
 
-          <Separator className="mt-12" />
+          <Separator className="bg-navy-deep mt-10 data-[orientation=horizontal]:h-0.5" />
           <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
             <p className="text-ink-muted text-body-sm">{session.user.email}</p>
             <SignOutButton />

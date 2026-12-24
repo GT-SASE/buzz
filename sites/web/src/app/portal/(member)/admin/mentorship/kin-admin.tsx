@@ -51,7 +51,7 @@ export function KinAdmin({ currentSemester }: { currentSemester: string }) {
       </div>
 
       <KinGroupManager semester={term} readOnly={readOnly} />
-      <h2 className="font-display text-navy text-h3 mt-12 mb-5 font-bold tracking-tight">
+      <h2 className="text-navy-deep text-h3 mt-12 mb-5 font-extrabold tracking-tight">
         Signups
       </h2>
       <MentorshipRoster semester={term} readOnly={readOnly} />
