@@ -27,6 +27,13 @@ const config: NextConfig = {
     // A retina visitor to a 72rem slot asked for w=3840 and paid a cold
     // resize that nobody else had warmed.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    // Photos looked soft at the default 75. AVIF pays for the extra detail; a
+    // browser without it gets WebP. Next moves every image to the nearest
+    // quality listed, so none has to name one.
+    qualities: [85],
+    formats: ["image/avif", "image/webp"],
+    // A week: only the first visitor to a size waits for its resize.
+    minimumCacheTTL: 604800,
   },
   async headers() {
     const base = [
