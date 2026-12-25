@@ -32,7 +32,7 @@ export default async function BoardPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Board", "/board")} />
-      <PageHeader title="Meet the board.">
+      <PageHeader title="Meet the board">
         <PhotoFrame
           photo={photos.boardPortrait}
           priority
@@ -42,7 +42,7 @@ export default async function BoardPage() {
       </PageHeader>
 
       <Section
-        title="Executive board."
+        title="Executive board"
         lead="Elected each spring by members in the portal; any member can run."
       >
         {openSeats > 0 && (

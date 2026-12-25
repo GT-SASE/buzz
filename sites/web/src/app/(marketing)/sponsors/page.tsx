@@ -38,11 +38,11 @@ export default function SponsorsPage() {
     <>
       <JsonLd data={breadcrumbSchema("Sponsors", "/sponsors")} />
       <PageHeader
-        title="Sponsors."
+        title="Sponsors"
         body="Recruit from hundreds of Georgia Tech undergraduate and graduate students in computing, engineering, the sciences, and business."
       />
 
-      <Section id="tiers" title="Pick a level, or ask for something custom.">
+      <Section id="tiers" title="Pick a level, or ask for something custom">
         <ul role="list" className="grid gap-5 lg:grid-cols-3">
           {sponsorTiers.map((tier, i) => {
             const top = i === 0;
@@ -96,7 +96,7 @@ export default function SponsorsPage() {
       {/* Until there are logos the page invites the first partner instead: an
           empty wall advertises that the chapter has none. */}
       {hasPartners && (
-        <Section tone="pale" eyebrow={year} title="Our partners.">
+        <Section tone="pale" eyebrow={year} title="Our partners">
           <SponsorWall sponsors={sponsors} />
         </Section>
       )}
