@@ -8,7 +8,11 @@ import { toast } from "sonner";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
-import { checkInAction, emptyPanel } from "~/app/portal/_components/styles";
+import {
+  checkInAction,
+  emptyPanel,
+  livePill,
+} from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
@@ -92,13 +96,9 @@ function EventRow({
         {event.attendedAt ? (
           <Badge variant="secondary">Checked in</Badge>
         ) : event.checkInOpen ? (
-          <Badge className="bg-gold-bright text-navy-deep border-transparent">
-            Check-in open
-          </Badge>
+          <Badge className={livePill}>Check-in open</Badge>
         ) : event.rsvpedAt ? (
-          <Badge className="bg-gold-bright text-navy-deep border-transparent">
-            Going
-          </Badge>
+          <Badge className={livePill}>Going</Badge>
         ) : event.waitlistPosition !== null ? (
           <Badge variant="secondary">Waitlist #{event.waitlistPosition}</Badge>
         ) : event.full ? (

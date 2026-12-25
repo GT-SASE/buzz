@@ -19,7 +19,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { formatClock } from "~/lib/event-time";
-import { kicker } from "~/app/portal/_components/styles";
+import { kicker, livePill } from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
@@ -69,14 +69,14 @@ function CheckInStatus({
       variant="outline"
       className={cn(
         "text-body-sm gap-2.5 px-4 py-1.5 font-bold",
-        open && "bg-gold-bright/15 text-gold-ink border-gold-bright/45",
+        open && livePill,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
           "size-2.5 rounded-full",
-          open ? "bg-gold-bright" : "border-ink-muted border",
+          open ? "bg-navy-deep" : "border-ink-muted border",
         )}
       />
       {open

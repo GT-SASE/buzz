@@ -11,6 +11,10 @@
 export const raised =
   "shadow-[4px_4px_0_var(--navy-deep)] transition-[translate,box-shadow,background-color] duration-150 hover:shadow-[7px_7px_0_var(--navy-deep)] active:shadow-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
 
+/** The status pill for what is on now, or yours: solid gold everywhere. */
+export const livePill =
+  "bg-gold-bright text-navy-deep border-transparent font-bold";
+
 /** A navy-edged panel. */
 export const panel = "border-navy-deep rounded-[1.125rem] border-2 bg-white";
 

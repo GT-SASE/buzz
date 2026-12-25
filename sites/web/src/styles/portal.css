@@ -20,6 +20,9 @@ body:has(.portal-scope) {
   --border: var(--navy-deep);
   --input: var(--navy-deep);
 
+  /* Inherited, so every checkbox and radio; `accent-white` on one still wins. */
+  accent-color: var(--navy);
+
   /* Every Button. Not by data-slot: a dialog trigger replaces it on its child. */
   :is(
     [data-variant][data-size],
@@ -208,6 +211,40 @@ body:has(.portal-scope) {
   /* Sonner sets this inline on the toaster, so it takes !important. */
   [data-sonner-toaster] {
     --border-radius: 1.125rem !important;
+  }
+
+  /* A native select, drawn as the custom one: its chevron, 14px in. */
+  select:not([multiple]) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002240' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem;
+  }
+
+  [data-slot="select-trigger"] {
+    padding-right: 0.875rem;
+
+    > svg {
+      color: var(--navy-deep);
+      opacity: 1;
+    }
+  }
+
+  /* Toasts in the site's face, edge and shadow, not the library's. */
+  [data-sonner-toaster] {
+    font-family: inherit;
+  }
+
+  [data-sonner-toast][data-styled="true"] {
+    border: 2px solid var(--navy-deep);
+    box-shadow: 4px 4px 0 var(--navy-deep);
+
+    &:focus-visible {
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 5px;
+    }
   }
 }
 

@@ -19,6 +19,7 @@ import { noticeToast } from "~/app/portal/_lib/notice";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { fitAboveKeyboard } from "~/app/portal/_components/fit-above-keyboard";
 import { MoreActions } from "~/app/portal/_components/more-actions";
+import { livePill } from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -541,10 +542,7 @@ function StatusBadges({ event }: { event: AdminEvent }) {
       ) : event.checkInEnabled && event.notYetOpen ? (
         <Badge variant="outline">Opens {formatEventTime(event.opensAt)}</Badge>
       ) : event.checkInEnabled ? (
-        <Badge className="gap-1.5 border-emerald-600/30 bg-emerald-600/10 font-medium text-emerald-800 shadow-none">
-          <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" />
-          Check-in open
-        </Badge>
+        <Badge className={livePill}>Check-in open</Badge>
       ) : (
         <Badge variant="outline">Check-in closed</Badge>
       )}
