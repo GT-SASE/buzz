@@ -11,6 +11,7 @@ import {
   RosterSort,
   type MemberServiceByIdResponse,
   type MemberServiceGraduationYearsResponse,
+  type MemberServiceHandoverResponse,
   type MemberServiceLeaderboardResponse,
   type MemberServiceListResponse,
   type RosterMember,
@@ -188,6 +189,29 @@ export function rosterRow(member: RosterMember): RosterRow {
 export function roster(message: MemberServiceListResponse) {
   return { members: message.members.map(rosterRow), total: message.total };
 }
+
+/** Everyone with access, and the latest winners without it. */
+export function handover(message: MemberServiceHandoverResponse) {
+  return {
+    resultsPublished: message.resultsPublished,
+    elections: message.elections,
+    openSeats: message.openSeats,
+    people: message.people.map((person) => ({
+      id: person.id,
+      name: person.name ?? null,
+      email: person.email,
+      role: roleName(person.role),
+      graduationYear: person.graduationYear ?? null,
+      graduationPassed: person.graduationPassed,
+      graduatesThisYear: person.graduatesThisYear,
+      lastCheckInAt: maybeInstant(person.lastCheckInAt),
+      seats: person.seats,
+      tiedSeats: person.tiedSeats,
+    })),
+  };
+}
+
+export type HandoverRow = ReturnType<typeof handover>["people"][number];
 
 /** Each listed member's year, by id, for the members who have one. */
 export const graduationYears = (

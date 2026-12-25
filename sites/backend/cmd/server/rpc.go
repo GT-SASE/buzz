@@ -54,6 +54,8 @@ var (
 //
 // notifier is what the services send with: nil sends nothing, as in a test.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier) error {
+	// Members need it too: removing an account gives up its seats as a cancel does.
+	events := newEvent(pool, notifier)
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewAuthServiceHandler(auth.Service{}, opts...)
@@ -62,7 +64,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			return buzzv1connect.NewCommitteeServiceHandler(newCommittee(pool, notifier), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return buzzv1connect.NewMemberServiceHandler(member.New(pool), opts...)
+			return buzzv1connect.NewMemberServiceHandler(member.New(pool, events), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewNotificationServiceHandler(notification.New(pool), opts...)
@@ -91,7 +93,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool, notifier *notify.Notifier)
 			return buzzv1connect.NewElectionServiceHandler(election.New(pool, newFlow(pool, flow.NewSender(notifier, pool))), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return buzzv1connect.NewEventServiceHandler(newEvent(pool, notifier), opts...)
+			return buzzv1connect.NewEventServiceHandler(events, opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return buzzv1connect.NewAuditServiceHandler(audit.New(pool), opts...)

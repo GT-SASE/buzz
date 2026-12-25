@@ -4,7 +4,15 @@
  * db:migrate`), so a column or table the SQL names wrongly fails here and not on
  * the site. It seeds rows with ids and slugs of its own and removes them after.
  */
-import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  mock,
+} from "bun:test";
 
 import type * as Db from "../../packages/auth/src/db";
 
@@ -122,9 +130,51 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     );
   });
 
+  const special = [id("first"), id("second"), id("third")];
+  const holder = (election: number) => users[election]!;
+  /** A published election with a seat "Seat n" for each of `seats`. */
+  async function publish(
+    election: number,
+    day: string,
+    seats: readonly number[],
+  ) {
+    const electionRow = special[election]!;
+    await pool.query(
+      `insert into buzz_election (id, year, title, phase, "createdAt")
+       values ($1, '2090-2091', 'Later', 'published', $2)`,
+      [electionRow, day],
+    );
+    for (const seat of seats) {
+      const row = `${electionRow}-${seat}`;
+      await pool.query(
+        `insert into buzz_election_position (id, "electionId", title, "sortOrder")
+         values ($1, $2, $3, $4)`,
+        [row, electionRow, `Seat ${seat}`, seat],
+      );
+      await pool.query(
+        `insert into buzz_election_candidate (id, "positionId", "userId", statement, status)
+         values ($1, $1, $2, 's', 'approved')`,
+        [row, holder(election)],
+      );
+      await pool.query(
+        `insert into buzz_election_ballot (id, "positionId", "candidateId") values ($1, $1, $1)`,
+        [row],
+      );
+    }
+  }
+  const held = async () => {
+    const { boardFromResults } = await import("~/data/board-seats");
+    return (await boardFromResults())?.map((seat) => seat.userId);
+  };
+  afterEach(async () => {
+    await pool.query(`delete from buzz_election where id = any($1)`, [special]);
+  });
+
   async function cleanup() {
     await pool.query(`delete from buzz_site_content where section = 'faq'`);
-    await pool.query(`delete from buzz_election where id = $1`, [electionId]);
+    await pool.query(`delete from buzz_election where id = any($1)`, [
+      [electionId, ...special],
+    ]);
     await pool.query(`delete from buzz_event where id like $1 || '-event%'`, [
       run,
     ]);
@@ -334,5 +384,36 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
 
     const seats = await boardFromResults();
     expect(seats?.filter((seat) => seat.role === "President")).toHaveLength(2);
+  });
+
+  // Dated far ahead, so that the two years before the newest of them hold these
+  // elections alone.
+  it.each([
+    ["a special election a month later", [["2090-05-01", [3]]], { 3: 1 }],
+    ["one 11 and a half months later", [["2091-03-15", [3]]], { 3: 1 }],
+    ["one 14 months later", [["2091-06-01", [3]]], { 3: 1 }],
+    [
+      "two special elections in a row",
+      [
+        ["2090-09-01", [3]],
+        ["2091-06-01", [3, 5]],
+      ],
+      { 3: 2, 5: 2 },
+    ],
+  ] as const)("keeps the board through %s", async (_, later, over) => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    await publish(0, "2090-04-01", all);
+    for (const [index, [day, seats]] of later.entries()) {
+      await publish(index + 1, day, seats);
+    }
+    const taken: Record<number, number> = over;
+    expect(await held()).toEqual(all.map((seat) => holder(taken[seat] ?? 0)));
+  });
+
+  it("is replaced by the next main election, whatever its size", async () => {
+    await publish(0, "2090-04-01", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    await publish(1, "2090-09-01", [3]);
+    await publish(2, "2091-04-01", [1, 2, 4, 5, 6, 7]);
+    expect(await held()).toEqual([1, 2, 4, 5, 6, 7].map(() => holder(2)));
   });
 });

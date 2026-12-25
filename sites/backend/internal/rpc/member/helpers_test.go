@@ -13,6 +13,7 @@ import (
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1/buzzv1connect"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/event"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/rpctest"
 	"github.com/GT-SASE/buzz/sites/backend/internal/testdb"
 )
@@ -28,7 +29,7 @@ func newRig(t *testing.T) rig {
 	t.Helper()
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
-	svc := New(pool)
+	svc := New(pool, event.New(pool, nil))
 	svc.limit = rpctest.Limiter(pool)
 	srv := rpctest.Start(t, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return buzzv1connect.NewMemberServiceHandler(svc, opts...)

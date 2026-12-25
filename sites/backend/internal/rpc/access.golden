@@ -64,11 +64,14 @@ buzz.v1.HeadshotService/Upload MEMBER
 buzz.v1.MemberService/ById OFFICER
 buzz.v1.MemberService/ExportRoster OFFICER
 buzz.v1.MemberService/GraduationYears OFFICER
+buzz.v1.MemberService/Handover SUPER_ADMIN
 buzz.v1.MemberService/Leaderboard MEMBER
 buzz.v1.MemberService/LeaderboardPreference MEMBER
 buzz.v1.MemberService/List OFFICER
 buzz.v1.MemberService/Metrics OFFICER
 buzz.v1.MemberService/Profile MEMBER
+buzz.v1.MemberService/Remove SUPER_ADMIN
+buzz.v1.MemberService/RemoveSelf MEMBER
 buzz.v1.MemberService/RevokeSessions OFFICER
 buzz.v1.MemberService/SetGraduationYear OFFICER
 buzz.v1.MemberService/SetLeaderboardPreference MEMBER

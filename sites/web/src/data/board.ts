@@ -35,7 +35,7 @@ const loadBoard = unstable_cache(fetchBoard, [BOARD_TAG, "v2"], {
 });
 
 /**
- * Who the board page lists: the latest published election's winners, or the
+ * Who the board page lists: the published elections' winners, or the
  * hand-written list when no election has been published. Throws on a database
  * error: the hand-written list is for "nothing published", not for a blip,
  * which would otherwise replace the elected board on /board and the home page

@@ -47,6 +47,13 @@ const (
 	MemberServiceRevokeSessionsProcedure = "/buzz.v1.MemberService/RevokeSessions"
 	// MemberServiceSetRoleProcedure is the fully-qualified name of the MemberService's SetRole RPC.
 	MemberServiceSetRoleProcedure = "/buzz.v1.MemberService/SetRole"
+	// MemberServiceHandoverProcedure is the fully-qualified name of the MemberService's Handover RPC.
+	MemberServiceHandoverProcedure = "/buzz.v1.MemberService/Handover"
+	// MemberServiceRemoveSelfProcedure is the fully-qualified name of the MemberService's RemoveSelf
+	// RPC.
+	MemberServiceRemoveSelfProcedure = "/buzz.v1.MemberService/RemoveSelf"
+	// MemberServiceRemoveProcedure is the fully-qualified name of the MemberService's Remove RPC.
+	MemberServiceRemoveProcedure = "/buzz.v1.MemberService/Remove"
 	// MemberServiceLeaderboardProcedure is the fully-qualified name of the MemberService's Leaderboard
 	// RPC.
 	MemberServiceLeaderboardProcedure = "/buzz.v1.MemberService/Leaderboard"
@@ -89,6 +96,17 @@ type MemberServiceClient interface {
 	// SetRole promotes or demotes. It is the only writer of buzz_user.role, and
 	// nobody changes their own role to anything but the one they have.
 	SetRole(context.Context, *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error)
+	// Handover is everyone with officer or super admin access, and the winners of
+	// the recent published elections who do not have it, for the
+	// yearly change of officers. It flags nothing into effect: roles change only
+	// through SetRole.
+	Handover(context.Context, *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error)
+	// RemoveSelf removes the caller's own account: their personal data is deleted
+	// and what counts (check-ins, points, election participation) stays on an
+	// anonymous row. Officers and super admins are moved to member first.
+	RemoveSelf(context.Context, *connect.Request[v1.MemberServiceRemoveSelfRequest]) (*connect.Response[v1.MemberServiceRemoveSelfResponse], error)
+	// Remove is RemoveSelf for someone else, by a super admin.
+	Remove(context.Context, *connect.Request[v1.MemberServiceRemoveRequest]) (*connect.Response[v1.MemberServiceRemoveResponse], error)
 	// Leaderboard is the attendance standings of one period, ranked from the
 	// points ledger. Only `limit` rows, and the caller's own when they rank
 	// lower, leave the database.
@@ -156,6 +174,24 @@ func NewMemberServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(memberServiceMethods.ByName("SetRole")),
 			connect.WithClientOptions(opts...),
 		),
+		handover: connect.NewClient[v1.MemberServiceHandoverRequest, v1.MemberServiceHandoverResponse](
+			httpClient,
+			baseURL+MemberServiceHandoverProcedure,
+			connect.WithSchema(memberServiceMethods.ByName("Handover")),
+			connect.WithClientOptions(opts...),
+		),
+		removeSelf: connect.NewClient[v1.MemberServiceRemoveSelfRequest, v1.MemberServiceRemoveSelfResponse](
+			httpClient,
+			baseURL+MemberServiceRemoveSelfProcedure,
+			connect.WithSchema(memberServiceMethods.ByName("RemoveSelf")),
+			connect.WithClientOptions(opts...),
+		),
+		remove: connect.NewClient[v1.MemberServiceRemoveRequest, v1.MemberServiceRemoveResponse](
+			httpClient,
+			baseURL+MemberServiceRemoveProcedure,
+			connect.WithSchema(memberServiceMethods.ByName("Remove")),
+			connect.WithClientOptions(opts...),
+		),
 		leaderboard: connect.NewClient[v1.MemberServiceLeaderboardRequest, v1.MemberServiceLeaderboardResponse](
 			httpClient,
 			baseURL+MemberServiceLeaderboardProcedure,
@@ -209,6 +245,9 @@ type memberServiceClient struct {
 	byId                     *connect.Client[v1.MemberServiceByIdRequest, v1.MemberServiceByIdResponse]
 	revokeSessions           *connect.Client[v1.MemberServiceRevokeSessionsRequest, v1.MemberServiceRevokeSessionsResponse]
 	setRole                  *connect.Client[v1.MemberServiceSetRoleRequest, v1.MemberServiceSetRoleResponse]
+	handover                 *connect.Client[v1.MemberServiceHandoverRequest, v1.MemberServiceHandoverResponse]
+	removeSelf               *connect.Client[v1.MemberServiceRemoveSelfRequest, v1.MemberServiceRemoveSelfResponse]
+	remove                   *connect.Client[v1.MemberServiceRemoveRequest, v1.MemberServiceRemoveResponse]
 	leaderboard              *connect.Client[v1.MemberServiceLeaderboardRequest, v1.MemberServiceLeaderboardResponse]
 	profile                  *connect.Client[v1.MemberServiceProfileRequest, v1.MemberServiceProfileResponse]
 	setProfile               *connect.Client[v1.MemberServiceSetProfileRequest, v1.MemberServiceSetProfileResponse]
@@ -246,6 +285,21 @@ func (c *memberServiceClient) RevokeSessions(ctx context.Context, req *connect.R
 // SetRole calls buzz.v1.MemberService.SetRole.
 func (c *memberServiceClient) SetRole(ctx context.Context, req *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error) {
 	return c.setRole.CallUnary(ctx, req)
+}
+
+// Handover calls buzz.v1.MemberService.Handover.
+func (c *memberServiceClient) Handover(ctx context.Context, req *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error) {
+	return c.handover.CallUnary(ctx, req)
+}
+
+// RemoveSelf calls buzz.v1.MemberService.RemoveSelf.
+func (c *memberServiceClient) RemoveSelf(ctx context.Context, req *connect.Request[v1.MemberServiceRemoveSelfRequest]) (*connect.Response[v1.MemberServiceRemoveSelfResponse], error) {
+	return c.removeSelf.CallUnary(ctx, req)
+}
+
+// Remove calls buzz.v1.MemberService.Remove.
+func (c *memberServiceClient) Remove(ctx context.Context, req *connect.Request[v1.MemberServiceRemoveRequest]) (*connect.Response[v1.MemberServiceRemoveResponse], error) {
+	return c.remove.CallUnary(ctx, req)
 }
 
 // Leaderboard calls buzz.v1.MemberService.Leaderboard.
@@ -303,6 +357,17 @@ type MemberServiceHandler interface {
 	// SetRole promotes or demotes. It is the only writer of buzz_user.role, and
 	// nobody changes their own role to anything but the one they have.
 	SetRole(context.Context, *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error)
+	// Handover is everyone with officer or super admin access, and the winners of
+	// the recent published elections who do not have it, for the
+	// yearly change of officers. It flags nothing into effect: roles change only
+	// through SetRole.
+	Handover(context.Context, *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error)
+	// RemoveSelf removes the caller's own account: their personal data is deleted
+	// and what counts (check-ins, points, election participation) stays on an
+	// anonymous row. Officers and super admins are moved to member first.
+	RemoveSelf(context.Context, *connect.Request[v1.MemberServiceRemoveSelfRequest]) (*connect.Response[v1.MemberServiceRemoveSelfResponse], error)
+	// Remove is RemoveSelf for someone else, by a super admin.
+	Remove(context.Context, *connect.Request[v1.MemberServiceRemoveRequest]) (*connect.Response[v1.MemberServiceRemoveResponse], error)
 	// Leaderboard is the attendance standings of one period, ranked from the
 	// points ledger. Only `limit` rows, and the caller's own when they rank
 	// lower, leave the database.
@@ -366,6 +431,24 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(memberServiceMethods.ByName("SetRole")),
 		connect.WithHandlerOptions(opts...),
 	)
+	memberServiceHandoverHandler := connect.NewUnaryHandler(
+		MemberServiceHandoverProcedure,
+		svc.Handover,
+		connect.WithSchema(memberServiceMethods.ByName("Handover")),
+		connect.WithHandlerOptions(opts...),
+	)
+	memberServiceRemoveSelfHandler := connect.NewUnaryHandler(
+		MemberServiceRemoveSelfProcedure,
+		svc.RemoveSelf,
+		connect.WithSchema(memberServiceMethods.ByName("RemoveSelf")),
+		connect.WithHandlerOptions(opts...),
+	)
+	memberServiceRemoveHandler := connect.NewUnaryHandler(
+		MemberServiceRemoveProcedure,
+		svc.Remove,
+		connect.WithSchema(memberServiceMethods.ByName("Remove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	memberServiceLeaderboardHandler := connect.NewUnaryHandler(
 		MemberServiceLeaderboardProcedure,
 		svc.Leaderboard,
@@ -422,6 +505,12 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 			memberServiceRevokeSessionsHandler.ServeHTTP(w, r)
 		case MemberServiceSetRoleProcedure:
 			memberServiceSetRoleHandler.ServeHTTP(w, r)
+		case MemberServiceHandoverProcedure:
+			memberServiceHandoverHandler.ServeHTTP(w, r)
+		case MemberServiceRemoveSelfProcedure:
+			memberServiceRemoveSelfHandler.ServeHTTP(w, r)
+		case MemberServiceRemoveProcedure:
+			memberServiceRemoveHandler.ServeHTTP(w, r)
 		case MemberServiceLeaderboardProcedure:
 			memberServiceLeaderboardHandler.ServeHTTP(w, r)
 		case MemberServiceProfileProcedure:
@@ -467,6 +556,18 @@ func (UnimplementedMemberServiceHandler) RevokeSessions(context.Context, *connec
 
 func (UnimplementedMemberServiceHandler) SetRole(context.Context, *connect.Request[v1.MemberServiceSetRoleRequest]) (*connect.Response[v1.MemberServiceSetRoleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MemberService.SetRole is not implemented"))
+}
+
+func (UnimplementedMemberServiceHandler) Handover(context.Context, *connect.Request[v1.MemberServiceHandoverRequest]) (*connect.Response[v1.MemberServiceHandoverResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MemberService.Handover is not implemented"))
+}
+
+func (UnimplementedMemberServiceHandler) RemoveSelf(context.Context, *connect.Request[v1.MemberServiceRemoveSelfRequest]) (*connect.Response[v1.MemberServiceRemoveSelfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MemberService.RemoveSelf is not implemented"))
+}
+
+func (UnimplementedMemberServiceHandler) Remove(context.Context, *connect.Request[v1.MemberServiceRemoveRequest]) (*connect.Response[v1.MemberServiceRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.MemberService.Remove is not implemented"))
 }
 
 func (UnimplementedMemberServiceHandler) Leaderboard(context.Context, *connect.Request[v1.MemberServiceLeaderboardRequest]) (*connect.Response[v1.MemberServiceLeaderboardResponse], error) {

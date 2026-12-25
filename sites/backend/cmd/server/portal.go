@@ -175,6 +175,8 @@ func failLimit(c *gin.Context, err error, limit string) {
 	switch shown.Code() {
 	case connect.CodeInvalidArgument:
 		status, message = http.StatusBadRequest, shown.Message()
+	case connect.CodeUnauthenticated:
+		status, message = http.StatusUnauthorized, shown.Message()
 	case connect.CodePermissionDenied:
 		status, message = http.StatusForbidden, shown.Message()
 	case connect.CodeNotFound:

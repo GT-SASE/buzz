@@ -89,13 +89,39 @@ describe("portal sidebar", () => {
     expect(
       view.getByRole("link", { name: "Member" }).getAttribute("aria-current"),
     ).toBeNull();
-    expect(labels(nav)).toEqual(adminNav.map((link) => link.label));
+    // The handover is a super admin's, so an officer is not offered it.
+    expect(labels(nav)).toEqual(
+      adminNav
+        .filter((link) => !("superAdminOnly" in link))
+        .map((link) => link.label),
+    );
+    expect(labels(nav)).not.toContain("Officer handover");
     expect(
       nav.getByRole("link", { name: "Members" }).getAttribute("aria-current"),
     ).toBe("true");
     expect(
       nav.getByRole("link", { name: "Events" }).getAttribute("aria-current"),
     ).toBeNull();
+  });
+
+  it("offers a super admin every officer link", () => {
+    render(
+      <SidebarContents
+        isOfficer
+        isSuperAdmin
+        name="Ada Lovelace"
+        email="ada@example.com"
+        signOut={<button type="button">Sign out</button>}
+        pathname="/portal/admin/handover"
+      />,
+    );
+    const nav = within(screen.getByRole("navigation", { name: "Portal" }));
+    expect(labels(nav)).toEqual(adminNav.map((link) => link.label));
+    expect(
+      nav
+        .getByRole("link", { name: "Officer handover" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
   });
 
   it("puts an officer off the admin routes in the member view", () => {

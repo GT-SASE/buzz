@@ -23,6 +23,7 @@ JOIN (
   JOIN buzz_event e ON e.id = ci."eventId"
   WHERE e."archivedAt" IS NULL
 ) live ON live."userId" = u.id
+WHERE u.email NOT LIKE '%@removed.invalid'
 GROUP BY u.id
 `
 
@@ -98,6 +99,61 @@ func (q *Queries) GraduationYears(ctx context.Context, userIds []string) ([]Grad
 	return items, nil
 }
 
+const handoverPeople = `-- name: HandoverPeople :many
+SELECT u.id, u.name, u.email, u.role, p."graduationYear", latest."checkedInAt" AS last_check_in_at
+FROM buzz_user u
+LEFT JOIN buzz_member_profile p ON p."userId" = u.id
+LEFT JOIN buzz_event_check_in latest ON latest.id = (
+  SELECT ci.id
+  FROM buzz_event_check_in ci
+  JOIN buzz_event e ON e.id = ci."eventId"
+  WHERE ci."userId" = u.id AND e."archivedAt" IS NULL
+  ORDER BY ci."checkedInAt" DESC
+  LIMIT 1
+)
+WHERE u.role IN ('ADMIN', 'SUPER_ADMIN') OR u.id = ANY($1::text[])
+ORDER BY CASE u.role WHEN 'SUPER_ADMIN' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, u.name, u.email
+`
+
+type HandoverPeopleRow struct {
+	ID             string
+	Name           pgtype.Text
+	Email          string
+	Role           string
+	GraduationYear pgtype.Int2
+	LastCheckInAt  pgtype.Timestamptz
+}
+
+// Everyone with officer access, and the listed members without it (the winners
+// of this school year's published elections): super admins, officers, then the
+// rest.
+func (q *Queries) HandoverPeople(ctx context.Context, winnerIds []string) ([]HandoverPeopleRow, error) {
+	rows, err := q.db.Query(ctx, handoverPeople, winnerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HandoverPeopleRow
+	for rows.Next() {
+		var i HandoverPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.Role,
+			&i.GraduationYear,
+			&i.LastCheckInAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const hideName = `-- name: HideName :one
 SELECT "hideName" FROM buzz_leaderboard_preference WHERE "userId" = $1
 `
@@ -128,6 +184,7 @@ WITH totals AS (
          rank() OVER (ORDER BY t.total_points DESC) AS rank,
          row_number() OVER (ORDER BY t.total_points DESC, t.first_at ASC, t.user_id ASC) AS position
   FROM totals t
+  WHERE t.user_id NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')
 )
 SELECT r.user_id, r.rank::int AS rank, r.position::int AS position, u.name,
        r.total_points::int AS total_points, r.total_events::int AS total_events,
@@ -257,7 +314,7 @@ func (q *Queries) LockUsersForRoleChange(ctx context.Context, ids []string) ([]L
 }
 
 const memberCard = `-- name: MemberCard :one
-SELECT id, name, email, role, image FROM buzz_user WHERE id = $1
+SELECT id, name, email, role, image FROM buzz_user WHERE id = $1 AND email NOT LIKE '%@removed.invalid'
 `
 
 type MemberCardRow struct {
@@ -390,9 +447,10 @@ LEFT JOIN (
   JOIN buzz_event e ON e.id = ci."eventId"
   WHERE e."archivedAt" IS NULL
 ) live ON live."userId" = u.id
-WHERE $1::text IS NULL
-   OR u.name ILIKE $1::text
-   OR u.email ILIKE $1::text
+WHERE u.email NOT LIKE '%@removed.invalid'
+  AND ($1::text IS NULL
+    OR u.name ILIKE $1::text
+    OR u.email ILIKE $1::text)
 GROUP BY u.id
 ORDER BY
   CASE WHEN $2::text = 'points' THEN sum(live."pointsEarned") END DESC NULLS LAST,
@@ -467,9 +525,10 @@ func (q *Queries) Roster(ctx context.Context, arg RosterParams) ([]RosterRow, er
 const rosterCount = `-- name: RosterCount :one
 SELECT count(*)::int
 FROM buzz_user u
-WHERE $1::text IS NULL
-   OR u.name ILIKE $1::text
-   OR u.email ILIKE $1::text
+WHERE u.email NOT LIKE '%@removed.invalid'
+  AND ($1::text IS NULL
+    OR u.name ILIKE $1::text
+    OR u.email ILIKE $1::text)
 `
 
 // The members a search matches, counted once each: the total of the roster, not

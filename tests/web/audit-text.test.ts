@@ -39,6 +39,7 @@ describe("describeChange", () => {
         { graduationYear: 2028 },
         "unset to 2028",
       ],
+      ["member.remove", {}, {}, "Personal data deleted"],
       [
         "committee.set_status",
         { status: "submitted", cycle: "fall-2026" },

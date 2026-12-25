@@ -324,6 +324,12 @@ database session, so a change takes effect on their next request.
 The first super admin on a fresh database is a `role` edit in SQL (`psql` on the database). After that, the roster is the only way. You cannot
 change your own role, so another super admin has to step you down.
 
+After an election, `/portal/admin/handover` (super admins only) lists who has access, flags who to review and lists the winners who do not
+have access yet. The yearly checklist for officers, in plain words, is [docs/officer-handover.md](docs/officer-handover.md).
+
+A member can remove their own account from Settings, and a super admin from the member's page. Check-ins, points and election records stay
+without a name; the rest is deleted.
+
 ## How points work
 
 An event carries a `pointsValue`. Checking in stamps that number onto the attendance row as

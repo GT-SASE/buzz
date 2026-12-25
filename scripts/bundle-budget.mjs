@@ -57,6 +57,7 @@ const ON_DEMAND = {
   "/portal/admin/elections": 352256,
   "/portal/admin/events/[id]": 329728,
   "/portal/admin/events/[id]/present": 303104,
+  "/portal/admin/handover": 346112,
   "/portal/admin/members": 307200,
   "/portal/admin/members/[id]": 346112,
   "/portal/admin/mentorship": 346112,

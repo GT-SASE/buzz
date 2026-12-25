@@ -26,6 +26,7 @@ describe.skipIf(!enabled)("linking an account on a real database", () => {
     seeded: id("seeded"), // an officer seeded into the database: none yet
     other: id("other"), // another user with a Google account
     github: id("github"), // has an account from a different provider only
+    removed: id("removed"), // the anonymous row a removed account leaves
   };
 
   const link = (userId: string, provider: string, providerAccountId: string) =>
@@ -95,6 +96,31 @@ describe.skipIf(!enabled)("linking an account on a real database", () => {
     await link(users.github, "google", id("github-user-sub"));
     expect(await subsOf(users.github)).toEqual([id("github-user-sub")]);
     expect(await subsOf(users.other)).toEqual([id("other-sub")]);
+  });
+
+  it("neither links nor signs in a removed account", async () => {
+    // What a sign-in under way during a removal does: it found the row first.
+    await pool.query(`update buzz_user set email = $2 where id = $1`, [
+      users.removed,
+      `removed-${run}@removed.invalid`,
+    ]);
+    await expect(
+      link(users.removed, "google", id("removed-sub")),
+    ).rejects.toMatchObject({ type: "OAuthAccountNotLinked" });
+    expect(await subsOf(users.removed)).toEqual([]);
+
+    for (const user of [users.removed, users.holder]) {
+      await pool.query(
+        `insert into buzz_session ("sessionToken", "userId", expires)
+         values ($1, $2, now() + interval '1 day')`,
+        [`${user}-session`, user],
+      );
+    }
+    const read = async (user: string) =>
+      (await authConfig.adapter.getSessionAndUser?.(`${user}-session`))?.user
+        .id ?? null;
+    expect(await read(users.removed)).toBeNull();
+    expect(await read(users.holder)).toBe(users.holder);
   });
 
   it("keeps the rest of the Drizzle adapter", async () => {

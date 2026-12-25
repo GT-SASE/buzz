@@ -233,3 +233,10 @@ DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2;
 SELECT count(*)::int FROM buzz_event_waitlist w
 WHERE w."eventId" = $1 AND w."userId" <> $2
   AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId");
+
+-- name: EventIDsHeldBy :many
+-- Every event a member has a seat or a place in line for.
+SELECT "eventId" FROM buzz_event_rsvp r WHERE r."userId" = @user_id
+UNION
+SELECT "eventId" FROM buzz_event_waitlist w WHERE w."userId" = @user_id;
+

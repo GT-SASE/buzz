@@ -1374,6 +1374,422 @@ func (x *MemberServiceSetRoleResponse) GetRole() Role {
 	return Role_ROLE_UNSPECIFIED
 }
 
+type MemberServiceHandoverRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceHandoverRequest) Reset() {
+	*x = MemberServiceHandoverRequest{}
+	mi := &file_buzz_v1_member_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceHandoverRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceHandoverRequest) ProtoMessage() {}
+
+func (x *MemberServiceHandoverRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceHandoverRequest.ProtoReflect.Descriptor instead.
+func (*MemberServiceHandoverRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{19}
+}
+
+type HandoverPerson struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name           *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Email          string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Role           Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=buzz.v1.Role" json:"role,omitempty"`
+	GraduationYear *int32                 `protobuf:"varint,5,opt,name=graduation_year,json=graduationYear,proto3,oneof" json:"graduation_year,omitempty"`
+	// Their graduation year is before this calendar year.
+	GraduationPassed bool `protobuf:"varint,6,opt,name=graduation_passed,json=graduationPassed,proto3" json:"graduation_passed,omitempty"`
+	// Their latest check-in at an event that is not archived.
+	LastCheckInAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_check_in_at,json=lastCheckInAt,proto3" json:"last_check_in_at,omitempty"`
+	// The positions they won outright, in the results the response names.
+	Seats []string `protobuf:"bytes,8,rep,name=seats,proto3" json:"seats,omitempty"`
+	// Their graduation year is this calendar year.
+	GraduatesThisYear bool `protobuf:"varint,9,opt,name=graduates_this_year,json=graduatesThisYear,proto3" json:"graduates_this_year,omitempty"`
+	// The positions they tied for the most votes in.
+	TiedSeats     []string `protobuf:"bytes,10,rep,name=tied_seats,json=tiedSeats,proto3" json:"tied_seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandoverPerson) Reset() {
+	*x = HandoverPerson{}
+	mi := &file_buzz_v1_member_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandoverPerson) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandoverPerson) ProtoMessage() {}
+
+func (x *HandoverPerson) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandoverPerson.ProtoReflect.Descriptor instead.
+func (*HandoverPerson) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *HandoverPerson) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *HandoverPerson) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *HandoverPerson) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *HandoverPerson) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *HandoverPerson) GetGraduationYear() int32 {
+	if x != nil && x.GraduationYear != nil {
+		return *x.GraduationYear
+	}
+	return 0
+}
+
+func (x *HandoverPerson) GetGraduationPassed() bool {
+	if x != nil {
+		return x.GraduationPassed
+	}
+	return false
+}
+
+func (x *HandoverPerson) GetLastCheckInAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastCheckInAt
+	}
+	return nil
+}
+
+func (x *HandoverPerson) GetSeats() []string {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+func (x *HandoverPerson) GetGraduatesThisYear() bool {
+	if x != nil {
+		return x.GraduatesThisYear
+	}
+	return false
+}
+
+func (x *HandoverPerson) GetTiedSeats() []string {
+	if x != nil {
+		return x.TiedSeats
+	}
+	return nil
+}
+
+type MemberServiceHandoverResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Super admins, then officers, then winners without access (role MEMBER).
+	People []*HandoverPerson `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
+	// False until an election has been published: nobody has a seat to lack.
+	ResultsPublished bool `protobuf:"varint,2,opt,name=results_published,json=resultsPublished,proto3" json:"results_published,omitempty"`
+	// The published elections that decided a seat, newest first, each with its
+	// school year, as "Spring election (2026-2027)".
+	Elections []string `protobuf:"bytes,3,rep,name=elections,proto3" json:"elections,omitempty"`
+	// Positions of those elections that nobody holds.
+	OpenSeats     []string `protobuf:"bytes,4,rep,name=open_seats,json=openSeats,proto3" json:"open_seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceHandoverResponse) Reset() {
+	*x = MemberServiceHandoverResponse{}
+	mi := &file_buzz_v1_member_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceHandoverResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceHandoverResponse) ProtoMessage() {}
+
+func (x *MemberServiceHandoverResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceHandoverResponse.ProtoReflect.Descriptor instead.
+func (*MemberServiceHandoverResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *MemberServiceHandoverResponse) GetPeople() []*HandoverPerson {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *MemberServiceHandoverResponse) GetResultsPublished() bool {
+	if x != nil {
+		return x.ResultsPublished
+	}
+	return false
+}
+
+func (x *MemberServiceHandoverResponse) GetElections() []string {
+	if x != nil {
+		return x.Elections
+	}
+	return nil
+}
+
+func (x *MemberServiceHandoverResponse) GetOpenSeats() []string {
+	if x != nil {
+		return x.OpenSeats
+	}
+	return nil
+}
+
+type MemberServiceRemoveSelfRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The word the member typed, so that no call removes an account by mistake.
+	Confirm       string `protobuf:"bytes,1,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceRemoveSelfRequest) Reset() {
+	*x = MemberServiceRemoveSelfRequest{}
+	mi := &file_buzz_v1_member_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceRemoveSelfRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceRemoveSelfRequest) ProtoMessage() {}
+
+func (x *MemberServiceRemoveSelfRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceRemoveSelfRequest.ProtoReflect.Descriptor instead.
+func (*MemberServiceRemoveSelfRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *MemberServiceRemoveSelfRequest) GetConfirm() string {
+	if x != nil {
+		return x.Confirm
+	}
+	return ""
+}
+
+type MemberServiceRemoveSelfResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceRemoveSelfResponse) Reset() {
+	*x = MemberServiceRemoveSelfResponse{}
+	mi := &file_buzz_v1_member_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceRemoveSelfResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceRemoveSelfResponse) ProtoMessage() {}
+
+func (x *MemberServiceRemoveSelfResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceRemoveSelfResponse.ProtoReflect.Descriptor instead.
+func (*MemberServiceRemoveSelfResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *MemberServiceRemoveSelfResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+type MemberServiceRemoveRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// As in RemoveSelf.
+	Confirm       string `protobuf:"bytes,2,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceRemoveRequest) Reset() {
+	*x = MemberServiceRemoveRequest{}
+	mi := &file_buzz_v1_member_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceRemoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceRemoveRequest) ProtoMessage() {}
+
+func (x *MemberServiceRemoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceRemoveRequest.ProtoReflect.Descriptor instead.
+func (*MemberServiceRemoveRequest) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *MemberServiceRemoveRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *MemberServiceRemoveRequest) GetConfirm() string {
+	if x != nil {
+		return x.Confirm
+	}
+	return ""
+}
+
+type MemberServiceRemoveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MemberServiceRemoveResponse) Reset() {
+	*x = MemberServiceRemoveResponse{}
+	mi := &file_buzz_v1_member_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberServiceRemoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberServiceRemoveResponse) ProtoMessage() {}
+
+func (x *MemberServiceRemoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_member_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberServiceRemoveResponse.ProtoReflect.Descriptor instead.
+func (*MemberServiceRemoveResponse) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *MemberServiceRemoveResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
 type MemberServiceLeaderboardRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 10 when unset.
@@ -1386,7 +1802,7 @@ type MemberServiceLeaderboardRequest struct {
 
 func (x *MemberServiceLeaderboardRequest) Reset() {
 	*x = MemberServiceLeaderboardRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[19]
+	mi := &file_buzz_v1_member_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1398,7 +1814,7 @@ func (x *MemberServiceLeaderboardRequest) String() string {
 func (*MemberServiceLeaderboardRequest) ProtoMessage() {}
 
 func (x *MemberServiceLeaderboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[19]
+	mi := &file_buzz_v1_member_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1411,7 +1827,7 @@ func (x *MemberServiceLeaderboardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceLeaderboardRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceLeaderboardRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{19}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *MemberServiceLeaderboardRequest) GetLimit() int32 {
@@ -1444,7 +1860,7 @@ type LeaderboardEntry struct {
 
 func (x *LeaderboardEntry) Reset() {
 	*x = LeaderboardEntry{}
-	mi := &file_buzz_v1_member_proto_msgTypes[20]
+	mi := &file_buzz_v1_member_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1456,7 +1872,7 @@ func (x *LeaderboardEntry) String() string {
 func (*LeaderboardEntry) ProtoMessage() {}
 
 func (x *LeaderboardEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[20]
+	mi := &file_buzz_v1_member_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1469,7 +1885,7 @@ func (x *LeaderboardEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaderboardEntry.ProtoReflect.Descriptor instead.
 func (*LeaderboardEntry) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{20}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LeaderboardEntry) GetRank() int32 {
@@ -1525,7 +1941,7 @@ type LeaderboardStanding struct {
 
 func (x *LeaderboardStanding) Reset() {
 	*x = LeaderboardStanding{}
-	mi := &file_buzz_v1_member_proto_msgTypes[21]
+	mi := &file_buzz_v1_member_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1537,7 +1953,7 @@ func (x *LeaderboardStanding) String() string {
 func (*LeaderboardStanding) ProtoMessage() {}
 
 func (x *LeaderboardStanding) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[21]
+	mi := &file_buzz_v1_member_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1550,7 +1966,7 @@ func (x *LeaderboardStanding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaderboardStanding.ProtoReflect.Descriptor instead.
 func (*LeaderboardStanding) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{21}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LeaderboardStanding) GetRank() int32 {
@@ -1585,7 +2001,7 @@ type MemberServiceLeaderboardResponse struct {
 
 func (x *MemberServiceLeaderboardResponse) Reset() {
 	*x = MemberServiceLeaderboardResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[22]
+	mi := &file_buzz_v1_member_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +2013,7 @@ func (x *MemberServiceLeaderboardResponse) String() string {
 func (*MemberServiceLeaderboardResponse) ProtoMessage() {}
 
 func (x *MemberServiceLeaderboardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[22]
+	mi := &file_buzz_v1_member_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +2026,7 @@ func (x *MemberServiceLeaderboardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceLeaderboardResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceLeaderboardResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{22}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MemberServiceLeaderboardResponse) GetTop() []*LeaderboardEntry {
@@ -1635,7 +2051,7 @@ type MemberServiceProfileRequest struct {
 
 func (x *MemberServiceProfileRequest) Reset() {
 	*x = MemberServiceProfileRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[23]
+	mi := &file_buzz_v1_member_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1647,7 +2063,7 @@ func (x *MemberServiceProfileRequest) String() string {
 func (*MemberServiceProfileRequest) ProtoMessage() {}
 
 func (x *MemberServiceProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[23]
+	mi := &file_buzz_v1_member_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1660,19 +2076,22 @@ func (x *MemberServiceProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceProfileRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceProfileRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{23}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{30}
 }
 
 type MemberServiceProfileResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	GraduationYear *int32                 `protobuf:"varint,1,opt,name=graduation_year,json=graduationYear,proto3,oneof" json:"graduation_year,omitempty"`
+	// The caller has acted as an officer, so only a super admin can remove their
+	// account.
+	OfficerHistory bool `protobuf:"varint,2,opt,name=officer_history,json=officerHistory,proto3" json:"officer_history,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MemberServiceProfileResponse) Reset() {
 	*x = MemberServiceProfileResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[24]
+	mi := &file_buzz_v1_member_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1684,7 +2103,7 @@ func (x *MemberServiceProfileResponse) String() string {
 func (*MemberServiceProfileResponse) ProtoMessage() {}
 
 func (x *MemberServiceProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[24]
+	mi := &file_buzz_v1_member_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1697,7 +2116,7 @@ func (x *MemberServiceProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceProfileResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceProfileResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{24}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MemberServiceProfileResponse) GetGraduationYear() int32 {
@@ -1705,6 +2124,13 @@ func (x *MemberServiceProfileResponse) GetGraduationYear() int32 {
 		return *x.GraduationYear
 	}
 	return 0
+}
+
+func (x *MemberServiceProfileResponse) GetOfficerHistory() bool {
+	if x != nil {
+		return x.OfficerHistory
+	}
+	return false
 }
 
 type MemberServiceSetProfileRequest struct {
@@ -1717,7 +2143,7 @@ type MemberServiceSetProfileRequest struct {
 
 func (x *MemberServiceSetProfileRequest) Reset() {
 	*x = MemberServiceSetProfileRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[25]
+	mi := &file_buzz_v1_member_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1729,7 +2155,7 @@ func (x *MemberServiceSetProfileRequest) String() string {
 func (*MemberServiceSetProfileRequest) ProtoMessage() {}
 
 func (x *MemberServiceSetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[25]
+	mi := &file_buzz_v1_member_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +2168,7 @@ func (x *MemberServiceSetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceSetProfileRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{25}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MemberServiceSetProfileRequest) GetGraduationYear() int32 {
@@ -1761,7 +2187,7 @@ type MemberServiceSetProfileResponse struct {
 
 func (x *MemberServiceSetProfileResponse) Reset() {
 	*x = MemberServiceSetProfileResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[26]
+	mi := &file_buzz_v1_member_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +2199,7 @@ func (x *MemberServiceSetProfileResponse) String() string {
 func (*MemberServiceSetProfileResponse) ProtoMessage() {}
 
 func (x *MemberServiceSetProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[26]
+	mi := &file_buzz_v1_member_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +2212,7 @@ func (x *MemberServiceSetProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceSetProfileResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetProfileResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{26}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *MemberServiceSetProfileResponse) GetGraduationYear() int32 {
@@ -1805,7 +2231,7 @@ type MemberServiceGraduationYearsRequest struct {
 
 func (x *MemberServiceGraduationYearsRequest) Reset() {
 	*x = MemberServiceGraduationYearsRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[27]
+	mi := &file_buzz_v1_member_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +2243,7 @@ func (x *MemberServiceGraduationYearsRequest) String() string {
 func (*MemberServiceGraduationYearsRequest) ProtoMessage() {}
 
 func (x *MemberServiceGraduationYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[27]
+	mi := &file_buzz_v1_member_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +2256,7 @@ func (x *MemberServiceGraduationYearsRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MemberServiceGraduationYearsRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceGraduationYearsRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{27}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MemberServiceGraduationYearsRequest) GetUserIds() []string {
@@ -1850,7 +2276,7 @@ type MemberServiceGraduationYearsResponse struct {
 
 func (x *MemberServiceGraduationYearsResponse) Reset() {
 	*x = MemberServiceGraduationYearsResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[28]
+	mi := &file_buzz_v1_member_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +2288,7 @@ func (x *MemberServiceGraduationYearsResponse) String() string {
 func (*MemberServiceGraduationYearsResponse) ProtoMessage() {}
 
 func (x *MemberServiceGraduationYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[28]
+	mi := &file_buzz_v1_member_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +2301,7 @@ func (x *MemberServiceGraduationYearsResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use MemberServiceGraduationYearsResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceGraduationYearsResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{28}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MemberServiceGraduationYearsResponse) GetYears() map[string]int32 {
@@ -1896,7 +2322,7 @@ type MemberServiceSetGraduationYearRequest struct {
 
 func (x *MemberServiceSetGraduationYearRequest) Reset() {
 	*x = MemberServiceSetGraduationYearRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[29]
+	mi := &file_buzz_v1_member_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1908,7 +2334,7 @@ func (x *MemberServiceSetGraduationYearRequest) String() string {
 func (*MemberServiceSetGraduationYearRequest) ProtoMessage() {}
 
 func (x *MemberServiceSetGraduationYearRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[29]
+	mi := &file_buzz_v1_member_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,7 +2347,7 @@ func (x *MemberServiceSetGraduationYearRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use MemberServiceSetGraduationYearRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetGraduationYearRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{29}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MemberServiceSetGraduationYearRequest) GetUserId() string {
@@ -1947,7 +2373,7 @@ type MemberServiceSetGraduationYearResponse struct {
 
 func (x *MemberServiceSetGraduationYearResponse) Reset() {
 	*x = MemberServiceSetGraduationYearResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[30]
+	mi := &file_buzz_v1_member_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1959,7 +2385,7 @@ func (x *MemberServiceSetGraduationYearResponse) String() string {
 func (*MemberServiceSetGraduationYearResponse) ProtoMessage() {}
 
 func (x *MemberServiceSetGraduationYearResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[30]
+	mi := &file_buzz_v1_member_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1972,7 +2398,7 @@ func (x *MemberServiceSetGraduationYearResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use MemberServiceSetGraduationYearResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetGraduationYearResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{30}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MemberServiceSetGraduationYearResponse) GetGraduationYear() int32 {
@@ -1990,7 +2416,7 @@ type MemberServiceLeaderboardPreferenceRequest struct {
 
 func (x *MemberServiceLeaderboardPreferenceRequest) Reset() {
 	*x = MemberServiceLeaderboardPreferenceRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[31]
+	mi := &file_buzz_v1_member_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2428,7 @@ func (x *MemberServiceLeaderboardPreferenceRequest) String() string {
 func (*MemberServiceLeaderboardPreferenceRequest) ProtoMessage() {}
 
 func (x *MemberServiceLeaderboardPreferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[31]
+	mi := &file_buzz_v1_member_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2441,7 @@ func (x *MemberServiceLeaderboardPreferenceRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use MemberServiceLeaderboardPreferenceRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceLeaderboardPreferenceRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{31}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{38}
 }
 
 type MemberServiceLeaderboardPreferenceResponse struct {
@@ -2027,7 +2453,7 @@ type MemberServiceLeaderboardPreferenceResponse struct {
 
 func (x *MemberServiceLeaderboardPreferenceResponse) Reset() {
 	*x = MemberServiceLeaderboardPreferenceResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[32]
+	mi := &file_buzz_v1_member_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2039,7 +2465,7 @@ func (x *MemberServiceLeaderboardPreferenceResponse) String() string {
 func (*MemberServiceLeaderboardPreferenceResponse) ProtoMessage() {}
 
 func (x *MemberServiceLeaderboardPreferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[32]
+	mi := &file_buzz_v1_member_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2052,7 +2478,7 @@ func (x *MemberServiceLeaderboardPreferenceResponse) ProtoReflect() protoreflect
 
 // Deprecated: Use MemberServiceLeaderboardPreferenceResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceLeaderboardPreferenceResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{32}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MemberServiceLeaderboardPreferenceResponse) GetHideName() bool {
@@ -2072,7 +2498,7 @@ type MemberServiceSetLeaderboardPreferenceRequest struct {
 
 func (x *MemberServiceSetLeaderboardPreferenceRequest) Reset() {
 	*x = MemberServiceSetLeaderboardPreferenceRequest{}
-	mi := &file_buzz_v1_member_proto_msgTypes[33]
+	mi := &file_buzz_v1_member_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2084,7 +2510,7 @@ func (x *MemberServiceSetLeaderboardPreferenceRequest) String() string {
 func (*MemberServiceSetLeaderboardPreferenceRequest) ProtoMessage() {}
 
 func (x *MemberServiceSetLeaderboardPreferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[33]
+	mi := &file_buzz_v1_member_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2097,7 +2523,7 @@ func (x *MemberServiceSetLeaderboardPreferenceRequest) ProtoReflect() protorefle
 
 // Deprecated: Use MemberServiceSetLeaderboardPreferenceRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetLeaderboardPreferenceRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{33}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MemberServiceSetLeaderboardPreferenceRequest) GetHideName() bool {
@@ -2116,7 +2542,7 @@ type MemberServiceSetLeaderboardPreferenceResponse struct {
 
 func (x *MemberServiceSetLeaderboardPreferenceResponse) Reset() {
 	*x = MemberServiceSetLeaderboardPreferenceResponse{}
-	mi := &file_buzz_v1_member_proto_msgTypes[34]
+	mi := &file_buzz_v1_member_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +2554,7 @@ func (x *MemberServiceSetLeaderboardPreferenceResponse) String() string {
 func (*MemberServiceSetLeaderboardPreferenceResponse) ProtoMessage() {}
 
 func (x *MemberServiceSetLeaderboardPreferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_member_proto_msgTypes[34]
+	mi := &file_buzz_v1_member_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +2567,7 @@ func (x *MemberServiceSetLeaderboardPreferenceResponse) ProtoReflect() protorefl
 
 // Deprecated: Use MemberServiceSetLeaderboardPreferenceResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceSetLeaderboardPreferenceResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_member_proto_rawDescGZIP(), []int{34}
+	return file_buzz_v1_member_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MemberServiceSetLeaderboardPreferenceResponse) GetHideName() bool {
@@ -2256,7 +2682,42 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\"[\n" +
 	"\x1cMemberServiceSetRoleResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12!\n" +
-	"\x04role\x18\x02 \x01(\x0e2\r.buzz.v1.RoleR\x04role\"\x8f\x01\n" +
+	"\x04role\x18\x02 \x01(\x0e2\r.buzz.v1.RoleR\x04role\"\x1e\n" +
+	"\x1cMemberServiceHandoverRequest\"\x94\x03\n" +
+	"\x0eHandoverPerson\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\x12!\n" +
+	"\x04role\x18\x04 \x01(\x0e2\r.buzz.v1.RoleR\x04role\x12,\n" +
+	"\x0fgraduation_year\x18\x05 \x01(\x05H\x01R\x0egraduationYear\x88\x01\x01\x12+\n" +
+	"\x11graduation_passed\x18\x06 \x01(\bR\x10graduationPassed\x12C\n" +
+	"\x10last_check_in_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\rlastCheckInAt\x12\x14\n" +
+	"\x05seats\x18\b \x03(\tR\x05seats\x12.\n" +
+	"\x13graduates_this_year\x18\t \x01(\bR\x11graduatesThisYear\x12\x1d\n" +
+	"\n" +
+	"tied_seats\x18\n" +
+	" \x03(\tR\ttiedSeatsB\a\n" +
+	"\x05_nameB\x12\n" +
+	"\x10_graduation_year\"\xba\x01\n" +
+	"\x1dMemberServiceHandoverResponse\x12/\n" +
+	"\x06people\x18\x01 \x03(\v2\x17.buzz.v1.HandoverPersonR\x06people\x12+\n" +
+	"\x11results_published\x18\x02 \x01(\bR\x10resultsPublished\x12\x1c\n" +
+	"\telections\x18\x03 \x03(\tR\telections\x12\x1d\n" +
+	"\n" +
+	"open_seats\x18\x04 \x03(\tR\topenSeats\"I\n" +
+	"\x1eMemberServiceRemoveSelfRequest\x12'\n" +
+	"\aconfirm\x18\x01 \x01(\tB\r\xbaH\n" +
+	"r\b\n" +
+	"\x06REMOVER\aconfirm\";\n" +
+	"\x1fMemberServiceRemoveSelfResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"g\n" +
+	"\x1aMemberServiceRemoveRequest\x12 \n" +
+	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12'\n" +
+	"\aconfirm\x18\x02 \x01(\tB\r\xbaH\n" +
+	"r\b\n" +
+	"\x06REMOVER\aconfirm\"7\n" +
+	"\x1bMemberServiceRemoveResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"\x8f\x01\n" +
 	"\x1fMemberServiceLeaderboardRequest\x12$\n" +
 	"\x05limit\x18\x01 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01H\x00R\x05limit\x88\x01\x01\x12<\n" +
 	"\x06period\x18\x02 \x01(\x0e2\x1a.buzz.v1.LeaderboardPeriodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06periodB\b\n" +
@@ -2276,9 +2737,10 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	" MemberServiceLeaderboardResponse\x12+\n" +
 	"\x03top\x18\x01 \x03(\v2\x19.buzz.v1.LeaderboardEntryR\x03top\x12.\n" +
 	"\x03you\x18\x02 \x01(\v2\x1c.buzz.v1.LeaderboardStandingR\x03you\"\x1d\n" +
-	"\x1bMemberServiceProfileRequest\"`\n" +
+	"\x1bMemberServiceProfileRequest\"\x89\x01\n" +
 	"\x1cMemberServiceProfileResponse\x12,\n" +
-	"\x0fgraduation_year\x18\x01 \x01(\x05H\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +
+	"\x0fgraduation_year\x18\x01 \x01(\x05H\x00R\x0egraduationYear\x88\x01\x01\x12'\n" +
+	"\x0fofficer_history\x18\x02 \x01(\bR\x0eofficerHistoryB\x12\n" +
 	"\x10_graduation_year\"o\n" +
 	"\x1eMemberServiceSetProfileRequest\x129\n" +
 	"\x0fgraduation_year\x18\x01 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xb4\x10(\xd0\x0fH\x00R\x0egraduationYear\x88\x01\x01B\x12\n" +
@@ -2320,14 +2782,18 @@ const file_buzz_v1_member_proto_rawDesc = "" +
 	"\x1eLEADERBOARD_PERIOD_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bLEADERBOARD_PERIOD_SEMESTER\x10\x01\x12\x1b\n" +
 	"\x17LEADERBOARD_PERIOD_YEAR\x10\x02\x12\x1a\n" +
-	"\x16LEADERBOARD_PERIOD_ALL\x10\x032\x91\v\n" +
+	"\x16LEADERBOARD_PERIOD_ALL\x10\x032\xb4\r\n" +
 	"\rMemberService\x12S\n" +
 	"\x04List\x12!.buzz.v1.MemberServiceListRequest\x1a\".buzz.v1.MemberServiceListResponse\"\x04\x88\xb5\x18\x02\x12\\\n" +
 	"\aMetrics\x12$.buzz.v1.MemberServiceMetricsRequest\x1a%.buzz.v1.MemberServiceMetricsResponse\"\x04\x88\xb5\x18\x02\x12k\n" +
 	"\fExportRoster\x12).buzz.v1.MemberServiceExportRosterRequest\x1a*.buzz.v1.MemberServiceExportRosterResponse\"\x04\x88\xb5\x18\x02\x12S\n" +
 	"\x04ById\x12!.buzz.v1.MemberServiceByIdRequest\x1a\".buzz.v1.MemberServiceByIdResponse\"\x04\x88\xb5\x18\x02\x12q\n" +
 	"\x0eRevokeSessions\x12+.buzz.v1.MemberServiceRevokeSessionsRequest\x1a,.buzz.v1.MemberServiceRevokeSessionsResponse\"\x04\x88\xb5\x18\x02\x12\\\n" +
-	"\aSetRole\x12$.buzz.v1.MemberServiceSetRoleRequest\x1a%.buzz.v1.MemberServiceSetRoleResponse\"\x04\x88\xb5\x18\x03\x12h\n" +
+	"\aSetRole\x12$.buzz.v1.MemberServiceSetRoleRequest\x1a%.buzz.v1.MemberServiceSetRoleResponse\"\x04\x88\xb5\x18\x03\x12_\n" +
+	"\bHandover\x12%.buzz.v1.MemberServiceHandoverRequest\x1a&.buzz.v1.MemberServiceHandoverResponse\"\x04\x88\xb5\x18\x03\x12e\n" +
+	"\n" +
+	"RemoveSelf\x12'.buzz.v1.MemberServiceRemoveSelfRequest\x1a(.buzz.v1.MemberServiceRemoveSelfResponse\"\x04\x88\xb5\x18\x01\x12Y\n" +
+	"\x06Remove\x12#.buzz.v1.MemberServiceRemoveRequest\x1a$.buzz.v1.MemberServiceRemoveResponse\"\x04\x88\xb5\x18\x03\x12h\n" +
 	"\vLeaderboard\x12(.buzz.v1.MemberServiceLeaderboardRequest\x1a).buzz.v1.MemberServiceLeaderboardResponse\"\x04\x88\xb5\x18\x01\x12\\\n" +
 	"\aProfile\x12$.buzz.v1.MemberServiceProfileRequest\x1a%.buzz.v1.MemberServiceProfileResponse\"\x04\x88\xb5\x18\x01\x12e\n" +
 	"\n" +
@@ -2351,7 +2817,7 @@ func file_buzz_v1_member_proto_rawDescGZIP() []byte {
 }
 
 var file_buzz_v1_member_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_buzz_v1_member_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_buzz_v1_member_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_buzz_v1_member_proto_goTypes = []any{
 	(RosterSort)(0),                                       // 0: buzz.v1.RosterSort
 	(LeaderboardPeriod)(0),                                // 1: buzz.v1.LeaderboardPeriod
@@ -2374,83 +2840,99 @@ var file_buzz_v1_member_proto_goTypes = []any{
 	(*MemberServiceRevokeSessionsResponse)(nil),           // 18: buzz.v1.MemberServiceRevokeSessionsResponse
 	(*MemberServiceSetRoleRequest)(nil),                   // 19: buzz.v1.MemberServiceSetRoleRequest
 	(*MemberServiceSetRoleResponse)(nil),                  // 20: buzz.v1.MemberServiceSetRoleResponse
-	(*MemberServiceLeaderboardRequest)(nil),               // 21: buzz.v1.MemberServiceLeaderboardRequest
-	(*LeaderboardEntry)(nil),                              // 22: buzz.v1.LeaderboardEntry
-	(*LeaderboardStanding)(nil),                           // 23: buzz.v1.LeaderboardStanding
-	(*MemberServiceLeaderboardResponse)(nil),              // 24: buzz.v1.MemberServiceLeaderboardResponse
-	(*MemberServiceProfileRequest)(nil),                   // 25: buzz.v1.MemberServiceProfileRequest
-	(*MemberServiceProfileResponse)(nil),                  // 26: buzz.v1.MemberServiceProfileResponse
-	(*MemberServiceSetProfileRequest)(nil),                // 27: buzz.v1.MemberServiceSetProfileRequest
-	(*MemberServiceSetProfileResponse)(nil),               // 28: buzz.v1.MemberServiceSetProfileResponse
-	(*MemberServiceGraduationYearsRequest)(nil),           // 29: buzz.v1.MemberServiceGraduationYearsRequest
-	(*MemberServiceGraduationYearsResponse)(nil),          // 30: buzz.v1.MemberServiceGraduationYearsResponse
-	(*MemberServiceSetGraduationYearRequest)(nil),         // 31: buzz.v1.MemberServiceSetGraduationYearRequest
-	(*MemberServiceSetGraduationYearResponse)(nil),        // 32: buzz.v1.MemberServiceSetGraduationYearResponse
-	(*MemberServiceLeaderboardPreferenceRequest)(nil),     // 33: buzz.v1.MemberServiceLeaderboardPreferenceRequest
-	(*MemberServiceLeaderboardPreferenceResponse)(nil),    // 34: buzz.v1.MemberServiceLeaderboardPreferenceResponse
-	(*MemberServiceSetLeaderboardPreferenceRequest)(nil),  // 35: buzz.v1.MemberServiceSetLeaderboardPreferenceRequest
-	(*MemberServiceSetLeaderboardPreferenceResponse)(nil), // 36: buzz.v1.MemberServiceSetLeaderboardPreferenceResponse
-	nil,                           // 37: buzz.v1.MemberServiceGraduationYearsResponse.YearsEntry
-	(Role)(0),                     // 38: buzz.v1.Role
-	(*timestamppb.Timestamp)(nil), // 39: google.protobuf.Timestamp
+	(*MemberServiceHandoverRequest)(nil),                  // 21: buzz.v1.MemberServiceHandoverRequest
+	(*HandoverPerson)(nil),                                // 22: buzz.v1.HandoverPerson
+	(*MemberServiceHandoverResponse)(nil),                 // 23: buzz.v1.MemberServiceHandoverResponse
+	(*MemberServiceRemoveSelfRequest)(nil),                // 24: buzz.v1.MemberServiceRemoveSelfRequest
+	(*MemberServiceRemoveSelfResponse)(nil),               // 25: buzz.v1.MemberServiceRemoveSelfResponse
+	(*MemberServiceRemoveRequest)(nil),                    // 26: buzz.v1.MemberServiceRemoveRequest
+	(*MemberServiceRemoveResponse)(nil),                   // 27: buzz.v1.MemberServiceRemoveResponse
+	(*MemberServiceLeaderboardRequest)(nil),               // 28: buzz.v1.MemberServiceLeaderboardRequest
+	(*LeaderboardEntry)(nil),                              // 29: buzz.v1.LeaderboardEntry
+	(*LeaderboardStanding)(nil),                           // 30: buzz.v1.LeaderboardStanding
+	(*MemberServiceLeaderboardResponse)(nil),              // 31: buzz.v1.MemberServiceLeaderboardResponse
+	(*MemberServiceProfileRequest)(nil),                   // 32: buzz.v1.MemberServiceProfileRequest
+	(*MemberServiceProfileResponse)(nil),                  // 33: buzz.v1.MemberServiceProfileResponse
+	(*MemberServiceSetProfileRequest)(nil),                // 34: buzz.v1.MemberServiceSetProfileRequest
+	(*MemberServiceSetProfileResponse)(nil),               // 35: buzz.v1.MemberServiceSetProfileResponse
+	(*MemberServiceGraduationYearsRequest)(nil),           // 36: buzz.v1.MemberServiceGraduationYearsRequest
+	(*MemberServiceGraduationYearsResponse)(nil),          // 37: buzz.v1.MemberServiceGraduationYearsResponse
+	(*MemberServiceSetGraduationYearRequest)(nil),         // 38: buzz.v1.MemberServiceSetGraduationYearRequest
+	(*MemberServiceSetGraduationYearResponse)(nil),        // 39: buzz.v1.MemberServiceSetGraduationYearResponse
+	(*MemberServiceLeaderboardPreferenceRequest)(nil),     // 40: buzz.v1.MemberServiceLeaderboardPreferenceRequest
+	(*MemberServiceLeaderboardPreferenceResponse)(nil),    // 41: buzz.v1.MemberServiceLeaderboardPreferenceResponse
+	(*MemberServiceSetLeaderboardPreferenceRequest)(nil),  // 42: buzz.v1.MemberServiceSetLeaderboardPreferenceRequest
+	(*MemberServiceSetLeaderboardPreferenceResponse)(nil), // 43: buzz.v1.MemberServiceSetLeaderboardPreferenceResponse
+	nil,                           // 44: buzz.v1.MemberServiceGraduationYearsResponse.YearsEntry
+	(Role)(0),                     // 45: buzz.v1.Role
+	(*timestamppb.Timestamp)(nil), // 46: google.protobuf.Timestamp
 }
 var file_buzz_v1_member_proto_depIdxs = []int32{
-	38, // 0: buzz.v1.RosterMember.role:type_name -> buzz.v1.Role
-	39, // 1: buzz.v1.RosterMember.last_check_in_at:type_name -> google.protobuf.Timestamp
-	38, // 2: buzz.v1.ExportedMember.role:type_name -> buzz.v1.Role
-	39, // 3: buzz.v1.ExportedMember.last_check_in_at:type_name -> google.protobuf.Timestamp
+	45, // 0: buzz.v1.RosterMember.role:type_name -> buzz.v1.Role
+	46, // 1: buzz.v1.RosterMember.last_check_in_at:type_name -> google.protobuf.Timestamp
+	45, // 2: buzz.v1.ExportedMember.role:type_name -> buzz.v1.Role
+	46, // 3: buzz.v1.ExportedMember.last_check_in_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: buzz.v1.MemberServiceListRequest.sort:type_name -> buzz.v1.RosterSort
 	2,  // 5: buzz.v1.MemberServiceListResponse.members:type_name -> buzz.v1.RosterMember
-	39, // 6: buzz.v1.MetricsSince.last30:type_name -> google.protobuf.Timestamp
-	39, // 7: buzz.v1.MetricsSince.school_year:type_name -> google.protobuf.Timestamp
+	46, // 6: buzz.v1.MetricsSince.last30:type_name -> google.protobuf.Timestamp
+	46, // 7: buzz.v1.MetricsSince.school_year:type_name -> google.protobuf.Timestamp
 	7,  // 8: buzz.v1.MemberServiceMetricsResponse.tiers:type_name -> buzz.v1.MetricsTier
 	8,  // 9: buzz.v1.MemberServiceMetricsResponse.since:type_name -> buzz.v1.MetricsSince
 	3,  // 10: buzz.v1.MemberServiceExportRosterResponse.members:type_name -> buzz.v1.ExportedMember
-	38, // 11: buzz.v1.MemberCard.role:type_name -> buzz.v1.Role
-	39, // 12: buzz.v1.MemberResume.uploaded_at:type_name -> google.protobuf.Timestamp
-	39, // 13: buzz.v1.MemberCheckIn.starts_at:type_name -> google.protobuf.Timestamp
-	39, // 14: buzz.v1.MemberCheckIn.checked_in_at:type_name -> google.protobuf.Timestamp
+	45, // 11: buzz.v1.MemberCard.role:type_name -> buzz.v1.Role
+	46, // 12: buzz.v1.MemberResume.uploaded_at:type_name -> google.protobuf.Timestamp
+	46, // 13: buzz.v1.MemberCheckIn.starts_at:type_name -> google.protobuf.Timestamp
+	46, // 14: buzz.v1.MemberCheckIn.checked_in_at:type_name -> google.protobuf.Timestamp
 	13, // 15: buzz.v1.MemberServiceByIdResponse.member:type_name -> buzz.v1.MemberCard
-	39, // 16: buzz.v1.MemberServiceByIdResponse.member_since:type_name -> google.protobuf.Timestamp
+	46, // 16: buzz.v1.MemberServiceByIdResponse.member_since:type_name -> google.protobuf.Timestamp
 	14, // 17: buzz.v1.MemberServiceByIdResponse.resume:type_name -> buzz.v1.MemberResume
 	15, // 18: buzz.v1.MemberServiceByIdResponse.history:type_name -> buzz.v1.MemberCheckIn
-	38, // 19: buzz.v1.MemberServiceSetRoleRequest.role:type_name -> buzz.v1.Role
-	38, // 20: buzz.v1.MemberServiceSetRoleResponse.role:type_name -> buzz.v1.Role
-	1,  // 21: buzz.v1.MemberServiceLeaderboardRequest.period:type_name -> buzz.v1.LeaderboardPeriod
-	22, // 22: buzz.v1.MemberServiceLeaderboardResponse.top:type_name -> buzz.v1.LeaderboardEntry
-	23, // 23: buzz.v1.MemberServiceLeaderboardResponse.you:type_name -> buzz.v1.LeaderboardStanding
-	37, // 24: buzz.v1.MemberServiceGraduationYearsResponse.years:type_name -> buzz.v1.MemberServiceGraduationYearsResponse.YearsEntry
-	4,  // 25: buzz.v1.MemberService.List:input_type -> buzz.v1.MemberServiceListRequest
-	6,  // 26: buzz.v1.MemberService.Metrics:input_type -> buzz.v1.MemberServiceMetricsRequest
-	10, // 27: buzz.v1.MemberService.ExportRoster:input_type -> buzz.v1.MemberServiceExportRosterRequest
-	12, // 28: buzz.v1.MemberService.ById:input_type -> buzz.v1.MemberServiceByIdRequest
-	17, // 29: buzz.v1.MemberService.RevokeSessions:input_type -> buzz.v1.MemberServiceRevokeSessionsRequest
-	19, // 30: buzz.v1.MemberService.SetRole:input_type -> buzz.v1.MemberServiceSetRoleRequest
-	21, // 31: buzz.v1.MemberService.Leaderboard:input_type -> buzz.v1.MemberServiceLeaderboardRequest
-	25, // 32: buzz.v1.MemberService.Profile:input_type -> buzz.v1.MemberServiceProfileRequest
-	27, // 33: buzz.v1.MemberService.SetProfile:input_type -> buzz.v1.MemberServiceSetProfileRequest
-	29, // 34: buzz.v1.MemberService.GraduationYears:input_type -> buzz.v1.MemberServiceGraduationYearsRequest
-	31, // 35: buzz.v1.MemberService.SetGraduationYear:input_type -> buzz.v1.MemberServiceSetGraduationYearRequest
-	33, // 36: buzz.v1.MemberService.LeaderboardPreference:input_type -> buzz.v1.MemberServiceLeaderboardPreferenceRequest
-	35, // 37: buzz.v1.MemberService.SetLeaderboardPreference:input_type -> buzz.v1.MemberServiceSetLeaderboardPreferenceRequest
-	5,  // 38: buzz.v1.MemberService.List:output_type -> buzz.v1.MemberServiceListResponse
-	9,  // 39: buzz.v1.MemberService.Metrics:output_type -> buzz.v1.MemberServiceMetricsResponse
-	11, // 40: buzz.v1.MemberService.ExportRoster:output_type -> buzz.v1.MemberServiceExportRosterResponse
-	16, // 41: buzz.v1.MemberService.ById:output_type -> buzz.v1.MemberServiceByIdResponse
-	18, // 42: buzz.v1.MemberService.RevokeSessions:output_type -> buzz.v1.MemberServiceRevokeSessionsResponse
-	20, // 43: buzz.v1.MemberService.SetRole:output_type -> buzz.v1.MemberServiceSetRoleResponse
-	24, // 44: buzz.v1.MemberService.Leaderboard:output_type -> buzz.v1.MemberServiceLeaderboardResponse
-	26, // 45: buzz.v1.MemberService.Profile:output_type -> buzz.v1.MemberServiceProfileResponse
-	28, // 46: buzz.v1.MemberService.SetProfile:output_type -> buzz.v1.MemberServiceSetProfileResponse
-	30, // 47: buzz.v1.MemberService.GraduationYears:output_type -> buzz.v1.MemberServiceGraduationYearsResponse
-	32, // 48: buzz.v1.MemberService.SetGraduationYear:output_type -> buzz.v1.MemberServiceSetGraduationYearResponse
-	34, // 49: buzz.v1.MemberService.LeaderboardPreference:output_type -> buzz.v1.MemberServiceLeaderboardPreferenceResponse
-	36, // 50: buzz.v1.MemberService.SetLeaderboardPreference:output_type -> buzz.v1.MemberServiceSetLeaderboardPreferenceResponse
-	38, // [38:51] is the sub-list for method output_type
-	25, // [25:38] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	45, // 19: buzz.v1.MemberServiceSetRoleRequest.role:type_name -> buzz.v1.Role
+	45, // 20: buzz.v1.MemberServiceSetRoleResponse.role:type_name -> buzz.v1.Role
+	45, // 21: buzz.v1.HandoverPerson.role:type_name -> buzz.v1.Role
+	46, // 22: buzz.v1.HandoverPerson.last_check_in_at:type_name -> google.protobuf.Timestamp
+	22, // 23: buzz.v1.MemberServiceHandoverResponse.people:type_name -> buzz.v1.HandoverPerson
+	1,  // 24: buzz.v1.MemberServiceLeaderboardRequest.period:type_name -> buzz.v1.LeaderboardPeriod
+	29, // 25: buzz.v1.MemberServiceLeaderboardResponse.top:type_name -> buzz.v1.LeaderboardEntry
+	30, // 26: buzz.v1.MemberServiceLeaderboardResponse.you:type_name -> buzz.v1.LeaderboardStanding
+	44, // 27: buzz.v1.MemberServiceGraduationYearsResponse.years:type_name -> buzz.v1.MemberServiceGraduationYearsResponse.YearsEntry
+	4,  // 28: buzz.v1.MemberService.List:input_type -> buzz.v1.MemberServiceListRequest
+	6,  // 29: buzz.v1.MemberService.Metrics:input_type -> buzz.v1.MemberServiceMetricsRequest
+	10, // 30: buzz.v1.MemberService.ExportRoster:input_type -> buzz.v1.MemberServiceExportRosterRequest
+	12, // 31: buzz.v1.MemberService.ById:input_type -> buzz.v1.MemberServiceByIdRequest
+	17, // 32: buzz.v1.MemberService.RevokeSessions:input_type -> buzz.v1.MemberServiceRevokeSessionsRequest
+	19, // 33: buzz.v1.MemberService.SetRole:input_type -> buzz.v1.MemberServiceSetRoleRequest
+	21, // 34: buzz.v1.MemberService.Handover:input_type -> buzz.v1.MemberServiceHandoverRequest
+	24, // 35: buzz.v1.MemberService.RemoveSelf:input_type -> buzz.v1.MemberServiceRemoveSelfRequest
+	26, // 36: buzz.v1.MemberService.Remove:input_type -> buzz.v1.MemberServiceRemoveRequest
+	28, // 37: buzz.v1.MemberService.Leaderboard:input_type -> buzz.v1.MemberServiceLeaderboardRequest
+	32, // 38: buzz.v1.MemberService.Profile:input_type -> buzz.v1.MemberServiceProfileRequest
+	34, // 39: buzz.v1.MemberService.SetProfile:input_type -> buzz.v1.MemberServiceSetProfileRequest
+	36, // 40: buzz.v1.MemberService.GraduationYears:input_type -> buzz.v1.MemberServiceGraduationYearsRequest
+	38, // 41: buzz.v1.MemberService.SetGraduationYear:input_type -> buzz.v1.MemberServiceSetGraduationYearRequest
+	40, // 42: buzz.v1.MemberService.LeaderboardPreference:input_type -> buzz.v1.MemberServiceLeaderboardPreferenceRequest
+	42, // 43: buzz.v1.MemberService.SetLeaderboardPreference:input_type -> buzz.v1.MemberServiceSetLeaderboardPreferenceRequest
+	5,  // 44: buzz.v1.MemberService.List:output_type -> buzz.v1.MemberServiceListResponse
+	9,  // 45: buzz.v1.MemberService.Metrics:output_type -> buzz.v1.MemberServiceMetricsResponse
+	11, // 46: buzz.v1.MemberService.ExportRoster:output_type -> buzz.v1.MemberServiceExportRosterResponse
+	16, // 47: buzz.v1.MemberService.ById:output_type -> buzz.v1.MemberServiceByIdResponse
+	18, // 48: buzz.v1.MemberService.RevokeSessions:output_type -> buzz.v1.MemberServiceRevokeSessionsResponse
+	20, // 49: buzz.v1.MemberService.SetRole:output_type -> buzz.v1.MemberServiceSetRoleResponse
+	23, // 50: buzz.v1.MemberService.Handover:output_type -> buzz.v1.MemberServiceHandoverResponse
+	25, // 51: buzz.v1.MemberService.RemoveSelf:output_type -> buzz.v1.MemberServiceRemoveSelfResponse
+	27, // 52: buzz.v1.MemberService.Remove:output_type -> buzz.v1.MemberServiceRemoveResponse
+	31, // 53: buzz.v1.MemberService.Leaderboard:output_type -> buzz.v1.MemberServiceLeaderboardResponse
+	33, // 54: buzz.v1.MemberService.Profile:output_type -> buzz.v1.MemberServiceProfileResponse
+	35, // 55: buzz.v1.MemberService.SetProfile:output_type -> buzz.v1.MemberServiceSetProfileResponse
+	37, // 56: buzz.v1.MemberService.GraduationYears:output_type -> buzz.v1.MemberServiceGraduationYearsResponse
+	39, // 57: buzz.v1.MemberService.SetGraduationYear:output_type -> buzz.v1.MemberServiceSetGraduationYearResponse
+	41, // 58: buzz.v1.MemberService.LeaderboardPreference:output_type -> buzz.v1.MemberServiceLeaderboardPreferenceResponse
+	43, // 59: buzz.v1.MemberService.SetLeaderboardPreference:output_type -> buzz.v1.MemberServiceSetLeaderboardPreferenceResponse
+	44, // [44:60] is the sub-list for method output_type
+	28, // [28:44] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_member_proto_init() }
@@ -2466,21 +2948,22 @@ func file_buzz_v1_member_proto_init() {
 	file_buzz_v1_member_proto_msgTypes[8].OneofWrappers = []any{}
 	file_buzz_v1_member_proto_msgTypes[11].OneofWrappers = []any{}
 	file_buzz_v1_member_proto_msgTypes[13].OneofWrappers = []any{}
-	file_buzz_v1_member_proto_msgTypes[19].OneofWrappers = []any{}
 	file_buzz_v1_member_proto_msgTypes[20].OneofWrappers = []any{}
-	file_buzz_v1_member_proto_msgTypes[24].OneofWrappers = []any{}
-	file_buzz_v1_member_proto_msgTypes[25].OneofWrappers = []any{}
 	file_buzz_v1_member_proto_msgTypes[26].OneofWrappers = []any{}
-	file_buzz_v1_member_proto_msgTypes[29].OneofWrappers = []any{}
-	file_buzz_v1_member_proto_msgTypes[30].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[27].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[31].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[32].OneofWrappers = []any{}
 	file_buzz_v1_member_proto_msgTypes[33].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[36].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[37].OneofWrappers = []any{}
+	file_buzz_v1_member_proto_msgTypes[40].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_member_proto_rawDesc), len(file_buzz_v1_member_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   36,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
