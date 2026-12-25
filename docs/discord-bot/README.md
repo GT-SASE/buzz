@@ -242,7 +242,7 @@ There is no local bot. Discord needs a public HTTPS URL, so tests stand in for i
 
 Tests are Go tests next to the code (`*_test.go`), except the ones that use only a package's exported API: those are in `sites/backend/tests/bot` (`discord`, `client`), as `package discord_test` and `package client_test`. A file ported from the TypeScript bot opens with a `// ports:` line naming the TypeScript test it came from (deleted), and keeps that test's case titles. To run one test, name it: `go test ./internal/bot/handlers -run TestRoutesGolden` from `sites/backend`.
 
-The database tests make their own databases from the goose migrations, as `migration_owner`, and log in as `bot_app` (`testdb.NewBot`). `internal/testdb.Guard` refuses a `TEST_DATABASE_URL` that is not local. CI's database workflow runs `go test -race ./internal/db/bot/...` on Postgres 18: it makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests as `bot_app`.
+The database tests make their own databases from the goose migrations, as `migration_owner`, and log in as `bot_app` (`testdb.NewBot`). `internal/testdb.Guard` refuses a `TEST_DATABASE_URL` that is not local. CI's `bot-db` job runs `go test -race ./internal/db/bot/...` on Postgres 18: it makes an owner, a database and the `discord_bot` schema, runs `buzzctl migrate up bot` twice, and once more as two at the same moment, sets `bot_app`'s password, then runs those tests as `bot_app`.
 
 Gitleaks scans every commit on every ref, as CI does. You need a full clone.
 
@@ -251,7 +251,7 @@ test ! -e .gitleaksignore
 .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
 ```
 
-The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. [Discord bot database](../../.github/workflows/discord-bot-db.yml) runs the bot's database tests on Postgres 18, only when the database layer, the migrations or `buzzctl` change.
+The repository's [CI](../../.github/workflows/ci.yml) lints, builds and tests the Go service with the rest of buzz, and scans every commit with gitleaks. Its `bot-db` job runs the bot's database tests on Postgres 18: on every push to `main`, and on a PR when the database layer, the migrations, `buzzctl` or the workflow change.
 
 ### Commits
 
