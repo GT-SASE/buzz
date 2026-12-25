@@ -141,7 +141,8 @@ function ApplicationBody({
             </h1>
             <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere">
               {row.email}
-              <span aria-hidden="true"> · </span>
+            </p>
+            <p className="text-ink-muted text-body-sm mt-1 wrap-anywhere">
               {row.discordHandle}
             </p>
             <p className="text-ink-muted text-body-sm mt-1">

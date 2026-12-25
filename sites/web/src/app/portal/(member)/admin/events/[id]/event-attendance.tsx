@@ -206,7 +206,8 @@ function RosterCards({
           <p className="text-ink-muted text-body-sm mt-2 tabular-nums">
             {formatEventTime(row.checkedInAt)}
           </p>
-          <div className="mt-3">
+          {/* The button's side padding would indent its word. */}
+          <div className="mt-3 -ml-4">
             <RemoveCheckIn
               name={row.name ?? row.email}
               points={row.pointsEarned}
