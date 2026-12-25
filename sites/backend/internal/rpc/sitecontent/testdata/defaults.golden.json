@@ -1,0 +1,195 @@
+{
+  "faq": {
+    "items": [
+      {
+        "id": "join",
+        "group": "joining",
+        "onJoin": false,
+        "q": "How do I join?",
+        "a": "Press Join SASE and sign in to the member portal. Then come to a general body meeting."
+      },
+      {
+        "id": "cost",
+        "group": "joining",
+        "onJoin": false,
+        "q": "Are there dues?",
+        "a": "No, there are no dues."
+      },
+      {
+        "id": "heritage",
+        "group": "joining",
+        "onJoin": true,
+        "q": "Do I have to be Asian to join?",
+        "a": "No. SASE is open to every Georgia Tech student."
+      },
+      {
+        "id": "major",
+        "group": "joining",
+        "onJoin": false,
+        "q": "Do I need a technical major?",
+        "a": "No. Our members study computer science, business, public policy, and more."
+      },
+      {
+        "id": "mid-semester",
+        "group": "joining",
+        "onJoin": true,
+        "q": "What if I join mid-semester?",
+        "a": "SASE KIN groups take members any time during the school year, and project teams have rolling spots most semesters."
+      },
+      {
+        "id": "meetings",
+        "group": "chapter",
+        "onJoin": false,
+        "q": "When and where are the meetings?",
+        "a": "The events calendar lists what is coming up."
+      },
+      {
+        "id": "bring",
+        "group": "chapter",
+        "onJoin": false,
+        "q": "What should I bring?",
+        "a": "Nothing is required, and you do not need to be a member. To check in, scan the QR code on the presentation screen with the member portal. For the resume workshop, bring a draft of your resume."
+      },
+      {
+        "id": "points",
+        "group": "chapter",
+        "onJoin": false,
+        "q": "How do points work?",
+        "a": "Checking in at an event earns its points, and your total sets your rank. Ranks start at: Scout (0), Member (15), Regular (30), Active (50), Core (80), Veteran (120), Champion (170), Distinguished (230). SASE KIN points have their own levels: Signed up (0), Meeting (10), Kin (30)."
+      },
+      {
+        "id": "sponsor",
+        "group": "chapter",
+        "onJoin": false,
+        "q": "How can my company sponsor the chapter?",
+        "a": "See the Sponsors page for tiers, or email gt@saseconnect.org."
+      }
+    ]
+  },
+  "sponsorTiers": {
+    "tiers": [
+      {
+        "tier": "Buzz",
+        "amount": "$5,000+",
+        "perks": [
+          "Exclusive company info session and dinner",
+          "Logo on chapter apparel and banner",
+          "Priority access to the member resume book",
+          "Named sponsor of a signature event"
+        ]
+      },
+      {
+        "tier": "Gold",
+        "amount": "$2,500",
+        "perks": [
+          "Company info session or technical workshop",
+          "Logo on website and event slides",
+          "Access to the member resume book"
+        ]
+      },
+      {
+        "tier": "White",
+        "amount": "$1,000",
+        "perks": [
+          "Logo on website",
+          "Recruiting posts to our members",
+          "Resume book access"
+        ]
+      }
+    ]
+  },
+  "sponsors": {
+    "sponsors": [],
+    "packet": ""
+  },
+  "links": {
+    "socials": [
+      {
+        "id": "instagram",
+        "label": "Instagram",
+        "href": "https://www.instagram.com/gtsase/"
+      },
+      {
+        "id": "linkedin",
+        "label": "LinkedIn",
+        "href": "https://www.linkedin.com/company/society-of-asian-scientists-and-engineers-sase-georgia-tech-chapter/"
+      },
+      {
+        "id": "discord",
+        "label": "Discord",
+        "href": "https://discord.gg/vTBgABKf8J"
+      },
+      {
+        "id": "engage",
+        "label": "Engage",
+        "href": "https://gatech.campuslabs.com/engage/organization/society-of-asian-scientists-and-engineers"
+      },
+      {
+        "id": "national",
+        "label": "National SASE",
+        "href": "https://www.saseconnect.org/"
+      }
+    ],
+    "committeeDiscord": "https://discord.gg/CsZAfd37zS"
+  },
+  "programs": {
+    "programs": [
+      {
+        "slug": "professional-development",
+        "body": "Resume reviews, mock interviews, and recruiter info sessions.",
+        "detail": "Workshops run in the first half of fall: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a resume draft in any state; no internship needed."
+      },
+      {
+        "slug": "mentorship",
+        "body": "Small kin groups, new every semester.",
+        "detail": "Sign up in the member portal as a mentor or mentee. Groups of underclassmen and upperclassmen, some with an alum in industry, are new every semester and set their own meeting times."
+      },
+      {
+        "slug": "technical-projects",
+        "body": "Team projects in software, hardware, and data.",
+        "detail": "Teams of four to six pick a software, hardware, or data project in the first weeks and finish it by the end-of-year showcase. Beginners work with experienced members."
+      },
+      {
+        "slug": "community-service",
+        "body": "K-12 STEM outreach and local volunteering.",
+        "detail": "Hands-on STEM outreach for Atlanta-area K-12 students and volunteer days at local nonprofits. Sessions are short, and you can come to just one."
+      },
+      {
+        "slug": "socials",
+        "body": "Boba runs, game nights, and intramural sports.",
+        "detail": "Boba runs after class, game nights, and intramural teams. No sign-up or experience needed."
+      },
+      {
+        "slug": "conferences",
+        "body": "SASE national and regional conferences.",
+        "detail": "Delegations go to the SASE National Convention and the Southeast Regional Conference for the career fair and workshops. The board announces travel and any cost help each semester."
+      }
+    ]
+  },
+  "gallery": {
+    "heading": "Seattle, October 2026",
+    "lead": "",
+    "photos": [
+      {
+        "src": "/photos/seattle-career-fair.jpg",
+        "alt": "About a dozen SASE GT members in business attire and conference badges posing together on a crowded career fair floor."
+      },
+      {
+        "src": "/photos/seattle-escalator.jpg",
+        "alt": "Three members wearing conference lanyards smiling for a selfie at the top of an escalator in the convention center."
+      },
+      {
+        "src": "/photos/seattle-waterfront.jpg",
+        "alt": "A large group of members crowded into a selfie on a waterfront walkway, with the Seattle Great Wheel and the bay behind them."
+      },
+      {
+        "src": "/photos/seattle-gum-wall.jpg",
+        "alt": "Seven members standing arm in arm in front of Seattle's Gum Wall."
+      },
+      {
+        "src": "/photos/seattle-fountain.jpg",
+        "alt": "Eight members standing at the edge of a fountain pool on a college campus, with a tall jet of water and brick buildings behind."
+      }
+    ]
+  }
+}

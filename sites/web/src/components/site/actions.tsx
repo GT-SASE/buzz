@@ -62,7 +62,10 @@ export function Button({
       variant="ghost"
       size="lg"
       className={cn(
-        "group text-body h-auto gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] transition-[color,background-color,border-color,transform,opacity] duration-200 max-sm:min-w-0 max-sm:shrink max-sm:whitespace-normal",
+        // With an arrow the sides are uneven, so the words and the arrow look
+        // centred. Without these the base button narrows to 16px. Under 368px
+        // there is no room for that: the label would take two lines.
+        "group text-body h-auto gap-3 rounded-full px-7 py-4 font-bold [font-stretch:112%] transition-[color,background-color,border-color,transform,opacity] duration-200 max-sm:min-w-0 max-sm:shrink max-sm:whitespace-normal max-[23rem]:gap-2 max-[23rem]:px-4 max-[23rem]:[font-stretch:100%] min-[23rem]:has-[>svg]:pr-5.5 min-[23rem]:has-[>svg]:pl-6.5",
         actionVariants[variant],
         className,
       )}

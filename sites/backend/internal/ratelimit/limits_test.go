@@ -29,6 +29,7 @@ func TestLimitsArePerMinute(t *testing.T) {
 		{"ManualCheckIn", ManualCheckIn, 30},
 		{"RegenerateCode", RegenerateCode, 10},
 		{"RSVP", RSVP, 20},
+		{"SiteContentSave", SiteContentSave, 20},
 	} {
 		if c.got != (Options{Limit: c.want, Interval: time.Minute}) {
 			t.Errorf("%s: %+v, want %d a minute", c.name, c.got, c.want)

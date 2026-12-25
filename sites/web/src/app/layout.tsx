@@ -9,12 +9,7 @@ import { preload } from "react-dom";
 import { fontPreloads } from "~/data/fonts.generated";
 import { site } from "~/data/site";
 import { env } from "~/env";
-import {
-  googleSiteVerification,
-  jsonLd,
-  organizationSchema,
-  shareImage,
-} from "~/lib/seo";
+import { googleSiteVerification, shareImage } from "~/lib/seo";
 
 const defaultTitle = `${site.name} — ${site.tagline}`;
 const defaultDescription = site.description;
@@ -108,10 +103,6 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body className="text-ink bg-paper flex min-h-screen flex-col antialiased">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={jsonLd(organizationSchema())}
-        />
         {children}
         <Analytics />
         <SpeedInsights />

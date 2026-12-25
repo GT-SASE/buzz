@@ -14,8 +14,8 @@ import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { meeting } from "~/data/content";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { committeeExpectations } from "~/data/committees";
-import { faqsById } from "~/data/faq";
-import { discord, engage, instagram, joinHref } from "~/data/site";
+import { joinHref } from "~/data/site";
+import { getFaqs, getLinks } from "~/data/site-content";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -31,7 +31,9 @@ export const metadata = withOwnShareImage(
 
 type StepLink = { label: string; href: string; external?: boolean };
 
-const steps: { title: string; body?: string; links: StepLink[] }[] = [
+type Step = { title: string; body?: string; links: StepLink[] };
+
+const stepsWith = (feeds: { label: string; href: string }[]): Step[] => [
   {
     title: "Come to a general body meeting",
     body: meeting.summary,
@@ -44,17 +46,13 @@ const steps: { title: string; body?: string; links: StepLink[] }[] = [
   },
   {
     title: "Follow the chapter feeds",
-    links: [instagram, discord, engage]
-      .filter((social) => social !== undefined)
-      .map((social) => ({
-        label: social.label,
-        href: social.href,
-        external: true,
-      })),
+    links: feeds.map((social) => ({
+      label: social.label,
+      href: social.href,
+      external: true,
+    })),
   },
 ];
-
-const faqs = faqsById("heritage", "mid-semester");
 
 const stepLink = cn(inlineLink, "inline-flex min-h-11 items-center");
 
@@ -63,7 +61,7 @@ const cardTitle = "text-2xl leading-tight font-black tracking-tight";
 function StepLinks({ links }: { links: StepLink[] }) {
   if (links.length === 0) return null;
   return (
-    <p className="text-body-sm mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5">
+    <p className="text-body-sm flex flex-wrap gap-x-6 gap-y-1 pt-1.5">
       {links.map((link) =>
         link.external ? (
           <a
@@ -89,14 +87,19 @@ function StepLinks({ links }: { links: StepLink[] }) {
 export const revalidate = 3600;
 
 export default async function JoinPage() {
-  const recruiting = await getCommitteeRecruiting();
+  const [recruiting, allFaqs, { instagram, discord, engage }] =
+    await Promise.all([getCommitteeRecruiting(), getFaqs(), getLinks()]);
+  const faqs = allFaqs.filter((faq) => faq.onJoin);
+  const steps = stepsWith(
+    [instagram, discord, engage].filter((social) => social !== undefined),
+  );
 
   return (
     <>
       <JsonLd data={breadcrumbSchema("Join", "/join")} />
-      <JsonLd data={faqSchema(faqs)} />
+      {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
-        title="Join SASE GT."
+        title="Join SASE GT"
         body="Open to every Georgia Tech student: any major, any year, any background."
         // Room for the dino, clipped to the card below.
         className="pb-44 lg:pb-60"
@@ -111,7 +114,7 @@ export default async function JoinPage() {
             <ClippedDino className="right-3 h-28 sm:right-10 lg:h-36" />
             <div className="@container">
               <h2 id="join-hero-heading" className={posterHeading}>
-                Membership is free.
+                Membership is free
               </h2>
               <p className="text-lead mt-4 max-w-md">
                 No application. Sign in to the member portal, then come to a
@@ -137,7 +140,7 @@ export default async function JoinPage() {
         </section>
       </PageHeader>
 
-      <Section title="How to join.">
+      <Section title="How to join">
         <ol role="list" className="grid gap-5 md:grid-cols-3">
           {steps.map((step, i) => (
             <li
@@ -175,7 +178,7 @@ export default async function JoinPage() {
                   <p className="text-body mt-3 mb-5">{committee.blurb}</p>
                   <RuledList
                     items={committee.responsibilities}
-                    className="text-body-sm mt-auto"
+                    className="text-body-sm"
                   />
                 </div>
               ))}
@@ -202,18 +205,20 @@ export default async function JoinPage() {
         </RecruitingGate>
       )}
 
-      <Section tone="pale" title="Common questions." layout="split">
-        {faqs.map((faq) => (
-          <Disclosure key={faq.q} name="faq" summary={faq.q}>
-            {faq.a}
-          </Disclosure>
-        ))}
-        <p className="mt-6">
-          <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
-            More questions and answers
-          </Link>
-        </p>
-      </Section>
+      {faqs.length > 0 && (
+        <Section tone="pale" title="Common questions" layout="split">
+          {faqs.map((faq) => (
+            <Disclosure key={faq.id} name="faq" summary={faq.q}>
+              {faq.a}
+            </Disclosure>
+          ))}
+          <p className="mt-6">
+            <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
+              More questions and answers
+            </Link>
+          </p>
+        </Section>
+      )}
     </>
   );
 }

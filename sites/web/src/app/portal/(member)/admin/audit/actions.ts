@@ -38,6 +38,7 @@ export const AUDIT_ACTIONS = [
   "page.restore",
   "page.delete",
   "page.upload_image",
+  "site_content.update",
   "export.roster",
   "export.attendance",
   "export.committee",

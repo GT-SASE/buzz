@@ -94,7 +94,7 @@ The public site (`/`, `/about`, `/programs`, `/events`, `/join`, `/board`, `/spo
 `/contact`, `/discord`) never reads the session. A few pages read the database through
 cached loaders in `src/data`: `/` and `/events` the event calendar (`chapter-events.ts`),
 `/join` the open committee cycle, `/board` the published election's winners, `/{slug}` the
-CMS pages, and the announcement banner. They read the Go backend's tables with plain SQL
+CMS pages, the announcement banner, and the text officers edit under Site content. They read the Go backend's tables with plain SQL
 through the one pool of `@buzz/auth/db`, because no Connect method answers an anonymous
 caller (every method needs MEMBER or more). With `DATABASE_URL` unset they render without
 them, an empty calendar for one. The root layout mounts no client providers, so those
@@ -124,7 +124,7 @@ Each part is broken down in [docs/site-structure.md](docs/site-structure.md).
 
 ## Version
 
-The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned with the commit SHA by `/api/health`. `MAJOR.MINOR` comes from `version` in `sites/web/package.json`; `PATCH` is the number of merges into `main` since that line last changed, and rolls into `MINOR` at 100. The whole repo shares that version: the MCP server reports it and every workspace `package.json` carries the same `X.Y.0` (`tests/repo/versions.test.ts` checks). Bump `MAJOR.MINOR` by hand in all of them for a release worth naming; patch moves on its own with every merge. Vercel clones shallow, so the build deepens the clone from the public repo to count, and a build with no git reports the `package.json` version as is.
+The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned with the commit SHA by `/api/health`. `MAJOR.MINOR` comes from `version` in `sites/web/package.json`; `PATCH` is the number of merges into `main` since that line last changed, and rolls into `MINOR` at 10 (`4.1.9`, then `4.2.0`). The whole repo shares that version: the MCP server reports it and every workspace `package.json` carries the same `X.Y.0` (`tests/repo/versions.test.ts` checks). Bump `MAJOR.MINOR` by hand in all of them for a release worth naming; patch moves on its own with every merge. Vercel clones shallow, so the build deepens the clone from the public repo to count, and a build with no git reports the `package.json` version as is.
 
 | Version | Since | What changed |
 | --- | --- | --- |
@@ -137,6 +137,7 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 | 2.5 | 2026-11 | Admin page builder |
 | 3.0 | 2026-11-23 | Officer operations, Elections v2, Events v2, page builder v2 |
 | 4.0 | 2026-12 | Go backend: Connect API, Go Discord bot, Go MCP |
+| 4.3 | 2026-12 | Officer handover, content officers edit in the portal, ranked votes for positions with several seats, phone polish |
 
 ## Agent tooling
 

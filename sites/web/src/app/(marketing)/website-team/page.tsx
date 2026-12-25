@@ -10,7 +10,7 @@ import { mainSheet } from "~/components/site/layout";
 import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { getCommitteeRecruiting } from "~/data/committee-recruiting";
 import { committeeExpectations, committees } from "~/data/committees";
-import { discord } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -31,7 +31,10 @@ const expectations = committeeExpectations.filter(
 );
 
 export default async function WebsiteTeamPage() {
-  const cycle = await getCommitteeRecruiting();
+  const [cycle, { discord }] = await Promise.all([
+    getCommitteeRecruiting(),
+    getLinks(),
+  ]);
   const recruiting =
     cycle?.open && cycle.committees.some(({ id }) => id === "website")
       ? cycle
@@ -80,13 +83,13 @@ export default async function WebsiteTeamPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Website Team", "/website-team")} />
-      <PageHeader title="Join the website team." body={team.blurb}>
+      <PageHeader title="Join the website team" body={team.blurb}>
         <div className={cn(mainSheet, "max-w-measure p-6 sm:p-8")}>
           {status}
         </div>
       </PageHeader>
 
-      <Section layout="split" title="What you do.">
+      <Section layout="split" title="What you do">
         <ol role="list" className="border-navy-deep border-b-[3px]">
           {team.responsibilities.map((item, index) => (
             <li
@@ -104,7 +107,7 @@ export default async function WebsiteTeamPage() {
         </ol>
       </Section>
 
-      <Section tone="pale" layout="split" title="What we expect.">
+      <Section tone="pale" layout="split" title="What we expect">
         <RuledList items={expectations} className="text-lead [&>li]:py-5" />
       </Section>
     </>

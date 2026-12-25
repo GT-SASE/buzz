@@ -1,9 +1,9 @@
 import { toString as qrSvg } from "qrcode";
 
-import { Button, Eyebrow, PageHeader, Section } from "~/components/site";
+import { Button, Eyebrow, PageHeader } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { mainSheet, posterHeading } from "~/components/site/layout";
-import { discord } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -25,7 +25,7 @@ const reasons = [
 ];
 
 export default async function DiscordPage() {
-  const invite = discord?.href ?? "";
+  const invite = (await getLinks()).discord?.href ?? "";
   const qr = invite
     ? await qrSvg(invite, {
         type: "svg",
@@ -38,7 +38,7 @@ export default async function DiscordPage() {
     <>
       <JsonLd data={breadcrumbSchema("Discord", "/discord")} />
       <PageHeader
-        title="Join the Discord."
+        title="Join the Discord"
         body="Open to every Georgia Tech student, member or not."
       >
         <div
@@ -48,7 +48,12 @@ export default async function DiscordPage() {
           )}
         >
           <div className="@container">
-            <h2 className={posterHeading}>Open the invite.</h2>
+            <h2 className={posterHeading}>Open the invite</h2>
+            {!invite && (
+              <p className="text-lead mt-4">
+                The invite link is not up right now. Check back soon.
+              </p>
+            )}
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {invite && (
                 <Button
@@ -67,23 +72,33 @@ export default async function DiscordPage() {
                 See upcoming events
               </Button>
             </div>
+            <ul role="list" className="text-body mt-7 grid gap-3 font-semibold">
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
           </div>
 
+          {/* Nobody scans their own screen: a phone gets the address only. */}
           {qr && (
             <aside
-              aria-label="Discord invite QR code"
-              className="mx-auto w-full max-w-72 text-center"
+              aria-label="Discord invite"
+              className="w-full text-center max-sm:-mt-3 max-sm:text-left sm:mx-auto sm:max-w-72"
             >
-              <Eyebrow tone="gold" rule={false} className="justify-center">
+              <Eyebrow
+                tone="gold"
+                rule={false}
+                className="justify-center max-sm:hidden"
+              >
                 Scan on your phone
               </Eyebrow>
               {/* The quiet zone: 36px keeps 4 modules of white above and below. */}
-              <div className="px-4 py-9">
+              <div className="px-4 py-9 max-sm:hidden">
                 <div
                   role="img"
                   aria-label="QR code that opens the SASE GT Discord invite"
                   className="aspect-square w-full [&>svg]:h-full [&>svg]:w-full"
-                  // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- qr is SVG generated server-side from the constant invite URL
+                  // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- qr is SVG path data generated server-side from the https invite URL
                   dangerouslySetInnerHTML={{ __html: qr }}
                 />
               </div>
@@ -94,21 +109,6 @@ export default async function DiscordPage() {
           )}
         </div>
       </PageHeader>
-
-      <Section>
-        <ul role="list" className="text-navy-deep grid gap-x-14 sm:grid-cols-2">
-          {reasons.map((reason) => (
-            <li
-              key={reason}
-              className="border-navy-deep border-t-[3px] pt-5 pb-8"
-            >
-              <h3 className="text-2xl leading-tight font-black tracking-tight">
-                {reason}
-              </h3>
-            </li>
-          ))}
-        </ul>
-      </Section>
     </>
   );
 }

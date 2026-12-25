@@ -58,18 +58,6 @@ export const site = {
   ],
 } as const;
 
-type Social = (typeof site.socials)[number];
-
-/**
- * Named handles for the feeds pages link to directly. Keyed by `id` so a
- * label rename cannot silently drop the link from /contact, /join, /events.
- */
-const bySocialId = (id: Social["id"]) => site.socials.find((s) => s.id === id);
-
-export const instagram = bySocialId("instagram");
-export const discord = bySocialId("discord");
-export const engage = bySocialId("engage");
-
 type NavGroup = {
   label: string;
   href: string;
