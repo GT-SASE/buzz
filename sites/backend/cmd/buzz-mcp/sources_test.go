@@ -202,8 +202,8 @@ func TestTablesDescribeThePageTableAndTheBotsTables(t *testing.T) {
 	}
 }
 
-// Every table in the dumps is listed, less those a later buzz migration drops: the
-// count here is the migrated databases', not a hand count.
+// Every table in the dumps is listed, with those a later buzz migration creates and
+// less those one drops: the count here is the migrated databases', not a hand count.
 func TestTablesListsEveryTableOfBothDumps(t *testing.T) {
 	t.Parallel()
 	r := thisRepo(t)
@@ -213,14 +213,15 @@ func TestTablesListsEveryTableOfBothDumps(t *testing.T) {
 	}
 	buzz, _ := r.read("sites", "backend", "db", "migrations", "buzz", "00001_baseline.sql")
 	bot, _ := r.read("sites", "backend", "db", "migrations", "bot", "00001_baseline.sql")
-	dropped := 0
+	later := 0
 	for _, name := range r.list("sites", "backend", "db", "migrations", "buzz") {
 		if name != "00001_baseline.sql" {
-			later, _ := r.read("sites", "backend", "db", "migrations", "buzz", name)
-			dropped += strings.Count(later, "\nDROP TABLE ")
+			text, _ := r.read("sites", "backend", "db", "migrations", "buzz", name)
+			up, _, _ := strings.Cut(text, "\n-- +goose Down")
+			later += strings.Count(up, "\nCREATE TABLE ") - strings.Count(up, "\nDROP TABLE ")
 		}
 	}
-	want := strings.Count(buzz, "\nCREATE TABLE ") - dropped + strings.Count(bot, "\nCREATE TABLE ") +
+	want := strings.Count(buzz, "\nCREATE TABLE ") + later + strings.Count(bot, "\nCREATE TABLE ") +
 		strings.Count(bot, "\nCREATE TYPE ") + strings.Count(bot, "\nCREATE DOMAIN ")
 	if len(tables) != want {
 		t.Errorf("%d entries, want %d", len(tables), want)
@@ -265,6 +266,14 @@ func TestTablesLeaveOutWhatALaterMigrationDrops(t *testing.T) {
 		"DROP TABLE public.buzz_down;",
 		"",
 	}, "\n"))
+	write("buzz/00003_new.sql", strings.Join([]string{
+		"-- +goose Up",
+		"CREATE TABLE public.buzz_new (", "    id text NOT NULL", ");",
+		"",
+		"-- +goose Down",
+		"DROP TABLE public.buzz_new;",
+		"",
+	}, "\n"))
 	write("bot/00001_baseline.sql", "CREATE TABLE discord_bot.buzz_gone (\n    id bigint NOT NULL\n);\n")
 
 	tables, err := repo{root}.tables()
@@ -275,11 +284,14 @@ func TestTablesLeaveOutWhatALaterMigrationDrops(t *testing.T) {
 	for _, e := range tables {
 		names = append(names, e.name)
 	}
-	if want := "buzz_commented buzz_down buzz_kept discord_bot.buzz_gone"; strings.Join(names, " ") != want {
+	if want := "buzz_commented buzz_down buzz_kept buzz_new discord_bot.buzz_gone"; strings.Join(names, " ") != want {
 		t.Errorf("tables = %v, want %s", names, want)
 	}
 	if got := detail(t, tables, "buzz_kept"); !strings.HasPrefix(got, "buzz_kept  (sites/backend/db/migrations/buzz/00001_baseline.sql:2)\n") {
 		t.Errorf("buzz_kept points at %q, want the baseline's line 2", got)
+	}
+	if got := detail(t, tables, "buzz_new"); !strings.HasPrefix(got, "buzz_new  (sites/backend/db/migrations/buzz/00003_new.sql:2)\n") {
+		t.Errorf("buzz_new points at %q, want line 2 of the file that creates it", got)
 	}
 }
 

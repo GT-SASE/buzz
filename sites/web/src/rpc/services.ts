@@ -11,6 +11,7 @@ import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { ResumeService } from "@buzz/contract/gen/buzz/v1/resume_pb";
+import { SiteContentService } from "@buzz/contract/gen/buzz/v1/site_content_pb";
 
 /**
  * The methods only the Go upload routes (`cmd/server/{resume,uploads}.go`) call,
@@ -76,4 +77,5 @@ export const ALLOWED = allowlist([
   NotificationService,
   PageService,
   ResumeService,
+  SiteContentService,
 ]);

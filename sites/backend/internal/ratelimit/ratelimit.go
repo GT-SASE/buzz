@@ -104,6 +104,7 @@ var (
 	ManualCheckIn     = Options{Limit: 30, Interval: time.Minute}
 	RegenerateCode    = Options{Limit: 10, Interval: time.Minute}
 	RSVP              = Options{Limit: 20, Interval: time.Minute} // rsvp and cancelRsvp, under one key
+	SiteContentSave   = Options{Limit: 20, Interval: time.Minute}
 )
 
 // MemberInviteMail is how many calendar emails the chapter sends a member for

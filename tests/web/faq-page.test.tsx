@@ -2,6 +2,8 @@ import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
+import { fakeSiteContent } from "../helpers/site-content";
+
 mock.module("next/link", () => ({
   default: ({
     href,
@@ -17,17 +19,18 @@ mock.module("next/link", () => ({
   ),
 }));
 
-import FaqPage, {
-  metadata,
-} from "../../sites/web/src/app/(marketing)/faq/page";
+fakeSiteContent();
+const { default: FaqPage, metadata } =
+  await import("../../sites/web/src/app/(marketing)/faq/page");
+
 import { faqs } from "../../sites/web/src/data/faq";
 import { site } from "../../sites/web/src/data/site";
 
 afterEach(cleanup);
 
 describe("/faq", () => {
-  it("renders every question as a native disclosure, no script needed", () => {
-    const { container } = render(<FaqPage />);
+  it("renders every question as a native disclosure, no script needed", async () => {
+    const { container } = render(await FaqPage());
 
     const rows = [...container.querySelectorAll("details")];
     expect(rows).toHaveLength(faqs.length);
@@ -39,8 +42,8 @@ describe("/faq", () => {
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 
-  it("emits FAQPage JSON-LD that matches the visible questions and answers", () => {
-    const { container } = render(<FaqPage />);
+  it("emits FAQPage JSON-LD that matches the visible questions and answers", async () => {
+    const { container } = render(await FaqPage());
 
     const graphs = [
       ...container.querySelectorAll('script[type="application/ld+json"]'),

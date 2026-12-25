@@ -172,6 +172,7 @@ describe("describeChange", () => {
         { width: 1600, height: 900, bytes: 120000 },
         "1600 x 900, 120000 bytes",
       ],
+      ["site_content.update", { version: 1 }, { version: 2 }, "v2"],
       [
         "export.roster",
         {},

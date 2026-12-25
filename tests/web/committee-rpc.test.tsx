@@ -108,7 +108,10 @@ afterEach(cleanup);
 
 describe("the committee application form on Go", () => {
   it("shows the application Go holds, and locks it once an officer has it", async () => {
-    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.INTERVIEWING));
+    renderWithRpc(
+      <CommitteeApplyForm discordHref="https://discord.gg/invite" />,
+      goes(CommitteeStatus.INTERVIEWING),
+    );
 
     expect(await screen.findByText("Interviewing")).toBeTruthy();
     expect(screen.getByText(/Saved Nov 30, 2026/)).toBeTruthy();
@@ -121,7 +124,10 @@ describe("the committee application form on Go", () => {
 
   it("sends the answers as they are typed, then reads the application again", async () => {
     const user = userEvent.setup();
-    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+    renderWithRpc(
+      <CommitteeApplyForm discordHref="https://discord.gg/invite" />,
+      goes(CommitteeStatus.SUBMITTED),
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Update application" }),
@@ -144,7 +150,10 @@ describe("the committee application form on Go", () => {
       ["discord_handle", "Too big: expected string to have <=80 characters"],
       ["events_why", "Tell us why you want Events, and what you would run."],
     );
-    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+    renderWithRpc(
+      <CommitteeApplyForm discordHref="https://discord.gg/invite" />,
+      goes(CommitteeStatus.SUBMITTED),
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Update application" }),
@@ -164,16 +173,18 @@ describe("the committee application form on Go", () => {
   });
 
   it("says why submit stays unavailable until a committee is picked", async () => {
-    renderWithRpc(<CommitteeApplyForm />, (router) =>
-      router.service(CommitteeService, {
-        mine: () => ({
-          cycle: "fall-2026",
-          label: "Fall 2026",
-          closesAt: CLOSES,
-          committees: [CommitteeId.EVENTS, CommitteeId.WEBSITE],
-          open: true,
+    renderWithRpc(
+      <CommitteeApplyForm discordHref="https://discord.gg/invite" />,
+      (router) =>
+        router.service(CommitteeService, {
+          mine: () => ({
+            cycle: "fall-2026",
+            label: "Fall 2026",
+            closesAt: CLOSES,
+            committees: [CommitteeId.EVENTS, CommitteeId.WEBSITE],
+            open: true,
+          }),
         }),
-      }),
     );
 
     const submit = await screen.findByRole("button", {
@@ -191,7 +202,10 @@ describe("the committee application form on Go", () => {
   it("says a single broken rule in a sentence, not a list", async () => {
     const user = userEvent.setup();
     rejection = broken(["wants_events", "Pick at least one committee."]);
-    renderWithRpc(<CommitteeApplyForm />, goes(CommitteeStatus.SUBMITTED));
+    renderWithRpc(
+      <CommitteeApplyForm discordHref="https://discord.gg/invite" />,
+      goes(CommitteeStatus.SUBMITTED),
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Update application" }),

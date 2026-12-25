@@ -64,6 +64,7 @@ const ON_DEMAND = {
   "/portal/admin/pages": 301056,
   "/portal/admin/pages/[id]": 319488,
   "/portal/admin/pages/new": 319488,
+  "/portal/admin/site-content": 319488,
   "/portal/check-in": 312320,
   "/portal/committees": 323584,
   "/portal/elections": 324608,

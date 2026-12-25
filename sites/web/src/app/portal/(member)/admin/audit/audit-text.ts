@@ -40,6 +40,7 @@ export const actionLabels: Record<AuditAction, string> = {
   "page.restore": "Restored a page version",
   "page.delete": "Deleted a page",
   "page.upload_image": "Uploaded a page image",
+  "site_content.update": "Edited site content",
   "export.roster": "Exported the roster",
   "export.attendance": "Exported attendance",
   "export.committee": "Exported applications",
@@ -174,6 +175,8 @@ export function describeChange(row: {
       return `/${text(before?.slug)} deleted`;
     case "page.upload_image":
       return `${text(after?.width)} x ${text(after?.height)}, ${text(after?.bytes)} bytes`;
+    case "site_content.update":
+      return `v${text(after?.version)}`;
     case "export.roster": {
       const search = typeof after?.search === "string" ? after.search : "";
       return `${rows(after?.rows)}${after?.truncated ? ", cut off at the limit" : ""}${search ? `, search "${search}"` : ""}`;

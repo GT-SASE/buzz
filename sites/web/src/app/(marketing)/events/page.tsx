@@ -11,7 +11,8 @@ import {
   getEventDays,
   getSchoolYearEvents,
 } from "~/data/chapter-events";
-import { discord, instagram, joinHref } from "~/data/site";
+import { joinHref } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { isArchived, monthBounds, openingMonth } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
 import { listedSchoolYears } from "~/lib/terms";
@@ -34,9 +35,10 @@ const pastHeading = (
 );
 
 export default async function EventsPage() {
-  const [days, { upcoming, past }] = await Promise.all([
+  const [days, { upcoming, past }, { instagram, discord }] = await Promise.all([
     getEventDays(),
     getChapterEvents(),
+    getLinks(),
   ]);
   const now = new Date();
   const month = openingMonth(upcoming, now);
