@@ -1,102 +1,98 @@
 # Site structure
 
-How the public site, member portal, API routes, workspace packages, and database fit
-together. The README has the one-diagram overview; each section below zooms into one part.
+Diagrams of each part of the site. The [README](../README.md#how-it-fits-together) has the overview.
 
 - [Public site](#public-site)
 - [Member portal](#member-portal)
-- [Portal admin](#portal-admin)
+- [Officer pages](#officer-pages)
 - [Sign-in](#sign-in)
 - [API](#api)
 - [Database](#database)
 
 ## Public site
 
-`app/(marketing)` is prerendered and never reads the session. A few pages touch the database,
-through the cached loaders in `data/`: the calendar on `/` and `/events`, the board, the open
-committee cycle on `/join`, the CMS pages, the announcement banner and the text officers edit
-(FAQ, sponsors, social links, programs, trip photos). The loaders read the Go
-backend's tables with plain SQL through the pool of `@buzz/auth/db`, because no Connect method
-answers an anonymous caller.
+The pages in `app/(marketing)` are built ahead of time and never read the session. Pages that show data use the cached loaders in `src/data`.
 
 ```mermaid
 flowchart LR
   visitor([Visitor])
 
-  subgraph routes["app/(marketing)"]
-    home["/"]
-    events["/events"]
-    other["/about, /programs, /join, /board,<br/>/sponsors, /contact, /discord, /website-team"]
+  subgraph data["Pages that show data"]
+    home["/, /events<br/>calendar"]
+    join["/join<br/>open committees"]
+    board["/board<br/>election winners"]
+    slug["/[slug]<br/>pages officers write"]
+    edited["/faq, /sponsors, /programs<br/>text officers edit"]
   end
 
-  subgraph meta["SEO / meta"]
-    seo["robots.ts, sitemap.ts,<br/>manifest.ts, opengraph-image.tsx"]
+  subgraph fixed["Fixed pages"]
+    other["/about, /contact, /discord,<br/>/website-team"]
+    status["/status<br/>uptime"]
   end
 
-  visitor --> routes
-  routes -- "calendar, board, join,<br/>CMS pages, banner" --> cache["data loaders: chapter-events,<br/>board, committee-recruiting,<br/>pages, announcement<br/>unstable_cache"]
-  cache --> pool[("@buzz/auth/db<br/>pg pool")]
-  routes --> site["components/site<br/>nav, footer, hive, blocks"]
-  site --> ui["components/ui<br/>Watermelon UI"]
-  routes --> data["data/*<br/>copy, committees, photos"]
-  routes -. portal CTA .-> start["/portal/start"]
+  visitor --> data
+  visitor --> fixed
+  data --> loaders["src/data<br/>cached loaders"] --> pg[(Postgres)]
+  status --> uptime["uptime.json on the<br/>uptime-data branch"]
 ```
+
+Social links and trip photos are also text officers edit, and the announcement banner shows on every public page.
 
 ## Member portal
 
-`app/portal/(member)` needs a session. Its layout reads the session for the
-sidebar; each page that reads Go mounts the Connect client itself (`HydrateClient`),
-and the resume upload goes to a route Go serves itself. `/portal/signin` sits outside it and is
-prerendered: it reads `from` and redirects a signed-in visitor in the browser.
+The pages in `app/portal/(member)` need a session. `/portal/signin` sits outside that folder.
 
 ```mermaid
 flowchart LR
   member([Member])
 
   subgraph pages["app/portal/(member)"]
-    home["/portal<br/>stats, leaderboard"]
-    checkin["/portal/check-in<br/>QR scanner + code form"]
-    events["/portal/events<br/>upcoming + RSVP"]
-    committees["/portal/committees<br/>apply"]
-    elections["/portal/elections<br/>nominate + vote"]
-    mentorship["/portal/mentorship<br/>signup + kin groups"]
-    resume["/portal/resume<br/>PDF upload"]
+    home["/portal"]
+    checkin["/portal/check-in"]
+    events["/portal/events"]
+    leaderboard["/portal/leaderboard"]
+    committees["/portal/committees"]
+    elections["/portal/elections"]
+    mentorship["/portal/mentorship"]
+    resume["/portal/resume"]
+    settings["/portal/settings"]
   end
 
   member --> pages
-  pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
-  pages -- resume upload --> resumeApi["/api/portal/resume<br/>Go route, rewritten"]
+  pages --> rpc["/api/rpc<br/>proxy"] --> go["Go backend"]
+  pages -- "resume and photo uploads" --> go
 ```
 
-## Portal admin
+## Officer pages
 
-`app/portal/(member)/admin` is gated to the admin role. Role changes need super admin.
+The pages in `app/portal/(member)/admin` need the officer role. Handover, and changing roles, need super admin.
 
 ```mermaid
 flowchart LR
-  admin([Admin])
+  officer([Officer])
 
   subgraph pages["app/portal/(member)/admin"]
-    overview["/admin<br/>overview, events, attendance,<br/>turnout charts"]
-    members["/admin/members<br/>roster + metrics"]
-    memberId["/admin/members/[id]"]
-    eventId["/admin/events/[id]<br/>attendance"]
-    present["/admin/events/[id]/present<br/>check-in QR screen"]
-    committees["/admin/committees<br/>cycles + inbox"]
-    committeeId["/admin/committees/[id]<br/>application"]
+    overview["/admin<br/>overview and events"]
+    event["/admin/events/[id]<br/>attendance"]
+    present["/admin/events/[id]/present<br/>check-in QR code"]
+    members["/admin/members, /[id]"]
+    committees["/admin/committees, /[id]"]
     elections["/admin/elections"]
-    mentorship["/admin/mentorship<br/>roster + kin groups"]
+    mentorship["/admin/mentorship"]
+    content["/admin/site-content,<br/>/admin/announcement"]
+    builder["/admin/pages, /new, /[id]"]
+    audit["/admin/audit"]
+    handover["/admin/handover"]
   end
 
-  admin --> pages
-  pages --> rpc["/api/rpc<br/>Connect proxy to Go"]
-  pages -- member resume download --> resumeApi["/api/portal/admin/members/[id]/resume<br/>Go route, rewritten"]
-  pages -. event edits revalidate .-> cache["public calendar cache"]
+  officer --> pages
+  pages --> rpc["/api/rpc<br/>proxy"] --> go["Go backend"]
+  pages -. "edits refresh" .-> cache["public page cache"]
 ```
 
 ## Sign-in
 
-Google is the only provider. `/portal/start` is where the public site's CTAs land.
+Google is the only way to sign in. Links from the public site go to `/portal/start`.
 
 ```mermaid
 flowchart LR
@@ -104,69 +100,52 @@ flowchart LR
   user --> start["/portal/start"]
   signin --> route["/api/auth/[...nextauth]"]
   start --> route
-  route --> nextauth["@buzz/auth<br/>NextAuth config, auth()"]
-  nextauth <--> google[[Google OAuth]]
-  nextauth --> tables[("user, account, session,<br/>verification_token")]
+  route --> auth["@buzz/auth"]
+  auth <--> google[[Google]]
+  auth --> tables[("user, account, session,<br/>verification_token")]
 ```
 
 ## API
 
-`/api/rpc` forwards a browser call to the Go backend, and a server component calls it over the
-private binding (`docs/go-backend.md`). Go serves the portal's API as Connect services. Every
-method sets one of three access levels in the contract (member, officer, super admin), which Go's
-access interceptor checks before a handler runs; the shared helpers live beside the handlers.
-
-```mermaid
-flowchart TB
-  proxy["/api/rpc<br/>browser proxy"] --> go
-  pages["server components<br/>prefetch, load"] --> go
-  uploads["upload routes<br/>headshot, page image"] --> go
-
-  subgraph go["Go backend: Connect services, access level per method"]
-    announcement["announcement<br/>get, set"]
-    audit["audit<br/>log, actors, ledger"]
-    chapter["chapter<br/>overview, attendance, turnout"]
-    committee["committee<br/>submit, withdraw, cycles,<br/>setStatus, export"]
-    election["election<br/>current, nominate, vote, setPhase"]
-    event["event<br/>CRUD, checkIn, rsvp, myStats,<br/>attendance export"]
-    headshot["headshot<br/>mine, seats, upload, remove"]
-    member["member<br/>list, metrics, roster export,<br/>setRole, leaderboard"]
-    mentorship["mentorship<br/>interest, kin groups, award points"]
-    notification["notification<br/>mine, save"]
-    page["page<br/>list, versions, publish, images"]
-    resume["resume<br/>mine, upload, remove"]
-  end
-
-  go --> helpers["helpers<br/>periods, terms, ratelimit,<br/>calendar invites, mail, audit"]
-  go --> db[("Postgres")]
-```
-
-Other route handlers:
+A browser calls the backend through `/api/rpc`. A server component calls it directly over a private address. Every method has an access level (member, officer or super admin) that Go checks before the method runs.
 
 ```mermaid
 flowchart LR
-  health["/api/health"] --> pool[("@buzz/auth/db<br/>pg pool")]
-  discord["/api/discord/interactions"] --> bot["Go: /internal/discord/interactions"]
+  browser["Browser"] --> proxy["/api/rpc"] --> services
+  server["Server components"] --> services
+  discord([Discord]) --> relay["/api/discord/interactions"] --> bot["Discord bot"]
+  cron([Vercel Cron]) --> jobs["Scheduled jobs"]
+
+  subgraph go["Go backend"]
+    services["Services: announcement, audit, chapter,<br/>committee, election, event, headshot, member,<br/>mentorship, notification, page, resume, site content"]
+    bot
+    jobs["Scheduled jobs:<br/>elections, bot reminders"]
+  end
+
+  services --> pg[(Postgres)]
+  bot --> pg
+  jobs --> pg
 ```
+
+`/api/health` is the one other route in the web app. It checks the database connection.
 
 ## Database
 
-Postgres. Go reads and writes every table but the four Auth.js ones. The web reads the public
-tables with plain SQL and writes only the Auth.js tables, through Drizzle. Every table is prefixed
-`buzz_`; the goose migrations live in `sites/backend/db/migrations`.
+The migrations in `sites/backend/db/migrations` define every table. Go writes all of them except the four sign-in tables, which the web app writes. The site's tables start with `buzz_`, and the bot's are in the schema `discord_bot`.
 
 ```mermaid
 flowchart LR
-  go["Go backend<br/>pgx pool"] --> pg
-  web["@buzz/auth/db<br/>pg pool + pooled-url"] --> pg
-  migrations["goose migrations<br/>sites/backend/db/migrations"] --> pg
+  go["Go backend"] --> pg
+  web["Web app"] -- "reads public data,<br/>writes sign-in" --> pg
 
   subgraph pg["Postgres"]
-    auth["auth<br/>user, account, session,<br/>verification_token"]
-    events["events<br/>event, event_check_in, event_rsvp"]
-    mentorship["mentorship<br/>kin_group, mentorship_enrollment,<br/>kin_membership"]
-    committees["committees<br/>committee_cycle, committee_application"]
-    elections["elections<br/>election, election_position,<br/>election_candidate, election_roll,<br/>election_voter, election_ballot,<br/>election_announcement (Go only)"]
-    resume["resume<br/>PDF bytes, max 2 MB"]
+    auth["Sign-in<br/>user, account, session, verification_token"]
+    events["Events<br/>event, event_check_in, event_rsvp"]
+    kin["SASE KIN<br/>kin_group, kin_membership,<br/>mentorship_enrollment"]
+    committees["Committees<br/>committee_cycle, committee_application"]
+    elections["Elections<br/>election, election_position, election_candidate,<br/>election_roll, election_voter, election_ballot,<br/>election_announcement"]
+    content["Content<br/>page, page_version, page_redirect,<br/>page_image, board_photo, site content"]
+    resume["Resumes"]
+    bot["Discord bot<br/>schema discord_bot"]
   end
 ```

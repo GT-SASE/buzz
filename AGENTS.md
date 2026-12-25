@@ -1,143 +1,227 @@
 # AGENTS.md
 
-Guide for coding agents working on buzz, the GT SASE chapter site plus member portal.
-Bun monorepo: Next.js 16, NextAuth, a Go backend the web calls over Connect, Postgres. README.md says how each
-feature behaves, `docs/site-structure.md` has diagrams, and `docs/developer-guide.md` is the setup and release guide for people.
+Rules and reference for coding agents working on buzz, the GT SASE chapter site and member portal. It is a Bun monorepo: a Next.js web app, a Go backend it calls over Connect, and Postgres.
 
-## MCP server
-
-`.mcp.json` registers a stdio MCP server, the Go `sites/backend/cmd/buzz-mcp`, run from the repo root with `go run -C sites/backend ./cmd/buzz-mcp` (or `bun run --cwd sites/backend mcp`). It derives everything from the source at call time (the generated contract, the goose migrations, the web app's route folders, the Go bot's command registry), so prefer it over trusting any list in prose, including this file. This file is the resource `buzz://AGENTS.md`. The first start compiles it (a minute on a cold build cache, about 2 s after); if your client gives up sooner, run `go build -C sites/backend ./cmd/buzz-mcp` once first.
-
-- `buzz_find [q] [in=rpc|table|route|cmd|migration] [page]` no args: counts. Else a line per hit whose name contains `q`, 50 a page; an exact name or a single hit returns detail (rpc: access, `.proto` file:line; table: columns, keys, indexes, dump file:line; route: file; cmd: subcommands, options; migration: path). An rpc is a Connect method named `service.method` (`audit.log`), with no query or mutation; tables are buzz's and the bot's, read from the baseline migrations `sites/backend/db/migrations/{buzz,bot}/00001_baseline.sql`, so no database boots; a table a later buzz migration creates is listed under its own file and one it drops is not listed, an index one creates or drops (`CREATE INDEX`, `DROP INDEX`) is or is not, and any other later change to a table is not read
-- `buzz_check tasks=[lint|typecheck|format|test|typecheck:tsc] [force]` runs turbo; `PASS` or the failing lines. `test` runs the root suites and the Go service's (`//#test test test:db`, as `bun run check` does), and is refused unless the server env has `TEST_DATABASE_URL` on a local scratch DB (read as `internal/testdb.Guard` reads it, and never the database of the repo `.env`); the Go suite makes roles on the whole server, so it must be a disposable one (see Safety). The child gets no database URL of the host and no credential, and its process tree ends with it
-- `buzz_status` site version, workspaces off that version, main's Vercel status (a failed project is named) and latest CI conclusion (Vercel success alone is not enough), live footer version
-
-`sites/backend/cmd/buzz-mcp/budget.txt` caps tools/list and each typical response in bytes, and `TestBudget` in `sites/backend/cmd/buzz-mcp` fails over a cap. Keep descriptions to one line and output terse; raising a cap is a deliberate edit.
-
-## Layout
-
-```
-packages/auth/src/              NextAuth config and auth(); `proxy-guard.ts` (wraps the `/api/auth` handlers: production is the Google redirect proxy, and it refuses a sealed `state` whose `origin` is not production, localhost or an exact origin in `AUTH_PROXY_ALLOWED_ORIGINS` (no Vercel host is allowed by pattern), and whose whole value is not that origin's own `<basePath>/callback/google` URL, so Auth.js never forwards a code elsewhere; it takes the secret Auth.js seals with, the callback path (`config.basePath` once `NextAuth` has run) and the literal `process.env.NEXT_PUBLIC_SITE_URL` from `index.ts`, refuses a state given twice or unreadable; `tests/web/auth-proxy-guard.test.ts`, `tests/web/auth-handlers.test.ts`); `roles.ts` (`UserRole`, `isOfficerRole`), `tables.ts` (the Drizzle mapping of the four Auth.js tables and nothing else, no drizzle-kit: `tests/web/auth-tables.test.ts` checks its columns against the migrated database), `db.ts` (the web app's one `pg` pool, and the Drizzle handle the Auth.js adapter uses) and `pooled-url.ts`; exported as `@buzz/auth/{config,roles,tables,db}`
-packages/contract/              the Connect contract: `proto/buzz/v1/*.proto`, `src/gen` (generated TypeScript, committed), `src/client.ts`; the generated Go is `sites/backend/internal/gen`; regenerate with `bun run --cwd packages/contract generate`
-sites/backend/                  Go service (Gin routes it; the Connect and bot handlers are `http.Handler`s mounted with `gin.WrapH`), its own Go module: `cmd/server`, `cmd/buzzctl` (`migrate up|adopt buzz|bot`; `discord register`, which sends the commands the Go router has, checked against `cmd/buzzctl/testdata/commands.golden.json`, frozen output of the former TypeScript bot), `cmd/buzz-mcp` (the MCP server `.mcp.json` runs: see `docs/go-backend.md`), `internal/rpc` (Connect mux, access interceptor, `access.golden`, one subpackage per ported router, `notification`, `resume`, `committee`, `page`, `announcement`, `sitecontent`, `headshot`, `mentorship`, `election`, `member`, `event` (the reads, the officer's writes, and the member's check-in, RSVP and cancel), `audit` and `chapter`, and `rpctest` for their tests), `internal/auth` (internal secret, session lookup by header or by the Auth.js cookie, `AuthService`), `cmd/server/{portal,resume,uploads}.go` (the routes a browser calls with its session cookie, no Next app between: `GET` and `POST /api/portal/resume`, `GET /api/portal/admin/members/:id/resume`, `POST` and `DELETE /api/portal/headshot`, `POST /api/admin/page-image`; the Gin middleware `sameOrigin`, `session`, `officer`, and `fail`, which maps an error to the web's old statuses), `internal/{mail,notify}` (email over SMTP, through Resend when `RESEND_API_KEY` and `MAIL_FROM` are set and through Gmail otherwise, and the Discord channel post, from `RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` and `NOTIFY_DISCORD_WEBHOOK_URL`; links in messages start with `SITE_URL`), `internal/{db,testdb,ratelimit,terms,series,aggregates,audit,jstext,jstime,checkincode,siteurl}`, `internal/imageproc` (`Headshot` and `PageImage` re-encode an uploaded JPEG, PNG or WebP into a new JPEG, or a PNG for a page image with real transparency, upright, scaled and with no metadata, within the size caps of `buzz_board_photo` and `buzz_page_image`; `cmd/server/uploads.go` calls them, and migration `00004_image_types.sql` lets those two tables hold JPEG and PNG; the headshot's crop is centred, a portrait's a third of the way down, where sharp chose by saliency, and a JPEG is about 25% larger than the WebP was), `cmd/server/images.go` (`GET`/`HEAD /board/photo/:id`, a board photo of someone who holds a seat, and `/page-image/:id`, a stored page image: public, ETag and 304, the stored type; rewrites in `vercel.toml`, `testdata/image-routes.golden.json` is what the former Next routes answered), `internal/cron` (`CRON_SECRET` check and the cron route handler; `cmd/server/cron.go` serves `/api/cron/elections`, which a rewrite in `vercel.toml` sends here, and `cmd/server/drain.go` serves `POST /internal/election/announcements/drain`, which the web calls in `after()` with `x-buzz-internal` (`sites/web/src/rpc/backend.ts`); it must never be routed publicly), `internal/election` (the phase flow of elections: `Advance`, `RunScheduledFlips`, `TallyRows`; the announcement outbox `buzz_election_announcement`, written by a flip and sent by `Drain`: nothing in TypeScript reads or writes it), `internal/bot` (the Discord bot: `lib`, `discord`, `discord/safetext`, `discord/client` are libraries; `events` (an event's name, date, checklist and overview text: pure), `handlers` (the router, `/ping`, `/setup`, `/config`, `/mytasks`, `/task`, `/event`) and `endpoint` (`/internal/discord/{interactions,deferred}`, behind the internal secret, which the web's relay `sites/web/src/server/discord-relay.ts` reaches; `handlers/testdata/routes.golden.json` lists every command and custom_id prefix, which Go writes from its own router: `go test ./internal/bot/handlers -run TestRoutesGolden -update`); `reminders` is the daily job, served by `cmd/server/botcron.go` at `/api/cron/discord-reminders`, behind `CRON_SECRET`, which a rewrite in `vercel.toml` sends here), `version.go` (the root package, which embeds `package.json` so the service reports the repo version), `tests/{election,audit,notify,cron,bot/discord,bot/client}` (the tests that use only a package's exported API, as `package <area>_test`; the rest stay beside their code, see Tests), `db/migrations/{buzz,bot}` (the goose migrations, the one source of the schema: sqlc and the test databases read them; an applied file never changes), `internal/migrate` (`Up` and `Adopt`), `tools/go.mod` pins golangci-lint, govulncheck and sqlc; a Vercel service beside the web app (`vercel.toml`), public only at `/api/backend/*`, `/api/public/*` (the anonymous `PublicService`, `internal/rpc/public`), `/api/cron/elections`, `/api/cron/discord-reminders`, `/api/portal/resume`, `/api/portal/admin/members/*/resume`, `/api/portal/headshot`, `/api/admin/page-image`, `/board/photo/*`, `/page-image/*`, `/events.ics` (the calendar feed: `cmd/server/events_ics.go` over `internal/eventfeed`, written with `internal/ics`, which `internal/notify` writes its invites with; frozen against the former TypeScript's output in `internal/eventfeed/testdata`) and `/events/*/calendar.ics` (one event of that feed as a file the browser opens or saves, `cmd/server/event_ics.go`, the web's "Add to calendar" links; it has the feed's UID, not the emailed invite's), see `docs/go-backend.md`
-docs/discord-bot/               the events Discord bot's docs (README, SETUP, RUNBOOK, RECOVERY, SECURITY, HANDOFF, STAGING_CHECKLIST, adr/). The bot is Go, `sites/backend/internal/bot`, and its schema is goose's (`sites/backend/db/migrations/bot`)
-sites/web/src/app/(marketing)/  public pages, prerendered; [slug] serves CMS pages (`/board/photo/{id}` and `/page-image/{id}` are Go's, not a folder here)
-sites/web/src/app/portal/(member)/        member portal pages (needs a session)
-sites/web/src/app/portal/(member)/admin/  officer pages; adminNav lives in sites/web/src/data/portal.ts
-sites/web/src/app/api/          route handlers (rpc: the browser's proxy to Go; auth; health, which reads through the pool; the resume, headshot and page-image routes are Go's own, below; discord/interactions: the Discord bot's endpoint, a route over `src/server/discord-relay.ts` that reads only `DISCORD_PUBLIC_KEY`, per request, never through `src/env.ts`). Both crons are the Go backend's: `/api/cron/elections` (the scheduled election flips) and `/api/cron/discord-reminders` (`Authorization: Bearer $CRON_SECRET`, schedules and rewrites in vercel.toml)
-sites/web/src/components/ui/    vendored Watermelon UI (do not hand-fix; `bun run ui:add`)
-sites/web/src/components/site/  editorial components built on ui
-sites/web/src/data/             content constants and the public pages' cached loaders (`announcement`, `pages`, `site-content`, `chapter-events`, `committee-recruiting`, `board`, `board-seats`), which read the Go backend's tables with plain SQL through the pool of `@buzz/auth/db`: the one Connect service that serves an anonymous caller is `PublicService` (`/api/public`: the banner and a Go twin of each of these loaders, which the web does not call yet; its calendar still stops at 80 upcoming and 200 past events, which `chapter-events` does not), and every other method needs MEMBER or more. The web writes only the Auth.js tables; Go writes everything else. These loaders do not catch a database error (`tests/web/public-loader-errors.test.ts`): a render that throws is dropped and Next keeps the page's last good copy, where an empty answer would be stored over it as a cached 404, an empty calendar or a board without names. The same holds at `next build`, which fails with an unreachable `DATABASE_URL` (Vercel then keeps the previous deployment); with no `DATABASE_URL` the loaders return early, as the CI `build` job needs (the `axe-data` job builds with data, see Turbo)
-sites/web/src/lib/              what pages and routes share: `terms` (Atlanta school year and semesters), `page-slug` (`RESERVED_PAGE_SLUGS`), `committee-cycle`, `upload-limit`, ...
-sites/web/src/server/           `discord-relay.ts` (the Discord endpoint's logic), `auth-env.ts`
-sites/web/public-config.ts      the public origin (`SITE_URL`) and the uptime JSON address, resolved once for `next.config.ts` (`env`, so `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_UPTIME_URL` reach the browser and `site.url`); Go reads `SITE_URL` through `sites/backend/internal/siteurl`, scripts through `scripts/site-url.mjs`; no source file names the origin (`tests/repo/site-config.test.ts`)
-sites/web/src/rpc/              what every portal page uses to call Go over Connect: `server.ts` (`prefetch` starts a query for a client `useQuery` to find, `load` awaits one a server component reads; both over the private binding), `client.tsx`, `hydrate.tsx` (`HydrateClient`), `query-client.ts` (the QueryClient; dehydrates with superjson, because a protobuf message holds `bigint`s), `errors.ts` (`errorText`, `violations`, `isNotFound`, `isUnauthenticated`), `invalidate.ts` (`useInvalidate`, the `utils.x.invalidate()` of Connect), one converter file per slice (`shapes-a`, `committee`, `page`, `mentorship`, `events`, `elections`, `common`) that turn a message into the plain shape a component reads, and the browser proxy `proxy.ts` behind `app/api/rpc/[...path]` (forwards a method only when it is a unary method of a service in `ALLOWED` and not in `ROUTE_ONLY`; `services.ts` holds both, `ALLOWED` a Map of service to a Set of method names; Go's access interceptor decides who may call, see `docs/go-backend.md`), and `backend.ts` (the private address, the secret, the election drain call)
-tests/                          all root tests (bun test), by area: contract/ (the Connect contract and client), db/ (connection URLs), web/ (site code and every .tsx suite; `*.integration.test.ts` needs a migrated database), repo/ (repo-wide rules); shared setup/ (the preload, `guard.ts`), helpers/, mocks/
-scripts/                        vercel-build.mjs, bundle-budget.mjs (per-route gzip budget for marketing and portal pages, skips the nomodule polyfill; a new portal page needs a line, raise a line on purpose), axe-marketing.mjs (axe on built marketing routes; `AXE_SEEDED=1` adds the pages the seed fills and fails a page that lacks the seeded text), axe-seed.mjs (fills a migrated scratch DB with events, a board, a recruiting cycle, a banner and a CMS page; refuses a DB with other rows), smoke.mjs, verify-deploy.mjs (CI's deploy job: waits for Vercel on a push to main, then runs smoke.mjs), uptime.mjs, site-url.mjs, install-gitleaks.sh, start-database.sh (local Postgres in Docker), explain-sweep.mjs (EXPLAIN every buzz query on a local scratch DB; `--seed` EMPTIES the buzz_ tables first), fonts/
-vercel.toml                     the one Vercel config: services (`frontend` = sites/web, `backend` = sites/backend), crons, rewrites; `tests/repo/deploy.test.ts` pins it, and no rewrite may send `/rpc` or `/internal` to the backend; Root Directory is the repo root, see `docs/go-backend.md#p2-cutover`
-config/gitleaks/                gitleaks.toml (secret-scan rules) and version (the pinned gitleaks release)
-.github/                        CI workflows, Dependabot, CODEOWNERS, SECURITY.md (reporting policy)
-```
-
-## Commands (run from repo root; Bun for JS, Go only via the toolchain line)
-
-Use `bun`, `bun run`, `bun x`. Never npm, pnpm, npx, bunx. Go comes only from the `toolchain` line in `sites/backend/go.mod`. Spell out `bun run`: Bun 1.5 has builtins `bun test`, `bun check`, `bun lint`, `bun fmt` and `bun compile`. A `package.json` script of the same name still wins, so `bun lint` and `bun check` still run this repo's scripts, but `bun lint --help` goes to the builtin, bare `bun test` skips the DOM setup, and there is no `fmt` script so `bun fmt` is Bun's formatter. CI and local checks use `bun run`. Every tool bin (next, prettier, tsc, tsrs, buf, shadcn) runs on Bun, not Node, through `[run] bun = true` in a `bunfig.toml`; Bun reads that file only in the directory a script runs in, so the root and each JavaScript workspace have one, and a new workspace needs its own (`tests/repo/bun-runtime.test.ts`).
-
-- `bun run dev`, `bun run build`, `bun run vercel-build` (builds the web app; migrating is the backend service's production build, `vercel.toml`)
-- `bun run check` = turbo `//#lint lint typecheck //#typecheck:self //#format:check //#test test test:db` (`//#test` is the root `bun run test`; the last two, `test` and `test:db`, are the Go service's, and `lint` and `typecheck` also run `golangci-lint`, and `go vet` plus `go build`, in `sites/backend`: `test` is `go test -short`, `test:db` is `go test` with its database tests, which run when `TEST_DATABASE_URL` is set)
-- `bun run test` = `test:node` (`--isolate`, ignores `*.tsx`) then `test:dom` (`.test.tsx`, happy-dom preload in `tests/setup/dom.ts`); it runs everything under `tests/`. The suites that need a database (`tests/web/auth-tables.test.ts`, `tests/web/public-loaders.integration.test.ts`) need a database migrated into `TEST_DATABASE_URL`: export `DATABASE_URL` to the same disposable database and run `bun run db:migrate` first, as CI does
-- `bun run typecheck` (tsrs, fast) and `bun run typecheck:tsc` (tsc, the deciding check)
-- `bun run lint` = `next typegen`, then `bun lint --no-script`: Bun's built-in linter. Its rules live in `[lint]` in the root `bunfig.toml`, all of them native, and the type-aware ones use Bun's TypeScript 7.1 checker. There is no eslint, `typescript-eslint` or `eslint.config.ts`, so an editor's ESLint extension shows nothing here: run `bun run lint`. `--no-script` is there because the repo's `lint` script wins over the builtin. `bun run lint:fix` is the same with `--fix`. Bun's default rules stay on; `bunfig.toml` adds the Next, React, accessibility and typescript-eslint rules the repo had under eslint, at the same severity. `eslint-disable` comments and rule names keep their eslint spelling. An unknown rule name or option makes the run exit 2. `bun lint --no-script --print-config <file>` shows what applies to a file. `bun lint` prints `<error ...>` blocks when an agent runs it (`CLAUDECODE` set); `-f stylish` forces eslint-style lines, `-f json` is eslint's JSON. Compared 2026-12-23 with the former eslint config on seeded violations: all 220 reports of 76 rules came back at the same file, line, rule and severity. One warning has no native version and was dropped, `@next/next/no-location-assign-relative-destination`.
-- `bun run format:write`, `bun run lint:fix`
-- `bun run db:migrate` (`buzzctl migrate up buzz` on `DATABASE_URL_UNPOOLED` or `DATABASE_URL`, a disposable DB only; a Neon pooled host is mapped to its direct one; needs the Go toolchain). The bot's schema: `go run ./cmd/buzzctl migrate up bot` from `sites/backend`, as the owner, with the `discord_bot` schema made first
-- `bun run smoke` = `bun scripts/smoke.mjs` against the live site
-- Discord slash commands: `go run ./cmd/buzzctl discord register <guild-id>...` from `sites/backend` replaces those servers' command lists (needs `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` and `ALLOWED_GUILD_IDS`; `--print` sends nothing; never run it in a test). The bot's own tests are Go: `go test ./internal/bot/... ./tests/bot/...`, and `go test ./internal/db/bot/...` as `bot_app` in CI (the `bot-db` job of `.github/workflows/ci.yml`)
-- `bun run hooks:install` and `bun run gitleaks:install`: pre-push secret scan, rules in `config/gitleaks/gitleaks.toml`
-
-## Tests
-
-- bun test. Mock modules with `mock.module(...)` (see `tests/web/revalidate-board.test.ts`: mock `packages/auth`, then `await import` the action).
-- Tests that need a real Postgres use `TEST_DATABASE_URL` only, migrated with `bun run db:migrate` first, and wrap the suite in `describe.skipIf(!process.env.DATABASE_URL)` (`tests/web/public-loaders.integration.test.ts`, `tests/web/auth-tables.test.ts`). The Go service has its own database tests (`go test` in `sites/backend`).
-- Go tests: one that uses only a package's exported API lives in `sites/backend/tests/<area>` as `package <area>_test`, so the compiler holds it to that API; one that sets an unexported hook, reads an unexported name or shares a helper with a test that does stays beside its code (the `internal/rpc` service tests, the goldens, `cmd/*`). `go test ./...` runs both. A moved test no longer counts toward its package's `-cover` without `-coverpkg=./internal/...`; `.golangci.yml` lets `tests/bot` import `internal/bot` and keeps it off `internal/db/buzz`.
-- `tests/setup/env.ts` (bunfig preload) copies `TEST_DATABASE_URL` into `DATABASE_URL` and deletes it when unset, so unset means DB suites skip. It never loads the repo-root `.env`: export `TEST_DATABASE_URL` in the shell, and no deployment secret reaches a test. It also runs `guardTestDatabase` (`tests/setup/guard.ts`) on a set URL and throws before any test starts unless the URL is a lower-case `postgres(ql)://` one on a non-empty localhost, 127.0.0.1 or ::1 host, with no whitespace, neon.tech, `#`, `@` in the query, unreadable query, or `host`/`hostaddr`/`dbname`/`database`/`service` key (the rules of the Go guards).
-- `.tsx` tests need the happy-dom preload; they only run in `test:dom`.
-
-## Turbo
-
-`check`, `typecheck`, `typecheck:tsc` are cached by input. Turbo has no named input sets (that is Nx), so the globs the root tasks share live once in the script-less task `//#sources` in `turbo.json`; each root task depends on it and so folds its hash into its own. The Go service's `test`, `test:db` and `lint` declare their own inputs in `sites/backend/turbo.json`. The cache is shared across git worktrees, so a second worktree can replay green logs without running anything: add `--force` for independent verification. In Git Bash prefix with `MSYS_NO_PATHCONV=1` or `//#lint` is rewritten into a path. `SKIP_ENV_VALIDATION=1` skips portal env validation.
-
-Remote cache (Vercel, team `sasegt`) is optional and off by default. Locally: `bun x turbo login`, then `bun x turbo link` and pick `sasegt`. CI reads repo secret `TURBO_TOKEN` (Vercel access token scoped to `sasegt`) and repo variable `TURBO_TEAM` (team slug); when either is empty, e.g. fork PRs, turbo uses the local cache that `actions/cache` restores. `remoteCache.signature` stays off: with it on and no `TURBO_REMOTE_CACHE_SIGNATURE_KEY`, uploads fail with "artifact signature error". `bun run vercel-build` runs `turbo run build --filter=@buzz/web`, so Vercel previews and the CI `build` job use the remote cache. Nothing else does, a Vercel production build above all: `scripts/vercel-build.mjs` adds `--cache=local:rw` unless `VERCEL_ENV` is `preview` or `GITHUB_ACTIONS` is `true` (it fails closed, so an unset `VERCEL_ENV` stays local), and no `.next` is read from or written to the remote cache. With `remoteCache.signature` off an entry is trusted by its hash alone, and anything that holds `TURBO_TOKEN` (same-repo PR CI jobs, preview builds running branch code) could store one under the hash a production build computes. That hash folds in `VERCEL_GIT_COMMIT_SHA`, so production only ever hit the remote cache on a redeploy of one commit and loses little. `tests/repo/deploy.test.ts` pins it.
-
-The CI `build` job builds with no `DATABASE_URL`, so axe there sees only empty states. The `axe-data` job migrates its own Postgres service container, runs `bun scripts/axe-seed.mjs`, builds with `bun run build` and runs axe with `AXE_SEEDED=1` on the pages that data fills. It does not use `vercel-build`, which goes through turbo: turbo's `build` hash leaves `DATABASE_URL` out (`passThroughEnv`), so a cache hit would replay a build made without data. It restores no Next cache either, because `.next/cache/fetch-cache` would hand the loaders the empty answers an earlier build stored (a seeded build over a warm no-data cache prerendered no event detail pages). Locally, `CHROME_PATH` points axe at a Chrome binary when none is installed.
-
-CI caches besides turbo's `.turbo/cache`: the `go` and `go-static` jobs set `cache: false` on setup-go and restore `~/.cache/go-build` and `~/go/pkg/mod` (go-static also `~/.cache/golangci-lint`) with `actions/cache/restore` and run `go mod verify` after it (go-static also `go mod verify -modfile=tools/go.mod`). Of the two `go` shards only `rest` saves; each `go-static` tool has its own cache, and only golangci-lint's is saved on every push (the other two when a `go.sum` changes); the build job restores `sites/web/.next/cache` the same way (turbo leaves it out of its outputs). Only a push to main saves (`actions/cache/save`, key ends in the commit SHA, restore-keys by prefix pick the newest), because a cache saved on a PR is visible to that PR alone, so main stayed cold after merges and each PR copy took 100 to 556 MB of the repo's 10 GB cache limit. The `test`, `contract` and bot DB jobs keep setup-go's own cache. `SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"` in `ci.yml` turns a stalled cache download into a cold run after 2 minutes instead of 10. A warm Go build cache also holds test results, so `go test` prints `(cached)` for a package whose inputs did not change; add `-count=1` to force a run, e.g. on a PR that changes only the CI Postgres service, which the test inputs do not include.
-
-## Dependencies
-
-- `bunfig.toml` uses the isolated linker, so a package imported by a root file (tests, `prettier.config.ts`) must be declared in the root `package.json`, and one only a workspace imports must not be. `bun why <pkg>` lists who needs it. `[install] peer = true` is still a valid Bun 1.5 key (the default) and `publicHoistPattern` hoists prettier. Root keeps `drizzle-orm` (`tests/web/auth-tables.test.ts` imports `getTableConfig`), `@auth/core` (`tests/web/auth-proxy-guard.test.ts` seals states with its `encode`), `react`, `react-dom`, `@bufbuild/protobuf`, `@connectrpc/connect`, `@connectrpc/connect-query` and `@tanstack/react-query` because tests import them (`tests/web/rsvp.test.tsx` renders on the server with `react-dom/server`); `@types/react*` reach root code through the workspaces and are not repeated there; `typescript` is declared at the root because `typecheck:tsc:self` runs its bin.
-- Every workspace and the root type-check with TypeScript 7.1, declared as plain `typescript` (`target`/`lib` ES2026 in `tsconfig.base.json`). TypeScript 6 is gone: only `typescript-eslint` needed it, as its peer range stops below 6.1.0 and TypeScript 7 does not have the compiler API it reads, so do not add that package or `eslint-config-next` back. The lock still holds a nested `typescript` 5.4.5, which `@bufbuild/protoplugin` (inside `protoc-gen-es`) pins for itself; nothing of ours runs or type-checks with it. `tsrs` 7.1.0 is the Rust port of the TypeScript 7.1 checker, pinned exactly: kept as the fast local check (`bun run typecheck`, about 3 s for the root program against about 8 s for tsc, cold) and run in CI with `continue-on-error`, so only `typecheck:tsc` gates a merge. Dependabot ignores `typescript` and `tsrs`; move them by hand, together.
-- Dependabot writes `bun.lock` with an older Bun, which drops the `"trustedDependencies": []` line and the `libc` field of the Linux packages, and CI does not notice. Before merging one of its PRs, read the lock's diff, put those back from `main`, and check that `bun install --lockfile-only` with Bun 1.5.0 reports no changes.
-- `next-auth` stays on `5.0.0-beta.32`, pinned exactly in every workspace and ignored by Dependabot: there is no stable v5 (npm `latest` is still 4.24.x, `beta` is 5.0.0-beta.32), so a range would drift between betas and `latest` would be a downgrade to v4.
-- Root `package.json` has `"trustedDependencies": []` because Vercel's first `bun install` (`vercel.toml`, `installCommand`) runs an older Bun with no lockfile it can read, so it resolves from npm and would run the scripts of every package on Bun's built-in trust list. Rechecked against Vercel's Bun runtime docs: functions still offer only `1.4.x` and `1.x` (1.3.14), so that first install and `"trustedDependencies": []` still hold. An explicit empty list replaces that list. Nothing here needs a script: `sharp`, which only Next lists, as an optional dependency, loads its prebuilt `@img/sharp-*` package (0.35 has no install script) and `buf` finds its platform package at run time (its postinstall only checks the version). If a dependency ever needs its script, add that one name to `trustedDependencies` and run `bun install` with Bun 1.5.0 to update the lock. `tests/repo/deploy.test.ts` pins it. No `minimumReleaseAge`: Bun 1.3.x honours it on that first install and fails outright when a range floor is younger than the age, which could fail a deploy.
+Other docs: `docs/developer-guide.md` (setup and releases, for people), `README.md` (how each feature behaves), `docs/site-structure.md` (diagrams), `docs/go-backend.md` (backend reference), `docs/discord-bot/` (the bot).
 
 ## Safety
 
-- The repo-root `.env` is the PRODUCTION database. Never run tests, migrations or scripts against it. `bunfig.toml` sets `env = false` so Bun does not auto-load it.
-- Test against a disposable Postgres and export both `DATABASE_URL` and `TEST_DATABASE_URL` to it before `db:migrate` and `check`.
-- CI and `scripts/start-database.sh` run Postgres 18, one major ahead of production (Neon runs 17). Write no SQL that only 18 has (`uuidv7()`, virtual generated columns, `RETURNING OLD/NEW`) until Neon moves: the suite would pass and production would fail.
-- `bun run check` and `buzz_check test` run the Go service's `test:db` suite, which creates the `migration_owner`, `other_role` and `bot_app` roles and sets `bot_app`'s password on the whole server, because roles belong to the server and not to a database. So `TEST_DATABASE_URL` must point at a disposable pgx server (`pgx create <name>`), never a Postgres that serves anything else, even on localhost.
-- Never probe `/api/health` or any DB-backed route for uptime or liveness; it wakes and loads the production database. Check the footer version on `/` instead (`buzz_status`).
-- Do not paste secrets into commits, PRs or logs.
+- Treat the repo-root `.env` as the PRODUCTION database. Never run tests, migrations or scripts against it. `bunfig.toml` sets `env = false` so Bun does not load it.
+- Test only against a disposable Postgres server. Export both `DATABASE_URL` and `TEST_DATABASE_URL` to it before `db:migrate` and `check`.
+- The server must be disposable, not only the database. The Go suite creates the roles `migration_owner`, `other_role` and `bot_app` and sets a password on `bot_app`, and roles belong to the whole server. Use `pgx create <name>` or `scripts/start-database.sh`.
+- Never probe `/api/health` or any route that reads the database to see if the site is up. It wakes the production database. Read the footer version on `/`, or use `buzz_status`.
+- Do not paste secrets into commits, PRs or logs. The repo is public, and CI scans every commit. An example Postgres URL must use `<password>`.
+- Never edit a migration that has been applied. Add a new one.
+- Production runs Postgres 17, but CI and `start-database.sh` run 18. Write no SQL that only 18 has (`uuidv7()`, virtual generated columns, `RETURNING OLD/NEW`): tests would pass and production would fail.
 
 ## Workflow
 
-1. Branch from `origin/dev` (`feat/...`, `fix/...`); use a git worktree for parallel work.
-2. Commit, push, open a PR to `dev`. Commits and PRs carry no AI co-author or attribution lines. A release is one PR from `dev` to `main`, merged with a merge commit; only `main` deploys, and Vercel builds no previews.
-3. Run CI locally on a disposable Postgres in a clean tree: `bun run db:migrate`, then `bun run check` (use `--force`).
-4. Merge with `gh pr merge N --merge`. CI runs on pull requests and on pushes to `main` only, so a branch pushed without a PR runs nothing.
-5. Check GitHub CI on `main` (`gh run list --workflow CI --branch main --limit 1`, or `buzz_status`). Its `deploy` job waits for Vercel's status on the merge commit and smokes the live site; `bun scripts/smoke.mjs` does the second by hand. GitHub CI checks out a shallow clone, so tests that read git history can pass locally and fail there.
+1. Branch from `origin/dev` (`feat/...`, `fix/...`). Use a git worktree for parallel work.
+2. Commit, push and open a PR into `dev`. Commits and PRs carry no AI co-author or attribution lines.
+3. Merge with `gh pr merge N --merge` once `ci-ok` passes and the review comments are handled.
+4. A release is one PR from `dev` to `main`, merged with a merge commit. Only `main` deploys. Vercel builds no previews.
+5. After a release, check CI on `main` (`buzz_status`, or `gh run list --workflow CI --branch main --limit 1`).
 
-## CI/CD
+CI runs on pull requests and on pushes to `main`, so a branch without a PR runs nothing. CI checks out a shallow clone, so a test that reads git history can pass locally and fail there.
 
-One workflow, `.github/workflows/ci.yml`, in stages joined by `needs`: check (`check` for lint, format and types; `contract`; `secret-history`), then test (`test` for the web, `go` in two shards, `go-static`, `bot-db`) and build (`build`, `axe-data`, `go-repro`) side by side, then the gate `ci-ok`, and on pushes to `main` `deploy`. `ci-ok` is the one required check: the GitHub ruleset "PR with ci-ok" lets a change into `main` or `dev` only by a PR that passed it, with no approval needed and nobody exempt (Settings, Rules; it is not a file here). A new job goes in its `needs` (`tests/repo/ci.test.ts`). The `go` shards are the one test named by `SLOW_TEST` and everything else, so a new Go package needs no change. `deploy` deploys nothing (Vercel does, by its git integration): it waits for Vercel's status on the commit, fails with the deployment's link if the deploy failed, then runs `scripts/smoke.mjs`. It runs whether or not the gate passed. A redeploy or rollback made on vercel.com runs no check: after a redeploy re-run the job, after a rollback use `bun run smoke` (a re-run expects the newer commit to be live). `uptime.yml` stays apart.
+## MCP server
 
-## Content Security Policy
+`.mcp.json` registers `sites/backend/cmd/buzz-mcp`. It reads the source each time it is called, so trust it over any list in prose, this file included. The first start compiles it, which takes about a minute. If your client gives up sooner, run `go build -C sites/backend ./cmd/buzz-mcp` once.
 
-`sites/web/csp.ts` builds the policy, `next.config.ts` serves it, `tests/web/csp.test.ts` pins it. One policy covers every route, because a browser fixes it when the document loads and App Router links keep that document: a per-route exception only works for the first page a visitor opens (we tried it; clicking from `/about` to `/status` blocked the uptime fetch). Requests may go to this origin and the host of the `/status` uptime JSON (`raw.githubusercontent.com`, unless `NEXT_PUBLIC_UPTIME_URL` says otherwise) only; Vercel Analytics and Speed Insights use `/_vercel/*`. Images keep `https:` because officers embed images by URL in CMS Markdown (`markdown.tsx`), published and in the editor preview; narrow it to this origin once page-builder uploads land. A new third-party host is a deliberate edit to `csp.ts`. Scripts keep `'unsafe-inline'` on purpose. A nonce exists only on pages rendered per request. Measured on Next 16.4.6 with the documented `proxy.ts` plus `await connection()` in the root layout: with `force-static` dropped from `(marketing)/layout.tsx`, every marketing page, `/status` and `/portal/signin` became dynamic and lost the CDN-cached prerender; with it kept they stay static but ship 55 script tags without a nonce, and the browser blocks all of them. SRI does not rescue it, because `/` carries 39 inline scripts whose text differs per page. Do not retry without a new idea, for example a nonce on `/portal` only, whose member pages are already dynamic.
+| Tool | What it does |
+| --- | --- |
+| `buzz_find [q] [in=rpc\|table\|route\|cmd\|migration] [page]` | Finds names that contain `q`. An exact name or a single hit returns the detail. With no arguments it returns counts. For tables it reads the baseline migrations and tables created or dropped later, but not columns changed later |
+| `buzz_check tasks=[lint\|typecheck\|format\|test\|typecheck:tsc] [force]` | Runs the checks and prints `PASS` or the failing lines. `test` is refused unless `TEST_DATABASE_URL` points at a local scratch database |
+| `buzz_status` | Site version, Vercel and CI status of `main`, and the live footer version |
 
-Production migrates during the backend service's Vercel production build (`vercel.toml` runs `buzzctl migrate up buzz` before `go build`, `VERCEL_ENV=production` only); previews skip migrations because they share the production DB. The bot's migrations are the owner's, by hand. The same build is reproducible: `GOTOOLCHAIN` is the exact `toolchain` of `go.mod` (a test keeps `go.mod`, `tools/go.mod` and `vercel.toml` equal, so a Go upgrade edits all three), with `GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly`, `go mod verify` and `-trimpath -buildvcs=false -ldflags="-s -w"`, and CI's `go-repro` job builds `cmd/server` and `cmd/buzzctl` twice at different paths and users and fails unless the sha256 sums match (`docs/go-backend.md`, Reproducible build). Run the tests with cgo (`-race` needs it); only the shipped binary is built without it.
+`cmd/buzz-mcp/budget.txt` caps the size of each response, and `TestBudget` fails over a cap.
+
+## Layout
+
+| Path | What is there |
+| --- | --- |
+| `sites/web/src/app/(marketing)/` | Public pages, prerendered. `[slug]` serves the pages officers write |
+| `sites/web/src/app/portal/(member)/` | Member pages, which need a session |
+| `sites/web/src/app/portal/(member)/admin/` | Officer pages. The menu is `adminNav` in `src/data/portal.ts` |
+| `sites/web/src/app/api/` | `rpc` (the browser's proxy to Go), `auth`, `health`, `discord/interactions` |
+| `sites/web/src/components/ui/` | Vendored Watermelon UI. Do not hand-edit; use `bun run ui:add` |
+| `sites/web/src/components/site/` | Our own components |
+| `sites/web/src/data/` | Site text, and the cached loaders public pages read the database with |
+| `sites/web/src/lib/` | Shared helpers: `terms` (semesters), `page-slug`, `committee-cycle`, `upload-limit` |
+| `sites/web/src/rpc/` | How portal pages call Go. See below |
+| `sites/web/src/server/` | The Discord relay and `auth-env.ts` |
+| `sites/web/public-config.ts` | The public origin (`SITE_URL`) and the uptime address. No other source file may name the origin |
+| `packages/auth/` | NextAuth config, `roles.ts`, `db.ts` (the web app's one database pool), `tables.ts` (the four Auth.js tables), `proxy-guard.ts` (which origins may receive a Google code) |
+| `packages/contract/` | The `.proto` files and the generated TypeScript. The generated Go is `sites/backend/internal/gen` |
+| `sites/backend/cmd/` | `server`, `buzzctl` (migrations, Discord command registration), `buzz-mcp` |
+| `sites/backend/internal/rpc/` | One package per Connect service, the access interceptor and `access.golden` |
+| `sites/backend/internal/bot/` | The Discord bot |
+| `sites/backend/db/migrations/{buzz,bot}` | The migrations, the only source of the schema |
+| `sites/backend/tests/` | Go tests that use only a package's exported API |
+| `tests/` | Bun tests: `contract/`, `db/`, `web/`, `repo/`, with `setup/`, `helpers/` and `mocks/` |
+| `scripts/` | Build, bundle budget, axe, smoke, deploy check, uptime, local database |
+| `vercel.toml` | The one Vercel config: both services, crons and rewrites. `tests/repo/deploy.test.ts` pins it |
+| `config/gitleaks/` | Secret-scan rules and the pinned gitleaks version |
+
+### Who reads and writes the database
+
+- Go writes everything except the four Auth.js tables, which the web app writes.
+- Portal pages read through Go. Public pages read Go's tables with plain SQL, in the loaders in `sites/web/src/data`.
+- Those loaders must not catch a database error (`tests/web/public-loader-errors.test.ts`). When a render throws, Next keeps the last good page. An empty answer would be cached over it as a 404 or an empty calendar.
+- `next build` fails for the same reason when `DATABASE_URL` is unreachable, and Vercel keeps the old deployment. With no `DATABASE_URL` the loaders return early, which the CI `build` job relies on.
+- `PublicService` (`/api/public`) is the only Connect service that answers without a session. The web app does not call it yet.
+
+### Calling Go from the web app (`sites/web/src/rpc`)
+
+- `server.ts`: `prefetch` starts a query for a client `useQuery` to find; `load` awaits one that a server component needs itself.
+- `hydrate.tsx`: `HydrateClient` wraps the client components. `invalidate.ts`: `useInvalidate()` marks data stale after a write. `errors.ts`: turns an error into text.
+- One converter file per area turns a message into the plain shape a component reads.
+- `proxy.ts` forwards a browser call only for methods in `ALLOWED` that are not in `ROUTE_ONLY` (both in `services.ts`). Go decides who may call a method.
+
+### Paths that go straight to Go
+
+`vercel.toml` sends these to the backend, so no Next route may take them: `/api/backend/*`, `/api/public/*`, `/api/cron/elections`, `/api/cron/discord-reminders`, `/api/portal/resume`, `/api/portal/admin/members/*/resume`, `/api/portal/headshot`, `/api/admin/page-image`, `/board/photo/*`, `/page-image/*`, `/events.ics` and `/events/*/calendar.ics`.
+
+No rewrite may ever send `/rpc` or `/internal` to the backend. They are private, and `tests/repo/deploy.test.ts` checks it.
+
+## Commands
+
+Run them from the repo root. Use `bun`, `bun run` and `bun x`, never npm, pnpm, npx or bunx. Always spell out `bun run`, because Bun has its own `test`, `build`, `fmt` and others. Go comes from the `toolchain` line in `sites/backend/go.mod`.
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev`, `bun run build` | The web app |
+| `bun run check` | Lint, types, format and all tests, Go's included |
+| `bun run test` | `test:node` (`*.test.ts`), then `test:dom` (`*.test.tsx`) |
+| `bun run typecheck` | tsrs, fast. `bun run typecheck:tsc` is the one that decides |
+| `bun run lint`, `bun run lint:fix` | `next typegen`, then `bun lint --no-script`. Rules are under `[lint]` in `bunfig.toml`; there is no eslint |
+| `bun run format:write` | Prettier |
+| `bun run db:migrate` | Applies buzz's migrations to `DATABASE_URL_UNPOOLED` or `DATABASE_URL`. Disposable databases only |
+| `bun run --cwd packages/contract generate` | Regenerates the contract's Go and TypeScript |
+| `bun run smoke` | Loads the live site's main pages |
+| `bun run gitleaks:install`, `bun run hooks:install` | The secret scan before each push |
+
+From `sites/backend`:
+
+- `go run ./cmd/buzzctl migrate up bot` applies the bot's migrations, as the owner, once the `discord_bot` schema exists.
+- `go run ./cmd/buzzctl discord register <guild-id>...` replaces those servers' slash commands. `--print` sends nothing. Never run it in a test.
+
+Notes:
+
+- Every tool runs on Bun through `[run] bun = true` in a `bunfig.toml`. Bun reads only the one in the current directory, so each JavaScript workspace needs its own (`tests/repo/bun-runtime.test.ts`).
+- `bun lint` prints `<error ...>` blocks when an agent runs it. `-f stylish` gives the usual lines.
+- In Git Bash, prefix turbo commands with `MSYS_NO_PATHCONV=1`, or `//#lint` is rewritten into a path.
+- `SKIP_ENV_VALIDATION=1` skips the check of the portal's environment variables.
+
+## Tests
+
+- Mock modules with `mock.module(...)`, then `await import` the code under test. See `tests/web/revalidate-board.test.ts`.
+- Test a component that calls Go with `renderWithRpc` (`tests/helpers/rpc.tsx`).
+- `.tsx` tests need the simulated browser, so they run only in `test:dom`.
+- Tests that need a database read `TEST_DATABASE_URL`, migrated first, and skip when it is unset. `tests/setup/guard.ts` refuses any URL that is not a local Postgres.
+- A Go test that uses only a package's exported API lives in `sites/backend/tests/<area>` as `package <area>_test`. One that needs unexported names stays beside its code.
+- `go test` prints `(cached)` when inputs did not change. Add `-count=1` to force a run.
+
+## CI
+
+One workflow, `.github/workflows/ci.yml`:
+
+1. **Check:** lint, format and types; the contract; the secret scan of every commit.
+2. **Test and build**, in parallel: web tests, Go tests in two shards, Go linters, the bot's database, the build, axe with data, the reproducible Go build.
+3. **`ci-ok`:** passes only if everything before it did.
+4. **`deploy`**, on `main` only: waits for Vercel's status on the commit, then loads the live pages. Vercel does the deploying, whether or not the gate passed.
+
+- The GitHub ruleset "PR with ci-ok" allows a change into `main` or `dev` only by a PR that passed `ci-ok`. No approval is needed and nobody is exempt. It is under Settings, Rules, not in a file here.
+- A new job must be added to the `needs` of `ci-ok` (`tests/repo/ci.test.ts`).
+- A redeploy or rollback on vercel.com runs no check. After a redeploy, re-run the `deploy` job. After a rollback, use `bun run smoke`.
+- The `build` job has no database, so it sees only empty pages. The `axe-data` job seeds a database and builds without any cache, because a cached build would replay the empty pages.
+- Only pushes to `main` save the large caches. A cache saved on a PR is visible to that PR alone and fills the repo's 10 GB limit.
+- `scripts/bundle-budget.mjs` caps the JavaScript each page loads. A new portal page needs a line there.
+- `uptime.yml` is separate.
+
+### Turbo
+
+- Turbo caches checks by their inputs, and worktrees share the cache. Add `--force` to really run a check again.
+- Globs that the root tasks share are in the task `//#sources` in `turbo.json`.
+- The remote cache (Vercel team `sasegt`) is optional: `bun x turbo login`, then `bun x turbo link`. CI uses the secret `TURBO_TOKEN` and the variable `TURBO_TEAM`.
+- **A production build must never read the remote cache.** Entries are not signed, so anything holding `TURBO_TOKEN` could plant one. `scripts/vercel-build.mjs` keeps production on the local cache, and `tests/repo/deploy.test.ts` checks it.
+
+## Dependencies
+
+- Bun links packages in isolation. A package that a root file imports (tests, `prettier.config.ts`) must be in the root `package.json`; one that only a workspace imports must not be. `bun why <pkg>` shows who needs it.
+- Dependabot writes `bun.lock` with an older Bun, which drops the `"trustedDependencies": []` line and the `libc` field of the Linux packages, and CI does not notice. Before merging one of its PRs, read the lock's diff, put those back from `main`, and check that `bun install --lockfile-only` with Bun 1.5.0 reports no changes.
+- `typescript` (7.1) and `tsrs` (pinned exactly) move together, by hand. Dependabot ignores them. Do not add `typescript-eslint` or `eslint-config-next`: they need TypeScript 6.
+- `next-auth` stays pinned at `5.0.0-beta.32`. There is no stable v5, and npm's `latest` is v4, which would be a downgrade.
+- Keep `"trustedDependencies": []` in the root `package.json`. Vercel first runs an older Bun that cannot read the lockfile, and the empty list stops it running any package's install script. If a package ever needs its script, add that one name.
+- Do not set `minimumReleaseAge`. That older Bun would fail the install when a needed version is too new.
+
+## Deploying and migrations
+
+- The backend's production build on Vercel runs `buzzctl migrate up buzz`, then builds the server. A failed migration fails the build, and the old version stays live.
+- The bot's migrations are run by hand, by the owner, before the code that needs them (`docs/discord-bot/RUNBOOK.md`).
+- The Go build is reproducible: CI builds it twice and compares. A Go upgrade edits `sites/backend/go.mod`, `sites/backend/tools/go.mod` and `vercel.toml` together, and a test keeps them equal.
+- `docs/go-backend.md#deploying` has the project settings, and `docs/go-backend.md#rolling-back` the rollback.
 
 ## Versioning
 
-One version for the whole repo, shown as `vX.Y.Z` in the footer, the MCP server version and every workspace `package.json`. The site's MAJOR.MINOR is `version` in `sites/web/package.json`; PATCH is first-parent commits since that line last changed and rolls into MINOR at 10 (4.1.9, then 4.2.0). For a feature release worth naming, edit the `version` of every workspace package.json (root, `packages/*`, `sites/*`) to the same new `X.Y.0` (`tests/repo/versions.test.ts` enforces it) and add a row to the README version table. Never change `sites/web/package.json`'s version line otherwise: that resets the footer patch. `buzz_status` flags a workspace that differs from the site.
+- One version for the whole repo, shown as `vX.Y.Z` in the footer.
+- `X.Y` is `version` in `sites/web/package.json`. `Z` counts the merges into `main` since that line changed, and rolls into `Y` at 10 (4.1.9, then 4.2.0).
+- For a release worth naming, set the same new `X.Y.0` in every workspace `package.json` (`tests/repo/versions.test.ts`) and add a row to the table in `README.md`. Do not touch that line otherwise, because it resets `Z`.
 
-## How-to
+## How to
 
-Add a Connect method (the portal talks to Go only)
-1. In `packages/contract/proto/buzz/v1/<service>.proto` add the rpc with its `access` option (member, officer or super admin) and protovalidate rules, then `bun run --cwd packages/contract generate`. Write the handler under `sites/backend/internal/rpc/<service>`, with its tests (`rpctest`) and `access.golden`.
-2. A new service: add it to `ALLOWED` in `sites/web/src/rpc/services.ts` (`tests/web/rpc-services.test.ts` fails until it is). The browser proxy refuses a service `ALLOWED` does not list.
-3. In the web, read it with `useQuery(Service.method.x, input, { select })` and write it with `useMutation`; make the plain shape a component reads in the slice's converter file under `sites/web/src/rpc`, and mark stale what a write changed with `useInvalidate()`. Test the component against `renderWithRpc` (`tests/helpers/rpc.tsx`), which answers over an in-memory Connect transport.
+### Add a Connect method
 
-Add a table + migration
-1. Write a new goose file in `sites/backend/db/migrations/buzz`: `00002_<name>.sql`, the next number, with `-- +goose Up` and plain SQL (`-- +goose StatementBegin` and `StatementEnd` around a body with a `;` in it). An applied file never changes; add another. Give each new column the SQL default the Go code needs (`gen_random_uuid()::text`, `now()`), and prefix a table `buzz_`.
-2. Nothing in TypeScript mirrors it. Only a change to one of the four Auth.js tables touches TypeScript: update `packages/auth/src/tables.ts`, which `tests/web/auth-tables.test.ts` checks against the migrated database. A public page that reads a table with plain SQL (`sites/web/src/data`) names its columns in the query, and `tests/web/public-loaders.integration.test.ts` runs each loader against the migrated database.
-3. `bun run db:migrate` on a disposable DB (`DATABASE_URL`), then `cd sites/backend && CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`; CI fails on a stale `internal/db`. Production applies it in the backend service's build, before `go build`.
-4. The bot's database is separate: a file in `sites/backend/db/migrations/bot`, with the `bot_app` REVOKEs and grants repeated for a new object. Production is a manual owner step, migrations before code: `go run ./cmd/buzzctl migrate up bot` from `sites/backend` with the owner's direct URL (`docs/discord-bot/RUNBOOK.md`).
-5. A database that Drizzle built is not run with `up`: the owner runs `buzzctl migrate adopt buzz` (and `bot`) once, which checks its schema is the one Drizzle left (`sites/backend/db/migrations/drizzle-dump`) with a read-only `pg_dump` and records the baseline as applied.
+1. Add the rpc to `packages/contract/proto/buzz/v1/<service>.proto` with its `access` option (member, officer or super admin) and its validation rules. Regenerate the contract.
+2. Write the handler in `sites/backend/internal/rpc/<service>`, with tests (`rpctest`), and update `access.golden`.
+3. For a new service, add it to `ALLOWED` in `sites/web/src/rpc/services.ts`.
+4. In the web app, read it with `useQuery(Service.method.x, input, { select })` and write it with `useMutation`, then `useInvalidate()`. Put the plain shape in that area's converter file.
 
-Add a portal admin page
-1. Create `sites/web/src/app/portal/(member)/admin/<name>/page.tsx`; start the queries with `prefetch(Service.method.x, input)` from `~/rpc/server` and wrap the client components in `HydrateClient` from `~/rpc/hydrate`, like `admin/pages/page.tsx`. A server component that needs the answer itself uses `load(...)`.
-2. Add an entry to `adminNav` in `sites/web/src/data/portal.ts`.
-3. The real gate is the method's `access` option in the contract, which Go checks, not the layout redirect.
+### Add a table
 
-Change the FAQ, sponsors, social links, program text or trip photos
-No code: an officer opens `/portal/admin/site-content`. The text in `sites/web/src/data` is only what a section shows before its first save (`data/site-content.ts`).
+1. Add the next numbered file in `sites/backend/db/migrations/buzz`, with `-- +goose Up` and plain SQL. Wrap a body that contains `;` in `-- +goose StatementBegin` and `StatementEnd`.
+2. Prefix the table with `buzz_`. Give new columns the SQL defaults the Go code needs (`gen_random_uuid()::text`, `now()`).
+3. Run `bun run db:migrate` on a disposable database, then `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate` in `sites/backend`. CI fails if `internal/db` is out of date.
+4. TypeScript mirrors only the four Auth.js tables. If you change one of those, update `packages/auth/src/tables.ts`.
+5. If a public page reads the table, name the columns in the query and cover it in `tests/web/public-loaders.integration.test.ts`.
 
-Add a public CMS page
-No code: an officer opens `/portal/admin/pages`, writes Markdown, sets a slug and publishes; it is served at `/{slug}` by `(marketing)/[slug]/page.tsx` (loader `sites/web/src/data/pages.ts`, cached, tag `pages`). Slugs that collide with a static route are rejected: when you add a top-level route folder, add its name to `RESERVED_PAGE_SLUGS` in `sites/web/src/lib/page-slug.ts` (`tests/web/page-slug.test.ts` and the Go test in `internal/rpc/page` enforce this, and hold Go's copy to it); so is the first segment of a path `vercel.toml` rewrites to the backend, which no folder holds. For a coded page add `(marketing)/<name>/page.tsx`.
+For the bot's tables, use `db/migrations/bot` and repeat the `bot_app` REVOKEs and grants for each new object.
 
-How the page builder stores things: `buzz_page` is only what is live (the public site reads nothing else). Every save goes to `buzz_page_version`: one open draft per page is edited in place, a publish stamps it and copies it onto `buzz_page`, a restore opens a new version from an old one. A slug change at publish leaves a `buzz_page_redirect` row (old slug to the page, not to a slug, so chains are one hop); `[slug]/page.tsx` answers 308 for it only when no live page owns the slug. Publish, unpublish and delete return the addresses to drop (`revalidate`); the editor passes them to the `revalidatePages` server action. Not from the RPC call itself: the `/api/rpc` proxy only relays Go's answer, and Next drops work done after a Response is returned. Uploaded images are `buzz_page_image` (a JPEG, or a PNG with real transparency, 1600 px wide at most, base64; images stored before the Go upload are WebP), uploaded at `/api/admin/page-image` (Go's route) and served at `/page-image/{id}`; Markdown references them by that URL.
+### Add an officer page
+
+1. Create `sites/web/src/app/portal/(member)/admin/<name>/page.tsx`. Start its queries with `prefetch` and wrap the client components in `HydrateClient`, as `admin/pages/page.tsx` does.
+2. Add it to `adminNav` in `sites/web/src/data/portal.ts`, and add a line to `scripts/bundle-budget.mjs`.
+3. The real gate is the method's `access` option, which Go checks. The layout's redirect is only a courtesy.
+
+### Change public content
+
+- FAQ, sponsors, social links, program text and trip photos need no code: `/portal/admin/site-content`. The text in `sites/web/src/data` shows only until the first save.
+- A simple page needs no code: `/portal/admin/pages`.
+- For a coded page, add `(marketing)/<name>/page.tsx` and add its name to `RESERVED_PAGE_SLUGS` in `sites/web/src/lib/page-slug.ts`. The first segment of any path that `vercel.toml` sends to Go must be there too. Tests hold Go's copy of the list to it.
+
+### How the page builder stores pages
+
+- `buzz_page` holds only what is live. `buzz_page_version` holds every save: one open draft per page, edited in place.
+- Publishing stamps the draft and copies it to `buzz_page`. Restoring makes a new version from an old one.
+- Changing a slug leaves a `buzz_page_redirect` row that points to the page, not to the new slug, so there is never a chain of redirects.
+- Publish, unpublish and delete return the addresses to refresh, and the editor passes them to the `revalidatePages` server action. The `/api/rpc` proxy cannot do it, because Next drops work done after a response is returned.
+- Uploaded images are rows in `buzz_page_image`, served at `/page-image/{id}`.
+
+## Content Security Policy
+
+`sites/web/csp.ts` builds one policy for every route, and `tests/web/csp.test.ts` pins it.
+
+- **One policy, no exceptions per route.** The browser fixes the policy when the first page loads, and links keep that document. An exception works only for people who land on that page.
+- Requests may go only to this origin and the host of the uptime file. A new third-party host is an edit to `csp.ts`.
+- Images allow any `https:` address, because officers embed images by URL.
+- Scripts keep `'unsafe-inline'`. A nonce exists only on pages rendered per request. We measured it: a nonce makes every public page dynamic, or blocks their scripts. Hashes do not help either, because the inline scripts differ per page. Do not retry without a new idea, such as a nonce on `/portal` only.
 
 ## ui-sdk
 
-`@ui-sdk/react` and `@ui-sdk/core` (pinned betas) are installed in `sites/web`; `globals.css` declares the `ui-sdk` layer (`@layer ui-sdk;`, first, so it is the lowest on every page) but does not import web.css: that sheet is 94 kB raw, about 11 kB gzip, render-blocking, and `globals.css` loads on every public page. `src/styles/ui-sdk.css` imports `@ui-sdk/core/web.css` into the `ui-sdk` layer, not `components` as the ui-sdk docs show, and `app/portal/(member)/layout.tsx` imports that file, so only member pages load it. All of them need it, not just the two that render ui-sdk components, because web.css styles `[data-slot="button"]`, `input`, `select-*` and bare `a`, the same slots the vendored Watermelon UI uses (cursor, dialog text size, select width); in `components` it would restyle the whole site. Render ui-sdk components only under `(member)`; `tests/web/public-bundle.test.ts` enforces that and that `globals.css` stays free of it. The few web.css declarations public pages relied on (link underline offset, `touch-action`, `user-select` on the nav Buttons) are copied into `globals.css` under `@layer ui-sdk`. In `ui-sdk` the site's Preflight and utilities win, so a ui-sdk component needs its own utilities for padding and borders (Preflight resets them). Before using ui-sdk, follow the `ui-sdk` skill if it is installed, and read `sites/web/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `sites/web/node_modules/@ui-sdk/react/docs/core.md` by heading (it is large) and read `rendering.md` next to it. The vendored Watermelon UI in `sites/web/src/components/ui/` stays as is.
+`@ui-sdk/react` and `@ui-sdk/core` are pinned betas. Use them only under `portal/(member)`.
+
+- Their stylesheet is large and blocks rendering, so only `portal/(member)/layout.tsx` loads it, through `src/styles/ui-sdk.css`. `tests/web/public-bundle.test.ts` keeps it out of public pages.
+- It goes in the CSS layer `ui-sdk`, not `components` as the ui-sdk docs say. It styles bare `a`, `input` and the slots Watermelon UI uses, so in `components` it would restyle the whole site.
+- The site's own styles win over that layer, so a ui-sdk component needs its own utilities for padding and borders.
+- A few of its rules that public pages rely on are copied into `globals.css` under `@layer ui-sdk`.
+- Before using it, read `sites/web/node_modules/@ui-sdk/react/docs/llms.txt`. For a new component, also search `docs/core.md` there and read `rendering.md`.
