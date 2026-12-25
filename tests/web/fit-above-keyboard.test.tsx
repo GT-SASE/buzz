@@ -19,6 +19,7 @@ function fakeViewport() {
 
 afterEach(() => {
   if (real) Object.defineProperty(window, "visualViewport", real);
+  else Reflect.deleteProperty(window, "visualViewport");
 });
 
 describe("a phone sheet above the keyboard", () => {
