@@ -8,6 +8,12 @@
 bunVersion = "1.4.x"
 regions = ["cle1"]
 
+# Only main deploys: no previews. "**" is every branch, slashes included, and a
+# branch that matches any rule set to true deploys.
+[git.deploymentEnabled]
+"**" = false
+main = true
+
 # With services, Vercel does not lift the frontend's next/image config up to the
 # project, and turns its image optimizer on only when the project declares one,
 # so without this every /_next/image request is a 404. These mirror

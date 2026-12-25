@@ -90,8 +90,8 @@ CI caches besides turbo's `.turbo/cache`: the `go` and `go-static` jobs set `cac
 
 ## Workflow
 
-1. Branch from `origin/main` (`feat/...`, `fix/...`); use a git worktree for parallel work.
-2. Commit, push, open a PR to `main`. Commits and PRs carry no AI co-author or attribution lines.
+1. Branch from `origin/dev` (`feat/...`, `fix/...`); use a git worktree for parallel work.
+2. Commit, push, open a PR to `dev`. Commits and PRs carry no AI co-author or attribution lines. A release is one PR from `dev` to `main`, merged with a merge commit; only `main` deploys, and Vercel builds no previews.
 3. Run CI locally on a disposable Postgres in a clean tree: `bun run db:migrate`, then `bun run check` (use `--force`).
 4. Merge with `gh pr merge N --merge`. CI runs on pull requests and on pushes to `main` only, so a branch pushed without a PR runs nothing.
 5. Check GitHub CI on `main` (`gh run list --workflow CI --branch main --limit 1`, or `buzz_status`). Its `deploy` job waits for Vercel's status on the merge commit and smokes the live site; `bun scripts/smoke.mjs` does the second by hand. GitHub CI checks out a shallow clone, so tests that read git history can pass locally and fail there.
