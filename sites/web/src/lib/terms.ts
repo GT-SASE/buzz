@@ -11,6 +11,7 @@ import {
   isSettled,
   localDateKey,
   type MonthKey,
+  type SpanEvent,
 } from "./event-time";
 
 function atlantaParts(at: Date) {
@@ -55,21 +56,32 @@ export function schoolYearsOfMonth(month: MonthKey) {
   return first === last ? [first] : [first, last];
 }
 
-/**
- * School years with a settled event, newest first. Takes events oldest first.
- * Given the month /events shows, an event over before that month counts too.
- */
+/** School years with a settled event, newest first. Takes events oldest first. */
 export function pastSchoolYears(
   events: readonly { startsAt: Date }[],
   now: Date,
-  month?: MonthKey,
 ) {
-  const behind = events.filter(({ startsAt }) =>
-    month
-      ? isArchived({ startsAt, reminder: false }, month, now)
-      : isSettled({ startsAt }, now),
-  );
-  return [...new Set(behind.map((e) => schoolYear(e.startsAt)))].reverse();
+  const settled = events.filter((event) => isSettled(event, now));
+  return [...new Set(settled.map((e) => schoolYear(e.startsAt)))].reverse();
+}
+
+/**
+ * The school years with something for /events to list while its grid shows
+ * `month`, newest first: `pastSchoolYears`, after those of events over before
+ * that month but not yet a day old. These come from `upcoming` (soonest first),
+ * which has the reminder flag that `days` lacks.
+ */
+export function listedSchoolYears(
+  upcoming: readonly Pick<SpanEvent, "startsAt" | "reminder">[],
+  days: readonly { startsAt: Date }[],
+  month: MonthKey,
+  now: Date,
+) {
+  const justEnded = upcoming
+    .filter((event) => isArchived(event, month, now))
+    .map((event) => schoolYear(event.startsAt))
+    .reverse();
+  return [...new Set([...justEnded, ...pastSchoolYears(days, now)])];
 }
 
 /** `fall-2026` or `spring-2027`. Rolls over on July 25th and January 1st. */

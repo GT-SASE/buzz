@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { currentCommitteeCycle } from "~/lib/committee-cycle";
 import {
+  listedSchoolYears,
   pastSchoolYears,
   previousSchoolYear,
   previousSemester,
@@ -64,6 +65,48 @@ describe("semester and school year", () => {
     expect(previousSemester("fall-2027")).toBe("spring-2027");
     expect(semesterLabel("fall-2026")).toBe("Fall 2026");
     expect(semesterLabel("spring-2027")).toBe("Spring 2027");
+  });
+});
+
+describe("the school years /events lists", () => {
+  // Noon on September 1, with September on the grid. Nothing from the evening
+  // before is a day old.
+  const now = new Date("2026-09-01T16:00:00Z");
+  const event = (iso: string, reminder = false) => ({
+    startsAt: new Date(iso),
+    reminder,
+  });
+  const banquet = event("2026-04-20T23:00:00Z");
+  const years = (...upcoming: ReturnType<typeof event>[]) =>
+    listedSchoolYears(upcoming, [banquet, ...upcoming], "2026-09", now);
+  const both = ["2026-2027", "2025-2026"];
+
+  it("counts a new year's first event once it is over before the month", () => {
+    // 6 pm on August 31.
+    expect(years(event("2026-08-31T22:00:00Z"))).toEqual(both);
+  });
+
+  it("counts a date-only reminder late on the month's last day", () => {
+    // Stored at 11:30 pm on August 31.
+    expect(years(event("2026-09-01T03:30:00Z", true))).toEqual(both);
+  });
+
+  it("reads each event's own last day on a shared night", () => {
+    // Both at 11:30 pm on August 31. The timed one runs into September.
+    const jam = event("2026-09-01T03:30:00Z");
+    const fair = event("2026-09-01T03:30:00Z", true);
+
+    expect(years(jam)).toEqual(["2025-2026"]);
+    expect(years(fair, jam)).toEqual(both);
+  });
+
+  it("names a year once when it also has a settled event", () => {
+    const earlier = event("2026-08-28T22:00:00Z");
+    const welcome = event("2026-08-31T22:00:00Z");
+
+    expect(
+      listedSchoolYears([welcome], [banquet, earlier, welcome], "2026-09", now),
+    ).toEqual(both);
   });
 });
 

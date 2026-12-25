@@ -14,7 +14,7 @@ import {
 import { discord, instagram, joinHref } from "~/data/site";
 import { isArchived, monthBounds, openingMonth } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
-import { pastSchoolYears } from "~/lib/terms";
+import { listedSchoolYears } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 
 // Hourly: an event published in the portal appears without a deploy.
@@ -44,7 +44,12 @@ export default async function EventsPage() {
   const month = openingMonth(upcoming, now);
   // The latest school year with something behind it: this one, or until it has
   // that, the one before.
-  const [shownYear, ...earlierYears] = pastSchoolYears(days, now, month);
+  const [shownYear, ...earlierYears] = listedSchoolYears(
+    upcoming,
+    days,
+    month,
+    now,
+  );
   const shown = shownYear
     ? (await getSchoolYearEvents(shownYear))
         .filter((event) => isArchived(event, month, now))
