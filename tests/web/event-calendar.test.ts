@@ -9,6 +9,7 @@ import { site } from "~/data/site";
 import {
   addDays,
   eventDays,
+  isArchived,
   isSettled,
   isMonthKey,
   localDateKey,
@@ -398,5 +399,41 @@ describe("isSettled", () => {
     expect(isSettled({ startsAt: at("2026-12-04T15:00:00Z") }, now)).toBe(
       false,
     );
+  });
+});
+
+describe("isArchived", () => {
+  // Noon on February 1 in Atlanta, with February on the grid.
+  const now = at("2027-02-01T17:00:00Z");
+  const archived = (startsAt: string, reminder = false) =>
+    isArchived(span("a", startsAt, reminder), "2027-02", now);
+
+  it("takes last month's event before it is a day old", () => {
+    // 6 pm EST Jan 31.
+    expect(isSettled({ startsAt: at("2027-01-31T23:00:00Z") }, now)).toBe(
+      false,
+    );
+    expect(archived("2027-01-31T23:00:00Z")).toBe(true);
+  });
+
+  it("leaves an event that runs past midnight into the month to the grid", () => {
+    // 11:30 pm EST Jan 31 to 1:00 am Feb 1.
+    expect(archived("2027-02-01T04:30:00Z")).toBe(false);
+    // The same instant as a date-only listing is January 31st's alone.
+    expect(archived("2027-02-01T04:30:00Z", true)).toBe(true);
+  });
+
+  it("takes a settled event of the month shown", () => {
+    expect(
+      isArchived(
+        span("a", "2027-02-02T23:00:00Z"),
+        "2027-02",
+        at("2027-02-05T17:00:00Z"),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not take one still to come", () => {
+    expect(archived("2027-02-10T23:00:00Z")).toBe(false);
   });
 });

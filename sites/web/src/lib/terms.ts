@@ -6,7 +6,13 @@
  * (`sites/backend/internal/terms`) for what it stores and counts.
  */
 
-import { isSettled, localDateKey, type MonthKey } from "./event-time";
+import {
+  isArchived,
+  isSettled,
+  localDateKey,
+  type MonthKey,
+  type SpanEvent,
+} from "./event-time";
 
 function atlantaParts(at: Date) {
   const [year, month, day] = localDateKey(at).split("-").map(Number);
@@ -57,6 +63,25 @@ export function pastSchoolYears(
 ) {
   const settled = events.filter((event) => isSettled(event, now));
   return [...new Set(settled.map((e) => schoolYear(e.startsAt)))].reverse();
+}
+
+/**
+ * The school years with something for /events to list while its grid shows
+ * `month`, newest first: `pastSchoolYears`, after those of events over before
+ * that month but not yet a day old. These come from `upcoming` (soonest first),
+ * which has the reminder flag that `days` lacks.
+ */
+export function listedSchoolYears(
+  upcoming: readonly Pick<SpanEvent, "startsAt" | "reminder">[],
+  days: readonly { startsAt: Date }[],
+  month: MonthKey,
+  now: Date,
+) {
+  const justEnded = upcoming
+    .filter((event) => isArchived(event, month, now))
+    .map((event) => schoolYear(event.startsAt))
+    .reverse();
+  return [...new Set([...justEnded, ...pastSchoolYears(days, now)])];
 }
 
 /** `fall-2026` or `spring-2027`. Rolls over on July 25th and January 1st. */
