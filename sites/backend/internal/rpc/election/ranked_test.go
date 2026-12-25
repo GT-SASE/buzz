@@ -5,6 +5,7 @@ package election
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -106,10 +107,20 @@ func TestThreeWinARankedPosition(t *testing.T) {
 		t.Errorf("header = %v, want Points last", header)
 	}
 	// Candidates come by name, which none of these has, so find ada by address.
+	found := 0
 	for _, row := range rows[1:5] {
-		if cells := row.AsSlice(); cells[4] == "ada@gatech.edu" && !slices.Equal(cells[5:], []any{float64(3), "75%", float64(8)}) {
-			t.Errorf("ada's row ends %v, want 3 ballots, 75%% of them and 8 points", cells[5:])
+		cells := row.AsSlice()
+		if cells[4] != "ada@gatech.edu" {
+			continue
 		}
+		found++
+		// Points alone: how many ballots named ada would tell how ada was ranked.
+		if !slices.Equal(cells[5:], []any{"", "", float64(8)}) {
+			t.Errorf("ada's row ends %v, want no ballot count or share, and 8 points", cells[5:])
+		}
+	}
+	if found != 1 {
+		t.Errorf("rows for ada = %d, want 1", found)
 	}
 	if turnout := rows[5].AsSlice(); !slices.Equal(turnout[5:], []any{float64(4), "", ""}) {
 		t.Errorf("turnout row ends %v, want 4 ballots", turnout[5:])
@@ -215,6 +226,37 @@ func TestTwoRankedBallotsAtOnceCountOnce(t *testing.T) {
 	}
 }
 
+// The previous version writes ballots without points, during a deploy or after
+// a rollback: a position with one seat takes such a ballot as one point, and one
+// with several refuses it.
+func TestBallotsWrittenWithoutPoints(t *testing.T) {
+	r := newRig(t)
+	e := r.directors(t, 2, "ada")
+	rpctest.User(t, r.pool, "tia", "MEMBER")
+	var treasurer string
+	if err := r.pool.QueryRow(t.Context(), `INSERT INTO buzz_election_candidate ("positionId", "userId", statement, status)
+		VALUES ($1, 'tia', 's', 'approved') RETURNING id`, e.Positions[1]).Scan(&treasurer); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(position, candidate string) error {
+		_, err := r.pool.Exec(t.Context(), `INSERT INTO buzz_election_ballot ("positionId", "candidateId") VALUES ($1, $2)`, position, candidate)
+		return err
+	}
+
+	if err := insert(e.Positions[1], treasurer); err != nil {
+		t.Fatalf("a ballot on a one-seat position: %v", err)
+	}
+	if n := r.count(t, `SELECT points FROM buzz_election_ballot WHERE "positionId" = $1`, e.Positions[1]); n != 1 {
+		t.Errorf("points = %d, want 1", n)
+	}
+	if err := insert(e.Positions[0], e.Candidates[0]); err == nil || !strings.Contains(err.Error(), "needs its points") {
+		t.Errorf("a ballot without points on two seats answered %v, want a refusal", err)
+	}
+	if n := r.ballots(t, e.Positions[0]); n != 0 {
+		t.Errorf("ballots on two seats = %d, want none", n)
+	}
+}
+
 func TestOfficersSetSeatsWhileNominating(t *testing.T) {
 	r := newRig(t)
 	boss := r.officer(t, "boss")
@@ -238,7 +280,7 @@ func TestOfficersSetSeatsWhileNominating(t *testing.T) {
 		t.Errorf("seats = %v, want 1 and 2", got)
 	}
 	logged := r.audits(t, "election.edit_positions", e.ID)
-	if len(logged) != 3 || logged[1].Before["seats"] != float64(3) || logged[1].After["seats"] != float64(2) {
+	if len(logged) != 3 || logged[0].After["seats"] != float64(3) || logged[1].Before["seats"] != float64(3) || logged[1].After["seats"] != float64(2) {
 		t.Errorf("audit rows = %+v, want the change of seats on the second", logged)
 	}
 

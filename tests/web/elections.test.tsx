@@ -388,7 +388,14 @@ describe("the member's elections page", () => {
       ],
     };
     render(<ElectionsView />, { wrapper });
-    await screen.findByText("Rank up to 2. Your first choice counts most.");
+    const hint = await screen.findByText(
+      "Rank up to 2. Your first choice counts most.",
+    );
+    const group = screen.getByRole("group", {
+      name: "Rank candidates for Events Director",
+    });
+    expect(group.getAttribute("aria-describedby")).toBe(hint.id);
+    expect(screen.getByRole("status").textContent).toBe("");
     const person = (name: string) =>
       screen.getByRole("button", { name: new RegExp(`${name}$`) });
     const cast = () =>
@@ -397,7 +404,10 @@ describe("the member's elections page", () => {
 
     await user.click(person("Ada"));
     await user.click(person("Bo"));
-    expect(screen.getByRole("status").textContent).toBe("1st Ada, 2nd Bo");
+    const full = "Tap one again to remove it.";
+    expect(screen.getByRole("status").textContent).toBe(
+      `2 of 2 ranked: 1st Ada, 2nd Bo. ${full}`,
+    );
     // Both places are taken, so a third tap changes nothing.
     await user.click(person("Cy"));
     expect(person("Cy").getAttribute("aria-pressed")).toBe("false");
@@ -406,9 +416,17 @@ describe("the member's elections page", () => {
     // Taking the first away moves the second up, by keyboard too.
     person("Ada").focus();
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("status").textContent).toBe("1st Bo");
+    expect(screen.getByRole("status").textContent).toBe(
+      "1 of 2 ranked: 1st Bo.",
+    );
+    // Removing the last choice is said too.
+    await user.click(person("Bo"));
+    expect(screen.getByRole("status").textContent).toBe("No one ranked.");
+    await user.click(person("Bo"));
     await user.click(person("Cy"));
-    expect(screen.getByRole("status").textContent).toBe("1st Bo, 2nd Cy");
+    expect(screen.getByRole("status").textContent).toBe(
+      `2 of 2 ranked: 1st Bo, 2nd Cy. ${full}`,
+    );
 
     await user.click(cast());
     const dialog = await screen.findByRole("alertdialog");
@@ -420,6 +438,35 @@ describe("the member's elections page", () => {
       candidateId: "",
       candidateIds: ["b", "c"],
     });
+  });
+
+  it("gives no ranking instruction to a member who cannot vote", async () => {
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.VOTING,
+          eligible: false,
+          positions: [
+            {
+              id: "p1",
+              title: "Events Director",
+              seats: 2,
+              candidates: [{ id: "a", name: "Ada" }],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    const group = await screen.findByRole("group", {
+      name: "Rank candidates for Events Director",
+    });
+    expect(group.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(/^Rank up to/)).toBeNull();
   });
 
   it("says why the page could not load, in the server's words", async () => {
@@ -612,6 +659,20 @@ describe("the officer's elections page", () => {
     expect(step.getByText("Events Director: 3 winners")).toBeTruthy();
     expect(step.queryByText(/President/)).toBeNull();
     expect(step.queryByText("Every position has one winner.")).toBeNull();
+  });
+
+  it("lists who wins more than one seat in the schedule dialog too", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      positions: [{ id: "p2", title: "Events Director", seats: 3 }],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Schedule and eligibility" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Events Director: 3 winners")).toBeTruthy();
   });
 
   it("opens voting after a confirm, and says how many emails went and that Discord was posted", async () => {

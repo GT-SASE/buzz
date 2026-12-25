@@ -1,6 +1,7 @@
 package election
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -479,7 +480,7 @@ func (s *Service) AddPosition(ctx context.Context, req *connect.Request[buzzv1.E
 		return audit.Record(ctx, q, audit.Entry{
 			ActorID: caller.ID, Action: "election.edit_positions", TargetType: "election",
 			TargetID: electionID, TargetLabel: electionTitle,
-			After: map[string]any{"added": title},
+			After: map[string]any{"added": title, "seats": cmp.Or(req.Msg.GetSeats(), 1)},
 		})
 	})
 	if err != nil {

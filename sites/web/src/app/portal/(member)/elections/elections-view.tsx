@@ -179,28 +179,39 @@ function RankedBallot({
   position: Position;
   eligible: boolean;
 }) {
-  const [ranking, setRanking] = useState<string[]>([]);
+  // Null until the first tap, so that removing the last choice is announced.
+  const [ranking, setRanking] = useState<string[] | null>(null);
   const vote = useCastVote();
   const { seats, voted } = position;
+  const open = !voted && eligible;
   // A candidate who left the ballot since being ranked drops out.
-  const picked = ranking.flatMap(
+  const picked = (ranking ?? []).flatMap(
     (id) => position.candidates.find((c) => c.id === id) ?? [],
   );
   const ids = picked.map((candidate) => candidate.id);
   const full = picked.length === seats && position.candidates.length > seats;
   const hintId = `rank-hint-${position.id}`;
+  const order = picked.map((c, i) => `${place(i + 1)} ${c.name}`).join(", ");
+  const announcement =
+    picked.length === 0
+      ? "No one ranked."
+      : `${picked.length} of ${seats} ranked: ${order}.${full ? " Tap one again to remove it." : ""}`;
 
   return (
     <form
       className="mt-3 grid gap-3"
       onSubmit={(event) => event.preventDefault()}
     >
-      {!voted && (
+      {open && (
         <p id={hintId} className="text-navy-deep text-body-sm font-semibold">
           Rank up to {seats}. Your first choice counts most.
         </p>
       )}
-      <fieldset className="grid gap-3" disabled={voted || !eligible}>
+      <fieldset
+        className="grid gap-3"
+        disabled={!open}
+        aria-describedby={open ? hintId : undefined}
+      >
         <legend className="sr-only">
           Rank candidates for {position.title}
         </legend>
@@ -231,7 +242,7 @@ function RankedBallot({
               >
                 {rank > 0 && place(rank)}
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 wrap-anywhere">
                 <span className="text-navy-deep block font-semibold">
                   {candidate.name}
                 </span>
@@ -250,7 +261,7 @@ function RankedBallot({
           <>
             {/* Read out as the ranking changes. */}
             <p role="status" className="sr-only">
-              {picked.map((c, i) => `${place(i + 1)} ${c.name}`).join(", ")}
+              {ranking && announcement}
             </p>
             {picked.length === 0 && (
               <p
@@ -273,7 +284,10 @@ function RankedBallot({
                     This is your {position.title} vote, in this order:
                   </span>
                   {picked.map((candidate, i) => (
-                    <span key={candidate.id} className="mt-1 block font-bold">
+                    <span
+                      key={candidate.id}
+                      className="mt-1 block font-bold wrap-anywhere"
+                    >
                       {place(i + 1)}: {candidate.name}
                     </span>
                   ))}
@@ -353,7 +367,7 @@ function Ballot({
               onChange={() => setChoice(candidate.id)}
               className="accent-navy mt-1 size-4 shrink-0"
             />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <span className="text-navy-deep block font-semibold">
                 {candidate.name}
               </span>
@@ -436,7 +450,7 @@ function Results({ position }: { position: Position }) {
             key={candidate.id}
             className="flex items-center justify-between gap-3 px-4 py-3"
           >
-            <span className="text-navy-deep min-w-0 font-semibold">
+            <span className="text-navy-deep min-w-0 font-semibold wrap-anywhere">
               {candidate.name}
               {candidate.outcome && (
                 <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent whitespace-normal">

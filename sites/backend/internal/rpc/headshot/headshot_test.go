@@ -632,8 +632,9 @@ func severalSeats(t *testing.T, pool *pgxpool.Pool, electionID string, seats int
 	position(t, pool, pos, electionID, "Events Director", 0)
 	exec(t, pool, `UPDATE buzz_election_position SET seats = $2 WHERE id = $1`, pos, seats)
 	for userID, worth := range points {
-		candidate(t, pool, pos, userID, "approved", 1)
-		exec(t, pool, `UPDATE buzz_election_ballot SET points = $2 WHERE "candidateId" = $1`, pos+"-"+userID, worth)
+		// Its own insert: a ballot on several seats has to say its points.
+		candidate(t, pool, pos, userID, "approved", 0)
+		exec(t, pool, `INSERT INTO buzz_election_ballot ("positionId", "candidateId", points) VALUES ($1, $2, $3)`, pos, pos+"-"+userID, worth)
 	}
 }
 
@@ -717,6 +718,11 @@ func TestASpecialElectionForARepeatedTitle(t *testing.T) {
 			severalSeats(t, p, "main", 3, map[string]int{"cal": 9, "ben": 7, "ann": 5})
 			by(p, "dee")
 		}, []string{"dee", "cal", "ann"}},
+		{"a runoff for a tied last seat keeps the one who won clearly", []string{"ann"}, func(p *pgxpool.Pool) {
+			wholeBoard(t, p)
+			severalSeats(t, p, "main", 2, map[string]int{"ann": 3, "ben": 2, "cal": 2})
+			by(p, "ben")
+		}, []string{"ben", "ann"}},
 		{"the one who lost access is replaced", []string{"ben"}, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "cal"}},
 		{"with access alike the last one is replaced", nil, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "ben"}},
 		{"more seats than the main election raise the count", nil, func(p *pgxpool.Pool) {

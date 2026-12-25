@@ -139,6 +139,23 @@ export function readSchedule(data: FormData) {
   };
 }
 
+/** To check before voting opens, after which the number of winners is locked. */
+export function WinnersToCheck({
+  positions,
+}: {
+  positions: AdminElection["positions"];
+}) {
+  const several = positions.filter((position) => position.seats > 1);
+  if (several.length === 0) {
+    return <span className="mt-2 block">Every position has one winner.</span>;
+  }
+  return several.map((position) => (
+    <span key={position.id} className="mt-2 block font-bold wrap-anywhere">
+      {position.title}: {position.seats} winners
+    </span>
+  ));
+}
+
 export function ScheduleDialog({
   election,
   disabled,
@@ -176,6 +193,11 @@ export function ScheduleDialog({
               : "Set when voting opens and closes, and how many check-ins a member needs."}
           </DialogDescription>
         </DialogHeader>
+        {!voting && (
+          <p className="text-body-sm">
+            <WinnersToCheck positions={election.positions} />
+          </p>
+        )}
         <form
           className="grid gap-5"
           onSubmit={(event) => {

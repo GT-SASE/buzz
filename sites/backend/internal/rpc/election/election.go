@@ -10,7 +10,8 @@
 // separate statements that share none. Nothing here reads the two tables
 // together, logs a vote or audits one, and no response returns the choice of a
 // ballot to anyone but the member who has just cast it. A ranked ballot is
-// several rows, and nothing records that they belong together.
+// several rows, and once the election is closed nothing records that they belong
+// together.
 package election
 
 import (

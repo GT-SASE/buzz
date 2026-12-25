@@ -27,8 +27,9 @@ export type BoardSeat = {
  * A title with one seat is as the newest election that has it decided it, so a
  * special election replaces only its own titles. A title with several keeps as
  * many as the most any election gave it: a later election's winners come first,
- * then the earlier holders, those who still have officer access before those who
- * do not. One nobody voted in replaces nobody.
+ * then the earlier holders. Of those, the ones tied for the last seat give way
+ * first, then the ones who no longer have officer access. A later election
+ * nobody voted in replaces nobody.
  *
  * Null when no election has been published. Plain SQL: the Go backend owns these
  * tables and the web only reads them. Only ballots per candidate are counted;
@@ -146,12 +147,19 @@ type Candidate = {
   votes: number;
 };
 
+type Holder = {
+  seat: BoardSeat;
+  officer: boolean;
+  /** Level with more people than there are seats left. */
+  tied: boolean;
+};
+
 /** The seats of one title. */
 type Title = {
   role: string;
   seats: number;
   /** The people, without the open seats. */
-  holders: { seat: BoardSeat; officer: boolean }[];
+  holders: Holder[];
   /** How many seats the ballots of one election spoke for. */
   taken: number;
 };
@@ -184,16 +192,19 @@ function titlesOf(positions: Position[], results: Candidate[]) {
       taken: 0,
     };
     titles.set(key, title);
-    const winners = winnersOf(
-      position.seats,
-      results.filter((row) => row.positionId === position.id),
-    );
+    const candidates = results.filter((row) => row.positionId === position.id);
+    const winners = winnersOf(position.seats, candidates);
     title.seats += position.seats;
     title.taken += Math.min(position.seats, winners.length);
     for (const winner of winners) {
       if (winner.removed) continue;
+      const above = candidates.filter((c) => c.votes > winner.votes).length;
+      const level = winners.filter(
+        (c) => c.votes === winner.votes && !c.removed,
+      ).length;
       title.holders.push({
         officer: winner.officer,
+        tied: level > position.seats - above,
         seat: {
           role: position.title,
           name: winner.name ?? "Officer",
@@ -206,16 +217,20 @@ function titlesOf(positions: Position[], results: Candidate[]) {
   return titles;
 }
 
+/** A holder's rank for losing their seat to a later winner: higher goes sooner. */
+const givesWay = (holder: Holder) =>
+  Number(holder.tied) * 2 + Number(!holder.officer);
+
 /** Applies a later election's seats of the same title. */
 function apply(title: Title, later: Title) {
   title.seats = Math.max(title.seats, later.seats);
   if (title.seats > 1) {
     if (later.taken === 0) return;
     const won = new Set(later.holders.map((holder) => holder.seat.userId));
-    // The sort is stable, so those who still have officer access stay first.
+    // The sort is stable, so equals keep their order.
     const kept = title.holders
       .filter((holder) => !won.has(holder.seat.userId))
-      .sort((a, b) => Number(b.officer) - Number(a.officer));
+      .sort((a, b) => givesWay(a) - givesWay(b));
     later.holders.push(...kept.slice(0, title.seats - later.taken));
   }
   title.role = later.role;

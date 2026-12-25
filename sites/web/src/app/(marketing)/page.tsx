@@ -383,9 +383,9 @@ export default async function Home() {
               The board
             </h2>
             <ul role="list" className="mt-6">
-              {board.slice(0, 4).map((member) => (
+              {board.slice(0, 4).map((member, seat) => (
                 <li
-                  key={member.name ?? member.role}
+                  key={`${member.role}-${seat}`}
                   className="border-navy-deep border-t-[3px] py-4"
                 >
                   <h3 className="text-2xl leading-tight font-black tracking-tight">

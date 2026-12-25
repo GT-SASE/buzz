@@ -25,6 +25,9 @@ describe.skipIf(!enabled)("the board before the seats migration", () => {
       await client.query(
         "alter table buzz_election_position drop column seats",
       );
+      await client.query(
+        "drop trigger buzz_election_ballot_points on buzz_election_ballot",
+      );
       await client.query("alter table buzz_election_ballot drop column points");
       await client.query(
         `insert into buzz_user (id, email, name)

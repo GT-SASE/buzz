@@ -53,6 +53,7 @@ import {
   ScheduleFields,
   text,
   useRefresh,
+  WinnersToCheck,
 } from "./election-controls";
 import { BoardPhotos } from "./board-photos";
 import { revalidateBoard } from "./revalidate-board";
@@ -222,19 +223,6 @@ function Confirm({
       </Action>
     </ConfirmDialog>
   );
-}
-
-/** To check before voting opens, after which the number of winners is locked. */
-function WinnersToCheck({ positions }: { positions: Election["positions"] }) {
-  const several = positions.filter((position) => position.seats > 1);
-  if (several.length === 0) {
-    return <span className="mt-2 block">Every position has one winner.</span>;
-  }
-  return several.map((position) => (
-    <span key={position.id} className="mt-2 block font-bold">
-      {position.title}: {position.seats} winners
-    </span>
-  ));
 }
 
 function ElectionPanel({

@@ -239,6 +239,11 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   };
   afterEach(async () => {
     await pool.query(`delete from buzz_election where id = any($1)`, [special]);
+    // A test that removes a director's account puts it back.
+    await pool.query(
+      `update buzz_user set email = id || '@example.test' where id = any($1)`,
+      [directors],
+    );
   });
 
   async function cleanup() {
@@ -530,6 +535,23 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     );
     await directorsElection(1, "2090-05-01", 1, [[dee, 2]]);
     expect(await eventsDirectors()).toEqual([dee, cal, ann]);
+  });
+
+  it("keeps a clear winner over someone tied for the last seat, when a runoff fills it", async () => {
+    // Ben has the most points and no officer access; Cal, tied, has it.
+    await directorsElection(
+      0,
+      "2090-04-01",
+      2,
+      [
+        [ben, 3],
+        [ann, 2],
+        [cal, 2],
+      ],
+      3,
+    );
+    await directorsElection(1, "2090-05-01", 1, [[ann, 1]]);
+    expect(await eventsDirectors()).toEqual([ann, ben]);
   });
 
   it("is replaced by the next main election, whatever its size", async () => {

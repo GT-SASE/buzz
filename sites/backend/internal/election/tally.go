@@ -25,11 +25,12 @@ var tallyHeader = []any{"Election", "School year", "Position", "Candidate", "Ema
 
 // TallyRows is tallyRows of packages/api/src/election-flow.ts: one row per
 // approved candidate, with the ballots that name them and their share of that
-// position's ballots, and a turnout row for each position. An election with a
-// position of several seats also gives that position's points, in a last
-// column. Only counts, never a voter: the
-// ballots are counted by candidate and the voters by position, in statements
-// that name one table each. It answers once voting is closed.
+// position's ballots, and a turnout row for each position. A position with
+// several seats gives points instead, in a last column, and leaves those two
+// empty: counts beside points would tell how people were ranked, which the
+// published results do not. Only counts, never a voter: the ballots are counted
+// by candidate and the voters by position, in statements that name one table
+// each. It answers once voting is closed.
 func (f *Flow) TallyRows(ctx context.Context, electionID string) (Tally, error) {
 	e, err := f.q.ElectionGet(ctx, electionID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -91,21 +92,15 @@ func (f *Flow) TallyRows(ctx context.Context, electionID string) (Tally, error) 
 				total += votes[c.ID]
 			}
 		}
-		// A ranked ballot names several candidates, so the ballots cast are the
-		// voters there.
-		if p.Seats > 1 {
-			total = turnout[p.ID]
-		}
 		for _, c := range candidates {
 			if c.PositionId != p.ID {
 				continue
 			}
-			n := votes[c.ID]
-			var worth any = ""
+			var count, part, worth any = votes[c.ID], share(votes[c.ID], total), ""
 			if p.Seats > 1 {
-				worth = points[c.ID]
+				count, part, worth = "", "", points[c.ID]
 			}
-			add([]any{e.Title, e.Year, p.Title, c.Name.String, c.Email, n, share(n, total)}, worth)
+			add([]any{e.Title, e.Year, p.Title, c.Name.String, c.Email, count, part}, worth)
 		}
 		add([]any{e.Title, e.Year, p.Title, "Ballots cast", "of " + strconv.Itoa(int(eligible)) + " eligible voters", turnout[p.ID], ""}, "")
 	}

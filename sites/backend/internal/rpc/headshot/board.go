@@ -38,8 +38,9 @@ type seat struct {
 // A title with one seat is as the newest election that has it decided it, so a
 // special election replaces only its own titles. A title with several keeps as
 // many as the most any election gave it: a later election's winners come first,
-// then the earlier holders, those who still have officer access before those who
-// do not. One nobody voted in replaces nobody.
+// then the earlier holders. Of those, the ones tied for the last seat give way
+// first, then the ones who no longer have officer access. A later election
+// nobody voted in replaces nobody.
 //
 // seats is nil when no election has been published, and not nil (empty for
 // elections with no positions) when one has. elections are those that decided a
@@ -133,22 +134,27 @@ func (t *titleSeats) apply(later *titleSeats) {
 		if later.taken == 0 {
 			return
 		}
-		// Stable, so those who still have officer access stay first, in order.
-		slices.SortStableFunc(t.holders, func(a, b holder) int {
-			switch {
-			case a.officer == b.officer:
-				return 0
-			case a.officer:
-				return -1
-			}
-			return 1
-		})
+		// Stable, so equals keep their order.
+		slices.SortStableFunc(t.holders, func(a, b holder) int { return cmp.Compare(givesWay(a), givesWay(b)) })
 		kept := slices.DeleteFunc(t.holders, func(h holder) bool {
 			return slices.ContainsFunc(later.holders, func(n holder) bool { return n.userID == h.userID })
 		})
 		later.holders = append(later.holders, kept[:min(len(kept), t.seats-later.taken)]...)
 	}
 	t.role, t.holders, t.newest = later.role, later.holders, later.newest
+}
+
+// givesWay ranks a holder for losing their seat to a later winner: the higher,
+// the sooner.
+func givesWay(h holder) int {
+	n := 0
+	if !h.officer {
+		n = 1
+	}
+	if h.tied {
+		n += 2
+	}
+	return n
 }
 
 // electionSeats is one election's seats by title, and the titles in its order.
