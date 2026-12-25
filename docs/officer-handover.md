@@ -23,7 +23,7 @@ Add **Events Director** once, not three times: while nominations are open, open 
 
 - Each voter ranks up to 3 people, and 1st choice gets 3 points, 2nd 2 and 3rd 1. The 3 highest totals win.
 - With only one or two voters, the results can show how they ranked.
-- **Tied for the last seat** means the site does not pick: settle who holds it, then give that person access.
+- **Tied for the last seat** means the site does not pick: settle who holds it, then give that person access. Give the clear winners access before you publish a runoff.
 - To fill one of the seats later, run a special election with the same position title.
 - After a special election, remove access for the person who left (step 3): until then the site may drop the wrong Events Director.
 

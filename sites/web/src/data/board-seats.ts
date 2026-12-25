@@ -27,8 +27,8 @@ export type BoardSeat = {
  * A title with one seat is as the newest election that has it decided it, so a
  * special election replaces only its own titles. A title with several keeps as
  * many as the most any election gave it: a later election's winners come first,
- * then the earlier holders. Of those, the ones tied for the last seat give way
- * first, then the ones who no longer have officer access. A later election
+ * then the earlier holders. Of those, the ones who no longer have officer
+ * access give way first, then the ones tied for the last seat. A later election
  * nobody voted in replaces nobody.
  *
  * Null when no election has been published. Plain SQL: the Go backend owns these
@@ -217,9 +217,13 @@ function titlesOf(positions: Position[], results: Candidate[]) {
   return titles;
 }
 
-/** A holder's rank for losing their seat to a later winner: higher goes sooner. */
+/**
+ * A holder's rank for losing their seat to a later winner: higher goes sooner.
+ * Officer access counts for more than a tie, because giving it is how officers
+ * settle one.
+ */
 const givesWay = (holder: Holder) =>
-  Number(holder.tied) * 2 + Number(!holder.officer);
+  Number(!holder.officer) * 2 + Number(holder.tied);
 
 /** Applies a later election's seats of the same title. */
 function apply(title: Title, later: Title) {

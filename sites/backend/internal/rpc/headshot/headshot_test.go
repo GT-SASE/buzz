@@ -718,11 +718,21 @@ func TestASpecialElectionForARepeatedTitle(t *testing.T) {
 			severalSeats(t, p, "main", 3, map[string]int{"cal": 9, "ben": 7, "ann": 5})
 			by(p, "dee")
 		}, []string{"dee", "cal", "ann"}},
-		{"a runoff for a tied last seat keeps the one who won clearly", []string{"ann"}, func(p *pgxpool.Pool) {
+		{"a runoff for a tied last seat keeps the one who won clearly", nil, func(p *pgxpool.Pool) {
 			wholeBoard(t, p)
 			severalSeats(t, p, "main", 2, map[string]int{"ann": 3, "ben": 2, "cal": 2})
 			by(p, "ben")
 		}, []string{"ben", "ann"}},
+		// Cal and dee tied, and cal was given access. Ben then left.
+		{"access settles a tie for good", []string{"ben", "dee"}, func(p *pgxpool.Pool) {
+			wholeBoard(t, p)
+			severalSeats(t, p, "main", 3, map[string]int{"ann": 9, "ben": 7, "cal": 5, "dee": 5})
+			by(p, "eli")
+		}, []string{"eli", "ann", "cal"}},
+		{"with access alike the tied one gives way first", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann+ben", "cal")
+			by(p, "ben")
+		}, []string{"ben", "cal"}},
 		{"the one who lost access is replaced", []string{"ben"}, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "cal"}},
 		{"with access alike the last one is replaced", nil, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "ben"}},
 		{"more seats than the main election raise the count", nil, func(p *pgxpool.Pool) {

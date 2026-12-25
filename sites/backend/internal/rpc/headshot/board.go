@@ -38,8 +38,8 @@ type seat struct {
 // A title with one seat is as the newest election that has it decided it, so a
 // special election replaces only its own titles. A title with several keeps as
 // many as the most any election gave it: a later election's winners come first,
-// then the earlier holders. Of those, the ones tied for the last seat give way
-// first, then the ones who no longer have officer access. A later election
+// then the earlier holders. Of those, the ones who no longer have officer
+// access give way first, then the ones tied for the last seat. A later election
 // nobody voted in replaces nobody.
 //
 // seats is nil when no election has been published, and not nil (empty for
@@ -145,14 +145,15 @@ func (t *titleSeats) apply(later *titleSeats) {
 }
 
 // givesWay ranks a holder for losing their seat to a later winner: the higher,
-// the sooner.
+// the sooner. Officer access counts for more than a tie, because giving it is
+// how officers settle one.
 func givesWay(h holder) int {
 	n := 0
 	if !h.officer {
-		n = 1
+		n = 2
 	}
 	if h.tied {
-		n += 2
+		n++
 	}
 	return n
 }

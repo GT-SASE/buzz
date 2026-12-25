@@ -50,7 +50,8 @@ const publicSnapshot = `
 const otherSchemas = "('pg_catalog', 'information_schema', 'public', 'discord_bot')"
 
 // buzzTables stand in for buzz's: tables with a foreign key, a sequence and an enum.
-// buzz has no functions; one made in public would be open to PUBLIC by Postgres default.
+// buzz's one function, the ballot trigger's, has EXECUTE revoked from PUBLIC (00006),
+// which Postgres grants on a new function by default.
 const buzzTables = `
 	CREATE TYPE public.buzz_role AS ENUM ('member', 'officer');
 	CREATE TABLE public.buzz_member (id serial PRIMARY KEY, secret text NOT NULL, role public.buzz_role);

@@ -35,8 +35,14 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
 
   const users = [id("officer"), id("winner"), id("runner-up")];
   // For titles and positions that several people hold. Ben has no officer access.
-  const directors = [id("ann"), id("ben"), id("cal"), id("dee")];
-  const [ann, ben, cal, dee] = directors as [string, string, string, string];
+  const directors = [id("ann"), id("ben"), id("cal"), id("dee"), id("eli")];
+  const [ann, ben, cal, dee, eli] = directors as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
   const pageSlugs = [id("page"), id("draft"), id("renamed"), "site-banner"];
   const eventIds = [id("event-live"), id("event-archived"), id("event-old")];
   const cycleId = "fall-2026";
@@ -239,11 +245,14 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   };
   afterEach(async () => {
     await pool.query(`delete from buzz_election where id = any($1)`, [special]);
-    // A test that removes a director's account puts it back.
+    // A test that removes a director's account or access puts it back.
     await pool.query(
       `update buzz_user set email = id || '@example.test' where id = any($1)`,
       [directors],
     );
+    await pool.query(`update buzz_user set role = 'ADMIN' where id = $1`, [
+      dee,
+    ]);
   });
 
   async function cleanup() {
@@ -563,21 +572,41 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     expect(await eventsDirectors()).toEqual([dee, cal, ann]);
   });
 
-  it("keeps a clear winner over someone tied for the last seat, when a runoff fills it", async () => {
-    // Ben has the most points and no officer access; Cal, tied, has it.
+  it("keeps the clear winner when a runoff fills a tied last seat", async () => {
     await directorsElection(
       0,
       "2090-04-01",
       2,
       [
-        [ben, 3],
-        [ann, 2],
+        [ann, 3],
         [cal, 2],
+        [dee, 2],
       ],
       3,
     );
-    await directorsElection(1, "2090-05-01", 1, [[ann, 1]]);
-    expect(await eventsDirectors()).toEqual([ann, ben]);
+    await directorsElection(1, "2090-05-01", 1, [[dee, 1]]);
+    expect(await eventsDirectors()).toEqual([dee, ann]);
+  });
+
+  it("lets officer access settle a tie for good", async () => {
+    // Cal and Dee tied, and Cal was given access. Ben then left.
+    await pool.query(`update buzz_user set role = 'MEMBER' where id = $1`, [
+      dee,
+    ]);
+    await directorsElection(
+      0,
+      "2090-04-01",
+      3,
+      [
+        [ann, 9],
+        [ben, 7],
+        [cal, 5],
+        [dee, 5],
+      ],
+      3,
+    );
+    await directorsElection(1, "2090-05-01", 1, [[eli, 1]]);
+    expect(await eventsDirectors()).toEqual([eli, ann, cal]);
   });
 
   it("is replaced by the next main election, whatever its size", async () => {
