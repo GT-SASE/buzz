@@ -43,7 +43,10 @@ function phoneTabs(officerView: boolean) {
 const fromCard = ["/portal/leaderboard", "/portal/committees"];
 
 /** `page` on a tab's own route, `true` on a page under it. */
-function tabCurrent(href: string, pathname: string) {
+function tabCurrent(
+  href: string,
+  pathname: string,
+): "page" | "true" | undefined {
   if (pathname === href) return "page";
   // Every portal page is under `/portal`, so Card claims only its own.
   if (href === "/portal") {
