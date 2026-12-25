@@ -97,7 +97,7 @@ const versionLine = `-G^\s*.version.:`
 
 // siteVersion is the footer's vX.Y.Z, as sites/web/build-version.ts computes it:
 // MAJOR and MINOR are the site package.json's, and PATCH counts first-parent
-// commits since that version line last changed, rolling into MINOR at 100. A
+// commits since that version line last changed, rolling into MINOR at 10. A
 // shallow clone has no history to count, and the TypeScript would fetch it from
 // the network; this answers MAJOR.MINOR.0 instead. A checkout with no git
 // answers the package's own version.
@@ -133,7 +133,7 @@ func (r repo) siteVersion(g git) string {
 	if err != nil {
 		return pkg.Version
 	}
-	return fmt.Sprintf("%d.%d.%d", major, minor+merges/100, merges%100)
+	return fmt.Sprintf("%d.%d.%d", major, minor+merges/10, merges%10)
 }
 
 func majorMinor(version string) (major, minor int, ok bool) {

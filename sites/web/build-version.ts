@@ -33,8 +33,8 @@ function deepenFrom(env: Record<string, string | undefined>) {
 /**
  * Build version `MAJOR.MINOR.PATCH`. MAJOR and MINOR are set by hand in this
  * package's package.json. PATCH counts merges into main since that version
- * line last changed, so every deploy adds one; at 100 it rolls into MINOR to
- * stay two digits. Vercel clones with depth 1, which has no history to count,
+ * line last changed, so every deploy adds one; at 10 it rolls into MINOR to
+ * stay one digit. Vercel clones with depth 1, which has no history to count,
  * so a shallow clone is deepened from the public repo first.
  */
 export function appBuild(
@@ -66,7 +66,7 @@ export function appBuild(
       git("rev-list", "--first-parent", "--count", ...range),
     );
     return {
-      version: `${major}.${minor! + Math.floor(merges / 100)}.${merges % 100}`,
+      version: `${major}.${minor! + Math.floor(merges / 10)}.${merges % 10}`,
       commit,
     };
   } catch (e) {
