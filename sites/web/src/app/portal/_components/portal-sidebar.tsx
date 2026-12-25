@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { CalendarDays, IdCard, Menu, QrCode, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -23,6 +23,89 @@ type SidebarProps = {
 /** The officer view is `/portal/admin` and everything under it. */
 function isOfficerPath(pathname: string) {
   return pathname === "/portal/admin" || pathname.startsWith("/portal/admin/");
+}
+
+/** The phone's bottom bar. The Menu sheet lists every other link. */
+function phoneTabs(officerView: boolean) {
+  return [
+    { href: "/portal", label: "Card", icon: IdCard },
+    { href: "/portal/check-in", label: "Check in", icon: QrCode },
+    // Each view has its own events page.
+    {
+      href: officerView ? "/portal/admin" : "/portal/events",
+      label: "Events",
+      icon: CalendarDays,
+    },
+  ] as const;
+}
+
+/** `page` on a tab's own route, `true` on a page under it. */
+function tabCurrent(href: string, pathname: string) {
+  if (pathname === href) return "page";
+  // Every portal page is under `/portal`, and every officer page under
+  // `/portal/admin`, so those two tabs cannot claim all that starts with them.
+  const under = href === "/portal/admin" ? "/portal/admin/events" : href;
+  return under !== "/portal" && pathname.startsWith(`${under}/`)
+    ? "true"
+    : undefined;
+}
+
+const tabClass = (current: boolean) =>
+  cn(
+    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold motion-safe:active:translate-y-px",
+    current ? "bg-navy-deep text-white" : "text-navy-deep active:bg-dino-pale",
+  );
+
+export function PortalTabs({
+  pathname,
+  officerView,
+  onMenu,
+}: {
+  pathname: string;
+  officerView: boolean;
+  onMenu: () => void;
+}) {
+  const tabs = phoneTabs(officerView).map((tab) => ({
+    ...tab,
+    current: tabCurrent(tab.href, pathname),
+  }));
+  // A page with no tab of its own was reached through the menu.
+  const inMenu = tabs.every((tab) => !tab.current);
+
+  return (
+    <nav
+      aria-label="Portal tabs"
+      // styles/portal.css keeps the page and the toasts clear of `portal-tabs`.
+      className="portal-tabs border-navy-deep fixed inset-x-0 bottom-0 z-40 border-t-2 bg-white pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
+    >
+      <ul role="list" className="grid h-16 grid-cols-4 gap-1 p-1">
+        {tabs.map(({ href, label, icon: Icon, current }) => (
+          <li key={label} className="grid">
+            <Link
+              href={href}
+              aria-current={current}
+              className={tabClass(!!current)}
+            >
+              <Icon aria-hidden="true" className="size-5" />
+              {label}
+            </Link>
+          </li>
+        ))}
+        <li className="grid">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-current={inMenu ? "true" : undefined}
+            onClick={onMenu}
+            className={tabClass(inMenu)}
+          >
+            <Menu aria-hidden="true" className="size-5" />
+            Menu
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
 }
 
 /** Route links, not panel switchers — real anchors keep prefetch and open-in-tab. */
@@ -56,30 +139,23 @@ export function PortalSidebar({
 
   return (
     <>
-      {/* Mobile: a top bar with the menu in a sheet. */}
+      {/* Mobile: a top bar for the brand, a bottom bar for getting around. */}
       <header className="border-navy-deep sticky top-0 z-40 border-b-2 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Brand />
-            {officerView && (
-              <span className="bg-navy-deep shrink-0 rounded-full px-2.5 py-1 text-xs font-bold text-white">
-                Officer
-              </span>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-haspopup="dialog"
-            onClick={() => sheetRef.current?.showModal()}
-            className="active:bg-dino-pale text-body-sm min-h-11 px-3.5"
-          >
-            <Menu aria-hidden="true" className="size-4" />
-            Menu
-          </Button>
+        <div className="flex min-w-0 items-center gap-2.5 px-5 py-3 sm:px-6">
+          <Brand />
+          {officerView && (
+            <span className="bg-navy-deep shrink-0 rounded-full px-2.5 py-1 text-xs font-bold text-white">
+              Officer
+            </span>
+          )}
         </div>
       </header>
+
+      <PortalTabs
+        pathname={pathname}
+        officerView={officerView}
+        onMenu={() => sheetRef.current?.showModal()}
+      />
 
       {/* A native modal <dialog>: the browser traps focus, inerts the page and
           closes on Escape. A press on the backdrop lands on the dialog itself,
@@ -116,6 +192,7 @@ export function PortalSidebar({
             signOut={signOut}
             pathname={pathname}
             onNavigate={() => sheetRef.current?.close()}
+            omit={phoneTabs(officerView).map((tab) => tab.href)}
           />
         </div>
       </dialog>
@@ -156,16 +233,21 @@ export function SidebarContents({
   signOut,
   pathname,
   onNavigate,
+  omit = [],
 }: SidebarProps & {
   pathname: string;
   /** Closes the mobile sheet, including on a link to the page already open. */
   onNavigate?: () => void;
+  /** Links the phone's bottom bar already has. */
+  omit?: readonly string[];
 }) {
   // Derived from the URL, so a link is the whole switch: no cookie, no state.
   const officerView = isOfficer && isOfficerPath(pathname);
-  const links = officerView
-    ? adminNav.filter((link) => isSuperAdmin || !("superAdminOnly" in link))
-    : portalNav;
+  const links = (
+    officerView
+      ? adminNav.filter((link) => isSuperAdmin || !("superAdminOnly" in link))
+      : portalNav
+  ).filter((link) => !omit.includes(link.href));
 
   // Longest matching href wins, so a nested route lights one link rather than
   // putting aria-current="page" on itself and on its parent.

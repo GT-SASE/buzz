@@ -210,3 +210,25 @@ body:has(.portal-scope) {
     --border-radius: 1.125rem !important;
   }
 }
+
+/*
+ * The phone's bottom bar (portal-sidebar.tsx) is fixed over the page. Keep the
+ * end of every page, a focused control and the toasts clear of it.
+ */
+@media (width < 64rem) {
+  html:has(.portal-tabs) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(.portal-tabs) {
+    --tab-bar: calc(4rem + 2px + env(safe-area-inset-bottom));
+
+    #content {
+      padding-bottom: var(--tab-bar);
+    }
+
+    [data-sonner-toaster][data-y-position="bottom"] {
+      bottom: calc(var(--tab-bar) + 0.75rem);
+    }
+  }
+}
