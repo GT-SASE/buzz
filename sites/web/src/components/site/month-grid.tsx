@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { eventMonthPath, eventPagePath } from "~/app/portal/_lib/paths";
 import { EventTicket } from "~/components/site/home-sections";
+import { JumpToMonth } from "~/components/site/jump-to-month";
 import { SubscribeLinks } from "~/components/site/subscribe-links";
 import type { PublicEvent } from "~/data/chapter-events";
 import {
@@ -150,7 +151,8 @@ function MonthLink({
  * The top of an events page: the gold band and one month of the calendar. From
  * `md` up the month is a full table. Below that its seven columns are too narrow
  * for titles, so a small month sits over the same events as tickets. Both are in
- * the HTML and CSS picks one, which keeps the page free of client code.
+ * the HTML and CSS picks one, so the calendar needs no client code. The one
+ * exception is `JumpToMonth`, whose answer changes with the visitor's date.
  */
 export function EventsCalendar({
   month,
@@ -171,7 +173,6 @@ export function EventsCalendar({
   const previous = month > first ? shiftMonth(month, -1) : null;
   const next = month < last ? shiftMonth(month, 1) : null;
   const todayKey = localDateKey(now);
-  const currentMonth = monthKeyOf(now);
 
   return (
     <>
@@ -197,14 +198,7 @@ export function EventsCalendar({
               <h2 className="font-poster text-[clamp(1.25rem,7cqi,1.75rem)] leading-none md:text-[clamp(2rem,5.5cqi,3.25rem)]">
                 {label}
               </h2>
-              {currentMonth !== month && (
-                <Link
-                  href={eventMonthPath(currentMonth)}
-                  className="text-navy decoration-gold-bright hover:text-gold-ink active:text-navy-deep text-eyebrow tracking-caps mt-1 inline-flex min-h-11 items-center font-semibold uppercase underline decoration-2 underline-offset-4"
-                >
-                  Jump to {monthLabel(currentMonth)}
-                </Link>
-              )}
+              <JumpToMonth shown={month} serverMonth={monthKeyOf(now)} />
             </div>
             <MonthLink month={next} direction="next" />
           </nav>

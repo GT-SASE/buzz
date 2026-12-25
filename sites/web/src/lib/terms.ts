@@ -6,7 +6,12 @@
  * (`sites/backend/internal/terms`) for what it stores and counts.
  */
 
-import { isSettled, localDateKey, type MonthKey } from "./event-time";
+import {
+  isArchived,
+  isSettled,
+  localDateKey,
+  type MonthKey,
+} from "./event-time";
 
 function atlantaParts(at: Date) {
   const [year, month, day] = localDateKey(at).split("-").map(Number);
@@ -50,13 +55,21 @@ export function schoolYearsOfMonth(month: MonthKey) {
   return first === last ? [first] : [first, last];
 }
 
-/** School years with a settled event, newest first. Takes events oldest first. */
+/**
+ * School years with a settled event, newest first. Takes events oldest first.
+ * Given the month /events shows, an event over before that month counts too.
+ */
 export function pastSchoolYears(
   events: readonly { startsAt: Date }[],
   now: Date,
+  month?: MonthKey,
 ) {
-  const settled = events.filter((event) => isSettled(event, now));
-  return [...new Set(settled.map((e) => schoolYear(e.startsAt)))].reverse();
+  const behind = events.filter(({ startsAt }) =>
+    month
+      ? isArchived({ startsAt, reminder: false }, month, now)
+      : isSettled({ startsAt }, now),
+  );
+  return [...new Set(behind.map((e) => schoolYear(e.startsAt)))].reverse();
 }
 
 /** `fall-2026` or `spring-2027`. Rolls over on July 25th and January 1st. */
