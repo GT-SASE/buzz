@@ -53,7 +53,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.35",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0",
