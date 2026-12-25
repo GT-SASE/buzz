@@ -94,10 +94,15 @@ func (f *filter) window(column string, from, to *timestamppb.Timestamp) error {
 
 const logFrom = ` FROM buzz_audit_log a`
 
+// actorEmail is the actor's address, none for a removed account: its email is a
+// placeholder.
+const actorEmail = `CASE WHEN actor.email LIKE '%@removed.invalid' THEN NULL ELSE actor.email END`
+
 // A member target is shown by their name today; the stored label is what the
 // row falls back to once the account is gone.
-const logSelect = `SELECT a.id, a.at, a.action, a."actorId", actor.name, actor.email,
-  a."targetType", a."targetId", a."targetLabel", target.name, target.email, a.before, a.after` +
+const logSelect = `SELECT a.id, a.at, a.action, a."actorId", actor.name, ` + actorEmail + `,
+  a."targetType", a."targetId", a."targetLabel", target.name,
+  CASE WHEN target.email LIKE '%@removed.invalid' THEN NULL ELSE target.email END, a.before, a.after` +
 	logFrom + `
 LEFT JOIN buzz_user actor ON actor.id = a."actorId"
 LEFT JOIN buzz_user target ON a."targetType" = 'member' AND target.id = a."targetId"`
@@ -196,7 +201,8 @@ func text(t pgtype.Text) *string {
 const ledgerFrom = ` FROM buzz_points_ledger l
 JOIN buzz_user u ON u.id = l."userId"`
 
-const ledgerSelect = `SELECT l.id, l.at, l.delta, l.reason, l.source, l."eventId", u.id, u.name, u.email, actor.name, actor.email` +
+const ledgerSelect = `SELECT l.id, l.at, l.delta, l.reason, l.source, l."eventId", u.id, u.name,
+  CASE WHEN u.email LIKE '%@removed.invalid' THEN '' ELSE u.email END, actor.name, ` + actorEmail +
 	ledgerFrom + `
 LEFT JOIN buzz_user actor ON actor.id = l."actedByUserId"`
 

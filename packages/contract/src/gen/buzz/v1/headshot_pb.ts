@@ -243,7 +243,7 @@ export const HeadshotServiceRemoveMineResponseSchema: GenMessage<HeadshotService
 /**
  * HeadshotService is the board photo of the public board page. A member
  * uploads their own, and only while they hold a seat on the current board (the
- * seats of the latest published election). Officers can take one down. The
+ * seats of the published elections). Officers can take one down. The
  * image is resized and re-encoded to WebP by the Next app before it gets here.
  *
  * @generated from service buzz.v1.HeadshotService

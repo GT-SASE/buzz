@@ -49,6 +49,26 @@ service MemberService {
     option (buzz.v1.access) = ACCESS_SUPER_ADMIN;
   }
 
+  // Handover is everyone with officer or super admin access, and the winners of
+  // the recent published elections who do not have it, for the
+  // yearly change of officers. It flags nothing into effect: roles change only
+  // through SetRole.
+  rpc Handover(MemberServiceHandoverRequest) returns (MemberServiceHandoverResponse) {
+    option (buzz.v1.access) = ACCESS_SUPER_ADMIN;
+  }
+
+  // RemoveSelf removes the caller's own account: their personal data is deleted
+  // and what counts (check-ins, points, election participation) stays on an
+  // anonymous row. Officers and super admins are moved to member first.
+  rpc RemoveSelf(MemberServiceRemoveSelfRequest) returns (MemberServiceRemoveSelfResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Remove is RemoveSelf for someone else, by a super admin.
+  rpc Remove(MemberServiceRemoveRequest) returns (MemberServiceRemoveResponse) {
+    option (buzz.v1.access) = ACCESS_SUPER_ADMIN;
+  }
+
   // Leaderboard is the attendance standings of one period, ranked from the
   // points ledger. Only `limit` rows, and the caller's own when they rank
   // lower, leave the database.
@@ -257,6 +277,57 @@ message MemberServiceSetRoleResponse {
   Role role = 2;
 }
 
+message MemberServiceHandoverRequest {}
+
+message HandoverPerson {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  Role role = 4;
+  optional int32 graduation_year = 5;
+  // Their graduation year is before this calendar year.
+  bool graduation_passed = 6;
+  // Their latest check-in at an event that is not archived.
+  google.protobuf.Timestamp last_check_in_at = 7;
+  // The positions they won outright, in the results the response names.
+  repeated string seats = 8;
+  // Their graduation year is this calendar year.
+  bool graduates_this_year = 9;
+  // The positions they tied for the most votes in.
+  repeated string tied_seats = 10;
+}
+
+message MemberServiceHandoverResponse {
+  // Super admins, then officers, then winners without access (role MEMBER).
+  repeated HandoverPerson people = 1;
+  // False until an election has been published: nobody has a seat to lack.
+  bool results_published = 2;
+  // The published elections that decided a seat, newest first, each with its
+  // school year, as "Spring election (2026-2027)".
+  repeated string elections = 3;
+  // Positions of those elections that nobody holds.
+  repeated string open_seats = 4;
+}
+
+message MemberServiceRemoveSelfRequest {
+  // The word the member typed, so that no call removes an account by mistake.
+  string confirm = 1 [(buf.validate.field).string.const = "REMOVE"];
+}
+
+message MemberServiceRemoveSelfResponse {
+  bool success = 1;
+}
+
+message MemberServiceRemoveRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+  // As in RemoveSelf.
+  string confirm = 2 [(buf.validate.field).string.const = "REMOVE"];
+}
+
+message MemberServiceRemoveResponse {
+  bool success = 1;
+}
+
 message MemberServiceLeaderboardRequest {
   // 10 when unset.
   optional int32 limit = 1 [(buf.validate.field).int32 = {gte: 1, lte: 50}];
@@ -291,6 +362,9 @@ message MemberServiceProfileRequest {}
 
 message MemberServiceProfileResponse {
   optional int32 graduation_year = 1;
+  // The caller has acted as an officer, so only a super admin can remove their
+  // account.
+  bool officer_history = 2;
 }
 
 message MemberServiceSetProfileRequest {

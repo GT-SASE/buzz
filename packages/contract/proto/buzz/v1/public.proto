@@ -53,7 +53,7 @@ service PublicService {
     option (buzz.v1.access) = ACCESS_PUBLIC;
   }
 
-  // Board is who sits on the board, as the latest published election decided it.
+  // Board is who sits on the board, as the published elections decided it.
   rpc Board(PublicServiceBoardRequest) returns (PublicServiceBoardResponse) {
     option (buzz.v1.access) = ACCESS_PUBLIC;
   }

@@ -32,7 +32,9 @@ func TestMethodsAreGuardedByTheirAccessOption(t *testing.T) {
 		"RevokeSessions": buzzv1.Access_ACCESS_OFFICER, "GraduationYears": buzzv1.Access_ACCESS_OFFICER,
 		"SetGraduationYear": buzzv1.Access_ACCESS_OFFICER,
 		"SetRole":           buzzv1.Access_ACCESS_SUPER_ADMIN,
-		"Leaderboard":       buzzv1.Access_ACCESS_MEMBER, "Profile": buzzv1.Access_ACCESS_MEMBER,
+		"Handover":          buzzv1.Access_ACCESS_SUPER_ADMIN, "Remove": buzzv1.Access_ACCESS_SUPER_ADMIN,
+		"RemoveSelf":  buzzv1.Access_ACCESS_MEMBER,
+		"Leaderboard": buzzv1.Access_ACCESS_MEMBER, "Profile": buzzv1.Access_ACCESS_MEMBER,
 		"SetProfile": buzzv1.Access_ACCESS_MEMBER, "LeaderboardPreference": buzzv1.Access_ACCESS_MEMBER,
 		"SetLeaderboardPreference": buzzv1.Access_ACCESS_MEMBER,
 	}
@@ -115,6 +117,14 @@ func TestOfficerMethodsRefuseMembersAndTheSignedOut(t *testing.T) {
 		rpctest.Refused(t, "SetRole as "+who, superOnly(c), connect.CodePermissionDenied, "Super admin access required.")
 	}
 	rpctest.Refused(t, "SetRole signed out", superOnly(r.anonymous()), connect.CodeUnauthenticated, "UNAUTHORIZED")
+
+	handover := func(c buzzv1connect.MemberServiceClient) error {
+		_, err := c.Handover(t.Context(), connect.NewRequest(&buzzv1.MemberServiceHandoverRequest{}))
+		return err
+	}
+	rpctest.Refused(t, "Handover as a member", handover(r.member()), connect.CodePermissionDenied, "Super admin access required.")
+	rpctest.Refused(t, "Handover as an officer", handover(r.officer()), connect.CodePermissionDenied, "Super admin access required.")
+	rpctest.Refused(t, "Handover signed out", handover(r.anonymous()), connect.CodeUnauthenticated, "UNAUTHORIZED")
 
 	// Nothing a refused call could write is there.
 	if r.role(t, "victim") != "MEMBER" {
@@ -207,7 +217,7 @@ func sessionServer(t *testing.T) (rig, func(token string) buzzv1connect.MemberSe
 	t.Helper()
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
-	svc := New(pool)
+	svc := New(pool, nil)
 	svc.limit = rpctest.Limiter(pool)
 	m := rpc.NewMux(rpc.Config{
 		Log:          &bytes.Buffer{},

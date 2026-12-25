@@ -46,7 +46,7 @@ func NewWithLimiter(pool *pgxpool.Pool, limit *ratelimit.Limiter) *Service {
 
 // currentSeats is the board, or nothing before the election tables exist.
 func (s *Service) currentSeats(ctx context.Context) ([]seat, error) {
-	seats, err := boardFromResults(ctx, s.q)
+	seats, _, err := boardFromResults(ctx, s.q)
 	if db.IsUndefinedTable(err) {
 		return nil, nil
 	}
@@ -137,7 +137,7 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[buzzv1.Headsh
 // seatHolder refuses a caller who holds no seat on the current board: the
 // check at the top of both verbs of /api/portal/headshot.
 func (s *Service) seatHolder(ctx context.Context, userID string) error {
-	seats, err := boardFromResults(ctx, s.q)
+	seats, _, err := boardFromResults(ctx, s.q)
 	if db.IsUndefinedTable(err) {
 		return rpc.Refuse(connect.CodeUnavailable, "Board photos are not ready yet.")
 	}

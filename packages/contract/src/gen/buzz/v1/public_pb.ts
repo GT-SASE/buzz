@@ -614,7 +614,7 @@ export const PublicService: GenService<{
     output: typeof PublicServiceRecruitingResponseSchema;
   },
   /**
-   * Board is who sits on the board, as the latest published election decided it.
+   * Board is who sits on the board, as the published elections decided it.
    *
    * @generated from rpc buzz.v1.PublicService.Board
    */

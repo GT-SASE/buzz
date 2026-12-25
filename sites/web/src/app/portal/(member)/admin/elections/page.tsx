@@ -1,3 +1,4 @@
+import { auth } from "@buzz/auth";
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,7 +30,8 @@ export default function AdminElectionsPage() {
 
 async function AdminElectionsBody() {
   const currentYear = schoolYear(new Date());
-  await Promise.all([
+  const [session] = await Promise.all([
+    auth(),
     prefetch(ElectionService.method.list, { year: currentYear }),
     prefetch(ElectionService.method.years, {}),
   ]);
@@ -46,7 +48,10 @@ async function AdminElectionsBody() {
         }
       />
       <Section size="sm">
-        <ElectionAdmin currentYear={currentYear} />
+        <ElectionAdmin
+          currentYear={currentYear}
+          superAdmin={session?.user.role === "SUPER_ADMIN"}
+        />
       </Section>
     </HydrateClient>
   );

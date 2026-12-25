@@ -125,7 +125,7 @@ func TestTheCronDrainsWhatARequestLeftBehind(t *testing.T) {
 	f, sent := owedAnnouncement(t)
 	secret := strings.Repeat("c", 40)
 	engine := newEngine(build{}, nil)
-	mountCron(engine, f, secret)
+	mountCron(engine, f, nil, secret)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+secret)

@@ -17,13 +17,14 @@ SELECT
   u.id AS user_id,
   u.name,
   ph.etag AS photo_version,
+  (u.email LIKE '%@removed.invalid')::boolean AS removed,
   count(b.id) AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"
 LEFT JOIN buzz_election_ballot b ON b."candidateId" = c.id
 LEFT JOIN buzz_board_photo ph ON ph."userId" = u.id
-WHERE p."electionId" = $1 AND c.status = 'approved'
+WHERE p."electionId" = ANY($1::text[]) AND c.status = 'approved'
 GROUP BY c.id, u.id, ph.etag
 ORDER BY u.name ASC
 `
@@ -33,12 +34,13 @@ type BoardCandidatesRow struct {
 	UserID       string
 	Name         pgtype.Text
 	PhotoVersion pgtype.Text
+	Removed      bool
 	Votes        int64
 }
 
 // Each approved candidate with their ballots and their stored photo's etag.
-func (q *Queries) BoardCandidates(ctx context.Context, electionid string) ([]BoardCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, boardCandidates, electionid)
+func (q *Queries) BoardCandidates(ctx context.Context, electionIds []string) ([]BoardCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, boardCandidates, electionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +53,64 @@ func (q *Queries) BoardCandidates(ctx context.Context, electionid string) ([]Boa
 			&i.UserID,
 			&i.Name,
 			&i.PhotoVersion,
+			&i.Removed,
 			&i.Votes,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const boardElections = `-- name: BoardElections :many
+WITH published AS (
+  SELECT e.id, e.title, e.year, e."createdAt",
+    (SELECT count(*) FROM buzz_election_position p WHERE p."electionId" = e.id) AS positions
+  FROM buzz_election e
+  WHERE e.phase = 'published'
+),
+board_main AS (
+  SELECT m."createdAt"
+  FROM published m
+  WHERE m.positions * 3 >= (
+    SELECT max(w.positions) FROM published w
+    WHERE w."createdAt" >= (SELECT max(n."createdAt") FROM published n) - interval '2 years'
+  )
+  ORDER BY m."createdAt" DESC
+  LIMIT 1
+)
+SELECT b.id, b.title, b.year
+FROM published b
+JOIN board_main ON b."createdAt" >= board_main."createdAt"
+ORDER BY b."createdAt" DESC
+`
+
+type BoardElectionsRow struct {
+	ID    string
+	Title string
+	Year  string
+}
+
+// The elections whose results make the board, newest first: the main election
+// and every published one newer than it. The main one is the newest with at
+// least a third as many positions as the largest published election of the two
+// years before the newest. So a special election never replaces the board,
+// however late it comes, and a new main election replaces the old one.
+// sites/web/src/data/board-seats.ts runs the same query.
+func (q *Queries) BoardElections(ctx context.Context) ([]BoardElectionsRow, error) {
+	rows, err := q.db.Query(ctx, boardElections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BoardElectionsRow
+	for rows.Next() {
+		var i BoardElectionsRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Year); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -75,19 +133,20 @@ func (q *Queries) BoardPhotoOwnerEmail(ctx context.Context, id string) (string, 
 }
 
 const boardPositions = `-- name: BoardPositions :many
-SELECT id, title
+SELECT id, title, "electionId" AS election_id
 FROM buzz_election_position
-WHERE "electionId" = $1
+WHERE "electionId" = ANY($1::text[])
 ORDER BY "sortOrder" ASC
 `
 
 type BoardPositionsRow struct {
-	ID    string
-	Title string
+	ID         string
+	Title      string
+	ElectionID string
 }
 
-func (q *Queries) BoardPositions(ctx context.Context, electionid string) ([]BoardPositionsRow, error) {
-	rows, err := q.db.Query(ctx, boardPositions, electionid)
+func (q *Queries) BoardPositions(ctx context.Context, electionIds []string) ([]BoardPositionsRow, error) {
+	rows, err := q.db.Query(ctx, boardPositions, electionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +154,7 @@ func (q *Queries) BoardPositions(ctx context.Context, electionid string) ([]Boar
 	var items []BoardPositionsRow
 	for rows.Next() {
 		var i BoardPositionsRow
-		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+		if err := rows.Scan(&i.ID, &i.Title, &i.ElectionID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -116,22 +175,6 @@ func (q *Queries) DeleteBoardPhoto(ctx context.Context, userid string) (int64, e
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const latestPublishedElection = `-- name: LatestPublishedElection :one
-SELECT id
-FROM buzz_election
-WHERE phase = 'published'
-ORDER BY year DESC, "createdAt" DESC
-LIMIT 1
-`
-
-// The election whose results make the board.
-func (q *Queries) LatestPublishedElection(ctx context.Context) (string, error) {
-	row := q.db.QueryRow(ctx, latestPublishedElection)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const saveBoardPhoto = `-- name: SaveBoardPhoto :exec

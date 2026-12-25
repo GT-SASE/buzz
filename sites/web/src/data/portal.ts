@@ -73,6 +73,12 @@ export const portalNav = [
 export const adminNav = [
   { href: "/portal/admin", label: "Events" },
   { href: "/portal/admin/members", label: "Members" },
+  // The sidebar lists it for super admins alone; its page and call check too.
+  {
+    href: "/portal/admin/handover",
+    label: "Officer handover",
+    superAdminOnly: true,
+  },
   { href: "/portal/admin/mentorship", label: "SASE KIN" },
   { href: "/portal/admin/committees", label: "Committees" },
   { href: "/portal/admin/elections", label: "Elections" },

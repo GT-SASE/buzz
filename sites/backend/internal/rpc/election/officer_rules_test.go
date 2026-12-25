@@ -302,13 +302,13 @@ func TestReviewingACandidateIsAuditedWithWhoTheyAre(t *testing.T) {
 	if len(rows) != 4 {
 		t.Fatalf("review audit rows = %d, want 4", len(rows))
 	}
-	for i, want := range []struct{ before, after, who string }{
-		{"pending", "approved", "Ada Runner"}, {"approved", "rejected", "Ada Runner"}, {"rejected", "pending", "Ada Runner"},
+	for i, want := range []struct{ before, after, who, id string }{
+		{"pending", "approved", "Ada Runner", "named"}, {"approved", "rejected", "Ada Runner", "named"}, {"rejected", "pending", "Ada Runner", "named"},
 		// A member with no name is told by their email.
-		{"pending", "approved", "nameless@gatech.edu"},
+		{"pending", "approved", "nameless@gatech.edu", "nameless"},
 	} {
 		a := rows[i]
-		if a.Actor != "boss" || a.TargetType != "election" || a.Label != "Board" || a.Before["status"] != want.before || a.After["status"] != want.after || a.After["candidate"] != want.who {
+		if a.Actor != "boss" || a.TargetType != "election" || a.Label != "Board" || a.Before["status"] != want.before || a.After["status"] != want.after || a.After["candidate"] != want.who || a.After["candidateUserId"] != want.id {
 			t.Errorf("review audit %d = %+v, want %+v", i, a, want)
 		}
 	}

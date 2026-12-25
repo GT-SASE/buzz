@@ -11,6 +11,7 @@ export const actionLabels: Record<AuditAction, string> = {
   "member.set_role": "Changed a role",
   "member.revoke_sessions": "Signed a member out everywhere",
   "member.set_graduation_year": "Changed a graduation year",
+  "member.remove": "Removed an account",
   "committee.set_status": "Moved an application",
   "event.manual_check_in": "Checked someone in",
   "event.remove_check_in": "Removed a check-in",
@@ -155,6 +156,8 @@ export function describeChange(row: {
       return "Deleted";
     case "export.election_tally":
       return rows(after?.rows);
+    case "member.remove":
+      return "Personal data deleted";
     case "board.remove_photo":
       return "Headshot taken down";
     case "page.create":

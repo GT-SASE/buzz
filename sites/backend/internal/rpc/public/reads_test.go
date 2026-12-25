@@ -447,9 +447,10 @@ func TestSeatedNowReadsTheBoardAsItIsAndLeavesTheKeptAnswerAlone(t *testing.T) {
 	if got, err := s.Seated(t.Context(), "winner"); err != nil || !got {
 		t.Fatalf("Seated(winner) = %v, %v, want true", got, err)
 	}
-	// The memo holds the board as it was; "nobody" takes the seat after it.
+	// The memo holds the board as it was; "nobody" takes the President's seat
+	// after it, in an election of that one seat.
 	exec(t, pool, `INSERT INTO buzz_election (id, year, title, phase) VALUES ('later', '9999-9999', 'Board', 'published')`)
-	exec(t, pool, `INSERT INTO buzz_election_position (id, "electionId", title, "sortOrder") VALUES ('chair', 'later', 'Chair', 0)`)
+	exec(t, pool, `INSERT INTO buzz_election_position (id, "electionId", title, "sortOrder") VALUES ('chair', 'later', 'President', 0)`)
 	exec(t, pool, `INSERT INTO buzz_election_candidate (id, "positionId", "userId", statement, status) VALUES ('c-later', 'chair', 'nobody', 's', 'approved')`)
 	exec(t, pool, `INSERT INTO buzz_election_ballot (id, "positionId", "candidateId") VALUES ('b-later', 'chair', 'c-later')`)
 
