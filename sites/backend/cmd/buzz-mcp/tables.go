@@ -312,22 +312,23 @@ func (t *dbTable) botDetail() string {
 // reDropTable is a DROP TABLE statement at the start of a line, up to its `;`.
 var reDropTable = regexp.MustCompile(`(?im)^[ 	]*DROP TABLE (?:IF EXISTS )?([^;]+);`)
 
-// laterBuzzUps is the Up section of each buzz migration after the baseline, in version
-// order. A Down section is not part of what a migration does.
-func (r repo) laterBuzzUps() ([]string, error) {
+// laterBuzzUps is the path and the Up section of each buzz migration after the
+// baseline, in version order. A Down section is not part of what a migration does.
+// An Up section starts its file, so its line numbers are the file's.
+func (r repo) laterBuzzUps() (files, ups []string, err error) {
 	dir := strings.Split(path.Dir(buzzSchemaFile), "/")
-	var ups []string
 	for _, name := range r.list(dir...) {
 		if !strings.HasSuffix(name, ".sql") || name == path.Base(buzzSchemaFile) {
 			continue
 		}
 		text, err := r.read(append(slices.Clone(dir), name)...)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		files = append(files, path.Dir(buzzSchemaFile)+"/"+name)
 		ups = append(ups, migrations.Up(text))
 	}
-	return ups, nil
+	return files, ups, nil
 }
 
 // droppedBuzzTables is the tables, as "schema.name", that the given Up sections of the
@@ -353,25 +354,36 @@ func droppedBuzzTables(ups []string) []string {
 }
 
 // tables is the buzz database's tables, then the bot's tables, enums and
-// domains, from the baseline migrations.
+// domains, from the baseline migrations and the buzz migrations after it.
 func (r repo) tables() ([]entry, error) {
 	var out []entry
 	buzz, err := r.read(strings.Split(buzzSchemaFile, "/")...)
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
-	ups, err := r.laterBuzzUps()
+	files, ups, err := r.laterBuzzUps()
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
 	dropped := droppedBuzzTables(ups)
-	// The later files follow the baseline, so the lines the entries point at are
-	// the baseline's, and a CREATE INDEX of a later file joins its table's indexes.
-	for _, t := range parseDump(buzz + "\n" + strings.Join(ups, "\n")).tables {
+	// The later files follow the baseline, so a CREATE INDEX of a later file joins
+	// its table's indexes. The baseline's line numbers are its own; a table a later
+	// file creates has that many lines to take off, and is in that file.
+	texts := append([]string{buzz}, ups...)
+	for _, t := range parseDump(strings.Join(texts, "\n")).tables {
 		if slices.Contains(dropped, t.schema+"."+t.name) {
 			continue
 		}
-		out = append(out, entry{t.name, t.name, t.buzzDetail(buzzSchemaFile)})
+		file := buzzSchemaFile
+		for i, text := range texts[:len(ups)] {
+			lines := strings.Count(text, "\n") + 1
+			if t.line <= lines {
+				break
+			}
+			t.line -= lines
+			file = files[i]
+		}
+		out = append(out, entry{t.name, t.name, t.buzzDetail(file)})
 	}
 	slices.SortFunc(out, func(a, b entry) int { return strings.Compare(a.name, b.name) })
 

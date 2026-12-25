@@ -3,7 +3,7 @@ import { toString as qrSvg } from "qrcode";
 import { Button, Eyebrow, PageHeader } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { mainSheet, posterHeading } from "~/components/site/layout";
-import { discord } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -25,7 +25,7 @@ const reasons = [
 ];
 
 export default async function DiscordPage() {
-  const invite = discord?.href ?? "";
+  const invite = (await getLinks()).discord?.href ?? "";
   const qr = invite
     ? await qrSvg(invite, {
         type: "svg",
@@ -49,6 +49,11 @@ export default async function DiscordPage() {
         >
           <div className="@container">
             <h2 className={posterHeading}>Open the invite</h2>
+            {!invite && (
+              <p className="text-lead mt-4">
+                The invite link is not up right now. Check back soon.
+              </p>
+            )}
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {invite && (
                 <Button
@@ -93,7 +98,7 @@ export default async function DiscordPage() {
                   role="img"
                   aria-label="QR code that opens the SASE GT Discord invite"
                   className="aspect-square w-full [&>svg]:h-full [&>svg]:w-full"
-                  // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- qr is SVG generated server-side from the constant invite URL
+                  // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- qr is SVG path data generated server-side from the https invite URL
                   dangerouslySetInnerHTML={{ __html: qr }}
                 />
               </div>

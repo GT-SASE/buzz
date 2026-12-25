@@ -11,6 +11,7 @@ import {
 } from "bun:test";
 
 import type { PublicEvent } from "../../sites/web/src/data/chapter-events";
+import { fakeSiteContent } from "../helpers/site-content";
 import { schoolYear } from "../../sites/web/src/lib/terms";
 
 mock.module("next/link", () => ({
@@ -48,6 +49,7 @@ mock.module("next/navigation", () => ({
   },
 }));
 
+fakeSiteContent();
 const { default: EventsPage } = await import("~/app/(marketing)/events/page");
 const { default: EventsMonthPage } =
   await import("~/app/(marketing)/events/month/[month]/page");

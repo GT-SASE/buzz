@@ -7,8 +7,8 @@ import {
 } from "~/components/site";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
-import { faqs } from "~/data/faq";
 import { joinHref, site } from "~/data/site";
+import { getFaqs } from "~/data/site-content";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 
@@ -21,37 +21,29 @@ export const metadata = withOwnShareImage(
   }),
 );
 
-const joiningIds = new Set([
-  "join",
-  "cost",
-  "heritage",
-  "major",
-  "mid-semester",
-]);
-
-const faqGroups = [
-  {
-    id: "joining",
-    title: "Joining & membership",
-    items: faqs.filter((faq) => joiningIds.has(faq.id)),
-  },
-  {
-    id: "chapter-life",
-    title: "Meetings, points & updates",
-    items: faqs.filter((faq) => !joiningIds.has(faq.id)),
-  },
+/** The two headings. Which one a question sits under is the officer's choice. */
+const headings = [
+  { id: "joining", group: "joining", title: "Joining & membership" },
+  { id: "chapter-life", group: "chapter", title: "Meetings, points & updates" },
 ] as const;
 
-const topicLinks = [
-  ...faqGroups.map((group) => ({ href: `#${group.id}`, label: group.title })),
-  { href: "#still-stuck", label: "Another question?" },
-];
+export default async function FaqPage() {
+  const faqs = await getFaqs();
+  const faqGroups = headings
+    .map((heading) => ({
+      ...heading,
+      items: faqs.filter((faq) => faq.group === heading.group),
+    }))
+    .filter((group) => group.items.length > 0);
+  const topicLinks = [
+    ...faqGroups.map((group) => ({ href: `#${group.id}`, label: group.title })),
+    { href: "#still-stuck", label: "Another question?" },
+  ];
 
-export default function FaqPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("FAQ", "/faq")} />
-      <JsonLd data={faqSchema(faqs)} />
+      {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
         title="Frequently asked questions"
         actions={<JumpPills label="FAQ topics" links={topicLinks} />}

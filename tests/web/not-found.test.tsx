@@ -25,6 +25,15 @@ mock.module(
   }),
 );
 
+const { SiteFooter } =
+  await import("../../sites/web/src/components/site/site-footer");
+// The slot reads the officers' links; the footer it draws is the one counted.
+mock.module("../../sites/web/src/components/site/site-footer-slot.tsx", () => ({
+  SiteFooterSlot: ({ dino }: { dino?: boolean }) => (
+    <SiteFooter dino={dino} socials={[]} packet={null} />
+  ),
+}));
+
 const { default: MarketingLayout } =
   await import("../../sites/web/src/app/(marketing)/layout");
 const { default: MarketingNotFound } =

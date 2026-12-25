@@ -10,7 +10,7 @@ import { mainSheet } from "~/components/site/layout";
 import { RecruitingGate } from "~/components/site/recruiting-gate";
 import { getCommitteeRecruiting } from "~/data/committee-recruiting";
 import { committeeExpectations, committees } from "~/data/committees";
-import { discord } from "~/data/site";
+import { getLinks } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -31,7 +31,10 @@ const expectations = committeeExpectations.filter(
 );
 
 export default async function WebsiteTeamPage() {
-  const cycle = await getCommitteeRecruiting();
+  const [cycle, { discord }] = await Promise.all([
+    getCommitteeRecruiting(),
+    getLinks(),
+  ]);
   const recruiting =
     cycle?.open && cycle.committees.some(({ id }) => id === "website")
       ? cycle

@@ -1,5 +1,5 @@
 import { AnnouncementSlot } from "~/components/site/announcement-slot";
-import { SiteFooter } from "~/components/site/site-footer";
+import { SiteFooterSlot } from "~/components/site/site-footer-slot";
 import { SiteNav } from "~/components/site/site-nav";
 import { SkipLink } from "~/components/site/skip-link";
 
@@ -30,7 +30,7 @@ export default function MarketingLayout({
       >
         {children}
       </main>
-      <SiteFooter />
+      <SiteFooterSlot />
     </>
   );
 }

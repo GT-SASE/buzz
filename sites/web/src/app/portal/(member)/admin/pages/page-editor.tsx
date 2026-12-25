@@ -18,14 +18,10 @@ import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
-import {
-  IMAGE_MAX_UPLOAD_BYTES,
-  IMAGE_MAX_UPLOAD_MB,
-  IMAGE_TOO_LARGE,
-  uploadFailure,
-} from "~/lib/upload-limit";
+import { IMAGE_MAX_UPLOAD_MB } from "~/lib/upload-limit";
 import { PageHistory } from "./page-history";
 import { revalidatePages } from "./revalidate-pages";
+import { PAGE_IMAGE_TYPES, uploadPageImage } from "./upload-page-image";
 
 const Markdown = lazy(() =>
   import("~/components/site/markdown").then((m) => ({ default: m.Markdown })),
@@ -169,26 +165,11 @@ function PageForm({ saved }: { saved: Page | null }) {
     unpublish.isPending;
 
   const upload = async (file: File) => {
-    if (file.size > IMAGE_MAX_UPLOAD_BYTES) {
-      toast.error(IMAGE_TOO_LARGE);
-      if (fileRef.current) fileRef.current.value = "";
-      return;
-    }
     setUploading(true);
     try {
-      const form = new FormData();
-      form.set("file", file);
-      const response = await fetch("/api/admin/page-image", {
-        method: "POST",
-        body: form,
-      });
-      if (!response.ok) {
-        toast.error(await uploadFailure(response, "The upload failed."));
-        return;
-      }
-      const result = (await response.json()) as { url?: string };
-      if (!result.url) {
-        toast.error("The upload failed.");
+      const result = await uploadPageImage(file);
+      if ("error" in result) {
+        toast.error(result.error);
         return;
       }
       const alt = file.name.replace(/\.[^.]+$/, "").replace(/[[\]]/g, "");
@@ -208,8 +189,6 @@ function PageForm({ saved }: { saved: Page | null }) {
         };
       });
       toast.success("Image added. Edit its description in the text.");
-    } catch {
-      toast.error("The upload failed.");
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -327,7 +306,7 @@ function PageForm({ saved }: { saved: Page | null }) {
               ref={fileRef}
               id="page-image-file"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PAGE_IMAGE_TYPES}
               aria-label="Image file"
               className="sr-only"
               onChange={(event) => {

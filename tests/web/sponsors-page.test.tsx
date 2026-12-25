@@ -2,6 +2,8 @@ import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
+import { fakeSiteContent } from "../helpers/site-content";
+
 mock.module("next/link", () => ({
   default: ({
     href,
@@ -50,30 +52,21 @@ const partners: Sponsor[] = [
 ];
 const pdf: SponsorPacket = { href: "/sponsors/sase-gt-sponsorship-packet.pdf" };
 
-// The page reads these two at render time, so a test can swap them.
-// A snapshot: mock.module patches the module in place, so the namespace would
-// call the mock back.
-const real = { ...(await import("../../sites/web/src/data/sponsors")) };
-// The partner list is shared and filled in place: the page holds this array.
-const partnerList: Sponsor[] = [];
-const state: { packet: SponsorPacket | null } = { packet: null };
-mock.module("../../sites/web/src/data/sponsors.ts", () => ({
-  ...real,
-  sponsors: partnerList,
-  packetAction: (packet: SponsorPacket | null = state.packet) =>
-    real.packetAction(packet),
-}));
+// What an officer has saved, which the page reads at render time.
+const { rows } = fakeSiteContent();
+// Go stores every field, an empty link as "".
+const save = (sponsors: Sponsor[], packet = "") =>
+  rows.set("sponsors", {
+    sponsors: sponsors.map((sponsor) => ({ href: "", ...sponsor })),
+    packet,
+  });
 const { SponsorWall } =
   await import("../../sites/web/src/components/site/sponsor-wall");
-const { packetAction } = real;
+const { packetAction } = await import("../../sites/web/src/data/sponsors");
 const { default: SponsorsPage } =
   await import("../../sites/web/src/app/(marketing)/sponsors/page");
 
-afterEach(() => {
-  cleanup();
-  partnerList.length = 0;
-  state.packet = null;
-});
+afterEach(cleanup);
 
 describe("SponsorWall", () => {
   it("renders nothing for an empty list, never a broken image", () => {
@@ -128,8 +121,8 @@ describe("packetAction", () => {
 });
 
 describe("/sponsors", () => {
-  it("invites the first partner when there are none, with no logo wall", () => {
-    const { container, getByRole, queryByText } = render(<SponsorsPage />);
+  it("invites the first partner when there are none, with no logo wall", async () => {
+    const { container, getByRole, queryByText } = render(await SponsorsPage());
 
     expect(
       getByRole("heading", { name: "Become our first partner." }),
@@ -142,9 +135,9 @@ describe("/sponsors", () => {
     expect(request.getAttribute("href")).toMatch(/^mailto:/);
   });
 
-  it("shows the wall and drops the invitation once partners exist", () => {
-    partnerList.push(...partners);
-    const { container, getByRole, queryByRole } = render(<SponsorsPage />);
+  it("shows the wall and drops the invitation once partners exist", async () => {
+    save(partners);
+    const { container, getByRole, queryByRole } = render(await SponsorsPage());
 
     expect(getByRole("heading", { name: "Our partners" })).toBeTruthy();
     expect(
@@ -153,9 +146,9 @@ describe("/sponsors", () => {
     expect(container.querySelectorAll("img")).toHaveLength(3);
   });
 
-  it("offers the PDF when one is set, and the email request otherwise", () => {
-    state.packet = pdf;
-    const { getByRole, queryByRole } = render(<SponsorsPage />);
+  it("offers the PDF when one is set, and the email request otherwise", async () => {
+    save([], pdf.href);
+    const { getByRole, queryByRole } = render(await SponsorsPage());
 
     const download = getByRole("link", {
       name: /Download the packet/,

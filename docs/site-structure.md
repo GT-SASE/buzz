@@ -14,7 +14,8 @@ together. The README has the one-diagram overview; each section below zooms into
 
 `app/(marketing)` is prerendered and never reads the session. A few pages touch the database,
 through the cached loaders in `data/`: the calendar on `/` and `/events`, the board, the open
-committee cycle on `/join`, the CMS pages and the announcement banner. The loaders read the Go
+committee cycle on `/join`, the CMS pages, the announcement banner and the text officers edit
+(FAQ, sponsors, social links, programs, trip photos). The loaders read the Go
 backend's tables with plain SQL through the pool of `@buzz/auth/db`, because no Connect method
 answers an anonymous caller.
 
