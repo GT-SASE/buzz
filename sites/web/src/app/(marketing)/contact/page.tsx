@@ -48,7 +48,7 @@ export default function ContactPage() {
     <>
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
       <PageHeader
-        title="Contact the chapter."
+        title="Contact the chapter"
         actions={
           <JumpPills label="Jump to contact section" links={audienceLinks} />
         }
@@ -57,7 +57,7 @@ export default function ContactPage() {
       <Section
         id="prospective"
         eyebrow="Prospective members"
-        title="Start at a general body meeting."
+        title="Start at a general body meeting"
         layout="split"
       >
         <div className={cn(mainSheet, "p-6 sm:p-8")}>
@@ -90,7 +90,7 @@ export default function ContactPage() {
         id="members"
         tone="pale"
         eyebrow="Current members"
-        title="Discord and email."
+        title="Discord and email"
       >
         <div className="grid gap-5 md:grid-cols-2">
           <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
@@ -139,7 +139,6 @@ export default function ContactPage() {
         id="partners"
         eyebrow="Corporate partners"
         title="Recruit from this chapter."
-        stacked
       >
         <Button href={packet.href} external={packet.external}>
           {packet.label}

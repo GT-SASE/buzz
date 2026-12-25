@@ -21,7 +21,7 @@ export default function StatusPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Status", "/status")} />
-      <PageHeader title="Site status." />
+      <PageHeader title="Site status" />
 
       <Section className="text-navy-deep">
         <UptimeBoard

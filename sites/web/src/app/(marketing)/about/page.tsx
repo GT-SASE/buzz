@@ -29,7 +29,7 @@ export default function AboutPage() {
     <>
       <JsonLd data={breadcrumbSchema("About", "/about")} />
       <PageHeader
-        title="About SASE GT."
+        title="About SASE GT"
         body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit for Asian heritage students and professionals in STEM."
       >
         <PhotoFrame
@@ -40,14 +40,14 @@ export default function AboutPage() {
         />
       </PageHeader>
 
-      <Section title="Our mission.">
+      <Section title="Our mission">
         <PillarGrid pillars={missionPillars} />
       </Section>
 
       <Section tone="pale">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-14">
           <div className="@container">
-            <h2 className={posterHeading}>History.</h2>
+            <h2 className={posterHeading}>History</h2>
             <div className="text-lead mt-6 space-y-5">
               <p>
                 SASE was founded nationally in November 2007. The Georgia Tech

@@ -16,13 +16,13 @@ const explore = [
 
 // On this ground the near-black --rule would be invisible, so the column
 // weight has to come from white instead.
-const column = "border-t-2 border-white/40 pt-6";
+const column = "border-t-2 border-white/40 pt-4 sm:pt-6";
 const columnLabel =
-  "text-eyebrow tracking-masthead font-black text-white/85 uppercase";
+  "text-eyebrow max-sm:tracking-caps sm:tracking-masthead font-black text-white/85 uppercase";
 // Block and taller than the text needs: these stack, and an inline-block at
 // py-1.5 gave a ~34px row on 0.9375rem copy, under the 44px touch target.
 const footerLink =
-  "group flex items-center justify-between gap-2 rounded-sm py-3 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright motion-safe:active:translate-y-px";
+  "group flex min-h-11 items-center justify-between gap-2 rounded-sm py-3 max-sm:py-2.5 font-semibold transition-colors hover:text-white hover:underline hover:underline-offset-4 active:text-gold-bright motion-safe:active:translate-y-px";
 
 export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
   const packet = packetAction();
@@ -33,14 +33,16 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
       {dino && (
         <SaseDino
           flip
-          className="absolute bottom-full left-5 h-16 sm:left-[calc(max(0px,(100%-72rem)/2)+1.5rem)] sm:h-20"
+          className="absolute bottom-full left-5 h-16 sm:left-[max(1.5rem,calc((100%-72rem)/2))] sm:h-20 [body:has([data-not-found])_&]:hidden"
         />
       )}
       <div className="bg-gold-bright h-0.5" />
-      <div className="max-w-content mx-auto px-5 py-16 sm:px-6">
-        <div className="grid gap-x-12 gap-y-14 sm:grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr_1.4fr]">
+      <div className="max-w-chrome mx-auto px-5 py-10 sm:px-6 sm:py-16">
+        {/* On a phone Explore runs down the left and Connect, then Partner, down
+            the right, with no lines between the rows. */}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 max-sm:grid-rows-[auto_auto_1fr] max-[22.5rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] sm:gap-x-12 sm:gap-y-14 md:grid-cols-[1.6fr_1fr_1fr_1.4fr] md:max-lg:gap-x-6 max-sm:[&_li]:border-0">
           <div
-            className={`${column} flex flex-col items-start sm:col-span-2 md:col-span-1`}
+            className={`${column} col-span-2 flex flex-col items-start max-sm:border-t-0 max-sm:pt-0 md:col-span-1`}
           >
             <Link
               href="/"
@@ -51,13 +53,13 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
             <TextLink
               href={`mailto:${site.email}`}
               tone="gold"
-              className="mt-3 min-h-11 py-3"
+              className="min-h-11 py-3 sm:mt-3"
             >
               {site.email}
             </TextLink>
           </div>
 
-          <div className={column}>
+          <div className={`${column} max-sm:row-span-2`}>
             <h2 className={columnLabel}>Explore</h2>
             <ul className="text-body-sm mt-2 divide-y divide-white/10">
               {explore.map((group) => (
@@ -95,20 +97,20 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
             </ul>
           </div>
 
-          <div className={column}>
+          <div className={`${column} max-sm:self-start`}>
             <h2 className={columnLabel}>Partner with us</h2>
             <TextLink
               href={packet.href}
               external={packet.external}
               tone="gold"
-              className="mt-4 min-h-11 py-3"
+              className="min-h-11 py-3 sm:mt-4"
             >
               {packet.label}
             </TextLink>
           </div>
         </div>
 
-        <div className="text-eyebrow tracking-caps mt-16 flex flex-col gap-4 border-t-2 border-white/20 pt-8 text-white/75 uppercase lg:flex-row lg:items-center lg:justify-between">
+        <div className="text-eyebrow tracking-caps mt-8 flex flex-col gap-1 border-t-2 border-white/20 pt-5 text-white/75 uppercase sm:mt-16 sm:gap-4 sm:pt-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
             <p className="font-semibold text-white/85">{site.name}</p>
             <p>Georgia Institute of Technology · Atlanta, GA</p>

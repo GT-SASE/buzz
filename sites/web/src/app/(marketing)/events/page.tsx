@@ -3,7 +3,7 @@ import Link from "next/link";
 import { eventArchivePath } from "~/app/portal/_lib/paths";
 import { Button, ClosingBand } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { raised } from "~/components/site/layout";
+import { chip, posterHeading } from "~/components/site/layout";
 import { EventsCalendar } from "~/components/site/month-grid";
 import { PastEventList } from "~/components/site/past-events";
 import {
@@ -29,9 +29,7 @@ export const metadata = pageMetadata({
 
 const pastHeading = (
   <div className="@container">
-    <h2 className="font-poster text-[clamp(2.75rem,14cqi,4.75rem)] leading-[0.86] lg:text-[clamp(3rem,23cqi,4.75rem)]">
-      Past events
-    </h2>
+    <h2 className={posterHeading}>Past events</h2>
   </div>
 );
 
@@ -76,7 +74,7 @@ export default async function EventsPage() {
       <section id="past" className="text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
         <div className="max-w-content mx-auto">
           {shownYear ? (
-            <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+            <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
               <div>
                 {pastHeading}
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-3">
@@ -97,10 +95,7 @@ export default async function EventsPage() {
                         <li key={year}>
                           <Link
                             href={eventArchivePath(year)}
-                            className={cn(
-                              "border-navy-deep text-navy-deep text-body-sm active:bg-dino-pale inline-flex min-h-11 items-center rounded-full border-2 bg-white px-4 py-2 font-bold tabular-nums",
-                              raised,
-                            )}
+                            className={cn(chip, "tabular-nums")}
                           >
                             {year}
                           </Link>

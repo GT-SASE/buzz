@@ -139,7 +139,7 @@ export default async function Home() {
         }}
       />
 
-      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
+      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-10 lg:pb-20">
         {/* The photo and the card share one grid cell, so they overlap without
             either being positioned out of the flow. */}
         <div className="max-w-content mx-auto grid">
@@ -218,21 +218,20 @@ export default async function Home() {
                   events={calendar}
                   tickets={tickets}
                 />
+                {hosted.length > 1 && (
+                  <Button
+                    href="/events"
+                    className="mt-6 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
+                  >
+                    All events
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
             <div className="border-navy-deep mt-10 rounded-[1.125rem] border-2 bg-white p-6 sm:p-8">
               <MoreDates message="No events are scheduled right now." />
             </div>
-          )}
-
-          {hosted.length > 1 && (
-            <Button
-              href="/events"
-              className="mt-9 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
-            >
-              All events
-            </Button>
           )}
         </div>
       </section>
@@ -473,7 +472,7 @@ export default async function Home() {
           </div>
           <p
             aria-hidden="true"
-            className="font-poster mt-14 text-[22.5cqi] leading-[0.8] whitespace-nowrap select-none"
+            className="font-poster mt-14 text-[22cqi] leading-[0.8] whitespace-nowrap select-none"
           >
             SASE GT
           </p>
