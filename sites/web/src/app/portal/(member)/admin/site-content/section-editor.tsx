@@ -110,7 +110,15 @@ function SectionForm<K extends SiteSection, D>({
   });
 
   const save = useMutation(SiteContentService.method.save, {
-    onSuccess: async () => {
+    // The draft as it was sent: more may be typed while the save runs.
+    onMutate: () => draft,
+    onSuccess: async ({ version }, _request, sent) => {
+      // Recorded before the section is read again, so the version that read
+      // brings is not taken for another officer's. The form stays mounted: a
+      // new one would drop keyboard focus and what was typed meanwhile.
+      const next = { version, draft: sent, builtIn: false };
+      setFilled(next);
+      setStart(next);
       toast.success(`Saved the ${spec.name}.`);
       await Promise.all([
         invalidate(SiteContentService.method.get),
@@ -130,6 +138,9 @@ function SectionForm<K extends SiteSection, D>({
   });
 
   const outdated = !save.isPending && latest.version > start.version;
+  // There is a saved row and it cannot be read: saving what is shown, changed
+  // or not, is how it is replaced.
+  const unreadable = start.builtIn && start.version > 0;
   const dirty = JSON.stringify(draft) !== JSON.stringify(start.draft);
   const problems = save.error ? violations(save.error) : [];
 
@@ -147,22 +158,10 @@ function SectionForm<K extends SiteSection, D>({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        const sent = draft;
-        save.mutate(
-          {
-            content: { section: spec.toContent(sent) },
-            expectedVersion: start.version,
-          },
-          // The form stays mounted: a new one would drop keyboard focus, and
-          // anything typed while the save ran.
-          {
-            onSuccess: ({ version }) => {
-              const next = { version, draft: sent, builtIn: false };
-              setFilled(next);
-              setStart(next);
-            },
-          },
-        );
+        save.mutate({
+          content: { section: spec.toContent(draft) },
+          expectedVersion: start.version,
+        });
       }}
     >
       <FormFilled value={filled}>
@@ -195,7 +194,7 @@ function SectionForm<K extends SiteSection, D>({
           ref={saveButton}
           type="submit"
           className="h-auto min-h-11 px-5 py-2.5"
-          disabled={save.isPending || outdated || !dirty}
+          disabled={save.isPending || outdated || !(dirty || unreadable)}
         >
           {save.isPending ? "Saving..." : `Save ${spec.name}`}
         </SoftButton>

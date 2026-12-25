@@ -45,19 +45,24 @@ const { siteContentDefaults } =
 const { SiteContentEditor } =
   await import("../../sites/web/src/app/portal/(member)/admin/site-content/site-content-editor");
 
-/** What Go has stored, by section, and every save it was sent. */
-let stored: Map<string, { version: number; content: object }>;
+/**
+ * What Go has stored, by section, and every save it was sent. A row with no
+ * content is one Go cannot read.
+ */
+let stored: Map<string, { version: number; content?: object }>;
 /** The versions saved before the stored one, oldest first. */
 let earlier: Map<string, { version: number; content: object }[]>;
 let sent: SiteContentServiceSaveRequest[];
 let refusal: ConnectError | null;
-/** A save waits for this, when set. */
+/** A save waits for this, when set, and a read for `holdReads`. */
 let hold: Promise<void> | null;
+let holdReads: Promise<void> | null;
 let readFails: boolean;
 
 const go = (router: ConnectRouter) =>
   router.service(SiteContentService, {
-    get: ({ section, before }) => {
+    get: async ({ section, before }) => {
+      await holdReads;
       if (readFails) throw new ConnectError("Down.", Code.Unavailable);
       const row = before
         ? earlier.get(section)?.findLast((old) => old.version < before)
@@ -65,7 +70,7 @@ const go = (router: ConnectRouter) =>
       return row
         ? {
             version: row.version,
-            content: create(SiteContentSchema, row.content),
+            content: row.content && create(SiteContentSchema, row.content),
           }
         : {};
     },
@@ -85,6 +90,7 @@ beforeEach(() => {
   sent = [];
   refusal = null;
   hold = null;
+  holdReads = null;
   readFails = false;
   toast.success.mockClear();
   toast.error.mockClear();
@@ -115,6 +121,14 @@ const values = (panel: HTMLElement, selector: string) =>
   );
 
 const saved = (i = 0) => sent[i]!.content!.section;
+
+/** A stored sponsor tiers document with one tier. */
+const tiers = (name: string) => ({
+  section: {
+    case: "sponsorTiers",
+    value: { tiers: [{ tier: name, amount: "1", perks: [] }] },
+  },
+});
 
 describe("a section nobody has saved", () => {
   it("starts from the text in the code and saves with version 0", async () => {
@@ -199,6 +213,44 @@ describe("after a save", () => {
     expect(sent[1]!.expectedVersion).toBe(1);
   });
 
+  it("counts as saved before the section is read again", async () => {
+    const { panel, form, save, user } = await open("Sponsor tiers");
+    await user.type(amount(panel), "!");
+    const { promise, resolve: release } = Promise.withResolvers<void>();
+    holdReads = promise;
+    await user.click(save);
+
+    // The save has answered; the read that follows it has not.
+    await waitFor(() =>
+      expect(form.queryByText("You have unsaved changes.")).toBeNull(),
+    );
+    expect(save.textContent).toBe("Saving...");
+    stored.set("sponsorTiers", { version: 1, content: tiers("Mine") });
+    release();
+    await waitFor(() => expect(save.textContent).toBe("Save tiers"));
+    expect(
+      form.queryByRole("button", { name: "Load their version", hidden: true }),
+    ).toBeNull();
+  });
+
+  it("says someone else saved when they did before that read", async () => {
+    const { panel, form, save, user } = await open("Sponsor tiers");
+    await user.type(amount(panel), "!");
+    const { promise, resolve: release } = Promise.withResolvers<void>();
+    holdReads = promise;
+    await user.click(save);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // This save made version 1. Theirs lands before it is read back.
+    stored.set("sponsorTiers", { version: 2, content: tiers("Theirs") });
+    release();
+
+    await form.findByRole("button", {
+      name: "Load their version",
+      hidden: true,
+    });
+    expect(held(save)).toBe(true);
+  });
+
   it("changes nothing when reading the section again fails", async () => {
     const { panel, form, save, user } = await open("Sponsor tiers");
     await user.type(amount(panel), "!");
@@ -215,6 +267,24 @@ describe("after a save", () => {
     await user.click(save);
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]!.expectedVersion).toBe(1);
+  });
+});
+
+describe("a saved section that cannot be read", () => {
+  it("can be saved as it is shown, which replaces it", async () => {
+    stored.set("sponsorTiers", { version: 3 });
+    const { form, save, user } = await open("Sponsor tiers");
+
+    expect(
+      form.getByText("Showing the text built into the site."),
+    ).toBeTruthy();
+    expect(held(save)).toBe(false);
+    await user.click(save);
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.expectedVersion).toBe(3);
+    await waitFor(() => expect(save.textContent).toBe("Save tiers"));
+    expect(held(save)).toBe(true);
   });
 });
 
@@ -246,12 +316,6 @@ describe("unsaved changes", () => {
 });
 
 describe("the previous version", () => {
-  const tiers = (name: string) => ({
-    section: {
-      case: "sponsorTiers",
-      value: { tiers: [{ tier: name, amount: "1", perks: [] }] },
-    },
-  });
   const names = (panel: HTMLElement) =>
     values(panel, 'input[id^="tier-name-"]');
   const previous = (form: ReturnType<typeof within>) =>
