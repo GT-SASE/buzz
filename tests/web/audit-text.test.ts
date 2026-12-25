@@ -79,13 +79,13 @@ describe("describeChange", () => {
         "event.update",
         { location: "Klaus 1116", seats: 40 },
         { location: "CULC 144", seats: 60 },
-        "location Klaus 1116 to CULC 144, seats 40 to 60",
+        "Location Klaus 1116 to CULC 144, seats 40 to 60",
       ],
       [
         "event.update_series",
         { title: "GBM" },
         { title: "Weekly GBM", occurrences: 6 },
-        "title GBM to Weekly GBM, 6 events",
+        "Title GBM to Weekly GBM, 6 events",
       ],
       ["event.archive", {}, { archived: true }, "Archived"],
       [
@@ -224,6 +224,41 @@ describe("describeChange", () => {
       "Added Events Director, 3 winners",
     );
     expect(said({}, { added: "Treasurer", seats: 1 })).toBe("Added Treasurer");
+  });
+
+  it("names an edited field in words, not by the row's key", () => {
+    expect(
+      describeChange({
+        action: "event.update",
+        before: {
+          pointsValue: 5,
+          startsAt: "2026-11-24T23:00:00.000Z",
+          location: null,
+          seats: "no limit",
+          description: null,
+        },
+        after: {
+          pointsValue: 10,
+          startsAt: "2026-11-25T23:00:00.000Z",
+          location: "CULC 144",
+          seats: 40,
+          description: "changed",
+        },
+      }),
+    ).toBe(
+      "Points 5 to 10, start 2026-11-24 23:00 UTC to 2026-11-25 23:00 UTC, location none to CULC 144, seats no limit to 40, description",
+    );
+    expect(
+      describeChange({
+        action: "event.create",
+        before: null,
+        after: {
+          startsAt: "2026-11-24T23:00:00.000Z",
+          points: 10,
+          seats: "no limit",
+        },
+      }),
+    ).toBe("2026-11-24 23:00 UTC, 10 points, no seat limit");
   });
 
   it("does not throw on a row with no detail", () => {

@@ -47,18 +47,16 @@ async function AdminEventsBody() {
         }
       />
 
-      <div className="flex flex-col">
-        <HydrateClient>
-          <Overview />
+      <HydrateClient>
+        {/* The events are the job; the figures can wait. */}
+        <Section size="sm" className="border-navy-deep border-b-2">
+          <AdminEvents />
+        </Section>
 
-          <Attendance />
+        <Overview />
 
-          {/* On a phone the events are the job; the figures can wait. */}
-          <Section size="sm" className="order-first md:order-none">
-            <AdminEvents />
-          </Section>
-        </HydrateClient>
-      </div>
+        <Attendance />
+      </HydrateClient>
     </>
   );
 }

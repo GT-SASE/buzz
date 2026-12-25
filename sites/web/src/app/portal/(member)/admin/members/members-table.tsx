@@ -115,7 +115,7 @@ function RosterTable({
 }) {
   return (
     <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-      <Table label="Members" className="min-w-[52rem] text-left">
+      <Table label="Members" className="min-w-[44rem] text-left">
         <TableCaption className="sr-only">Members</TableCaption>
         <TableHeader>
           <TableRow>
@@ -127,7 +127,6 @@ function RosterTable({
               onSort={onSort}
               className="w-full pr-6 font-semibold"
             />
-            <TableHead className={cn(columnHeading, "pr-6")}>Email</TableHead>
             <TableHead className={cn(columnHeading, "pr-6")}>Role</TableHead>
             <TableHead className={cn(columnHeading, "pr-6")}>
               Class of
@@ -214,10 +213,9 @@ function MemberRow({
         >
           {member.name ?? "—"}
         </Link>
-      </TableCell>
-
-      <TableCell className="text-ink-muted text-body-sm py-3.5 pr-6">
-        {member.email}
+        <p className="text-ink-muted text-body-sm wrap-anywhere">
+          {member.email}
+        </p>
       </TableCell>
 
       <TableCell className="py-3.5 pr-6">
@@ -250,9 +248,7 @@ function SkeletonRows() {
         <TableRow key={index}>
           <TableCell className="py-4 pr-6">
             <Skeleton className="h-4 w-40" />
-          </TableCell>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="h-3 w-52" />
+            <Skeleton className="mt-2 h-3 w-52" />
           </TableCell>
           <TableCell className="py-4 pr-6">
             <Skeleton className="h-5 w-16 rounded-full" />

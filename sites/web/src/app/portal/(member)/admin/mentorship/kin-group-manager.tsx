@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { MoreActions } from "~/app/portal/_components/more-actions";
 import { seatsLabel } from "~/app/portal/(member)/mentorship/kin-groups";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -306,25 +307,33 @@ export function KinGroupManager({
                 </p>
               )}
               {!readOnly && (
-                <div className="border-navy-deep mt-4 flex flex-wrap gap-2 border-t-2 pt-3">
-                  <ConfirmDialog
-                    title={`Give everyone in ${group.name} 5 KIN points?`}
-                    body={`Adds 5 points to ${group.memberCount === 1 ? "its 1 member" : `each of its ${group.memberCount} members`}. There is no undo.`}
-                    action="Award points"
-                    onConfirm={() =>
-                      award.mutate({ groupId: group.id, points: 5 })
+                <div className="border-navy-deep mt-4 border-t-2 pt-3">
+                  <MoreActions
+                    label={`More for ${group.name}`}
+                    primary={
+                      <ConfirmDialog
+                        title={`Give everyone in ${group.name} 5 KIN points?`}
+                        body={`Adds 5 points to ${group.memberCount === 1 ? "its 1 member" : `each of its ${group.memberCount} members`}. There is no undo.`}
+                        action="Award points"
+                        onConfirm={() =>
+                          award.mutate({ groupId: group.id, points: 5 })
+                        }
+                      >
+                        <Action
+                          tone="primary"
+                          disabled={award.isPending || group.memberCount === 0}
+                          aria-label={`+5 whole group, ${group.name}`}
+                          // Beside "More" on a 320px phone.
+                          className="px-3"
+                        >
+                          +5 whole group
+                        </Action>
+                      </ConfirmDialog>
                     }
                   >
-                    <Action
-                      tone="quiet"
-                      disabled={award.isPending || group.memberCount === 0}
-                      aria-label={`+5 whole group, ${group.name}`}
-                    >
-                      +5 whole group
-                    </Action>
-                  </ConfirmDialog>
-                  <GroupDialog group={group} />
-                  <DeleteGroup group={group} />
+                    <GroupDialog group={group} />
+                    <DeleteGroup group={group} />
+                  </MoreActions>
                 </div>
               )}
             </li>

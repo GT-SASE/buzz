@@ -15,7 +15,7 @@ import { MemberCard } from "~/app/portal/_components/member-card";
 import { SignOutButton } from "~/app/portal/_components/portal-ui";
 import { formatMonth } from "~/app/portal/_lib/format";
 import { requireSession } from "~/app/portal/_lib/session";
-import { panel, raised, sectionTitle } from "~/app/portal/_components/styles";
+import { raised, sectionTitle } from "~/app/portal/_components/styles";
 import { Separator } from "~/components/ui/separator";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { logLoadError } from "~/lib/log-error";
@@ -31,11 +31,8 @@ export const metadata: Metadata = {
   title: "My card",
 };
 
-const shortcut = cn(
-  panel,
-  raised,
-  "hover:bg-dino-pale flex min-h-11 items-center justify-between gap-4 px-5 py-4",
-);
+const shortcut =
+  "hover:bg-dino-pale active:bg-dino-pale flex min-h-[3.25rem] items-center justify-between gap-4 px-1 py-3";
 
 /**
  * The whole member portal, on one screen: the card is the heading, the check-in
@@ -86,6 +83,7 @@ async function DashboardBody() {
   const { stats, attended, upcoming } = home;
 
   const open = upcoming.filter((event) => event.checkInOpen);
+  const toCheckIn = open.some((event) => event.attendedAt === null);
 
   const checkInCard = (
     <Link
@@ -119,11 +117,15 @@ async function DashboardBody() {
     </Link>
   );
 
+  // Below xl the two columns are one, and a check-in still to do leads it.
+  const stackedCheckIn = <div className="xl:hidden">{checkInCard}</div>;
+
   return (
     <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-10">
       <h1 className="sr-only">My card</h1>
       <div className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14">
-        <div className="grid gap-5 lg:gap-8">
+        <div className="grid gap-6 lg:gap-8">
+          {toCheckIn && stackedCheckIn}
           <MemberCard
             name={session.user.name ?? session.user.email ?? "Member"}
             memberSince={
@@ -134,7 +136,7 @@ async function DashboardBody() {
             tierPoints={stats.totalPoints}
             term={semesterLabel(semester(new Date()))}
           />
-          <div className="xl:hidden">{checkInCard}</div>
+          {!toCheckIn && stackedCheckIn}
           {kin && kin.status !== "withdrawn" && (
             <KinCard
               name={session.user.name ?? session.user.email ?? "Member"}
@@ -149,8 +151,15 @@ async function DashboardBody() {
           <div className="hidden xl:block">{checkInCard}</div>
 
           <nav aria-label="Portal shortcuts" className="xl:mt-10">
-            <h2 className={sectionTitle}>Around the portal</h2>
-            <ul className="mt-3 grid gap-4 sm:grid-cols-2">
+            <h2
+              className={cn(
+                sectionTitle,
+                "border-navy-deep border-b-[3px] pb-2",
+              )}
+            >
+              Around the portal
+            </h2>
+            <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2">
               {(
                 [
                   {
@@ -175,7 +184,7 @@ async function DashboardBody() {
                   },
                 ] as const
               ).map((item) => (
-                <li key={item.href} className="grid sm:last:col-span-2">
+                <li key={item.href}>
                   <Link href={item.href} className={shortcut}>
                     <span className="text-navy-deep min-w-0 text-lg font-extrabold">
                       {item.title}
@@ -187,27 +196,28 @@ async function DashboardBody() {
                   </Link>
                 </li>
               ))}
+              {(!!recruiting?.open || hasApplication) && (
+                <li>
+                  <Link href="/portal/committees" className={shortcut}>
+                    <span className="min-w-0">
+                      <span className="text-navy-deep block text-lg font-extrabold">
+                        Committees
+                      </span>
+                      <span className="text-ink-muted mt-1 block text-sm">
+                        {recruiting?.open
+                          ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
+                          : "Check the status of your application."}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="text-navy-deep size-5 shrink-0"
+                    />
+                  </Link>
+                </li>
+              )}
             </ul>
           </nav>
-
-          {(!!recruiting?.open || hasApplication) && (
-            <Link href="/portal/committees" className={cn(shortcut, "mt-4")}>
-              <span className="min-w-0">
-                <span className="text-navy-deep block text-lg font-extrabold">
-                  Committees
-                </span>
-                <span className="text-ink-muted mt-1 block text-sm">
-                  {recruiting?.open
-                    ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
-                    : "Check the status of your application."}
-                </span>
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="text-navy-deep size-5 shrink-0"
-              />
-            </Link>
-          )}
 
           {open.length !== 1 && (
             <EventRows

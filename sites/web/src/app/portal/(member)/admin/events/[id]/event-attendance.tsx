@@ -19,7 +19,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { formatClock } from "~/lib/event-time";
-import { kicker } from "~/app/portal/_components/styles";
+import { kicker, livePill } from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
@@ -69,14 +69,14 @@ function CheckInStatus({
       variant="outline"
       className={cn(
         "text-body-sm gap-2.5 px-4 py-1.5 font-bold",
-        open && "bg-gold-bright/15 text-gold-ink border-gold-bright/45",
+        open && livePill,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
           "size-2.5 rounded-full",
-          open ? "bg-gold-bright" : "border-ink-muted border",
+          open ? "bg-navy-deep" : "border-ink-muted border",
         )}
       />
       {open
@@ -206,7 +206,8 @@ function RosterCards({
           <p className="text-ink-muted text-body-sm mt-2 tabular-nums">
             {formatEventTime(row.checkedInAt)}
           </p>
-          <div className="mt-3">
+          {/* The button's side padding would indent its word. */}
+          <div className="mt-3 -ml-4">
             <RemoveCheckIn
               name={row.name ?? row.email}
               points={row.pointsEarned}
@@ -525,7 +526,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         </div>
 
         {/* Quick event stats */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 content-start gap-3 sm:gap-4">
           <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
             <span className="text-navy-deep text-xs font-bold">Attendance</span>
             <div className="mt-4">

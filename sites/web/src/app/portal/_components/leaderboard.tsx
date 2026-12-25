@@ -155,17 +155,17 @@ export function Leaderboard({
           <li
             key={row.rank}
             className={cn(
-              "flex items-baseline justify-between gap-3 px-2 py-3",
+              "grid grid-cols-[minmax(1.75rem,max-content)_minmax(0,1fr)_auto] items-baseline gap-3 px-2 py-3",
               row.isYou && "bg-dino-pale hover:bg-dino-pale",
             )}
           >
-            <p className="min-w-0">
-              <span className="font-poster text-gold-ink text-xl tabular-nums">
-                {row.rank}
-              </span>
+            <span className="font-poster text-gold-ink text-xl tabular-nums">
+              {row.rank}
+            </span>
+            <p className="min-w-0 wrap-anywhere">
               <span
                 className={cn(
-                  "text-navy-deep ml-3",
+                  "text-navy-deep",
                   row.isYou ? "font-extrabold" : "font-semibold",
                 )}
               >
@@ -184,13 +184,11 @@ export function Leaderboard({
           </li>
         ))}
         {pinned && (
-          <li className="border-navy-deep bg-dino-pale flex items-baseline justify-between gap-3 border-t-[3px] px-2 py-3">
-            <p className="min-w-0">
-              <span className="font-poster text-gold-ink text-xl tabular-nums">
-                {pinned.rank}
-              </span>
-              <span className="text-navy-deep ml-3 font-extrabold">You</span>
-            </p>
+          <li className="border-navy-deep bg-dino-pale grid grid-cols-[minmax(1.75rem,max-content)_minmax(0,1fr)_auto] items-baseline gap-3 border-t-[3px] px-2 py-3">
+            <span className="font-poster text-gold-ink text-xl tabular-nums">
+              {pinned.rank}
+            </span>
+            <p className="text-navy-deep min-w-0 font-extrabold">You</p>
             <p className="font-poster text-navy-deep shrink-0 text-right text-xl tabular-nums">
               {pinned.totalPoints}
               <span className="text-ink-muted block font-sans text-xs font-medium tracking-normal normal-case">
