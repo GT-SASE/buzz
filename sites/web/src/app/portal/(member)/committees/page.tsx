@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { requireSession } from "~/app/portal/_lib/session";
+import { getLinks } from "~/data/site-content";
 import { Toaster } from "~/components/ui/sonner";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
@@ -24,10 +25,11 @@ export default function CommitteeApplyPage() {
 async function CommitteeApplyBody() {
   await requireSession("/portal/committees");
   void prefetch(CommitteeService.method.mine, {});
+  const { committeeDiscord } = await getLinks();
 
   return (
     <HydrateClient>
-      <CommitteeApplyForm />
+      <CommitteeApplyForm discordHref={committeeDiscord} />
       <Toaster position="bottom-center" />
     </HydrateClient>
   );

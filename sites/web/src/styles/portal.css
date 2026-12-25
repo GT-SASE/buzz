@@ -20,6 +20,9 @@ body:has(.portal-scope) {
   --border: var(--navy-deep);
   --input: var(--navy-deep);
 
+  /* Inherited, so every checkbox and radio; `accent-white` on one still wins. */
+  accent-color: var(--navy);
+
   /* Every Button. Not by data-slot: a dialog trigger replaces it on its child. */
   :is(
     [data-variant][data-size],
@@ -208,5 +211,133 @@ body:has(.portal-scope) {
   /* Sonner sets this inline on the toaster, so it takes !important. */
   [data-sonner-toaster] {
     --border-radius: 1.125rem !important;
+  }
+
+  /* A native select, drawn as the custom one: its chevron, 14px in. */
+  select:not([multiple]) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002240' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem;
+  }
+
+  [data-slot="select-trigger"] {
+    padding-right: 0.875rem;
+
+    > svg {
+      color: var(--navy-deep);
+      opacity: 1;
+    }
+  }
+
+  /* Toasts in the site's face, edge and shadow, not the library's. */
+  [data-sonner-toaster] {
+    font-family: inherit;
+  }
+
+  [data-sonner-toast][data-styled="true"] {
+    border: 2px solid var(--navy-deep);
+    box-shadow: 4px 4px 0 var(--navy-deep);
+
+    &:focus-visible {
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 5px;
+    }
+  }
+}
+
+/*
+ * The phone's bottom bar (portal-sidebar.tsx) is fixed over the page. Keep the
+ * end of every page, a focused control and the toasts clear of it.
+ */
+@media (width < 64rem) {
+  html:has(.portal-tabs) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(.portal-tabs) {
+    --tab-bar: calc(4rem + 2px + env(safe-area-inset-bottom));
+
+    #content {
+      padding-bottom: var(--tab-bar);
+    }
+
+    [data-sonner-toaster][data-y-position="bottom"] {
+      bottom: calc(var(--tab-bar) + 0.75rem);
+    }
+  }
+}
+
+/*
+ * A long form in a dialog fills a phone's screen: the fields scroll, the buttons
+ * stay at the bottom and, with fit-above-keyboard.ts, above the keyboard.
+ */
+@media (width < 40rem) {
+  body:has(.portal-scope) [data-slot="dialog-content"].portal-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    top: var(--sheet-top, 0px);
+    left: 0;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    height: var(--sheet-height, 100dvh);
+    max-height: none;
+    overflow: hidden;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+
+    > [data-slot="dialog-header"] {
+      padding: max(1.25rem, env(safe-area-inset-top)) 3.5rem 0.75rem 1.25rem;
+      border-bottom: 2px solid var(--navy-deep);
+      text-align: left;
+    }
+
+    > form {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 0;
+      min-height: 0;
+    }
+
+    /* The room goes to the fields; the description is still read out. */
+    [data-slot="dialog-description"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .portal-sheet-body {
+      flex: 1;
+      align-content: start;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 1.25rem;
+    }
+
+    .portal-sheet-foot {
+      flex-direction: row;
+      margin: 0;
+      padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+      border-top: 2px solid var(--navy-deep);
+
+      > * {
+        flex: 1;
+        min-height: 3rem;
+      }
+    }
+
+    > button.absolute {
+      top: max(0.125rem, env(safe-area-inset-top));
+    }
   }
 }

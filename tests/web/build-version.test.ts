@@ -25,9 +25,10 @@ describe("appBuild", () => {
     });
   });
 
-  it("rolls into minor at 100 patches", () => {
-    expect(appBuild("2.5.0", fakeGit("100").git).version).toBe("2.6.0");
-    expect(appBuild("2.5.0", fakeGit("250").git).version).toBe("2.7.50");
+  it("rolls into minor at 10 patches", () => {
+    expect(appBuild("2.5.0", fakeGit("9").git).version).toBe("2.5.9");
+    expect(appBuild("2.5.0", fakeGit("10").git).version).toBe("2.6.0");
+    expect(appBuild("2.5.0", fakeGit("25").git).version).toBe("2.7.5");
   });
 
   it("deepens a shallow clone before counting", () => {

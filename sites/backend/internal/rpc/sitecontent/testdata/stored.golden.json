@@ -1,0 +1,46 @@
+{
+  "faq": {
+    "items": [
+      {
+        "id": "cost",
+        "q": "Are there dues?",
+        "a": "No.\nCome to a meeting.",
+        "group": "joining",
+        "onJoin": true
+      }
+    ]
+  },
+  "sponsorTiers": {
+    "tiers": [{ "tier": "Gold", "amount": "$2,500", "perks": ["A dinner"] }]
+  },
+  "sponsors": {
+    "sponsors": [
+      {
+        "name": "Invented Robotics",
+        "logo": "/page-image/a1",
+        "href": "https://robotics.example"
+      }
+    ],
+    "packet": "https://files.example/packet.pdf"
+  },
+  "links": {
+    "socials": [
+      {
+        "id": "discord",
+        "label": "Discord",
+        "href": "https://discord.example/invite"
+      }
+    ],
+    "committeeDiscord": "https://discord.example/committees"
+  },
+  "programs": {
+    "programs": [
+      { "slug": "socials", "body": "New body.", "detail": "New detail." }
+    ]
+  },
+  "gallery": {
+    "heading": "A trip.",
+    "lead": "One photo.",
+    "photos": [{ "src": "/page-image/b2", "alt": "A group outdoors." }]
+  }
+}

@@ -119,15 +119,15 @@ func TestNoElectionRequestNamesAMember(t *testing.T) {
 		"Current":            nil,
 		"Nominate":           {"position_id", "statement"},
 		"WithdrawNomination": {"candidate_id"},
-		"Vote":               {"position_id", "candidate_id"},
+		"Vote":               {"position_id", "candidate_id", "candidate_ids"},
 		// An officer's calls name an election, a position or a candidate, never a
 		// member to act as.
 		"Years":              nil,
 		"List":               {"year"},
 		"Create":             {"title", "positions", "opens_at", "closes_at", "min_check_ins"},
 		"Configure":          {"election_id", "opens_at", "clear_opens_at", "closes_at", "clear_closes_at", "min_check_ins"},
-		"AddPosition":        {"election_id", "title"},
-		"RenamePosition":     {"position_id", "title"},
+		"AddPosition":        {"election_id", "title", "seats"},
+		"RenamePosition":     {"position_id", "title", "seats"},
 		"RemovePosition":     {"position_id"},
 		"SetCandidateStatus": {"candidate_id", "status"},
 		"SetPhase":           {"election_id", "phase"},

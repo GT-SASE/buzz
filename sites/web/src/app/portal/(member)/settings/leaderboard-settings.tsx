@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { SoftButton } from "~/app/portal/_components/controls";
+import { SaveButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -79,13 +79,9 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
             </span>
           </span>
         </label>
-        <SoftButton
-          type="submit"
-          disabled={save.isPending || hideName === saved}
-          className="h-12 w-full sm:w-auto"
-        >
-          {save.isPending ? "Saving..." : "Save leaderboard setting"}
-        </SoftButton>
+        <SaveButton changed={hideName !== saved} saving={save.isPending}>
+          Save leaderboard setting
+        </SaveButton>
       </form>
     </div>
   );

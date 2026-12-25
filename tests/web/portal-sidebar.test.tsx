@@ -20,7 +20,7 @@ mock.module("next/link", () => ({
   ),
 }));
 
-const { SidebarContents } =
+const { PortalTabs, SidebarContents } =
   await import("~/app/portal/_components/portal-sidebar");
 const { adminNav, portalNav } = await import("~/data/portal");
 
@@ -163,5 +163,96 @@ describe("portal sidebar", () => {
     await userEvent.click(nav.getByRole("link", { name: "My card" }));
     await userEvent.click(screen.getByRole("link", { name: "Officer" }));
     expect(onNavigate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the phone's bottom bar", () => {
+  function tabsAt(
+    pathname: string,
+    officerView = false,
+    onMenu: () => void = () => undefined,
+  ) {
+    render(
+      <PortalTabs
+        pathname={pathname}
+        officerView={officerView}
+        onMenu={onMenu}
+      />,
+    );
+    return within(screen.getByRole("navigation", { name: "Portal tabs" }));
+  }
+
+  const current = (element: HTMLElement) =>
+    element.getAttribute("aria-current");
+
+  it("has Card, Check in, Events and Menu, and marks the page it is on", () => {
+    const bar = tabsAt("/portal");
+    expect(bar.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Card",
+      "Check in",
+      "Events",
+    ]);
+    expect(current(bar.getByRole("link", { name: "Card" }))).toBe("page");
+    expect(current(bar.getByRole("link", { name: "Events" }))).toBeNull();
+    expect(current(bar.getByRole("button", { name: "Menu" }))).toBeNull();
+  });
+
+  it("marks Menu on a page that only the menu lists", () => {
+    const bar = tabsAt("/portal/settings");
+    expect(current(bar.getByRole("button", { name: "Menu" }))).toBe("true");
+    for (const link of bar.getAllByRole("link")) {
+      expect(current(link)).toBeNull();
+    }
+  });
+
+  it("marks Card on the pages only the card links to", () => {
+    for (const pathname of ["/portal/leaderboard", "/portal/committees"]) {
+      const bar = tabsAt(pathname);
+      expect(current(bar.getByRole("link", { name: "Card" }))).toBe("true");
+      expect(current(bar.getByRole("button", { name: "Menu" }))).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("sends Events to the officer's list in the officer view", () => {
+    const bar = tabsAt("/portal/admin/events/e1", true);
+    const events = bar.getByRole("link", { name: "Events" });
+    expect(events.getAttribute("href")).toBe("/portal/admin");
+    expect(current(events)).toBe("true");
+    cleanup();
+
+    const elsewhere = tabsAt("/portal/admin/members", true);
+    expect(current(elsewhere.getByRole("link", { name: "Events" }))).toBeNull();
+    expect(current(elsewhere.getByRole("button", { name: "Menu" }))).toBe(
+      "true",
+    );
+  });
+
+  it("opens the menu", async () => {
+    const onMenu = vi.fn();
+    const bar = tabsAt("/portal", false, onMenu);
+    await userEvent.click(bar.getByRole("button", { name: "Menu" }));
+    expect(onMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it("is left out of the menu sheet's own list", () => {
+    render(
+      <SidebarContents
+        isOfficer={false}
+        name="Ada Lovelace"
+        email="ada@example.com"
+        signOut={<button type="button">Sign out</button>}
+        pathname="/portal/mentorship"
+        omit={["/portal", "/portal/check-in", "/portal/events"]}
+      />,
+    );
+    const nav = within(screen.getByRole("navigation", { name: "Portal" }));
+    expect(labels(nav)).toEqual([
+      "SASE KIN",
+      "Resume",
+      "Elections",
+      "Settings",
+    ]);
+    expect(current(nav.getByRole("link", { name: "SASE KIN" }))).toBe("page");
   });
 });

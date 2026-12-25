@@ -35,7 +35,7 @@ export function AnnouncementBanner({
         suppressHydrationWarning
         className="bg-navy-deep text-white"
       >
-        <div className="max-w-content mx-auto flex items-start gap-3 px-5 sm:items-center sm:px-6">
+        <div className="max-w-chrome mx-auto flex items-start gap-3 px-5 sm:items-center sm:px-6">
           <p className="text-body-sm flex-1 py-3 leading-snug">
             {message}
             {link && (

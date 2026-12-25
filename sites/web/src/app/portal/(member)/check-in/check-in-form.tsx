@@ -92,10 +92,8 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   }, []);
 
   const checkIn = useMutation(EventService.method.checkIn, {
-    onSuccess: async (result) => {
-      toast.success("Checked in", {
-        description: `${result.eventTitle}, +${result.pointsEarned} points`,
-      });
+    onSuccess: async () => {
+      // No toast: the screen this turns into says it, and takes the focus.
       // The dashboard is server-rendered, so both the query cache and the RSC
       // payload have to be told the totals moved.
       await invalidate(

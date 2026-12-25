@@ -21,6 +21,7 @@ import {
 } from "bun:test";
 
 import {
+  CandidateOutcome,
   CandidateStatus,
   ElectionPhase,
   ElectionService,
@@ -67,6 +68,9 @@ const handlers = {
   setCandidateStatus: vi.fn(),
   list: vi.fn(),
   exportTally: vi.fn(),
+  vote: vi.fn(),
+  renamePosition: vi.fn(),
+  addPosition: vi.fn(),
 };
 let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
 
@@ -84,6 +88,9 @@ beforeEach(() => {
     notice: { sent: 5, channel: NoticeChannel.POSTED },
   }));
   handlers.configure.mockReturnValue({ id: "el1" });
+  handlers.vote.mockReturnValue({ positionId: "p1" });
+  handlers.renamePosition.mockReturnValue({ id: "p1" });
+  handlers.addPosition.mockReturnValue({ id: "p2" });
   handlers.setCandidateStatus.mockImplementation(
     (request: { candidateId: string; status: CandidateStatus }) => ({
       id: request.candidateId,
@@ -97,6 +104,9 @@ beforeEach(() => {
         return current;
       },
       nominate: (request) => handlers.nominate(request),
+      vote: (request) => handlers.vote(request),
+      renamePosition: (request) => handlers.renamePosition(request),
+      addPosition: (request) => handlers.addPosition(request),
       setPhase: (request) => handlers.setPhase(request),
       configure: (request) => handlers.configure(request),
       setCandidateStatus: (request) => handlers.setCandidateStatus(request),
@@ -265,15 +275,30 @@ describe("the member's elections page", () => {
               title: "President",
               candidates: [
                 { id: "a", name: "Ada", votes: 4 },
-                { id: "b", name: "Bo", votes: 9 },
-                { id: "c", name: "Cy", votes: 9 },
+                {
+                  id: "b",
+                  name: "Bo",
+                  votes: 9,
+                  outcome: CandidateOutcome.TIED,
+                },
+                {
+                  id: "c",
+                  name: "Cy",
+                  votes: 9,
+                  outcome: CandidateOutcome.TIED,
+                },
               ],
             },
             {
               id: "p2",
               title: "Treasurer",
               candidates: [
-                { id: "d", name: "Di", votes: 3 },
+                {
+                  id: "d",
+                  name: "Di",
+                  votes: 3,
+                  outcome: CandidateOutcome.WON,
+                },
                 { id: "e", name: "Ed", votes: 1 },
               ],
             },
@@ -286,6 +311,162 @@ describe("the member's elections page", () => {
     await screen.findByText("Results");
     expect(screen.getAllByText("Tied")).toHaveLength(2);
     expect(screen.getAllByText("Elected")).toHaveLength(1);
+  });
+
+  it("shows points and a tie for the last seat where several win", async () => {
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.PUBLISHED,
+          positions: [
+            {
+              id: "p1",
+              title: "Events Director",
+              seats: 2,
+              candidates: [
+                {
+                  id: "a",
+                  name: "Ada",
+                  votes: 9,
+                  outcome: CandidateOutcome.WON,
+                },
+                {
+                  id: "b",
+                  name: "Bo",
+                  votes: 4,
+                  outcome: CandidateOutcome.TIED,
+                },
+                {
+                  id: "c",
+                  name: "Cy",
+                  votes: 4,
+                  outcome: CandidateOutcome.TIED,
+                },
+                { id: "d", name: "Di", votes: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    await screen.findByText("Results");
+    expect(screen.getByText("2 seats, counted by points.")).toBeTruthy();
+    expect(screen.getAllByText("Tied for the last seat")).toHaveLength(2);
+    expect(screen.getAllByText("Elected")).toHaveLength(1);
+    expect(document.body.textContent).toContain("9 points");
+    expect(document.body.textContent).toContain("1 point");
+  });
+
+  it("ranks candidates by tapping them, and sends them in that order", async () => {
+    const user = userEvent.setup();
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.VOTING,
+          eligible: true,
+          positions: [
+            {
+              id: "p1",
+              title: "Events Director",
+              seats: 2,
+              candidates: [
+                { id: "a", name: "Ada" },
+                { id: "b", name: "Bo" },
+                { id: "c", name: "Cy" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+    const hint = await screen.findByText(
+      "Rank up to 2. Your first choice counts most.",
+    );
+    const group = screen.getByRole("group", {
+      name: "Rank candidates for Events Director",
+    });
+    expect(group.getAttribute("aria-describedby")).toBe(hint.id);
+    expect(screen.getByRole("status").textContent).toBe("");
+    const person = (name: string) =>
+      screen.getByRole("button", { name: new RegExp(`${name}$`) });
+    const cast = () =>
+      screen.getByRole("button", { name: "Cast vote for Events Director" });
+    expect(cast().getAttribute("aria-disabled")).toBe("true");
+
+    await user.click(person("Ada"));
+    await user.click(person("Bo"));
+    const full = "Tap one again to remove it.";
+    expect(screen.getByRole("status").textContent).toBe(
+      `2 of 2 ranked: 1st Ada, 2nd Bo. ${full}`,
+    );
+    // Both places are taken, so a third tap changes nothing.
+    await user.click(person("Cy"));
+    expect(person("Cy").getAttribute("aria-pressed")).toBe("false");
+    expect(person("Cy").getAttribute("aria-disabled")).toBe("true");
+
+    // Taking the first away moves the second up, by keyboard too.
+    person("Ada").focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("status").textContent).toBe(
+      "1 of 2 ranked: 1st Bo.",
+    );
+    // Removing the last choice is said too.
+    await user.click(person("Bo"));
+    expect(screen.getByRole("status").textContent).toBe("No one ranked.");
+    await user.click(person("Bo"));
+    await user.click(person("Cy"));
+    expect(screen.getByRole("status").textContent).toBe(
+      `2 of 2 ranked: 1st Bo, 2nd Cy. ${full}`,
+    );
+
+    await user.click(cast());
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("1st: Bo2nd: Cy");
+    await user.click(await confirmButton("Cast vote"));
+    await waitFor(() => expect(handlers.vote).toHaveBeenCalledTimes(1));
+    expect(handlers.vote.mock.calls[0]?.[0]).toMatchObject({
+      positionId: "p1",
+      candidateId: "",
+      candidateIds: ["b", "c"],
+    });
+  });
+
+  it("gives no ranking instruction to a member who cannot vote", async () => {
+    current = {
+      year: "2026-2027",
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase: ElectionPhase.VOTING,
+          eligible: false,
+          positions: [
+            {
+              id: "p1",
+              title: "Events Director",
+              seats: 2,
+              candidates: [{ id: "a", name: "Ada" }],
+            },
+          ],
+        },
+      ],
+    };
+    render(<ElectionsView />, { wrapper });
+
+    const group = await screen.findByRole("group", {
+      name: "Rank candidates for Events Director",
+    });
+    expect(group.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(/^Rank up to/)).toBeNull();
   });
 
   it("says why the page could not load, in the server's words", async () => {
@@ -427,6 +608,73 @@ describe("the officer's elections page", () => {
     });
   });
 
+  it("sets how many people win a position, on a new one and an old one", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING);
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+    await user.click(
+      await screen.findByRole("button", { name: "Edit positions" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    const [existing, added] = dialog.getAllByLabelText("How many people win?");
+
+    await user.clear(existing!);
+    await user.type(existing!, "3");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(handlers.renamePosition).toHaveBeenCalledTimes(1),
+    );
+    expect(handlers.renamePosition.mock.calls[0]?.[0]).toMatchObject({
+      positionId: "p1",
+      title: "President",
+      seats: 3,
+    });
+
+    expect((added as HTMLInputElement).value).toBe("1");
+    await user.type(dialog.getByLabelText("New position"), "Events Director");
+    await user.clear(added!);
+    await user.type(added!, "2");
+    await user.click(dialog.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(handlers.addPosition).toHaveBeenCalledTimes(1));
+    expect(handlers.addPosition.mock.calls[0]?.[0]).toMatchObject({
+      title: "Events Director",
+      seats: 2,
+    });
+  });
+
+  it("lists who wins more than one seat before voting opens", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      positions: [
+        { id: "p1", title: "President" },
+        { id: "p2", title: "Events Director", seats: 3 },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Open voting" }),
+    );
+    const step = within(await screen.findByRole("alertdialog"));
+    expect(step.getByText("Events Director: 3 winners")).toBeTruthy();
+    expect(step.queryByText(/President/)).toBeNull();
+    expect(step.queryByText("Every position has one winner.")).toBeNull();
+  });
+
+  it("lists who wins more than one seat in the schedule dialog too", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      positions: [{ id: "p2", title: "Events Director", seats: 3 }],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Schedule and eligibility" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Events Director: 3 winners")).toBeTruthy();
+  });
+
   it("opens voting after a confirm, and says how many emails went and that Discord was posted", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING);
@@ -435,6 +683,9 @@ describe("the officer's elections page", () => {
     await user.click(
       await screen.findByRole("button", { name: "Open voting" }),
     );
+    // An officer who forgot to set a count sees that nothing has two winners.
+    const step = within(await screen.findByRole("alertdialog"));
+    expect(step.getByText("Every position has one winner.")).toBeTruthy();
     await user.click(await confirmButton("Open voting"));
 
     await waitFor(() => expect(handlers.setPhase).toHaveBeenCalledTimes(1));

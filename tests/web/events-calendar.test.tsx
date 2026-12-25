@@ -11,6 +11,7 @@ import {
 } from "bun:test";
 
 import type { PublicEvent } from "../../sites/web/src/data/chapter-events";
+import { fakeSiteContent } from "../helpers/site-content";
 import { schoolYear } from "../../sites/web/src/lib/terms";
 
 mock.module("next/link", () => ({
@@ -48,6 +49,7 @@ mock.module("next/navigation", () => ({
   },
 }));
 
+fakeSiteContent();
 const { default: EventsPage } = await import("~/app/(marketing)/events/page");
 const { default: EventsMonthPage } =
   await import("~/app/(marketing)/events/month/[month]/page");
@@ -309,6 +311,19 @@ describe("Events page past events", () => {
       [...view.section.querySelectorAll("time")].map((t) => t.textContent),
     ).toEqual(["Jan 1", "Dec 31"]);
     expect(view.earlier).toEqual([]);
+  });
+
+  it("takes last month's final night as soon as the month turns", async () => {
+    // Noon on February 1. Neither is a day old, and February's grid shows only
+    // the one that runs past midnight into it.
+    setSystemTime(new Date("2027-02-01T17:00:00Z"));
+    upcoming = [
+      event("Dinner", "2027-01-31T23:00:00Z"),
+      event("Late jam", "2027-02-01T04:30:00Z"),
+    ];
+    const view = await pastSection();
+
+    expect(view.titles).toEqual(["Dinner"]);
   });
 
   it("keeps the anchor when nothing has happened yet", async () => {

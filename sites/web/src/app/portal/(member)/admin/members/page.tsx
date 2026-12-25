@@ -42,14 +42,12 @@ async function AdminMembersBody() {
     <HydrateClient>
       <PortalHeader title="Roster" />
 
-      <div className="flex flex-col">
-        <RosterMetrics />
+      {/* The search and the table are the job; the figures can wait. */}
+      <Section size="sm" className="border-navy-deep border-b-2">
+        <MembersTable />
+      </Section>
 
-        {/* On a phone the search is the job; the figures can wait. */}
-        <Section size="sm" className="order-first md:order-none">
-          <MembersTable />
-        </Section>
-      </div>
+      <RosterMetrics />
     </HydrateClient>
   );
 }

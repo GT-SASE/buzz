@@ -9,7 +9,8 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { mainSheet, sheet } from "~/components/site/layout";
 import { meeting } from "~/data/content";
-import { discord, instagram, site } from "~/data/site";
+import { site } from "~/data/site";
+import { getLinks, getSponsors, getSponsorTiers } from "~/data/site-content";
 import { packetAction } from "~/data/sponsors";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
@@ -24,7 +25,6 @@ export const metadata = withOwnShareImage(
   }),
 );
 
-const packet = packetAction();
 const mailingListHref = `mailto:${site.email}?subject=${encodeURIComponent("Mailing list")}`;
 
 const cardTitle = "text-2xl leading-tight font-black tracking-tight";
@@ -43,12 +43,19 @@ const audienceLinks = [
   { href: "#partners", label: "Corporate partners" },
 ] as const;
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [{ instagram, discord }, sponsorship, tiers] = await Promise.all([
+    getLinks(),
+    getSponsors(),
+    getSponsorTiers(),
+  ]);
+  const packet = packetAction(sponsorship.packet);
+
   return (
     <>
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
       <PageHeader
-        title="Contact the chapter."
+        title="Contact the chapter"
         actions={
           <JumpPills label="Jump to contact section" links={audienceLinks} />
         }
@@ -57,7 +64,7 @@ export default function ContactPage() {
       <Section
         id="prospective"
         eyebrow="Prospective members"
-        title="Start at a general body meeting."
+        title="Start at a general body meeting"
         layout="split"
       >
         <div className={cn(mainSheet, "p-6 sm:p-8")}>
@@ -90,7 +97,7 @@ export default function ContactPage() {
         id="members"
         tone="pale"
         eyebrow="Current members"
-        title="Discord and email."
+        title="Discord and email"
       >
         <div className="grid gap-5 md:grid-cols-2">
           <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
@@ -139,14 +146,15 @@ export default function ContactPage() {
         id="partners"
         eyebrow="Corporate partners"
         title="Recruit from this chapter."
-        stacked
       >
         <Button href={packet.href} external={packet.external}>
           {packet.label}
         </Button>
-        <Button href="/sponsors" variant="frame" className="bg-white">
-          See the tiers
-        </Button>
+        {tiers.length > 0 && (
+          <Button href="/sponsors" variant="frame" className="bg-white">
+            See the tiers
+          </Button>
+        )}
       </ClosingBand>
     </>
   );

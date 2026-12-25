@@ -154,7 +154,7 @@ function AnnouncementFields({
             type="checkbox"
             checked={draft.enabled}
             onChange={(event) => set("enabled", event.target.checked)}
-            className="size-5"
+            className="size-4 shrink-0"
           />
           Show the banner on the public site
         </label>

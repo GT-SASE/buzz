@@ -205,6 +205,51 @@ describe("the officer's event list", () => {
     ]);
   });
 
+  it("gives a phone card one primary button and keeps the rest behind More", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findAllByText("Weekly sync");
+
+    const card = within(screen.getAllByRole("list")[0]!);
+    // What is behind More is hidden, so it is not in the card's roles. A shut
+    // door on an event still to come is the one action that leads.
+    expect(card.queryByRole("button", { name: "Edit Weekly sync" })).toBeNull();
+    expect(
+      card.getByRole("button", { name: "Open check-in for Weekly sync" }),
+    ).toBeTruthy();
+    expect(
+      card.getByRole("link", { name: "Attendance for GBM 4" }),
+    ).toBeTruthy();
+
+    const more = card.getByRole("button", { name: "More for Weekly sync" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await user.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    for (const name of ["Edit Weekly sync", "Archive Weekly sync"]) {
+      expect(card.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(
+      card.getByRole("link", { name: "Attendance for Weekly sync" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps Create outside the part of the form that scrolls on a phone", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findAllByText("Weekly sync");
+
+    await user.click(screen.getByRole("button", { name: "+ New event" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const create = dialog.getByRole("button", { name: "Create event" });
+    const title = dialog.getByLabelText("Event title");
+
+    // styles/portal.css pins one and scrolls the other by these names.
+    expect(create.closest(".portal-sheet-foot")).not.toBeNull();
+    expect(create.closest(".portal-sheet-body")).toBeNull();
+    expect(title.closest(".portal-sheet-body")).not.toBeNull();
+    expect(create.closest("form")).toBe(title.closest("form"));
+  });
+
   it("points an empty filter at the events that are under another one", async () => {
     const user = userEvent.setup();
     events = events.filter((event) => event.id === "e2");

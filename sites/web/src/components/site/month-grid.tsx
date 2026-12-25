@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { eventMonthPath, eventPagePath } from "~/app/portal/_lib/paths";
 import { EventTicket } from "~/components/site/home-sections";
+import { JumpToMonth } from "~/components/site/jump-to-month";
 import { SubscribeLinks } from "~/components/site/subscribe-links";
 import type { PublicEvent } from "~/data/chapter-events";
 import {
@@ -150,7 +151,8 @@ function MonthLink({
  * The top of an events page: the gold band and one month of the calendar. From
  * `md` up the month is a full table. Below that its seven columns are too narrow
  * for titles, so a small month sits over the same events as tickets. Both are in
- * the HTML and CSS picks one, which keeps the page free of client code.
+ * the HTML and CSS picks one, so the calendar needs no client code. The one
+ * exception is `JumpToMonth`, whose answer changes with the visitor's date.
  */
 export function EventsCalendar({
   month,
@@ -171,7 +173,6 @@ export function EventsCalendar({
   const previous = month > first ? shiftMonth(month, -1) : null;
   const next = month < last ? shiftMonth(month, 1) : null;
   const todayKey = localDateKey(now);
-  const currentMonth = monthKeyOf(now);
 
   return (
     <>
@@ -190,21 +191,14 @@ export function EventsCalendar({
         <div className="max-w-content border-navy-deep text-navy-deep @container relative mx-auto -mt-14 rounded-[1.125rem] border-2 bg-white shadow-[6px_6px_0_var(--navy-deep)] md:shadow-[10px_10px_0_var(--navy-deep)] lg:-mt-24">
           <nav
             aria-label="Month"
-            className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-7 md:py-6"
+            className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 py-3 max-[23rem]:gap-1 max-[23rem]:px-1 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-7 md:py-6"
           >
             <MonthLink month={previous} direction="prev" />
             <div className="text-center">
               <h2 className="font-poster text-[clamp(1.25rem,7cqi,1.75rem)] leading-none md:text-[clamp(2rem,5.5cqi,3.25rem)]">
                 {label}
               </h2>
-              {currentMonth !== month && (
-                <Link
-                  href={eventMonthPath(currentMonth)}
-                  className="text-navy decoration-gold-bright hover:text-gold-ink active:text-navy-deep text-eyebrow tracking-caps mt-1 inline-flex min-h-11 items-center font-semibold uppercase underline decoration-2 underline-offset-4"
-                >
-                  Jump to {monthLabel(currentMonth)}
-                </Link>
-              )}
+              <JumpToMonth shown={month} serverMonth={monthKeyOf(now)} />
             </div>
             <MonthLink month={next} direction="next" />
           </nav>

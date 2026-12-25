@@ -40,9 +40,10 @@ const peek = {
       },
 };
 
+const toastSuccess = vi.fn();
 mock.module("sonner", () => ({
   toast: {
-    success: vi.fn(),
+    success: (...args: unknown[]) => toastSuccess(...args),
     error: (...args: unknown[]) => toastError(...args),
   },
 }));
@@ -152,6 +153,8 @@ describe("CheckInForm", () => {
     expect(await screen.findByText("+15")).toBeTruthy();
     expect(screen.getByText("Fall GBM")).toBeTruthy();
     expect(document.body.textContent).toContain("40 points across 3 events.");
+    // The screen says it; a toast would say it twice.
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 
   it("names the event on the confirm screen, and says when it is closed", async () => {

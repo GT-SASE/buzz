@@ -79,13 +79,13 @@ describe("describeChange", () => {
         "event.update",
         { location: "Klaus 1116", seats: 40 },
         { location: "CULC 144", seats: 60 },
-        "location Klaus 1116 to CULC 144, seats 40 to 60",
+        "Location Klaus 1116 to CULC 144, seats 40 to 60",
       ],
       [
         "event.update_series",
         { title: "GBM" },
         { title: "Weekly GBM", occurrences: 6 },
-        "title GBM to Weekly GBM, 6 events",
+        "Title GBM to Weekly GBM, 6 events",
       ],
       ["event.archive", {}, { archived: true }, "Archived"],
       [
@@ -172,6 +172,7 @@ describe("describeChange", () => {
         { width: 1600, height: 900, bytes: 120000 },
         "1600 x 900, 120000 bytes",
       ],
+      ["site_content.update", { version: 1 }, { version: 2 }, "v2"],
       [
         "export.roster",
         {},
@@ -199,6 +200,65 @@ describe("describeChange", () => {
     }
     // Every action is covered above.
     expect(cases.map(([action]) => action)).toEqual([...AUDIT_ACTIONS]);
+  });
+
+  it("says in words how the number of winners changed", () => {
+    const said = (before: object, after: object) =>
+      describeChange({
+        action: "election.edit_positions",
+        before: before as Record<string, unknown>,
+        after: after as Record<string, unknown>,
+      });
+    const director = { renamed: "Events Director" };
+
+    expect(said({ ...director, seats: 1 }, { ...director, seats: 3 })).toBe(
+      "Events Director: 1 winner to 3 winners",
+    );
+    expect(
+      said({ renamed: "Events", seats: 3 }, { ...director, seats: 1 }),
+    ).toBe("Events to Events Director, 3 winners to 1 winner");
+    expect(said({ renamed: "Events" }, director)).toBe(
+      "Events to Events Director",
+    );
+    expect(said({}, { added: "Events Director", seats: 3 })).toBe(
+      "Added Events Director, 3 winners",
+    );
+    expect(said({}, { added: "Treasurer", seats: 1 })).toBe("Added Treasurer");
+  });
+
+  it("names an edited field in words, not by the row's key", () => {
+    expect(
+      describeChange({
+        action: "event.update",
+        before: {
+          pointsValue: 5,
+          startsAt: "2026-11-24T23:00:00.000Z",
+          location: null,
+          seats: "no limit",
+          description: null,
+        },
+        after: {
+          pointsValue: 10,
+          startsAt: "2026-11-25T23:00:00.000Z",
+          location: "CULC 144",
+          seats: 40,
+          description: "changed",
+        },
+      }),
+    ).toBe(
+      "Points 5 to 10, start 2026-11-24 23:00 UTC to 2026-11-25 23:00 UTC, location none to CULC 144, seats no limit to 40, description",
+    );
+    expect(
+      describeChange({
+        action: "event.create",
+        before: null,
+        after: {
+          startsAt: "2026-11-24T23:00:00.000Z",
+          points: 10,
+          seats: "no limit",
+        },
+      }),
+    ).toBe("2026-11-24 23:00 UTC, 10 points, no seat limit");
   });
 
   it("does not throw on a row with no detail", () => {

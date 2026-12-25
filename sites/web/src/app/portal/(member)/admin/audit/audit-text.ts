@@ -40,6 +40,7 @@ export const actionLabels: Record<AuditAction, string> = {
   "page.restore": "Restored a page version",
   "page.delete": "Deleted a page",
   "page.upload_image": "Uploaded a page image",
+  "site_content.update": "Edited site content",
   "export.roster": "Exported the roster",
   "export.attendance": "Exported attendance",
   "export.committee": "Exported applications",
@@ -84,18 +85,55 @@ const when = (value: unknown) =>
     ? value.slice(0, 16).replace("T", " ") + " UTC"
     : "unset";
 
+const winners = (value: unknown) =>
+  `${text(value)} ${value === 1 ? "winner" : "winners"}`;
+
+/** A position added, removed, or renamed or given another number of winners. */
+const positionChange = (before: Json, after: Json) => {
+  if (after?.added) {
+    const several = typeof after.seats === "number" && after.seats > 1;
+    return `Added ${text(after.added)}${several ? `, ${winners(after.seats)}` : ""}`;
+  }
+  if (before?.removed) return `Removed ${text(before.removed)}`;
+  const was = text(before?.renamed);
+  const now = text(after?.renamed);
+  if (before?.seats === undefined) return `${was} to ${now}`;
+  const count = `${winners(before.seats)} to ${winners(after?.seats)}`;
+  return was === now ? `${now}: ${count}` : `${was} to ${now}, ${count}`;
+};
+
 const scheduleText = (value: Json) =>
   `opens ${when(value?.opensAt)}, closes ${when(value?.closesAt)}, ${text(value?.minCheckIns)}+ check-ins`;
 
-/** "title Old to New, seats 20 to 30": every field an event edit touched. */
-const changedFields = (before: Json, after: Json) =>
-  Object.keys(before ?? {})
-    .map((key) => {
-      const was = text(before?.[key]);
-      const now = text(after?.[key]);
-      return key === "description" ? "description" : `${key} ${was} to ${now}`;
-    })
-    .join(", ") || "No visible change";
+/** What an officer calls a field, where the row's key is not that. */
+const fieldNames: Record<string, string> = {
+  startsAt: "start",
+  // Older rows carry the column's name.
+  pointsValue: "points",
+};
+
+const fieldValue = (key: string, value: unknown) => {
+  if (key === "startsAt") return when(value);
+  // A location that was cleared, or never set.
+  return value === null ? "none" : text(value);
+};
+
+/** "Title Old to New, seats 20 to 30": every field an event edit touched. */
+const changedFields = (before: Json, after: Json) => {
+  const line =
+    Object.keys(before ?? {})
+      .map((key) => {
+        const name = fieldNames[key] ?? key;
+        if (key === "description") return name;
+        return `${name} ${fieldValue(key, before?.[key])} to ${fieldValue(key, after?.[key])}`;
+      })
+      .join(", ") || "No visible change";
+  return line.charAt(0).toUpperCase() + line.slice(1);
+};
+
+/** Go records an event with no cap as the words "no limit". */
+const seats = (value: unknown) =>
+  value === "no limit" ? "no seat limit" : `${text(value)} seats`;
 
 /** One line saying what changed, from the row's `before` and `after`. */
 export function describeChange(row: {
@@ -121,7 +159,7 @@ export function describeChange(row: {
     case "event.remove_check_in":
       return `${text(before?.event)}, -${text(before?.points)} points`;
     case "event.create":
-      return `${when(after?.startsAt)}, ${text(after?.points)} points, ${text(after?.seats)} seats`;
+      return `${when(after?.startsAt)}, ${text(after?.points)} points, ${seats(after?.seats)}`;
     case "event.create_series":
       return `${text(after?.occurrences)} ${text(after?.cadence)} events from ${when(after?.startsAt)} to ${when(after?.lastStartsAt)}`;
     case "event.update":
@@ -147,9 +185,7 @@ export function describeChange(row: {
     case "election.set_phase":
       return `${text(before?.phase)} to ${text(after?.phase)}${after?.scheduled ? " by schedule" : ""}${typeof after?.voters === "number" ? `, ${rows(after.voters).replace("row", "voter")} frozen` : ""}`;
     case "election.edit_positions":
-      if (after?.added) return `Added ${text(after.added)}`;
-      if (before?.removed) return `Removed ${text(before.removed)}`;
-      return `${text(before?.renamed)} to ${text(after?.renamed)}`;
+      return positionChange(before, after);
     case "election.review_candidate":
       return `${text(after?.candidate)}: ${text(before?.status)} to ${text(after?.status)}`;
     case "election.delete":
@@ -174,6 +210,8 @@ export function describeChange(row: {
       return `/${text(before?.slug)} deleted`;
     case "page.upload_image":
       return `${text(after?.width)} x ${text(after?.height)}, ${text(after?.bytes)} bytes`;
+    case "site_content.update":
+      return `v${text(after?.version)}`;
     case "export.roster": {
       const search = typeof after?.search === "string" ? after.search : "";
       return `${rows(after?.rows)}${after?.truncated ? ", cut off at the limit" : ""}${search ? `, search "${search}"` : ""}`;

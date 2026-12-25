@@ -8,6 +8,7 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Badge } from "~/components/ui/badge";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { livePill } from "~/app/portal/_components/styles";
 import {
   Select,
   SelectContent,
@@ -254,8 +255,7 @@ export function MentorshipRoster({
                 variant={row.status === "enrolled" ? "default" : "secondary"}
                 className={cn(
                   "font-semibold capitalize",
-                  row.status === "enrolled" &&
-                    "border-emerald-600/30 bg-emerald-600/15 text-emerald-800",
+                  row.status === "enrolled" && livePill,
                 )}
               >
                 {row.status}
@@ -322,8 +322,7 @@ export function MentorshipRoster({
                       }
                       className={cn(
                         "font-semibold capitalize",
-                        row.status === "enrolled" &&
-                          "border-emerald-600/30 bg-emerald-600/15 text-emerald-800",
+                        row.status === "enrolled" && livePill,
                       )}
                     >
                       {row.status}

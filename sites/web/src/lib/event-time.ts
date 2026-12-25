@@ -156,7 +156,9 @@ export function eventEnd(event: Pick<SpanEvent, "startsAt">) {
  * that starts at 11:30 pm touches two. An end exactly at midnight does not
  * reach into the next day.
  */
-export function eventDays(event: SpanEvent): DateKey[] {
+export function eventDays(
+  event: Pick<SpanEvent, "startsAt" | "reminder">,
+): DateKey[] {
   const first = localDateKey(event.startsAt);
   if (event.reminder) return [first];
   const last = localDateKey(new Date(eventEnd(event).getTime() - 1));
@@ -247,6 +249,19 @@ export function openingMonth(
   );
   if (months.includes(current)) return current;
   return months.find((month) => month > current) ?? current;
+}
+
+/**
+ * True for an event /events lists under "Past events" while its grid shows
+ * `month`: a day old, or over before that month, which would otherwise leave it
+ * on neither. The month shown is never before the current one (`openingMonth`).
+ */
+export function isArchived(
+  event: Pick<SpanEvent, "startsAt" | "reminder">,
+  month: MonthKey,
+  now: Date,
+) {
+  return isSettled(event, now) || eventDays(event).at(-1)! < `${month}-01`;
 }
 
 export type MonthBounds = { first: MonthKey; last: MonthKey };

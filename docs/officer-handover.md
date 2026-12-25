@@ -13,9 +13,19 @@ A super admin is the only person who can give or remove officer access.
 ## 2. Publish the election results
 
 1. Sign in to the site and open **Officer**, then **Elections**.
-2. Close voting, check the counts, then publish. Publishing updates the public board page and emails the members who checked in this school year. A special election replaces only the seats it covers.
+2. Close voting, check the counts, then publish. Publishing updates the public board page and emails the members who checked in this school year. Run the yearly election as one election. A special election should cover only the seats it fills.
 
 Winning an election does **not** give officer access. Do step 3 next.
+
+### Positions more than one person wins
+
+Add **Events Director** once, not three times: while nominations are open, open **Edit positions** and set **How many people win?** to 3. Everyone running for it is then on one ballot. The number cannot change once voting opens, and the **Open voting** step lists every position with more than one winner, so check it there. A scheduled opening does not ask: set the winners before you set a time.
+
+- Each voter ranks up to 3 people, and 1st choice gets 3 points, 2nd 2 and 3rd 1. The 3 highest totals win.
+- With only one or two voters, the results can show how they ranked.
+- **Tied for the last seat** means the site does not pick: settle who holds it, then give that person access. Give the clear winners access before you publish a runoff.
+- To fill one of the seats later, run a special election with the same position title.
+- After a special election, remove access for the person who left (step 3): until then the site may drop the wrong Events Director.
 
 ## 3. Give and remove access
 
@@ -29,6 +39,8 @@ Open **Officer**, then **Officer handover** (super admins only).
 ## 4. Set up SASE KIN for the new semester
 
 Each fall and spring, open **Officer**, then **SASE KIN**. New semesters start with no groups: press **Copy last semester's groups** or create new ones. Members join again each semester.
+
+Also open **Site content** and update what changed. Save before you open another page. Earlier versions stay visible to officers, so never put private details there.
 
 ## 5. Accounts and privacy
 

@@ -18,7 +18,8 @@ SELECT
   u.name,
   ph.etag AS photo_version,
   (u.email LIKE '%@removed.invalid')::boolean AS removed,
-  count(b.id) AS votes
+  (u.role <> 'MEMBER')::boolean AS officer,
+  COALESCE(sum(b.points), 0)::bigint AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"
@@ -35,10 +36,12 @@ type BoardCandidatesRow struct {
 	Name         pgtype.Text
 	PhotoVersion pgtype.Text
 	Removed      bool
+	Officer      bool
 	Votes        int64
 }
 
-// Each approved candidate with their ballots and their stored photo's etag.
+// Each approved candidate with their points (their ballots, on a position with
+// one seat), their stored photo's etag and whether they have officer access.
 func (q *Queries) BoardCandidates(ctx context.Context, electionIds []string) ([]BoardCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, boardCandidates, electionIds)
 	if err != nil {
@@ -54,6 +57,7 @@ func (q *Queries) BoardCandidates(ctx context.Context, electionIds []string) ([]
 			&i.Name,
 			&i.PhotoVersion,
 			&i.Removed,
+			&i.Officer,
 			&i.Votes,
 		); err != nil {
 			return nil, err
@@ -133,7 +137,7 @@ func (q *Queries) BoardPhotoOwnerEmail(ctx context.Context, id string) (string, 
 }
 
 const boardPositions = `-- name: BoardPositions :many
-SELECT id, title, "electionId" AS election_id
+SELECT id, title, seats, "electionId" AS election_id
 FROM buzz_election_position
 WHERE "electionId" = ANY($1::text[])
 ORDER BY "sortOrder" ASC
@@ -142,6 +146,7 @@ ORDER BY "sortOrder" ASC
 type BoardPositionsRow struct {
 	ID         string
 	Title      string
+	Seats      int32
 	ElectionID string
 }
 
@@ -154,7 +159,12 @@ func (q *Queries) BoardPositions(ctx context.Context, electionIds []string) ([]B
 	var items []BoardPositionsRow
 	for rows.Next() {
 		var i BoardPositionsRow
-		if err := rows.Scan(&i.ID, &i.Title, &i.ElectionID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Seats,
+			&i.ElectionID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

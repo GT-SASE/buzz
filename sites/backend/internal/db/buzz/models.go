@@ -113,6 +113,7 @@ type BuzzElectionBallot struct {
 	ID          string
 	PositionId  string
 	CandidateId string
+	Points      int32
 }
 
 type BuzzElectionCandidate struct {
@@ -129,6 +130,7 @@ type BuzzElectionPosition struct {
 	ElectionId string
 	Title      string
 	SortOrder  int32
+	Seats      int32
 }
 
 type BuzzElectionRoll struct {
@@ -315,6 +317,14 @@ type BuzzSession struct {
 	SessionToken string
 	UserId       string
 	Expires      time.Time
+}
+
+type BuzzSiteContent struct {
+	Section     string
+	Version     int32
+	Content     []byte
+	UpdatedById pgtype.Text
+	UpdatedAt   time.Time
 }
 
 type BuzzUser struct {

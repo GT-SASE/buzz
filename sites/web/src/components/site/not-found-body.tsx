@@ -16,20 +16,22 @@ export const notFoundMetadata: Metadata = {
 export function NotFoundBody({ className }: { className?: string }) {
   return (
     <section
+      // The footer reads this and leaves its own dino out.
+      data-not-found
       className={cn(
         "bg-gold-bright text-navy-deep flex min-h-[60vh] items-center px-5 py-20 sm:px-6",
         className,
       )}
     >
       <div className="max-w-content mx-auto w-full">
-        <div className="flex items-end justify-between gap-6">
+        <div className="flex items-end justify-between gap-4 sm:gap-6">
           <p className="font-poster text-[clamp(6rem,30vw,16rem)] leading-[0.8]">
             404
           </p>
-          <SaseDino className="h-28 sm:h-40" />
+          <SaseDino className="h-24 sm:h-40" />
         </div>
         <div className="border-navy-deep mt-8 grid gap-x-14 gap-y-4 border-t-[6px] pt-8 lg:grid-cols-[7fr_4fr] lg:items-end">
-          <h1 className="font-poster text-[clamp(2.25rem,7vw,4.5rem)] leading-[0.9]">
+          <h1 className="font-poster text-[clamp(2.1875rem,7vw,4.5rem)] leading-[0.9]">
             We could not find that page.
           </h1>
           <p className="text-lead max-w-measure">The link may be outdated.</p>

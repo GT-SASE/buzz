@@ -145,7 +145,7 @@ function MetricsSkeleton() {
   );
 }
 
-/** The roster, in figures. Sits above the table and never blocks it. */
+/** The roster, in figures. Sits below the table and never blocks it. */
 export function RosterMetrics() {
   const metrics = useQuery(MemberService.method.metrics, {
     tiers: tierFloors,
@@ -172,8 +172,7 @@ export function RosterMetrics() {
             <Figures data={metrics.data} />
           ) : metrics.error ? (
             <p className="text-ink-muted text-body-sm">
-              Roster figures are unavailable right now. The table below is
-              unaffected.
+              Roster figures are unavailable right now. The table is unaffected.
             </p>
           ) : (
             <MetricsSkeleton />

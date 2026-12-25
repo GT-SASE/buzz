@@ -10,9 +10,10 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { getBoard } from "~/data/board";
 import { getChapterEvents } from "~/data/chapter-events";
-import { firstMonth, missionPillars, programs } from "~/data/content";
+import { firstMonth, missionPillars } from "~/data/content";
 import { homePhotos, programPhotos } from "~/data/photos-home";
-import { discord, instagram, joinHref, site } from "~/data/site";
+import { joinHref, site } from "~/data/site";
+import { getLinks, getPrograms, getSponsorTiers } from "~/data/site-content";
 import { monthKeyOf } from "~/lib/event-time";
 import { pageMetadata } from "~/lib/seo";
 import { cn } from "~/lib/utils";
@@ -51,7 +52,7 @@ const third =
   "(min-width: 1280px) 374px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw";
 const half = "(min-width: 1280px) 568px, (min-width: 640px) 50vw, 100vw";
 
-/** In `programs` order: an uneven grid, the first card twice the height. */
+/** In the programs' order: an uneven grid, the first card twice the height. */
 const plates = [
   {
     cell: "sm:col-span-2 lg:col-span-3 lg:row-span-2",
@@ -86,7 +87,13 @@ const plates = [
 ] as const;
 
 /** What to say, and where to send people, when there is little on the calendar. */
-function MoreDates({ message }: { message: string }) {
+function MoreDates({
+  message,
+  links: { instagram, discord },
+}: {
+  message: string;
+  links: Awaited<ReturnType<typeof getLinks>>;
+}) {
   return (
     <>
       <p className="text-body">{message}</p>
@@ -108,10 +115,16 @@ function MoreDates({ message }: { message: string }) {
 }
 
 export default async function Home() {
-  const [{ upcoming, past }, board] = await Promise.all([
-    getChapterEvents(),
-    getBoard(),
-  ]);
+  const [{ upcoming, past }, board, links, programs, tiers] = await Promise.all(
+    [
+      getChapterEvents(),
+      getBoard(),
+      getLinks(),
+      getPrograms(),
+      getSponsorTiers(),
+    ],
+  );
+  const { discord } = links;
   const hosted = upcoming.filter((event) => !event.reminder);
   const nextUp = hosted[0];
   const tickets = hosted.slice(0, 4);
@@ -139,7 +152,7 @@ export default async function Home() {
         }}
       />
 
-      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
+      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-10 lg:pb-20">
         {/* The photo and the card share one grid cell, so they overlap without
             either being positioned out of the flow. */}
         <div className="max-w-content mx-auto grid">
@@ -208,7 +221,10 @@ export default async function Home() {
                 </ul>
                 {hosted.length === 1 && (
                   <div className="mt-6">
-                    <MoreDates message="Nothing else is scheduled yet." />
+                    <MoreDates
+                      message="Nothing else is scheduled yet."
+                      links={links}
+                    />
                   </div>
                 )}
               </div>
@@ -218,21 +234,23 @@ export default async function Home() {
                   events={calendar}
                   tickets={tickets}
                 />
+                {hosted.length > 1 && (
+                  <Button
+                    href="/events"
+                    className="mt-6 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
+                  >
+                    All events
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
             <div className="border-navy-deep mt-10 rounded-[1.125rem] border-2 bg-white p-6 sm:p-8">
-              <MoreDates message="No events are scheduled right now." />
+              <MoreDates
+                message="No events are scheduled right now."
+                links={links}
+              />
             </div>
-          )}
-
-          {hosted.length > 1 && (
-            <Button
-              href="/events"
-              className="mt-9 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
-            >
-              All events
-            </Button>
           )}
         </div>
       </section>
@@ -383,9 +401,9 @@ export default async function Home() {
               The board
             </h2>
             <ul role="list" className="mt-6">
-              {board.slice(0, 4).map((member) => (
+              {board.slice(0, 4).map((member, seat) => (
                 <li
-                  key={member.name ?? member.role}
+                  key={`${member.role}-${seat}`}
                   className="border-navy-deep border-t-[3px] py-4"
                 >
                   <h3 className="text-2xl leading-tight font-black tracking-tight">
@@ -429,7 +447,9 @@ export default async function Home() {
               variant="solid"
               className="mt-8 w-full justify-center sm:w-auto"
             >
-              See sponsorship tiers
+              {tiers.length > 0
+                ? "See sponsorship tiers"
+                : "Sponsor the chapter"}
             </Button>
           </div>
         </div>
@@ -473,7 +493,7 @@ export default async function Home() {
           </div>
           <p
             aria-hidden="true"
-            className="font-poster mt-14 text-[22.5cqi] leading-[0.8] whitespace-nowrap select-none"
+            className="font-poster mt-14 text-[22cqi] leading-[0.8] whitespace-nowrap select-none"
           >
             SASE GT
           </p>

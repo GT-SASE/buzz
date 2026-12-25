@@ -216,4 +216,54 @@ describe("the member's home while a cycle is open", () => {
 
     expect(logged).not.toHaveBeenCalled();
   });
+
+  it("puts an open check-in above the member's card", async () => {
+    const { html } = await renderHome();
+
+    expect(html.indexOf("Open Mic Night")).toBeGreaterThan(-1);
+    expect(html.indexOf('href="/portal/check-in"')).toBeLessThan(
+      html.indexOf("Hello, my name is"),
+    );
+  });
+});
+
+describe("the member's home after checking in", () => {
+  const home = "buzz.v1.EventService/Home";
+  const usual = answers[home] as Record<string, unknown>;
+  afterEach(() => {
+    answers[home] = usual;
+  });
+  beforeEach(() => {
+    query.mockImplementation(async () => ({ rows: [] }));
+  });
+
+  const openEvent = (id: string, attended: boolean) => ({
+    id,
+    title: `Event ${id}`,
+    startsAt: iso(-60 * 1000),
+    pointsValue: 5,
+    checkInOpen: true,
+    ...(attended ? { attendedAt: iso(-30 * 1000) } : {}),
+  });
+
+  async function checkInLeads(upcoming: object[]) {
+    answers[home] = { ...usual, upcoming };
+    const { html, failures } = await renderHome();
+    expect(failures).toEqual([]);
+    expect(html).toContain("Hello, my name is");
+    return (
+      html.indexOf('href="/portal/check-in"') <
+      html.indexOf("Hello, my name is")
+    );
+  }
+
+  it("puts the card first once every open event is checked in to", async () => {
+    expect(await checkInLeads([openEvent("u1", true)])).toBe(false);
+  });
+
+  it("keeps check-in first while one of two open events is left", async () => {
+    expect(
+      await checkInLeads([openEvent("u1", true), openEvent("u2", false)]),
+    ).toBe(true);
+  });
 });

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { revalidateBoard } from "~/app/portal/(member)/admin/elections/revalidate-board";
 import { roleLabel } from "~/app/portal/_lib/roles";
 import {
   AlertDialog,
@@ -26,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { roleValue } from "~/rpc/shapes-a";
@@ -91,6 +93,12 @@ export function RolePicker({
         MemberService.method.list,
         MemberService.method.metrics,
         MemberService.method.handover,
+      );
+      // Who still has officer access decides which holders of a shared title
+      // the board keeps after a special election.
+      await dropCache(
+        revalidateBoard,
+        "Role saved. The public board may take a moment to update.",
       );
     },
     onError: (error) => {

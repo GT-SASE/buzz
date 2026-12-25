@@ -12,8 +12,8 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { programs } from "~/data/content";
 import { programPhotos } from "~/data/photos-home";
-import { seattlePhotos } from "~/data/photos-seattle";
 import { joinHref } from "~/data/site";
+import { getGallery, getPrograms } from "~/data/site-content";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { cn } from "~/lib/utils";
@@ -32,23 +32,27 @@ const jumpLinks = programs.map((program) => ({
   label: program.title,
 }));
 
-export default function ProgramsPage() {
+export default async function ProgramsPage() {
+  const [texts, gallery] = await Promise.all([getPrograms(), getGallery()]);
+
   return (
     <>
       <JsonLd data={breadcrumbSchema("Programs", "/programs")} />
-      <PageHeader title="Our programs." />
+      <PageHeader title="Our programs" />
 
-      <div className="px-5 pt-8 sm:px-6">
+      {/* On a phone the pills are one row that runs off the right edge, padded
+          so a focus ring is not clipped. */}
+      <div className="px-5 pt-6 sm:px-6 sm:pt-8">
         <JumpPills
           label="Programs"
           links={jumpLinks}
-          className="max-w-content mx-auto"
+          className="max-w-content mx-auto max-sm:-mx-5 max-sm:scroll-px-5 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-2"
         />
       </div>
 
       <Section size="sm">
         <h2 className="sr-only">Programs</h2>
-        {programs.map((program, i) => {
+        {texts.map((program, i) => {
           const photo = programPhotos[program.slug];
           return (
             <div
@@ -81,10 +85,12 @@ export default function ProgramsPage() {
                 )}
               </div>
               <div className="@container">
-                <h3 className="font-poster text-[clamp(2rem,10cqi,3.75rem)] leading-[0.92] break-words">
+                <h3 className="font-poster text-[clamp(2rem,10cqi,3.7rem)] leading-[0.92] break-words">
                   {program.title}
                 </h3>
-                <p className="text-body mt-5">{program.detail}</p>
+                <p className="text-body mt-5 wrap-anywhere whitespace-pre-line">
+                  {program.detail}
+                </p>
                 {program.slug === "mentorship" && (
                   <Button
                     href="/portal/mentorship"
@@ -99,9 +105,11 @@ export default function ProgramsPage() {
         })}
       </Section>
 
-      <Section tone="pale" title="Seattle, October 2026.">
-        <PhotoMosaic photos={seattlePhotos} />
-      </Section>
+      {gallery.photos.length > 0 && (
+        <Section tone="pale" title={gallery.heading} lead={gallery.lead}>
+          <PhotoMosaic photos={gallery.photos} />
+        </Section>
+      )}
 
       <ClosingBand title="Every program starts at a general body meeting.">
         <Button href={joinHref}>Join SASE</Button>
