@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Guide for coding agents working on buzz, the GT SASE chapter site plus member portal.
-Bun monorepo: Next.js 16, NextAuth, a Go backend the web calls over Connect, Postgres. README.md has the full
-narrative and `docs/site-structure.md` has diagrams. This file is the short, verified version.
+Bun monorepo: Next.js 16, NextAuth, a Go backend the web calls over Connect, Postgres. README.md says how each
+feature behaves, `docs/site-structure.md` has diagrams, and `docs/developer-guide.md` is the setup and release guide for people.
 
 ## MCP server
 

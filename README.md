@@ -3,6 +3,9 @@
 The chapter site, plus the member portal. Next.js 16, NextAuth, a Go backend over Connect,
 Tailwind v4, and [Watermelon UI](https://ui.watermelon.sh) for components.
 
+- **New to the code?** Start with [docs/developer-guide.md](docs/developer-guide.md): setup, a first change, releasing, and what to do when the site breaks.
+- **Officer, no coding?** Use [docs/officer-handover.md](docs/officer-handover.md).
+
 ## Layout
 
 Bun workspaces. Packages ship raw TypeScript and are compiled by whoever imports
@@ -21,7 +24,7 @@ Outside the workspaces:
 tests/            root test suites by area: contract/ db/ web/ repo/, plus shared setup/ helpers/ mocks/
 scripts/          build, smoke, uptime, gitleaks install, start-database.sh, fonts/
 config/gitleaks/  secret-scan rules and the pinned gitleaks version
-docs/             site-structure.md, go-backend.md, discord-bot/ (the Discord bot's docs), plus archive/ for retired plans
+docs/             developer-guide.md, officer-handover.md, site-structure.md, go-backend.md, discord-bot/
 .github/          CI workflows, Dependabot, CODEOWNERS, SECURITY.md
 .githooks/        the pre-push secret scan
 ```
@@ -35,8 +38,8 @@ git and licence files.
 Inside `sites/web/src`:
 
 ```
-app/(marketing)/   the public site — nav + footer chrome, prerendered
-app/portal/        the member portal — its own chrome, dynamic
+app/(marketing)/   the public site: nav and footer, prerendered
+app/portal/        the member portal: its own layout, rendered per request
 components/ui/     Watermelon UI primitives (shadcn registry)
 components/site/   the editorial layer built on top of them
 data/              chapter copy and constants, and the public pages' cached loaders
@@ -44,25 +47,25 @@ rpc/               the Connect client the portal calls Go with, and the browser 
 server/            the Discord endpoint's relay
 ```
 
-Run everything from the repo root: `bun run dev`, `bun run build`,
-`bun run check`, `bun run db:migrate`. Each delegates to the workspace that owns
-it. Spell out `bun run`: bare `bun test` and `bun build` are Bun's own test
-runner and bundler, not these scripts (bare `bun test` skips the DOM setup the
-`.tsx` suites need, so use `bun run test`). Bun 1.5 also ships `bun check`,
-`bun lint` and `bun fmt`; a `package.json` script of the same name still wins,
-so `bun run lint` and `bun run check` keep using this repo's scripts, and
-`bun fmt` is Bun's formatter because this repo has no `fmt` script. `bun run lint` is `next typegen`
-and then `bun lint --no-script`, Bun's built-in linter, with its rules in
-`[lint]` in `bunfig.toml`. There is no eslint, so editors show no lint problems. Bun installs dependencies and runs
-the scripts, the tests and every tool (prettier, the TypeScript CLIs,
-Next): `bunfig.toml` sets `[run] bun = true`, so Node isn't needed. `bun run check`, `typecheck` and `typecheck:tsc` go
-through Turborepo, which caches each task by its inputs: a second run with no
-changes replays the logs instead of re-running. To share results across machines
-and CI, enable the Vercel Remote Cache: `bun x turbo login` then `bun x turbo link`
-(team `sasegt`); CI uses the `TURBO_TOKEN` secret and `TURBO_TEAM` variable. Schema changes are goose migrations (a new numbered SQL file in
-`sites/backend/db/migrations/buzz`, then `bun run db:migrate`).
+Run everything from the repo root, and spell out `bun run`: bare `bun test` and `bun build` are
+Bun's own commands, not these scripts.
 
-The Discord bot is Go (`sites/backend/internal/bot`) and has its own docs, starting at [docs/discord-bot/README.md](docs/discord-bot/README.md). It is not a separate Vercel project: `sites/web` serves its Discord endpoint at `/api/discord/interactions`, which checks the signature and relays every interaction to the Go service, and `vercel.toml` sends `/api/cron/discord-reminders` to Go too, with the other cron. Its tests are the Go service's, and run through `bun run check`; `bun run hooks:install` and `bun run gitleaks:install` set up the pre-push secret scan (`.githooks`, `config/gitleaks/gitleaks.toml`) for the whole repo.
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Starts the site |
+| `bun run build` | Builds the web app |
+| `bun run check` | Lint, types, format and tests, Go's included |
+| `bun run test` | The web tests |
+| `bun run db:migrate` | Applies the database migrations (needs Go) |
+| `bun run ui:add @watermelon/<name>` | Adds a component to `components/ui` |
+
+Bun runs every tool, so Node isn't needed. Linting is `bun lint`, with its rules under `[lint]` in
+`bunfig.toml`; there is no eslint. Turborepo caches `check` and `typecheck`, so a second run with
+no changes replays the logs. [AGENTS.md](AGENTS.md) has the remote cache and the rest of the detail.
+
+The Discord bot is part of the Go service and has its own docs, starting at
+[docs/discord-bot/README.md](docs/discord-bot/README.md). `bun run gitleaks:install` and
+`bun run hooks:install` set up a scan that stops you pushing a secret.
 
 Deploying on Vercel: one project, **Root Directory** at the repo root (empty), not
 `sites/web`. `vercel.toml` declares two services, `frontend` (`sites/web`, Next on
@@ -75,18 +78,10 @@ has the Root Directory switch, the checks after a deploy and the rollback.
 
 ## TypeScript
 
-Everything type-checks under **TypeScript 7.1**, targeting **ES2026**, root
-included. No other TypeScript is declared: linting is `bun lint`, which has its own
-TypeScript 7.1 checker, so nothing needs `typescript-eslint` and the 6.x compiler it reads.
-`postcss.config.js` is the one file still in JavaScript —
-Next 16.3 only resolves `postcss.config.{js,mjs,json}`.
-
-`bun run typecheck` runs [tsrs](https://github.com/oxc-project/tsrs), the Rust port
-of the TypeScript compiler (7.1.0, stable). It is pinned exactly in every
-workspace and CI still runs `bun run typecheck:tsc` as the deciding check. It only
-type-checks: Next compiles the site with SWC and dev uses Turbopack.
-
-`bun run ui:add @watermelon/<name>` pulls another component into `components/ui`.
+TypeScript 7.1, targeting ES2026, everywhere. `bun run typecheck` uses
+[tsrs](https://github.com/oxc-project/tsrs), a faster checker, and CI decides with
+`bun run typecheck:tsc`. `postcss.config.js` is JavaScript because Next only reads that file as
+JavaScript or JSON.
 
 ## Two halves
 
@@ -141,67 +136,31 @@ The site is stamped with `MAJOR.MINOR.PATCH`, shown in the footer and returned w
 
 ## Agent tooling
 
-Coding agents should start with [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo also ships an MCP server, the Go `sites/backend/cmd/buzz-mcp`, registered in `.mcp.json` for Claude Code and runnable by any MCP client with `go run -C sites/backend ./cmd/buzz-mcp` from the repo root. It reads the source at call time and exposes a search over the RPCs, DB tables, routes, bot commands and migrations, a guarded check runner, and the version and deploy status, with a byte budget per response (`sites/backend/cmd/buzz-mcp/budget.txt`). The first start compiles it, which takes about a minute on a cold build cache. `docs/go-backend.md` has the details.
+Coding agents start with [AGENTS.md](AGENTS.md), which `CLAUDE.md` imports. The repo also has an MCP
+server, registered in `.mcp.json`, that looks up methods, tables, routes and migrations, and reports
+the deploy status. [docs/go-backend.md](docs/go-backend.md) has the details.
 
 ## Setup
 
-The public site needs no environment at all — it builds and deploys with an
-empty environment, and the calendar is simply empty without a database.
-Everything below is what turns the **portal** on.
-
-1. Copy `.env.example` to `.env` at the repo root and fill it in. Next.js does
-   not auto-read a parent `.env`, so `sites/web/next.config.ts` loads this file;
-   the test runner points at the same path so the credentials exist in exactly
-   one place.
-   - `DATABASE_URL` — the connection string for the database below.
-   - `AUTH_SECRET` — `bunx auth secret`. Same value as Vercel if you sign in
-     from localhost through the Google redirect proxy. Treat the production value
-     as a credential: a holder can forge sign-in state, and only the proxy's
-     allowlist of origins (`AUTH_PROXY_ALLOWED_ORIGINS`, below) stops that from
-     reaching a member's Google code. Put it only on machines you trust with the
-     production database.
-   - `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` — from a Google Cloud OAuth client
-     of type "Web application". Google is the only way into the portal, local
-     development included, so sign-in does nothing until these are set.
-   - `AUTH_REDIRECT_PROXY_URL` — `<production origin>/api/auth`. Pins Google's
-     callback to the one registered URI, which is how localhost signs in
-     through production. Unset, it is `http://localhost:3000/api/auth`.
-2. Start Postgres — `./scripts/start-database.sh` runs one in Docker. It reads the file
-   from step 1, so that order matters.
-3. `bun run db:migrate` to apply the goose migrations under
-   `sites/backend/db/migrations/buzz` (it runs `buzzctl migrate up buzz`, so it
-   needs the Go toolchain). Production and CI run the same migrations.
-4. `bun run dev`.
+[docs/developer-guide.md](docs/developer-guide.md) has the steps. The public site needs no
+environment: without a database the calendar is empty. The portal needs the variables in
+`.env.example`, in a `.env` at the repo root, which `sites/web/next.config.ts` loads.
 
 ### Running the tests
 
-`bun run test` runs Bun's native test runner twice: `test:node` for
-`tests/**/*.test.ts` and `test:dom` for the React `*.test.tsx` suites, which
-preload happy-dom (`tests/setup/dom.ts`). Each file gets a fresh global
-(`--isolate`), so `mock.module` in one file can't leak into the
-next. It reads **`TEST_DATABASE_URL`**, never `DATABASE_URL`. The database suites
-(the Auth.js table mapping, the public loaders) read a database that
-`bun run db:migrate` has migrated, and the loaders suite inserts rows of its own and
-deletes them again, which is fine against a scratch database and not
-fine against the one serving members — so the app's database is deliberately
-unreachable from the suite. With `TEST_DATABASE_URL` unset, those suites skip and
-the rest still run. The Go service's tests run through `bun run check` with the
-same variable. They create the `migration_owner`, `other_role` and `bot_app` roles
-and set `bot_app`'s password, and roles belong to the whole server, so use a server
-that is yours to throw away.
+`bun run test` runs `test:node` (`*.test.ts`), then `test:dom` (`*.test.tsx`, with a simulated
+browser). The Go tests run through `bun run check`.
 
-Point it at a throwaway Postgres, which is what `./scripts/start-database.sh` gives you:
+Tests that need a database read `TEST_DATABASE_URL`, never `.env`, and skip when it is unset. They
+refuse any address that is not a local Postgres. Use a server you can throw away, because the Go tests
+create roles on the whole server. `./scripts/start-database.sh` starts one in Docker.
 
 ```
-export TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/buzz
+export TEST_DATABASE_URL=postgres://postgres:<password>@localhost:5432/buzz
+export DATABASE_URL=$TEST_DATABASE_URL
+bun run db:migrate
+bun run check
 ```
-
-Export it in the shell that runs the tests, export `DATABASE_URL` to the same
-database, and run `bun run db:migrate` once. The suite never loads the repo-root
-`.env`, which holds the deployment's secrets, so a value written there is
-ignored, and it refuses to start when the URL is not a local scratch database
-(a remote host, neon.tech, a `#`, or a `host=` or `dbname=` query). CI sets both
-to a scratch database on the runner's own Postgres and migrates it first.
 
 ### Google OAuth redirect URIs
 
@@ -229,7 +188,7 @@ because a team's generated hosts cannot be told apart from another project's.
 Signing in on a Vercel preview through this proxy needs the preview to share
 production's `AUTH_SECRET`, which this repo advises against: anyone who can push
 a branch can read it from the build and forge sign-in state. An owner who
-accepts that as a deliberate exception lists only an immutable deployment URL
+accepts that risk lists only an immutable deployment URL
 (`https://buzz-<hash>-sasegt.vercel.app`) in `AUTH_PROXY_ALLOWED_ORIGINS`, never
 a `-git-` branch URL, which serves whatever was last pushed to that branch, and
 removes the entry when done. Production also forwards a code only to the sender's
@@ -241,7 +200,7 @@ Project settings → Environment Variables, for Production and Preview:
 
 ```
 DATABASE_URL         the same Postgres, or a separate one for previews
-AUTH_SECRET          a value of its own on Preview. Production's is a deliberate exception only (see Google OAuth redirect URIs): anyone who can read it on Preview can forge sign-in state, and production refuses a state sealed with another secret
+AUTH_SECRET          a value of its own on Preview. Do not reuse production's (see Google OAuth redirect URIs): anyone who can read it on Preview can forge sign-in state, and production refuses a state sealed with another secret
 AUTH_GOOGLE_ID
 AUTH_GOOGLE_SECRET
 ```
@@ -300,8 +259,8 @@ GitHub emails to the repo's watchers.
 
 Everything a failed call to the Go backend does is logged by the Go service as one
 JSON line on stdout, which means Vercel → the deployment → **Runtime Logs**. Filter
-on `"event":"rpc.error"`. `level` is `warn` for the API refusing something on
-purpose (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
+on `"event":"rpc.error"`. `level` is `warn` when the API refuses a
+request (`permission_denied`, `unauthenticated`, `invalid_argument`, `not_found`,
 `failed_precondition`, `resource_exhausted`, `already_exists`, `aborted`): a member
 hitting an officer method, a wrong or revoked check-in code, a rate limit. It is `info` for
 a call whose caller went away in its first 5 seconds (`canceled`, a member who
@@ -326,7 +285,7 @@ The first super admin on a fresh database is a `role` edit in SQL (`psql` on the
 change your own role, so another super admin has to step you down.
 
 After an election, `/portal/admin/handover` (super admins only) lists who has access, flags who to review and lists the winners who do not
-have access yet. The yearly checklist for officers, in plain words, is [docs/officer-handover.md](docs/officer-handover.md).
+have access yet. The yearly checklist for officers is [docs/officer-handover.md](docs/officer-handover.md).
 
 A member can remove their own account from Settings, and a super admin from the member's page. Check-ins, points and election records stay
 without a name; the rest is deleted.
@@ -345,13 +304,13 @@ Stamps written while it was archived are not recomputed. Officers still see an a
 event's own attendance list on its page.
 
 A member's total is one aggregate query over their own check-ins. Tiers are derived from
-that total at render time — they live in `src/data/portal.ts` and changing them needs no
+that total at render time. They live in `src/data/portal.ts` and changing them needs no
 migration.
 
 The dashboard leaderboard ranks members by that same total, with ranks from SQL `rank()` (members
 tied on points share a place), shaped by `shapeLeaderboard` in
-`sites/backend/internal/rpc/member/board.go`. It shows names and totals only — never an
-email, an id, or a photo — and a member can hide their name
+`sites/backend/internal/rpc/member/board.go`. It shows names and totals only, never an
+email, an id or a photo. A member can hide their name
 (`buzz_leaderboard_preference`): they keep their rank and show as anonymous.
 
 ## SASE KIN
@@ -376,17 +335,19 @@ standings sum. Officers browse past semesters read-only from the semester picker
 One recruiting cycle per semester, stored in `buzz_committee_cycle` with the semester id.
 Officers open this semester's cycle at `/portal/admin/committees` and choose the close date;
 they can move the date or close early. While a cycle is open, `/join` and the member dashboard
-advertise it and `/portal/committees` accepts applications. Nothing in code changes per
+advertise it and `/portal/committees` accepts applications. No code change is needed each
 semester.
 
 ## Officer elections
 
 Yearly, at `/portal/elections` (members) and `/portal/admin/elections` (officers). An officer
-creates the election with its positions and moves it through the phases by hand:
+creates the election with its positions and moves it through the phases, or schedules when voting
+opens and closes:
 
 1. **Nominating**: members run for a position with a short statement; officers approve or reject.
 2. **Voting**: approved candidates only. A member can vote if they have at least one check-in
-   this school year at an event that is not archived. One vote per position, enforced by the table's primary key.
+   this school year at an event that is not archived. Each member votes once per position.
+   Where several people win a position, voters rank up to that many and the choices count as points.
 3. **Closed**: officers see the counts.
 4. **Published**: members see the counts too.
 
@@ -398,16 +359,14 @@ Ballots are secret: no endpoint returns who voted for whom.
 by name or email, sortable by points, name or last check-in, and paged 25 at a time.
 `/portal/admin/members/<id>` is one member: their totals, their tier, and every check-in with
 the points it earned and whether it was scanned or added by hand. Check-ins at archived
-events are left out of all of it. Both are officer methods (`access` in the contract) —
+events are left out of all of it. Both are officer methods (`access` in the contract), so
 a member holding another member's id is refused, and `TestMethodsAreGuardedByTheirAccessOption`
 and `internal/rpc/access.golden` fail if that gate is ever downgraded.
 
 The roster exports to CSV. It exports every matching member, not the 25 on screen, which is
-why it is a separate method rather than a loop over the paged one. Both exports — this one
-and the per-event attendance — go through `src/app/portal/_lib/csv.ts`, which neutralises
+why it is a separate method. This export and the per-event attendance both go through `src/app/portal/_lib/csv.ts`, which neutralises
 leading `=`, `+`, `-`, `@`, tab and CR so a member's own display name cannot execute as a
-formula when an officer opens the file. That guard is the reason the module exists; do not
-inline a second CSV writer.
+formula when an officer opens the file. Use it for any new export.
 
 `/portal/admin` opens with the chapter's figures: members and how many have ever checked in,
 check-ins in total and over the last 30 days, past and upcoming event counts, average
@@ -430,10 +389,3 @@ immediately.
 A member whose camera is blocked has two ways through that do not involve typing: point the
 phone's own camera at the QR, which opens the page with the code already in the URL, or ask
 an officer to add them by hand.
-
-## Still needed after launch
-
-- Board headshots under `sites/web/public/` once the chapter shoots them (the roster is named).
-- Sponsor logos when partners sign — `/sponsors` stays an invitation until then.
-- A chapter domain, if one is registered — swap `site.url` and the Google OAuth origins.
-- Real events created in `/portal/admin` so the public calendar and check-in have something to run.
