@@ -101,7 +101,8 @@ export default function SponsorsPage() {
         </Section>
       )}
 
-      <Section size="sm">
+      {/* With no partners the tiers above already leave the gap. */}
+      <Section className={hasPartners ? undefined : "pt-0!"}>
         <div className={cn(sheet, "@container p-6 sm:p-10")}>
           <h2 className={posterHeading}>Need a custom package?</h2>
           <p className="text-body max-w-measure mt-4">

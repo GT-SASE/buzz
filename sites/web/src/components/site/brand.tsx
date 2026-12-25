@@ -61,16 +61,12 @@ export function InitialDisc({
       )}
     >
       {initials || "GT"}
-      {/* Layered over the initials, so a photo that fails to load leaves them
-          showing. Plain <img>: the board photos are 56px discs. */}
+      {/* A background, not an <img>: one that fails to load draws nothing, so the
+          initials show with no broken-image icon and no script. */}
       {photo && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={photo}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 size-full object-cover"
+        <span
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: `url(${JSON.stringify(photo)})` }}
         />
       )}
     </span>

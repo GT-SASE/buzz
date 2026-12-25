@@ -64,6 +64,8 @@ export default function FaqPage() {
           tone={i % 2 === 0 ? "paper" : "pale"}
           layout="split"
           title={group.title}
+          // Under the long title, which is set small on a phone.
+          className="max-sm:[&_h2]:text-[clamp(1.75rem,8.2vw,2rem)]"
         >
           {group.items.map((faq) => (
             <Disclosure key={faq.id} id={faq.id} name="faq" summary={faq.q}>

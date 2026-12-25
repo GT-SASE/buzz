@@ -472,7 +472,7 @@ export default async function Home() {
           </div>
           <p
             aria-hidden="true"
-            className="font-poster mt-14 text-[22.5cqi] leading-[0.8] whitespace-nowrap select-none"
+            className="font-poster mt-14 text-[22cqi] leading-[0.8] whitespace-nowrap select-none"
           >
             SASE GT
           </p>

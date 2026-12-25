@@ -138,7 +138,7 @@ export default async function JoinPage() {
       </PageHeader>
 
       <Section title="How to join">
-        <ol role="list" className="grid gap-5 md:grid-cols-3 md:items-start">
+        <ol role="list" className="grid gap-5 md:grid-cols-3">
           {steps.map((step, i) => (
             <li
               key={step.title}
@@ -175,7 +175,7 @@ export default async function JoinPage() {
                   <p className="text-body mt-3 mb-5">{committee.blurb}</p>
                   <RuledList
                     items={committee.responsibilities}
-                    className="text-body-sm mt-auto"
+                    className="text-body-sm"
                   />
                 </div>
               ))}

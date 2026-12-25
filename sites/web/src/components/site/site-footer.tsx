@@ -33,7 +33,7 @@ export function SiteFooter({ dino = true }: { dino?: boolean } = {}) {
       {dino && (
         <SaseDino
           flip
-          className="absolute bottom-full left-5 h-16 sm:left-[max(1.5rem,calc((100%-72rem)/2))] sm:h-20"
+          className="absolute bottom-full left-5 h-16 sm:left-[max(1.5rem,calc((100%-72rem)/2))] sm:h-20 [body:has([data-not-found])_&]:hidden"
         />
       )}
       <div className="bg-gold-bright h-0.5" />

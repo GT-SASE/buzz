@@ -44,7 +44,7 @@ export default async function DiscordPage() {
         <div
           className={cn(
             mainSheet,
-            "grid gap-8 p-6 sm:p-10 lg:mb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-center lg:gap-14",
+            "grid gap-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-center lg:gap-14",
           )}
         >
           <div className="@container">

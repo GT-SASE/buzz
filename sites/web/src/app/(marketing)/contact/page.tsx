@@ -139,7 +139,6 @@ export default function ContactPage() {
         id="partners"
         eyebrow="Corporate partners"
         title="Recruit from this chapter."
-        stacked
       >
         <Button href={packet.href} external={packet.external}>
           {packet.label}

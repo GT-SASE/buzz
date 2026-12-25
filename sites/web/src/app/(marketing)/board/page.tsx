@@ -53,7 +53,10 @@ export default async function BoardPage() {
             <p className="text-2xl leading-tight font-black tracking-tight">
               {openSeats} of {board.length} roles are open.
             </p>
-            <TextLink href="/join" className="text-navy-deep mt-2 font-bold">
+            <TextLink
+              href="/join"
+              className="text-navy-deep mt-2 -mb-3 font-bold"
+            >
               Get involved
             </TextLink>
           </div>

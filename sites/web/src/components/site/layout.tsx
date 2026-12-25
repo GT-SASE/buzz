@@ -23,7 +23,7 @@ export const mainSheet = `${sheet} shadow-[6px_6px_0_var(--navy-deep)] lg:shadow
  * line height leaves room under a comma or a Q.
  */
 export const posterHeading =
-  "font-poster text-[length:clamp(1.875rem,13cqi,var(--heading-section))] leading-none break-words";
+  "font-poster text-[length:clamp(1.875rem,13cqi,var(--heading-section))] max-[22.5rem]:text-[12.5cqi] leading-none break-words";
 
 /** A text link inside a card or a band. */
 export const inlineLink =
@@ -254,15 +254,12 @@ export function ClosingBand({
   eyebrow,
   title,
   body,
-  stacked = false,
   children,
 }: {
   id?: string;
   eyebrow?: string;
   title: string;
   body?: string;
-  /** Keeps the actions under the words, for more than one row of them. */
-  stacked?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -270,12 +267,7 @@ export function ClosingBand({
       id={id}
       className="bg-gold-bright text-navy-deep -mb-20 px-5 pt-14 pb-24 sm:-mb-24 sm:px-6 sm:pb-28"
     >
-      <div
-        className={cn(
-          "max-w-content mx-auto flex flex-col gap-8",
-          !stacked && "xl:flex-row xl:items-end xl:justify-between",
-        )}
-      >
+      <div className="max-w-content mx-auto flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
         <div>
           {eyebrow && (
             <p className="text-eyebrow tracking-masthead mb-3 font-bold uppercase">
@@ -287,12 +279,7 @@ export function ClosingBand({
           </h2>
           {body && <p className="text-lead max-w-measure mt-3">{body}</p>}
         </div>
-        <div
-          className={cn(
-            "flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>a]:w-full [&>a]:justify-center sm:[&>a]:w-auto",
-            !stacked && "xl:shrink-0",
-          )}
-        >
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:shrink-0 [&>a]:w-full [&>a]:justify-center sm:[&>a]:w-auto">
           {children}
         </div>
       </div>
