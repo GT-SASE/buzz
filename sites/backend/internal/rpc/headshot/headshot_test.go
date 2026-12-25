@@ -728,7 +728,7 @@ func TestASpecialElectionForARepeatedTitle(t *testing.T) {
 			wholeBoard(t, p)
 			severalSeats(t, p, "main", 3, map[string]int{"ann": 9, "ben": 7, "cal": 5, "dee": 5})
 			by(p, "eli")
-		}, []string{"eli", "ann", "cal"}},
+		}, []string{"eli", "ann", "cal="}},
 		{"with access alike the tied one gives way first", nil, func(p *pgxpool.Pool) {
 			wholeBoard(t, p, "ann+ben", "cal")
 			by(p, "ben")
