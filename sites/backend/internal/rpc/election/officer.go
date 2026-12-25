@@ -226,7 +226,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 			continue
 		}
 		c := &buzzv1.ElectionServiceListResponse_Candidate{
-			Id: row.CandidateId.String, Email: row.Email.String, Statement: row.Statement.String, Status: statusEnum(row.Status.String),
+			Id: row.CandidateId.String, Email: shownEmail(row.Email.String), Statement: row.Statement.String, Status: statusEnum(row.Status.String),
 		}
 		if row.Name.Valid {
 			c.Name = &row.Name.String
@@ -597,7 +597,8 @@ func (s *Service) SetCandidateStatus(ctx context.Context, req *connect.Request[b
 			ActorID: caller.ID, Action: "election.review_candidate", TargetType: "election",
 			TargetID: position.ElectionId, TargetLabel: electionTitle,
 			Before: map[string]any{"status": before.Status},
-			After:  map[string]any{"status": status, "candidate": who},
+			// The id is what a removal of the account scrubs the name by.
+			After: map[string]any{"status": status, "candidate": who, "candidateUserId": before.UserID},
 		})
 	})
 	if err != nil {
@@ -691,4 +692,13 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[buzzv1.Electi
 		return nil, err
 	}
 	return connect.NewResponse(&buzzv1.ElectionServiceDeleteResponse{Id: req.Msg.ElectionId}), nil
+}
+
+// shownEmail is the address to show for a candidate: none for a removed account,
+// whose email is a placeholder.
+func shownEmail(email string) string {
+	if strings.HasSuffix(email, "@removed.invalid") {
+		return ""
+	}
+	return email
 }

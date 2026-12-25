@@ -14,6 +14,7 @@ WITH RECURSIVE actors(id) AS (
 SELECT a.id::text AS id, actor.name, actor.email
 FROM actors a
 LEFT JOIN buzz_user actor ON actor.id = a.id
-WHERE a.id IS NOT NULL
+-- A removed account is not offered: its rows still name it 'Former member'.
+WHERE a.id IS NOT NULL AND coalesce(actor.email, '') NOT LIKE '%@removed.invalid'
 ORDER BY lower(coalesce(actor.name, actor.email, a.id))
 LIMIT 200;

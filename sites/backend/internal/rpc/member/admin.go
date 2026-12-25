@@ -17,6 +17,7 @@ import (
 
 const (
 	superAdmin = "SUPER_ADMIN"
+	memberRole = "MEMBER"
 	// needSuperAdmin is the refusal the access interceptor gives a caller below
 	// SUPER_ADMIN, for a caller who stopped being one after it ran.
 	needSuperAdmin = "Super admin access required."
@@ -100,7 +101,7 @@ func (s *Service) SetRole(ctx context.Context, req *connect.Request[buzzv1.Membe
 			return rpc.Refuse(connect.CodePermissionDenied, needSuperAdmin)
 		}
 		before, ok := rows[m.UserId]
-		if !ok {
+		if !ok || isRemoved(before.Email) {
 			return notFound()
 		}
 		updated, err = q.SetUserRole(ctx, buzz.SetUserRoleParams{ID: m.UserId, Role: roleName(m.Role)})
@@ -162,7 +163,7 @@ func (s *Service) SetGraduationYear(ctx context.Context, req *connect.Request[bu
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		email, err := q.UserEmail(ctx, m.UserId)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && isRemoved(email)) {
 			return notFound()
 		}
 		if err != nil {

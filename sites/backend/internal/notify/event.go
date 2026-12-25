@@ -271,6 +271,33 @@ func (n *Notifier) MemberChange(ctx context.Context, e InviteEvent, own func(con
 	return Notice{Sent: sent, Failed: failed, Channel: ChannelOff}
 }
 
+// SeatNotice is a member a line moved up, and the event they now have a seat at.
+type SeatNotice struct {
+	Event InviteEvent
+	To    Recipient
+}
+
+// PromotionInvites sends each notice under ctx's one deadline, for a caller that
+// must answer before it, and returns the ones that did not go out.
+func (n *Notifier) PromotionInvites(ctx context.Context, notices []SeatNotice) (unsent []SeatNotice) {
+	went := make([]bool, len(notices))
+	queue := make(chan job, len(notices))
+	for i, m := range notices {
+		queue <- job{ctx, func(ctx context.Context) bool {
+			went[i] = n.sendInvite(ctx, Request, m.Event, m.To.Email, Promoted)
+			return went[i]
+		}}
+	}
+	close(queue)
+	sendAll(n.log(), queue)
+	for i, m := range notices {
+		if !went[i] {
+			unsent = append(unsent, m)
+		}
+	}
+	return unsent
+}
+
 // PromotionInvite is the promotion message for one member, who asked for the seat the
 // message tells them they have: the same calendar entry, and whether it went out,
 // which is false when no mail account is set. Call it after the commit.

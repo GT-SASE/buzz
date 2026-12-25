@@ -30,6 +30,9 @@ func (s *Service) Profile(ctx context.Context, _ *connect.Request[buzzv1.MemberS
 		v := int32(y.Int16)
 		res.GraduationYear = &v
 	}
+	if res.OfficerHistory, err = s.q.RemovalActorHistory(ctx, c.ID); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(res), nil
 }
 

@@ -2,7 +2,15 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  vi,
+} from "bun:test";
 
 import { fromJson } from "@bufbuild/protobuf";
 import { ViolationsSchema } from "../../packages/contract/src/gen/buf/validate/validate_pb";
@@ -34,6 +42,18 @@ mock.module(
   "../../sites/web/src/app/portal/(member)/admin/announcement/revalidate-announcement",
   () => ({ revalidateAnnouncement: () => Promise.resolve() }),
 );
+// The member page's removal section drops the public board's cache and leaves.
+mock.module(
+  "../../sites/web/src/app/portal/(member)/admin/elections/revalidate-board",
+  () => ({ revalidateBoard: () => Promise.resolve() }),
+);
+mock.module("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/portal/admin/members",
+  useSearchParams: () => new URLSearchParams(),
+  redirect: vi.fn(),
+  notFound: vi.fn(),
+}));
 mock.module("next/link", () => ({
   default: ({
     href,

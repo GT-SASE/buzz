@@ -1,15 +1,35 @@
--- name: LatestPublishedElection :one
--- The election whose results make the board.
-SELECT id
-FROM buzz_election
-WHERE phase = 'published'
-ORDER BY year DESC, "createdAt" DESC
-LIMIT 1;
+-- name: BoardElections :many
+-- The elections whose results make the board, newest first: the main election
+-- and every published one newer than it. The main one is the newest with at
+-- least a third as many positions as the largest published election of the two
+-- years before the newest. So a special election never replaces the board,
+-- however late it comes, and a new main election replaces the old one.
+-- sites/web/src/data/board-seats.ts runs the same query.
+WITH published AS (
+  SELECT e.id, e.title, e.year, e."createdAt",
+    (SELECT count(*) FROM buzz_election_position p WHERE p."electionId" = e.id) AS positions
+  FROM buzz_election e
+  WHERE e.phase = 'published'
+),
+board_main AS (
+  SELECT m."createdAt"
+  FROM published m
+  WHERE m.positions * 3 >= (
+    SELECT max(w.positions) FROM published w
+    WHERE w."createdAt" >= (SELECT max(n."createdAt") FROM published n) - interval '2 years'
+  )
+  ORDER BY m."createdAt" DESC
+  LIMIT 1
+)
+SELECT b.id, b.title, b.year
+FROM published b
+JOIN board_main ON b."createdAt" >= board_main."createdAt"
+ORDER BY b."createdAt" DESC;
 
 -- name: BoardPositions :many
-SELECT id, title
+SELECT id, title, "electionId" AS election_id
 FROM buzz_election_position
-WHERE "electionId" = $1
+WHERE "electionId" = ANY(@election_ids::text[])
 ORDER BY "sortOrder" ASC;
 
 -- name: BoardCandidates :many
@@ -19,13 +39,14 @@ SELECT
   u.id AS user_id,
   u.name,
   ph.etag AS photo_version,
+  (u.email LIKE '%@removed.invalid')::boolean AS removed,
   count(b.id) AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"
 LEFT JOIN buzz_election_ballot b ON b."candidateId" = c.id
 LEFT JOIN buzz_board_photo ph ON ph."userId" = u.id
-WHERE p."electionId" = $1 AND c.status = 'approved'
+WHERE p."electionId" = ANY(@election_ids::text[]) AND c.status = 'approved'
 GROUP BY c.id, u.id, ph.etag
 ORDER BY u.name ASC;
 

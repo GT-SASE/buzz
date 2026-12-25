@@ -22,7 +22,7 @@ WITH RECURSIVE actors(id) AS (
 SELECT a.id::text AS id, actor.name, actor.email
 FROM actors a
 LEFT JOIN buzz_user actor ON actor.id = a.id
-WHERE a.id IS NOT NULL
+WHERE a.id IS NOT NULL AND coalesce(actor.email, '') NOT LIKE '%@removed.invalid'
 ORDER BY lower(coalesce(actor.name, actor.email, a.id))
 LIMIT 200
 `
@@ -38,6 +38,7 @@ type AuditActorsRow struct {
 // name, as there: two actors who sort the same come back in either order.
 // Each actor is found by hopping from the last one along buzz_audit_log_actor_at_idx,
 // so the cost is the number of actors, not of audit rows (a GROUP BY read the whole log).
+// A removed account is not offered: its rows still name it 'Former member'.
 func (q *Queries) AuditActors(ctx context.Context) ([]AuditActorsRow, error) {
 	rows, err := q.db.Query(ctx, auditActors)
 	if err != nil {

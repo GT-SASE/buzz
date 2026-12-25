@@ -1,7 +1,15 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  vi,
+} from "bun:test";
 import { createContext, useContext } from "react";
 
 import { MemberService } from "../../packages/contract/src/gen/buzz/v1/member_pb";
@@ -31,6 +39,18 @@ mock.module("next/link", () => ({
       {children}
     </a>
   ),
+}));
+
+// The removal section reads the router and drops the public board's cache.
+mock.module("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/portal/admin/members/m1",
+  useSearchParams: () => new URLSearchParams(),
+  redirect: vi.fn(),
+  notFound: vi.fn(),
+}));
+mock.module("~/app/portal/(member)/admin/elections/revalidate-board", () => ({
+  revalidateBoard: async () => undefined,
 }));
 
 // Radix Select needs pointer capture and scrolling that happy-dom does not

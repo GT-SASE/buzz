@@ -155,6 +155,33 @@ func (q *Queries) EventEditMany(ctx context.Context, edits []byte) ([]BuzzEvent,
 	return items, nil
 }
 
+const eventIDsHeldBy = `-- name: EventIDsHeldBy :many
+SELECT "eventId" FROM buzz_event_rsvp r WHERE r."userId" = $1
+UNION
+SELECT "eventId" FROM buzz_event_waitlist w WHERE w."userId" = $1
+`
+
+// Every event a member has a seat or a place in line for.
+func (q *Queries) EventIDsHeldBy(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, eventIDsHeldBy, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var eventId string
+		if err := rows.Scan(&eventId); err != nil {
+			return nil, err
+		}
+		items = append(items, eventId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const eventInsert = `-- name: EventInsert :one
 
 INSERT INTO buzz_event (title, description, location, "startsAt", "pointsValue", "checkInCode", "maxCheckIns", "createdById", "updatedAt")

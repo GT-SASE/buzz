@@ -11,7 +11,7 @@
 -- one row, and count(*) would score it as one attendee.
 
 -- name: ChapterMemberCount :one
-SELECT count(*)::int AS total FROM buzz_user;
+SELECT count(*)::int AS total FROM buzz_user WHERE email NOT LIKE '%@removed.invalid';
 
 -- name: ChapterLiveTotals :one
 -- Every figure over live events and their check-ins comes from this one scan,
@@ -22,7 +22,8 @@ SELECT
   (count(DISTINCT e.id) FILTER (WHERE e."startsAt" < @now::timestamptz))::int AS past_events,
   (count(DISTINCT e.id) FILTER (WHERE e."startsAt" >= @now::timestamptz))::int AS upcoming_events,
   count(c.id)::int AS check_ins,
-  count(DISTINCT c."userId")::int AS with_check_ins,
+  (count(DISTINCT c."userId") FILTER (
+    WHERE c."userId" NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')))::int AS with_check_ins,
   (count(c.id) FILTER (WHERE c."checkedInAt" >= @since::timestamptz))::int AS check_ins_since,
   (count(c.id) FILTER (WHERE e."startsAt" < @now::timestamptz))::int AS past_check_ins
 FROM buzz_event e

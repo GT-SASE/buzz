@@ -307,6 +307,83 @@ func (s *Service) leaveSeat(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, us
 	return moved, err
 }
 
+// left is what leaving one event did.
+type left struct {
+	event          buzz.BuzzEvent
+	found, removed bool
+	// promoted is who the line moved up onto the seat that came free.
+	promoted []notify.Recipient
+}
+
+// leave takes userID off one event inside tx: the event row's lock first, then
+// their seat, then their place in line, and a freed seat goes to the first one
+// waiting. It is how a member gives a seat up, whether by CancelRsvp or by
+// having their account removed (Release).
+func (s *Service) leave(ctx context.Context, tx pgx.Tx, eventID, userID string) (l left, err error) {
+	q := s.q.WithTx(tx)
+	// An event that is not there, or is archived, is still left: nothing to do
+	// is not an error.
+	if l.event, l.found, err = lockedEvent(ctx, q, eventID); err != nil || !l.found {
+		return l, err
+	}
+	n, err := q.EventRsvpDrop(ctx, buzz.EventRsvpDropParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return l, err
+	}
+	l.removed = n > 0
+	// An uncapped event never has a waitlist, so there is nothing more to do
+	// for it.
+	if !l.event.MaxCheckIns.Valid && !l.removed {
+		return l, nil
+	}
+	l.promoted, err = s.leaveSeat(ctx, tx, l.event, userID, l.removed, s.now())
+	return l, err
+}
+
+// Release gives up every seat and place in line userID holds, inside tx, each as
+// CancelRsvp gives one up. The function it returns tells the members a line
+// moved up: call it once tx has committed. All of them are told under one
+// WithBudget, however many events there are, so the caller still answers inside
+// the web's 15 s; each one not told in time is logged, as nothing sends it again.
+func (s *Service) Release(ctx context.Context, tx pgx.Tx, userID string) (func(context.Context), error) {
+	q := s.q.WithTx(tx)
+	ids, err := q.EventIDsHeldBy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	// All of the rows at once, in the order every writer of several events takes
+	// them.
+	events, err := q.EventLockMany(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var moved []left
+	for _, e := range events {
+		l, err := s.leave(ctx, tx, e.ID, userID)
+		if err != nil {
+			return nil, err
+		}
+		if len(l.promoted) > 0 {
+			moved = append(moved, l)
+		}
+	}
+	return func(ctx context.Context) {
+		budget, stop := s.notify.WithBudget(ctx)
+		defer stop()
+		var notices []notify.SeatNotice
+		for _, l := range moved {
+			for _, m := range l.promoted {
+				if s.mayMailInvite(budget, promotionMail, m.ID, promotionKind) {
+					notices = append(notices, notify.SeatNotice{Event: inviteEvent(l.event), To: m})
+				}
+			}
+		}
+		for _, n := range s.notify.PromotionInvites(budget, notices) {
+			s.notify.Logger().ErrorContext(ctx, "promotion not sent: a member holds a seat they have not been told of", "member", n.To.ID, "event", n.Event.ID)
+		}
+	}, nil
+}
+
 // CancelRsvp leaves: it gives up the seat or the place in line. A freed seat goes
 // to the first member on the waitlist inside the same transaction, who is told
 // after it commits, and told whatever they chose for event emails.
@@ -319,31 +396,9 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 		return nil, err
 	}
 
-	var (
-		event    buzz.BuzzEvent
-		found    bool
-		removed  bool
-		promoted []notify.Recipient
-	)
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		// An event that is not there, or is archived, is still left: nothing to do
-		// is not an error.
-		if event, found, err = lockedEvent(ctx, q, req.Msg.EventId); err != nil || !found {
-			return err
-		}
-		n, err := q.EventRsvpDrop(ctx, buzz.EventRsvpDropParams{EventID: event.ID, UserID: c.ID})
-		if err != nil {
-			return err
-		}
-		removed = n > 0
-		// An uncapped event never has a waitlist, so there is nothing more to do
-		// for it.
-		if !event.MaxCheckIns.Valid && !removed {
-			return nil
-		}
-		promoted, err = s.leaveSeat(ctx, tx, event, c.ID, removed, s.now())
+	var l left
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		l, err = s.leave(ctx, tx, req.Msg.EventId, c.ID)
 		return err
 	})
 	if err != nil {
@@ -351,7 +406,7 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 	}
 
 	res := &buzzv1.EventServiceCancelRsvpResponse{EventId: req.Msg.EventId}
-	if !found {
+	if !l.found {
 		return connect.NewResponse(res), nil
 	}
 	// The member's cancellation and the promotions of the waiters go out through one
@@ -359,12 +414,12 @@ func (s *Service) CancelRsvp(ctx context.Context, req *connect.Request[buzzv1.Ev
 	// and the waiters who got a seat under the ceiling. Each is under the budget of
 	// the one it is for (see inviteBudgeted).
 	var own func(context.Context) bool
-	if removed && c.Email != "" && s.mayMailOwn(ctx, ownMail, c.ID, string(notify.Cancel)) {
+	if l.removed && c.Email != "" && s.mayMailOwn(ctx, ownMail, c.ID, string(notify.Cancel)) {
 		own = func(ctx context.Context) bool {
-			res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(event), c.Email)
+			res.Uninvited = s.notify.MemberInvite(ctx, notify.Cancel, inviteEvent(l.event), c.Email)
 			return res.Uninvited
 		}
 	}
-	s.notify.MemberChange(ctx, inviteEvent(event), own, s.inviteBudgeted(ctx, promoted))
+	s.notify.MemberChange(ctx, inviteEvent(l.event), own, s.inviteBudgeted(ctx, l.promoted))
 	return connect.NewResponse(res), nil
 }

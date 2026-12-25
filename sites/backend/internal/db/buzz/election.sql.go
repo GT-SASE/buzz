@@ -52,7 +52,7 @@ func (q *Queries) ElectionCandidate(ctx context.Context, id string) (ElectionCan
 }
 
 const electionCandidateReview = `-- name: ElectionCandidateReview :one
-SELECT c.status, u.name, u.email
+SELECT c.status, c."userId" AS user_id, u.name, u.email
 FROM buzz_election_candidate c
 JOIN buzz_user u ON u.id = c."userId"
 WHERE c.id = $1
@@ -60,6 +60,7 @@ WHERE c.id = $1
 
 type ElectionCandidateReviewRow struct {
 	Status string
+	UserID string
 	Name   pgtype.Text
 	Email  string
 }
@@ -68,7 +69,12 @@ type ElectionCandidateReviewRow struct {
 func (q *Queries) ElectionCandidateReview(ctx context.Context, id string) (ElectionCandidateReviewRow, error) {
 	row := q.db.QueryRow(ctx, electionCandidateReview, id)
 	var i ElectionCandidateReviewRow
-	err := row.Scan(&i.Status, &i.Name, &i.Email)
+	err := row.Scan(
+		&i.Status,
+		&i.UserID,
+		&i.Name,
+		&i.Email,
+	)
 	return i, err
 }
 
@@ -159,6 +165,7 @@ JOIN buzz_event ev ON ev.id = ci."eventId"
 WHERE ci."checkedInAt" >= $2
   AND ci."checkedInAt" < $3
   AND ev."archivedAt" IS NULL
+  AND ci."userId" NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')
 GROUP BY ci."userId"
 HAVING count(*) >= $4::int
 ON CONFLICT DO NOTHING
@@ -593,7 +600,7 @@ const electionRollRecipients = `-- name: ElectionRollRecipients :many
 SELECT u.id, u.email
 FROM buzz_election_roll r
 JOIN buzz_user u ON u.id = r."userId"
-WHERE r."electionId" = $1
+WHERE r."electionId" = $1 AND u.email NOT LIKE '%@removed.invalid'
 ORDER BY u.id COLLATE "C"
 `
 
@@ -682,6 +689,7 @@ FROM (
   HAVING count(*) >= $3::int
 ) q
 JOIN buzz_user u ON u.id = q."userId"
+WHERE u.email NOT LIKE '%@removed.invalid'
 ORDER BY u.id COLLATE "C"
 `
 
@@ -825,7 +833,8 @@ func (q *Queries) ElectionTallyBallots(ctx context.Context, electionid string) (
 }
 
 const electionTallyCandidates = `-- name: ElectionTallyCandidates :many
-SELECT c.id, c."positionId", u.name, u.email
+SELECT c.id, c."positionId", u.name,
+  (CASE WHEN u.email LIKE '%@removed.invalid' THEN '' ELSE u.email END)::text AS email
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"
@@ -840,7 +849,8 @@ type ElectionTallyCandidatesRow struct {
 	Email      string
 }
 
-// The approved candidates of an election, by name.
+// The approved candidates of an election, by name. One whose account was
+// removed keeps their votes and has no address.
 func (q *Queries) ElectionTallyCandidates(ctx context.Context, electionid string) ([]ElectionTallyCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, electionTallyCandidates, electionid)
 	if err != nil {

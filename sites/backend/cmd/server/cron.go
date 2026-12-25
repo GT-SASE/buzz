@@ -12,6 +12,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/cron"
 	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
+	"github.com/GT-SASE/buzz/sites/backend/internal/rpc/member"
 )
 
 // electionsPath is the cron route of the election flips, the path the Next route
@@ -29,8 +30,9 @@ type electionsRun struct {
 // mountCron serves the cron routes on engine. Each answers GET only, with
 // `Authorization: Bearer $CRON_SECRET`; without a usable CRON_SECRET every call is
 // refused. flows is nil when no database is configured, and a call that gets
-// past the secret then fails.
-func mountCron(engine *gin.Engine, flows *flow.Flow, secret string) {
+// past the secret then fails. sweep is the daily cleanup of removed accounts
+// (member.Service.Sweep), nil with no database.
+func mountCron(engine *gin.Engine, flows *flow.Flow, sweep func(context.Context) error, secret string) {
 	getHead(engine, electionsPath, gin.WrapH(cron.Handler("cron.elections", secret, func(ctx context.Context) (any, error) {
 		if flows == nil {
 			return nil, errors.New("DATABASE_URL is not set")
@@ -46,8 +48,24 @@ func mountCron(engine *gin.Engine, flows *flow.Flow, secret string) {
 		if _, err := flows.Drain(ctx, time.Now().Add(drainWindow)); err != nil {
 			slog.ErrorContext(ctx, "election announcement drain failed", "err", err)
 		}
+		// Last, so that it takes no time from the flips and their announcements. A
+		// failure is logged and the next run tries again.
+		if sweep != nil {
+			if err := sweep(ctx); err != nil {
+				slog.ErrorContext(ctx, "removed account sweep failed", "err", err)
+			}
+		}
 		return electionsRun{Flipped: len(run.Flipped), Skipped: len(run.Skipped)}, nil
 	})))
+}
+
+// cronSweep is the sweep the cron runs, with the live notifier for the seats it
+// gives away. It is nil with no database.
+func cronSweep(pool *pgxpool.Pool, n *notify.Notifier) func(context.Context) error {
+	if pool == nil {
+		return nil
+	}
+	return member.New(pool, newEvent(pool, n)).Sweep
 }
 
 // cronFlow is the flow the cron and the drain route run: on the live pool, and
