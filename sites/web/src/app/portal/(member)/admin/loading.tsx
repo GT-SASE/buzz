@@ -19,10 +19,6 @@ export default function AdminLoading() {
         </div>
 
         <div className="mt-8">
-          <FigureSkeletons />
-        </div>
-
-        <div className="mt-10">
           <div className="border-navy-deep flex items-baseline justify-between border-b-[3px] pb-3">
             <Skeleton className="h-4 w-28 rounded-full" />
             <Skeleton className="h-4 w-20 rounded-full" />
@@ -37,6 +33,10 @@ export default function AdminLoading() {
               <Skeleton className="h-3 w-16 shrink-0 rounded-full" />
             </div>
           ))}
+        </div>
+
+        <div className="mt-10">
+          <FigureSkeletons />
         </div>
       </div>
     </div>

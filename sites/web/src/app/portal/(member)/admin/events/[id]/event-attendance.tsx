@@ -525,7 +525,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         </div>
 
         {/* Quick event stats */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 content-start gap-3 sm:gap-4">
           <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
             <span className="text-navy-deep text-xs font-bold">Attendance</span>
             <div className="mt-4">
