@@ -323,6 +323,8 @@ export function KinGroupManager({
                           tone="primary"
                           disabled={award.isPending || group.memberCount === 0}
                           aria-label={`+5 whole group, ${group.name}`}
+                          // Beside "More" on a 320px phone.
+                          className="px-3"
                         >
                           +5 whole group
                         </Action>
