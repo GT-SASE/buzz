@@ -216,4 +216,13 @@ describe("the member's home while a cycle is open", () => {
 
     expect(logged).not.toHaveBeenCalled();
   });
+
+  it("puts an open check-in above the member's card", async () => {
+    const { html } = await renderHome();
+
+    expect(html.indexOf("Open Mic Night")).toBeGreaterThan(-1);
+    expect(html.indexOf('href="/portal/check-in"')).toBeLessThan(
+      html.indexOf("Hello, my name is"),
+    );
+  });
 });
