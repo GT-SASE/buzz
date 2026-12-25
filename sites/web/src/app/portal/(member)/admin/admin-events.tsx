@@ -17,6 +17,7 @@ import {
 } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { MoreActions } from "~/app/portal/_components/more-actions";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -576,7 +577,8 @@ function EventIdentity({ event }: { event: AdminEvent }) {
   );
 }
 
-function EventActions({ event }: { event: AdminEvent }) {
+/** The table row shows every action; the phone's card shows one, then "More". */
+function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
   const invalidate = useInvalidate();
 
   // Not just the list: the attendance screen reads `getById`, so it would
@@ -654,117 +656,137 @@ function EventActions({ event }: { event: AdminEvent }) {
   // with them.
   const archiveLabel = archived ? "Restore" : "Archive";
 
-  return (
-    <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end md:gap-1.5">
-      <Button
-        asChild
-        variant="outline"
-        size="sm"
-        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+  const attendance = (
+    <Button
+      asChild
+      variant={card && !openingIsUrgent ? "default" : "outline"}
+      size="sm"
+      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+    >
+      <Link
+        href={`/portal/admin/events/${event.id}`}
+        aria-label={`Attendance for ${event.title}`}
       >
-        <Link
-          href={`/portal/admin/events/${event.id}`}
-          aria-label={`Attendance for ${event.title}`}
+        Attendance
+      </Link>
+    </Button>
+  );
+
+  /* Disabled on an archived event because `event.checkIn` refuses one
+     outright. Check-in closes a day after the event starts, so a past event
+     has nothing left to toggle. */
+  const door = (
+    <Button
+      size="sm"
+      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+      variant={openingIsUrgent ? "default" : "outline"}
+      disabled={toggle.isPending || archived || event.isPast}
+      aria-label={`${toggleLabel} for ${event.title}`}
+      onClick={() =>
+        toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
+      }
+    >
+      {toggleLabel}
+    </Button>
+  );
+
+  const edit = (
+    <EventDialog
+      event={event}
+      trigger={
+        <Button
+          size="sm"
+          className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+          variant="ghost"
+          aria-label={`Edit ${event.title}`}
         >
-          Attendance
-        </Link>
-      </Button>
+          Edit
+        </Button>
+      }
+    />
+  );
 
-      {/* Disabled on an archived event because `event.checkIn` refuses one
-          outright. */}
-      {/* Check-in closes a day after the event starts, so a past event has
-          nothing left to toggle. */}
-      <Button
-        size="sm"
-        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
-        variant={openingIsUrgent ? "default" : "outline"}
-        disabled={toggle.isPending || archived || event.isPast}
-        aria-label={`${toggleLabel} for ${event.title}`}
-        onClick={() =>
-          toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
+  /* Archiving is reversible on purpose: an event with attendance is chapter
+     history and must never be deletable from this screen. */
+  const archiving = event.series ? (
+    <>
+      <ScopeDialog
+        open={scopeOpen}
+        onOpenChange={setScopeOpen}
+        title={
+          archived ? "Restore a repeating event" : "Archive a repeating event"
         }
-      >
-        {toggleLabel}
-      </Button>
-
-      <EventDialog
-        event={event}
-        trigger={
-          <Button
-            size="sm"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            variant="ghost"
-            aria-label={`Edit ${event.title}`}
-          >
-            Edit
-          </Button>
-        }
+        description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
+        busy={archive.isPending}
+        onChoose={(scope) => {
+          archive.mutate({
+            id: event.id,
+            archived: !archived,
+            scope: scopeEnum(scope),
+          });
+          setScopeOpen(false);
+        }}
       />
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        disabled={archive.isPending}
+        aria-label={`${archiveLabel} ${event.title}`}
+        onClick={() => setScopeOpen(true)}
+      >
+        {archiveLabel}
+      </Button>
+    </>
+  ) : (
+    <ConfirmDialog
+      title={archived ? "Restore this event?" : "Archive this event?"}
+      body={
+        archived
+          ? `"${event.title}" goes back on the members' list, its code works again, and its check-ins count toward points, the leaderboard, and voting. If it has not started yet, members who RSVPed get their calendar entry back.`
+          : `"${event.title}" keeps its ${event.attendees} recorded check-ins, but members stop seeing it, its code stops working, and those check-ins stop counting toward points, the leaderboard, and voting until you restore it. If it has not started yet, members who RSVPed get a cancellation.`
+      }
+      action={archived ? "Yes, restore" : "Yes, archive"}
+      danger={!archived}
+      onConfirm={() =>
+        archive.mutate({
+          id: event.id,
+          archived: !archived,
+          scope: scopeEnum("one"),
+        })
+      }
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        disabled={archive.isPending}
+        aria-label={`${archiveLabel} ${event.title}`}
+      >
+        {archiveLabel}
+      </Button>
+    </ConfirmDialog>
+  );
 
-      {/* Archiving is reversible on purpose: an event with attendance is
-          chapter history and must never be deletable from this screen. */}
-      {event.series && (
-        <>
-          <ScopeDialog
-            open={scopeOpen}
-            onOpenChange={setScopeOpen}
-            title={
-              archived
-                ? "Restore a repeating event"
-                : "Archive a repeating event"
-            }
-            description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
-            busy={archive.isPending}
-            onChoose={(scope) => {
-              archive.mutate({
-                id: event.id,
-                archived: !archived,
-                scope: scopeEnum(scope),
-              });
-              setScopeOpen(false);
-            }}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            disabled={archive.isPending}
-            aria-label={`${archiveLabel} ${event.title}`}
-            onClick={() => setScopeOpen(true)}
-          >
-            {archiveLabel}
-          </Button>
-        </>
-      )}
-      {!event.series && (
-        <ConfirmDialog
-          title={archived ? "Restore this event?" : "Archive this event?"}
-          body={
-            archived
-              ? `"${event.title}" goes back on the members' list, its code works again, and its check-ins count toward points, the leaderboard, and voting. If it has not started yet, members who RSVPed get their calendar entry back.`
-              : `"${event.title}" keeps its ${event.attendees} recorded check-ins, but members stop seeing it, its code stops working, and those check-ins stop counting toward points, the leaderboard, and voting until you restore it. If it has not started yet, members who RSVPed get a cancellation.`
-          }
-          action={archived ? "Yes, restore" : "Yes, archive"}
-          danger={!archived}
-          onConfirm={() =>
-            archive.mutate({
-              id: event.id,
-              archived: !archived,
-              scope: scopeEnum("one"),
-            })
-          }
-        >
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            disabled={archive.isPending}
-            aria-label={`${archiveLabel} ${event.title}`}
-          >
-            {archiveLabel}
-          </Button>
-        </ConfirmDialog>
-      )}
+  if (card) {
+    return (
+      <MoreActions
+        label={`More for ${event.title}`}
+        primary={openingIsUrgent ? door : attendance}
+      >
+        {openingIsUrgent ? attendance : door}
+        {edit}
+        {archiving}
+      </MoreActions>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {attendance}
+      {door}
+      {edit}
+      {archiving}
     </div>
   );
 }
@@ -818,7 +840,7 @@ function EventCard({ event }: { event: AdminEvent }) {
         </span>
       </div>
       <div className="border-navy-deep mt-4 border-t-2 pt-3">
-        <EventActions event={event} />
+        <EventActions event={event} card />
       </div>
     </li>
   );
