@@ -40,6 +40,8 @@ Open **Officer**, then **Officer handover** (super admins only).
 
 Each fall and spring, open **Officer**, then **SASE KIN**. New semesters start with no groups: press **Copy last semester's groups** or create new ones. Members join again each semester.
 
+Also open **Site content** and update what changed. Save before you open another page. Earlier versions stay visible to officers, so never put private details there.
+
 ## 5. Accounts and privacy
 
 - A member can remove their own account in **Settings**. A super admin can remove one from the member's page. It cannot be undone.
