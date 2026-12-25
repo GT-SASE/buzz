@@ -6,17 +6,22 @@ import { cn } from "~/lib/utils";
 
 /**
  * One board seat, as a roster row rather than a card with an empty photo frame.
- * The disc waits for a real name: a monogram derived from the role renders "PR"
- * beside a heading that already spells out "President".
+ * An open seat keeps an empty circle: a monogram derived from the role renders
+ * "PR" beside a heading that already spells out "President".
  */
 export function BoardRow({ member }: { member: BoardMember }) {
   return (
     <li className="border-navy-deep flex items-center gap-x-5 border-t-[3px] py-5">
-      {member.name && (
+      {member.name ? (
         <InitialDisc
           label={member.name}
           photo={member.photo}
           className="border-navy-deep text-navy-deep size-16 border-2 ring-0"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="border-navy-deep size-16 shrink-0 rounded-full border-2"
         />
       )}
       <div className="min-w-0 flex-1">

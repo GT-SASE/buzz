@@ -221,6 +221,15 @@
     }
   }
 
+  /* One gap over the footer's dino where a page ends on plain ground: 40px on a
+     phone, 64px from `sm`. The footer's top margin gives 16px of it. */
+  main:has(+ footer) > :is(div, [data-tone="paper"]):last-child {
+    padding-bottom: 1.5rem;
+    @media (width >= 40rem) {
+      padding-bottom: 3rem;
+    }
+  }
+
   /* The clipped sticker swings once while the primary action inside the same
      .dino-host is hovered, focused or pressed. Mark the action with
      .dino-trigger. The origin is under the clip. */
@@ -314,6 +323,8 @@
     font-stretch: 100%;
     font-weight: 900;
     letter-spacing: -0.035em;
+    /* The tight letters leave a plain space no wider than a letter gap. */
+    word-spacing: 0.08em;
     text-transform: uppercase;
   }
 

@@ -191,7 +191,7 @@ export function EventsCalendar({
         <div className="max-w-content border-navy-deep text-navy-deep @container relative mx-auto -mt-14 rounded-[1.125rem] border-2 bg-white shadow-[6px_6px_0_var(--navy-deep)] md:shadow-[10px_10px_0_var(--navy-deep)] lg:-mt-24">
           <nav
             aria-label="Month"
-            className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-7 md:py-6"
+            className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 py-3 max-[23rem]:gap-1 max-[23rem]:px-1 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-7 md:py-6"
           >
             <MonthLink month={previous} direction="prev" />
             <div className="text-center">

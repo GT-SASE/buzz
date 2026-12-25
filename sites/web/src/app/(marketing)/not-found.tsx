@@ -12,5 +12,5 @@ export const metadata = notFoundMetadata;
  */
 export default function MarketingNotFound() {
   // Runs to the footer, whose top margin the root 404 does not have.
-  return <NotFoundBody className="-mb-20 pb-28 sm:-mb-24" />;
+  return <NotFoundBody className="-mb-20 sm:-mb-24" />;
 }

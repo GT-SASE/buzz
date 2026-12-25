@@ -83,7 +83,7 @@ export default function ProgramsPage() {
                 )}
               </div>
               <div className="@container">
-                <h3 className="font-poster text-[clamp(2rem,10cqi,3.75rem)] leading-[0.92] break-words">
+                <h3 className="font-poster text-[clamp(2rem,10cqi,3.7rem)] leading-[0.92] break-words">
                   {program.title}
                 </h3>
                 <p className="text-body mt-5">{program.detail}</p>
