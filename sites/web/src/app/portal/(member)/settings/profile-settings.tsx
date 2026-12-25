@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { SoftButton } from "~/app/portal/_components/controls";
+import { SaveButton } from "~/app/portal/_components/controls";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -102,13 +102,13 @@ function ProfileFields({ saved }: { saved: number | null }) {
             </p>
           )}
         </div>
-        <SoftButton
-          type="submit"
-          disabled={save.isPending || !changed || invalid}
-          className="h-12 w-full sm:w-auto"
+        <SaveButton
+          changed={changed}
+          saving={save.isPending}
+          disabled={invalid}
         >
-          {save.isPending ? "Saving..." : "Save about you"}
-        </SoftButton>
+          Save about you
+        </SaveButton>
       </form>
     </div>
   );

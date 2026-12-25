@@ -85,10 +85,39 @@ describe("a save button that is waiting on the server", () => {
     const user = userEvent.setup();
     const save = await screen.findByRole("button", { name: "Save about you" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
+    // Nothing to save, so it is not drawn unless it has focus.
+    expect(save.classList.contains("not-focus:hidden")).toBe(true);
     await user.click(save);
     save.focus();
     await user.keyboard("{Enter}");
     expect(go.saved).toEqual([]);
+
+    await user.type(screen.getByLabelText("Graduation year"), "{Backspace}9");
+    expect(save.classList.contains("not-focus:hidden")).toBe(false);
+  });
+
+  it("stays drawn after a save that failed, with the change still to send", async () => {
+    let tries = 0;
+    renderWithRpc(<ProfileSettings />, (router) =>
+      router.service(MemberService, {
+        profile: () => ({ graduationYear: 2028 }),
+        setProfile: () => {
+          tries++;
+          throw new Error("no");
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    const input = await screen.findByLabelText("Graduation year");
+    await user.clear(input);
+    await user.type(input, "2029");
+    const save = screen.getByRole("button", { name: "Save about you" });
+    await user.click(save);
+
+    await waitFor(() => expect(tries).toBe(1));
+    await waitFor(() => expect(save.textContent).toBe("Save about you"));
+    expect(save.classList.contains("not-focus:hidden")).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
   });
 });
 
