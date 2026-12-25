@@ -61,7 +61,7 @@ const cardTitle = "text-2xl leading-tight font-black tracking-tight";
 function StepLinks({ links }: { links: StepLink[] }) {
   if (links.length === 0) return null;
   return (
-    <p className="text-body-sm mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5">
+    <p className="text-body-sm flex flex-wrap gap-x-6 gap-y-1 pt-1.5">
       {links.map((link) =>
         link.external ? (
           <a
@@ -99,7 +99,7 @@ export default async function JoinPage() {
       <JsonLd data={breadcrumbSchema("Join", "/join")} />
       {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
-        title="Join SASE GT."
+        title="Join SASE GT"
         body="Open to every Georgia Tech student: any major, any year, any background."
         // Room for the dino, clipped to the card below.
         className="pb-44 lg:pb-60"
@@ -114,7 +114,7 @@ export default async function JoinPage() {
             <ClippedDino className="right-3 h-28 sm:right-10 lg:h-36" />
             <div className="@container">
               <h2 id="join-hero-heading" className={posterHeading}>
-                Membership is free.
+                Membership is free
               </h2>
               <p className="text-lead mt-4 max-w-md">
                 No application. Sign in to the member portal, then come to a
@@ -140,8 +140,8 @@ export default async function JoinPage() {
         </section>
       </PageHeader>
 
-      <Section title="How to join.">
-        <ol role="list" className="grid gap-5 md:grid-cols-3">
+      <Section title="How to join">
+        <ol role="list" className="grid gap-5 md:grid-cols-3 md:items-start">
           {steps.map((step, i) => (
             <li
               key={step.title}
@@ -206,7 +206,7 @@ export default async function JoinPage() {
       )}
 
       {faqs.length > 0 && (
-        <Section tone="pale" title="Common questions." layout="split">
+        <Section tone="pale" title="Common questions" layout="split">
           {faqs.map((faq) => (
             <Disclosure key={faq.id} name="faq" summary={faq.q}>
               {faq.a}

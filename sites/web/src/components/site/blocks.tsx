@@ -64,7 +64,7 @@ export function PillarGrid({
           key={pillar.title}
           className="settle border-navy-deep @container border-t-[3px] pt-5"
         >
-          <h3 className="font-poster text-[clamp(2rem,13cqi,3.25rem)] leading-none">
+          <h3 className="font-poster text-[length:clamp(1.75rem,13cqi,var(--heading-child))] leading-none">
             {pillar.title}
           </h3>
           <p className="text-body mt-3">{pillar.body}</p>

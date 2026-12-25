@@ -34,7 +34,16 @@ export const monthName = new Intl.DateTimeFormat("en-US", {
 
 /** The two half circles cut where the stub tears off, in the ground's colour. */
 const notches =
-  "before:absolute before:-top-3 before:-right-[13px] before:size-6 before:rounded-full before:bg-dino-pale after:absolute after:-right-[13px] after:-bottom-3 after:size-6 after:rounded-full after:bg-dino-pale";
+  "before:absolute before:-right-[13px] before:size-6 before:rounded-full after:absolute after:-right-[13px] after:size-6 after:rounded-full";
+const onPale =
+  "before:-top-3 before:bg-dino-pale after:-bottom-3 after:bg-dino-pale";
+/**
+ * A framed ticket sits on white with an edge, so the edge runs round each cut:
+ * two sides of the circle coloured and turned by 45 degrees draw the half that
+ * is inside the ticket. The white outer half also hides the hard shadow.
+ */
+const onWhite =
+  "before:-top-3.5 before:rotate-45 before:border-2 before:border-transparent before:border-r-(--edge) before:border-b-(--edge) before:bg-paper after:-bottom-3.5 after:rotate-45 after:border-2 after:border-transparent after:border-t-(--edge) after:border-l-(--edge) after:bg-paper";
 
 export function EventTicket({
   event,
@@ -68,9 +77,10 @@ export function EventTicket({
       data-ticket={slot}
       className={cn(
         "home-ticket text-navy-deep relative grid min-h-28 grid-cols-[5.5rem_1fr] rounded-[0.875rem] bg-white sm:min-h-36 sm:grid-cols-[9.5rem_1fr] xl:grid-cols-[10.5rem_1fr_auto]",
-        framed && "border-navy-deep bg-dino-pale border-2",
+        framed &&
+          "border-navy-deep bg-dino-pale border-2 [--edge:var(--navy-deep)]",
         quiet
-          ? "border-sand bg-paper hover:bg-cream active:bg-cream transition-colors"
+          ? "border-sand bg-paper hover:bg-cream active:bg-cream transition-colors [--edge:var(--sand)]"
           : raised,
       )}
     >
@@ -79,7 +89,8 @@ export function EventTicket({
         className={cn(
           "relative flex flex-col items-center justify-center gap-1 border-r-2 border-dashed px-2 py-4 sm:flex-row sm:gap-3",
           quiet ? "border-sand text-ink-muted" : "border-navy",
-          !framed && notches,
+          notches,
+          framed ? onWhite : onPale,
         )}
       >
         <span className="sr-only">{dayLabel(day)}</span>

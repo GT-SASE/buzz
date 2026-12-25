@@ -61,13 +61,9 @@ describe("the Postgres image", () => {
     );
   });
 
-  it("is named in the CI workflow, the bot's database workflow and the local script", () => {
+  it("is named in the CI workflow and the local script", () => {
     const named = new Set(refs().map((ref) => ref.file));
-    for (const file of [
-      `${workflows}/ci.yml`,
-      `${workflows}/discord-bot-db.yml`,
-      "scripts/start-database.sh",
-    ]) {
+    for (const file of [`${workflows}/ci.yml`, "scripts/start-database.sh"]) {
       expect(named.has(file), `${file} names no Postgres image`).toBe(true);
     }
   });

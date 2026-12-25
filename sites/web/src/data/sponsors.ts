@@ -32,13 +32,13 @@ export const sponsorPacket: SponsorPacket | null = null;
 export function packetAction(packet: SponsorPacket | null) {
   if (packet) {
     return {
-      label: "Download the sponsorship packet",
+      label: "Download the packet",
       href: packet.href,
       external: true,
     };
   }
   return {
-    label: "Request the sponsorship packet",
+    label: "Request the packet",
     href: `mailto:${site.email}?subject=${encodeURIComponent("Sponsorship packet")}`,
     external: false,
   };

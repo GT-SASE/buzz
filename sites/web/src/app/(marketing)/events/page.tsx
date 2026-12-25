@@ -3,7 +3,7 @@ import Link from "next/link";
 import { eventArchivePath } from "~/app/portal/_lib/paths";
 import { Button, ClosingBand } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
-import { raised } from "~/components/site/layout";
+import { chip, posterHeading } from "~/components/site/layout";
 import { EventsCalendar } from "~/components/site/month-grid";
 import { PastEventList } from "~/components/site/past-events";
 import {
@@ -13,9 +13,9 @@ import {
 } from "~/data/chapter-events";
 import { joinHref } from "~/data/site";
 import { getLinks } from "~/data/site-content";
-import { isSettled, monthBounds, openingMonth } from "~/lib/event-time";
+import { isArchived, monthBounds, openingMonth } from "~/lib/event-time";
 import { breadcrumbSchema, eventSchema, pageMetadata } from "~/lib/seo";
-import { pastSchoolYears } from "~/lib/terms";
+import { listedSchoolYears } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 
 // Hourly: an event published in the portal appears without a deploy.
@@ -30,9 +30,7 @@ export const metadata = pageMetadata({
 
 const pastHeading = (
   <div className="@container">
-    <h2 className="font-poster text-[clamp(2.75rem,14cqi,4.75rem)] leading-[0.86] lg:text-[clamp(3rem,23cqi,4.75rem)]">
-      Past events
-    </h2>
+    <h2 className={posterHeading}>Past events</h2>
   </div>
 );
 
@@ -43,12 +41,18 @@ export default async function EventsPage() {
     getLinks(),
   ]);
   const now = new Date();
+  const month = openingMonth(upcoming, now);
   // The latest school year with something behind it: this one, or until it has
   // that, the one before.
-  const [shownYear, ...earlierYears] = pastSchoolYears(days, now);
+  const [shownYear, ...earlierYears] = listedSchoolYears(
+    upcoming,
+    days,
+    month,
+    now,
+  );
   const shown = shownYear
     ? (await getSchoolYearEvents(shownYear))
-        .filter((event) => isSettled(event, now))
+        .filter((event) => isArchived(event, month, now))
         .reverse()
     : [];
 
@@ -61,7 +65,7 @@ export default async function EventsPage() {
         <JsonLd key={event.id} data={eventSchema(event)} />
       ))}
       <EventsCalendar
-        month={openingMonth(upcoming, now)}
+        month={month}
         events={[...past, ...upcoming]}
         bounds={monthBounds(days, now)}
         now={now}
@@ -72,7 +76,7 @@ export default async function EventsPage() {
       <section id="past" className="text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
         <div className="max-w-content mx-auto">
           {shownYear ? (
-            <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+            <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
               <div>
                 {pastHeading}
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-3">
@@ -93,10 +97,7 @@ export default async function EventsPage() {
                         <li key={year}>
                           <Link
                             href={eventArchivePath(year)}
-                            className={cn(
-                              "border-navy-deep text-navy-deep text-body-sm active:bg-dino-pale inline-flex min-h-11 items-center rounded-full border-2 bg-white px-4 py-2 font-bold tabular-nums",
-                              raised,
-                            )}
+                            className={cn(chip, "tabular-nums")}
                           >
                             {year}
                           </Link>

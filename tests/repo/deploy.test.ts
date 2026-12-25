@@ -27,6 +27,7 @@ type Service = {
 type Vercel = {
   bunVersion: string;
   regions: string[];
+  git?: { deploymentEnabled?: Record<string, boolean> };
   env?: Record<string, string>;
   crons: { path: string; schedule: string }[];
   services: { frontend: Service; backend: Service };
@@ -132,6 +133,10 @@ describe("vercel deploy", () => {
   // .test.ts), so no value is written into this file.
   it("sets no environment variables of its own", () => {
     expect(vercel.env).toBeUndefined();
+  });
+
+  it("deploys main and no other branch", () => {
+    expect(vercel.git?.deploymentEnabled).toEqual({ "**": false, main: true });
   });
 
   // Vercel skips a build when this exits 0 and builds when it exits 1.

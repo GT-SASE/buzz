@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
@@ -83,6 +83,26 @@ describe("the uptime board", () => {
     expect(await screen.findByText("Everything is up.")).toBeTruthy();
     expect(requests).toHaveLength(1);
     expect(requests[0]?.url).toBe("https://uptime.test/history.json");
+  });
+
+  it("steps through the days with the buttons on the day card", async () => {
+    answerWith(() => Promise.resolve(Response.json(history())));
+    render(<UptimeBoard />);
+    await screen.findByText("Everything is up.");
+    const previous = screen.getByRole("button", { name: "Previous day" });
+    const next = screen.getByRole("button", { name: "Next day" });
+    const day = () => screen.getByRole("heading", { level: 4, name: /,/ });
+    const latest = day().textContent;
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+
+    fireEvent.click(previous);
+
+    expect(day().textContent).not.toBe(latest);
+    expect(screen.getByText("No checks ran this day.")).toBeTruthy();
+
+    fireEvent.click(next);
+
+    expect(day().textContent).toBe(latest);
   });
 
   it("says the history is unavailable when the file cannot be read", async () => {

@@ -199,7 +199,7 @@ func TestSiteVersion(t *testing.T) {
 		want string
 	}{
 		"counts merges since the version line changed": {gitWith("false", "7", ""), "4.2.7"},
-		"rolls into the minor at 100":                  {gitWith("false", "123", ""), "4.3.23"},
+		"rolls into the minor at 10":                   {gitWith("false", "23", ""), "4.4.3"},
 		"a shallow clone has no history to count":      {gitWith("true", "7", ""), "4.2.0"},
 		"no git at all is the package's version":       {gitWith("false", "7", "rev-parse"), "4.2.0"},
 		"a count that fails is the package's version":  {gitWith("false", "7", "rev-list"), "4.2.0"},

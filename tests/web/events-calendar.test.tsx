@@ -313,6 +313,19 @@ describe("Events page past events", () => {
     expect(view.earlier).toEqual([]);
   });
 
+  it("takes last month's final night as soon as the month turns", async () => {
+    // Noon on February 1. Neither is a day old, and February's grid shows only
+    // the one that runs past midnight into it.
+    setSystemTime(new Date("2027-02-01T17:00:00Z"));
+    upcoming = [
+      event("Dinner", "2027-01-31T23:00:00Z"),
+      event("Late jam", "2027-02-01T04:30:00Z"),
+    ];
+    const view = await pastSection();
+
+    expect(view.titles).toEqual(["Dinner"]);
+  });
+
   it("keeps the anchor when nothing has happened yet", async () => {
     const view = await pastSection();
 

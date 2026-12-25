@@ -104,7 +104,7 @@ describe("SponsorWall", () => {
 describe("packetAction", () => {
   it("keeps the email request while there is no PDF", () => {
     const action = packetAction(null);
-    expect(action.label).toBe("Request the sponsorship packet");
+    expect(action.label).toBe("Request the packet");
     expect(action.href).toBe(
       `mailto:${site.email}?subject=Sponsorship%20packet`,
     );
@@ -113,7 +113,7 @@ describe("packetAction", () => {
 
   it("points at the PDF once there is one", () => {
     expect(packetAction(pdf)).toEqual({
-      label: "Download the sponsorship packet",
+      label: "Download the packet",
       href: pdf.href,
       external: true,
     });
@@ -127,10 +127,10 @@ describe("/sponsors", () => {
     expect(
       getByRole("heading", { name: "Become our first partner." }),
     ).toBeTruthy();
-    expect(queryByText("Our partners.")).toBeNull();
+    expect(queryByText("Our partners")).toBeNull();
     expect(container.querySelectorAll("img")).toHaveLength(0);
     const request = getByRole("link", {
-      name: /Request the sponsorship packet/,
+      name: /Request the packet/,
     });
     expect(request.getAttribute("href")).toMatch(/^mailto:/);
   });
@@ -139,7 +139,7 @@ describe("/sponsors", () => {
     save(partners);
     const { container, getByRole, queryByRole } = render(await SponsorsPage());
 
-    expect(getByRole("heading", { name: "Our partners." })).toBeTruthy();
+    expect(getByRole("heading", { name: "Our partners" })).toBeTruthy();
     expect(
       queryByRole("heading", { name: "Become our first partner." }),
     ).toBeNull();
@@ -151,11 +151,9 @@ describe("/sponsors", () => {
     const { getByRole, queryByRole } = render(await SponsorsPage());
 
     const download = getByRole("link", {
-      name: /Download the sponsorship packet/,
+      name: /Download the packet/,
     });
     expect(download.getAttribute("href")).toBe(pdf.href);
-    expect(
-      queryByRole("link", { name: /Request the sponsorship packet/ }),
-    ).toBeNull();
+    expect(queryByRole("link", { name: /Request the packet/ })).toBeNull();
   });
 });

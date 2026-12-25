@@ -38,13 +38,15 @@ export default async function ProgramsPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Programs", "/programs")} />
-      <PageHeader title="Our programs." />
+      <PageHeader title="Our programs" />
 
-      <div className="px-5 pt-8 sm:px-6">
+      {/* On a phone the pills are one row that runs off the right edge, padded
+          so a focus ring is not clipped. */}
+      <div className="px-5 pt-6 sm:px-6 sm:pt-8">
         <JumpPills
           label="Programs"
           links={jumpLinks}
-          className="max-w-content mx-auto"
+          className="max-w-content mx-auto max-sm:-mx-5 max-sm:scroll-px-5 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-2"
         />
       </div>
 

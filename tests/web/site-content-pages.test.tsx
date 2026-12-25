@@ -74,7 +74,7 @@ describe("an emptied FAQ", () => {
     rows.set("faq", { items: [] });
     const { container } = render(await JoinPage());
 
-    expect(heading("Common questions.")).toBeNull();
+    expect(heading("Common questions")).toBeNull();
     expect(graphs(container).map((graph) => graph["@type"])).toEqual([
       "BreadcrumbList",
     ]);
@@ -108,7 +108,7 @@ describe("emptied sponsor tiers", () => {
     rows.set("sponsorTiers", { tiers: [] });
     render(await SponsorsPage());
 
-    expect(heading("Pick a level, or ask for something custom.")).toBeNull();
+    expect(heading("Pick a level, or ask for something custom")).toBeNull();
     expect(link("See the tiers")).toBeNull();
   });
 
@@ -117,7 +117,7 @@ describe("emptied sponsor tiers", () => {
     render(await ContactPage());
 
     expect(link("See the tiers")).toBeNull();
-    expect(link(/sponsorship packet/)).not.toBeNull();
+    expect(link(/the packet/)).not.toBeNull();
   });
 
   it("with no perks, say only the name and the amount", async () => {
@@ -148,7 +148,7 @@ describe("an emptied gallery", () => {
     render(await ProgramsPage());
 
     expect(heading("Trip")).toBeNull();
-    expect(heading("Seattle, October 2026.")).toBeNull();
+    expect(heading("Seattle, October 2026")).toBeNull();
     expect(heading("Professional Development")).not.toBeNull();
   });
 
@@ -204,7 +204,7 @@ describe("emptied social links", () => {
 
     expect(link(/Blog/)?.getAttribute("href")).toBe("https://blog.example/");
     expect(link(/Instagram/)).toBeNull();
-    expect(link(/Download the sponsorship packet/)?.getAttribute("href")).toBe(
+    expect(link(/Download the packet/)?.getAttribute("href")).toBe(
       "https://files.example/packet.pdf",
     );
     expect(graphs(container)).toEqual([

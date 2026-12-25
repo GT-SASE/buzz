@@ -58,7 +58,7 @@ export const siteContentDefaults: SiteSections = {
     })),
   },
   gallery: {
-    heading: "Seattle, October 2026.",
+    heading: "Seattle, October 2026",
     lead: "",
     photos: seattlePhotos.map(({ path, alt }) => ({ src: path, alt })),
   },

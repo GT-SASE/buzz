@@ -152,7 +152,7 @@ export default async function Home() {
         }}
       />
 
-      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-2 lg:pb-20">
+      <section className="bg-gold-bright dino-host pb-14 lg:px-6 lg:pt-10 lg:pb-20">
         {/* The photo and the card share one grid cell, so they overlap without
             either being positioned out of the flow. */}
         <div className="max-w-content mx-auto grid">
@@ -234,6 +234,14 @@ export default async function Home() {
                   events={calendar}
                   tickets={tickets}
                 />
+                {hosted.length > 1 && (
+                  <Button
+                    href="/events"
+                    className="mt-6 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
+                  >
+                    All events
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -243,15 +251,6 @@ export default async function Home() {
                 links={links}
               />
             </div>
-          )}
-
-          {hosted.length > 1 && (
-            <Button
-              href="/events"
-              className="mt-9 w-full justify-center text-center max-sm:has-[>svg]:px-3 sm:w-auto"
-            >
-              All events
-            </Button>
           )}
         </div>
       </section>

@@ -30,7 +30,7 @@
     },
     "packages/auth": {
       "name": "@buzz/auth",
-      "version": "4.0.0",
+      "version": "4.3.0",
       "dependencies": {
         "@auth/core": "^0.41.3",
         "@auth/drizzle-adapter": "^1.11.3",
@@ -50,7 +50,7 @@
     },
     "packages/contract": {
       "name": "@buzz/contract",
-      "version": "4.0.0",
+      "version": "4.3.0",
       "dependencies": {
         "@bufbuild/protobuf": "^2.17.0",
         "@connectrpc/connect": "^2.4.1",
@@ -65,11 +65,11 @@
     },
     "sites/backend": {
       "name": "@buzz/backend",
-      "version": "4.0.0",
+      "version": "4.3.0",
     },
     "sites/web": {
       "name": "@buzz/web",
-      "version": "4.0.0",
+      "version": "4.3.0",
       "dependencies": {
         "@bufbuild/protobuf": "^2.17.0",
         "@buzz/auth": "workspace:*",

@@ -105,7 +105,7 @@ async function expectTheCodesText() {
     programs.map((program) => ({ ...program })),
   );
   const gallery = await content.getGallery();
-  expect(gallery.heading).toBe("Seattle, October 2026.");
+  expect(gallery.heading).toBe("Seattle, October 2026");
   expect(gallery.photos).toEqual(
     seattlePhotos.map(({ src, alt }) => ({ src, alt })),
   );

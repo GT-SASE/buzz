@@ -45,7 +45,7 @@ export default async function FaqPage() {
       <JsonLd data={breadcrumbSchema("FAQ", "/faq")} />
       {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
-        title="Frequently asked questions."
+        title="Frequently asked questions"
         actions={<JumpPills label="FAQ topics" links={topicLinks} />}
       />
 
