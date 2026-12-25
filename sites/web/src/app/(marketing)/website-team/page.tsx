@@ -80,13 +80,13 @@ export default async function WebsiteTeamPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Website Team", "/website-team")} />
-      <PageHeader title="Join the website team." body={team.blurb}>
+      <PageHeader title="Join the website team" body={team.blurb}>
         <div className={cn(mainSheet, "max-w-measure p-6 sm:p-8")}>
           {status}
         </div>
       </PageHeader>
 
-      <Section layout="split" title="What you do.">
+      <Section layout="split" title="What you do">
         <ol role="list" className="border-navy-deep border-b-[3px]">
           {team.responsibilities.map((item, index) => (
             <li
@@ -104,7 +104,7 @@ export default async function WebsiteTeamPage() {
         </ol>
       </Section>
 
-      <Section tone="pale" layout="split" title="What we expect.">
+      <Section tone="pale" layout="split" title="What we expect">
         <RuledList items={expectations} className="text-lead [&>li]:py-5" />
       </Section>
     </>

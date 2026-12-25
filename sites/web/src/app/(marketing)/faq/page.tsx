@@ -53,7 +53,7 @@ export default function FaqPage() {
       <JsonLd data={breadcrumbSchema("FAQ", "/faq")} />
       <JsonLd data={faqSchema(faqs)} />
       <PageHeader
-        title="Frequently asked questions."
+        title="Frequently asked questions"
         actions={<JumpPills label="FAQ topics" links={topicLinks} />}
       />
 

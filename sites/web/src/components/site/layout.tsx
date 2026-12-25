@@ -17,14 +17,13 @@ export const sheet =
 /** The one main card of a page, which also casts the hard shadow. */
 export const mainSheet = `${sheet} shadow-[6px_6px_0_var(--navy-deep)] lg:shadow-[10px_10px_0_var(--navy-deep)]`;
 
-/** A section heading set outside `Section`, sized by its `@container`. */
+/**
+ * Every section heading: one step (`--heading-section`), made smaller only where
+ * its `@container` is too narrow for it, such as the column beside a list. The
+ * line height leaves room under a comma or a Q.
+ */
 export const posterHeading =
-  "font-poster text-[clamp(1.875rem,13cqi,4.5rem)] leading-[0.9] break-words";
-
-// Written out, not `cn(posterHeading, size)`: twMerge drops the leading when a
-// later font size is merged over it.
-const wideHeading =
-  "font-poster text-[clamp(2.25rem,10cqi,5.5rem)] leading-[0.9] break-words";
+  "font-poster text-[length:clamp(1.875rem,13cqi,var(--heading-section))] leading-none break-words";
 
 /** A text link inside a card or a band. */
 export const inlineLink =
@@ -100,6 +99,7 @@ export function PageHeader({
 }) {
   // Archivo's 900 capitals run to about 0.83em in a wide word (WOMEN), so
   // 118 / letters keeps the longest word inside its column. Longer titles also get a lower ceiling.
+  // Not rounded down: a ten-letter word would set the title below the section headings on a phone.
   const longestWord = Math.max(
     ...title.split(/\s+/).map((word) => word.length),
   );
@@ -120,9 +120,9 @@ export function PageHeader({
           <div className="@container min-w-0">
             {above}
             <h1
-              className="font-poster leading-[0.88] text-balance break-words"
+              className="font-poster leading-none text-balance break-words"
               style={{
-                fontSize: `clamp(1.25rem, ${Math.floor(118 / longestWord)}cqi, ${ceiling}rem)`,
+                fontSize: `clamp(1.25rem, ${(118 / longestWord).toFixed(1)}cqi, ${ceiling}rem)`,
               }}
             >
               {title}
@@ -207,9 +207,7 @@ export function Section({
             {eyebrow}
           </p>
         )}
-        {title && (
-          <h2 className={split ? posterHeading : wideHeading}>{title}</h2>
-        )}
+        {title && <h2 className={posterHeading}>{title}</h2>}
       </div>
       {lead && (
         <p className={cn("text-lead max-w-measure", split && "mt-4")}>{lead}</p>
@@ -344,6 +342,10 @@ export function FactList({
   );
 }
 
+/** A small link in a row of them. Flat: the hard shadow is for cards and tickets. */
+export const chip =
+  "border-navy-deep text-navy-deep text-body-sm hover:bg-dino-pale active:bg-dino-pale inline-flex min-h-11 shrink-0 items-center rounded-full border-2 bg-white px-4 py-2 font-bold whitespace-nowrap";
+
 /**
  * Pills to places on this page.
  */
@@ -359,14 +361,7 @@ export function JumpPills({
   return (
     <nav aria-label={label} className={cn("flex flex-wrap gap-3", className)}>
       {links.map((link) => (
-        <JumpLink
-          key={link.href}
-          href={link.href}
-          className={cn(
-            "border-navy-deep text-navy-deep text-body-sm active:bg-dino-pale inline-flex min-h-11 items-center rounded-full border-2 bg-white px-4 py-2 font-bold",
-            raised,
-          )}
-        >
+        <JumpLink key={link.href} href={link.href} className={chip}>
           {link.label}
         </JumpLink>
       ))}

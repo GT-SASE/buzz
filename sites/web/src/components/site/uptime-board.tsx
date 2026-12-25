@@ -180,6 +180,7 @@ export function UptimeBoard({
   const day =
     summary.days.find((entry) => entry.date === selected) ??
     summary.days.at(-1);
+  const dayIndex = day ? summary.days.indexOf(day) : -1;
   // One scale for every feature, so a slower line looks slower.
   const maxMs = Math.max(
     100,
@@ -216,7 +217,7 @@ export function UptimeBoard({
         {summary.windows.map((window) => (
           <div key={window.days} className="border-navy-deep border-b-2 py-5">
             <dt className={statLabel}>{window.days} days</dt>
-            <dd className="text-navy-deep text-h3 mt-2 font-black tabular-nums">
+            <dd className="text-navy-deep text-h3 mt-2 font-black tabular-nums max-[22.5rem]:text-lg">
               {formatPercent(window.percent)}
             </dd>
           </div>
@@ -276,7 +277,7 @@ export function UptimeBoard({
         <span>{barDays} days ago</span>
         <div
           aria-hidden="true"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tracking-normal normal-case"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tracking-normal normal-case max-sm:order-last max-sm:w-full"
         >
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-xs bg-emerald-600" />
@@ -298,7 +299,14 @@ export function UptimeBoard({
         <span>Today</span>
       </div>
 
-      {day && <DayDetail day={day} />}
+      {day && (
+        <DayDetail
+          day={day}
+          previous={summary.days[dayIndex - 1]?.date}
+          next={summary.days[dayIndex + 1]?.date}
+          onSelect={setSelected}
+        />
+      )}
     </div>
   );
 }
@@ -545,16 +553,83 @@ function ResponseChart({
   );
 }
 
-function DayDetail({ day }: { day: DaySummary }) {
+/**
+ * One step along the bars, which are too thin to tap. At either end it stays
+ * focusable, so the keyboard is not dropped.
+ */
+function DayStep({
+  label,
+  to,
+  path,
+  onSelect,
+}: {
+  label: string;
+  to: string | undefined;
+  path: string;
+  onSelect: (date: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-disabled={!to}
+      onClick={() => {
+        if (to) onSelect(to);
+      }}
+      className="border-navy-deep text-navy-deep hover:bg-dino-pale active:bg-dino-pale inline-flex size-11 items-center justify-center rounded-full border-2 bg-white aria-disabled:opacity-35"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="size-5"
+      >
+        <path d={path} />
+      </svg>
+    </button>
+  );
+}
+
+function DayDetail({
+  day,
+  previous,
+  next,
+  onSelect,
+}: {
+  day: DaySummary;
+  previous: string | undefined;
+  next: string | undefined;
+  onSelect: (date: string) => void;
+}) {
   return (
     <section
       aria-live="polite"
-      className="border-navy-deep mt-6 grid gap-8 rounded-[1.125rem] border-2 bg-white p-5 sm:p-8 md:grid-cols-[1fr_1.4fr]"
+      className="border-navy-deep mt-6 grid gap-8 rounded-[1.125rem] border-2 bg-white p-4 sm:p-8 lg:grid-cols-[1fr_1.4fr]"
     >
       <div className="min-w-0">
-        <h4 className="text-navy-deep text-h3 font-black">
-          {formatDay(day.date)}
-        </h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-navy-deep text-h3 min-w-0 font-black max-[22.5rem]:text-lg">
+            {formatDay(day.date)}
+          </h4>
+          <div className="flex shrink-0 gap-2">
+            <DayStep
+              label="Previous day"
+              to={previous}
+              path="m15 18-6-6 6-6"
+              onSelect={onSelect}
+            />
+            <DayStep
+              label="Next day"
+              to={next}
+              path="m9 18 6-6-6-6"
+              onSelect={onSelect}
+            />
+          </div>
+        </div>
         <p className="text-ink-muted text-body-sm mt-1">
           {day.percent === null
             ? "No checks ran this day."
@@ -564,19 +639,19 @@ function DayDetail({ day }: { day: DaySummary }) {
           <div className="mt-6 overflow-x-auto">
             <table className="text-body-sm w-full">
               <thead>
-                <tr className={`${statLabel} text-left`}>
-                  <th scope="col" className="pr-3 pb-2 font-semibold">
+                <tr className={`${statLabel} max-sm:tracking-caps text-left`}>
+                  <th scope="col" className="pr-2 pb-2 font-semibold sm:pr-3">
                     Feature
                   </th>
                   <th
                     scope="col"
-                    className="px-3 pb-2 text-right font-semibold"
+                    className="px-2 pb-2 text-right font-semibold sm:px-3"
                   >
                     Uptime
                   </th>
                   <th
                     scope="col"
-                    className="pb-2 pl-3 text-right font-semibold"
+                    className="pb-2 pl-2 text-right font-semibold sm:pl-3"
                   >
                     Average
                   </th>
@@ -585,11 +660,13 @@ function DayDetail({ day }: { day: DaySummary }) {
               <tbody>
                 {day.features.map((feature) => (
                   <tr key={feature.id} className="border-navy-deep/25 border-t">
-                    <td className="text-ink py-2.5 pr-3">{feature.name}</td>
-                    <td className="text-ink px-3 py-2.5 text-right tabular-nums">
+                    <td className="text-ink py-2.5 pr-2 sm:pr-3">
+                      {feature.name}
+                    </td>
+                    <td className="text-ink px-2 py-2.5 text-right tabular-nums sm:px-3">
                       {formatPercent(feature.percent)}
                     </td>
-                    <td className="text-ink py-2.5 pl-3 text-right tabular-nums">
+                    <td className="text-ink py-2.5 pl-2 text-right tabular-nums sm:pl-3">
                       {formatMs(feature.averageMs)}
                     </td>
                   </tr>
