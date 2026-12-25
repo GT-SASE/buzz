@@ -77,7 +77,7 @@ function OverviewSkeleton() {
   );
 }
 
-/** The chapter, in figures. Sits above the events table and never blocks it. */
+/** The chapter, in figures. Sits below the events table and never blocks it. */
 export function Overview() {
   const overview = useQuery(
     ChapterService.method.overview,
@@ -109,7 +109,7 @@ export function Overview() {
             <Figures data={overview.data} />
           ) : overview.error ? (
             <p className="text-ink-muted text-body-sm">
-              Chapter figures are unavailable right now. The events below are
+              Chapter figures are unavailable right now. The events are
               unaffected.
             </p>
           ) : (

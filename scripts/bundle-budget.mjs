@@ -48,7 +48,10 @@ const PRERENDERED = {
 // Portal route (route groups dropped) -> budget in gzipped bytes.
 /** @type {Record<string, number>} */
 const ON_DEMAND = {
-  "/portal": 226304,
+  // The phone's bottom bar and its styles add about 1.7 kB to every member
+  // page, more than the room "/portal" and "/portal/leaderboard" had, so both
+  // are raised 2 KiB.
+  "/portal": 228352,
   "/portal/admin": 362496,
   "/portal/admin/announcement": 299008,
   "/portal/admin/audit": 309248,
@@ -69,7 +72,7 @@ const ON_DEMAND = {
   "/portal/committees": 323584,
   "/portal/elections": 324608,
   "/portal/events": 306176,
-  "/portal/leaderboard": 224256,
+  "/portal/leaderboard": 226304,
   "/portal/mentorship": 322560,
   "/portal/resume": 338944,
   "/portal/settings": 324608,

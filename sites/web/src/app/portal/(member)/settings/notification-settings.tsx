@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { SoftButton } from "~/app/portal/_components/controls";
+import { SaveButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -123,13 +123,9 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           </p>
         </div>
 
-        <SoftButton
-          type="submit"
-          disabled={save.isPending || !changed}
-          className="h-12 w-full sm:w-auto"
-        >
-          {save.isPending ? "Saving..." : "Save email settings"}
-        </SoftButton>
+        <SaveButton changed={changed} saving={save.isPending}>
+          Save email settings
+        </SaveButton>
       </form>
     </div>
   );

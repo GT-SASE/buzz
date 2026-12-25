@@ -17,6 +17,9 @@ import {
 } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { fitAboveKeyboard } from "~/app/portal/_components/fit-above-keyboard";
+import { MoreActions } from "~/app/portal/_components/more-actions";
+import { livePill } from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -285,198 +288,202 @@ function EventForm({
           setPending(null);
         }}
       />
-      <div className="grid gap-2">
-        <Label htmlFor="title">Event title</Label>
-        <Input
-          id="title"
-          name="title"
-          required
-          maxLength={200}
-          defaultValue={event?.title ?? ""}
-          className="text-base font-extrabold"
-        />
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="portal-sheet-body grid gap-5">
         <div className="grid gap-2">
-          <Label htmlFor="startsAt">Starts (Atlanta time)</Label>
+          <Label htmlFor="title">Event title</Label>
           <Input
-            id="startsAt"
-            name="startsAt"
-            type="datetime-local"
+            id="title"
+            name="title"
             required
-            defaultValue={event ? toLocalInputValue(event.startsAt) : undefined}
-            className="text-base tabular-nums"
+            maxLength={200}
+            defaultValue={event?.title ?? ""}
+            className="text-base font-extrabold"
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="pointsValue">Points for attending</Label>
-          <Input
-            id="pointsValue"
-            name="pointsValue"
-            type="number"
-            min={0}
-            max={100}
-            required
-            defaultValue={event?.pointsValue ?? 10}
-            className="text-base tabular-nums"
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="capacityMode">Capacity</Label>
-          <Select
-            value={limited ? "limited" : "unlimited"}
-            onValueChange={(value) => setLimited(value === "limited")}
-          >
-            <SelectTrigger
-              id="capacityMode"
-              className="h-auto min-h-11 w-full text-base"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="unlimited">No limit</SelectItem>
-              <SelectItem value="limited">Limited</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {limited && (
+        <div className="grid gap-5 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="maxCheckIns">Seats</Label>
+            <Label htmlFor="startsAt">Starts (Atlanta time)</Label>
             <Input
-              id="maxCheckIns"
-              name="maxCheckIns"
-              type="number"
-              min={1}
+              id="startsAt"
+              name="startsAt"
+              type="datetime-local"
               required
-              defaultValue={event?.maxCheckIns ?? ""}
-              aria-describedby="seats-help"
+              defaultValue={
+                event ? toLocalInputValue(event.startsAt) : undefined
+              }
               className="text-base tabular-nums"
             />
-            <p id="seats-help" className="text-ink-muted text-body-sm">
-              RSVPs past this go on a waitlist. Raising it moves people off the
-              waitlist, first in line first.
-            </p>
           </div>
-        )}
-      </div>
 
-      {!event && (
-        <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="repeatMode">Repeats</Label>
+            <Label htmlFor="pointsValue">Points for attending</Label>
+            <Input
+              id="pointsValue"
+              name="pointsValue"
+              type="number"
+              min={0}
+              max={100}
+              required
+              defaultValue={event?.pointsValue ?? 10}
+              className="text-base tabular-nums"
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="capacityMode">Capacity</Label>
             <Select
-              value={cadence}
-              onValueChange={(value) => setCadence(value as Cadence | "none")}
+              value={limited ? "limited" : "unlimited"}
+              onValueChange={(value) => setLimited(value === "limited")}
             >
               <SelectTrigger
-                id="repeatMode"
+                id="capacityMode"
                 className="h-auto min-h-11 w-full text-base"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Does not repeat</SelectItem>
-                <SelectItem value="weekly">Every week</SelectItem>
-                <SelectItem value="biweekly">Every two weeks</SelectItem>
+                <SelectItem value="unlimited">No limit</SelectItem>
+                <SelectItem value="limited">Limited</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {cadence !== "none" && (
-            <>
-              <div className="grid gap-2">
-                <Label htmlFor="repeatEnd">Ends</Label>
-                <Select
-                  value={endMode}
-                  onValueChange={(value) =>
-                    setEndMode(value as "count" | "until")
-                  }
-                >
-                  <SelectTrigger
-                    id="repeatEnd"
-                    className="h-auto min-h-11 w-full text-base"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="count">
-                      After a number of events
-                    </SelectItem>
-                    <SelectItem value="until">On a date</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {endMode === "count" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="repeatCount">Number of events</Label>
-                  <Input
-                    id="repeatCount"
-                    name="repeatCount"
-                    type="number"
-                    min={2}
-                    max={26}
-                    required
-                    defaultValue={8}
-                    className="text-base tabular-nums"
-                  />
-                </div>
-              ) : (
-                <div className="grid gap-2">
-                  <Label htmlFor="repeatUntil">Last day</Label>
-                  <Input
-                    id="repeatUntil"
-                    name="repeatUntil"
-                    type="date"
-                    required
-                    className="text-base tabular-nums"
-                  />
-                </div>
-              )}
-              <p className="text-ink-muted text-body-sm sm:col-span-2">
-                Each one is its own event with its own check-in and RSVPs, at
-                the same time of day. At most 26.
+          {limited && (
+            <div className="grid gap-2">
+              <Label htmlFor="maxCheckIns">Seats</Label>
+              <Input
+                id="maxCheckIns"
+                name="maxCheckIns"
+                type="number"
+                min={1}
+                required
+                defaultValue={event?.maxCheckIns ?? ""}
+                aria-describedby="seats-help"
+                className="text-base tabular-nums"
+              />
+              <p id="seats-help" className="text-ink-muted text-body-sm">
+                RSVPs past this go on a waitlist. Raising it moves people off
+                the waitlist, first in line first.
               </p>
-            </>
+            </div>
           )}
         </div>
-      )}
 
-      <div className="grid gap-2">
-        <Label htmlFor="location">Location</Label>
-        <Input
-          id="location"
-          name="location"
-          maxLength={200}
-          defaultValue={event?.location ?? ""}
-          className="text-base"
-        />
+        {!event && (
+          <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="repeatMode">Repeats</Label>
+              <Select
+                value={cadence}
+                onValueChange={(value) => setCadence(value as Cadence | "none")}
+              >
+                <SelectTrigger
+                  id="repeatMode"
+                  className="h-auto min-h-11 w-full text-base"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Does not repeat</SelectItem>
+                  <SelectItem value="weekly">Every week</SelectItem>
+                  <SelectItem value="biweekly">Every two weeks</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {cadence !== "none" && (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="repeatEnd">Ends</Label>
+                  <Select
+                    value={endMode}
+                    onValueChange={(value) =>
+                      setEndMode(value as "count" | "until")
+                    }
+                  >
+                    <SelectTrigger
+                      id="repeatEnd"
+                      className="h-auto min-h-11 w-full text-base"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="count">
+                        After a number of events
+                      </SelectItem>
+                      <SelectItem value="until">On a date</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {endMode === "count" ? (
+                  <div className="grid gap-2">
+                    <Label htmlFor="repeatCount">Number of events</Label>
+                    <Input
+                      id="repeatCount"
+                      name="repeatCount"
+                      type="number"
+                      min={2}
+                      max={26}
+                      required
+                      defaultValue={8}
+                      className="text-base tabular-nums"
+                    />
+                  </div>
+                ) : (
+                  <div className="grid gap-2">
+                    <Label htmlFor="repeatUntil">Last day</Label>
+                    <Input
+                      id="repeatUntil"
+                      name="repeatUntil"
+                      type="date"
+                      required
+                      className="text-base tabular-nums"
+                    />
+                  </div>
+                )}
+                <p className="text-ink-muted text-body-sm sm:col-span-2">
+                  Each one is its own event with its own check-in and RSVPs, at
+                  the same time of day. At most 26.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="grid gap-2">
+          <Label htmlFor="location">Location</Label>
+          <Input
+            id="location"
+            name="location"
+            maxLength={200}
+            defaultValue={event?.location ?? ""}
+            className="text-base"
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="description">Description</Label>
+          <Textarea
+            id="description"
+            name="description"
+            rows={3}
+            maxLength={1000}
+            defaultValue={event?.description ?? ""}
+            className="text-base"
+          />
+        </div>
+
+        {/* Editing the value re-prices future attendance only. */}
+        {event && (
+          <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
+            Changing the points here affects check-ins from now on. Members who
+            already attended keep what they earned.
+          </p>
+        )}
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          name="description"
-          rows={3}
-          maxLength={1000}
-          defaultValue={event?.description ?? ""}
-          className="text-base"
-        />
-      </div>
-
-      {/* Editing the value re-prices future attendance only. */}
-      {event && (
-        <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
-          Changing the points here affects check-ins from now on. Members who
-          already attended keep what they earned.
-        </p>
-      )}
-
-      <DialogFooter className="mt-2 gap-2 sm:gap-2">
+      <DialogFooter className="portal-sheet-foot mt-2 gap-2 sm:gap-2">
         <DialogClose asChild>
           <Button type="button" variant="outline" className="min-h-11">
             Cancel
@@ -503,7 +510,10 @@ function EventDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        ref={fitAboveKeyboard}
+        className="portal-sheet max-h-[85vh] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle className="text-h3">
             {event ? "Edit event" : "New event"}
@@ -532,10 +542,7 @@ function StatusBadges({ event }: { event: AdminEvent }) {
       ) : event.checkInEnabled && event.notYetOpen ? (
         <Badge variant="outline">Opens {formatEventTime(event.opensAt)}</Badge>
       ) : event.checkInEnabled ? (
-        <Badge className="gap-1.5 border-emerald-600/30 bg-emerald-600/10 font-medium text-emerald-800 shadow-none">
-          <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" />
-          Check-in open
-        </Badge>
+        <Badge className={livePill}>Check-in open</Badge>
       ) : (
         <Badge variant="outline">Check-in closed</Badge>
       )}
@@ -576,12 +583,13 @@ function EventIdentity({ event }: { event: AdminEvent }) {
   );
 }
 
-function EventActions({ event }: { event: AdminEvent }) {
+/** The table row shows every action; the phone's card shows one, then "More". */
+function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
   const invalidate = useInvalidate();
 
   // Not just the list: the attendance screen reads `getById`, so it would
   // otherwise keep serving a check-in code this mutation has just revoked, and
-  // archiving moves the counts in the overview strip above the table, and
+  // archiving moves the counts in the overview strip below the table, and
   // every member total, the leaderboard and voting eligibility with it.
   const refresh = async () => {
     await Promise.all([
@@ -654,117 +662,137 @@ function EventActions({ event }: { event: AdminEvent }) {
   // with them.
   const archiveLabel = archived ? "Restore" : "Archive";
 
-  return (
-    <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end md:gap-1.5">
-      <Button
-        asChild
-        variant="outline"
-        size="sm"
-        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+  const attendance = (
+    <Button
+      asChild
+      variant={card && !openingIsUrgent ? "default" : "outline"}
+      size="sm"
+      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+    >
+      <Link
+        href={`/portal/admin/events/${event.id}`}
+        aria-label={`Attendance for ${event.title}`}
       >
-        <Link
-          href={`/portal/admin/events/${event.id}`}
-          aria-label={`Attendance for ${event.title}`}
+        Attendance
+      </Link>
+    </Button>
+  );
+
+  /* Disabled on an archived event because `event.checkIn` refuses one
+     outright. Check-in closes a day after the event starts, so a past event
+     has nothing left to toggle. */
+  const door = (
+    <Button
+      size="sm"
+      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+      variant={openingIsUrgent ? "default" : "outline"}
+      disabled={toggle.isPending || archived || event.isPast}
+      aria-label={`${toggleLabel} for ${event.title}`}
+      onClick={() =>
+        toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
+      }
+    >
+      {toggleLabel}
+    </Button>
+  );
+
+  const edit = (
+    <EventDialog
+      event={event}
+      trigger={
+        <Button
+          size="sm"
+          className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+          variant="ghost"
+          aria-label={`Edit ${event.title}`}
         >
-          Attendance
-        </Link>
-      </Button>
+          Edit
+        </Button>
+      }
+    />
+  );
 
-      {/* Disabled on an archived event because `event.checkIn` refuses one
-          outright. */}
-      {/* Check-in closes a day after the event starts, so a past event has
-          nothing left to toggle. */}
-      <Button
-        size="sm"
-        className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
-        variant={openingIsUrgent ? "default" : "outline"}
-        disabled={toggle.isPending || archived || event.isPast}
-        aria-label={`${toggleLabel} for ${event.title}`}
-        onClick={() =>
-          toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
+  /* Archiving is reversible on purpose: an event with attendance is chapter
+     history and must never be deletable from this screen. */
+  const archiving = event.series ? (
+    <>
+      <ScopeDialog
+        open={scopeOpen}
+        onOpenChange={setScopeOpen}
+        title={
+          archived ? "Restore a repeating event" : "Archive a repeating event"
         }
-      >
-        {toggleLabel}
-      </Button>
-
-      <EventDialog
-        event={event}
-        trigger={
-          <Button
-            size="sm"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            variant="ghost"
-            aria-label={`Edit ${event.title}`}
-          >
-            Edit
-          </Button>
-        }
+        description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
+        busy={archive.isPending}
+        onChoose={(scope) => {
+          archive.mutate({
+            id: event.id,
+            archived: !archived,
+            scope: scopeEnum(scope),
+          });
+          setScopeOpen(false);
+        }}
       />
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        disabled={archive.isPending}
+        aria-label={`${archiveLabel} ${event.title}`}
+        onClick={() => setScopeOpen(true)}
+      >
+        {archiveLabel}
+      </Button>
+    </>
+  ) : (
+    <ConfirmDialog
+      title={archived ? "Restore this event?" : "Archive this event?"}
+      body={
+        archived
+          ? `"${event.title}" goes back on the members' list, its code works again, and its check-ins count toward points, the leaderboard, and voting. If it has not started yet, members who RSVPed get their calendar entry back.`
+          : `"${event.title}" keeps its ${event.attendees} recorded check-ins, but members stop seeing it, its code stops working, and those check-ins stop counting toward points, the leaderboard, and voting until you restore it. If it has not started yet, members who RSVPed get a cancellation.`
+      }
+      action={archived ? "Yes, restore" : "Yes, archive"}
+      danger={!archived}
+      onConfirm={() =>
+        archive.mutate({
+          id: event.id,
+          archived: !archived,
+          scope: scopeEnum("one"),
+        })
+      }
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        disabled={archive.isPending}
+        aria-label={`${archiveLabel} ${event.title}`}
+      >
+        {archiveLabel}
+      </Button>
+    </ConfirmDialog>
+  );
 
-      {/* Archiving is reversible on purpose: an event with attendance is
-          chapter history and must never be deletable from this screen. */}
-      {event.series && (
-        <>
-          <ScopeDialog
-            open={scopeOpen}
-            onOpenChange={setScopeOpen}
-            title={
-              archived
-                ? "Restore a repeating event"
-                : "Archive a repeating event"
-            }
-            description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
-            busy={archive.isPending}
-            onChoose={(scope) => {
-              archive.mutate({
-                id: event.id,
-                archived: !archived,
-                scope: scopeEnum(scope),
-              });
-              setScopeOpen(false);
-            }}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            disabled={archive.isPending}
-            aria-label={`${archiveLabel} ${event.title}`}
-            onClick={() => setScopeOpen(true)}
-          >
-            {archiveLabel}
-          </Button>
-        </>
-      )}
-      {!event.series && (
-        <ConfirmDialog
-          title={archived ? "Restore this event?" : "Archive this event?"}
-          body={
-            archived
-              ? `"${event.title}" goes back on the members' list, its code works again, and its check-ins count toward points, the leaderboard, and voting. If it has not started yet, members who RSVPed get their calendar entry back.`
-              : `"${event.title}" keeps its ${event.attendees} recorded check-ins, but members stop seeing it, its code stops working, and those check-ins stop counting toward points, the leaderboard, and voting until you restore it. If it has not started yet, members who RSVPed get a cancellation.`
-          }
-          action={archived ? "Yes, restore" : "Yes, archive"}
-          danger={!archived}
-          onConfirm={() =>
-            archive.mutate({
-              id: event.id,
-              archived: !archived,
-              scope: scopeEnum("one"),
-            })
-          }
-        >
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-            disabled={archive.isPending}
-            aria-label={`${archiveLabel} ${event.title}`}
-          >
-            {archiveLabel}
-          </Button>
-        </ConfirmDialog>
-      )}
+  if (card) {
+    return (
+      <MoreActions
+        label={`More for ${event.title}`}
+        primary={openingIsUrgent ? door : attendance}
+      >
+        {openingIsUrgent ? attendance : door}
+        {edit}
+        {archiving}
+      </MoreActions>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {attendance}
+      {door}
+      {edit}
+      {archiving}
     </div>
   );
 }
@@ -818,7 +846,7 @@ function EventCard({ event }: { event: AdminEvent }) {
         </span>
       </div>
       <div className="border-navy-deep mt-4 border-t-2 pt-3">
-        <EventActions event={event} />
+        <EventActions event={event} card />
       </div>
     </li>
   );

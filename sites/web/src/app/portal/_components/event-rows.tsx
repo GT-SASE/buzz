@@ -135,7 +135,7 @@ export function EventRows({
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.key}>
-                    <TableCell className="text-ink-muted text-body-sm py-4 pr-6 pl-0 align-top whitespace-normal tabular-nums">
+                    <TableCell className="text-ink-muted text-body-sm py-4 pr-6 pl-0 align-top whitespace-nowrap tabular-nums">
                       {formatEventTime(row.at)}
                     </TableCell>
 

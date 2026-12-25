@@ -20,9 +20,17 @@ export default function PortalLoading() {
         <div>
           <Skeleton className="h-[8.75rem] w-full rounded-[1.125rem]" />
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            {[0, 1, 2, 3].map((card) => (
-              <Skeleton key={card} className="h-24 rounded-[1.125rem]" />
+          <div className="mt-10">
+            <div className="border-navy-deep border-b-[3px] pb-3">
+              <Skeleton className="h-4 w-36 rounded-full" />
+            </div>
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="border-navy-deep flex min-h-[3.25rem] items-center border-b-2 px-1"
+              >
+                <Skeleton className="h-4 w-32 rounded-full" />
+              </div>
             ))}
           </div>
 
