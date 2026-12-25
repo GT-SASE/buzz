@@ -225,12 +225,13 @@ describe("after a save", () => {
       expect(form.queryByText("You have unsaved changes.")).toBeNull(),
     );
     expect(save.textContent).toBe("Saving...");
+    const notice = () =>
+      form.queryByRole("button", { name: "Load their version", hidden: true });
+    expect(notice()).toBeNull();
     stored.set("sponsorTiers", { version: 1, content: tiers("Mine") });
     release();
     await waitFor(() => expect(save.textContent).toBe("Save tiers"));
-    expect(
-      form.queryByRole("button", { name: "Load their version", hidden: true }),
-    ).toBeNull();
+    expect(notice()).toBeNull();
   });
 
   it("says someone else saved when they did before that read", async () => {
