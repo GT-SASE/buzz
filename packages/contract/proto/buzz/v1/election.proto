@@ -38,7 +38,8 @@ service ElectionService {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
 
-  // Vote casts the caller's one ballot for a position. It is final, and it
+  // Vote casts the caller's one ballot for a position: one candidate, or for a
+  // position with several seats up to that many, ranked. It is final, and it
   // returns no tally.
   rpc Vote(ElectionServiceVoteRequest) returns (ElectionServiceVoteResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
@@ -76,8 +77,8 @@ service ElectionService {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
 
-  // RenamePosition renames a position while the election is taking
-  // nominations.
+  // RenamePosition changes a position's title, and how many win it, while the
+  // election is taking nominations.
   rpc RenamePosition(ElectionServiceRenamePositionRequest) returns (ElectionServiceRenamePositionResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -124,6 +125,15 @@ enum ElectionPhase {
   ELECTION_PHASE_PUBLISHED = 4;
 }
 
+// CandidateOutcome is how a candidate came out of the count.
+enum CandidateOutcome {
+  // No seat, or the counts are not shown yet.
+  CANDIDATE_OUTCOME_UNSPECIFIED = 0;
+  CANDIDATE_OUTCOME_WON = 1;
+  // Level with others on the last seat, which the count does not settle.
+  CANDIDATE_OUTCOME_TIED = 2;
+}
+
 // CandidateStatus is where a nomination stands.
 enum CandidateStatus {
   CANDIDATE_STATUS_UNSPECIFIED = 0;
@@ -168,14 +178,19 @@ message ElectionServiceCurrentResponse {
     Mine mine = 4;
     // The caller has voted on this position. Never which candidate.
     bool voted = 5;
+    // How many win it. With more than one, voters rank that many.
+    int32 seats = 6;
   }
 
   message Candidate {
     string id = 1;
     string name = 2;
     string statement = 3;
-    // Unset until the election is published.
+    // Unset until the election is published. Points, on a position with
+    // several seats.
     optional int32 votes = 4;
+    // Set with votes.
+    CandidateOutcome outcome = 5;
   }
 
   message Mine {
@@ -207,7 +222,15 @@ message ElectionServiceWithdrawNominationResponse {
 
 message ElectionServiceVoteRequest {
   string position_id = 1 [(buf.validate.field).string.min_len = 1];
-  string candidate_id = 2 [(buf.validate.field).string.min_len = 1];
+  // The choice on a position with one seat. Send this or candidate_ids.
+  string candidate_id = 2;
+  // The choices in order, first choice first: at most one for each seat.
+  repeated string candidate_ids = 3 [(buf.validate.field).repeated = {
+    max_items: 10
+    items: {
+      string: {min_len: 1}
+    }
+  }];
 }
 
 message ElectionServiceVoteResponse {
@@ -256,6 +279,8 @@ message ElectionServiceListResponse {
     int32 voters = 3;
     // Every candidate in any status, by name.
     repeated Candidate candidates = 4;
+    // How many win it.
+    int32 seats = 5;
   }
 
   message Candidate {
@@ -264,8 +289,10 @@ message ElectionServiceListResponse {
     string email = 3;
     string statement = 4;
     CandidateStatus status = 5;
-    // Unset until voting is closed.
+    // Unset until voting is closed. Points, on a position with several seats.
     optional int32 votes = 6;
+    // Set with votes.
+    CandidateOutcome outcome = 7;
   }
 }
 
@@ -320,6 +347,8 @@ message ElectionServiceAddPositionRequest {
   string election_id = 1 [(buf.validate.field).string.min_len = 1];
   // One to 80 characters once trimmed, checked in the handler.
   string title = 2;
+  // How many win it. Omitted, one.
+  optional int32 seats = 3 [(buf.validate.field).int32 = {gte: 1, lte: 10}];
 }
 
 message ElectionServiceAddPositionResponse {
@@ -331,6 +360,8 @@ message ElectionServiceRenamePositionRequest {
   string position_id = 1 [(buf.validate.field).string.min_len = 1];
   // One to 80 characters once trimmed, checked in the handler.
   string title = 2;
+  // How many win it. Omitted, it stays.
+  optional int32 seats = 3 [(buf.validate.field).int32 = {gte: 1, lte: 10}];
 }
 
 message ElectionServiceRenamePositionResponse {
@@ -382,7 +413,8 @@ message ElectionServiceExportTallyResponse {
   string title = 1;
   string year = 2;
   // A header row, then a row for each approved candidate and a turnout row for
-  // each position. Cells are text, and the vote counts are numbers.
+  // each position. Cells are text, and the counts are numbers. An election with a
+  // position of several seats has a Points column at the end.
   repeated google.protobuf.ListValue rows = 3;
 }
 

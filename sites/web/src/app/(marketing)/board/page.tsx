@@ -64,8 +64,8 @@ export default async function BoardPage() {
 
         {/* A roster, not a grid of empty headshot frames. */}
         <ul role="list" className="lg:grid lg:grid-cols-2 lg:gap-x-10">
-          {board.map((member) => (
-            <BoardRow key={member.name ?? member.role} member={member} />
+          {board.map((member, seat) => (
+            <BoardRow key={`${member.role}-${seat}`} member={member} />
           ))}
         </ul>
       </Section>

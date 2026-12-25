@@ -19,11 +19,13 @@
               "name": "Me Member",
               "statement": "I will run the meetings."
             }
-          ]
+          ],
+          "seats": 1
         },
         {
           "id": "p-nom-sec",
-          "title": "Secretary"
+          "title": "Secretary",
+          "seats": 1
         }
       ]
     },
@@ -56,11 +58,13 @@
             "status": "CANDIDATE_STATUS_APPROVED",
             "statement": "Other for chair."
           },
-          "voted": true
+          "voted": true,
+          "seats": 1
         },
         {
           "id": "p-vote-sec",
-          "title": "Secretary"
+          "title": "Secretary",
+          "seats": 1
         }
       ]
     },
@@ -80,10 +84,12 @@
               "id": "c-pub-alice",
               "name": "Alice",
               "statement": "Alice for president.",
-              "votes": 4
+              "votes": 4,
+              "outcome": "CANDIDATE_OUTCOME_WON"
             }
           ],
-          "voted": true
+          "voted": true,
+          "seats": 1
         },
         {
           "id": "p-pub-tre",
@@ -99,10 +105,12 @@
               "id": "c-pub-bob",
               "name": "Member",
               "statement": "Bob for treasurer.",
-              "votes": 2
+              "votes": 2,
+              "outcome": "CANDIDATE_OUTCOME_WON"
             }
           ],
-          "voted": true
+          "voted": true,
+          "seats": 1
         }
       ]
     },

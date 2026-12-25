@@ -202,6 +202,30 @@ describe("describeChange", () => {
     expect(cases.map(([action]) => action)).toEqual([...AUDIT_ACTIONS]);
   });
 
+  it("says in words how the number of winners changed", () => {
+    const said = (before: object, after: object) =>
+      describeChange({
+        action: "election.edit_positions",
+        before: before as Record<string, unknown>,
+        after: after as Record<string, unknown>,
+      });
+    const director = { renamed: "Events Director" };
+
+    expect(said({ ...director, seats: 1 }, { ...director, seats: 3 })).toBe(
+      "Events Director: 1 winner to 3 winners",
+    );
+    expect(
+      said({ renamed: "Events", seats: 3 }, { ...director, seats: 1 }),
+    ).toBe("Events to Events Director, 3 winners to 1 winner");
+    expect(said({ renamed: "Events" }, director)).toBe(
+      "Events to Events Director",
+    );
+    expect(said({}, { added: "Events Director", seats: 3 })).toBe(
+      "Added Events Director, 3 winners",
+    );
+    expect(said({}, { added: "Treasurer", seats: 1 })).toBe("Added Treasurer");
+  });
+
   it("names an edited field in words, not by the row's key", () => {
     expect(
       describeChange({

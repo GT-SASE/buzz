@@ -87,7 +87,8 @@ type ElectionServiceClient interface {
 	// WithdrawNomination takes the caller's own candidacy back, while
 	// nominations are open.
 	WithdrawNomination(context.Context, *connect.Request[v1.ElectionServiceWithdrawNominationRequest]) (*connect.Response[v1.ElectionServiceWithdrawNominationResponse], error)
-	// Vote casts the caller's one ballot for a position. It is final, and it
+	// Vote casts the caller's one ballot for a position: one candidate, or for a
+	// position with several seats up to that many, ranked. It is final, and it
 	// returns no tally.
 	Vote(context.Context, *connect.Request[v1.ElectionServiceVoteRequest]) (*connect.Response[v1.ElectionServiceVoteResponse], error)
 	// Years is every school year that has an election, and this one, newest
@@ -107,8 +108,8 @@ type ElectionServiceClient interface {
 	Configure(context.Context, *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error)
 	// AddPosition adds a position while the election is taking nominations.
 	AddPosition(context.Context, *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error)
-	// RenamePosition renames a position while the election is taking
-	// nominations.
+	// RenamePosition changes a position's title, and how many win it, while the
+	// election is taking nominations.
 	RenamePosition(context.Context, *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error)
 	// RemovePosition removes a position, and its candidates, while the election
 	// is taking nominations. An election keeps at least one.
@@ -340,7 +341,8 @@ type ElectionServiceHandler interface {
 	// WithdrawNomination takes the caller's own candidacy back, while
 	// nominations are open.
 	WithdrawNomination(context.Context, *connect.Request[v1.ElectionServiceWithdrawNominationRequest]) (*connect.Response[v1.ElectionServiceWithdrawNominationResponse], error)
-	// Vote casts the caller's one ballot for a position. It is final, and it
+	// Vote casts the caller's one ballot for a position: one candidate, or for a
+	// position with several seats up to that many, ranked. It is final, and it
 	// returns no tally.
 	Vote(context.Context, *connect.Request[v1.ElectionServiceVoteRequest]) (*connect.Response[v1.ElectionServiceVoteResponse], error)
 	// Years is every school year that has an election, and this one, newest
@@ -360,8 +362,8 @@ type ElectionServiceHandler interface {
 	Configure(context.Context, *connect.Request[v1.ElectionServiceConfigureRequest]) (*connect.Response[v1.ElectionServiceConfigureResponse], error)
 	// AddPosition adds a position while the election is taking nominations.
 	AddPosition(context.Context, *connect.Request[v1.ElectionServiceAddPositionRequest]) (*connect.Response[v1.ElectionServiceAddPositionResponse], error)
-	// RenamePosition renames a position while the election is taking
-	// nominations.
+	// RenamePosition changes a position's title, and how many win it, while the
+	// election is taking nominations.
 	RenamePosition(context.Context, *connect.Request[v1.ElectionServiceRenamePositionRequest]) (*connect.Response[v1.ElectionServiceRenamePositionResponse], error)
 	// RemovePosition removes a position, and its candidates, while the election
 	// is taking nominations. An election keeps at least one.

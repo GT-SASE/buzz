@@ -1,6 +1,7 @@
 package election
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -184,10 +185,27 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 	}
 
 	perCandidate := make(map[string]int32, len(tally))
+	// Ballots cast on each position: the sum of its counts, where each ballot is
+	// one row. A ranked ballot is several, so those positions count their voters.
 	perPosition := map[string]int32{}
 	for _, row := range tally {
 		perCandidate[row.CandidateId] = row.Votes
 		perPosition[row.PositionId] += row.Votes
+	}
+	if slices.ContainsFunc(tree, func(row buzz.ElectionTreeRow) bool { return row.Seats.Int32 > 1 }) {
+		turnout, err := s.q.ElectionYearTurnout(ctx, year)
+		if err != nil {
+			return nil, err
+		}
+		voters := make(map[string]int32, len(turnout))
+		for _, row := range turnout {
+			voters[row.PositionId] = row.Voters
+		}
+		for _, row := range tree {
+			if row.Seats.Int32 > 1 {
+				perPosition[row.PositionId.String] = voters[row.PositionId.String]
+			}
+		}
 	}
 	rollSize := make(map[string]int32, len(rolls))
 	for _, row := range rolls {
@@ -199,6 +217,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 	elections := map[string]*buzzv1.ElectionServiceListResponse_Election{}
 	approved := map[string]bool{} // elections with an approved candidate
 	positions := map[string]*buzzv1.ElectionServiceListResponse_Position{}
+	shown := map[string]*tallied{}
 	for _, row := range tree {
 		e := elections[row.ElectionId]
 		if e == nil {
@@ -218,7 +237,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 		}
 		p := positions[row.PositionId.String]
 		if p == nil {
-			p = &buzzv1.ElectionServiceListResponse_Position{Id: row.PositionId.String, Title: row.PositionTitle.String, Voters: perPosition[row.PositionId.String]}
+			p = &buzzv1.ElectionServiceListResponse_Position{Id: row.PositionId.String, Title: row.PositionTitle.String, Voters: perPosition[row.PositionId.String], Seats: row.Seats.Int32}
 			positions[row.PositionId.String] = p
 			e.Positions = append(e.Positions, p)
 		}
@@ -234,12 +253,19 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 		if phase := flow.Phase(row.Phase); phase == flow.Closed || phase == flow.Published {
 			votes := perCandidate[row.CandidateId.String]
 			c.Votes = &votes
+			if row.Status.String == "approved" {
+				if shown[p.Id] == nil {
+					shown[p.Id] = &tallied{seats: p.Seats}
+				}
+				shown[p.Id].add(votes, row.Email.String, &c.Outcome)
+			}
 		}
 		if row.Status.String == "approved" {
 			approved[row.ElectionId] = true
 		}
 		p.Candidates = append(p.Candidates, c)
 	}
+	decide(shown)
 	// Its opening time has passed but it cannot open: say why.
 	for _, e := range res.Elections {
 		if e.Phase == buzzv1.ElectionPhase_ELECTION_PHASE_NOMINATING && e.OpensAt != nil && !e.OpensAt.AsTime().After(at) && !approved[e.Id] {
@@ -448,13 +474,13 @@ func (s *Service) AddPosition(ctx context.Context, req *connect.Request[buzzv1.E
 		if stats.N >= positionsMax {
 			return flow.BadRequest("An election has at most 20 positions.")
 		}
-		if created, err = q.ElectionInsertPosition(ctx, buzz.ElectionInsertPositionParams{ElectionId: electionID, Title: title, SortOrder: stats.Top + 1}); err != nil {
+		if created, err = q.ElectionInsertPosition(ctx, buzz.ElectionInsertPositionParams{ElectionID: electionID, Title: title, SortOrder: stats.Top + 1, Seats: optionalInt4(req.Msg.Seats)}); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, audit.Entry{
 			ActorID: caller.ID, Action: "election.edit_positions", TargetType: "election",
 			TargetID: electionID, TargetLabel: electionTitle,
-			After: map[string]any{"added": title},
+			After: map[string]any{"added": title, "seats": cmp.Or(req.Msg.GetSeats(), 1)},
 		})
 	})
 	if err != nil {
@@ -463,7 +489,16 @@ func (s *Service) AddPosition(ctx context.Context, req *connect.Request[buzzv1.E
 	return connect.NewResponse(&buzzv1.ElectionServiceAddPositionResponse{Id: created.ID, Title: created.Title}), nil
 }
 
-// RenamePosition renames a position, while the election is taking nominations.
+// optionalInt4 is an optional field as a nullable argument: unset is NULL.
+func optionalInt4(v *int32) pgtype.Int4 {
+	if v == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: *v, Valid: true}
+}
+
+// RenamePosition changes a position's title, and how many win it, while the
+// election is taking nominations.
 func (s *Service) RenamePosition(ctx context.Context, req *connect.Request[buzzv1.ElectionServiceRenamePositionRequest]) (*connect.Response[buzzv1.ElectionServiceRenamePositionResponse], error) {
 	caller, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -482,22 +517,25 @@ func (s *Service) RenamePosition(ctx context.Context, req *connect.Request[buzzv
 		return nil, err
 	}
 	err = s.whileNominating(ctx, position.ElectionId, positionsLocked, func(q *buzz.Queries, electionTitle string) error {
-		var before any // the title it had, or null if it is gone
-		old, err := q.ElectionPositionTitle(ctx, positionID)
+		before, after := map[string]any{"renamed": nil}, map[string]any{"renamed": title}
+		old, err := q.ElectionPositionNow(ctx, positionID)
 		if err != nil && !noRows(err) {
 			return err
 		}
-		if err == nil {
-			before = old
+		if err == nil { // null if it is gone
+			before["renamed"] = old.Title
+			if seats := req.Msg.Seats; seats != nil && *seats != old.Seats {
+				before["seats"], after["seats"] = old.Seats, *seats
+			}
 		}
-		if err := q.ElectionRenamePosition(ctx, buzz.ElectionRenamePositionParams{ID: positionID, Title: title}); err != nil {
+		if err := q.ElectionRenamePosition(ctx, buzz.ElectionRenamePositionParams{ID: positionID, Title: title, Seats: optionalInt4(req.Msg.Seats)}); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, audit.Entry{
 			ActorID: caller.ID, Action: "election.edit_positions", TargetType: "election",
 			TargetID: position.ElectionId, TargetLabel: electionTitle,
-			Before: map[string]any{"renamed": before},
-			After:  map[string]any{"renamed": title},
+			Before: before,
+			After:  after,
 		})
 	})
 	if err != nil {
@@ -694,10 +732,12 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[buzzv1.Electi
 	return connect.NewResponse(&buzzv1.ElectionServiceDeleteResponse{Id: req.Msg.ElectionId}), nil
 }
 
-// shownEmail is the address to show for a candidate: none for a removed account,
-// whose email is a placeholder.
+// removedAccount is whether the address is the placeholder of a removed account.
+func removedAccount(email string) bool { return strings.HasSuffix(email, "@removed.invalid") }
+
+// shownEmail is the address to show for a candidate: none for a removed account.
 func shownEmail(email string) string {
-	if strings.HasSuffix(email, "@removed.invalid") {
+	if removedAccount(email) {
 		return ""
 	}
 	return email

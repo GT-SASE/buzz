@@ -5,6 +5,7 @@ import {
   type ListValue,
 } from "@bufbuild/protobuf/wkt";
 import {
+  CandidateOutcome,
   CandidateStatus,
   ElectionPhase,
   type ElectionServiceCurrentResponse,
@@ -34,6 +35,22 @@ const statuses: Partial<Record<CandidateStatus, Status>> = {
   [CandidateStatus.PENDING]: "pending",
   [CandidateStatus.APPROVED]: "approved",
   [CandidateStatus.REJECTED]: "rejected",
+};
+
+// Go decides who won (flow.Outcomes); the pages only say it.
+const outcomes: Partial<Record<CandidateOutcome, "won" | "tied">> = {
+  [CandidateOutcome.WON]: "won",
+  [CandidateOutcome.TIED]: "tied",
+};
+
+/** The badge on a candidate who won a seat, or is level for the last one. */
+export const outcomeLabel = (
+  outcome: "won" | "tied",
+  won: string,
+  seats: number,
+) => {
+  if (outcome === "won") return won;
+  return seats > 1 ? "Tied for the last seat" : "Tied";
 };
 
 // An election Go answers with no phase is not one the page can draw. The rest of
@@ -70,11 +87,14 @@ export function currentElections(answer: ElectionServiceCurrentResponse) {
       positions: election.positions.map((position) => ({
         id: position.id,
         title: position.title,
+        // A backend from before this field answers 0.
+        seats: position.seats || 1,
         candidates: position.candidates.map((candidate) => ({
           id: candidate.id,
           name: candidate.name,
           statement: candidate.statement,
           votes: candidate.votes ?? null,
+          outcome: outcomes[candidate.outcome] ?? null,
         })),
         mine: position.mine
           ? {
@@ -104,6 +124,7 @@ const adminElection = (election: ElectionServiceListResponse_Election) => ({
   positions: election.positions.map((position) => ({
     id: position.id,
     title: position.title,
+    seats: position.seats || 1,
     voters: position.voters,
     candidates: position.candidates.map((candidate) => ({
       id: candidate.id,
@@ -112,6 +133,7 @@ const adminElection = (election: ElectionServiceListResponse_Election) => ({
       statement: candidate.statement,
       status: statusOf(candidate.status),
       votes: candidate.votes ?? null,
+      outcome: outcomes[candidate.outcome] ?? null,
     })),
   })),
 });

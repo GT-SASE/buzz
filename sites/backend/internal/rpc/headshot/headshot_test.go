@@ -599,6 +599,181 @@ func TestWhichElectionsMakeTheBoard(t *testing.T) {
 	}
 }
 
+// directors publishes an election on day with an "Events Director" position for
+// each of seats: "ann" is won by ann, "ann+ben" is a tie and "" got no votes.
+func directors(t *testing.T, pool *pgxpool.Pool, id, day string, seats ...string) {
+	t.Helper()
+	election(t, pool, id, "2030-2031", "published")
+	exec(t, pool, `UPDATE buzz_election SET "createdAt" = $2 WHERE id = $1`, id, day)
+	for i, winners := range seats {
+		pos := fmt.Sprintf("%s-%d", id, i)
+		position(t, pool, pos, id, "Events Director", i)
+		for _, winner := range strings.FieldsFunc(winners, func(r rune) bool { return r == '+' }) {
+			candidate(t, pool, pos, winner, "approved", 1)
+		}
+	}
+}
+
+// wholeBoard is a main election of the yearly kind: the directors, and enough
+// other positions that a special election stays under a third of it.
+func wholeBoard(t *testing.T, pool *pgxpool.Pool, winners ...string) {
+	t.Helper()
+	directors(t, pool, "main", "2031-04-01", winners...)
+	for n := range 6 {
+		position(t, pool, fmt.Sprintf("other-%d", n), "main", fmt.Sprintf("Other %d", n), len(winners)+n)
+	}
+}
+
+// severalSeats adds one "Events Director" position that many people win, with
+// each candidate's points.
+func severalSeats(t *testing.T, pool *pgxpool.Pool, electionID string, seats int, points map[string]int) {
+	t.Helper()
+	pos := electionID + "-directors"
+	position(t, pool, pos, electionID, "Events Director", 0)
+	exec(t, pool, `UPDATE buzz_election_position SET seats = $2 WHERE id = $1`, pos, seats)
+	for userID, worth := range points {
+		// Its own insert: a ballot on several seats has to say its points.
+		candidate(t, pool, pos, userID, "approved", 0)
+		exec(t, pool, `INSERT INTO buzz_election_ballot ("positionId", "candidateId", points) VALUES ($1, $2, $3)`, pos, pos+"-"+userID, worth)
+	}
+}
+
+// remove is what removing an account does to it, as far as the board reads.
+func remove(t *testing.T, pool *pgxpool.Pool, id string) {
+	t.Helper()
+	exec(t, pool, `UPDATE buzz_user SET email = 'removed-' || id || '@removed.invalid' WHERE id = $1`, id)
+}
+
+// directorsOf is who holds the directors' seats in order, "" for an open one and
+// with "=" after a holder tied for the last seat. Everyone has officer access but
+// those in former.
+func directorsOf(t *testing.T, former []string, publish func(*pgxpool.Pool)) []string {
+	t.Helper()
+	pool, _ := testdb.New(t)
+	for _, id := range []string{"ann", "ben", "cal", "dee", "eli"} {
+		role := "ADMIN"
+		if slices.Contains(former, id) {
+			role = "MEMBER"
+		}
+		user(t, pool, id, role, id)
+	}
+	publish(pool)
+	var out []string
+	for _, s := range seatsOf(t, pool) {
+		if s.role != "Events Director" {
+			continue
+		}
+		if s.tied {
+			s.userID += "="
+		}
+		out = append(out, s.userID)
+	}
+	return out
+}
+
+// A position several people win gives its seats to the most points.
+func TestAPositionWithSeveralSeats(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		seats   int
+		points  map[string]int
+		removed string
+		want    []string
+	}{
+		{"the most points win", 3, map[string]int{"ann": 5, "ben": 7, "cal": 9, "dee": 1}, "", []string{"cal", "ben", "ann"}},
+		{"a tie inside the winners", 3, map[string]int{"ann": 5, "ben": 5, "cal": 9, "dee": 1}, "", []string{"cal", "ann", "ben"}},
+		{"a seat past the candidates is open", 3, map[string]int{"ann": 3, "ben": 2}, "", []string{"ann", "ben", ""}},
+		{"everyone level on the last seat is listed", 2, map[string]int{"ann": 3, "ben": 2, "cal": 2}, "", []string{"ann", "ben=", "cal="}},
+		{"a removed winner's seat stays open", 2, map[string]int{"ann": 3, "ben": 2, "cal": 1}, "ann", []string{"ben", ""}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := directorsOf(t, nil, func(pool *pgxpool.Pool) {
+				wholeBoard(t, pool)
+				severalSeats(t, pool, "main", c.seats, c.points)
+				if c.removed != "" {
+					remove(t, pool, c.removed)
+				}
+			})
+			if !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A title several people hold keeps as many seats as the main election gave it.
+// A later election takes the seats it fills; the holders who still have officer
+// access stay first.
+func TestASpecialElectionForARepeatedTitle(t *testing.T) {
+	main := func(pool *pgxpool.Pool) { wholeBoard(t, pool, "ann", "ben", "cal") }
+	by := func(pool *pgxpool.Pool, winners ...string) { directors(t, pool, "by", "2031-09-01", winners...) }
+	for _, c := range []struct {
+		name    string
+		former  []string
+		publish func(*pgxpool.Pool)
+		want    []string
+	}{
+		{"one of three seats in one position", []string{"ben"}, func(p *pgxpool.Pool) {
+			wholeBoard(t, p)
+			severalSeats(t, p, "main", 3, map[string]int{"cal": 9, "ben": 7, "ann": 5})
+			by(p, "dee")
+		}, []string{"dee", "cal", "ann"}},
+		{"a runoff for a tied last seat keeps the one who won clearly", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p)
+			severalSeats(t, p, "main", 2, map[string]int{"ann": 3, "ben": 2, "cal": 2})
+			by(p, "ben")
+		}, []string{"ben", "ann"}},
+		// Cal and dee tied, and cal was given access. Ben then left.
+		{"access settles a tie for good", []string{"ben", "dee"}, func(p *pgxpool.Pool) {
+			wholeBoard(t, p)
+			severalSeats(t, p, "main", 3, map[string]int{"ann": 9, "ben": 7, "cal": 5, "dee": 5})
+			by(p, "eli")
+		}, []string{"eli", "ann", "cal="}},
+		{"with access alike the tied one gives way first", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann+ben", "cal")
+			by(p, "ben")
+		}, []string{"ben", "cal"}},
+		{"the one who lost access is replaced", []string{"ben"}, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "cal"}},
+		{"with access alike the last one is replaced", nil, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "ben"}},
+		{"more seats than the main election raise the count", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann")
+			by(p, "dee", "eli")
+		}, []string{"dee", "eli"}},
+		{"two special elections in a row", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			directors(t, p, "again", "2031-10-01", "eli")
+		}, []string{"eli", "dee", "ann"}},
+		{"a seat nobody voted in replaces no one", nil, func(p *pgxpool.Pool) { main(p); by(p, "") }, []string{"ann", "ben", "cal"}},
+		{"a removed winner leaves the seat open and the replaced one out", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			remove(t, p, "dee")
+		}, []string{"ann", "cal", ""}},
+		{"a later election fills that open seat", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			remove(t, p, "dee")
+			directors(t, p, "again", "2031-10-01", "eli")
+		}, []string{"eli", "ann", "cal"}},
+		{"a vacancy is filled before anyone is replaced", nil, func(p *pgxpool.Pool) {
+			main(p)
+			remove(t, p, "ben")
+			by(p, "dee")
+		}, []string{"dee", "ann", "cal"}},
+		{"a runoff settles a tie for one seat", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann+ben")
+			by(p, "ben")
+		}, []string{"ben"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := directorsOf(t, c.former, c.publish); !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // Before the election tables exist nobody holds a seat, and an upload says the
 // photos are not ready. A clone of the template stands in for a database that
 // has not run that migration.

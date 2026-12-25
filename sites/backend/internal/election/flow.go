@@ -266,7 +266,8 @@ func recipientsOf[R ~struct{ ID, Email string }](rows []R) []Recipient {
 // shuffleBallots rewrites an election's ballots in random order under new
 // random ids. While voting, a ballot and its voter were written in one
 // transaction, so a reader of the database could pair them by xmin or physical
-// order. After this every ballot shares one xmin and the order says nothing.
+// order, and could group the rows of one ranked ballot the same way. After this
+// every row shares one xmin and the order says nothing.
 // The caller holds the election row FOR UPDATE, so no ballot can be cast
 // meanwhile.
 func shuffleBallots(ctx context.Context, q *buzz.Queries, electionID string) error {
@@ -283,9 +284,9 @@ func shuffleBallots(ctx context.Context, q *buzz.Queries, electionID string) err
 		}
 		moved[i], moved[j.Int64()] = moved[j.Int64()], moved[i]
 	}
-	args := buzz.ElectionPutBallotsParams{PositionIds: make([]string, len(moved)), CandidateIds: make([]string, len(moved))}
+	args := buzz.ElectionPutBallotsParams{PositionIds: make([]string, len(moved)), CandidateIds: make([]string, len(moved)), Points: make([]int32, len(moved))}
 	for i, b := range moved {
-		args.PositionIds[i], args.CandidateIds[i] = b.PositionId, b.CandidateId
+		args.PositionIds[i], args.CandidateIds[i], args.Points[i] = b.PositionId, b.CandidateId, b.Points
 	}
 	return q.ElectionPutBallots(ctx, args)
 }

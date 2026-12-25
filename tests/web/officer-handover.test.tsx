@@ -155,6 +155,8 @@ describe("the handover list", () => {
       await screen.findByRole("button", { name: "Change role" }),
     );
     await waitFor(() => expect(asked).toEqual([["won", Role.ADMIN]]));
+    // Officer access can change who the public board lists.
+    await waitFor(() => expect(revalidateBoard).toHaveBeenCalledTimes(1));
     // The list is read again: they are an officer now, and the dialog is gone.
     await waitFor(() =>
       expect(
@@ -178,6 +180,7 @@ describe("the handover list", () => {
       await screen.findByRole("button", { name: "Change role" }),
     );
     await waitFor(() => expect(asked[1]).toEqual(["two", Role.MEMBER]));
+    await waitFor(() => expect(revalidateBoard).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(document.activeElement?.textContent).toBe(
         "Officers and super admins",

@@ -113,6 +113,7 @@ type BuzzElectionBallot struct {
 	ID          string
 	PositionId  string
 	CandidateId string
+	Points      int32
 }
 
 type BuzzElectionCandidate struct {
@@ -129,6 +130,7 @@ type BuzzElectionPosition struct {
 	ElectionId string
 	Title      string
 	SortOrder  int32
+	Seats      int32
 }
 
 type BuzzElectionRoll struct {

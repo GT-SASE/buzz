@@ -139,6 +139,23 @@ export function readSchedule(data: FormData) {
   };
 }
 
+/** To check before voting opens, after which the number of winners is locked. */
+export function WinnersToCheck({
+  positions,
+}: {
+  positions: AdminElection["positions"];
+}) {
+  const several = positions.filter((position) => position.seats > 1);
+  if (several.length === 0) {
+    return <span className="mt-2 block">Every position has one winner.</span>;
+  }
+  return several.map((position) => (
+    <span key={position.id} className="mt-2 block font-bold wrap-anywhere">
+      {position.title}: {position.seats} winners
+    </span>
+  ));
+}
+
 export function ScheduleDialog({
   election,
   disabled,
@@ -176,6 +193,11 @@ export function ScheduleDialog({
               : "Set when voting opens and closes, and how many check-ins a member needs."}
           </DialogDescription>
         </DialogHeader>
+        {!voting && (
+          <p className="text-body-sm">
+            <WinnersToCheck positions={election.positions} />
+          </p>
+        )}
         <form
           className="grid gap-5"
           onSubmit={(event) => {
@@ -214,6 +236,30 @@ export function ScheduleDialog({
   );
 }
 
+/** Go holds a position to these: ElectionServiceAddPositionRequest.seats. */
+const isSeatCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= 10;
+
+function SeatsField(
+  props: React.ComponentProps<typeof Input> & { id: string },
+) {
+  return (
+    <div className="grid w-28 gap-1">
+      <Label htmlFor={props.id} className="text-body-sm">
+        How many people win?
+      </Label>
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={10}
+        required
+        className="text-base"
+        {...props}
+      />
+    </div>
+  );
+}
+
 function PositionRow({
   position,
   last,
@@ -224,9 +270,10 @@ function PositionRow({
   const refresh = useRefresh();
   const onError = (error: unknown) => toast.error(errorText(error));
   const [title, setTitle] = useState(position.title);
+  const [seats, setSeats] = useState(String(position.seats));
   const rename = useMutation(ElectionService.method.renamePosition, {
     onSuccess: async () => {
-      toast.success("Position renamed.");
+      toast.success("Position saved.");
       await refresh();
     },
     onError,
@@ -239,24 +286,36 @@ function PositionRow({
     onError,
   });
   const busy = rename.isPending || remove.isPending;
+  const winners = Number(seats);
+  const unchanged =
+    title.trim() === position.title && winners === position.seats;
 
   return (
-    <li className="flex flex-wrap items-center gap-2">
+    <li className="flex flex-wrap items-end gap-2">
       <Input
         aria-label={`Name of ${position.title}`}
         value={title}
         maxLength={80}
         onChange={(event) => setTitle(event.target.value)}
-        className="min-w-0 flex-1 text-base"
+        className="min-w-0 flex-1 basis-40 text-base"
+      />
+      <SeatsField
+        id={`seats-${position.id}`}
+        value={seats}
+        onChange={(event) => setSeats(event.target.value)}
       />
       <Action
         tone="quiet"
-        disabled={busy || !title.trim() || title.trim() === position.title}
+        disabled={busy || !title.trim() || unchanged || !isSeatCount(winners)}
         onClick={() =>
-          rename.mutate({ positionId: position.id, title: title.trim() })
+          rename.mutate({
+            positionId: position.id,
+            title: title.trim(),
+            seats: winners,
+          })
         }
       >
-        Rename
+        Save
       </Action>
       <ConfirmDialog
         title={`Remove ${position.title}?`}
@@ -311,7 +370,7 @@ export function PositionsDialog({
         <ul className="grid gap-3">
           {election.positions.map((position) => (
             <PositionRow
-              key={`${position.id}-${position.title}`}
+              key={`${position.id}-${position.title}-${position.seats}`}
               position={position}
               last={election.positions.length <= 1}
             />
@@ -322,15 +381,20 @@ export function PositionsDialog({
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
-            const title = text(new FormData(form).get("title")).trim();
+            const data = new FormData(form);
+            const title = text(data.get("title")).trim();
             if (!title) return;
             add.mutate(
-              { electionId: election.id, title },
+              {
+                electionId: election.id,
+                title,
+                seats: Number(text(data.get("seats"))),
+              },
               { onSuccess: () => form.reset() },
             );
           }}
         >
-          <div className="grid min-w-0 flex-1 gap-2">
+          <div className="grid min-w-0 flex-1 basis-40 gap-2">
             <Label htmlFor={`add-position-${election.id}`}>New position</Label>
             <Input
               id={`add-position-${election.id}`}
@@ -339,6 +403,11 @@ export function PositionsDialog({
               className="text-base"
             />
           </div>
+          <SeatsField
+            id={`add-seats-${election.id}`}
+            name="seats"
+            defaultValue={1}
+          />
           <Action tone="primary" type="submit" disabled={add.isPending}>
             Add
           </Action>

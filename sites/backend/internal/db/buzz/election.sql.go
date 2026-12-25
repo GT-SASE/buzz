@@ -27,9 +27,10 @@ func (q *Queries) ElectionApprovedCount(ctx context.Context, electionid string) 
 }
 
 const electionCandidate = `-- name: ElectionCandidate :one
-SELECT id, "positionId", "userId", status
-FROM buzz_election_candidate
-WHERE id = $1
+SELECT c.id, c."positionId", c."userId", c.status, p.seats
+FROM buzz_election_candidate c
+JOIN buzz_election_position p ON p.id = c."positionId"
+WHERE c.id = $1
 `
 
 type ElectionCandidateRow struct {
@@ -37,8 +38,10 @@ type ElectionCandidateRow struct {
 	PositionId string
 	UserId     string
 	Status     string
+	Seats      int32
 }
 
+// With how many seats their position has.
 func (q *Queries) ElectionCandidate(ctx context.Context, id string) (ElectionCandidateRow, error) {
 	row := q.db.QueryRow(ctx, electionCandidate, id)
 	var i ElectionCandidateRow
@@ -47,6 +50,7 @@ func (q *Queries) ElectionCandidate(ctx context.Context, id string) (ElectionCan
 		&i.PositionId,
 		&i.UserId,
 		&i.Status,
+		&i.Seats,
 	)
 	return i, err
 }
@@ -260,18 +264,20 @@ func (q *Queries) ElectionInsert(ctx context.Context, arg ElectionInsertParams) 
 }
 
 const electionInsertBallot = `-- name: ElectionInsertBallot :exec
-INSERT INTO buzz_election_ballot ("positionId", "candidateId")
-VALUES ($1, $2)
+INSERT INTO buzz_election_ballot ("positionId", "candidateId", points)
+VALUES ($1, $2, $3)
 `
 
 type ElectionInsertBallotParams struct {
 	PositionId  string
 	CandidateId string
+	Points      int32
 }
 
-// What was chosen. No voter, no time: the id comes from the column's default.
+// What was chosen, and what it is worth. No voter, no time: the id comes from
+// the column's default.
 func (q *Queries) ElectionInsertBallot(ctx context.Context, arg ElectionInsertBallotParams) error {
-	_, err := q.db.Exec(ctx, electionInsertBallot, arg.PositionId, arg.CandidateId)
+	_, err := q.db.Exec(ctx, electionInsertBallot, arg.PositionId, arg.CandidateId, arg.Points)
 	return err
 }
 
@@ -300,15 +306,16 @@ func (q *Queries) ElectionInsertCandidate(ctx context.Context, arg ElectionInser
 }
 
 const electionInsertPosition = `-- name: ElectionInsertPosition :one
-INSERT INTO buzz_election_position ("electionId", title, "sortOrder")
-VALUES ($1, $2, $3)
+INSERT INTO buzz_election_position ("electionId", title, "sortOrder", seats)
+VALUES ($1, $2, $3, COALESCE($4::int, 1))
 RETURNING id, title
 `
 
 type ElectionInsertPositionParams struct {
-	ElectionId string
+	ElectionID string
 	Title      string
 	SortOrder  int32
+	Seats      pgtype.Int4
 }
 
 type ElectionInsertPositionRow struct {
@@ -317,7 +324,12 @@ type ElectionInsertPositionRow struct {
 }
 
 func (q *Queries) ElectionInsertPosition(ctx context.Context, arg ElectionInsertPositionParams) (ElectionInsertPositionRow, error) {
-	row := q.db.QueryRow(ctx, electionInsertPosition, arg.ElectionId, arg.Title, arg.SortOrder)
+	row := q.db.QueryRow(ctx, electionInsertPosition,
+		arg.ElectionID,
+		arg.Title,
+		arg.SortOrder,
+		arg.Seats,
+	)
 	var i ElectionInsertPositionRow
 	err := row.Scan(&i.ID, &i.Title)
 	return i, err
@@ -516,6 +528,22 @@ func (q *Queries) ElectionPositionCount(ctx context.Context, electionid string) 
 	return n, err
 }
 
+const electionPositionNow = `-- name: ElectionPositionNow :one
+SELECT title, seats FROM buzz_election_position WHERE id = $1
+`
+
+type ElectionPositionNowRow struct {
+	Title string
+	Seats int32
+}
+
+func (q *Queries) ElectionPositionNow(ctx context.Context, id string) (ElectionPositionNowRow, error) {
+	row := q.db.QueryRow(ctx, electionPositionNow, id)
+	var i ElectionPositionNowRow
+	err := row.Scan(&i.Title, &i.Seats)
+	return i, err
+}
+
 const electionPositionStats = `-- name: ElectionPositionStats :one
 SELECT COALESCE(max("sortOrder"), -1)::int AS top, count(*)::int AS n
 FROM buzz_election_position
@@ -533,17 +561,6 @@ func (q *Queries) ElectionPositionStats(ctx context.Context, electionid string) 
 	var i ElectionPositionStatsRow
 	err := row.Scan(&i.Top, &i.N)
 	return i, err
-}
-
-const electionPositionTitle = `-- name: ElectionPositionTitle :one
-SELECT title FROM buzz_election_position WHERE id = $1
-`
-
-func (q *Queries) ElectionPositionTitle(ctx context.Context, id string) (string, error) {
-	row := q.db.QueryRow(ctx, electionPositionTitle, id)
-	var title string
-	err := row.Scan(&title)
-	return title, err
 }
 
 const electionPositionWithElection = `-- name: ElectionPositionWithElection :one
@@ -567,32 +584,37 @@ func (q *Queries) ElectionPositionWithElection(ctx context.Context, id string) (
 }
 
 const electionPutBallots = `-- name: ElectionPutBallots :exec
-INSERT INTO buzz_election_ballot ("positionId", "candidateId")
-SELECT unnest($1::text[]), unnest($2::text[])
+INSERT INTO buzz_election_ballot ("positionId", "candidateId", points)
+SELECT unnest($1::text[]), unnest($2::text[]), unnest($3::int[])
 `
 
 type ElectionPutBallotsParams struct {
 	PositionIds  []string
 	CandidateIds []string
+	Points       []int32
 }
 
 // The ballots back, in the order given, under new ids from the column's default.
 func (q *Queries) ElectionPutBallots(ctx context.Context, arg ElectionPutBallotsParams) error {
-	_, err := q.db.Exec(ctx, electionPutBallots, arg.PositionIds, arg.CandidateIds)
+	_, err := q.db.Exec(ctx, electionPutBallots, arg.PositionIds, arg.CandidateIds, arg.Points)
 	return err
 }
 
 const electionRenamePosition = `-- name: ElectionRenamePosition :exec
-UPDATE buzz_election_position SET title = $2 WHERE id = $1
+UPDATE buzz_election_position
+SET title = $1, seats = COALESCE($2::int, seats)
+WHERE id = $3
 `
 
 type ElectionRenamePositionParams struct {
-	ID    string
 	Title string
+	Seats pgtype.Int4
+	ID    string
 }
 
+// Seats left out stay as they are.
 func (q *Queries) ElectionRenamePosition(ctx context.Context, arg ElectionRenamePositionParams) error {
-	_, err := q.db.Exec(ctx, electionRenamePosition, arg.ID, arg.Title)
+	_, err := q.db.Exec(ctx, electionRenamePosition, arg.Title, arg.Seats, arg.ID)
 	return err
 }
 
@@ -769,12 +791,13 @@ func (q *Queries) ElectionSetPhase(ctx context.Context, arg ElectionSetPhasePara
 const electionTakeBallots = `-- name: ElectionTakeBallots :many
 DELETE FROM buzz_election_ballot
 WHERE "positionId" IN (SELECT id FROM buzz_election_position WHERE "electionId" = $1)
-RETURNING "positionId", "candidateId"
+RETURNING "positionId", "candidateId", points
 `
 
 type ElectionTakeBallotsRow struct {
 	PositionId  string
 	CandidateId string
+	Points      int32
 }
 
 // Every ballot of the election, removed: what shuffling at close starts from.
@@ -787,7 +810,7 @@ func (q *Queries) ElectionTakeBallots(ctx context.Context, electionid string) ([
 	var items []ElectionTakeBallotsRow
 	for rows.Next() {
 		var i ElectionTakeBallotsRow
-		if err := rows.Scan(&i.PositionId, &i.CandidateId); err != nil {
+		if err := rows.Scan(&i.PositionId, &i.CandidateId, &i.Points); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -799,7 +822,7 @@ func (q *Queries) ElectionTakeBallots(ctx context.Context, electionid string) ([
 }
 
 const electionTallyBallots = `-- name: ElectionTallyBallots :many
-SELECT b."candidateId", count(*)::int AS votes
+SELECT b."candidateId", count(*)::int AS votes, sum(b.points)::int AS points
 FROM buzz_election_ballot b
 JOIN buzz_election_position p ON p.id = b."positionId"
 WHERE p."electionId" = $1
@@ -809,9 +832,11 @@ GROUP BY b."candidateId"
 type ElectionTallyBallotsRow struct {
 	CandidateId string
 	Votes       int32
+	Points      int32
 }
 
-// Ballots for each candidate of an election.
+// For each candidate of an election, the ballots that name them and their
+// points.
 func (q *Queries) ElectionTallyBallots(ctx context.Context, electionid string) ([]ElectionTallyBallotsRow, error) {
 	rows, err := q.db.Query(ctx, electionTallyBallots, electionid)
 	if err != nil {
@@ -821,7 +846,7 @@ func (q *Queries) ElectionTallyBallots(ctx context.Context, electionid string) (
 	var items []ElectionTallyBallotsRow
 	for rows.Next() {
 		var i ElectionTallyBallotsRow
-		if err := rows.Scan(&i.CandidateId, &i.Votes); err != nil {
+		if err := rows.Scan(&i.CandidateId, &i.Votes, &i.Points); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -877,12 +902,13 @@ func (q *Queries) ElectionTallyCandidates(ctx context.Context, electionid string
 }
 
 const electionTallyPositions = `-- name: ElectionTallyPositions :many
-SELECT id, title FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder"
+SELECT id, title, seats FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder"
 `
 
 type ElectionTallyPositionsRow struct {
 	ID    string
 	Title string
+	Seats int32
 }
 
 func (q *Queries) ElectionTallyPositions(ctx context.Context, electionid string) ([]ElectionTallyPositionsRow, error) {
@@ -894,7 +920,7 @@ func (q *Queries) ElectionTallyPositions(ctx context.Context, electionid string)
 	var items []ElectionTallyPositionsRow
 	for rows.Next() {
 		var i ElectionTallyPositionsRow
-		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+		if err := rows.Scan(&i.ID, &i.Title, &i.Seats); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -949,6 +975,7 @@ SELECT
   e."rollFrozenAt",
   p.id AS "positionId",
   p.title AS "positionTitle",
+  p.seats,
   c.id AS "candidateId",
   c."userId" AS "candidateUserId",
   c.statement,
@@ -973,6 +1000,7 @@ type ElectionTreeRow struct {
 	RollFrozenAt    pgtype.Timestamptz
 	PositionId      pgtype.Text
 	PositionTitle   pgtype.Text
+	Seats           pgtype.Int4
 	CandidateId     pgtype.Text
 	CandidateUserId pgtype.Text
 	Statement       pgtype.Text
@@ -1003,6 +1031,7 @@ func (q *Queries) ElectionTree(ctx context.Context, year string) ([]ElectionTree
 			&i.RollFrozenAt,
 			&i.PositionId,
 			&i.PositionTitle,
+			&i.Seats,
 			&i.CandidateId,
 			&i.CandidateUserId,
 			&i.Statement,
@@ -1032,7 +1061,7 @@ func (q *Queries) ElectionVoterCount(ctx context.Context, electionid string) (in
 }
 
 const electionYearTally = `-- name: ElectionYearTally :many
-SELECT b."positionId", b."candidateId", count(*)::int AS votes
+SELECT b."positionId", b."candidateId", sum(b.points)::int AS votes
 FROM buzz_election_ballot b
 WHERE b."positionId" IN (
   SELECT p.id
@@ -1049,8 +1078,9 @@ type ElectionYearTallyRow struct {
 	Votes       int32
 }
 
-// Ballots per candidate across one year's elections, with no phase filter:
-// the caller decides from the phase whether to show counts.
+// Each candidate's points across one year's elections, which on a position with
+// one seat is their ballots. No phase filter: the caller decides from the phase
+// whether to show counts.
 func (q *Queries) ElectionYearTally(ctx context.Context, year string) ([]ElectionYearTallyRow, error) {
 	rows, err := q.db.Query(ctx, electionYearTally, year)
 	if err != nil {
@@ -1061,6 +1091,40 @@ func (q *Queries) ElectionYearTally(ctx context.Context, year string) ([]Electio
 	for rows.Next() {
 		var i ElectionYearTallyRow
 		if err := rows.Scan(&i.PositionId, &i.CandidateId, &i.Votes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const electionYearTurnout = `-- name: ElectionYearTurnout :many
+SELECT v."positionId", count(*)::int AS voters
+FROM buzz_election_voter v
+JOIN buzz_election e ON e.id = v."electionId"
+WHERE e.year = $1
+GROUP BY v."positionId"
+`
+
+type ElectionYearTurnoutRow struct {
+	PositionId string
+	Voters     int32
+}
+
+// How many members voted on each position of one year's elections. Never who.
+func (q *Queries) ElectionYearTurnout(ctx context.Context, year string) ([]ElectionYearTurnoutRow, error) {
+	rows, err := q.db.Query(ctx, electionYearTurnout, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ElectionYearTurnoutRow
+	for rows.Next() {
+		var i ElectionYearTurnoutRow
+		if err := rows.Scan(&i.PositionId, &i.Voters); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

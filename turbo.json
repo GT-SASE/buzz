@@ -55,6 +55,7 @@
         "$TURBO_ROOT$/sites/backend/internal/rpc/sitecontent/testdata/**",
         "$TURBO_ROOT$/tests/**",
         "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/*.{ts,json,mjs,toml}",
         "$TURBO_ROOT$/bun.lock",
         "!**/*.tsbuildinfo",

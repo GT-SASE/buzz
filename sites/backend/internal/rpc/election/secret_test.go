@@ -58,9 +58,9 @@ func TestBallotsStoreWhatWasChosenWithNoVoter(t *testing.T) {
 		}
 	}
 
-	// The ballot has an id and the choice, with no voter and no time; the voter
+	// The ballot has an id, the choice and its points, with no voter and no time; the voter
 	// row has the member and where they voted, with no choice and no time.
-	if got := columnsOf(t, r.pool, "buzz_election_ballot"); !slices.Equal(got, []string{"candidateId", "id", "positionId"}) {
+	if got := columnsOf(t, r.pool, "buzz_election_ballot"); !slices.Equal(got, []string{"candidateId", "id", "points", "positionId"}) {
 		t.Errorf("buzz_election_ballot columns = %v", got)
 	}
 	if got := columnsOf(t, r.pool, "buzz_election_voter"); !slices.Equal(got, []string{"electionId", "positionId", "voterId"}) {
@@ -200,8 +200,8 @@ func TestAVoteWritesVoterAndBallotWithNoValueInCommon(t *testing.T) {
 	if !slices.Equal(voterWrite.args, []any{e.ID, e.Positions[0], "voter"}) {
 		t.Errorf("voter row = %v, want the election, the position and the member", voterWrite.args)
 	}
-	if !slices.Equal(ballotWrite.args, []any{e.Positions[0], e.Candidates[0]}) {
-		t.Errorf("ballot row = %v, want the position and the choice", ballotWrite.args)
+	if !slices.Equal(ballotWrite.args, []any{e.Positions[0], e.Candidates[0], int32(1)}) {
+		t.Errorf("ballot row = %v, want the position, the choice and one point", ballotWrite.args)
 	}
 }
 

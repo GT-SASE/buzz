@@ -85,6 +85,23 @@ const when = (value: unknown) =>
     ? value.slice(0, 16).replace("T", " ") + " UTC"
     : "unset";
 
+const winners = (value: unknown) =>
+  `${text(value)} ${value === 1 ? "winner" : "winners"}`;
+
+/** A position added, removed, or renamed or given another number of winners. */
+const positionChange = (before: Json, after: Json) => {
+  if (after?.added) {
+    const several = typeof after.seats === "number" && after.seats > 1;
+    return `Added ${text(after.added)}${several ? `, ${winners(after.seats)}` : ""}`;
+  }
+  if (before?.removed) return `Removed ${text(before.removed)}`;
+  const was = text(before?.renamed);
+  const now = text(after?.renamed);
+  if (before?.seats === undefined) return `${was} to ${now}`;
+  const count = `${winners(before.seats)} to ${winners(after?.seats)}`;
+  return was === now ? `${now}: ${count}` : `${was} to ${now}, ${count}`;
+};
+
 const scheduleText = (value: Json) =>
   `opens ${when(value?.opensAt)}, closes ${when(value?.closesAt)}, ${text(value?.minCheckIns)}+ check-ins`;
 
@@ -168,9 +185,7 @@ export function describeChange(row: {
     case "election.set_phase":
       return `${text(before?.phase)} to ${text(after?.phase)}${after?.scheduled ? " by schedule" : ""}${typeof after?.voters === "number" ? `, ${rows(after.voters).replace("row", "voter")} frozen` : ""}`;
     case "election.edit_positions":
-      if (after?.added) return `Added ${text(after.added)}`;
-      if (before?.removed) return `Removed ${text(before.removed)}`;
-      return `${text(before?.renamed)} to ${text(after?.renamed)}`;
+      return positionChange(before, after);
     case "election.review_candidate":
       return `${text(after?.candidate)}: ${text(before?.status)} to ${text(after?.status)}`;
     case "election.delete":

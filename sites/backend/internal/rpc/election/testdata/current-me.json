@@ -24,11 +24,13 @@
             "id": "c-nom-me",
             "status": "CANDIDATE_STATUS_APPROVED",
             "statement": "I will run the meetings."
-          }
+          },
+          "seats": 1
         },
         {
           "id": "p-nom-sec",
-          "title": "Secretary"
+          "title": "Secretary",
+          "seats": 1
         }
       ]
     },
@@ -54,7 +56,8 @@
               "name": "Other One",
               "statement": "Other for chair."
             }
-          ]
+          ],
+          "seats": 1
         },
         {
           "id": "p-vote-sec",
@@ -63,7 +66,8 @@
             "id": "c-vote-me",
             "status": "CANDIDATE_STATUS_PENDING",
             "statement": "Pending, so only mine."
-          }
+          },
+          "seats": 1
         }
       ]
     },
@@ -83,7 +87,8 @@
               "id": "c-pub-alice",
               "name": "Alice",
               "statement": "Alice for president.",
-              "votes": 4
+              "votes": 4,
+              "outcome": "CANDIDATE_OUTCOME_WON"
             }
           ],
           "mine": {
@@ -91,7 +96,8 @@
             "status": "CANDIDATE_STATUS_REJECTED",
             "statement": "Rejected, so only mine."
           },
-          "voted": true
+          "voted": true,
+          "seats": 1
         },
         {
           "id": "p-pub-tre",
@@ -107,14 +113,16 @@
               "id": "c-pub-bob",
               "name": "Member",
               "statement": "Bob for treasurer.",
-              "votes": 2
+              "votes": 2,
+              "outcome": "CANDIDATE_OUTCOME_WON"
             }
           ],
           "mine": {
             "id": "c-pub-me-tre",
             "status": "CANDIDATE_STATUS_APPROVED",
             "statement": "Treasurer, approved."
-          }
+          },
+          "seats": 1
         }
       ]
     },
