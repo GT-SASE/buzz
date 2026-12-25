@@ -1,512 +1,835 @@
 # Go backend
 
-`sites/backend` is the Go service behind the buzz site: the backend of the Next app and the Discord bot. It has its health and version routes, the RPC mount, which answers only the Next app and only a signed-in member or officer (`AuthService.Whoami`, and the notification, resume, committee, page, announcement, headshot, mentorship, election, member, event, audit and chapter services), the two cron routes (each reached through its own rewrite), the Discord bot's two internal routes, the MCP server, and the database layer. `vercel.toml` deploys it as the `backend` service of the buzz project, beside the Next app, with the project's Root Directory at the repo root (see [P2 cutover](#p2-cutover)).
+`sites/backend` is the Go service behind the website. It handles everything a member or officer does in the portal, runs the scheduled jobs and the Discord bot, and owns the database schema. The Next.js app in `sites/web` draws the pages and calls this service.
 
-## What exists
+New here? Read [developer-guide.md](developer-guide.md) first, then the first four sections below. The rest is reference: look things up when you change that part.
 
-The module is `github.com/GT-SASE/buzz/sites/backend`. Its dependencies are Gin for routing, connect-go, protobuf-go and `connectrpc.com/validate` (which pulls in protovalidate), all for the RPC layer, and pgx for the database.
+## Contents
 
-| Route | Answer |
+**Start here**
+
+- [How a call travels](#how-a-call-travels)
+- [Routes](#routes)
+- [Run it](#run-it)
+- [Add or change something](#add-or-change-something)
+
+**Rules you can break by accident**
+
+- [Security rules](#security-rules)
+- [Limits](#limits)
+- [Lock order](#lock-order)
+
+**The parts**
+
+- [Services](#services)
+- [How the web app calls Go](#how-the-web-app-calls-go)
+- [The anonymous mount](#the-anonymous-mount)
+- [Uploads and stored images](#uploads-and-stored-images)
+- [Events and check-in](#events-and-check-in)
+- [Elections](#elections)
+- [The outbox](#the-outbox)
+- [Email and Discord posts](#email-and-discord-posts)
+- [Members and the board](#members-and-the-board)
+- [Scheduled jobs](#scheduled-jobs)
+- [The bot's endpoint](#the-bots-endpoint)
+- [The bot's reminders](#the-bots-reminders)
+- [The bot's code and database](#the-bots-code-and-database)
+
+**Database and deploys**
+
+- [The database layer](#the-database-layer)
+- [Settings](#settings)
+- [Deploying](#deploying)
+- [Rolling back](#rolling-back)
+- [Reproducible build](#reproducible-build)
+- [The MCP server](#the-mcp-server)
+
+## How a call travels
+
+A portal page asks for data like this:
+
+1. The browser sends `POST /api/rpc/buzz.v1.<Service>/<Method>` to the Next app.
+2. The Next proxy checks that the browser may name that method. It then calls Go at a private address and adds two headers: a shared secret and the member's session.
+3. Go checks the secret, before it looks at the path or the body.
+4. Go looks up the session in the database and reads the member's role.
+5. Go compares the role with the method's access level.
+6. Go checks the request against the validation rules in the `.proto` file.
+7. The handler runs.
+
+A server component skips step 1 and calls Go directly over the private address.
+
+| Header | Holds | Checked in |
+| --- | --- | --- |
+| `x-buzz-internal` | `BACKEND_INTERNAL_SECRET` | `internal/auth/internal.go` |
+| `x-buzz-session` | The value of the Auth.js session cookie | `internal/auth/session.go` |
+
+- **Sign-in stays in Next.** Auth.js handles Google and writes the session rows. Go only reads them and never extends a session.
+- **The role is read on every call.** A demotion or a revoked session takes effect on the next request.
+- **A database error is an error.** Go never treats it as "not signed in".
+
+Some addresses go straight from the browser to Go. Vercel sends them there through the rewrites in `vercel.toml`. See [Routes](#routes).
+
+## Routes
+
+### Public routes
+
+The rewrites in `vercel.toml` send these to Go.
+
+| Route | What it does | Who may call it |
+| --- | --- | --- |
+| `GET /api/backend/version` | The version and the commit that is running | Anyone |
+| `POST /api/public/buzz.v1.PublicService/<Method>` | [The anonymous mount](#the-anonymous-mount) | Anyone |
+| `GET /events.ics` | The calendar feed | Anyone |
+| `GET /events/:id/calendar.ics` | One event as a calendar file | Anyone |
+| `GET /board/photo/:id` | A photo of someone on the current board | Anyone |
+| `GET /page-image/:id` | An image from a page officers wrote | Anyone |
+| `GET`, `POST /api/portal/resume` | A member's own resume | The member |
+| `GET /api/portal/admin/members/:id/resume` | A member's resume | Officers |
+| `POST`, `DELETE /api/portal/headshot` | A board member's own photo | The member |
+| `POST /api/admin/page-image` | Uploads an image for a page | Officers |
+| `GET /api/cron/elections` | [The daily elections job](#scheduled-jobs) | Vercel Cron |
+| `GET /api/cron/discord-reminders` | [The bot's reminders](#the-bots-reminders) | Vercel Cron |
+
+### Private routes
+
+Only a caller on the private address reaches these.
+
+| Route | What it does |
 | --- | --- |
-| `GET /api/backend/version` | JSON `{"version", "commit"}`. The only public route (`vercel.toml` rewrites `/api/backend/*` here) |
-| `GET /healthz` | `200 ok`, private |
-| `POST /rpc/<package>.<Service>/<Method>` | a Connect call, private, see below |
-| `POST /api/public/buzz.v1.PublicService/<Method>` | an anonymous Connect call: no secret, no session, `Cache-Control: no-store`. The root `vercel.toml` rewrites `/api/public/(.*)` here. See "The anonymous mount" |
-| `POST /internal/discord/interactions`, `POST /internal/discord/deferred` | the Discord bot's two internal routes, which answer only the web app's relay (private), see "The bot's endpoint" |
-| `GET /healthz/db` | `SELECT 1` on the pool, 2 s at most, and the answer is reused for 15 s whatever the callers do, so a flood cannot keep Neon awake or use up the pool. `200 ok`, or `503 unavailable` with the cause only in the log. `503` as well when `DATABASE_URL` is unset. A caller waits for the shared probe only while its own request lasts: one that hangs up gets `499` at once (an info line, not a failed check) and the probe goes on for the others |
-| `GET /api/cron/elections` | with `Authorization: Bearer $CRON_SECRET`, the scheduled election flips: JSON `{"flipped", "skipped"}`, see "The election cron". The root `vercel.toml` rewrites this one path to the backend, so Vercel Cron reaches it here |
-| `GET /api/cron/discord-reminders` | with `Authorization: Bearer $CRON_SECRET`, the bot's daily jobs, answering a fixed `ok` or `internal error`, see "The bot's reminders". The root `vercel.toml` rewrites this one path to the backend as well |
-| `GET /events.ics` | the public calendar feed, no secret: the events the site's calendar shows, read and written as iCalendar (`internal/eventfeed`), `public, s-maxage=3600` so the CDN keeps it an hour. The CDN keys on the whole URL, so the service keeps the rendered feed a minute itself (callers share one read, as `/healthz/db` does), and a changing query string costs the database one read a minute. A caller waits for that read only while its own request lasts: one that hangs up gets `499` with `no-store` at once, logged at info as `rpc.Gone` decides (a hang-up after 5 s gets `503` and a warning, "caller gave up on events feed", since the read goes on and may still be kept), and the read goes on under its own 10 s timeout and is kept for the next call. A read that fails is `503 unavailable` with `no-store` and the cause only in the log, never an empty calendar, which every subscriber's calendar would read as all of these events cancelled. The root `vercel.toml` rewrites this one path to the backend |
-| `GET /events/:id/calendar.ics` | one event as an iCalendar file, no secret: the entry `/events.ics` has for it (`eventfeed.Single`, so `METHOD:PUBLISH` and the same `UID`, `<id>@<site host>`, and a calendar with no name or refresh hint), `Content-Disposition: inline` as the feed has (iOS Safari then offers its Add to Calendar sheet where an attachment would be saved to Files; a desktop browser saves the file, and macOS Safari and Outlook open it), with a file name made of the title (lower-case ASCII letters, digits, single hyphens), `public, s-maxage=300`. It answers for the events the feed would list (not archived, starting within the last 90 days), without the feed's 80 and 200 size caps; anything else is a 404 kept `public, s-maxage=60`, and so is an id that cannot be one (`[A-Za-z0-9_-]{1,255}`, checked before any read). The read is one primary-key lookup (`EventFeedByID`) on the caller's own context, so a caller that hangs up takes its read with it (`499`), and nothing is shared between callers. A read that fails is `503 unavailable` with `no-store` and the cause only in the log. It is not the emailed invite: that is a `REQUEST` for one member with the member's address in its `UID` (`rsvp-<id>-<email>@buzz`), which an address anyone can fetch cannot know, so a calendar that has both an imported file and an emailed invite shows two entries. The web's "Add to calendar" links (`sites/web/src/components/site/add-to-calendar.tsx`) point here. The root `vercel.toml` rewrites `/events/(.*)/calendar.ics` to the backend; no Next route is at that address (`/events/[id]` is one segment and its only child is `/card`), and `events` is already a reserved slug |
+| `POST /rpc/buzz.v1.<Service>/<Method>` | Every service except `PublicService` |
+| `POST /internal/discord/interactions`, `POST /internal/discord/deferred` | [The bot's endpoint](#the-bots-endpoint) |
+| `POST /internal/election/announcements/drain` | Sends election announcements that are owed. See [The outbox](#the-outbox) |
+| `GET /healthz` | Answers `ok` |
+| `GET /healthz/db` | Checks the database, and reuses the answer for 15 seconds |
 
-The server listens on `$PORT` and defaults to 3001. On SIGTERM or Ctrl-C it stops accepting connections and gives in-flight requests 10 seconds to finish.
+### How paths are matched
 
-**Routing.** `cmd/server` routes with a `gin.New()` engine and one middleware, `plainPath`: there is no access log, and a panic that escapes a handler is still the `http.Server`'s to recover. Gin matches the path as sent (`UseEscapedPath`), so an encoded slash is not a separator, and `plainPath` answers 404 to a path with a `.` or `..` segment (also `%2e`), an empty segment other than the last, or an encoded slash (`%2f`): net/http's mux redirected or refused those, and Gin would otherwise route `/rpc/../api/backend/version` to the `/rpc` handler. Nothing is cleaned or redirected. A route that net/http's mux wrote as `GET /path` is GET and HEAD. `HandleMethodNotAllowed` is on (a wrong method on a known path is 405 with `Allow`) and `RedirectTrailingSlash` is off (`/healthz/` is 404, not a redirect). `rpc.Mux` and the bot endpoint stay `http.Handler`s that check the secret before they route, as the Connect-generated handlers are, and Gin mounts them with `gin.WrapH` on the subtrees `/rpc/*path` and `/internal/discord/*path`, and the anonymous mount on `POST /api/public/*path`. `main` runs Gin in release mode, which prints no route table, unless `GIN_MODE` is set; tests run it in test mode (`TestMain`).
+- Go matches a path exactly as it was sent. It never cleans or redirects one.
+- A path with `.`, `..`, an empty segment or an encoded slash is a 404. Otherwise `/rpc/../api/backend/version` would reach the `/rpc` handler.
+- A trailing slash is a 404. A wrong HTTP method on a known path is a 405.
 
-`version` is the repo version in `sites/backend/package.json` (MAJOR.MINOR.0, the line every workspace shares, `tests/repo/versions.test.ts`), which the root package `backend` (`sites/backend/version.go`) embeds, so Vercel's Go build reports it with no flags. The site's footer adds a patch counted from git history; the Go build on Vercel has no copy of that history, so the patch is not in it, and a build that has one can set `-ldflags "-X main.version=<MAJOR.MINOR.PATCH>"`, which wins. `commit` is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, as in `sites/web/build-version.ts`, and it names the exact build; smoke compares it.
+The code is `newEngine` and `plainPath` in `cmd/server/main.go`.
 
-Go comes only from the `toolchain` line in `sites/backend/go.mod`. With `GOTOOLCHAIN=auto` (the default), any Go 1.21 or later downloads the pinned release. The deploy build is stricter: it sets `GOTOOLCHAIN` to that exact version (see Reproducible build), so a Go upgrade changes `go.mod`, `tools/go.mod` and `vercel.toml` together. `sites/backend/package.json` holds the repo version and no dependencies, so Bun links the workspace and creates no `node_modules` there.
+## Run it
 
-`sites/backend/tools/go.mod` pins golangci-lint, govulncheck and sqlc with `tool` directives. It is a separate module so the service has no tool dependencies. sqlc needs `CGO_ENABLED=0` where there is no 64-bit C compiler (it then parses SQL as WebAssembly). Run a tool from `sites/backend` with `go tool -modfile=tools/go.mod <name>`. The first build of golangci-lint takes a few minutes.
+To run the whole portal on your computer, follow [the developer guide](developer-guide.md#run-the-portal-on-your-computer). The service listens on `$PORT`, or 3001 when it is unset. It does not read `.env` itself.
 
-## The contract and the RPC layer
+These scripts are in `sites/backend/package.json`. Run them with `bun run --cwd sites/backend <script>`.
 
-`packages/contract` holds the API contract: `proto/buzz/v1/*.proto`, `buf.yaml`, `buf.gen.yaml` and `buf.gen.violations.yaml`. `bun run --cwd packages/contract generate` writes Go to `sites/backend/internal/gen` and TypeScript to `packages/contract/src/gen`. Both are committed and CI regenerates them to check. `buf` and `protoc-gen-es` are pinned by `bun.lock`. `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in `sites/backend/go.mod`, so they match the runtime the service links.
+| Script | What it does |
+| --- | --- |
+| `dev` | Starts the server |
+| `db:migrate` | Applies the site's migrations to `DATABASE_URL`. Disposable databases only |
+| `typecheck` | `go vet` and `go build` |
+| `lint` | golangci-lint |
+| `test` | The tests that need no database |
+| `test:db` | Every test. The database tests skip when `TEST_DATABASE_URL` is unset |
+| `mcp` | [The MCP server](#the-mcp-server) |
 
-Every method sets `option (buzz.v1.access) = ACCESS_MEMBER | ACCESS_OFFICER | ACCESS_SUPER_ADMIN | ACCESS_PUBLIC` (`options.proto`). `ACCESS_PUBLIC` is not a role above super admin: it is a different mount, see "The anonymous mount".
+- **Go version.** It comes from the `toolchain` line in `sites/backend/go.mod`. Any Go from 1.21 on downloads that version by itself.
+- **Tools.** golangci-lint, govulncheck and sqlc are pinned in `sites/backend/tools/go.mod`, a separate module, so the service does not depend on them. Run one with `go tool -modfile=tools/go.mod <name>`. The first build of golangci-lint takes a few minutes.
+- **Race tests need cgo.** On Windows, `go test -race` needs `CC` to point at a 64-bit gcc.
 
-`internal/rpc` is the only way to serve a service. `Mux.Register` takes a closure that calls the generated `NewXServiceHandler` with the options it is given, and returns an error when a method has no access option or is streaming. `cmd/server` exits on that error. A closure that drops the options would mount an unguarded service, which `Register` cannot see: `TestRPCRefusesAnonymousCallers` in `cmd/server` posts with the internal secret but no session to every method of every service in the registry, and fails when one answers anything but 401 under `/rpc` or exists anywhere else. Before the interceptors, `Mux.ServeHTTP` runs the internal-secret check (see "Who is calling"). The interceptors, outermost first:
+### Tests
 
-1. `failures` turns a panic into an error, writes one `"event":"rpc.error"` line (README, "When something breaks") and decides what the client reads. A message reaches it only when `Refuse(code, message)` built it or it is protovalidate's violations. Any other Connect error keeps its code and shows "Request failed.", because a handler may wrap a driver error in NotFound. Anything that is not a Connect error, and Internal, Unknown or DataLoss errors, show "Internal server error.". The log line keeps the raw message.
-2. `requireAccess` denies by default. It reads the method's access option and the caller from `Config.Authenticate`. With no `Authenticate` everyone is anonymous, so nothing answers. The messages are `UNAUTHORIZED`, `Member access required.`, `Officer access required.` and `Super admin access required.`. It puts the caller in the context for the handler (`rpc.CallerFrom`).
-3. `connectrpc.com/validate` enforces protovalidate rules and answers `invalid_argument` with the violations.
+Use a Postgres **server** you can throw away, not only a throwaway database. The Go tests create roles, and roles belong to the whole server. The steps are in [Running the tests](../README.md#running-the-tests).
 
-Bodies over 5 MB are refused, and request compression is off: connect-go inflates the rest of an oversized gzip body just to report its size, so a 4.5 MB body would cost gigabytes of CPU before any interceptor runs. The services sit under `/rpc`, outside `/api/backend` and the two cron paths, the only paths the public rewrites send here, so only a caller on the private binding reaches them. The root `vercel.toml` keeps it so: no rewrite to the backend may match `/rpc`, `/rpc/...` or `/internal/...` (`tests/repo/deploy.test.ts` checks it). If one ever did, the internal secret below would still turn an outside caller away.
+- `internal/testdb` gives each test its own database, built from the migrations. It refuses an address that is not on your computer.
+- `internal/rpc/rpctest` calls a service through the real access check and validation, as a member with the role you choose.
+- Build a service on a nil pool to prove that a refused call never reaches the database.
+- No test reaches a mail server or Discord. Those clients are fakes.
+- A test that uses only a package's exported names goes in `sites/backend/tests/<area>`. One that needs private names stays beside its code.
 
-**The anonymous mount.** `PublicService` is what the public pages read with no session: `Announcement`, `Page`, `PageList`, `PageRedirect`, `Calendar`, `Event`, `Recruiting` and `Board`, each the read of one loader of `sites/web/src/data` (`announcement`, `pages`, `chapter-events`, `committee-recruiting`, `board`), which still read the tables themselves until the web switches to these. Dates are instants and the display text (`displayDate`, the close label, `open`) stays the web's; the cutoff and row caps of the calendar, the current recruiting cycle and the photo address are Go's. It is served by a second `rpc.Mux` (`Config{Public: true}`) mounted by `cmd/server/public.go` on `POST /api/public/*path`, and by nothing else. That Mux asks for no internal secret and never calls `Authenticate`, so a cookie, `x-buzz-internal` or any other header changes nothing and a handler has no caller (`CallerFrom` fails); its interceptor runs a method only when it is `ACCESS_PUBLIC`, and `Register` refuses a service with any other method. The secret-gated Mux refuses an `ACCESS_PUBLIC` method in turn, at `Register` and at the call, so `/rpc` never serves `PublicService` and `/api/public` never serves another service (a method that needs a role is 404 there, not 401: it is not mounted). Bodies over 4 KiB are refused (`publicMaxReadBytes`), the route is POST only (405 otherwise), sets no CORS header and answers `Cache-Control: no-store`: the web caches what it reads with its own tags. A database error is an error, never an empty answer. Anyone can call it as often as they like, and the pool has five connections that `/rpc` shares, so each method reads through a `memo` (`internal/rpc/public/memo.go`, the pattern of `cachedProbe`): callers that arrive while its query runs share it, the answer is kept for `publicTTL` (10 s, `cmd/server/public.go`; `New(pool, 0)` keeps nothing), and an error is never kept. `Page`, `PageRedirect` and `Event` take a slug or an id the caller chose, so each key has a memo (`keyed`, at most `maxKeys`; only a found page or event is kept, so a flood of made-up keys never pushes a real one out, and when real ones fill the table the expired go first and then the oldest), and a slug or id that cannot be one is answered with no query. Every query takes a slot: one for the fixed reads and two for the keyed ones (`fixedSlots`, `keyedSlots`), so the package holds three connections at most and `/rpc` keeps the other two however many keys are asked (one, while the `/events.ics` feed is read: see below) (`TestThePackageHoldsFewConnectionsAndLeavesTheRestOfThePoolToRPC`). Two visitors who open two cold pages or events at once ask for two keys at once, and both are read side by side (`TestTwoColdKeysAskedAtOnceAreBothAnswered`). A fixed read waits for its slot for `fixedWait` (2 s). A keyed read with none free waits for one for `keyedWait` (250 ms), in a line of `keyedLine` (4) places, so a burst of a few cold keys is answered; a keyed read that finds the line full is refused at once, and one that waits out `keyedWait` is refused, so a flood of made-up keys holds a few reads for a quarter of a second, refuses the rest without a query, and cannot hold up the banner. A refused read is `resource_exhausted` ("Too many requests. Try again shortly."), a warning in the log and not a fault. The query runs under its own 5 s timeout and not the caller's, and the timeout starts when the read holds its slot, so a read that waited at the end of a line has all of it (a read ends within its wait and the 5 s: a fixed one within 7 s, a keyed one within 5.25 s, `SeatedNow` within 9.25 s, with the lookups' 4 s and the keyed 250 ms; a lookup has no timeout of its own, only the request's 10 s), and the mount drops `Connect-Timeout-Ms` and `Grpc-Timeout`, so a deadline of a millisecond or a dropped connection cannot fail it for the others. A caller waits for the query only while its own context lasts: one that hangs up gets its context's error at once; the query goes on and, if its answer is one to keep, is kept for the next call (a success, and for a keyed read a found page or event; `TestMemoCallerLeavesWhenItsDeadlinePasses`). The routes that look up one row by an id the caller chose read from the same budget: the two image routes (`cmd/server/images.go`) and one event's calendar file (`/events/:id/calendar.ics`, `cmd/server/event_ics.go`). Each row read runs in `Lookup`, which takes a place of its own (`lookupSlots`, 1; a line of `lookupLine`, 32 places, and `lookupWait`, 4 s: a page asks for all its images at once, which the keyed reads' line of four would refuse, and the one place may be held a second by a pool that has to dial a sleeping database; a place in the line costs a parked goroutine and no connection) and then a keyed slot. So lookups hold one keyed slot at most, and a cold `Page` or `Event` always has the other: when the lookups shared the two slots, a line of them (each up to a megabyte) kept a cold page from either for longer than `keyedWait` (`TestColdKeyedReadsAreAnsweredWhileTheLookupLineIsFull`). A lookup that finds the line full is refused at once, which the routes answer 503 with `Retry-After: 1` and `Cache-Control: no-store` (`public.IsBusy`); every other failed lookup of an image stays the 404 that nothing keeps. The board photo route also reads the shared memo (`Seated`), which stops waiting when its visitor leaves, and, when that says no for a photo that is stored or fails, `SeatedNow`: a read of the board for that id in the lookups' line (it runs on a context of its own under `queryTimeout`, like any memo read, and its caller waits only while the request lasts), whose no is kept for a tenth of the ttl (`recent`, at most `maxKeys` ids; a yes is not kept), so a former officer's photo asked for with a new query string each time is one read of the board and not three queries a request. The package holds three connections at most, and with it `/events.ics`, whose feed is read once at a time outside the slots (`feedMemo`, a singleflight) and holds one more, the anonymous routes take four of the pool's five at worst and `/rpc` keeps one. The tests are `TestAFloodOfAFormerOfficersPhotoReadsNoBodyAndOneBoard`, `TestAFloodOfPhotoIdsCostsNoBoardReadWhenTheSharedSeatReadFails`, `TestAFloodOfPageImagesHoldsAFewConnectionsAndRefusesTheRest` and `TestAFloodOfCalendarFilesHoldsOneConnectionAndRefusesTheRest` in `cmd/server`, and `TestLookupsWaitInALineAndAreRefusedPastIt`, `TestALookupRefusedAtTheKeyedSlotsGivesBackItsPlace` and `TestSeatedNowOfAWholeBoardWaitsInTheLookupLine` beside the other slot tests. The price is that an officer's save reaches an anonymous caller up to `publicTTL` late. A server with no `DATABASE_URL` does not mount it (404). There is no rate limit in the service: put one on `/api/public` in the Vercel firewall. The tests are `TestPublicMountServesOnlyPublicMethodsAndRPCServesNone`, `TestPublicMountIsAnonymousPostOnlyAndSmall` and `TestPublicMountAnswersTheBannerToAnyone` in `cmd/server`, the Mux's in `internal/rpc/public_test.go`, and `TestNoMessageOfPublicServiceHasAFieldForAPrivateValue`, which holds every message of the service to a list of field names that could carry a credential, a member's identity or a check-in key (add to a method's response only after reading it).
+A comment such as `// ports: ...` names a file from the old TypeScript backend, which is deleted. You can ignore it.
 
-`internal/rpc/access.golden` lists every method of `buzz.v1` with its level. A test fails when it is stale: run `go test ./internal/rpc -update` and review the diff, because a lowered level is a security change.
+## Add or change something
 
-A message with a protovalidate rule needs three things beyond the annotation, which `NotificationService.Save` did first: `deps: [buf.build/bufbuild/protovalidate]` in `buf.yaml` (then `buf dep update`, which writes `buf.lock`), `disable: [{module: buf.build/bufbuild/protovalidate}]` under `managed` in `buf.gen.yaml` so Go keeps protovalidate's own package, and leave `exclude_types: [buf.validate.**]` on the `protoc-gen-es` plugin, so the browser's descriptors carry no rules (Go reads them; `validate.proto` is 71 kB, 12 kB gzipped, in every portal route otherwise). The one protovalidate type the web reads, `buf.validate.Violations` in `errors.ts`, is generated alone into `buf/validate/validate_pb.ts` by `buf.gen.violations.yaml`, whose protovalidate commit must equal `buf.lock`'s (`tests/contract/violations.test.ts` checks). A switch that must be sent is `optional bool` with `(buf.validate.field).required = true`: a plain `bool` cannot tell false from absent.
+[AGENTS.md](../AGENTS.md#how-to) has the steps for adding a method, a table and an officer page. This section explains the parts of those steps that people get wrong.
 
-Every message of every service is in package `buzz.v1`, so a request or response is named `<Service><Method>Request` (`ResumeServiceMineRequest`), or two services with a `Mine` would collide. A request that must not name a member has no `user_id`; one an officer sends names the member, for example `member_id` in `ResumeService` and `user_id`, `user_ids` and `id` in `MemberService`.
+### The contract
+
+`packages/contract/proto/buzz/v1` holds the `.proto` files. They define every service, method and message. After an edit, run:
+
+```
+bun run --cwd packages/contract generate
+```
+
+This writes Go to `sites/backend/internal/gen` and TypeScript to `packages/contract/src/gen`. Commit both. CI generates them again and fails if they differ.
+
+Rules for a new method:
+
+- **Set the access option.** It is one of `ACCESS_MEMBER`, `ACCESS_OFFICER`, `ACCESS_SUPER_ADMIN` or `ACCESS_PUBLIC`. The server does not start if a method has none.
+- **Update `access.golden`.** Run `go test ./internal/rpc -update` in `sites/backend` and read the diff. A lowered level is a security change.
+- **Put the service's name in the message name**, such as `ResumeServiceMineRequest`. All messages share one package, so two services with a `Mine` method would collide.
+- **Never put `user_id` in a member's request.** See [Security rules](#security-rules).
+- **Use `optional bool` with `required`** when the caller must send true or false. A plain `bool` cannot tell false from missing.
+- **Use a `string` with an `in` rule for names such as `member.set_role`.** Enum names must be upper case. A new audit action goes in `audit.proto` and in the web's list, and `tests/contract/audit-enums.test.ts` compares the two.
+
+### Handlers
+
+- **Errors.** Use `rpc.Refuse(code, message)` for a sentence the member should read, and `rpc.Invalid` for a problem with one field. Any other error shows a general message, and the real cause goes only to the log.
+- **Text.** Validation rules in the `.proto` file cannot trim text or compare two fields. Do that in the handler.
+- **Length.** Count characters with `jstext.ZodLen`, so an emoji counts as one. The page slug is the exception: it uses `jstext.UTF16Len`, because the web counts it that way.
+- **Time.** Take the clock as a field or an argument, so a test can move it. Read it once per call. Cut stored times to whole milliseconds (`internal/jstime`), because the web cannot hold anything finer.
+- **Audit log.** Write the audit row with `audit.Record`, in the same transaction as the change. An export or a download writes its row before it returns the data, so one that cannot be logged is not served.
+- **Email and posts.** Send them after the transaction commits, never inside it. A slow mail server would otherwise hold the locks, and a rolled-back change would already be announced.
+
+### SQL
+
+- Fixed queries go in `db/queries/buzz`. Run sqlc after a change: `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`. CI fails if the output is out of date.
+- A query with optional filters is written by hand, as in `internal/rpc/audit`. A value from a request is only ever a `$1` parameter, never part of the text.
+- An `UPDATE` must set `"updatedAt"` itself, because the database has no trigger for it. `db/queries/queries_test.go` checks this and lists the exceptions.
+
+## Security rules
+
+Each of these is a rule someone could break with a small edit.
+
+### What must stay private
+
+- **No rewrite in `vercel.toml` may send `/rpc` or `/internal` to the backend.** Those routes trust the caller to be the Next app. `tests/repo/deploy.test.ts` fails if a rewrite does.
+- **`PRIVATE_API_URL` comes from Vercel.** Never set it to a public address. The session and the secret travel in the headers of every call.
+- **Never follow a redirect on a call to Go.** The secret would go to the new address.
+- **`BACKEND_INTERNAL_SECRET`, `CRON_SECRET` and `AUTH_SECRET` need at least 32 characters.** Go treats a shorter one as missing and refuses the calls that depend on it.
+
+### Who is calling
+
+- **Take the member from `rpc.CallerFrom`, and from nowhere else.** If a request could name the member it acts for, one member could act as another. `TestMemberRequestsCarryNoUserID` checks it.
+- **Register a service only through `Mux.Register`, and pass on the options it gives you.** They hold the access check. `TestRPCRefusesAnonymousCallers` calls every method without a session and expects a refusal.
+- **Request compression stays off.** A small compressed body can expand to gigabytes, and Go would unpack it before any check runs.
+- **Never log a session, a secret or a connection string.** Log the name of the setting instead.
+
+### What must never be returned
+
+- **The check-in code.** Anyone who has it can check in. Only `PresentCode`, for officers, returns it. Tests fail if another response has a field for it.
+- **Who voted for whom.** See [Elections](#elections).
+- **Private fields in `PublicService`.** Its answers go to the whole internet. `TestNoMessageOfPublicServiceHasAFieldForAPrivateValue` holds the messages to a list of field names. Read that test before you add a field.
+- **The cause of an unexpected error.** It can name the database host or hold someone's email.
+
+## Limits
+
+### Time
+
+These limits depend on each other. Changing one can break another.
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| The web waits for a call to Go | 15 s | `sites/web/src/rpc/shared.ts` |
+| Next routes that call Go may run | 60 s | `maxDuration` in each route |
+| The backend may run | Vercel's default, 300 s on the Hobby plan. Never set it below 60 s | Checked in `tests/repo/deploy.test.ts` |
+| A scheduled job or an announcement drain | 55 s | `internal/cron`, `cmd/server/drain.go` |
+| The server writes an answer | 60 s | `run` in `cmd/server/main.go` |
+| The server reads a request | 15 s, or 45 s for an upload | `cmd/server/main.go`, `cmd/server/resume.go` |
+| One database statement | 10 s | `internal/db`, or the database role. See [The database layer](#the-database-layer) |
+| Shutdown waits for running requests | 10 s | `cmd/server/main.go` |
+
+### Size
+
+| Limit | Value |
+| --- | --- |
+| A request to `/rpc` | 5 MB. Vercel refuses a body over 4.5 MB first |
+| A request through the browser proxy | 1 MB |
+| A request to `/api/public` | 4 KB |
+| An uploaded image | 5 MB and 40 megapixels |
+| A resume | 2 MB |
+
+### Database connections
+
+Each running copy of the service opens at most **five** connections. The anonymous routes can use at most four of them, so one is always left for the portal. The numbers are in `internal/rpc/public/memo.go`, with the reasons. Read them before you add a public route that reads the database.
+
+### Rate limits
+
+`internal/ratelimit` counts calls per member in the table `buzz_rate_limit`, so all copies of the service share the count. The numbers are in `ratelimit.go`, and a test pins them.
+
+- Pass the limiter the pool, never a transaction. A refused call must stay counted when the work rolls back.
+- No limit may use a window longer than an hour, because older rows are deleted.
+- `/api/public` has no rate limit in the code. Put one in the Vercel firewall if it is abused.
+
+## Lock order
+
+Two calls that lock the same rows in a different order can block each other. Postgres then ends one with a deadlock error (`40P01`). Keep these orders when you write a new query.
+
+| Area | Order | Test |
+| --- | --- | --- |
+| SASE KIN | The group, then the member's sign-up, then their seat. Several sign-ups: by member id | `TestLockOrder` |
+| Events | The event first, then the rows that belong to it. Several events: by start time | `internal/rpc/event/lockorder_test.go` |
+| Elections | The election first. `FOR UPDATE` to change its phase or add or remove a position, `FOR SHARE` for any other write that depends on the phase | `internal/rpc/election/officer_rules_test.go` |
+| Roles | The two member rows, by id | `internal/rpc/member/admin_test.go` |
+| The bot | See the comment at the top of `internal/db/bot/store.go` | `internal/db/bot/concurrency_test.go` |
+
+One exception is on purpose. Checking in to an event **without** a seat limit takes a shared lock, so a crowd at the door does not queue. The cost is that an officer who edits the event during a rush waits for the rush to pass.
 
 ## Services
 
-A service is a package `internal/rpc/<service>` that implements the generated handler and is mounted in `cmd/server/rpc.go`. Each ports one TypeScript router, row for row. Those TypeScript files are deleted; the `Ports` column keeps their names as provenance.
+Each service is a package in `internal/rpc`, mounted in `cmd/server/rpc.go`. The exact list of methods and access levels is `internal/rpc/access.golden`.
 
-| Service | Package | Ports |
-| --- | --- | --- |
-| `NotificationService` | `internal/rpc/notification` | `routers/notification.ts` |
-| `PageService` | `internal/rpc/page` | `routers/page.ts`, `page-slug.ts`, and what the page-image route writes |
-| `ResumeService` | `internal/rpc/resume` | `routers/resume.ts`, and what the two resume route handlers do with the database |
-| `MemberService` | `internal/rpc/member` | `routers/member.ts` and `leaderboard-rank.ts` |
-| `AnnouncementService` | `internal/rpc/announcement` | `routers/announcement.ts` |
-| `SiteContentService` | `internal/rpc/sitecontent` | nothing: added after the port |
-| `PublicService` | `internal/rpc/public` | `sites/web/src/data/announcement.ts` and `lib/announcement.ts` (`Announcement`); the rest of the public loaders follow |
-| `CommitteeService` | `internal/rpc/committee` | `routers/committee.ts` and `committee-cycle.ts` |
-| `HeadshotService` | `internal/rpc/headshot` | `routers/headshot.ts`, `board.ts`, and what `/api/portal/headshot` stores |
-| `MentorshipService` | `internal/rpc/mentorship` | `routers/mentorship.ts`: the member's calls (`mine`, `expressInterest`, `withdraw`, `groups`, `myGroup`, `joinGroup`, `leaveGroup`) and the officer's (`list`, `semesters`, `setStatus`, `awardPoints`, `createGroup`, `carryForwardGroups`, `updateGroup`, `deleteGroup`, `assignGroup`, `awardGroupPoints`) |
-| `ElectionService` | `internal/rpc/election`, `internal/election`, `internal/cron` | `routers/election.ts`: the member's calls (`current`, `nominate`, `withdrawNomination`, `vote`) and the officer's (`years`, `list`, `create`, `configure`, `addPosition`, `renamePosition`, `removePosition`, `setCandidateStatus`, `setPhase`, `exportTally`, `delete`), `election-flow.ts`, the phase flow (`advanceElection`, `runScheduledFlips`, `tallyRows`), and `cron-auth.ts` with the `cron/elections` route |
-| `EventService` | `internal/rpc/event` | the reads of `routers/event.ts` (`listAll`, `getById`, `exportAttendance`, `myEvents`, `myStats`, `myRsvps`, `rsvpState`, `upcoming`, `peek`, `home`) and `attendance.ts`, and the officer's writes (`create`, `update`, `setCheckInEnabled`, `setArchived`, `regenerateCode`, `presentCode`, `manualCheckIn`, `removeCheckIn`) with `series.ts`, `calendar-invite.ts` and the waitlist promotion of `waitlist.ts`; the member's writes (`checkIn`, `rsvp`, `cancelRsvp`) with the seats and the waitlist of `waitlist.ts` |
-
-What a port keeps and what it reuses:
-
-- **Messages for callers.** `rpc.Refuse(code, message)` for any text a member reads ("Resume not found."). A bare error shows as "Request failed." or "Internal server error.".
-- **Rate limits.** `ratelimit.Limiter.Assert(ctx, key, ratelimit.X)` takes a named limit under its key (`resume-upload:<id>`, `notification-prefs:<id>`), one row of `buzz_rate_limit`. `TestLimitsArePerMinute` holds each limit to its number.
-- **Audit rows and the points ledger.** `audit.Record(ctx, queries, entry)` writes an audit row, and `audit.RecordPoints(ctx, queries, entry, userIDs...)` writes the points ledger for one entry and any number of members: one signed `buzz_points_ledger` row each, in one statement. Both take the queries of the change's own transaction. `ResumeService.DownloadMember` writes `resume.download` before it returns the bytes, and a download that cannot be logged is not served.
-- **Missing tables.** `db.IsUndefinedTable` recognises a table that does not exist yet, and a read that has a default answers it while a migration has not run.
-- **JavaScript strings.** `jstext.Prefix` and `jstext.Trim` are JavaScript's `slice(0, n)` and `trim()`, for values that are stored. There are two lengths and a handler must pick the right one. A zod `.min`, `.max` or `.length` on a string counts code points (zod 4 uses `codePointLength`: an emoji is 1), so a limit written that way calls `jstext.ZodLen`. JavaScript's `str.length` counts UTF-16 units (an emoji is 2), so a limit that reads it calls `jstext.UTF16Len`; the page slug is the one case.
-- **Stored bytes.** `buzz_resume."fileBytes"` is base64 text. The routes (`cmd/server/resume.go`) parse the multipart form and `resume.DownloadHeaders` builds the download headers; the file's rules are in the same package. The routes call the service directly, so a file does not pass through Connect JSON, where its bytes grow by a third.
-- **The page builder.** `buzz_page` is what is live and `buzz_page_version` is every save: one open draft per page is edited in place, a publish stamps it, a restore opens a version from an old one, and a slug change at publish leaves a `buzz_page_redirect` row that names the page, so chains are one hop. Every `UPDATE` of `buzz_page` sets `updatedAt` itself. The zod limits of a page's text are checked in the handler, not by protovalidate, because they are written in JavaScript's terms: the title and description are trimmed first (`jstext.Trim`), and the title, description and body count code points as zod does (`jstext.ZodLen`, an emoji is 1). The slug is the exception: `pageSlugProblem` in the web reads `slug.length` itself, so it counts UTF-16 units (`jstext.UTF16Len`, an emoji is 2). So a bad slug, title or body is `invalid_argument` with a sentence, which the page editor shows as `error.message`. The reserved slugs are a copy of `RESERVED_PAGE_SLUGS` in `sites/web/src/lib/page-slug.ts`: `TestReservedSlugsMatchTheWebs` and `TestReservedSlugsTrackTheAppRouter` hold the Go list to the web's list and to the route folders of `sites/web`, and `tests/web/page-slug.test.ts` holds the web's list to those folders.
-- **Page images.** `POST /api/admin/page-image` is Go's (`cmd/server/uploads.go`): after the same-origin check, the session and the officer check, `PageService.ReserveImage` counts the officer's hit under the route's key (`page-image:<id>`, 12 a minute) and answers `resource_exhausted` when it is over, before the form is read or anything decoded, then `imageproc.PageImage` re-encodes the file, then `PageService.StoreImage` checks the size and dimensions against what the table's CHECKs allow and writes the row and the `page.upload_image` audit row in one transaction, with the type and ETag imageproc gave (a JPEG, or a PNG for an image with real transparency; rows stored earlier stay WebP). `StoreImage` takes no token: `ReserveImage` did, so an upload costs one. The route answers `{id, url, width, height}`. `PageService.ReserveImageUpload` and `UploadImage` are the same two halves as RPCs, which stored a WebP the Next app made; nothing calls them now, and they go with the contract's upload methods.
-- **Board photos.** `POST` and `DELETE /api/portal/headshot` are Go's (`cmd/server/uploads.go`). `HeadshotService.Reserve` checks the seat and then counts the member's hit under the route's key (`headshot-upload:<id>`, 6 a minute), answering `resource_exhausted` when it is over, before the form is read; `imageproc.Headshot` re-encodes the file; `Save` checks the seat again and stores the JPEG imageproc made, with its type and ETag (the first 32 hex digits of its SHA-256, the version of the public URL), taking no token, so an upload costs one. `RemoveOwn` deletes the member's own photo (no audit row, no limit, and it succeeds when there is none). The web's board cache is not Go's to drop: the settings page calls the `refreshBoard` server action once the route has answered. `HeadshotService.ReserveUpload`, `Upload` and `RemoveMine` are the same halves as RPCs, for the WebP the Next app made; nothing calls them now. The headshot is a 400 by 400 JPEG: where sharp's `attention` chose the crop, imageproc centres a landscape picture and puts a portrait's window a third of the way down (where a face is), and a JPEG is about 25% larger than the WebP was. The board's seats (`sites/web/src/data/board-seats.ts`) are the latest published election's winners, and `GET /board/photo/:id` is a Go route (`cmd/server/images.go`) that serves the photo only when its owner holds a seat (`public.Service.Seated`, from the same memoised read of the board as `PublicService.Board`).
-- **Kin points.** `awardPoints` and `awardGroupPoints` write the member's year total, their seat, the ledger rows (`kin_award`, `kin_group_award`, always positive, 1 to 50) and the audit row in one transaction, so there is one of each for each total that moved. They count under `mentorship-award:<officer>`, 30 a minute and one limit for both, after the input is checked and before the transaction, so a call that finds nobody still counts. An award is not idempotent: sending it twice awards twice, and what keeps two at once from losing one is the row lock. A seat with no signup for the year is paid its seat points and has no total to move, so it gets no ledger row and is not in the audit row's count.
-- **Lock order.** Every call that takes more than one of a group, a member's signup and their seat takes them in that order, and one that locks several signups takes them by member id. `leaveGroup` once deleted the seat and then updated the signup while `awardPoints` locked the signup and then the seat, and Postgres ended one of them with a deadlock (40P01). `awardGroupPoints` and `deleteGroup` lock the group, which also keeps anyone from joining or being placed while they run; `assignGroup` takes the early `FOR KEY SHARE` its foreign key would take at the insert, because `joinGroup` holds the group first. `withdraw` and `expressInterest` read the seat under the signup's lock. `TestLockOrder` runs the pairs at once and fails on a deadlock.
-- **Kin groups.** A group's name (1 to 80) and description (up to 600) are trimmed and counted in code points by the handler, because protovalidate cannot trim; a blank description is stored as none. A name that exists in the semester in any letter case is `already_exists`. `carryForwardGroups` is one statement over last semester's groups, so two calls at once create each group once and only a call that created something writes the audit row. The officer's calls read the clock from `Service.now`, which a test of the school year and semester moves.
-- **Site content.** `SiteContentService` holds the text of the public pages that officers edit in `/portal/admin/site-content`: one row of `buzz_site_content` per save of a section (FAQ, sponsor tiers, sponsors and the packet link, social links, program text, trip gallery), the section's message as protojson. The highest `version` is live; earlier rows are kept, and the form's "Load previous version" reads them one at a time (`Get` with `before`). The handler trims and checks it (https links only, images only from `/page-image/`, `/sponsors/` or `/photos/`, alt text required), counts 20 saves a minute per officer before it checks them, and writes the row and the `site_content.update` audit row (versions, no content) in one transaction. A save names the `version` it read; `aborted` when someone saved since. The web reads the rows itself (`sites/web/src/data/site-content.ts`): a section with no row shows the text in the code, a row is read into the generated message's shape (a missing field is empty, and a row that does not fit shows the code's text and is logged), and a database error throws, except a missing table (the web can build before the backend's build has migrated, and a preview never migrates).
-- **Banner links.** `AnnouncementService.Set` checks the link as `announcementHrefProblem` does: a site path or an `https` URL, and not `//host` or `/\host`, which a browser reads as a link to another site. `Set` writes its refusals with `rpc.Invalid`, which the web reads as protovalidate's violations.
-- **Event reads.** `EventService` has every read of the event router, and the writes are added to it (the next bullets). The check-in key (`buzz_event."checkInCode"`) is a bearer credential and no read sends it: no response message has a field for it (`TestNoMessageOfAReadHasAFieldForTheCheckInKey`), only `EventByCheckInKey`, which `Peek` uses to find the event a code names, selects it (`TestOnlyTheDoorLookupSelectsTheCheckInKey`), and `TestNoReadReturnsTheCheckInKey` searches what every read returns. The member reads take the member from `rpc.CallerFrom` alone. `ExportAttendance` takes `export-attendance:<id>` (5 a minute) before it looks the event up, and writes its `export.attendance` row before it returns the rows, so a download that cannot be logged is not served. `Peek` takes `check-in-peek:<id>` (10 a minute, `checkIn`'s limit).- **The check-in code.** `internal/checkincode` makes and checks the codes, and its MAC key derives from `AUTH_SECRET`, so the Go service needs `AUTH_SECRET` set (only Go reads it for this), 32 characters or more, the rule of `BACKEND_INTERNAL_SECRET` (`checkincode.MinSecretLen`; `openssl rand -base64 32` makes one). `Peek` reads it on each call and, when it is unset or too short and a code names an event, answers "Check-in is not configured on this deployment.". A table of vectors in `checkincode_test.go` pins the codes, and holds what the deleted TypeScript returned for them. `Normalize` is `toUpperCase().replace(/[^A-Z0-9]/g, "")` with JavaScript's full case mapping (`ß` is `SS`), and `Peek` counts its code's length in code points, as zod does.
-- **What an event read keeps.** Times of an event are compared in whole milliseconds, as a JavaScript Date is, and the service's own clock (`Service.now`) is cut to the millisecond too, so a cutoff it sends the database is a whole millisecond. The `upcoming` rows are `EventUpcoming` and the `home` rows `EventHomeUpcoming`, because the home screen's rows never had `rsvpOpen` and an unset field reads as `null`, not as absent. The series and the waitlist answer empty when their table does not exist yet, as on a preview. A place in the waitlist counts the rows that joined at or before the member's own time, so a row stored with microseconds would be counted one short: the writes that join the waitlist store whole milliseconds.
-- **Event writes.** Every OFFICER method of `EventService`; a member is refused on each (`TestEveryWriteRefusesAMemberAndASignedOutCaller`). Each change and its audit row are one transaction, and what a change tells the members who RSVPed is sent after the commit, never inside it: `registerServices` gives the service the environment's notifier (`TestTheStackIsGivenTheNotifier`); a service built with the zero `notify.Notifier`, as in a test, counts every email as not sent. No test reaches a mail server or Discord: the notifier's transport and HTTP client are fakes, and the fake mail transport and the fake webhook ask the database what it holds at the moment each message goes out, which is how the tests tell "after the commit" from "inside it".
-  - **Recurring events** (`internal/series`, `series.ts`): a series is real rows made together, `create` writes one audit row for the lot, and "the same time each week" is the same wall-clock time in Atlanta, so an 8 pm meeting stays at 8 pm across the clocks changing. The dates are exact to the second, even for a time that does not exist or exists twice, and a derived date has no milliseconds (only the first start keeps its own). `series_test.go` holds a table of the dates, which the deleted TypeScript returned. An edit's scope is `one` or `future`: the event named takes the whole form and a later one only what changed, rows locked together in start order (`EventLockMany`) so two officers queue rather than deadlock. The clock of an edit or an archive is read when the call has the rows (after a wait for another officer's lock) and again after the commit, so an event that starts while the call waits is over by the time it decides on seats or notices (`TestUpdateReadsTheClockAfterTheLockWaitAndAfterTheCommit`). A capacity set on an event recounts `currentCheckIns` from the rows that exist, and more seats, or the limit lifted, move the waitlist up through a savepoint, which tolerates a waitlist table that a preview has not migrated. The rows stay locked until the commit, which is the wait of every scan, RSVP and officer at those events, so an edit of a series asks the database the same ten times for 2 occurrences or 26 and not a few for each: one write for all of them (`EventEditMany`, which takes the occurrences as a JSON array and does the recount in the same statement), then one promotion for all of them (`EventPromoteWaitlists`, the rule of `promoteWaitlist` for many events), in one savepoint (`TestUpdateOfASeriesAsksTheDatabaseTheSameNumberOfTimesHoweverLongTheSeriesIs`, `TestUpdateOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays`). A restore of a series (`setArchived` with `archived` false) gives the seats freed while it was archived to the lines of every occurrence the same way: the rows locked together, each occurrence written with a statement of its own (an archive does the same and moves nobody), then one `EventPromoteWaitlists` in one savepoint, so what it sends besides those writes is the same for 2 occurrences or 26 (`TestSetArchivedRestoreOfASeriesPromotesAllItsOccurrencesInOneStatement`, `TestSetArchivedOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays`, `TestARestoreOfASeriesQueuesWithRsvpsCancelsAndEditsWithoutADeadlock`). The seat a promoted member gets is written at the millisecond (`EventRsvpAdd`), like the RSVPs and waitlist joins of the member's writes below.
-  - **The calendar entry and the notices** (`internal/notify`, `calendar-invite.ts` and `notify.ts`): `InviteICS` builds the entry, with every kind of line break in an officer's text (CRLF, a lone CR, a lone LF) escaped as `\n`: the quoted-printable encoding of the message turns a lone CR into a real line break, and what followed it in a title would then start a property of the officer's choosing (`TestAnInviteWhoseTextHoldsALoneCarriageReturnStartsNoProperty` reads the entry off the wire). `mail.Mailer.SendInvite` sends it as the `text/calendar` alternative of the message. `internal/notify/testdata/event-golden.json` is frozen output of the TypeScript notices, and `event_test.go` requires the Go entry and the Discord post to equal it byte for byte (Bun's ICU writes a plain space before PM, Node's a U+202F, and the file holds Bun's). An edit that moves the time or place of an event that has not started tells its RSVPs once (the entry is the email), except those who switched event emails off, and posts to the channel once however many occurrences moved. A member moved off the waitlist is told whatever they chose. An archive tells those who RSVPed (`CANCEL`, and `REQUEST` again on a restore), and an event that has started or one already in the state asked for tells nobody. A failed send is counted in the `Notice` the officer sees and never undoes the change.
-  - **The check-in key.** The stored key (`buzz_event.checkInCode`) is drawn by `checkincode.NewKey` (uniformly, 8 characters of the alphabet), a taken key draws another, five in a row give up, and no response message of any method but `PresentCode` has a field for it (`TestNoMessageOfAKeylessMethodHasAFieldForTheCheckInKey`). `PresentCode` answers the code (key and MAC) to an officer, the same code until `RegenerateCode`; it fails closed without a usable `AUTH_SECRET`. Its `windowEndsAt`, `windowMs` and `serverNow` are `deprecated` in the proto and still set (30 s after the clock, 30000, the clock, as `double`s of epoch milliseconds) for one reason: a portal tab opened before the code went static asks again when `windowEndsAt` comes, and zeros would make it ask every 400 ms for as long as the tab stays open (`TestPresentCodeStillAnswersTheDeprecatedWindowFieldsForAnOldTab`). Nothing current reads them; they can stop being set once no such tab can be open, and only an owner-approved `buf breaking` exception can delete them. `RegenerateCode` takes the new key in a transaction with its audit row, so a code issued before it stops admitting people at once.
-  - **Check-ins an officer makes.** `ManualCheckIn` writes the door row, the points-ledger row (`audit.RecordPoints`, `manual_check_in`) and the audit row in one transaction under the event row's lock, and keeps the counter of an event with seats, past them: a duplicate is `AlreadyExists` ("<name or email> is already checked in.", from the unique key and not from a read), and an archived event is refused. `RemoveCheckIn` takes the points back with a row of its own (`check_in_removed`, so the pair nets to zero), floors the counter at zero, and is idempotent: removing what is not there writes nothing and answers success. The rate-limit keys are `regenerate-code:<id>` (10 a minute) and `manual-check-in:<id>` (30), and `TestLimitsArePerMinute` holds every limit of `internal/ratelimit` to its number.
-  - **Text of the form.** protovalidate cannot trim, count in code points (an emoji is one, where JavaScript's `.length` says two) or check the fields against each other, so `form.go` checks the three texts (trimmed, in code points), the start (within two years of now), the repeat (a count or an end date, not both) and the email (zod's pattern, not protovalidate's), and answers the violations in zod's order and words. The rest is in the `.proto`.
-  - **The member's door and seats** (`CheckIn` in `selfcheckin.go`, `Rsvp` and `CancelRsvp` in `rsvp.go`). Every one acts as the caller alone: no request names a member, and `TestMemberRequestsCarryNoUserID` holds the three to it. They take the event row `FOR UPDATE` first (`lockedEvent`, the statement `EventLockMany` is) and then the rows that hang off it, in one fixed order, so two writers of the same event queue rather than deadlock. The one exception is a `CheckIn` at an event with no seats, which takes it `FOR SHARE` (`sharedEvent`, `EventLockShared`): it has no counter to guard, so a crowd at the door is admitted side by side, while an officer's close, archive or re-price still waits; a new `FOR SHARE` goes ahead of a waiting `UPDATE`, so during a rush the officer waits for the rush to drain (about a second for 150 scans). A scan that finds seats under the shared lock starts again with the exclusive one. The tests in `internal/rpc/event/lockorder_test.go` read off the wire what each path sends and require that order, run writers at once against one event, and fail on SQLSTATE 40P01 or an event past its seats.
-    - **`CheckIn`** is the door. The code's length is zod's (4 to 32, counted in code points, so an emoji is one) and is refused before a token is taken; then `check-in:<id>` (10 a minute), then the lookup of the code without a lock (`eventForCode`, as `Peek` does; the code is the same at any time, so there is no window to be in). What can change between the lookup and the lock is read again under it: archived, door off, the hours (two before the start to a day after, in whole milliseconds), who is already inside (an event with seats only, before the capacity test, so a member who taps again at a full event is told they are in) and the counter. The unique key is the arbiter of a double tap, not a read that precedes it, so the loser of two simultaneous taps is `AlreadyExists`, not an unexplained failure. The points are the event's now and are stamped on the row; the ledger row (`check_in`, no officer) is in the same transaction; no audit row is written for a member's own scan. An event without seats never touches `currentCheckIns`. The member's totals are read after the commit and a failed read fails the call.
-    - **`Rsvp` and `Cancel`** count into one row, `rsvp:<id>` (20 a minute), before the transaction. An RSVP is refused for an event that is archived or missing (`Event not found.`) or that has started (`This event has already started.`, in whole milliseconds); a repeat changes nothing; an event with seats, in a savepoint, first gives the free seats to the line and then decides for the member (a seat can be free while members wait: an event cancelled and restored, or moved to a later time, after seats were freed, and a newcomer does not take it ahead of them, so the next RSVP heals such an event): when a seat is free and someone else waits, the line is moved up onto the free seats with the same `promoteWaitlist` a cancel uses; a member who is in that line gets their seat there (they are told by the notice of the promotion, not by the calendar entry, and the answer is a seat); otherwise the member takes a seat that is still free, or is put in line behind the rest when none is. Taking a seat, of any event with or without a limit, also removes the member's own place in line so that a later promotion cannot pick them again and tell them a seat opened. The savepoint answers "seated as before" when the waitlist table does not exist yet (a preview ahead of its migration). A row left in a waitlist by a member who holds a seat is inert: the head of the line, the count of members waiting, a promotion and every read (a member's own place, the places behind it, the officer's roster of those waiting) skip it (`NOT EXISTS` the member's RSVP), so it neither keeps a newcomer out of a free seat nor takes a seat from someone waiting, and a member is never shown as going and waiting at once. A caller the line gave a seat to is answered `invited` when the notice of their seat, which is the calendar entry, went out. Such rows are not cleaned up, which would delete production data; they stay until their member leaves or the event is deleted. The RSVP, the waitlist row and a promoted seat are written at the millisecond `Service.now` reads once the lock is held, never at the database's `now()` (see "What an event read keeps"). A cancel of an event that is not there is a success that did nothing; one of an archived event removes the seat. Leaving gives the seat to the first in line (`promoteWaitlist`, the same code an edit's raised seat limit uses) in the same transaction, and nobody is moved onto a seat of an event that has started or is archived. Seats freed while an event could not give them away go to the line when it can: a restore (`setArchived`) and every edit of an event (`update`: new seats, a lifted limit, a start moved to a later time, or a rename) run the same promotion as a cancel, which moves nobody when no seat is free, nobody waits, or the event is over or archived, so a new limit below the number going evicts nobody. A member the same call moves up is told once, by the notice of the seat, and is left out of the notice that the event moved or is back on.
-    - **What is sent**, after the commit: the calendar entry of the RSVP and the cancellation of a cancel (`notify.MemberInvite`, which is `sendCalendarInvite` with no change behind it, and is `false` when no mail account is set), and, at the same time, the notice to each promoted member (`MemberChange`, whatever they chose for event emails), through the same five senders with the caller's own message first, so while they fit in five the answer waits for the slower of the two, not both. The tests give the service a fake transport that asks the database what it holds as each message goes out. Every message an RSVP or a cancel sends has a budget, charged to the member it goes to, and a member has two. Their own `REQUEST` and `CANCEL` are `invite-mail:<id>`, 4 an hour (`ratelimit.MemberInviteMail`; `TestRsvpAndCancelSendOnlyFourCalendarEmailsAnHourButKeepWorking`). The notice of a seat the line gave them, whether another member's call or their own RSVP caused it, is `invite-promo:<id>`, 4 an hour (`ratelimit.MemberPromotionMail`; `TestASeatTheLineGivesTheCallerIsUnderThePromotionBudget`, `TestACancelWithoutBudgetStillTellsTheWaiterItPromotes`). The two are separate so that no number of a member's own RSVPs and cancels can use up the one that tells them a seat opened, which is how they learn it is theirs (`TestAMembersOwnEmailsNeverSilenceTheNoticeThatTheLineGaveThemASeat`). A token is taken after the commit and outside the transaction, only for an email that would go out (a repeat RSVP, a cancel that removed nothing and a place in line cost nothing), and per member (`TestTheCalendarEmailBudgetIsPerMember`). Each take runs before the sends, under the window of the send it stands before (the budget for the caller's message, the ceiling for a promotion) and normally in one round trip, so a stalled database followed by a slow mail server can add one window to the other. When a budget is spent the RSVP or cancel still happens and the seat is still given, no email is sent (`invited` and `uninvited` are false for the caller), and one log line says which member and which kind (`REQUEST`, `CANCEL` or `PROMOTION`), with no address. An officer's edit (`Update`, `SetArchived`) and the election and committee mail have no such budget.
-
-- **Elections and the secret ballot.** `internal/election` is the one way a phase changes, for an officer's button, the cron and the lazy flip alike (`Flow.Advance`, `Flow.RunScheduledFlips`). The election row is locked `FOR UPDATE` and every write that depends on the phase takes it `FOR SHARE`, so a nomination, a withdrawal or a ballot either lands before a flip or sees the new phase, and one with a closing time that has passed is refused before anything has moved the phase. `current` and `vote` run the flips first. The announcement a flip owes is an outbox row written in the flip's own transaction and sent after the commit, never inside it (see "The election announcement"): a flip that commits owes it, one that rolls back does not, and the flow takes a `Sender`; a flow with none (the zero notifier, as in a test) queues nothing. A request that wins a lazy flip (`current`, `vote`, `list`) answers without sending and says so in the `x-buzz-drain` response header; the web then asks for a drain after it has answered (see "The drain"). Only the request that wins the flip queues it. The flow's own tests give it a fake `Sender` that sends nothing. A ballot is secret: `buzz_election_voter` says who voted and `buzz_election_ballot` says what was chosen, with no voter, no time and no value the voter row holds, and the vote writes the two in separate statements. Nothing reads them together, logs a vote or audits one, and closing an election rewrites its ballots in random order under new ids in one transaction, so a reader of the database cannot pair them by `xmin` or physical order either. The tests that hold this: `TestBallotsStoreWhatWasChosenWithNoVoter` (the columns, the rows), `TestAVoteWritesVoterAndBallotWithNoValueInCommon` (the statements and arguments of a vote, read off the wire), `TestNoQueryJoinsVoterToBallot` (no query file or hand-written statement names both tables), `TestVotingLeavesNoTraceInTheLogOrTheAudit` and `TestBallotShuffleAtClose`. Voting takes `election:<id>` at 20 a minute, the key `ELECTION_ACTION_LIMIT` uses. A nomination's statement is trimmed and held to 1000 code points in the handler, with `rpc.Invalid`, because the schema cannot say it.
-
-- **Elections, the officer's side.** Every officer call is `ACCESS_OFFICER`, which the access interceptor enforces before a handler runs, and `TestOfficerCallsRefuseAMember` posts to each method of the service the descriptor lists as an officer's, as a member, with no pool behind it, and requires 403 `Officer access required.` (a new method has to be added to its list). The writes that depend on the phase (`addPosition`, `renamePosition`, `removePosition`, `setCandidateStatus`) run in `whileNominating`, under `FOR SHARE` on the election row like a nomination, so an approval or a position edit either lands before a flip or is refused after it (`TestOfficerWritesArrivingAsVotingOpensAreRefused` holds a flip open and calls each). `configure` and `delete` take the row `FOR UPDATE` and read the phase under it, so an election cannot be deleted as voting opens. `addPosition` and `removePosition` take it `FOR UPDATE` too (`whileNominatingAlone`), because each checks a count (20 at most, 1 at least) that two calls under the shared lock both pass, and leave 21 positions or none (`TestConcurrentPositionEditsKeepTheLimits`). `setPhase` is `Flow.Advance`, the one way a phase changes. The audit rows are `election.create`, `election.configure` (times as `toISOString()`, null for none), `election.edit_positions`, `election.review_candidate`, `election.set_phase`, `election.delete`, `export.election_tally`, and the rate-limit key is `export-tally:<id>` at 5 a minute. `exportTally` takes its token before it reads the election, writes its audit row before it returns the rows, and builds them from two statements that name one table each, ballots counted by candidate and voters by position (`TestNoQueryJoinsVoterToBallot` holds); the cells are a list of strings and numbers (`google.protobuf.ListValue`), and a share is `Math.round(n / total * 1000) / 10` as text (`TestShareIsMathRoundOfATenthOfAPercent`). A title is trimmed and counted in the handler, in characters (code points), as zod 4 measures a string's `min` and `max`, and not in the UTF-16 units of `.length` (61 emoji have a `.length` of 122 and pass `max(120)`); it answers `rpc.Invalid` with every field it refuses together. Reviewing a candidate who withdrew a moment ago is not found, and `configure` takes a null time as `clear_opens_at` or `clear_closes_at`, because a message cannot tell null from left out. `list` and `current` start the flips.
-- **The election cron.** `GET /api/cron/elections` is `cmd/server/cron.go`: `internal/cron` checks the secret (one that is unset or under 32 UTF-16 units once trimmed refuses everything; the header is compared as digests in constant time, and only `Authorization: Bearer $CRON_SECRET` counts, never `x-vercel-cron-*`, the user agent or the query) and the route's reply, `{"flipped": n, "skipped": m}` with `Cache-Control: no-store`, 401 `unauthorized` for a refusal and 500 `internal error` with the cause only in the log. The run is `Flow.RunScheduledFlips` and then `Flow.Drain`, which is also the backstop for an announcement a request queued whose drain never came, within a 55 s deadline (batches start in the first 45 s). The root `vercel.toml` keeps the schedule `0 9 * * *` and rewrites `/api/cron/elections`, that exact path, to the backend service above the catch-all (`tests/repo/deploy.test.ts` allows that one path, and `/rpc` and `/internal` stay unreachable). There is no Next route for the path, so the rewrite is the only way in. `CRON_SECRET` must be set on the backend service, at least 32 characters and the value Vercel Cron sends, before the next 09:00 UTC run; without it every call is refused with 401.
-
-**Member.** Sixteen methods: the roster (`List`, `Metrics`, `ExportRoster`, `ById`), accounts (`RevokeSessions`, `SetRole`, `Handover`, `RemoveSelf`, `Remove`), years (`GraduationYears`, `SetGraduationYear`) and what a member keeps (`Leaderboard`, `Profile`, `SetProfile`, `LeaderboardPreference`, `SetLeaderboardPreference`). The roster is one sqlc query whose three `CASE` sort terms leave only the requested one non-constant. `ExportRoster` takes `export-roster:<id>` and writes `export.roster` before it returns; `SetRole` locks the caller's row and the target's in id order, reads the caller's role again (the access interceptor read it before the transaction, so two super admins demoting each other cannot both commit) and writes `member.set_role` in the same transaction; `RevokeSessions` writes `member.revoke_sessions`, with how many sessions went, in the transaction that drops them. `SetRole`, `Handover` and `Remove` are the methods only a super admin reaches, and nobody sets their own role to anything but the one they hold, so there is always a super admin. `Handover` only reads: the winners are whoever the board seats (`headshot.Results`), and roles still change through `SetRole` alone. The board, on the public page, the handover, the headshot upload check and the photo route, is one rule written once per language (`boardFromResults` in `internal/rpc/headshot/board.go` and in `sites/web/src/data/board-seats.ts`): it starts from the main election, the newest published one with at least a third as many positions as the largest published election of the two years before the newest, and applies each later one, oldest first. A title with one seat is as the newest election that has it decided it. A title with several (`seats` on `buzz_election_position`, or one title listed several times in an election) keeps as many as the most any election gave it: a later election's winners come first, then the earlier holders, of whom those who no longer have officer access give way first and then those tied for the last seat; a later election nobody voted in replaces no one. A seat whose winner was removed stays open. Seats go to the most points (`points` on `buzz_election_ballot`: with N seats a 1st choice is N and an Nth is 1, so one seat is one point a ballot) by `Outcomes` in `internal/election/count.go`, and those level across the last seat are tied. A `MEMBER` method reads the user from `rpc.CallerFrom` alone. Two things a caller that is not the web app meets: an omitted `tiers` and an empty one both mean `[0]`, and an omitted `graduationYear` clears the year as `null` does. Connect's JSON drops an enum name it does not know instead of refusing it, so a `sort` or `period` the contract does not name reads as unset, and `SetRole` refuses an unset role. `Service.now` is the clock the windows read, which the unit tests move.
-
-**Removing an account.** `RemoveSelf` and `Remove` take a member only (officers are demoted first) and keep the `buzz_user` row, so check-ins, points, election participation and `buzz_event.createdById` still have their owner. In one transaction: the row becomes "Former member" with an email at `removed.invalid` and no image; seats and waitlist places are given up as `CancelRsvp` gives them up (`event.Service.Release`); candidacies in an election still taking nominations are withdrawn; accounts, sessions, profile, resume, headshot, preferences, committee applications, mentorship and KIN rows are deleted; and the audit log loses their name, email and resume file name (a candidate review row by the `candidateUserId` it holds, an older one by name). `RemoveSelf` refuses anyone who is the actor of an audit row, and both refuse an approved candidate while an election of this school year is voting. Seats freed are told under one `Notifier.WithBudget`, so the answer stays inside the web's 15 s, and each promotion not sent is logged. A request past its sign-in check can still write to the row: `SaveResume` refuses it, and the 09:00 elections cron runs `Sweep`, which clears the rest and gives a seat on. **An email at `removed.invalid` is what marks a removed account**: a new query that lists members or mails them leaves those rows out, as `member.sql` and `election.sql` do, and a new table that holds something personal is cleared in `removal.sql`.
-
-Tests of a service run the real Mux through `internal/rpc/rpctest`: `Start` mounts the handlers, `As(id, role)` sends a call as a member created with `User`, and `Post` sends a body a generated client cannot, such as a field of the wrong type. A test carries a `// ports:` line naming the TypeScript test it was ported from (deleted).
-
-### Committee, email and the channel post
-
-`CommitteeService` answers flat, with the row's own fields (`TestFlatResponsesHaveEveryField` keeps the repeated fields in step), and keeps the keys of `committee-apply:<id>` and `export-committee:<id>` and the audit rows `committee.set_status` and `export.committee`.
-
-| Path | What it is |
+| Service | What it covers |
 | --- | --- |
-| `internal/mail` | email over SMTP with implicit TLS on 465 and AUTH PLAIN, through Resend (`smtp.resend.com`, user `resend`, the API key as password, from `MAIL_FROM`) when `RESEND_API_KEY` and `MAIL_FROM` are both set, and through Gmail (`smtp.gmail.com`, from `GMAIL_USER` and `GMAIL_APP_PASSWORD`) otherwise, with `MAIL_REPLY_TO` for either. Neither configured means not sent, never an error. The Resend transport (and only it) starts at most 8 sends a second per process and tries a send once more, after about 1 s, when the server answers a transient 4xx before it has accepted the message. A `RESEND_API_KEY` without a valid `MAIL_FROM` (one bare address, ASCII only) is not used, never sent from `onboarding@resend.dev`: `mail.EnvWarning` names the missing setting in one log line at start, never a value. `Transport` is the seam: tests use a fake, and `TestSMTPTransportSpeaksSMTP` and `TestResendTransportSpeaksSMTP` talk to a server on localhost, and `pace_test.go` covers the pacer and the retry |
-| `internal/notify` | what the chapter sends on its own: the committee decision email, the calendar invite to the members who RSVPed to an event that changed (and the one to a member moved off its waitlist), and the Discord channel post (`NOTIFY_DISCORD_WEBHOOK_URL`), `ElectionEmails` and `ElectionPost`, the two sends of an election's phase announcement, and `OptedOutOf`, who switched an optional email off. It returns the `Notice` counts, logs a failure without the webhook URL, and does not fail the call |
+| `AnnouncementService` | The banner on the public site |
+| `AuditService` | The audit log and the points ledger |
+| `AuthService` | Who the caller is |
+| `ChapterService` | Chapter statistics for officers |
+| `CommitteeService` | Recruiting cycles and applications |
+| `ElectionService` | [Elections](#elections) |
+| `EventService` | [Events, RSVPs and check-in](#events-and-check-in) |
+| `HeadshotService` | Board photos |
+| `MemberService` | [The roster, roles, profiles and the leaderboard](#members-and-the-board) |
+| `MentorshipService` | SASE KIN: sign-ups, groups and KIN points |
+| `NotificationService` | Which emails a member has switched off |
+| `PageService` | Pages officers write |
+| `PublicService` | What an anonymous visitor may read |
+| `ResumeService` | Resumes |
+| `SiteContentService` | The FAQ, sponsors, social links, program text and trip photos |
 
-The variables are read once at start-up, as Vercel only changes them with a deploy. A handler calls `notify` after its transaction commits, never inside it, and the send outlives a cancelled request but not 10 s (`sendTimeout`), which stays under the 15 s the web waits for Go (`CALL_TIMEOUT_MS` in `sites/web/src/rpc/shared.ts`): a call that has committed does not time out on its email. Five senders take the next message as soon as they are free (`sendAll`, so one slow send holds back nobody, and a request never has more than five on the wire, whatever its sources: a member's own message and the promotions they caused are one queue, `MemberChange`), and a message not sent when its deadline ends counts as failed in the `Notice`. The deadline depends on who waits. A member's own message of an RSVP or cancel has 8 s from the commit, or the request's own deadline less 1 s if that is nearer (`Notifier.WithBudget`; `TestDefaultBudgetIsUnderTheWebsCallTimeout`), so the member gets an answer inside the web's 15 s. Nothing else does: an officer's edit (`Update`, `SetArchived`) can reach every member of a series, more than fit in 15 s, and a member it does not tell keeps the old time on their calendar for good (saving the same edit again moves nothing). The members an RSVP, a cancel or an edit moved off a waitlist hold a seat they do not know of until told, and no later RSVP sends it again. So these messages have no budget: the handler keeps sending past the web's abort and tells all of them, and one ceiling of 45 s ends a mail server that hung (`Notifier.WithCeiling`, `DefaultCeiling`; `TestDefaultCeilingIsUnderTheServersWriteTimeout` keeps it under the server's 60 s `WriteTimeout`). The cost is on the RSVP side: a mail server that is slow and a long line moved up at once can keep a member's RSVP answer past the web's 15 s, where the member's own message alone could not; with up to four members moved up, the member's own message and theirs all start at once, and each send's own 10 s (`sendTimeout`) still ends the answer inside 15 s; a fifth waits for a sender, and the answer can then take up to about 18 s. The promotions of an edit and its invites are one queue for the five senders, promotions first (`Promotion`, `EventChange`), so a slow promotion of one occurrence holds one sender and not the whole edit. The promotions need no read, so they are queued before the reads of who else to tell and go out while those run. An occurrence's invites are queued as its own read of who RSVPed returns, so a read that fails or hangs costs only that occurrence (it counts as one failure, and the next occurrence reads for itself) and the invites already queued go out. An edit reads who RSVPed to all its occurrences in one statement (`EventRsvpRecipientsOf`), and only a read that succeeded is kept, so the next occurrence asks again after one that failed. The opt-outs are read once, when the first occurrence with a member to tell has returned, and not at all when nobody RSVPed; nobody may be emailed before they are known, so when they cannot be read no invite goes out and every member loaded counts as failed, but the promotions are unaffected. Each read has its own 10 s (`Notifier.Lookup`), and together they get half the time the messages have left, so they can never use up the time the sends need. An edit of a series is one `EventChange` over its occurrences: the opt-outs are read once, the occurrences share one set of senders, and the channel post runs beside the emails. No test reaches a mail server or Discord: the mailer's transport and the webhook's HTTP client are fakes, and the one SMTP test dials 127.0.0.1. `registerServices` takes the notifier, which is the environment's (`TestTheStackIsGivenTheNotifier`); with none, as in a test, nothing is sent.
+A few behaviours are not obvious from the method names:
 
-**Sending through Resend.** The Gmail account belongs to an organisation whose admin can switch SMTP off, so the chapter's mail can go through Resend instead. Resend speaks SMTP, so the transport and the raw MIME, calendar invites with `METHOD:REQUEST` and `METHOD:CANCEL` included, are the same: only the host, the login and the sender change. Nothing changes until both `RESEND_API_KEY` and `MAIL_FROM` are set on the backend. To switch:
+- **KIN points.** Giving points is not safe to repeat: two calls give them twice.
+- **Banner links.** A link must be a path on this site or an `https` address. `//host` is refused, because a browser reads it as another site.
+- **Site content.** Every save adds a row, and the highest version is live. A save names the version it started from, and is refused if someone else saved since. A section with no row shows the text in the web app's code.
+- **Pages.** [AGENTS.md](../AGENTS.md#how-the-page-builder-stores-pages) explains how drafts, versions and redirects are stored. Go keeps its own copy of the reserved page addresses, and tests compare it with the web's.
+- **Terms.** Semesters and school years are in `internal/terms`. The web has its own copy in `sites/web/src/lib/terms.ts`. Change both.
 
-1. Add a domain the chapter controls in Resend.
-2. Add the DKIM, SPF (and MX) and DMARC records Resend lists at that domain's DNS host.
-3. Wait until Resend shows the domain as Verified.
-4. Set `RESEND_API_KEY` and `MAIL_FROM` (an address on that domain, one bare address with no display name: the sender name is still "GT SASE") on the backend in Vercel.
-5. Redeploy: the variables are read at start-up.
+## How the web app calls Go
 
-Removing either variable switches back to Gmail, when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are still set. The site has no custom domain today (it is served at `buzzsase.vercel.app`), and a `vercel.app` domain cannot be verified in Resend, so the domain for `MAIL_FROM` has to be one the chapter registers.
+The code is in `sites/web/src/rpc`. AGENTS.md lists [what each file does](../AGENTS.md#calling-go-from-the-web-app-siteswebsrcrpc).
 
-**Resend's limits.** Resend allows a team 10 requests a second, SMTP included, and answers a send beyond it with a 4xx. One instance of the service keeps under that (`resendPacer` starts at most 8 sends a second, although the fan-out runs 5 at once), but instances that run at once share the team's limit and each paces itself. The Free plan sends 100 emails a UTC day and 3000 a month, counted per recipient, against Gmail's about 500 a day (2000 on Workspace). A send the server refuses is counted failed in the officer's Notice and logged. It is not tried again later: the only retry is the one after a transient 4xx. So mail to the whole membership (an election announcement, an edit of a series with RSVPs) needs Resend Pro, or has to stay under the cap.
-
-**One member and the quota.** Any Google account can become a member, and the RSVP limit alone (20 a minute) would let one of them make the chapter send about 1200 calendar emails an hour by RSVPing and cancelling in turn, which spends a day's quota in minutes and loses every other message until it resets. So the emails an RSVP or a cancel causes have budgets, charged to the member each goes to: 4 an hour for a member's own `REQUEST` and `CANCEL` (`ratelimit.MemberInviteMail`, key `invite-mail:<id>`) and 4 an hour for the notice of a seat the line gave them (`ratelimit.MemberPromotionMail`, key `invite-promo:<id>`). A window is fixed and the longest `Take` counts is an hour, so a member can have 4 at the end of one hour and 4 at the start of the next. An account can therefore have 8 an hour, at most 192 a day, which is more than Resend Free's 100 and about two fifths of Gmail's 500. The promotion notices are charged to the one who receives them, not to whoever caused them: charged to the caller, two accounts could pass one seat back and forth, each cancel promoting the other, and send an email for every call at the first limit (`TestTwoAccountsPassingASeatBackAndForthSendNoMoreThanTheirBudgets`: two accounts send at most 16 between them in an hour, however many times they churn). They have a budget apart from the member's own emails so that a member who RSVPs to a few events and cancels one is still told when a seat opens at the event they waited for, and a member can be promoted again only after joining the line again, so an honest waiter spends one token a seat. The tradeoff is that a member who is promoted more than 4 times in an hour, which takes joining the line that often, holds a seat they are not told about: the seat is theirs and shown on the site, and only the email is skipped. The residual risk is that many free accounts add up: the budgets bound one account, not the chapter. Watch for `invite email withheld` in the log, which names the member and the kind, and if it happens, lower the numbers or move to Resend Pro; `TestMemberInviteMailIsFourAnHour` and `TestMemberPromotionMailIsFourAnHour` pin them.
-
-**Switching over.** Invites already sent carry the Gmail address as their ORGANIZER. After the switch, an update or a cancel for them comes from `MAIL_FROM`, and some calendar clients ignore it or add a second entry. Switch when few upcoming events have RSVPs, or tell members. Before switching production, send a test `REQUEST` and `CANCEL` to a Gmail and an Outlook inbox and check the calendar part arrives as an invite, not as an attachment.
-
-**The election announcement.** `Notifier.ElectionEmails` and `Notifier.ElectionPost` are `notifyElectionPhase` split in two: an election that opens nominations (`create`), opens voting or publishes its results is told to the members the flow says may take part (`election.NewSender` turns the flow's `Sender` into them), and closing the polls and reopening nominations are not announced (nothing is queued for them). Each member who has not switched election emails off gets one email, five at a time, while the channel post goes out at the same time, and the officer who made the change reads the `Notice`: `sent`, `failed`, `skipped` (the opt-outs) and the channel. The post is the subject, a line break and the portal link. `testdata/election-golden.json` is frozen output of the TypeScript notices, and `election_test.go` requires the subjects, texts and post to equal it byte for byte. A title may hold a line break, which the SMTP transport here refuses in a header, so the subject turns each one (`\r?\n|\r`) into a space; the text and the post keep it. The Subject of a title in emoji or accented letters is folded at its encoded words (`foldWords` in `internal/mail`, at most 76 octets a line), where Go writes the words one space apart on a line that can pass the 998 octets RFC 5322 allows. A refused email is logged with the addresses in the server's reply redacted, because Gmail's reply echoes the recipient's. With no mail account every email counts as failed; neither undoes the phase.
-
-**The outbox.** The announcement is a row of `buzz_election_announcement` (election, phase, title, and what has been done: `lastMemberId`, `sent`, `failed`, `skipped`, `channel`, `sentAt`; a partial index on the unsent rows and one on the election). Only the Go backend reads or writes it. A flip writes the row in its own transaction (`Flow.Queue`), which also finishes, unsent, the earlier rows of the same election that nobody has finished: they are stale. A drain (`Flow.Drain`, or `DrainOne` for the row an officer's call has just queued) claims one row with `FOR UPDATE SKIP LOCKED`, a two-minute lease (`claimedAt`) and a token (`claimToken`, set at the claim), mails the members in bytewise id order, five at a time, and after each batch saves the last member id and the batch's counts and renews the lease. Every write of the drainer (the place, the post's result, finish, release) carries its token and is refused, as zero rows changed, once the row is finished, deleted or held by another: a drainer whose lease lapsed during a stalled save, or whose election was deleted, stops at its next save (at most the batch in the air is mailed after that), cannot move the place back (it only moves forward) and cannot release a lease that is not its own. Each save has its own 5 s deadline, and is made even when the request has ended. A drainer that dies is resumed by the next one once the lease has lapsed, from the saved place, so at most the one batch in flight is mailed twice. The channel post is claimed (`channel = 'pending'`) before it is made and its result saved when it returns, so a dead drainer's post is not made again, and its unknown result stays `pending`. A batch is started only inside the drain's window and at least 6 s before the context's own deadline, and ends within 6 s, so a drain ends inside the 55 s it is given however long the flips before it took. An officer's `create` and `setPhase` still send in their own call for up to 5 s, so the `Notice` an officer reads counts the sends for a list that fits; what is left is finished by a drain, and the response says so. A row is sent only while the election is in the phase of the row: one the election has left (voting reopened to nominations, or closed, before the drain) is finished unsent, since its message would no longer be true. A deleted election takes its rows with it (`ON DELETE CASCADE`). Nominations go to the members who met the rule in the school year the row was queued in (`createdAt`), not the year of the drain, so a drain after 25 July does not tell the next cohort (`TestNominationsGoToTheCohortOfTheYearTheyWereQueuedIn`).
-
-**The drain.** `POST /internal/election/announcements/drain` (`cmd/server/drain.go`) needs the internal secret in `x-buzz-internal` (`auth.Internal`: compared as digests in constant time, and a `BACKEND_INTERNAL_SECRET` that is unset or under 32 characters refuses every call with 401 and nothing runs, so a dev server without it queues the announcements and sends them when a drain with the secret, or the 09:00 cron, comes). It answers `{"finished": n, "owed": m}` and nothing about elections or members. It is not an RPC: the browser proxy forwards `/rpc` only, so no member can reach it. The web (`drainAnnouncements` in `sites/web/src/rpc/backend.ts`) calls it inside Next's `after()` when a Go response carries `x-buzz-drain: election`, from the proxy and from `prefetch` and `load` in `server.ts`, with a 55 s timeout; the Go service sends inside that in-flight request, so it never depends on a goroutine outliving a response (A5). The `maxDuration` of `/api/rpc` and the election pages is 60 s. A call that fails after a flip committed (a refused vote) still says so: an interceptor outside the failures one puts `x-buzz-drain` on the response, or in the metadata of the error, from a flag the handler sets (`rpc.Owe`), and the web reads it from an error as well as from an answer (`TestARefusedCallAfterAFlipStillSaysADrainIsOwed`). `cmd/server` gives the election flow and the cron's flow the environment's notifier (`TestTheStackIsGivenTheNotifier`).
-
-protovalidate cannot trim text, count it in code points or check fields against each other. `committee/apply.go` does those checks and answers with a `buf.validate.Violations` detail, field by field in the order zod reports them. The rules protovalidate can say stay in the `.proto`.
-
-An UPDATE sets `"updatedAt"` itself, since no trigger does, and so does an INSERT where the column can be NULL (a NOT NULL column defaults to `now()`). `db/queries/queries_test.go` reads every query file and the buzz migrations, and fails on an UPDATE that does not set `"updatedAt"` (from `now()` or a parameter), or an INSERT that leaves out a column that can be NULL, in a table that has the column. Not every table is held to it: `buzz_board_photo`, `buzz_leaderboard_preference`, `buzz_member_profile`, `buzz_notification_preference` and `buzz_page_version` only default the column or set it by hand.
-
-## Who is calling
-
-Auth.js stays in Next: Google sign-in, account linking and the `buzz_session` rows. The Go service only reads them. Next sends two headers on every call, and `internal/auth` checks both.
-
-| Header | Holds | Checked by |
-| --- | --- | --- |
-| `x-buzz-internal` | `BACKEND_INTERNAL_SECRET`, at least 32 characters | `Mux.ServeHTTP`, before the request is routed or its body read |
-| `x-buzz-session` | the Auth.js session cookie's value: `__Secure-authjs.session-token` in production, `authjs.session-token` otherwise | `Sessions.Authenticate`, from the access interceptor |
-
-**The secret.** `auth.Internal` compares SHA-256 digests in constant time. A secret that is unset or under 32 characters passes nothing, so a deployment that forgot it refuses every call, and the server logs that at startup. A refused call is 401 `unauthenticated` "Internal secret required." and one `rpc.error` warn line. Whitespace around the secret is dropped on both sides, because a variable saved with a trailing CRLF would not match what fetch sends. Set it for Production and Preview (a preview calls its own backend, so the two may differ), and rotate it by changing the value and redeploying.
-
-**The session.** `Sessions.Authenticate` runs one query per call (`db/queries/buzz/session.sql`): the session joined to its user, where `expires > now()`. No row, an expired row or no header is anonymous, which the access interceptor answers with 401 `unauthenticated` "UNAUTHORIZED". The role is read from the user row each time, not copied into the session, so a demotion, or `member.revokeSessions` deleting the rows, takes effect on the very next call. A database error is an error, never anonymous. The token is a credential: it goes to that query and is not logged or wrapped in an error. Go never extends a session; Auth.js does, when the member next loads a page.
-
-**The caller.** `requireAccess` stores the caller in the context, and a handler reads it with `rpc.CallerFrom`. A member method takes the user from there and from nowhere else, and `TestMemberRequestsCarryNoUserID` fails when the request of a `MEMBER` method has a `user_id` field. `AuthService.Whoami` returns the caller's id, email, name and role.
-
-**On the Next side**, the client is built once per request, from that request's `Cookie` header and `BACKEND_INTERNAL_SECRET`, in server code only: the web's Connect client (next section) for pages. The resume, headshot and page-image routes are Go's, and read the session cookie themselves (see "The upload routes").
-
-## The web's Connect client
-
-Every portal page calls Go through `sites/web/src/rpc` and `/api/rpc/[...path]`. Next reaches Go with `PRIVATE_API_URL` (the service binding, which must be http or https) and `BACKEND_INTERNAL_SECRET`. With either missing every call fails (`Unavailable` to a page, 503 from the proxy). `query-client.ts` dehydrates a page's prefetched queries with superjson, because a protobuf message carries `bigint`s that JSON cannot (`tests/web/rpc-server.test.tsx` round-trips an int64).
-
-| File | What it does |
-| --- | --- |
-| `server.ts` | `prefetch(method, input)` and `load(method, input)` for a server component: the call goes to `PRIVATE_API_URL` with `x-buzz-internal` and the request's session (read when the call is made, so a prefetch can start before anything has asked for the headers), into a `QueryClient` per request (`createQueryClient` in `query-client.ts`). `prefetch` is not awaited and swallows a failure; `load` rejects, for a page that reads the answer itself. A Go that is not configured is an `Unavailable` `ConnectError` before any request. When an answer or an error carries `x-buzz-drain: election`, the drain runs in `after()` |
-| `hydrate.tsx` | `HydrateClient`: `RpcProvider` and a `HydrationBoundary` of what the page prefetched, which `dehydrate` writes with the query client's SuperJSON, so a message's 64-bit `Timestamp.seconds` and bytes cross the wire |
-| `client.tsx` | `RpcProvider`: the query client, and the Connect transport to `/api/rpc` for `useQuery` and `useMutation` from `@connectrpc/connect-query` |
-| `errors.ts` | What a failed call says: `errorText` (the first protovalidate violation Go wrote, else Go's own sentence without Connect's `[code]` prefix), `violations` (every violation message, in order, for a form that lists them), `isNotFound`, `isUnauthenticated` |
-| `invalidate.ts` | `useInvalidate()`: marks every query of the given methods stale, whatever input or cardinality (a finite query and an infinite one both match). A write invalidates every read of another slice that shows what it changed |
-| `shapes-a.ts`, `committee.ts`, `page.ts`, `mentorship.ts`, `events.ts`, `elections.ts`, `common.ts` | The converters: each turns a message into the plain shape a component was written against (a `Timestamp` is a `Date`, an unset field is `null`, an enum is the lowercase word), and is the `select` of a `useQuery`. `common.ts` holds what two slices share (`enumMap`, `toDate`, `toNotice`) |
-| `shared.ts` | `TRANSPORT_KEY`, which both transports carry: connect-query puts a transport's key in every query key, and two transports would otherwise never share a query (`tests/web/rpc-server.test.tsx` fails when they differ), and the 15 s a call waits |
-| `proxy.ts`, `services.ts`, `backend.ts` | the proxy, its allow-list, and the address, secret and drain call |
-
-A page prefetches and hydrates, and a client component reads the same call:
+A page starts a query on the server, and a client component reads it:
 
 ```tsx
 void prefetch(AuditService.method.log, {});
 return <HydrateClient><AuditTable /></HydrateClient>;
-// client: const { data } = useQuery(AuditService.method.log, {});
+// in AuditTable: const { data } = useQuery(AuditService.method.log, {});
 ```
 
-**The proxy.** `POST /api/rpc/buzz.v1.<Service>/<Method>` is the browser's only way to Go. It runs `sameOriginRejection` first, then `proxyRpc`:
+- `prefetch` does not wait, and it swallows a failure. The browser then asks again.
+- `load` waits and fails loudly. Use it when the page itself needs the answer.
+- If `PRIVATE_API_URL` or `BACKEND_INTERNAL_SECRET` is missing, every call fails.
 
-- The path must be two segments that name a unary method of a service in `ALLOWED` (`services.ts`: a `Map` of service to a `Set` of method names, every service but `AuthService`) that is not in `ROUTE_ONLY`. Else 404 and nothing is sent. `ROUTE_ONLY` lists the methods only the upload routes may call (`Upload`, `Download` and `DownloadMember` of `ResumeService`, `ReserveUpload`, `Upload` and `RemoveMine` of `HeadshotService`, `ReserveImageUpload` and `UploadImage` of `PageService`): the Go route re-encodes the image with `imageproc`, which is the gate, and takes the limiter token first, so the proxy never forwards them. The address is `PRIVATE_API_URL` from the environment, rebuilt from the match, so a request cannot pick where the call goes, and `/internal` and anything outside `/rpc` is unreachable. A new service is added to `services.ts` by hand; `tests/web/rpc-services.test.ts` fails until it is, and checks that no method named in `ALLOWED` is missing from the contract.
-- What Go is sent is built here: `x-buzz-internal`, `x-buzz-session` from the Auth.js cookie (`backendHeaders` in `@buzz/contract`, the one place that builds them), and fixed `content-type`, `connect-protocol-version` and `connect-timeout-ms`. Nothing else of the browser's reaches Go, so it cannot set its own secret. The body must be `application/json`, at most 1 MiB (`MAX_BODY_BYTES`, counted as it arrives for a chunked body), and the call, its body's arrival included, ends after 15 s or when the browser goes. A redirect is an error: the secret is on the request.
-- What the browser gets is Go's status and its JSON body, with `content-type` and `cache-control: no-store` only, so no header of Go's (the drain flag, a `set-cookie`, a platform id) is echoed. An answer that is not JSON, a Go that cannot be reached or a missing address is a 503 that names no host, and a timeout is a 504. A 401 that says the secret was refused is a 503 too, because it is this deployment's fault and not a member who signed out. The proxy does not check who may call: Go's access interceptor does, per method.
-- `maxDuration` is 60: the drain Go owes after an election call is sent in `after()` and may take 55 s.
+### The browser proxy
 
-**The upload routes.** `POST` and `DELETE /api/portal/headshot` and `POST /api/admin/page-image` are Go's (`cmd/server/uploads.go`), which `vercel.toml` rewrites to the backend by exact path, above the catch-all: nothing else under `/api/admin` or `/api/portal` goes there. They sit behind the middleware of the resume routes (below) in the same order, with the officer check of `/api/admin/page-image` answering the route's own sentence ("Only officers can upload page images."), then: a length over `imageproc.MaxUploadBytes` and 64 KiB of form is 413 before the body is read (the body is capped as it is read whatever it claims, like the resume routes'), then the service's `Reserve` (for a headshot the seat, then the token; for a page image the token), then the form, then `imageproc`, then the service's store. The token comes before the form, as the web's did, so a form with no file and a file imageproc refuses still count, and a member with no seat costs no image work. The form's field is `file`; no file is 400 "Choose an image to upload.". imageproc's refusals are 400 with the web's sentences: "The file is empty.", "Upload a JPEG, PNG or WebP image." (the type is read from the bytes, not from the form), "That image could not be read.", "That image is too detailed to store. Try another.", "That image is too tall. Crop it and try again."; a file over 5 MB is 400 (and a body over it 413) with "That image is too large. Choose one under 4 MB.", the picker's sentence (`lib/upload-limit.ts`), because Vercel refuses a body over 4.5 MB before Go sees it. A limit is 429 "Too many requests. Try again shortly." for a headshot and "Too many uploads. Try again shortly." for a page image, and a table that is not there yet is 503 "Board photos are not ready yet." or "Image uploads are not ready yet." (`fail` passes on only those sentences, and the resume one). `tests/repo/deploy.test.ts` pins the rewrites and that no Next route is left behind; the routes' tests are `cmd/server/uploads_db_test.go`.
+`proxy.ts` is the browser's only way to `/rpc`. What it does:
 
-**The resume routes** are Go's, with no Next app between: `GET` and `POST /api/portal/resume` and `GET /api/portal/admin/members/:id/resume` (`cmd/server/resume.go`), which `vercel.toml` rewrites to the backend above the catch-all. Go reads the Auth.js session cookie itself (`Sessions.FromRequest`: `__Secure-authjs.session-token` unless the site URL (`SITE_URL`, else `https://$VERCEL_PROJECT_PRODUCTION_URL`, else `http://localhost:3000`) is plain http, where it is `authjs.session-token`, so a deployment that lost its environment reads a cookie no http page can plant; the choice is logged at startup; `TestSessionCookieNamesMatchTheWebs` reads `packages/auth` and `packages/contract` and fails when a name drifts), and a route calls `resume.Service` directly with that caller in the context (`rpc.WithCaller`), so the Mux's interceptors are replaced by Gin middleware in `cmd/server/portal.go`, in this order: `privateResponse` (no-store, nosniff, no framing, and the Referrer-Policy and Permissions-Policy of `next.config.ts`, which `TestResponsesCarryTheHeadersOfTheWeb` reads, with a CSP of `default-src 'none'; frame-ancestors 'none'`), `sameOrigin` (the writes, and the officer's read, which writes an audit row), `session` (401 with the route's sentence; the member level of `rpc.Require`), `officer` (`rpc.Require`, so the message is the Mux's). `sameOrigin` is `sameOriginRejection` of the former `app/api/_lib/http.ts`: `Sec-Fetch-Site` `same-origin` or `none` passes, else `Origin` must be the scheme and host Vercel forwards (`X-Forwarded-Proto`, `X-Forwarded-Host`, else the request's own). A length over `resume.MaxBytes` and 64 KiB of form is 413 before the body is read, and the body is read through `http.MaxBytesReader` at that size whatever it claims: one of no known length (chunked) is read the same way and answers 413 on overflow, where the web answered 411, so a proxy that sends the form chunked cannot refuse every upload. The server's 15 s `ReadTimeout` covers a whole request, so the upload (after `sameOrigin` and `session`, so only a signed-in member) moves its own read deadline to `uploadReadTimeout` (45 s, so that with the service's `callTimeout` it fits the 60 s a backend `maxDuration` may least be) and its write deadline after the service's call, with `http.NewResponseController`; a body that stops arriving, or a connection that fails while it is read, is 408 "The upload did not finish. Check your connection and try again." and not the sentence of a form with no file, and spends no limiter token. A form with no file, or whose first `file` entry is not a file, is 400 "Choose a PDF to upload.", and a file over the limit is 400 with `resume.TooLarge`; neither reaches the service, so neither spends a limiter token (the service takes its token before it looks at the file). A failed call goes through `fail`, which is `goFailure` in Go: the service's own sentence for 400, 403 and 404, a fixed sentence for 429, a 503 for a table that is not there (`resume.NotReady`) or a call over `callTimeout` (15 s), and "Something went wrong." for the rest, with the cause in the log only. The officer's download takes the member id from the escaped path, decoded once (the engine sets `UnescapePathValues = false`; one segment, at most 255 bytes, UTF-8, no control character), and the service writes the `resume.download` audit row before it returns the bytes. `ResumeService`'s RPCs stay in the contract until the proxy's `ROUTE_ONLY` list goes.
+- **It forwards only listed methods.** `services.ts` holds `ALLOWED`. A new service is added there by hand, and a test fails until it is.
+- **It never forwards the methods in `ROUTE_ONLY`.** They store files without the checks that the upload routes make first.
+- **It builds the headers itself.** Nothing from the browser reaches Go except the body and the session, so a browser cannot send its own secret.
+- **It returns only the status and the JSON.** Go's own headers stay private.
+- **It does not decide who may call a method.** Go does.
 
-**Public pages.** The public pages do not call Go yet: `PublicService` (the anonymous mount above) answers every read they need, and the web moves onto it in a later change. Until then they read the Go backend's tables with plain SQL through the web app's one `pg` pool, `@buzz/auth/db`: the cached loaders in `sites/web/src/data` (`announcement`, `pages`, `chapter-events`, `committee-recruiting`, `board`, `board-seats`), and `/api/health`. The two stored-image routes, `GET`/`HEAD /board/photo/:id` and `/page-image/:id`, are Go's (`sites/backend/cmd/server/images.go`; `vercel.toml` rewrites them ahead of the catch-all): public, no cookie or secret, the id read from the path as a path segment and looked up with a bound parameter, the stored type served with `ETag`, `Cache-Control: public, max-age=31536000, immutable`, `Content-Security-Policy: default-src 'none'` and `nosniff`, a 304 for a matching `If-None-Match` (only the first 8 entries shaped like an etag are looked at: the list is a query parameter, and an entry that is not text would make Postgres refuse it), a 404 kept 60 s for a missing image or an unseated board photo, and a 404 that is never kept (`no-store`) for a failed lookup. `testdata/image-routes.golden.json` is what the Next routes answered, frozen from them, and the Go test replays it against a database; the one header that differs is `Content-Type` on a 304, which net/http never sends. A board photo is read with the seats of the public board (`public.Service.Seated`, one read per `publicTTL` for every photo); a yes is served as it stands (the row is read once, with its body), but for a no, or a failed read, the stored row is read first without its body (`BoardPhotoByUser` with `head`), so a photo that is not served never costs the up to 273 KB of base64. An id with no stored photo ends there: a 404 when the shared read answered, and the shared read's error when it failed (a 404 that nothing keeps, or a 503 when that error is the refusal of a full line). A photo that is stored is asked again with `SeatedNow`, a read of the board for that id (not for that request alone: its no is kept for a tenth of `publicTTL`, see "The anonymous mount"), because the shared answer can be `publicTTL` old (a seat given since would be a 404 that caches keep for a minute) and its read has limits of its own, two seconds for its slot and five for its query; only a yes reads the body. Every row read of both routes takes a place of the lookups (`Lookup`), so a lookup holds one connection at most, a page image is that one, and a board photo also reads `Seated` on the fixed slot, so it is two (the overall budget of the package, and the four with `/events.ics`, are as above). A caller who finds the line full gets a 503. Under a flood that makes the status say a little: an id with a stored photo and no seat can answer 503 where an id with no row answers 404. That tells a caller that someone uploaded a photo, which is not worth a mechanism to hide. A 304 or a HEAD leaves the stored body unread (`BoardPhotoByUser`, `PageImageByID`). A loader names its columns in its query, and `tests/web/public-loaders.integration.test.ts` runs each against a migrated database (`TEST_DATABASE_URL`). The web writes only the four Auth.js tables, which `packages/auth/src/tables.ts` maps and `tests/web/auth-tables.test.ts` checks against the migrated database; Go writes everything else. What pages and routes share lives in `sites/web/src/lib` (`terms`, `page-slug`, `committee-cycle`, `resume`).
+If the proxy answers 503, the cause is one of these: Go cannot be reached, Go sent something that is not JSON, a setting is missing, or the two services hold different secrets. A 504 is a timeout.
 
-### Rolling back
+### Public pages
 
-There is no TypeScript to fall back to. Two ways back:
+Public pages do not call Go. The loaders in `sites/web/src/data` read the tables with plain SQL through the web app's own connection pool. If you rename or drop a column, check those loaders too. `tests/web/public-loaders.integration.test.ts` runs each one on a migrated database.
 
-1. **Instant Rollback.** Open Deployments, pick the last good production deployment and choose Instant Rollback. It takes seconds, and it restores code only: the database keeps every migration, and there are no down migrations. Vercel then stops promoting new deployments on its own, so re-enable that once the revert below has merged.
-2. **Revert.** `git revert -m 1 <merge sha of the PR>`, then a PR and `gh pr merge`.
+## The anonymous mount
 
-While a position with several winners is in voting or scheduled to open, neither roll back past `00006_ranked_seats.sql` nor revert the code that came with it: fix forward, or close the election first. The older code writes ballots without points, which the database refuses on such a position, so its votes and its close would both fail. If you must roll back, first clear the election's opening and closing times. Once a closing time passes, the older code fails on every elections page, every vote and the elections cron until the newer code is back. The ballots stay intact.
+`PublicService` answers the reads a public page needs without a session: the banner, pages, the calendar, one event, recruiting and the board. The web app does not call it yet, but it is live and anyone can.
 
-**Owner step.** `CRON_SECRET` must be set on the backend service, at least 32 characters and the value Vercel Cron sends. Both crons run in Go (`vercel.toml` rewrites `/api/cron/elections` and `/api/cron/discord-reminders` to the backend), and without the secret every call answers 401 and no scheduled flip, announcement drain or reminder runs.
+It is kept apart from the other services:
 
-## The services
+- It is mounted only at `/api/public`, and nothing else is mounted there.
+- It runs only `ACCESS_PUBLIC` methods. `/rpc` refuses to register one of those.
+- It ignores cookies and secrets, so a handler there has no caller.
 
-`Port of` names TypeScript files that are deleted, as `Ports` above does.
+Anyone can call it as often as they like, so it protects the database:
 
-| Service | Methods | Access | Port of | Code |
-| --- | --- | --- | --- | --- |
-| `AuthService` | `Whoami` | MEMBER | `trpc.ts` | `internal/auth` |
-| `AuditService` | `Log`, `Actors`, `Ledger` | OFFICER | `routers/audit.ts` | `internal/rpc/audit` |
-| `ChapterService` | `Overview`, `Attendance`, `Turnout` | OFFICER | `routers/chapter.ts` | `internal/rpc/chapter` |
+- An answer is kept for 10 seconds and shared between callers. An officer's change can therefore show up to 10 seconds late.
+- Only a few reads run at once. When too many wait, the rest are refused with "Too many requests. Try again shortly."
+- An error is never kept, and a database error is never turned into an empty answer.
+- The caller's own timeout is ignored. Otherwise a caller could make a shared read fail for everyone.
 
-How a service is written, as `audit` and `chapter` do it:
+The image routes and the event calendar file share the same budget. When it is used up they answer 503 with `Retry-After: 1`.
 
-- **Names.** Every message of `buzz.v1` lands in one Go package, so a request or response carries its service's name (`AuditServiceLogRequest`), and a method that returns a list wraps it in a message (`AuditServiceActorsResponse.actors`).
-- **SQL.** A fixed query is a sqlc file in `db/queries/buzz` (`chapter.sql`), its figures cast to `int` in SQL so they scan as `int32` and an overflow is an error. A query whose filters are optional is hand-written pgx: `audit.filter` joins fragments written in `audit.go`, and a value from a request is only ever a `$n` parameter (`TestFilterBindsEveryValue`).
-- **Clock and instants.** A service that reads the clock takes it as a `func() time.Time` (`chapter.New(pool, now)`), reads it once per call and binds that one instant to every query. `internal/jstime` cuts instants to whole milliseconds, which is all a JavaScript `Date` holds: bound to a query, or answered as a `Timestamp`, a finer instant would be one the web, which holds instants as `Date`s, cannot read back.
-- **Enums.** Names that are not `UPPER_CASE` words (an audit action `member.set_role`, a points source `check_in`, a period `30d`) are `string` fields held to their list by a protovalidate `in` rule, not enums: an enum's value names are `UPPER_CASE`, so one would read `MEMBER_SET_ROLE`. `tests/contract/audit-enums.test.ts` fails when a list in the proto differs from the web's `AUDIT_ACTIONS`, `POINTS_SOURCES` or `Period`, so a feature that adds an audit action edits `audit.proto` in the same PR.
-- **Tests.** `internal/rpc/rpctest` serves a service through the real `rpc.Mux` with a role chosen by the client, so a test passes the access check and validation as a call does. Build the service on a nil pool to prove a refused call never reaches a query.
+## Uploads and stored images
 
-## The MCP server
+The browser sends these files straight to Go. The routes are in `cmd/server/resume.go`, `cmd/server/uploads.go` and `cmd/server/images.go`.
 
-`cmd/buzz-mcp` is the MCP server, on the official `github.com/modelcontextprotocol/go-sdk` (pinned in `go.mod`, in the main module, so the `gomod` entry of `/sites/backend` in `dependabot.yml` bumps it with the 7-day cooldown; the `tools` module holds only golangci-lint, govulncheck and sqlc). It has three tools and one resource. `.mcp.json` runs it:
+### Checks, in order
 
-```json
-{"mcpServers":{"buzz":{"type":"stdio","command":"go","args":["run","-C","sites/backend","./cmd/buzz-mcp"]}}}
-```
+The shared checks are in `cmd/server/portal.go`:
 
-`go run` compiles the server on its first start, which takes about a minute on a cold build cache and about 2 s after that (the cache keeps the packages; the link runs each time). An MCP client with a shorter start-up timeout needs the cache warm: run `go build -C sites/backend ./cmd/buzz-mcp` once (the binary lands in `sites/backend`, which ignores it). The server needs `go` on the client's `PATH`, at the `toolchain` of `sites/backend/go.mod`.
+1. Security headers go on the answer, and it is never cached.
+2. The request must come from this site. This covers every upload and delete, and an officer's download, because that one writes an audit row.
+3. Go reads the session cookie itself. `TestSessionCookieNamesMatchTheWebs` fails if the cookie's name changes on one side only.
+4. Officer routes check the role.
+5. A body that is too large is refused before it is read.
 
-It reads the checkout it runs in (found by walking up to `turbo.json` and `AGENTS.md`, or `BUZZ_ROOT`) and parses no TypeScript:
+For an image, the member's rate limit is counted before the file is read. A bad file therefore still uses up an attempt, and nobody can make the server decode images without limit.
 
-| Kind | Read from |
+### Images are always made again
+
+`internal/imageproc` decodes the upload and writes a new file. This removes metadata such as the location, and stops a file that only claims to be an image. Never store the uploaded bytes.
+
+| Kind | Result |
 | --- | --- |
-| `rpc` | the generated contract, by reflection: `AuditService.Log` is `audit.log`, with its `access` option and the line of the `.proto` that declares it. There is no query or mutation, because a Connect method has neither |
-| `table` | the two baseline migrations, `db/migrations/{buzz,bot}/00001_baseline.sql`, so nothing boots a database |
-| `route` | the folders of `sites/web/src/app` |
-| `cmd` | `handlers.Registry()`, the commands the Go bot registers |
-| `migration` | the two goose directories, `db/migrations/buzz` and `db/migrations/bot` |
+| Board photo | JPEG, 400 by 400, at most 200 KB |
+| Page image | JPEG, or PNG if it has real transparency. At most 1600 wide, 10,000 tall and 1 MB |
 
-`buzz_check` runs one of the turbo tasks `lint`, `typecheck`, `format`, `test` and `typecheck:tsc`; `test` is `//#test test test:db`, the root suites and then the Go service's. A test task is refused unless `TEST_DATABASE_URL` is a local scratch database, read as `internal/testdb.Guard` reads one and as pgconn does: the string starts with `postgres://` or `postgresql://` in exactly that case (Go lowercases a scheme, pgconn does not, so `POSTGRES://` is a key/value string to it), is judged as given (no whitespace anywhere, so nothing is trimmed) with no `#`, has a query that `url.ParseQuery` reads without error and without an `@` (libpq ends the user at the first `@` before a `/`, even in the query, and Go's `Query()` silently drops a query it cannot read, so each shows a reader a host the other does not), sets no `host`, `hostaddr`, `dbname`, `database` or `service` in it in any case, is not neon.tech (escaped or not), and names a host, none of them empty, every one local: each of a comma list and each fallback pgconn reports. It is also refused when it names the database of the repo `.env`'s `DATABASE_URL` (the last one the file sets, as Node reads it): the same database name on a host and port that either one tries, with `localhost`, `127.0.0.1` and `::1` counted as one host, whatever the user or options. The file is read for that comparison and nothing else, and a file that cannot be read, or sets `DATABASE_URL` to a value dotenv readers disagree on (an unclosed quote, text after the closing quote, a `#` that touches the text), refuses the run. The child gets neither `DATABASE_URL` (or any `DATABASE_URL*`) nor `DISCORD_BOT_DATABASE_URL`, nor a credential: `GH_TOKEN`, `GITHUB_TOKEN`, `VERCEL_*`, `AWS_*`, `POSTGRES_*`, `PGPASSWORD`, `PGSERVICE`, `PGHOSTADDR`, and any name ending `_SECRET`, `_TOKEN`, `_PASSWORD` or `_KEY`, whatever the case of the name, except `TEST_DATABASE_URL` and `BOT_APP_PASSWORD` (a test that needs another sets it itself). A command runs in a process group (a job object of its own on Windows, the child created suspended and put in it before it runs) and passes or fails by how its program exits: when it does, everything it started is ended, so a server a test forgot neither outlives the call nor holds it up. The same happens at the 15 minute timeout, with a 30 s bound on the call at the most, and only the last 1 MB of output is kept. Whatever a tool prints reaches the agent without escape sequences, control, format, variation-selector or line-separator characters, and a URL's user and password in a failure line, to its last `@`, are `***` (the line is cleaned first, then redacted, then cut). `buzz_status` names the Vercel project that failed. A handler that panics answers a tool error and the session goes on.
+Images stored before Go did this work are WebP. The public routes serve whichever type is stored.
 
-`TestBudget` reads `sites/backend/cmd/buzz-mcp/budget.txt`, the byte caps of `tools/list`, `resources/list` and each typical response. The Go SDK wraps every list in an envelope (`resultType`, `_meta`, `ttlMs`, `cacheScope`) that this server does not write; the budget counts `{"tools":[...]}` and `{"resources":[...]}`. `TestServerOverStdio` runs the server as a child.
+### Serving them
 
-## Run it
+- `/page-image/:id` serves any stored page image.
+- `/board/photo/:id` serves a photo only while its owner holds a board seat.
+- Both let browsers cache the image for a year, because a changed photo gets a new address. A missing image is cached for one minute, and a failed read is never cached.
+- After a photo upload, the settings page calls the `refreshBoard` server action. Go cannot clear the web app's cache itself.
 
-From `sites/backend`, or through `bun run --cwd sites/backend <script>`:
+### Resumes
 
-| Script | Runs |
+Resumes are stored in the database as base64 text. An officer's download writes a `resume.download` audit row before it returns the file.
+
+## Events and check-in
+
+### The check-in code
+
+Each event has a stored key. The code on the slide is that key plus a signature made from `AUTH_SECRET` (`internal/checkincode`).
+
+- The code stays the same until an officer makes a new one. The old one stops working at once.
+- Changing `AUTH_SECRET` changes every code.
+- Without a usable `AUTH_SECRET`, check-in stops working. It never falls back to an unsigned code.
+
+### Checking in
+
+- A member can check in from two hours before the start until a day after it.
+- Go looks the event up first, then locks it and checks everything again, because an officer may have closed it in between.
+- The unique key in the database decides a double tap, not an earlier read.
+- The points the event is worth at that moment are saved with the check-in. A row in the points ledger is written in the same transaction.
+- An officer can add someone by hand, past the seat limit. Removing a check-in writes a second ledger row that cancels the first.
+
+### RSVPs and the waitlist
+
+- When an event is full, a member joins a waitlist. A freed seat goes to the first person in line, in the same transaction.
+- Every action that can free a seat also moves the line up: a cancel, an edit, a restore and a new RSVP.
+- Nobody is moved onto a seat of an event that has started or is archived.
+- Lowering the seat limit removes nobody.
+- Waitlist times are stored in whole milliseconds. A finer time would show a member one place too low.
+
+### Recurring events
+
+A series is a set of ordinary event rows, made together. "The same time each week" means the same time on the clock in Atlanta, so an 8 pm meeting stays at 8 pm when the clocks change. An edit applies to one event or to it and every later one.
+
+### The calendar feed
+
+- `/events.ics` is the feed people subscribe to. Vercel's cache keeps it for an hour.
+- If the database cannot be read, it answers 503. It never sends an empty calendar, because subscribers would see every event cancelled.
+- `/events/:id/calendar.ics` is what the "Add to calendar" links open. It is not the emailed invite, so someone who uses both sees the event twice.
+
+## Elections
+
+An election moves through nominating, voting, closed and published. [README.md](../README.md#elections) describes what members and officers see.
+
+### Changing the phase
+
+`internal/election` is the only code that changes a phase. An officer's button, the daily job and a member's visit all go through `Flow.Advance` or `Flow.RunScheduledFlips`.
+
+- A scheduled change happens on the first visit to the elections pages after its time. The daily job at 09:00 UTC catches the rest.
+- A nomination, a vote or a position edit either lands before the change or sees the new phase. The locks in [Lock order](#lock-order) guarantee that.
+- After the closing time, a vote is refused even if nothing has changed the phase yet.
+
+### Ballot secrecy
+
+**Nobody may be able to work out who voted for whom, not even someone who can read the database.** Two tables make that possible:
+
+- `buzz_election_voter` says who voted.
+- `buzz_election_ballot` says what was chosen. It holds no member and no time.
+
+The rules:
+
+- Never add a value that links a row in one table to a row in the other, such as a time or a shared id. The position is the only thing both hold.
+- Never write a query that names both tables, not even for an export.
+- Never log a vote or write an audit row for one.
+- Closing an election rewrites its ballots in random order with new ids. Do not remove that step: without it, the order of the rows would match the order of the voters.
+
+The tests are `TestNoQueryJoinsVoterToBallot`, `TestAVoteWritesVoterAndBallotWithNoValueInCommon`, `TestBallotsStoreWhatWasChosenWithNoVoter`, `TestVotingLeavesNoTraceInTheLogOrTheAudit` and `TestBallotShuffleAtClose`.
+
+### Positions with several winners
+
+`seats` on `buzz_election_position` says how many people win, up to 10. Voters rank that many candidates. With 3 seats, a first choice is worth 3 points, a second 2 and a third 1. The counting is in `internal/election/count.go`.
+
+The database refuses a ballot without points on such a position. That matters for a rollback: see [Rolling back](#rolling-back).
+
+## The outbox
+
+When an election opens nominations, opens voting or publishes results, the chapter emails its members and posts in Discord. That can take longer than one request may last, so the announcement is saved first and sent afterwards.
+
+1. The phase change writes a row in `buzz_election_announcement`, in its own transaction. If the change fails, there is no announcement.
+2. A **drain** claims the row, emails five members at a time and saves its place after each batch.
+3. When everyone has been told, the row is marked as sent.
+
+Closing the polls and reopening nominations are not announced.
+
+### What starts a drain
+
+- **An officer's click.** It sends for up to 5 seconds in the same call. The officer sees how many went out, and whether some are left.
+- **A visit to an elections page, or a vote, that changed the phase.** Go adds the header `x-buzz-drain` to its answer. The web app then calls `/internal/election/announcements/drain`, after it has answered the visitor.
+- **The daily job at 09:00 UTC.** It finishes whatever the others left.
+
+### What it guarantees
+
+- Two drains never work on one row. A claim lasts two minutes and is renewed after each batch.
+- If a drain dies, the next one continues from the saved place. At most one batch is emailed twice.
+- The Discord post is claimed before it is sent, so it is never posted twice. If the drain dies during the post, the result stays `pending`.
+- If the election has moved on, the old announcement is closed unsent, because it is no longer true.
+
+Only Go reads or writes this table. The code is `internal/election/outbox.go`, and the tests are in `tests/election/outbox_test.go`.
+
+## Email and Discord posts
+
+`internal/mail` sends email. `internal/notify` decides what to send and to whom. A failed send is counted and logged, and it never undoes the change it belongs to.
+
+| Message | Sent when |
 | --- | --- |
-| `dev` | `go run ./cmd/server` |
-| `db:migrate` | `go run ./cmd/buzzctl migrate up buzz`, on `DATABASE_URL` (a disposable database only; the root `bun run db:migrate` runs it) |
-| `mcp` | `go run ./cmd/buzz-mcp`, the MCP server over stdio (`.mcp.json` runs the same from the repo root) |
-| `typecheck` | `go vet ./... && go build ./...` |
-| `lint` | `go tool -modfile=tools/go.mod golangci-lint run` |
-| `test` | `go test -short ./...`, which skips the database tests |
-| `test:db` | `go test -count=1 -p 4 -parallel 4 ./...`; the database tests need `TEST_DATABASE_URL` and skip without it |
+| Calendar invite or cancellation | A member RSVPs or cancels, or an officer moves, archives or restores an event |
+| "A seat opened" | A member moves off a waitlist. They get this even with event emails switched off, because the seat is already theirs |
+| Committee decision | An officer decides on an application |
+| Election announcement | See [The outbox](#the-outbox) |
+| Post in the Discord channel | An event moves, is archived or is restored, or an election is announced |
 
-**Where tests live.** A test that uses only a package's exported API is in `sites/backend/tests/<area>` (`election`, `audit`, `notify`, `cron`, and the bot's `bot/discord` and `bot/client`), as `package <area>_test`, so the compiler holds it to that API; there is no `go.mod` there, so `./...` covers it. A test that sets an unexported hook (`svc.limit`, `Service.now`), reads an unexported name or shares a helper with a test that does stays beside its code: every `internal/rpc/*` service test, the golden tests, the `cmd/*` tests (a `main` package cannot be imported), `internal/auth`'s (`cookie_test.go` reads the rig of `auth_test.go`) and the `mail`, `migrate` and `db/queries` tests. A moved test does not count toward its package's coverage unless the run has `-coverpkg=./internal/...`. In `.golangci.yml`, `bot-package` lets `tests/bot` import `internal/bot`, and `buzz-schema` keeps `tests/bot` off `internal/db/buzz`, as it does `internal/bot`.
+### Which mail account
 
-`bun run check` from the repo root runs `lint`, `typecheck`, `test` and `test:db` here through turbo (inputs and env in `sites/backend/turbo.json`). The `go` job in `.github/workflows/ci.yml` runs the same checks with `-race` on tests, in two shards: `peak-memory` runs the one test `SLOW_TEST` names, and `rest` runs every other one against a Postgres 18 service (set to `fsync = off`: the databases are throwaway). The `go-static` job runs at the same time, one leg each for golangci-lint, `go tool -modfile=tools/go.mod govulncheck ./...` and a check that sqlc's output is fresh. Before its tests the `rest` shard builds a database from zero with `buzzctl migrate up buzz` and `up bot` as `migration_owner` (twice, and two at once), so the baseline is what makes `bot_app`. The tests run with `PG_DUMP` set to the Postgres 18 container's `pg_dump`, which `internal/migrate`'s test reads the schema with. `go test -race` needs cgo, so on Windows point `CC` at a 64-bit gcc.
+- **Resend** is used when both `RESEND_API_KEY` and `MAIL_FROM` are set.
+- **Gmail** is used otherwise, with `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+- With neither, nothing is sent, and RSVPs still work.
 
-## The database layer
+`MAIL_FROM` must be one plain address on a domain verified in Resend. If it is not, the key is ignored and the log says so at startup.
 
-goose owns the DDL (P33). The migrations are the one source of the schema: sqlc reads them and the test databases are built from them.
+### Switching to Resend
 
-| Path | What it is |
+The admin of a Google organisation can turn off the kind of sign-in Gmail needs here. Resend avoids that.
+
+1. In Resend, add a domain the chapter controls. A `vercel.app` address cannot be verified.
+2. Add the DNS records Resend lists, and wait until it shows the domain as verified.
+3. Send a test invite and a test cancellation to a Gmail and an Outlook inbox. Check that they arrive as invites, not as attachments.
+4. Set `RESEND_API_KEY` and `MAIL_FROM` in Vercel and redeploy.
+
+Switch when few upcoming events have RSVPs. Invites already sent name the Gmail address as the organizer, and some calendars ignore an update from a different one. To go back, remove either variable and redeploy.
+
+### Sending limits
+
+| Account | Limit |
 | --- | --- |
-| `db/migrations/buzz`, `db/migrations/bot` | the goose migrations, plain SQL. `00001_baseline.sql` of each is a `pg_dump` of what the Drizzle migrations 0000 to 0022 (buzz) and 0000 to 0005 (the bot) made, less the dump's session settings, and with the twelve `CHECK`s that use `IN` or `BETWEEN` written as Drizzle wrote them (pg_dump's text for those reads back as another expression, so a database built from the dump would dump differently from one Drizzle built); the bot's also takes care of `bot_app` first, in a `DO` block: it makes the role when the server has none (no password in the SQL: the operator sets it, `docs/discord-bot/SETUP.md`), refuses one that has superuser, bypassrls, inherit or createrole, and sets the role's three timeouts either way (that takes the role's creator, which the owner who made it first, as SETUP.md has it, is). It ends with `REVOKE ... FROM PUBLIC` on the schema, its tables, sequences and functions, as the Drizzle migration did. An applied file never changes. `buzz/00002_drop_parity_diff.sql` drops `buzz_parity_diff`, the table shadow mode wrote, which the baseline still makes because a database Drizzle built has it. `db/migrations/drizzle-dump/{buzz,bot}.sql` are what `pg_dump` writes for a database Drizzle built (the old derived dumps, kept whole): the schema production has, which `adopt` compares with and `TestAdoptLeavesTheSchemaAsItWas` holds the baseline to. `db/migrations/migrations.go` embeds all of it and gives `BuzzSQL` and `BotSQL`, the Up sections as plain SQL for the tests that read the schema as text |
-| `internal/migrate` | `Up`: applies what is pending, one run at a time under goose's advisory lock, into `public.goose_db_version` (buzz) or `discord_bot.goose_db_version` (bot). `Adopt`: records the baseline as applied on a database Drizzle built. `Up` refuses such a database and says to adopt it |
-| `cmd/buzzctl` | `buzzctl migrate up buzz\|bot` and `buzzctl migrate adopt buzz\|bot`, on `DATABASE_URL_UNPOOLED` when it is set, else `DATABASE_URL`, which is the pooled string on Vercel. A session lock cannot cross a pooler, so a Neon pooled host is mapped to its direct one (`db.DirectURL`, the inverse of `PoolerURL`: the `-pooler` of the first label goes) and any other `-pooler` host is refused. Every connection runs with `statement_timeout = 10min`, over the 10 s the owner's role carries for the request path, and `lock_timeout = 3s`, so a change to a table the app is using gives up (55P03) instead of queueing behind its transactions: run it again. When both URL variables are set they must name the same host, database and user once mapped, or it refuses; it prints `<set>: migrating <host>/<database>` (no user, no password) before it runs. `adopt`'s `pg_dump` reads a remote host over `sslmode=verify-full` against the system roots, as the pgx connection does, or against the bundle in `PGSSLROOTCERT` when it is set (a libpq built for Windows finds no system roots: there, point it at a CA bundle such as Git for Windows' `mingw64/etc/ssl/certs/ca-bundle.crt`). `adopt` reads a read-only `pg_dump` (`PG_DUMP` if set, else the one on the PATH; use the server's major version) |
-| `sqlc.yaml`, `db/queries/buzz` | sqlc (pgx/v5) turns the queries into `internal/db/buzz`, reading the migration directories. Generate with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate` |
-| `internal/db` | `Connect`: a pgxpool of at most 5 connections, idle 10 s, dial 5 s, on the Neon `-pooler` host (a direct connection also starts with `statement_timeout = 10s`; the pooler refuses a startup parameter, so there the owner sets it on the role: `ALTER ROLE <role> SET statement_timeout = '10s'`) (`PoolerURL` makes the same pooled-host rewrite as `packages/auth/src/pooled-url.ts` does for the web's pool). `Check` is `SELECT 1` with a timeout. A remote host is reached only over TLS that verifies the certificate: `sslmode=require` is upgraded (pgx reads it as encrypt without checking, node-postgres as verify-full) and a plaintext mode is refused. `MigrationConfig` is the same TLS rule for a migration, on the direct endpoint |
-| `internal/testdb` | `New(t)` returns a pool and URL on a database cloned from a template that goose built from the buzz migrations, and drops it after the test. `Guard` refuses any `TEST_DATABASE_URL` whose primary or fallback host, as pgx parses it, is not localhost, 127.0.0.1, ::1 or a unix socket, that names neon.tech, or that sets `host`, `hostaddr`, `dbname`, `database` or `service` in its query. The pool is `db.Connect`'s, so it keeps the request path's 10 s `statement_timeout`; a test that seeds thousands of rows in one statement lifts it for that transaction alone (`fixture.bulk` in `internal/rpc/event`: `SET LOCAL statement_timeout = 0`), because the cost is per row and a busy test server has pushed a 5000-row insert past 10 s while one-row statements still answered in milliseconds |
-| `internal/ratelimit` | `buzz_rate_limit`: a fixed window counter, one row per key (a key, a window start and a count), shared by every instance of the service |
-| `internal/terms` | the Atlanta school year, semesters and reporting periods, with `time/tzdata` embedded. The web keeps its own copy of the terms in `sites/web/src/lib/terms.ts` |
-| `internal/aggregates` | `asInt` and `asDate` for what pgx returns from `sum`, `count`, `min` and `max`. The expressions stay in SQL |
-| `internal/imageproc` | `Headshot` (400 by 400, at most 200 KB) and `PageImage` (at most 1600 by 10000, 1 MB) re-encode an upload of at most 5 MB, a JPEG, PNG or WebP of at most 40 megapixels, into a new JPEG (q82 and q80), or a PNG for a page image with real transparency: upright by its EXIF orientation, first frame of an animated WebP, no metadata, ETag the first 32 hex digits of the SHA-256. It reads the header first and refuses an image that would take too much memory to decode. Standard library and `golang.org/x/image` only, so it builds without cgo. Migration `00004_image_types.sql` widens the two `contentType` CHECKs to `image/webp`, `image/jpeg` and `image/png` (rows already stored stay WebP). The headshot and page-image routes (`cmd/server/uploads.go`) call it; sharp is gone from the web app |
-| `internal/db/bot`, `db/queries/bot` | the Discord bot's database layer, see below |
+| Resend, Free plan | 100 emails a day, 3,000 a month, counted per recipient |
+| Resend, any plan | 10 requests a second for the whole team. One copy of the service stays under 8 |
+| Gmail | About 500 a day, or 2,000 on Workspace |
 
-**Adding a migration.** A new numbered file in `db/migrations/buzz` (`00002_<name>.sql`, `-- +goose Up`, plain SQL; `-- +goose StatementBegin` and `StatementEnd` around a statement with a `;` in its body), then `sqlc generate`. CI builds a database from zero with `buzzctl migrate up`, twice and at once, and fails on a stale `internal/db`. The Next build does not migrate: the backend service's production build runs `buzzctl migrate up buzz` before `go build` (see Deploying), so a failed migration fails that build. Nothing in TypeScript mirrors a table, except the four Auth.js tables that `packages/auth/src/tables.ts` maps (`tests/web/auth-tables.test.ts` checks its columns against the migrated database). A public page that reads a table with plain SQL (`sites/web/src/data`) names its columns in the query, and `tests/web/public-loaders.integration.test.ts` runs each loader against the migrated database. The bot's migrations are the owner's, by hand, before the code that needs them.
+These are the limits as last checked. Look at the provider's site before you rely on them. An election announcement to every member can pass the Free plan's daily limit. A refused email is not tried again later.
 
-**Adopting a database Drizzle built (once, before the P33 merge).** Production already has every table, so the baseline must be recorded, not run. With the owner's direct `DATABASE_URL`, and a `pg_dump` of the server's major version:
+**A member can cause at most 8 calendar emails an hour:** 4 for their own RSVPs and cancels, and 4 for seats that opened for them. Without a limit, one account that RSVPs and cancels in a loop could use up the day's quota for everyone. The two counts are separate, so a member's own clicks can never silence the news that a seat is theirs.
 
-```
-cd sites/backend
-go run ./cmd/buzzctl migrate adopt buzz
-go run ./cmd/buzzctl migrate adopt bot
-```
+When the count is used up, the RSVP still works and only the email is skipped. The log says `invite email withheld`. If you see that often, many accounts may be doing it together: lower the numbers in `internal/ratelimit`, or move to a paid Resend plan.
 
-`adopt` takes a read-only `pg_dump --schema-only` of the schema (leaving out Drizzle's ledgers and goose's), compares it with `db/migrations/drizzle-dump` line by line (comments, session settings, installed extensions and Neon's `pg_attver` column options aside, and each table's columns and constraints as a set, since a column added again sits last), and only if they are the same makes the goose ledger and records version 1. It does not read Drizzle's ledger, because production's has four rows that match no file. On a difference it prints the lines (`-` in the baseline only, `+` in the database only) and records nothing. Run again it changes nothing. Drizzle's ledgers (`drizzle.__drizzle_migrations`, `discord_bot.drizzle_migrations`) are left as they are. Nothing else touches the database: the dump reads, and the ledger is the only write.
+### How long a send may take
 
-**Why `QueryExecModeCacheDescribe`.** pgx's default mode makes named prepared statements, and Neon's pooler is PgBouncer in transaction mode, which can hand the next transaction a different server connection. This mode caches only each statement's types and sends the query itself unnamed, in one round trip once cached. It does not depend on A9 below, which stays unproven.
+- A member's own invite gets 8 seconds, so the answer arrives before the web app gives up at 15.
+- Everything else gets up to 45 seconds, even if the browser has gone. A member who is not told keeps the wrong time in their calendar, and nothing sends it again.
+- Five emails are sent at a time.
 
-**Drizzle migration 0020** gave the 37 columns that had a TypeScript-only `$defaultFn` (14 `crypto.randomUUID()` ids and 23 `new Date()` timestamps) SQL defaults, `gen_random_uuid()::text` and `now()`, so an insert from Go gets the same kind of value as one from Drizzle did. Drizzle's `$onUpdate` has no SQL form without a trigger, so every Go `UPDATE` sets `updatedAt = now()` itself, and so does every `INSERT` into a table whose `updatedAt` has no default (`buzz_mentorship_enrollment`, `buzz_kin_group`).
+## Members and the board
 
-## The Discord bot library
+### Roles
 
-`internal/bot` is the Discord bot, ported from `sites/discord-bot/src` (deleted; the `Ports` column keeps its file names as provenance). The packages below serve every request from Discord through `internal/bot/endpoint`, which the web app's relay reaches (see "The bot's endpoint"), and the daily reminders run in Go (see "The bot's reminders"). A Go test file opens with a `// ports:` line naming the TypeScript test it was ported from, and its cases keep that test's titles.
+- Only a super admin changes roles, and nobody can change their own. So there is always at least one super admin.
+- `SetRole` reads the caller's role again inside its transaction. Two super admins who demote each other at the same moment cannot both succeed.
+- Winning an election never changes a role. `Handover` only lists who won and who has access.
 
-| Package | Ports | What it holds |
+### Removing an account
+
+Removing an account keeps the row in `buzz_user` but takes the person out of it, so check-ins, points and election records still add up. The name becomes "Former member" and the email ends in `@removed.invalid`. Everything personal is deleted.
+
+**That email ending is what marks a removed account.** Two rules follow:
+
+- A new query that lists or emails members must leave those rows out, as `member.sql` and `election.sql` do.
+- A new table that holds something personal must be cleared in `db/queries/buzz/removal.sql`.
+
+Officers must be demoted before they can be removed. An approved candidate cannot be removed while an election of this school year is voting. The daily elections job clears anything that was written to a removed account afterwards.
+
+### Who is on the board
+
+The board page, the officer handover page, the photo upload and the photo route all follow one rule. It is written twice: `internal/rpc/headshot/board.go` and `sites/web/src/data/board-seats.ts`. **Change both together.** The full rule is in the comment above `boardFromResults`. In short:
+
+- It starts from the last full election and applies each later one, so a special election replaces only its own positions.
+- If a winner's account was removed, the seat stays open. The runner-up does not get it.
+
+## Scheduled jobs
+
+Vercel calls both jobs with `Authorization: Bearer $CRON_SECRET`. The schedules are in `vercel.toml`.
+
+| Job | Time (UTC) | What it does |
 | --- | --- | --- |
-| `internal/bot/lib` | `src/lib` | Settings read lazily from the environment, with a `ConfigError` that never holds a value. Dates in a guild's time zone, with `time/tzdata` embedded. `COMMAND_POLICY` and `Authorize`, deny by default. `IsSnowflake`, `Field`, the bounded body read, and `ParsePermissions`, which gives a `*big.Int` because the bits pass 2^53 and the text allows more than 64 |
-| `internal/bot/discord` | `verify.ts`, `interactions.ts`, `outbound.ts`, `channel-permissions.ts` | The Ed25519 check on the raw body (header shape, 5 minute skew, 64 KB limit), the strict parsers over decoded JSON, the wire constants from discord-api-types, and the builders of every body the bot sends, with the exact `allowed_mentions` and flags |
-| `internal/bot/discord/safetext` | `safe-text.ts` | The render boundary: `SafeText` and `PlainText` that only this package builds, escaping, truncation and chunking of untrusted text, mentions and timestamps |
-| `internal/bot/discord/client` | `client.ts` | The one REST client. Every send passes the managed channel check first, and a thread is judged by the parent Discord reports |
-| `internal/bot/handlers` | `src/handlers`: `router.ts`, `ping.ts`, `setup.ts`, `config.ts`, `mytasks.ts`, `event.ts`, `club-roles.ts`, `render.ts`, `dependencies.ts`; `src/tasks` for `/task`; `src/events/workflow.ts` and the drawing half of `overview.ts` for `/event` | The router and the commands, see "The bot's endpoint" |
-| `internal/bot/events` | `src/events`: `input.ts`, `steps.ts`, the rendering half of `overview.ts` | What an event's name and date may be, its checklist with the step buttons, and the overview text. Pure: rows in, text and buttons out, nothing sent or read |
-| `internal/bot/endpoint` | `src/http/interactions.ts` | The two internal routes, see "The bot's endpoint" |
-| `internal/bot/testsupport` | `test/support` | Fixtures shared by the bot's tests: placeholder IDs, a signer standing in for Discord, the hostile text list |
+| `/api/cron/elections` | 09:00 | Changes election phases that are due, sends owed announcements, and cleans up removed accounts |
+| `/api/cron/discord-reminders` | 15:00 and 17:00 | [The bot's reminders](#the-bots-reminders). The second run only recovers a failed first one |
 
-**One way out.** golangci-lint's `forbidigo` refuses `http.Client`, `http.Get`, `http.NewRequest` and the client methods `Do`, `Post` and `Head` anywhere under `internal/bot` except `internal/bot/discord/client` and test files. The patterns are source text, so they read `http.`; `pkg: ^net/http$` keeps a header's `Get` out of it.
-
-**Bodies.** `Body[K]` takes its kind from a type parameter, but `SerializeDirectResponse` and `IsEphemeralInitialResponse` read the JSON, never the kind, so a body converted to another kind is still judged by what it would post.
-
-**Text.** Go strings are UTF-8 and Discord counts UTF-16. Lengths are counted in UTF-16 units (`TextLength`), and an invalid byte stands in for a lone surrogate and is removed with them. The standard library has no grapheme segmentation, no Emoji, Extended_Pictographic or Default_Ignorable property and no normalization, so `safetext` carries its own. `unicode_tables.go` is generated by `go generate ./internal/bot/discord/safetext` from the Unicode Character Database for the Go toolchain's `unicode.Version` (17.0.0), and a test fails when a Go upgrade moves that version. Normalization is `golang.org/x/text/unicode/norm`, already in `go.sum` through protovalidate and now a direct dependency. `testdata/golden.json` holds what the TypeScript bot returned for a corpus of hostile and awkward text (frozen output, edited only on purpose), and `TestGolden` requires byte-identical output.
-
-**Known differences from the TypeScript.** `encoding/json` turns a lone surrogate escape into U+FFFD, which stays visible, where the TypeScript dropped it; Discord does not send them. Numbers that must be whole (types, positions, flags) are refused when they are not, where JavaScript kept 1.5. The secret check of the cron routes is `internal/cron` (see "Elections, the officer's side" and "The election cron").
+- These addresses are public, so the secret is the only protection. Headers such as `x-vercel-cron-*` prove nothing, because anyone can send them.
+- **If `CRON_SECRET` is missing or shorter than 32 characters, both jobs answer 401 and nothing runs.** Look for `CRON_SECRET is unset or too short` in the log at startup.
+- A job that has started finishes even if the caller hangs up.
+- On the Hobby plan, a job can start at any point within its hour.
 
 ## The bot's endpoint
 
-Discord calls `/api/discord/interactions`, a Next route (`sites/web/src/app/api/discord/interactions/route.ts`) over `sites/web/src/server/discord-relay.ts`. The relay reads only `DISCORD_PUBLIC_KEY`, per request and never through `src/env.ts`, so the public site builds without it. It answers 401 for a missing or malformed signature header, 413 for a body over 64 KB, 401 for a bad Ed25519 signature or a timestamp more than 5 minutes off, and 400 for a body that is not UTF-8 JSON. It answers Discord's ping (type 1) itself. Everything else goes to Go as the raw bytes plus the two signature headers, to `/internal/discord/interactions` over `PRIVATE_API_URL` with `BACKEND_INTERNAL_SECRET`, with a redirect treated as an error. Go verifies everything again, and checks the application and the allowed servers; the relay passes Go's 403 on as 403.
+Discord calls `/api/discord/interactions`, which is a Next route. It is a **relay**: it checks the request and passes it to Go over the private address. The code is `sites/web/src/server/discord-relay.ts` and `internal/bot/endpoint`. For what the bot does, read [discord-bot/README.md](discord-bot/README.md).
 
-Go answers every command and every custom_id prefix of a button, select and modal. `internal/bot/handlers/testdata/routes.golden.json` lists them (a subcommand as `name sub`), and Go writes it from its own router (`go test ./internal/bot/handlers -run TestRoutesGolden -update` from `sites/backend`; `TestRoutesGoldenIsWhatTheRouterAnswers` fails when the file is stale). A command's reply can carry a prefix only if the router answers it, which the golden checks. There is no list in the web app to keep, no held-back set and no TypeScript router to fall back to: the way back is `git revert` or Vercel Instant Rollback.
+### What happens to one command
 
-**Why a relay and not a rewrite.** The plan rewrites `/api/discord/interactions` straight to Go only if A5 and A12 hold (see "Assumptions to prove"), and neither has been proven, so the endpoint stays this Next relay, and `tests/repo/deploy.test.ts` pins that no rewrite sends it to the backend. A5 is what lets a Go handler keep working after it has flushed its reply, which the relay's `after()` does now. A12 is a cold Go start plus a Neon wake inside Discord's 3 seconds, and the relay waits 2.5 s now and shows the fixed "try again" reply when Go is slower. Prove both on a preview, tick them, and the route can become a rewrite.
+1. The relay checks Discord's signature. It answers Discord's ping itself.
+2. It sends the untouched body and the signature to `/internal/discord/interactions`.
+3. Go checks the signature again, and that the app and the server are allowed.
+4. Go answers `{"reply": ..., "deferred": ...}`. The reply goes to Discord. `deferred` is there only when more work is needed.
+5. After the reply, the relay sends `deferred` back to `/internal/discord/deferred`, and Go does the work.
 
-| Route | Answer |
-| --- | --- |
-| `POST /internal/discord/interactions` | `{"reply": <the JSON for Discord>, "deferred": "<sealed text>"}`. `deferred` is there when the route has work after the acknowledgement |
-| `POST /internal/discord/deferred` | the sealed text as the body; `204` once the work is done |
+There are two steps because Discord waits only 3 seconds. The relay waits 2.5 seconds for Go. If Go is slower, or its reply could be seen by others, the member gets a private "try again" message.
 
-Both sit under `/internal`, outside every path the public rewrites send here (`/api/backend`, the two cron paths, `/events.ics` and `/events/<id>/calendar.ics`), and answer only a caller that holds `BACKEND_INTERNAL_SECRET` (`x-buzz-internal`, checked before anything is routed or read, as for `/rpc`). P2's root `vercel.toml` must keep it so: no rewrite `source` may match `/internal`.
+### Rules
 
-**Go checks again.** The relay forwards the raw body and Discord's two signature headers. Go verifies the Ed25519 signature over those bytes, the five minute skew, the 64 KB limit, the application and the allowed servers itself, so a request that arrives with the secret but without a valid signature, or with an old one, is refused (`401`, `403`, `413`). Only `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS` are read, per request, and a missing one is a `500` that names the setting and never holds a value. Nothing of the request, its token or the sealed text is logged.
+- **Nothing may read the body before the relay does.** The signature covers the exact bytes.
+- **The deferred text is sealed.** It holds a token that can reply as the bot, so Go encrypts it with a key made from `BACKEND_INTERNAL_SECRET`. The relay cannot read it. It is good for five minutes.
+- **Deferred work goes through every check again.** An interaction is claimed once in the database, so sending it twice changes nothing twice.
+- **Access is refused unless a rule allows it.** Every action needs an entry in `CommandPolicy` (`internal/bot/lib/permissions.go`), and the router does not build without one.
 
-**What the relay does.** `askGo` waits at most 2.5 s (Discord allows 3). When Go cannot be reached, answers anything but `200` with a reply, or answers one that could post where others can see (`isDirectPayload`, the relay's own check of the reply's type and flags), the member gets the fixed private "try again" reply. There is no retry, because Go claims an interaction only in its deferred work, so nothing has run that a retry would repeat. A `deferred` text goes to `after(...)` (`relayDeferred`), which posts it to `/internal/discord/deferred` and keeps the invocation alive until Go is done, inside the route's `maxDuration` of 60. The relay needs `PRIVATE_API_URL` and `BACKEND_INTERNAL_SECRET`.
+### Why it is not a rewrite
 
-**Deferred work.** What the second request needs is the interaction, which holds the token that lets its holder reply as the bot. The first answer carries it sealed: AES-256-GCM under a key made from `BACKEND_INTERNAL_SECRET` (HMAC-SHA256 of a fixed label), over the exact signed request (signature, timestamp and body). The relay passes the text back unread. The second request opens it, then runs every check of the first on what it holds, so a sealed text is good only while its signature is fresh, and it runs the route again on the longer deadline: the config read, the gate and, for a route that changes state, the claim of the interaction ID, so a replay of either request changes nothing twice. A route that is refused at that point edits the reply with the fixed refusal. Rotating the secret ends the sealed texts in flight, which live five minutes at most.
+Sending Discord straight to Go needs two things nobody has tested on Vercel. `tests/repo/deploy.test.ts` keeps the relay in place until they are.
 
-**Time limits.** The read before the acknowledgement is bounded at 2.2 s (`bot.InteractionDeadline`), which leaves time for the fixed reply. The work after it runs on the 8 s store deadline per statement, and the whole request stops at 55 s (`endpoint.DeferredDeadline`), under the function's 60.
+- **A5:** a Go handler can keep working after it has sent its reply.
+- **A12:** a cold start of Go plus a sleeping database fits in Discord's 3 seconds.
 
-**The router** keeps these guarantees: a route is found by exact match in a map, so `constructor` and `__proto__` find nothing; every route's action is in the policy and in the family of its key; a gate can be made only by `NoRow` and `TierOnly`, and `NewRouter` refuses a copy, a gate for another action, a tier-only gate beside a reply, a gate that does not fit the row its action needs, and a public route that does more than reply. Authorization is `lib.Authorize` or `lib.HoldsTierFor` with an actor parsed from the interaction's own payload, deny by default. Replies are built by the `discord` package, so `allowed_mentions` is exact (`parse: []`, and only the users and roles a message names), and `SerializeDirectResponse` refuses a body that could post publicly.
+### When the bot is off
 
-**Commands:** `/ping`, `/setup` (and its Confirm button), `/config` (its panel and buttons), `/mytasks`, `/task` (`assign`, `edit`, `delete`, `done` and `reopen`, the Confirm button of `delete` and the Mark done button, which anyone can click on a message everyone sees: the click is checked again from its own payload) and `/event` (`create`, `link`, `status`, `list`, `close`, `delete` with its Confirm button, `assign`, `unassign`, `pickup` and `undo`, and the overview's step buttons, which also sit on a public message). `handlers.Posts` is `eventPosts`: `RefreshOverview` reads the event again, draws it, edits the stored overview (reopening an archived post first, and posting a new overview if the message was removed) and draws again, up to three times, if the event, its tasks or its steps changed while it drew; `RetryHandoffs` sends the hand-off a done step is still owed. `/config` re-adding a forum uses both.
+A problem with the bot's settings never stops the rest of the service.
 
-**/event.** A create is a row, then a post, then a write that joins them, and Discord or the database can fail between any two: the row keeps its post attempt until Discord clearly refused the post, so a retry never posts twice (`ClaimEventPostAttempt`, `ReleaseEventPostAttempt`). A step is done by one call, and the message that follows is handed out once by `ClaimStepHandoff`, so two clicks ping once and a crash between claim and send loses the ping rather than sending it twice. `deleteVersion` hashes the JSON of the event's name, date and status, whether its tasks were cut, and each task with its version, written as `JSON.stringify` writes it, so a Confirm button the TypeScript bot drew still matches (`testdata/event-delete-version.golden.json` holds the TypeScript's own hashes). `internal/db/bot` holds the writes (`event_writes.go`, `event_step_writes.go`) and `ListEventTasks`; the step writes lock the step before its event, which the package's lock-order comment says.
+- Without `DISCORD_BOT_DATABASE_URL`, only `/ping` works.
+- With a value that cannot be read, the bot's routes answer 503, and the log names the setting.
 
-**Deploying it.** The Go service reads `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, never `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID` and `ALLOWED_GUILD_IDS`, besides `BACKEND_INTERNAL_SECRET`. Without `DISCORD_BOT_DATABASE_URL` the routes still mount and only `/ping` answers. A value that does not parse, or routes that cannot be built, turn only the bot off: `/internal/discord/*` answers `401` without the internal secret and a fixed `503` with it, the log names the setting and never its value, and the rest of the server runs. The service does not check at start that the URL logs in as `bot_app`, because that query would come before Discord's 3 second deadline on a cold start: the owner checks it once when setting the variable, with `SELECT current_user` on the URL. Only the Go service reads `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN` and `DISCORD_BOT_DATABASE_URL` (and `RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` and `NOTIFY_DISCORD_WEBHOOK_URL`, for the mail and the channel post): the web project needs none of them. Of the bot's settings it reads `DISCORD_PUBLIC_KEY`, besides `PRIVATE_API_URL` and `BACKEND_INTERNAL_SECRET`.
+### Changing a command
 
-**Registering commands.** `buzzctl discord register <guild-id>...` (from `sites/backend`) replaces each server's command list with the one `handlers.Registry` gives: only servers in `ALLOWED_GUILD_IDS`, all checked before the first request, the token never printed, a redirect refused. `--print` writes the JSON and sends nothing. The JSON is held to `cmd/buzzctl/testdata/commands.golden.json`, frozen output of the TypeScript bot's commands: each command Go registers must match its entry byte for byte, so a change to a command's options is an edit to that file. It is the registration step of `docs/discord-bot/SETUP.md`.
+After you change a command, run this in `sites/backend` to update the list of routes:
 
-## The bot's database layer
+```
+go test ./internal/bot/handlers -run TestRoutesGolden -update
+```
 
-`internal/db/bot` holds every statement the bot sends to the `discord_bot` schema, as the `bot_app` role. Nothing else may name that schema. depguard keeps other packages from importing it (only `internal/bot` and `cmd` may, and it may not import `internal/db/buzz`), and `TestOnlyThisPackageNamesTheBotSchema` fails on any other Go file that writes `discord_bot`.
+If its options changed, also edit `cmd/buzzctl/testdata/commands.golden.json`. Then register the commands with Discord:
 
-- `bot.Open(ctx, url)` builds the pool from `DISCORD_BOT_DATABASE_URL`, through `db.Connect`, so it has the same limits and exec mode as buzz's. `Store` wraps it with a deadline: 8 s, or `InteractionDeadline` (2.2 s) for a handler Discord is waiting on.
-- Every write goes through `transact` (`write` for a single statement, such as an interaction claim) and every read through the pool. `transact` runs the write in one transaction at the default isolation, read committed, which the task quotas need. It sets `SET LOCAL statement_timeout`, `idle_in_transaction_session_timeout` and `transaction_timeout` (Postgres 17) to the deadline, so the server cancels a slow statement, ends a transaction the caller left idle and bounds the whole of it, and its locks go. A COMMIT already sent gets up to two seconds more; a caller told `Unavailable` may still have had that one reply lost. `transact` sets `transaction_timeout` only when the server reports Postgres 17 or later; `docs/discord-bot/SETUP.md` requires 17 or later. The lock order is in the package comment.
-- Failures are `*bot.Error`: a category and a SQLSTATE, never the driver's message. `errors.As` reads them.
-- The database has no triggers, so `updateRecorded` does what they did around an update of the seven tracked tables: it locks the rows in key order, keeps each old row in `row_versions`, moves `updated_at` only when something else changed, and refuses what the triggers refused (a deleted row brought back, a closed event reopened, a change under a closed or deleted event, an unknown time zone). Its table, column and where text come from the caller's code; only values are bound.
-- `testdb.NewBot(t)` clones a database that `migration_owner` built with goose from the bot migrations (`buzzctl migrate up bot`'s code) and returns the superuser's pool and one logged in as `bot_app`. It makes `migration_owner` and `other_role` if the server has none, lets the baseline make `bot_app` with its three `ALTER ROLE ... SET` defaults, and gives `bot_app` `BOT_APP_PASSWORD`, or a fixed one for a throwaway server. Roles are cluster-wide, so whatever applies the bot baseline, which alters `bot_app`, holds `testdb.LockBotRoles`: an advisory lock taken in the server's `postgres` database, because a lock belongs to one database and the tests of a server may use several.
-- The tests were ported from the TypeScript bot's `test/db` (access-layer, db-rules, history-and-rules, error-codes, schema-isolation, config-writes) and `test/db-concurrency`; each case names its source in a `// ports:` comment. The task writes keep their quotas (100 live tasks an event, 50 tasks created or reassigned per officer a day, `maxTasksPerEvent` and `maxActionsPerDay` in `task_rules.go`) under advisory locks, which is why `transact` stays at read committed. The `bot-db` job of `.github/workflows/ci.yml` runs the package on Postgres 18 as `bot_app`.
+```
+go run ./cmd/buzzctl discord register <guild-id>
+```
+
+This **replaces** the server's whole command list. Add `--print` to see what it would send. It works only for servers in `ALLOWED_GUILD_IDS`.
 
 ## The bot's reminders
 
-`internal/bot/reminders` is the daily job (ported from `sites/discord-bot/src/reminders`, deleted) behind `GET /api/cron/discord-reminders`. One invocation (`RunDailyJobs`) runs the task reminders, the event workflow reminders (the same run, under the same job lock, cap and deadlines, counted under `event_` names), the health check, and the expiry of old interaction claims, and answers a fixed `ok` or `internal error` with `Cache-Control: no-store`: nothing of what the run found is in the reply, and the run logs only IDs and fixed text. The route is `cmd/server/botcron.go`, outside the RPC mux (`TestTheBotCronRouteIsNotUnderRPC`), behind `Authorization: Bearer $CRON_SECRET` through `cron.TextHandler`: the same check as the elections cron, a secret under 32 UTF-16 units refuses every call, and the 55 s `cron.RunTimeout` is inside the 60 s the function has.
+`GET /api/cron/discord-reminders` runs `internal/bot/reminders`. One run sends the task and event reminders, checks the bot's health and deletes old interaction claims. It answers only `ok` or `internal error`. The details are in the log and in the table `job_runs`. [RUNBOOK.md](discord-bot/RUNBOOK.md) has the queries and what to do when a run fails.
 
-- **Settings.** `DISCORD_BOT_DATABASE_URL` (the `bot_app` role, not `DATABASE_URL`), `DISCORD_BOT_TOKEN`, `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS` and `CRON_SECRET`, each read when the call is made and never logged. The Discord client is built on each call (`reminders.Production`), so a refused token is not remembered into the next day (`TestBotCronDoesNotRememberARefusedTokenFromAnEarlierRun`).
-- **The slot.** A day's reminders are claimed under the date in the guild's zone when the schedule slot began, `SlotStart`, whose hour is `SlotStartHourUTC` (15), the first of the two crons in the root `vercel.toml` (15:00 and the 17:00 recovery run). `TestBotCronDeploymentSettings` reads that file, and the `maxDuration` of the Discord interactions route, and fails if they and the constants drift apart. The root `vercel.toml` rewrites the path to Go, ahead of the catch-all (`tests/repo/deploy.test.ts` pins it, and a subtest of `TestBotCronDeploymentSettings` reads it); no Next route serves the path.
-- **A hung-up client.** A cron run (this one and the elections one) is not cancelled when the client disconnects: the context is the request's values with `cron.RunTimeout` (55 s) as its only end (`TestARunDoesNotStopWhenTheClientHangsUp`, `TestBotCronFinishesWhenTheClientHangsUpMidRun`). The reminder run takes its work deadline and hard stop from that end as well (`runWindow`): no mark starts later than two database calls before it, so a send that worked is marked and the job's row is closed.
-- **Zones.** The bot saves a guild's zone as typed, after the database has found that exact spelling in `pg_timezone_names`, and does not canonicalise it. PostgreSQL takes any case; Go's lookup does not. A setting this runtime does not know as written is looked up once per run in that same list (`Store.CanonicalTimezone`), and a zone nobody knows fails only that guild (`guild_plan_failed`).
-- **Claims.** A reminder is claimed in `reminder_log` or `event_reminder_log` by one statement that also checks the task, its event, its forum and the guild's switch, sent, then marked with the claim's token. A claim left by a run that died is taken over only once it is 2 minutes old and still allowed, and a third send goes out without pinging. The statements are in `internal/db/bot` (`reminders.sql`, `event_reminders.sql`); the claim checks are tested there (`TestReminderClaimsCheckTheTasksParents`, `TestConcurrencyReminderClaims`).
-- **Tests.** `plan`, `render`, the task run (`reminder-run`), the event run (`event-reminder-run`) and the health check were ported from TypeScript suites, each case under its original title; the run tests use the real schema as `bot_app` and the Discord client over a stub transport. A test of the jobs may name the `discord_bot` schema to seed and read rows as the superuser: `TestOnlyThisPackageNamesTheBotSchema` allows that in the test files of `internal/bot/reminders` and `cmd/server`, and nowhere else outside `internal/db/bot`.
+- **The first schedule and the code must agree.** `SlotStartHourUTC` is 15, the hour of the first run in `vercel.toml`. If you move one, move the other. `TestBotCronDeploymentSettings` checks it.
+- **A reminder is claimed before it is sent**, so two runs do not send it twice. A claim left by a run that died can be taken over after two minutes.
+- **A server's time zone is saved as it was typed.** If it cannot be found, only that server's reminders fail.
 
-## Wiring still to do
+## The bot's code and database
 
-What the deployment needs that no code can check.
+| Package | What it holds |
+| --- | --- |
+| `internal/bot/lib` | Settings, permissions and dates |
+| `internal/bot/discord` | Signature checks and the messages the bot sends |
+| `internal/bot/discord/safetext` | Makes text from members safe to post |
+| `internal/bot/discord/client` | The only code that sends to Discord |
+| `internal/bot/handlers` | The router and the commands |
+| `internal/bot/events` | An event's checklist and overview text |
+| `internal/bot/endpoint` | The two internal routes |
+| `internal/bot/reminders` | The daily run |
+| `internal/db/bot` | Every database statement of the bot |
 
-- **The bot's cron.** The root `vercel.toml` rewrites `/api/cron/discord-reminders` to the backend service (the crons are in it, and `TestBotCronDeploymentSettings` follows them). What is left is the owner's: `DISCORD_BOT_DATABASE_URL`, `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS` and `CRON_SECRET` must be set where the backend service reads them, and the `job_runs` row for `reminders` of the next 15:00 UTC run must be `succeeded` (the RUNBOOK's SQL), with the recovery run doing nothing.
-- **The announcement drain.** `/internal/*` reaches the Go service over the private binding only, never through a public rewrite: `/internal/election/announcements/drain` is reached by the web over `PRIVATE_API_URL` with `BACKEND_INTERNAL_SECRET`, in Next's `after()`, and `tests/repo/deploy.test.ts` fails if a rewrite sends it, or `/rpc`, to the backend. The 09:00 cron backstops an announcement whose drain did not come.
-- **What the backend needs of its deployment.** The Go service's `maxDuration` is at least 60 s, the limit of the Next routes that call it (the `/api/rpc` route, the election pages and the Discord interactions route export `maxDuration = 60`, which the move to Services leaves in place and `tests/repo/deploy.test.ts` pins) and the window the bot's claims go stale by: P2 sets none, so the service has Hobby's 300 s (A4), and a `functions` setting added later must not go under 60, which the same test checks. `PRIVATE_API_URL` is the binding the deploy injects, the backend's private address, and never a public `http` URL: the session cookie and `BACKEND_INTERNAL_SECRET` travel in the headers of every call, so `vercel.toml` sets no value for it and the test fails if it did. `AUTH_SECRET` must be set on the Go service, 32 characters or more (the check-in code's MAC key); without a usable one Go's `Peek`, `CheckIn` and `PresentCode` fail closed.
+The linter holds these borders:
+
+- **Send to Discord only through `internal/bot/discord/client`.** It checks that the bot is allowed to post in that channel.
+- **Put a member's text through `safetext`.** Otherwise a task name could ping the whole server.
+- **Only `internal/db/bot` may name the schema `discord_bot`.** The bot signs in as `bot_app`, which cannot read the site's tables.
+
+Inside `internal/db/bot`:
+
+- Every write goes through `transact` or `write`, which set a time limit in the database too.
+- The database has no triggers. `updateRecorded` keeps the old row in `row_versions` and refuses changes that are not allowed, such as reopening a closed event. Use it for every update of a tracked table.
+- Keep the default isolation level. The limits on how many tasks an officer may create depend on it.
+- The bot needs Postgres 17 or newer.
+
+`internal/bot/discord/safetext/unicode_tables.go` is generated. If a Go upgrade changes its Unicode version, a test fails. Run `go generate ./internal/bot/discord/safetext`.
+
+## The database layer
+
+Two sets of migrations are the only source of the schema. sqlc and the test databases are built from them.
+
+| Set | Folder | Schema | Applied by |
+| --- | --- | --- | --- |
+| `buzz` | `db/migrations/buzz` | `public` | The production build, by itself |
+| `bot` | `db/migrations/bot` | `discord_bot` | The owner, by hand, before the code that needs it |
+
+### Writing a migration
+
+- Add the next numbered file. **Never edit one that has been released:** production has already run it and will not run it again. [AGENTS.md](../AGENTS.md#add-a-table) has the steps.
+- The old version of the site keeps running while the migration runs, and a rollback brings it back. So add things in one release and drop them in a later one, once no live code uses them.
+- There are no down migrations. To undo a change, write a new migration.
+- Production runs Postgres 17 and CI runs 18. Do not use SQL that only 18 has.
+- For the bot, repeat the grants for each new object. Read "Deploy order" in [RUNBOOK.md](discord-bot/RUNBOOK.md) first.
+
+### Running migrations
+
+`go run ./cmd/buzzctl migrate up buzz` (or `bot`), from `sites/backend`:
+
+- It uses `DATABASE_URL_UNPOOLED` if that is set, else `DATABASE_URL`. If both are set and name different databases, it refuses.
+- It needs a direct connection, because its lock does not work through a connection pooler. It works out Neon's direct address from the pooled one.
+- It prints the host and the database first. **Read that line** before you trust the result.
+- It waits 3 seconds for a table that is in use, then stops with `55P03`. Run it again.
+- Two runs at once take turns.
+
+If it says the database was "built by Drizzle", you have a copy from before Go took over the migrations, such as an old backup. Run `migrate adopt` once, as [SETUP.md](discord-bot/SETUP.md) describes for the bot. It compares the schema and records the first migration as done, without changing any table.
+
+### Connections
+
+`internal/db` opens the pool.
+
+- It uses Neon's pooled address, because a direct connection is slow to set up on a cold start.
+- **Keep `QueryExecModeCacheDescribe`.** The usual mode prepares statements on the server, and Neon's pooler may send the next transaction to a different connection.
+- A remote database must use TLS with a certificate that can be verified.
+- A statement may run for 10 seconds. The pooler does not accept that setting from the service, so it has to be set on the database role: `ALTER ROLE <role> SET statement_timeout = '10s'`. Do it again if you create a new role.
+
+## Settings
+
+Set these in Vercel, in the project's environment variables. A change takes effect only after a redeploy. `.env.example` explains each one.
+
+| Variable | If it is missing or wrong |
+| --- | --- |
+| `DATABASE_URL` | The production build fails |
+| `BACKEND_INTERNAL_SECRET` | Every portal page fails. Both services must have the same value |
+| `AUTH_SECRET` | Sign-in and check-in fail |
+| `CRON_SECRET` | No scheduled job runs |
+| `RESEND_API_KEY` and `MAIL_FROM`, or `GMAIL_USER` and `GMAIL_APP_PASSWORD` | No email is sent |
+| `MAIL_REPLY_TO` | Emails have no reply address of their own |
+| `NOTIFY_DISCORD_WEBHOOK_URL` | Nothing is posted in the channel |
+| `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_DATABASE_URL` | The bot does not work |
+| `SITE_URL` | Optional. Without it, links use the production domain that Vercel reports |
+
+- Of the bot's settings, the web app needs only `DISCORD_PUBLIC_KEY`. Go needs all of them.
+- `DISCORD_BOT_DATABASE_URL` is the `bot_app` role, never the same value as `DATABASE_URL`.
+- On Vercel, the service does not start if it cannot work out the site's address. Links in emails would point at `localhost`.
+- Vercel's docs suggest that both services see all of the project's variables. We have not confirmed that a variable can be limited to one service.
+
+To replace a secret that leaked, follow [Handling secrets](../.github/SECURITY.md#handling-secrets).
 
 ## Deploying
 
-One Vercel project, `buzz` (team `sasegt`, Hobby), builds both services from the repo-root `vercel.toml`. Services and the Go runtime are both Vercel betas.
+A merge into `main` deploys both services. [The developer guide](developer-guide.md#release-to-the-live-site) has the release steps. This section covers the project's settings and what to check.
 
-| Where | Setting |
+### Project settings
+
+One Vercel project, `buzz`, in the team `sasegt`, on the Hobby plan. `vercel.toml` at the repo root is its only config file, and `tests/repo/deploy.test.ts` pins it.
+
+| Setting | Value |
 | --- | --- |
-| `[services.frontend]` | `root = "sites/web/"`, `framework = "nextjs"`, the install and build commands the project used before (`cd ../.. && ...`), and a binding that injects the backend's private URL as `PRIVATE_API_URL` |
-| `[services.backend]` | `root = "sites/backend/"`, `framework = "go"`. The Go preset takes `go.mod` from the service root and `cmd/server/main.go` as the entrypoint, so there is no `entrypoint` key (Vercel's own Next plus Go example on vercel.com/backends sets none either) |
-| top level | `bunVersion`, `regions = ["cle1"]`, the three `[[crons]]` and the `[[rewrites]]`; no `[env]` (`SITE_URL` and the Auth.js proxy derive from Vercel's system variables) |
+| Root Directory | The repo root (leave the field empty). `vercel.toml` works only from there |
+| Build, install and output overrides | None. Each service sets its own in `vercel.toml` |
+| Web app | `[services.frontend]`, from `sites/web/` |
+| Backend | `[services.backend]`, from `sites/backend/`. Vercel builds `cmd/server` |
+| Region | `cle1` |
+| Branches that deploy | Only `main`. There are no previews |
 
-Vercel's published schema (`https://openapi.vercel.sh/vercel.json`) lets a service object take `root`, `framework`, `runtime`, `entrypoint`, the install, build, dev and ignore commands, `outputDirectory`, `bindings`, `functions` and routing keys. It has no per-service `env`, `regions`, `bunVersion` or `crons`, and the docs say `framework`, `functions` and the commands are not valid at the top level once `services` is present. So the file puts each key where the schema allows it. `vercel.toml` was checked against that schema (a wrong service key fails it), and `tests/repo/deploy.test.ts` pins the shape.
+- Vercel's support for several services and for Go are both betas. If a build fails for no reason you can find, check Vercel's changelog.
+- The rewrites run in order, and the first match wins. The last one sends everything else to the web app. Put a new public Go route above it and add it to `tests/repo/deploy.test.ts`.
+- Hobby allows 100 deployments a day.
 
-The rewrites run in order and the first match wins. `/api/backend/(.*)` goes to the backend, which sees the original path and serves `/api/backend/version` itself. Everything else goes to the frontend, including `/api/discord/interactions` and `/api/rpc`. `/api/cron/elections` and `/api/cron/discord-reminders` each have their own rewrite. The backend has no other public path. `/healthz` and the Connect services under `/rpc` answer a caller on the private binding only, because the catch-all sends `/rpc/...` and `/internal/...` to Next, which answers 404. `tests/repo/deploy.test.ts` fails if a rewrite sends either prefix to the backend. A later PR that gives Go another public path (a cron, the Discord endpoint) adds a rewrite above the catch-all and extends that test.
+### What the build does
 
-In services mode Vercel first runs a plain `bun install` of its own, while it compiles `vercel.toml`, with its default Bun (1.3.x) and before it has read `bunVersion`. That Bun cannot read `bun.lock` (`lockfileVersion` 3 is Bun 1.4's: "Unknown lockfile version"), so it resolves from scratch and saves a different lockfile over the committed one. The frontend's install command then ran `bun install --frozen-lockfile` against that file and failed ("lockfile had changes, but lockfile is frozen"), which failed the first production deploy of P2. So the install command puts the committed lockfile back with `git checkout -- bun.lock`, removes every `node_modules` (a frozen install keeps whatever that first install linked under a name `bun.lock` lacks, a bin on the build's `PATH` included, and the restored build cache could carry one forward), and then runs the Bun that wrote it, `bun x bun@1.5.0 install --frozen-lockfile`, the version of `packageManager` in the root `package.json`. `tests/repo/deploy.test.ts` keeps the two the same, so bumping Bun means changing both. That first install is the one step that is not pinned (no readable lockfile, so it takes whatever npm serves), which is why the root `package.json` has `"trustedDependencies": []` (Bun 1.3.14 honours it on a first install, so no dependency's lifecycle script runs there). `tests/repo/deploy.test.ts` pins it. There is no `minimumReleaseAge`: that Bun honours it and fails the install when a range floor is younger than the age. `bunVersion = "1.4.x"` stays for the functions' runtime and the build. This refutes A7 in part: `bunVersion` is not applied to that first install, and whether it governs the build and the runtime is still open.
+**Backend:**
 
-The backend's `buildCommand` replaces the Go preset's `go build` (Vercel's Go runtime docs: a `buildCommand` overrides the default build entirely, and the binary goes to `$VERCEL_OUTPUT_FILE`), so it builds `./cmd/server` itself, with `-trimpath -ldflags="-s -w"` (and the rest of Reproducible build, below): no symbol table, DWARF or build-machine paths, which takes the binary from 49.1 to 34.2 MB and its gzip from 22.1 to 10.8 MB (Go 1.27.5, measured 2026-12-12). Panics and `debug.Stack` (the recovery in `internal/rpc/errors.go`) still print every function and file:line, with module paths; only an attached debugger needs DWARF. Start-up on a warm disk is the same (median 117 against 114 ms from exec to listening, 30 runs). When `VERCEL_ENV` is `production` it first runs `go run ./cmd/buzzctl migrate up buzz` on the project's `DATABASE_URL` (the pooled host, mapped to the direct one): a failed migration, or a missing `DATABASE_URL`, fails the build and the old deployment keeps serving. A preview never migrates, because it shares the production database. The Next service's build (`scripts/vercel-build.mjs`) does not migrate. This is unproven until a production deploy: a preview checks only that the replaced build still starts the server (`/api/backend/version`) and prints its sha256.
+1. Checks the downloaded Go modules.
+2. Applies the site's migrations, in production only. If one fails, or `DATABASE_URL` is missing, the build fails and the old version stays live.
+3. Builds the server and prints its sha256. See [Reproducible build](#reproducible-build).
 
-Only `main` deploys: `[git.deploymentEnabled]` in `vercel.toml` turns every other branch off, so there are no previews. Where this file asks for a check on a preview, delete that table on the branch first, and put it back before merging.
+**Web app:** Vercel first runs an install of its own, with an older Bun that cannot read `bun.lock` and overwrites it. So our install command restores `bun.lock`, deletes every `node_modules` folder and installs again with the right Bun.
 
-Both services also carry an `ignoreCommand` that exits 0 when `VERCEL_GIT_COMMIT_REF` starts with `dependabot/` and 1 otherwise, so Vercel does not build a preview for each Dependabot branch (Hobby allows 100 deployments a day). Production on `main` is never skipped; the test runs the command for `main`, a feature branch and a Dependabot branch.
+- To upgrade Bun, change `packageManager` in the root `package.json` and `installCommand` in `vercel.toml` together.
+- That first install is not pinned to the lockfile. Keep `"trustedDependencies": []` in the root `package.json`, so it cannot run a package's install script.
+- `bunVersion` stays at `1.4.x` until Vercel offers 1.5.
 
-`vercel.toml` is the project's only config file. `uptime.yml` publishes the `uptime-data` branch with a `vercel.json` of `{ "git": { "deploymentEnabled": false } }` at the repo root and under `sites/web`, so the branch stays undeployed whichever Root Directory the project has. Ten-minute pushes would otherwise use up Hobby's 100 deployments a day.
+### Check a deploy
 
-The docs suggest both services share the project's environment variables (A6, unproven). If so, the Go service sees every variable of the project. It reads `DATABASE_URL`, `AUTH_SECRET`, `BACKEND_INTERNAL_SECRET`, `CRON_SECRET`, the bot's settings (`DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_BOT_DATABASE_URL`, `ALLOWED_GUILD_IDS`) and the mail and channel-post settings (`RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO`, `NOTIFY_DISCORD_WEBHOOK_URL`), besides `PORT` and `VERCEL_GIT_COMMIT_SHA`, which is the `commit` in `/api/backend/version`. The web project does not need `DISCORD_APP_ID`, `ALLOWED_GUILD_IDS`, `DISCORD_BOT_TOKEN`, `DISCORD_BOT_DATABASE_URL`, `RESEND_API_KEY`, `MAIL_FROM`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_REPLY_TO` or `NOTIFY_DISCORD_WEBHOOK_URL`: only the Go service reads them. It reads `AUTH_*`, `DATABASE_URL`, `BACKEND_INTERNAL_SECRET`, `PRIVATE_API_URL` and `DISCORD_PUBLIC_KEY`.
+CI's `deploy` job does the first check for you on every push to `main`. After a change to `vercel.toml`, to the routes or to the project's settings, do them all:
 
-### Reproducible build
+1. Run `SMOKE_COMMIT=<merge sha> bun run smoke`. It loads the main pages and checks that the backend runs that commit.
+2. Check that the private routes are not public. Each of these must answer with the website's 404 page:
+   - `POST /rpc/buzz.v1.AuthService/Whoami`
+   - `POST /internal/discord/interactions`
+   - `POST /internal/election/announcements/drain`
+   - `GET /healthz`
 
-The same source builds the same bytes, whoever builds it and wherever. The `go-repro` job in `ci.yml` builds `cmd/server` and `cmd/buzzctl` twice, from two trees at different paths (`a/` and `/home/builder/b/x/y/`), by two users with their own `HOME`, build cache and module cache, and fails unless the sha256 sums match (it prints `go version -m` for both when they do not) and no binary holds the runner's, the workspace's, the second user's or the Go root's path (the Go root is the one path both builds share). It echoes the hashes into the job summary. The backend's build log prints the same for the binary Vercel built (`sha256sum "$OUT"`, which never fails the build, after `go version` and `go env GOARCH GOAMD64`, the two values the machine chooses), so the two can be compared for a commit. CI builds a PR's merge commit and Vercel its head, so the hashes are equal when the PR is up to date with `main`. `tests/repo/deploy.test.ts` keeps `ci.yml` and `vercel.toml` on the same environment and flags, and runs the buildCommand under `sh` with a recording `go` to check the order and the arguments.
+   **If one answers with JSON or "Internal secret required.", a rewrite reaches the backend. Roll back.**
+3. Run `curl -sI <site>/` twice. The second answer must have `x-vercel-cache: HIT`. If not, the home page is no longer cached.
+4. In Vercel, open **Settings**, then **Cron Jobs**. It must list three: elections at 09:00, and the reminders at 15:00 and 17:00. Do not press Run on the reminders, because that starts the real job.
+5. Sign in with Google, and run `/ping` in the test Discord server.
 
-The command starts `export GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly`, runs `go mod verify`, then builds with `-trimpath -ldflags="-s -w" -buildvcs=false`:
+Avoid deploying during the 09:00, 15:00 and 17:00 UTC hours, when the jobs run.
+
+### The uptime branch
+
+`uptime.yml` pushes its results to the branch `uptime-data` about every ten minutes. Vercel would deploy each push and use up the day's 100 deployments.
+
+The branch does not contain `vercel.toml`, so the workflow adds a `vercel.json` that turns deployments off. It writes one at the root and one in `sites/web`, so it works whichever Root Directory the project has. Keep both.
+
+## Rolling back
+
+**First check the elections.** While a position with several winners is in voting or scheduled to open, do not roll back past the migration `00006_ranked_seats.sql`, and do not revert the code that came with it. Fix the problem with a new release, or close the election first.
+
+The older code writes ballots without points, and the database refuses those on such a position. Voting would fail, and so would closing the election.
+
+If you must roll back anyway, **first clear the election's opening and closing times**. Once a closing time passes, the older code fails on every elections page, on every vote and in the daily elections job, until the newer code is back. The ballots stay intact.
+
+There are two ways back:
+
+1. **Instant Rollback**, for a site that is down now. In Vercel, open **Deployments**, pick the last good production deployment and choose **Instant Rollback**. It takes seconds.
+2. **Revert**, for a lasting fix. Run `git revert -m 1 <merge sha>`, open a PR and merge it.
+
+Before and after:
+
+- **A rollback restores code, not the database.** Every migration stays applied. Check that the old code works with the new schema.
+- **Do not roll back past a security fix.** It would undo the fix.
+- **Turn automatic promotion back on.** After an Instant Rollback, Vercel stops putting new deployments live until you do.
+- **Run `bun run smoke`.** CI does not check a rollback.
+
+## Reproducible build
+
+The same source gives the same server file, byte for byte, on any machine. So you can check that what runs in production was built from this repository.
+
+To compare, take the sha256 at the end of the backend's build log in Vercel. The `go-repro` job in CI prints its own in the job summary, for the same commit. For a PR the two match only when the branch is up to date, because CI builds the merged result.
+
+`go-repro` builds the server and `buzzctl` twice, in different folders and as different users. It fails if the results differ or if a file contains a path from the build machine.
 
 | Setting | Why |
 | --- | --- |
-| `GOTOOLCHAIN=go1.27.5` | The exact Go. Under `auto` the `toolchain` line is a minimum, so a newer Go on Vercel's image would win. A test keeps it equal to the `toolchain` line of `go.mod` and `tools/go.mod`. |
-| `GOWORK=off` | The build sees this one module, whichever `go.work` files appear above or beside it. |
-| `CGO_ENABLED=0` | A static binary, and Go's own DNS resolver, so no C compiler or libc version reaches the bytes. The server needs no cgo; the `-race` tests do, and keep it. |
-| `GOFLAGS=-mod=readonly` | Never edits `go.mod` or `go.sum`, and ignores a `vendor/` directory or an inherited `-mod=mod`. |
-| `go mod verify` | The modules in a restored cache still match `go.sum` (downloads are checked against it anyway). CI's `go-static` jobs also run `go mod verify -modfile=tools/go.mod` for the lint tools. |
-| `-trimpath` | No path of the build machine: not the checkout, `GOROOT` or the module cache. |
-| `-ldflags="-s -w"` | No symbol table or DWARF (the size cut above). |
-| `-buildvcs=false` | No commit, time or dirty flag stamped in (`vcs.modified` flips when a file is untracked). Nothing calls `debug.ReadBuildInfo`, and the commit is `VERCEL_GIT_COMMIT_SHA` at runtime. |
+| `GOTOOLCHAIN=go1.27.5` | The exact Go version. Without it, a newer Go on Vercel's machine would win |
+| `GOWORK=off` | Ignores any `go.work` file |
+| `CGO_ENABLED=0` | No C compiler, so its version cannot change the result |
+| `GOFLAGS=-mod=readonly` | Never edits `go.mod` or `go.sum` |
+| `go mod verify` | Checks that the cached modules match `go.sum` |
+| `-trimpath` | Leaves out the build machine's folders |
+| `-ldflags="-s -w"` | Leaves out debug data, which makes the file about a third smaller. Error traces still show file and line |
+| `-buildvcs=false` | Leaves out the commit and the time. The server reads its commit from Vercel instead |
 
-Embedded files are no source of difference: `package.json`'s version and the migrations come from the tree, and the time zone data (`time/tzdata`) from the pinned toolchain. What still changes the bytes is the source, the Go version, `GOOS`, `GOARCH` and `GOAMD64`.
+- **To upgrade Go**, change `sites/backend/go.mod`, `sites/backend/tools/go.mod` and `vercel.toml` together.
+- **To change a flag**, change `vercel.toml` and `ci.yml` together. A test compares them.
+- Use one `-ldflags` only. A second one replaces the first.
 
-## P2 cutover
+## The MCP server
 
-`vercel.toml` only builds with the project's **Root Directory** at the repo root. Today it is `sites/web`. The setting is the owner's to change and it applies to every deployment, so the switch has a fixed order. The PR stays a draft until the preview checks pass. The preview Vercel builds when the branch is pushed uses the old Root Directory and no `sites/web/vercel.json`, so it is expected to fail. Ignore it.
+`cmd/buzz-mcp` lets AI coding tools ask about this repository. `.mcp.json` starts it. [AGENTS.md](../AGENTS.md#mcp-server) describes its three tools and what to do if it starts too slowly.
 
-A deployment costs one of Hobby's 100 a day. The switch takes two (the preview redeploy and the production deploy). Keep a few spare for a rollback.
+It reads the code each time it is asked, so its answers are never out of date:
 
-### What the owner does
+| It lists | From |
+| --- | --- |
+| Backend methods | The generated contract |
+| Tables | The migrations |
+| Pages and routes | The folders in `sites/web/src/app` |
+| Discord commands | The bot's command registry |
+| Migrations | The two migration folders |
 
-Everything else is in the PR. At merge the owner changes three settings and checks one thing:
+Rules to keep if you change it:
 
-1. **Root Directory** to the repo root (step 4 below). Nothing else builds this config.
-2. **`BACKEND_INTERNAL_SECRET`**, new, at least 32 characters, for Production and Preview. The web app sends it with every call to the backend over the private binding, and the backend compares it in constant time; unset or shorter, it refuses every call.
-3. **`AUTH_SECRET` on the backend service**: the check-in codes' MAC key derives from it, and only the Go service signs and checks codes, so it does not have to equal the web app's (Auth.js reads its own). It must be 32 or more characters (`openssl rand -base64 32` makes one), or Go refuses it as it would an unset one. The docs say the services share the project's environment (A6, unproven): if so it is already there, and the owner only confirms in the dashboard that the backend service lists it. If environment can be scoped per service, add it to the backend. Without a usable one Go's `Peek`, `CheckIn` and `PresentCode` fail closed, and a new value ends the codes on display.
-4. **Confirm `/rpc` and `/internal` are not public**, on the preview (step 7) and again on production (step 10): a `POST` to `/rpc/buzz.v1.AuthService/Whoami`, `/internal/discord/interactions` and `/internal/election/announcements/drain` and a `GET` of `/healthz` each answer Next's 404 page. A Go answer (a 401 "Internal secret required." or any JSON) means a rewrite reaches the backend: stop and roll back.
-### Before the switch
-
-1. Pick a quiet time: not an event day, and not in the 09:00, 15:00 or 17:00 UTC hours, when the crons fire anywhere in the hour.
-2. Check the day's deployment count on the dashboard.
-3. Put the root `vercel.json` on the `uptime-data` branch now, because `main` still holds the old workflow: `gh workflow run uptime.yml --ref feat/vercel-services`, wait for the run, then `git fetch origin uptime-data && git ls-tree -r --name-only origin/uptime-data` must list `vercel.json` and `sites/web/vercel.json`. Without it, the next ten-minute push after the switch would deploy.
-
-### Switch and check the preview
-
-4. Project Settings, Build and Deployment: set **Root Directory** to the repo root (empty). Clear any Build Command, Install Command or Output Directory override, since each service sets its own. Look at Framework Preset: if the first build says it cannot find Next.js, set the preset to Services (A13).
-5. From now until the merge, nobody pushes to `main`. Its config is still `sites/web/vercel.json`, which a repo-root project does not read.
-6. On the PR, open the newest preview deployment and choose Redeploy, with the build cache off.
-7. Check the preview. It sits behind Deployment Protection, so use a logged-in browser or the project's bypass secret.
-   - The build log shows both services. The backend log fetches go1.27.5, the exact version `GOTOOLCHAIN` names, and prints a sha256 equal to the `go-repro` job's for the PR (A1, A8; equal when the PR is up to date with `main`). The frontend install ran from the repo root (A10).
-   - `GET <preview>/api/backend/version` answers `{"version":"<package.json version>","commit":"<first 7 of the PR head>"}` (A1, A6).
-   - `POST <preview>/rpc/buzz.v1.AuthService/Whoami`, `POST <preview>/internal/discord/interactions`, `POST <preview>/internal/election/announcements/drain` and `GET <preview>/healthz` answer Next's 404, not a Go response.
-   - `/`, `/events`, `/about` and `/portal/signin` render.
-   - The deployment's function list shows the Next routes on the Bun runtime (A7).
-8. If anything fails, go to Rollback, step 4.
-
-### Merge and verify production
-
-9. `gh pr merge <N> --merge`. This starts the production deploy.
-10. Verify, in this order:
-    - The production deploy builds both services.
-    - Smoke passes. CI's `deploy` job runs it with `SMOKE_COMMIT` set to the deployed commit. By hand it is `SMOKE_COMMIT=<merge sha> bun run smoke`. It includes `/api/backend/version` returning the first 7 characters of the merge SHA.
-    - `/` is still a CDN HIT. Run `curl -sI https://buzzsase.vercel.app/` twice: the second `x-vercel-cache` must be `HIT`. `curl -s -o /dev/null -w '%{time_starttransfer}\n' https://buzzsase.vercel.app/` should stay near the 22 to 33 ms baseline (A11).
-    - Settings, Cron Jobs lists three: `/api/cron/elections` at `0 9 * * *`, and `/api/cron/discord-reminders` at `0 15 * * *` and `0 17 * * *` (A3, A7). Do not press Run on the reminders cron.
-    - The same four requests as in step 7 (`/rpc`, the two `/internal` paths and `/healthz`) answer Next's 404 on production.
-    - Discord `/ping` answers on the club's test server.
-    - Google sign-in works on production.
-11. Branches cut before the merge still hold `sites/web/vercel.json` and no `vercel.toml`, so their previews fail on a repo-root project. Merge `main` into them.
-
-### Rollback
-
-1. **Instant Rollback.** If production is broken, open Deployments, pick the last good production deployment and choose Instant Rollback. It restores the pre-switch deployment in seconds. Vercel then stops promoting new deployments on its own, so re-enable that in the project settings once the next two steps are done.
-2. **Root Directory back.** Set it to `sites/web`, and the Framework Preset back to Next.js if step 4 changed it.
-3. **Revert the PR.** `git revert -m 1 <merge sha>`, then a PR and `gh pr merge`. That restores `sites/web/vercel.json` and the old smoke check, and the next production deploy builds the old layout.
-4. If the preview check failed before the merge, only step 2 applies. Nothing was merged, and production never left its last deployment.
-
-`uptime-data` needs nothing in any case, because it carries both `vercel.json` files.
-
-## Assumptions to prove
-
-The plan rests on these. The scratch-project spike (P1) was not run, so P2's preview and production deploys are their first test. Each stays unproven until its check in the cutover has passed. Tick it then.
-
-| | Assumption | Checked in the P2 cutover by |
-| --- | --- | --- |
-| [ ] A1 | "project root" for `go.mod` means the service root (`sites/backend`). The Go preset also has to find `cmd/server/main.go` without an `entrypoint` key. If it does not, set `entrypoint = "cmd/server/main.go"`. | step 7, the backend build and `/api/backend/version` |
-| [ ] A2 | A Go service can be the target of a binding. The docs only say a Go service cannot declare one. | step 7 shows the deploy accepts the binding. The first call over it is P5 |
-| [ ] A3 | Top-level `crons` run in services mode and reach a service through the top-level rewrites. In P2 the crons reach Next through the catch-all. Reaching Go is first needed in P16. | step 10, Cron Jobs |
-| [ ] A4 | A per-service `functions` `maxDuration` applies to the Go service. P2 sets none, so the Go service has Hobby's 300 s; a setting added later must stay at 60 s or more, which `tests/repo/deploy.test.ts` checks. | not exercised, needed by P26 |
-| [ ] A5 | After the Go handler flushes a `Content-Length` response, Discord and curl on HTTP/1.1 and HTTP/2 get the whole reply while the handler keeps working, and the instance is not frozen until the handler returns. | not exercised. The relay does not rely on it: it keeps the deferred work alive in Next's `after()`. Only the direct rewrite of `/api/discord/interactions` (P30) would, so that rewrite is not made |
-| [ ] A6 | Both services share the project's environment variables, and it is unknown whether they can be scoped per service. P2 reads one system variable in Go, `VERCEL_GIT_COMMIT_SHA`. | step 7, the `commit` field |
-| [ ] A7 | `bunVersion`, `regions`, `crons` and `env` work at the top level in services mode, and the Next functions keep the Bun runtime. The schema allows them only there. `vercel.toml` no longer sets `env`: `@buzz/auth` derives `AUTH_REDIRECT_PROXY_URL` from `SITE_URL`. | steps 7 and 10 |
-| [ ] A8 | Vercel's builder fetches go1.27.5, and the binary it builds has the sha256 the `go-repro` job prints. | step 7, the backend build log |
-| [ ] A9 | The Neon pooler works with pgx statement caching. | not exercised, the service has no database layer until P3 |
-| [ ] A10 | With the project's Root Directory at the repo root, the frontend's Bun workspace install works. The service's install and build commands have to start in the service root, so that `cd ../..` reaches the repo root. The docs do not say what directory they start in. | step 7, the frontend build log |
-| [ ] A11 | `/` stays a CDN HIT after the move to services. | step 10 |
-| [ ] A12 | A cold Go start plus a Neon compute wake fits Discord's 3 second limit. | not measured. With the relay a cold start slower than its 2.5 s gives the member the fixed "try again" reply; the direct rewrite (P30) would lose the interaction, so it waits for this |
-| [ ] A13 | The project's Framework Preset and dashboard overrides do not fight the services. The docs list a Services preset and do not say how it interacts with a service's `framework`. | step 4 |
+- **It must never run the tests against a real database.** `buzz_check` refuses the `test` task unless `TEST_DATABASE_URL` is on this computer and is not the database in `.env`. The rules are strict because different programs read the same address differently. See `checks.go` and `checks_test.go`.
+- **The commands it starts get no secrets.** It removes database addresses, tokens and passwords from their environment, and hides passwords in their output.
+- **Answers stay short.** `budget.txt` caps their size, and `TestBudget` fails over a cap. Raise a cap only on purpose.

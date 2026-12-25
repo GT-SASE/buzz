@@ -139,7 +139,7 @@ Semesters and school years change by themselves on January 1 and July 25.
 - [README.md](../README.md): how each feature behaves.
 - [site-structure.md](site-structure.md): diagrams.
 - [AGENTS.md](../AGENTS.md): the detailed rules, and steps for adding a page, a table or a backend method. AI coding tools read it too.
-- [go-backend.md](go-backend.md): backend reference. It is very long, so search it instead of reading it through.
+- [go-backend.md](go-backend.md): how the backend works. Read the first four sections, then look things up.
 - [discord-bot/README.md](discord-bot/README.md): the bot.
 
 ## Before you hand over

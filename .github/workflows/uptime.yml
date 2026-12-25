@@ -52,7 +52,7 @@ jobs:
       # with the workflow token does not start CI, and the vercel.json stops
       # Vercel from deploying the branch. Vercel reads it from the project's
       # Root Directory, which is the repo root, or sites/web before the P2
-      # cutover and after a rollback (docs/go-backend.md#p2-cutover), so the
+      # cutover and after a rollback (docs/go-backend.md#deploying), so the
       # file goes in both places.
       - name: Publish
         if: ${{ !cancelled() }}
