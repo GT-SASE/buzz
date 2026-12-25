@@ -1,6 +1,8 @@
 package sitecontent
 
 import (
+	"embed"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -10,6 +12,7 @@ import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
@@ -124,9 +127,7 @@ func violations(t *testing.T, err error) []string {
 	return out
 }
 
-// Each of these is refused before the handler touches the database.
-func TestSaveRefusesBeforeWriting(t *testing.T) {
-	ada := as(serve(t, nil), "ada", "ADMIN")
+func TestCheckRefuses(t *testing.T) {
 	long := strings.Repeat("x", 201)
 	perk := func(p ...string) *buzzv1.SponsorTier {
 		return &buzzv1.SponsorTier{Tier: "Gold", Amount: "$2,500", Perks: p}
@@ -158,7 +159,7 @@ func TestSaveRefusesBeforeWriting(t *testing.T) {
 			[]string{"Question 1 has no anchor of its own. Remove it and add it again."}},
 		"no heading for a question": {faq(&buzzv1.FaqItem{Id: "a", Q: "Why?", A: "So.", Group: "other"}),
 			[]string{"Pick a heading for question 1."}},
-		"too many questions": {faq(slices.Repeat([]*buzzv1.FaqItem{question("a")}, 41)...), nil},
+		"too many questions": {faq(slices.Repeat([]*buzzv1.FaqItem{question("a")}, 41)...), []string{"Keep the list to 40 questions or fewer."}},
 
 		"an empty perk": {tiers(perk("Logo", " ")), []string{"Fill in perk 2 of tier 1."}},
 		"two tiers of one name": {tiers(perk("Logo"), perk("Logo")),
@@ -195,16 +196,177 @@ func TestSaveRefusesBeforeWriting(t *testing.T) {
 		"a photo with no alt text":  {gallery("Trip", photo("/page-image/a1", " ")), []string{"Fill in the description of photo 1."}},
 		"a photo from another site": {gallery("Trip", photo("https://x.example/a.jpg", "A")), []string{"Upload a picture for photo 1."}},
 		"a photo twice":             {gallery("Trip", photo("/photos/a.jpg", "A"), photo("/photos/a.jpg", "B")), []string{"Photo 2 is already in the gallery."}},
+
+		// A character nobody sees, in a one-line text or an address.
+		"a name of only a zero-width space": {sponsors("", &buzzv1.Sponsor{Name: "\u200b", Logo: "/page-image/a1"}),
+			[]string{"Retype the name of sponsor 1: it has a character that does not show."}},
+		"a label written backwards": {links("", link("other", "gol\u202eB", "https://x.example")),
+			[]string{"Retype the label of link 1: it has a character that does not show."}},
+		"an address with a zero-width space": {links("", link("other", "Blog", "https://x\u200b.example")),
+			[]string{"Retype the address of link 1: it has a character that does not show."}},
+		"an invite with a direction mark": {links("https://discord.example/\u200f"),
+			[]string{"Retype the committee Discord invite: it has a character that does not show."}},
+		"a heading with a word joiner": {gallery("Tr\u2060ip"),
+			[]string{"Retype the gallery heading: it has a character that does not show."}},
+		"a NUL in a question": {faq(&buzzv1.FaqItem{Id: "a", Q: "Why\x00?", A: "So.", Group: "joining"}),
+			[]string{"Retype question 1: it has a character that does not show."}},
+		"a NUL in an answer": {faq(&buzzv1.FaqItem{Id: "a", Q: "Why?", A: "So\x00.", Group: "joining"}),
+			[]string{"Retype the answer to question 1: it has a character that does not show."}},
 	} {
-		_, err := save(ada, t, 0, tc.content)
-		got := violations(t, err)
-		if tc.want == nil {
-			if len(got) == 0 || got[0] != "Keep the list to 40 questions or fewer." {
-				t.Errorf("%s: got %q", name, got)
-			}
-		} else if !slices.Equal(got, tc.want) {
+		_, err := check(tc.content)
+		if got := violations(t, err); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
 		}
+	}
+}
+
+// An emoji is several characters joined by one that does not show on its own.
+func TestLongTextKeepsEmojiJoiners(t *testing.T) {
+	const family = "\U0001F468\u200d\U0001F469\u200d\U0001F467"
+	if _, err := check(faq(&buzzv1.FaqItem{Id: "a", Q: "Who?", A: family, Group: "joining"})); err != nil {
+		t.Errorf("an answer: %v", err)
+	}
+	if _, err := check(programs(&buzzv1.ProgramText{Slug: "socials", Body: family, Detail: family})); err != nil {
+		t.Errorf("a program: %v", err)
+	}
+}
+
+// One violation, not one per item: a request cannot make the answer as long as
+// the list it sent.
+func TestAListOverItsLimitIsOneViolation(t *testing.T) {
+	over := func(n int) []*buzzv1.FaqItem { return slices.Repeat([]*buzzv1.FaqItem{{}}, n) }
+	for want, content := range map[string]*buzzv1.SiteContent{
+		"Keep the list to 40 questions or fewer.": faq(over(41)...),
+		"Keep the list to 8 tiers or fewer.":      tiers(slices.Repeat([]*buzzv1.SponsorTier{{}}, 9)...),
+		"Keep the list to 12 perks in a tier or fewer.": tiers(&buzzv1.SponsorTier{Tier: "Gold", Amount: "$1", Perks: make([]string, 13)},
+			&buzzv1.SponsorTier{}),
+		"Keep the list to 60 sponsors or fewer.": sponsors("", slices.Repeat([]*buzzv1.Sponsor{{}}, 61)...),
+		"Keep the list to 12 links or fewer.":    links("", slices.Repeat([]*buzzv1.SocialLink{{}}, 13)...),
+		"Keep the list to 20 programs or fewer.": programs(slices.Repeat([]*buzzv1.ProgramText{{}}, 21)...),
+		"Keep the list to 30 photos or fewer.":   gallery("Trip", slices.Repeat([]*buzzv1.GalleryPhoto{{}}, 31)...),
+	} {
+		_, err := check(content)
+		if got := violations(t, err); !slices.Equal(got, []string{want}) {
+			t.Errorf("got %d violations, first %q, want only %q", len(got), got[0], want)
+		}
+	}
+}
+
+//go:embed testdata/*.golden.json
+var goldens embed.FS
+
+// golden reads a file of testdata: each section as it is stored, by its key. The
+// web's tests read the same files, so the names are held on both sides.
+func golden(t *testing.T, name string) map[string]json.RawMessage {
+	t.Helper()
+	raw, err := goldens.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 6 {
+		t.Fatalf("%s holds %d sections, want all 6", name, len(out))
+	}
+	return out
+}
+
+// defaults.golden.json is the text built into the web app, which a form starts
+// from, so each section of it has to be saveable as it is. stored.golden.json
+// has something in every field.
+func TestTheGoldenSectionsAreStoredAsTheyAre(t *testing.T) {
+	for _, file := range []string{"defaults.golden.json", "stored.golden.json"} {
+		ada, pool, _ := officer(t)
+		for section, raw := range golden(t, file) {
+			content, doc := empty(section)
+			if err := protojson.Unmarshal(raw, doc); err != nil {
+				t.Fatalf("%s %s: %v", file, section, err)
+			}
+			if _, err := save(ada, t, 0, content); err != nil {
+				t.Fatalf("%s %s: %v %q", file, section, err, violations(t, err))
+			}
+			var same bool
+			var stored string
+			err := pool.QueryRow(t.Context(), `SELECT content = $2::jsonb, content::text FROM buzz_site_content WHERE section = $1`,
+				section, string(raw)).Scan(&same, &stored)
+			if err != nil || !same {
+				t.Errorf("%s %s: stored %s, %v", file, section, stored, err)
+			}
+		}
+	}
+}
+
+// Invalid saves count too, so they cannot be repeated without end.
+func TestTheRateLimitComesBeforeValidation(t *testing.T) {
+	ada, _, _ := officer(t)
+	for range 20 {
+		_, err := save(ada, t, 0, gallery(""))
+		violations(t, err)
+	}
+	_, err := save(ada, t, 0, gallery(""))
+	rpctest.Refused(t, "the 21st save in a minute", err, connect.CodeResourceExhausted, "Too many requests. Try again shortly.")
+}
+
+// Every save is kept: the newest is live, and before walks back one at a time.
+func TestEverySaveIsKept(t *testing.T) {
+	ada, pool, _ := officer(t)
+	answer := func(a string) *buzzv1.SiteContent {
+		return faq(&buzzv1.FaqItem{Id: "cost", Q: "Dues?", A: a, Group: "joining"})
+	}
+	for i, a := range []string{"first text", "second text", "third text"} {
+		if _, err := save(ada, t, int32(i), answer(a)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for before, want := range map[int32]struct {
+		version int32
+		answer  string
+	}{0: {3, "third text"}, 3: {2, "second text"}, 2: {1, "first text"}, 1: {0, ""}} {
+		res, err := ada.Get(t.Context(), connect.NewRequest(&buzzv1.SiteContentServiceGetRequest{Section: "faq", Before: before}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if items := res.Msg.Content.GetFaq().GetItems(); len(items) > 0 {
+			got = items[0].A
+		}
+		if res.Msg.Version != want.version || got != want.answer {
+			t.Errorf("before %d: got version %d %q, want %d %q", before, res.Msg.Version, got, want.version, want.answer)
+		}
+	}
+
+	_, err := save(ada, t, 9, answer("from a version that never was"))
+	rpctest.Refused(t, "save ahead of the live version", err, connect.CodeAborted, stale)
+
+	var rows int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM buzz_site_content WHERE section = 'faq'`).Scan(&rows); err != nil || rows != 3 {
+		t.Errorf("rows = %d, %v", rows, err)
+	}
+	var logged string
+	err = pool.QueryRow(t.Context(), `SELECT string_agg(concat(before, after), ' ') FROM buzz_audit_log WHERE action = 'site_content.update'`).Scan(&logged)
+	if err != nil || strings.Contains(logged, "text") {
+		t.Errorf("the audit log holds content: %q, %v", logged, err)
+	}
+}
+
+// A row a later or earlier release wrote in another shape: the form gets no
+// content, as for a section never saved, and a save replaces it.
+func TestAStoredDocumentThatCannotBeReadCanBeSavedOver(t *testing.T) {
+	ada, pool, _ := officer(t)
+	_, err := pool.Exec(t.Context(), `INSERT INTO buzz_site_content (section, version, content) VALUES ('faq', 3, '{"items":"gone"}')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(ada, t, "faq"); got.Version != 3 || got.Content != nil {
+		t.Errorf("got %v", got)
+	}
+	if version, err := save(ada, t, 3, faq()); err != nil || version != 4 {
+		t.Fatalf("save: %d, %v", version, err)
+	}
+	if got := get(ada, t, "faq"); got.Content == nil {
+		t.Errorf("after the save got %v", got)
 	}
 }
 

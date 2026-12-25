@@ -319,8 +319,8 @@ type BuzzSession struct {
 
 type BuzzSiteContent struct {
 	Section     string
-	Content     []byte
 	Version     int32
+	Content     []byte
 	UpdatedById pgtype.Text
 	UpdatedAt   time.Time
 }

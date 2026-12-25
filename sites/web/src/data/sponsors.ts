@@ -29,7 +29,7 @@ export const sponsorPacket: SponsorPacket | null = null;
  * The link every "sponsorship packet" call to action shares: the PDF once there
  * is one, an email request until then.
  */
-export function packetAction(packet: SponsorPacket | null = sponsorPacket) {
+export function packetAction(packet: SponsorPacket | null) {
   if (packet) {
     return {
       label: "Download the sponsorship packet",

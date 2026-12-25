@@ -72,62 +72,68 @@ type FaqDraft = { items: Keyed<FaqItem>[] };
 
 function FaqFields({ draft, setDraft }: Props<FaqDraft>) {
   return (
-    <ListEditor
-      items={draft.items}
-      setItems={listOf(setDraft, "items")}
-      noun="question"
-      max={SITE_LIMITS.questions}
-      blank={() => ({
-        // The anchor on /faq. It never changes, so links to it keep working.
-        id: `q-${crypto.randomUUID().slice(0, 8)}`,
-        q: "",
-        a: "",
-        group: "joining",
-        onJoin: false,
-      })}
-    >
-      {(item, update, i) => (
-        <>
-          <Field label="Question" htmlFor={`faq-q-${i}`}>
-            <input
-              id={`faq-q-${i}`}
-              required
-              maxLength={SITE_LIMITS.question}
-              value={item.q}
-              onChange={(event) => update({ q: event.target.value })}
-              className={inputClass}
+    <>
+      <p className="text-ink-muted text-body-sm">
+        Once saved, point thresholds and the email address here no longer update
+        by themselves.
+      </p>
+      <ListEditor
+        items={draft.items}
+        setItems={listOf(setDraft, "items")}
+        noun="question"
+        max={SITE_LIMITS.questions}
+        blank={() => ({
+          // The anchor on /faq. It never changes, so links to it keep working.
+          id: `q-${crypto.randomUUID().slice(0, 8)}`,
+          q: "",
+          a: "",
+          group: "joining",
+          onJoin: false,
+        })}
+      >
+        {(item, update, i) => (
+          <>
+            <Field label="Question" htmlFor={`faq-q-${i}`}>
+              <input
+                id={`faq-q-${i}`}
+                required
+                maxLength={SITE_LIMITS.question}
+                value={item.q}
+                onChange={(event) => update({ q: event.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Answer" htmlFor={`faq-a-${i}`}>
+              <textarea
+                id={`faq-a-${i}`}
+                required
+                rows={4}
+                maxLength={SITE_LIMITS.answer}
+                value={item.a}
+                onChange={(event) => update({ a: event.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Heading on the FAQ page" htmlFor={`faq-group-${i}`}>
+              <select
+                id={`faq-group-${i}`}
+                value={item.group}
+                onChange={(event) => update({ group: event.target.value })}
+                className={inputClass}
+              >
+                <option value="joining">Joining &amp; membership</option>
+                <option value="chapter">Meetings, points &amp; updates</option>
+              </select>
+            </Field>
+            <Check
+              label="Also show on the Join page"
+              checked={item.onJoin}
+              onChange={(onJoin) => update({ onJoin })}
             />
-          </Field>
-          <Field label="Answer" htmlFor={`faq-a-${i}`}>
-            <textarea
-              id={`faq-a-${i}`}
-              required
-              rows={4}
-              maxLength={SITE_LIMITS.answer}
-              value={item.a}
-              onChange={(event) => update({ a: event.target.value })}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Heading on the FAQ page" htmlFor={`faq-group-${i}`}>
-            <select
-              id={`faq-group-${i}`}
-              value={item.group}
-              onChange={(event) => update({ group: event.target.value })}
-              className={inputClass}
-            >
-              <option value="joining">Joining &amp; membership</option>
-              <option value="chapter">Meetings, points &amp; updates</option>
-            </select>
-          </Field>
-          <Check
-            label="Also show on the Join page"
-            checked={item.onJoin}
-            onChange={(onJoin) => update({ onJoin })}
-          />
-        </>
-      )}
-    </ListEditor>
+          </>
+        )}
+      </ListEditor>
+    </>
   );
 }
 
@@ -335,7 +341,7 @@ function LinkFields({ draft, setDraft }: Props<LinkDraft>) {
         setItems={listOf(setDraft, "socials")}
         noun="link"
         max={SITE_LIMITS.links}
-        blank={() => ({ id: "other", label: "", href: "" })}
+        blank={() => ({ id: "", label: "", href: "" })}
       >
         {(item, update, i) => (
           <>
@@ -343,10 +349,14 @@ function LinkFields({ draft, setDraft }: Props<LinkDraft>) {
               <Field label="Kind" htmlFor={`link-kind-${i}`}>
                 <select
                   id={`link-kind-${i}`}
+                  required
                   value={item.id}
                   onChange={(event) => update({ id: event.target.value })}
                   className={inputClass}
                 >
+                  <option value="" disabled>
+                    Choose a kind
+                  </option>
                   {linkKinds.map(([id, label]) => (
                     <option key={id} value={id}>
                       {label}

@@ -47,13 +47,21 @@ const { SiteContentEditor } =
 
 /** What Go has stored, by section, and every save it was sent. */
 let stored: Map<string, { version: number; content: object }>;
+/** The versions saved before the stored one, oldest first. */
+let earlier: Map<string, { version: number; content: object }[]>;
 let sent: SiteContentServiceSaveRequest[];
 let refusal: ConnectError | null;
+/** A save waits for this, when set. */
+let hold: Promise<void> | null;
+let readFails: boolean;
 
 const go = (router: ConnectRouter) =>
   router.service(SiteContentService, {
-    get: ({ section }) => {
-      const row = stored.get(section);
+    get: ({ section, before }) => {
+      if (readFails) throw new ConnectError("Down.", Code.Unavailable);
+      const row = before
+        ? earlier.get(section)?.findLast((old) => old.version < before)
+        : stored.get(section);
       return row
         ? {
             version: row.version,
@@ -61,8 +69,9 @@ const go = (router: ConnectRouter) =>
           }
         : {};
     },
-    save: (request) => {
+    save: async (request) => {
       sent.push(request);
+      await hold;
       if (refusal) throw refusal;
       return { version: request.expectedVersion + 1 };
     },
@@ -72,8 +81,11 @@ const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
   stored = new Map();
+  earlier = new Map();
   sent = [];
   refusal = null;
+  hold = null;
+  readFails = false;
   toast.success.mockClear();
   toast.error.mockClear();
   revalidate.mockClear();
@@ -114,31 +126,175 @@ describe("a section nobody has saved", () => {
     expect(values(panel, 'input[id^="faq-q-"]')).toEqual(
       siteContentDefaults.faq.items.map((item) => item.q),
     );
+    await user.type(panel.querySelector("#faq-a-0")!, "!");
     await user.click(save);
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.expectedVersion).toBe(0);
     expect(saved().case).toBe("faq");
-    expect(saved().value).toMatchObject(siteContentDefaults.faq);
+    const [first, ...rest] = siteContentDefaults.faq.items;
+    expect(saved().value).toMatchObject({
+      items: [{ a: `${first!.a}!` }, ...rest],
+    });
     await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(1));
     expect(toast.success).toHaveBeenCalledTimes(1);
   });
 });
 
+const held = (button: HTMLElement) =>
+  button.getAttribute("aria-disabled") === "true";
+
+describe("a section nothing was changed in", () => {
+  it("cannot be saved, so the code's text is not fixed by accident", async () => {
+    const { panel, form, save, user } = await open("FAQ");
+
+    expect(held(save)).toBe(true);
+    await user.click(save);
+    expect(sent).toHaveLength(0);
+
+    const answer = panel.querySelector("#faq-a-0")!;
+    await user.type(answer, "!");
+    expect(held(save)).toBe(false);
+    await user.type(answer, "{Backspace}");
+    expect(held(save)).toBe(true);
+    expect(form.queryByText("You have unsaved changes.")).toBeNull();
+  });
+});
+
 describe("after a save", () => {
+  const amount = (panel: HTMLElement) =>
+    panel.querySelector<HTMLInputElement>("#tier-amount-0")!;
+
   it("keeps the form and its focus, and the next save names the new version", async () => {
     const { panel, save, user } = await open("Sponsor tiers");
+    await user.type(amount(panel), "!");
     await user.click(save);
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(save.getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(save.textContent).toBe("Save tiers"));
     expect(save.isConnected).toBe(true);
     expect(document.activeElement).toBe(save);
 
-    await user.type(panel.querySelector("#tier-amount-0")!, "!");
+    await user.type(amount(panel), "?");
     await user.click(save);
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]!.expectedVersion).toBe(1);
+  });
+
+  it("keeps what was typed while the save ran", async () => {
+    const { promise, resolve: release } = Promise.withResolvers<void>();
+    hold = promise;
+    const { panel, form, save, user } = await open("Sponsor tiers");
+    await user.type(amount(panel), "!");
+    await user.click(save);
+    await user.type(amount(panel), "?");
+    release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save.textContent).toBe("Save tiers"));
+
+    expect(amount(panel).value).toBe("$5,000+!?");
+    expect(form.getByText("You have unsaved changes.")).toBeTruthy();
+    await user.click(save);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.expectedVersion).toBe(1);
+  });
+
+  it("changes nothing when reading the section again fails", async () => {
+    const { panel, form, save, user } = await open("Sponsor tiers");
+    await user.type(amount(panel), "!");
+    readFails = true;
+    await user.click(save);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save.textContent).toBe("Save tiers"));
+
+    expect(amount(panel).value).toBe("$5,000+!");
+    expect(
+      form.queryByRole("button", { name: "Load their version", hidden: true }),
+    ).toBeNull();
+    await user.type(amount(panel), "?");
+    await user.click(save);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.expectedVersion).toBe(1);
+  });
+});
+
+describe("unsaved changes", () => {
+  const warns = () => {
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+  };
+
+  it("mark their section and hold the page open until they are saved", async () => {
+    const { panel, save, user } = await open("Sponsor tiers");
+    expect(panel.querySelector("form[data-unsaved]")).toBeNull();
+    expect(warns()).toBe(false);
+
+    await user.type(panel.querySelector("#tier-amount-0")!, "!");
+    expect(panel.querySelector("form[data-unsaved]")).not.toBeNull();
+    expect(panel.querySelector("summary")?.textContent).toContain(
+      "Unsaved changes",
+    );
+    expect(warns()).toBe(true);
+
+    await user.click(save);
+    await waitFor(() =>
+      expect(panel.querySelector("form[data-unsaved]")).toBeNull(),
+    );
+    expect(warns()).toBe(false);
+  });
+});
+
+describe("the previous version", () => {
+  const tiers = (name: string) => ({
+    section: {
+      case: "sponsorTiers",
+      value: { tiers: [{ tier: name, amount: "1", perks: [] }] },
+    },
+  });
+  const names = (panel: HTMLElement) =>
+    values(panel, 'input[id^="tier-name-"]');
+  const previous = (form: ReturnType<typeof within>) =>
+    form.getByRole("button", { name: "Load previous version", hidden: true });
+
+  async function load(
+    form: ReturnType<typeof within>,
+    user: ReturnType<typeof userEvent.setup>,
+  ) {
+    await user.click(previous(form));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Load it" }));
+  }
+
+  it("fills the form, one version further back each time, and saves over the live one", async () => {
+    stored.set("sponsorTiers", { version: 3, content: tiers("Third") });
+    earlier.set("sponsorTiers", [
+      { version: 1, content: tiers("First") },
+      { version: 2, content: tiers("Second") },
+    ]);
+    const { panel, form, save, user } = await open("Sponsor tiers");
+
+    await load(form, user);
+    await waitFor(() => expect(names(panel)).toEqual(["Second"]));
+    expect(sent).toHaveLength(0);
+    await load(form, user);
+    await waitFor(() => expect(names(panel)).toEqual(["First"]));
+    await load(form, user);
+    await waitFor(() =>
+      expect(names(panel)).toEqual(
+        siteContentDefaults.sponsorTiers.tiers.map((tier) => tier.tier),
+      ),
+    );
+    expect(held(previous(form))).toBe(true);
+
+    await user.click(save);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.expectedVersion).toBe(3);
+  });
+
+  it("is not offered for a section nobody has saved", async () => {
+    const { form } = await open("Sponsor tiers");
+    expect(held(previous(form))).toBe(true);
   });
 });
 
@@ -196,6 +352,62 @@ describe("list rows", () => {
   });
 });
 
+describe("a removed row", () => {
+  const names = (panel: HTMLElement) =>
+    values(panel, 'input[id^="tier-name-"]');
+  const undo = (form: ReturnType<typeof within>) =>
+    form.queryByRole("button", { name: /^Undo/, hidden: true });
+
+  it("leaves focus on the next row, or on Add when it was the last, and can be undone", async () => {
+    const { panel, form, user } = await open("Sponsor tiers");
+    const button = (name: string) =>
+      form.getByRole("button", { name, hidden: true });
+    const [first, second, third] = names(panel);
+
+    await user.click(button("Remove tier 1"));
+    expect(names(panel)).toEqual([second!, third!]);
+    expect(document.activeElement?.tagName).toBe("FIELDSET");
+    expect(document.activeElement?.querySelector("input")?.value).toBe(second!);
+
+    await user.click(button("Remove tier 2"));
+    expect(document.activeElement).toBe(button("Add tier"));
+
+    await user.click(button("Undo remove , tier 2"));
+    expect(names(panel)).toEqual([second!, third!]);
+    await user.click(button("Undo remove , tier 1"));
+    expect(names(panel)).toEqual([first!, second!, third!]);
+    expect(undo(form)).toBeNull();
+    expect(form.queryByText("You have unsaved changes.")).toBeNull();
+  });
+
+  it("cannot be brought back after the next save", async () => {
+    const { form, save, user } = await open("Sponsor tiers");
+    await user.click(
+      form.getByRole("button", { name: "Remove tier 3", hidden: true }),
+    );
+    expect(undo(form)).not.toBeNull();
+    await user.click(save);
+    await waitFor(() => expect(undo(form)).toBeNull());
+  });
+});
+
+describe("a new link", () => {
+  it("has no kind until one is chosen", async () => {
+    const { panel, form, user } = await open("Social links");
+    await user.click(
+      form.getByRole("button", { name: "Add link", hidden: true }),
+    );
+    const kinds = panel.querySelectorAll<HTMLSelectElement>(
+      'select[id^="link-kind-"]',
+    );
+    const added = kinds[kinds.length - 1]!;
+
+    expect(added.value).toBe("");
+    expect(added.required).toBe(true);
+    expect(added.validity.valid).toBe(false);
+  });
+});
+
 describe("a refused save", () => {
   it("lists what Go said and keeps what was typed", async () => {
     refusal = new ConnectError(
@@ -247,6 +459,7 @@ describe("a refused save", () => {
       "Someone else saved this section after you opened it. Load their version, then make your change again.",
       Code.Aborted,
     );
+    await user.type(panel.querySelector("#link-label-0")!, "!");
     await user.click(save);
 
     const load = await form.findByRole("button", {

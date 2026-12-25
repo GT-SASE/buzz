@@ -10,8 +10,11 @@ import {
   expect,
   it,
   mock,
+  spyOn,
 } from "bun:test";
 
+import defaultsGolden from "../../sites/backend/internal/rpc/sitecontent/testdata/defaults.golden.json";
+import storedGolden from "../../sites/backend/internal/rpc/sitecontent/testdata/stored.golden.json";
 import { committeeDiscordHref } from "../../sites/web/src/data/committees";
 import { programs, sponsorTiers } from "../../sites/web/src/data/content";
 import { faqs } from "../../sites/web/src/data/faq";
@@ -170,6 +173,88 @@ describe("a saved empty list", () => {
     expect(await content.getPrograms()).toEqual(
       programs.map((program) => ({ ...program })),
     );
+  });
+});
+
+// Go's tests hold the same two files: what it stores, and its limits.
+describe("the names and the built-in text Go and the web share", () => {
+  it("reads every field of every section as Go stores it", async () => {
+    for (const [section, row] of Object.entries(storedGolden)) {
+      rows.set(section, row);
+    }
+    const { faq, sponsorTiers: tiers, sponsors, links } = storedGolden;
+
+    expect(await content.getFaqs()).toEqual(faq.items);
+    expect(await content.getSponsorTiers()).toEqual(tiers.tiers);
+    expect(await content.getSponsors()).toEqual({
+      sponsors: sponsors.sponsors,
+      packet: { href: sponsors.packet },
+    });
+    const shown = await content.getLinks();
+    expect(shown.socials).toEqual(links.socials);
+    expect(shown.discord).toEqual(links.socials[0]);
+    expect(shown.committeeDiscord).toBe(links.committeeDiscord);
+    expect(
+      (await content.getPrograms()).find(({ slug }) => slug === "socials"),
+    ).toMatchObject(storedGolden.programs.programs[0]!);
+    expect(await content.getGallery()).toEqual(storedGolden.gallery);
+  });
+
+  it("starts each form from the text Go can store as it is", () => {
+    expect(defaultsGolden as unknown).toEqual(content.siteContentDefaults);
+  });
+});
+
+// A row from an older or a later release, or edited by hand.
+describe("a stored document in another shape", () => {
+  it("has the default for a field it does not hold", async () => {
+    rows.set("faq", {});
+    rows.set("sponsorTiers", { tiers: [{ tier: "Gold", later: true }] });
+    rows.set("sponsors", { sponsors: null });
+    rows.set("links", { socials: [{ id: "discord", label: "No address" }] });
+    rows.set("programs", {
+      programs: [{ slug: "socials", body: "New body." }],
+    });
+    rows.set("gallery", { heading: "Trip" });
+
+    expect(await content.getFaqs()).toEqual([]);
+    expect(await content.getSponsorTiers()).toEqual([
+      { tier: "Gold", amount: "", perks: [] },
+    ]);
+    expect(await content.getSponsors()).toEqual({ sponsors: [], packet: null });
+    const links = await content.getLinks();
+    expect(links.socials).toEqual([]);
+    expect(links.committeeDiscord).toBe("");
+    const socials = (await content.getPrograms()).find(
+      ({ slug }) => slug === "socials",
+    );
+    expect(socials?.body).toBe("New body.");
+    expect(socials?.detail).toBe(
+      programs.find(({ slug }) => slug === "socials")!.detail,
+    );
+    expect(await content.getGallery()).toEqual({
+      heading: "Trip",
+      lead: "",
+      photos: [],
+    });
+  });
+
+  it("shows the code's text where it does not fit, and logs that once", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      rows.set("faq", { items: "gone" });
+      rows.set("sponsorTiers", []);
+      rows.set("sponsors", { sponsors: [null] });
+      rows.set("links", "text");
+      rows.set("programs", { programs: {} });
+      rows.set("gallery", { heading: 7 });
+
+      await expectTheCodesText();
+      await expectTheCodesText();
+      expect(logged).toHaveBeenCalledTimes(6);
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
 

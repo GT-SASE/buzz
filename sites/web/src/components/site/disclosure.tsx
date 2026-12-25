@@ -32,7 +32,7 @@ export function Disclosure({
           className="pointer-events-none size-6 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className="text-body max-w-measure pb-6 leading-relaxed">
+      <div className="text-body max-w-measure pb-6 leading-relaxed whitespace-pre-line">
         {children}
       </div>
     </details>

@@ -855,8 +855,11 @@ func (x *GalleryPhoto) GetAlt() string {
 }
 
 type SiteContentServiceGetRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Section       string                 `protobuf:"bytes,1,opt,name=section,proto3" json:"section,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Section string                 `protobuf:"bytes,1,opt,name=section,proto3" json:"section,omitempty"`
+	// 0 for the live text. Else the newest version saved before this one, and
+	// nothing, with version 0, when there is none.
+	Before        int32 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -898,9 +901,17 @@ func (x *SiteContentServiceGetRequest) GetSection() string {
 	return ""
 }
 
+func (x *SiteContentServiceGetRequest) GetBefore() int32 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
 type SiteContentServiceGetResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Unset until the section is first saved.
+	// Unset until the section is first saved, and when what is stored cannot be
+	// read, which the site shows as never saved.
 	Content *SiteContent `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
 	// 0 until the section is first saved.
 	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
@@ -1104,9 +1115,10 @@ const file_buzz_v1_site_content_proto_rawDesc = "" +
 	"\x06photos\x18\x03 \x03(\v2\x15.buzz.v1.GalleryPhotoR\x06photos\"2\n" +
 	"\fGalleryPhoto\x12\x10\n" +
 	"\x03src\x18\x01 \x01(\tR\x03src\x12\x10\n" +
-	"\x03alt\x18\x02 \x01(\tR\x03alt\"v\n" +
+	"\x03alt\x18\x02 \x01(\tR\x03alt\"\x97\x01\n" +
 	"\x1cSiteContentServiceGetRequest\x12V\n" +
-	"\asection\x18\x01 \x01(\tB<\xbaH9r7R\x03faqR\fsponsorTiersR\bsponsorsR\x05linksR\bprogramsR\agalleryR\asection\"i\n" +
+	"\asection\x18\x01 \x01(\tB<\xbaH9r7R\x03faqR\fsponsorTiersR\bsponsorsR\x05linksR\bprogramsR\agalleryR\asection\x12\x1f\n" +
+	"\x06before\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\x06before\"i\n" +
 	"\x1dSiteContentServiceGetResponse\x12.\n" +
 	"\acontent\x18\x01 \x01(\v2\x14.buzz.v1.SiteContentR\acontent\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\"\x8b\x01\n" +

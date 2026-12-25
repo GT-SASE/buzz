@@ -92,7 +92,9 @@ func empty(section string) (*buzzv1.SiteContent, proto.Message) {
 
 // check trims every text of content in place and holds it to the rules of its
 // section, which protovalidate cannot, as it does not trim. Every problem is
-// reported, each naming the item, as the violations protovalidate would write.
+// reported, each naming the item, as the violations protovalidate would write,
+// except that a list over its limit ends the check there: a violation for each
+// item of a list of any length would be an answer of any length.
 func check(content *buzzv1.SiteContent) (checked, error) {
 	c := &checker{}
 	var out checked
@@ -130,33 +132,61 @@ func (c *checker) add(format string, args ...any) {
 	c.found = append(c.found, rpc.Violation{Message: fmt.Sprintf(format, args...)})
 }
 
-// optional trims *s and holds it to limit. what names it: "the answer to question 2".
-func (c *checker) optional(s *string, limit int, what string, args ...any) {
+// unseen is a character a one-line text or an address has no use for, and one
+// that can blank it or turn it backwards: a control, a zero-width or direction
+// mark, or a line separator.
+func unseen(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) }
+
+// nul is the one such character long text refuses, because jsonb cannot hold
+// it. An emoji is often several joined by a zero-width one, which stays.
+func nul(r rune) bool { return r == 0 }
+
+// field trims *s and holds it to limit, with no character refused matches. what
+// names it: "the answer to question 2". It reports whether *s passed.
+func (c *checker) field(s *string, limit int, refused func(rune) bool, what string, args ...any) bool {
 	*s = jstext.Trim(*s)
-	if jstext.ZodLen(*s) > limit {
+	switch {
+	case strings.ContainsFunc(*s, refused):
+		c.add("Retype %s: it has a character that does not show.", fmt.Sprintf(what, args...))
+	case jstext.ZodLen(*s) > limit:
 		c.add("Keep %s to %d characters or fewer.", fmt.Sprintf(what, args...), limit)
+	default:
+		return true
 	}
+	return false
 }
 
-// required is optional for a text that cannot be empty.
-func (c *checker) required(s *string, limit int, what string, args ...any) {
-	c.optional(s, limit, what, args...)
-	if *s == "" {
+func (c *checker) filled(s, what string, args ...any) {
+	if s == "" {
 		c.add("Fill in %s.", fmt.Sprintf(what, args...))
 	}
 }
 
-func (c *checker) atMost(n, limit int, things string) {
-	if n > limit {
-		c.add("Keep the list to %d %s or fewer.", limit, things)
+// required is a one-line text, such as a name or a label, that cannot be empty.
+func (c *checker) required(s *string, limit int, what string, args ...any) {
+	c.field(s, limit, unseen, what, args...)
+	c.filled(*s, what, args...)
+}
+
+// requiredText is long text that cannot be empty.
+func (c *checker) requiredText(s *string, limit int, what string, args ...any) {
+	c.field(s, limit, nul, what, args...)
+	c.filled(*s, what, args...)
+}
+
+// tooMany reports a list over its limit. The caller then stops.
+func (c *checker) tooMany(n, limit int, things string) bool {
+	if n <= limit {
+		return false
 	}
+	c.add("Keep the list to %d %s or fewer.", limit, things)
+	return true
 }
 
 // link holds a trimmed *s to an https address. An empty one passes: a caller
-// that needs a link says so with required.
+// that needs a link says so.
 func (c *checker) link(s *string, what string, args ...any) {
-	c.optional(s, hrefMax, what, args...)
-	if *s != "" && !httpsURL(*s) {
+	if c.field(s, hrefMax, unseen, what, args...) && *s != "" && !httpsURL(*s) {
 		c.add("Start %s with https:// and give a full address.", fmt.Sprintf(what, args...))
 	}
 }
@@ -182,12 +212,14 @@ func once(seen map[string]bool, key string) bool {
 }
 
 func (c *checker) faq(m *buzzv1.FaqContent) {
-	c.atMost(len(m.Items), faqMax, "questions")
+	if c.tooMany(len(m.Items), faqMax, "questions") {
+		return
+	}
 	ids := map[string]bool{}
 	for i, item := range m.Items {
 		n := i + 1
 		c.required(&item.Q, questionMax, "question %d", n)
-		c.required(&item.A, answerMax, "the answer to question %d", n)
+		c.requiredText(&item.A, answerMax, "the answer to question %d", n)
 		if !anchor.MatchString(item.Id) || !once(ids, item.Id) {
 			c.add("Question %d has no anchor of its own. Remove it and add it again.", n)
 		}
@@ -198,7 +230,9 @@ func (c *checker) faq(m *buzzv1.FaqContent) {
 }
 
 func (c *checker) tiers(m *buzzv1.SponsorTiersContent) {
-	c.atMost(len(m.Tiers), tiersMax, "tiers")
+	if c.tooMany(len(m.Tiers), tiersMax, "tiers") {
+		return
+	}
 	names := map[string]bool{}
 	for i, tier := range m.Tiers {
 		n := i + 1
@@ -207,7 +241,9 @@ func (c *checker) tiers(m *buzzv1.SponsorTiersContent) {
 		if tier.Tier != "" && !once(names, strings.ToLower(tier.Tier)) {
 			c.add("Two tiers are named %s. Give each its own name.", tier.Tier)
 		}
-		c.atMost(len(tier.Perks), perksMax, "perks in a tier")
+		if c.tooMany(len(tier.Perks), perksMax, "perks in a tier") {
+			return
+		}
 		for j := range tier.Perks {
 			c.required(&tier.Perks[j], perkMax, "perk %d of tier %d", j+1, n)
 		}
@@ -215,7 +251,9 @@ func (c *checker) tiers(m *buzzv1.SponsorTiersContent) {
 }
 
 func (c *checker) sponsors(m *buzzv1.SponsorsContent) {
-	c.atMost(len(m.Sponsors), sponsorsMax, "sponsors")
+	if c.tooMany(len(m.Sponsors), sponsorsMax, "sponsors") {
+		return
+	}
 	names := map[string]bool{}
 	for i, sponsor := range m.Sponsors {
 		n := i + 1
@@ -235,7 +273,9 @@ func (c *checker) sponsors(m *buzzv1.SponsorsContent) {
 }
 
 func (c *checker) links(m *buzzv1.LinksContent) {
-	c.atMost(len(m.Socials), socialsMax, "links")
+	if c.tooMany(len(m.Socials), socialsMax, "links") {
+		return
+	}
 	ids, labels := map[string]bool{}, map[string]bool{}
 	for i, social := range m.Socials {
 		n := i + 1
@@ -260,22 +300,26 @@ func (c *checker) links(m *buzzv1.LinksContent) {
 }
 
 func (c *checker) programs(m *buzzv1.ProgramsContent) {
-	c.atMost(len(m.Programs), programsMax, "programs")
+	if c.tooMany(len(m.Programs), programsMax, "programs") {
+		return
+	}
 	slugs := map[string]bool{}
 	for i, program := range m.Programs {
 		n := i + 1
 		if !anchor.MatchString(program.Slug) || !once(slugs, program.Slug) {
 			c.add("Program %d does not name a program of its own.", n)
 		}
-		c.required(&program.Body, programBodyMax, "the summary of program %d", n)
-		c.required(&program.Detail, programDetailMax, "the details of program %d", n)
+		c.requiredText(&program.Body, programBodyMax, "the summary of program %d", n)
+		c.requiredText(&program.Detail, programDetailMax, "the details of program %d", n)
 	}
 }
 
 func (c *checker) gallery(m *buzzv1.GalleryContent) {
 	c.required(&m.Heading, headingMax, "the gallery heading")
-	c.optional(&m.Lead, leadMax, "the line under the heading")
-	c.atMost(len(m.Photos), photosMax, "photos")
+	c.field(&m.Lead, leadMax, nul, "the line under the heading")
+	if c.tooMany(len(m.Photos), photosMax, "photos") {
+		return
+	}
 	seen := map[string]bool{}
 	for i, photo := range m.Photos {
 		n := i + 1
@@ -284,6 +328,6 @@ func (c *checker) gallery(m *buzzv1.GalleryContent) {
 		} else if !once(seen, photo.Src) {
 			c.add("Photo %d is already in the gallery.", n)
 		}
-		c.required(&photo.Alt, altMax, "the description of photo %d", n)
+		c.requiredText(&photo.Alt, altMax, "the description of photo %d", n)
 	}
 }

@@ -3,7 +3,13 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { toast } from "sonner";
 
 import {
@@ -12,6 +18,7 @@ import {
   type SiteContentServiceGetResponse,
 } from "@buzz/contract/gen/buzz/v1/site_content_pb";
 
+import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action, SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -19,6 +26,7 @@ import type { SiteSection, SiteSections } from "~/lib/site-content";
 import { dropCache } from "~/rpc/drop-cache";
 import { errorText, violations } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
+import { FormFilled } from "./list-editor";
 import { revalidateSiteContent } from "./revalidate-site-content";
 
 export type ContentInit = MessageInitShape<typeof SiteContentSchema>["section"];
@@ -64,22 +72,42 @@ function SectionForm<K extends SiteSection, D>({
   latest: SiteContentServiceGetResponse;
 }) {
   const invalidate = useInvalidate();
-  const fromLatest = () => {
-    const value = latest.content?.section.value as SiteSections[K] | undefined;
-    return { version: latest.version, draft: spec.toDraft(value ?? fallback) };
+  const formOf = (response: SiteContentServiceGetResponse) => {
+    const value = response.content?.section.value as
+      SiteSections[K] | undefined;
+    return {
+      version: response.version,
+      draft: spec.toDraft(value ?? fallback),
+      builtIn: value === undefined,
+    };
   };
-  // What this form started from, and the version its save names. A refetch
+  // What filled the form last: a saved version, or the built-in text.
+  const [filled, setFilled] = useState(() => formOf(latest));
+  // The live text the form is based on. A save names its version. A refetch
   // alone never resets what the officer is typing.
-  const [start, setStart] = useState(fromLatest);
+  const [start, setStart] = useState(filled);
   const [draft, setDraft] = useState(start.draft);
   const saveButton = useRef<HTMLButtonElement>(null);
   const load = () => {
-    const next = fromLatest();
+    const next = formOf(latest);
+    setFilled(next);
     setStart(next);
     setDraft(next.draft);
     // The button that was pressed goes with its notice: keep focus here.
     saveButton.current?.focus();
   };
+
+  const previous = useMutation(SiteContentService.method.get, {
+    onSuccess: (response) => {
+      const next = formOf(response);
+      setFilled(next);
+      setDraft(next.draft);
+      toast.success(
+        `Loaded ${next.builtIn ? "the built-in text" : "the previous version"}. Save to put it on the site.`,
+      );
+    },
+    onError: (error) => toast.error(errorText(error)),
+  });
 
   const save = useMutation(SiteContentService.method.save, {
     onSuccess: async () => {
@@ -105,8 +133,17 @@ function SectionForm<K extends SiteSection, D>({
   const dirty = JSON.stringify(draft) !== JSON.stringify(start.draft);
   const problems = save.error ? violations(save.error) : [];
 
+  // Closing or reloading the tab would drop what is typed.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   return (
     <form
+      data-unsaved={dirty || undefined}
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -118,11 +155,19 @@ function SectionForm<K extends SiteSection, D>({
           },
           // The form stays mounted: a new one would drop keyboard focus, and
           // anything typed while the save ran.
-          { onSuccess: ({ version }) => setStart({ version, draft: sent }) },
+          {
+            onSuccess: ({ version }) => {
+              const next = { version, draft: sent, builtIn: false };
+              setFilled(next);
+              setStart(next);
+            },
+          },
         );
       }}
     >
-      <spec.Fields draft={draft} setDraft={setDraft} />
+      <FormFilled value={filled}>
+        <spec.Fields draft={draft} setDraft={setDraft} />
+      </FormFilled>
       {problems.length > 0 && (
         <ul
           role="alert"
@@ -150,15 +195,32 @@ function SectionForm<K extends SiteSection, D>({
           ref={saveButton}
           type="submit"
           className="h-auto min-h-11 px-5 py-2.5"
-          disabled={save.isPending || outdated}
+          disabled={save.isPending || outdated || !dirty}
         >
           {save.isPending ? "Saving..." : `Save ${spec.name}`}
         </SoftButton>
+        <ConfirmDialog
+          title="Load the previous version?"
+          body="It replaces what is in the form. Nothing changes on the site until you save."
+          action="Load it"
+          onConfirm={() =>
+            previous.mutate({ section: spec.section, before: filled.version })
+          }
+        >
+          <SoftButton
+            type="button"
+            variant="outline"
+            className="h-auto min-h-11 px-5 py-2.5"
+            disabled={filled.version === 0 || previous.isPending}
+          >
+            Load previous version
+          </SoftButton>
+        </ConfirmDialog>
         {/* Always mounted, so the words are announced when they appear. */}
         <p role="status" className="text-ink-muted text-body-sm font-medium">
           {dirty
             ? "You have unsaved changes."
-            : start.version === 0
+            : start.builtIn
               ? "Showing the text built into the site."
               : ""}
         </p>

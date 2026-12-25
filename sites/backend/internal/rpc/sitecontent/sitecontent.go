@@ -1,17 +1,17 @@
 // Package sitecontent is buzz.v1.SiteContentService: the text of the public
-// pages that officers edit. Each section is one document in buzz_site_content,
-// stored as protojson writes its message, and the web app reads the rows itself.
-// A section with no row has never been saved, and the public site shows the text
-// in the web app's code.
+// pages that officers edit. Each save of a section is one document in
+// buzz_site_content, stored as protojson writes its message; the newest is live,
+// and the web app reads it itself. A section with no row has never been saved,
+// and the public site shows the text in the web app's code.
 package sitecontent
 
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -50,10 +50,10 @@ func ready(err error) error {
 	return err
 }
 
-// Get is what is saved for a section: nothing, with version 0, before its first
-// save.
+// Get is the newest save of a section, or with before the newest one older than
+// that: nothing, with version 0, when there is none.
 func (s *Service) Get(ctx context.Context, req *connect.Request[buzzv1.SiteContentServiceGetRequest]) (*connect.Response[buzzv1.SiteContentServiceGetResponse], error) {
-	row, err := s.q.SiteContentGet(ctx, req.Msg.Section)
+	row, err := s.q.SiteContentGet(ctx, buzz.SiteContentGetParams{Section: req.Msg.Section, Before: req.Msg.Before})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&buzzv1.SiteContentServiceGetResponse{}), nil
 	}
@@ -63,23 +63,27 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[buzzv1.SiteConte
 	content, doc := empty(req.Msg.Section)
 	// A field a later release added and this one does not know is dropped.
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(row.Content, doc); err != nil {
-		return nil, err
+		// Another shape altogether. No content, as the public pages show the
+		// code's text for it, and the officer can save over it.
+		slog.WarnContext(ctx, "stored site content cannot be read", "section", req.Msg.Section, "version", row.Version, "error", err)
+		content = nil
 	}
 	return connect.NewResponse(&buzzv1.SiteContentServiceGetResponse{Content: content, Version: row.Version}), nil
 }
 
-// Save stores a whole section and its audit row in one transaction. It is
-// refused when the section was saved again after the caller read it.
+// Save adds a version of a whole section and its audit row in one transaction.
+// It is refused when the section was saved again after the caller read it.
 func (s *Service) Save(ctx context.Context, req *connect.Request[buzzv1.SiteContentServiceSaveRequest]) (*connect.Response[buzzv1.SiteContentServiceSaveResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	in, err := check(req.Msg.Content)
-	if err != nil {
+	// Counted before it is read, so a refused save cannot be repeated without end.
+	if err := s.limit.Assert(ctx, "site-content:"+c.ID, ratelimit.SiteContentSave); err != nil {
 		return nil, err
 	}
-	if err := s.limit.Assert(ctx, "site-content:"+c.ID, ratelimit.SiteContentSave); err != nil {
+	in, err := check(req.Msg.Content)
+	if err != nil {
 		return nil, err
 	}
 	// EmitUnpopulated: an empty list is [] in the row, not a missing key.
@@ -89,22 +93,20 @@ func (s *Service) Save(ctx context.Context, req *connect.Request[buzzv1.SiteCont
 	}
 
 	expected := req.Msg.ExpectedVersion
-	author := pgtype.Text{String: c.ID, Valid: true}
 	var version int32
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 		q := s.q.WithTx(tx)
-		var before map[string]any
-		if expected == 0 {
-			version, err = q.SiteContentInsert(ctx, buzz.SiteContentInsertParams{Section: in.section, Content: raw, UpdatedById: author})
-		} else {
-			before = map[string]any{"version": expected}
-			version, err = q.SiteContentUpdate(ctx, buzz.SiteContentUpdateParams{Section: in.section, Content: raw, UpdatedById: author, Version: expected})
-		}
+		version, err = q.SiteContentInsert(ctx, buzz.SiteContentInsertParams{Section: in.section, Expected: expected, Content: raw, UpdatedByID: c.ID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return rpc.Refuse(connect.CodeAborted, "Someone else saved this section after you opened it. Load their version, then make your change again.")
 		}
 		if err != nil {
 			return err
+		}
+		// Versions only: the text itself is in the rows of buzz_site_content.
+		var before map[string]any
+		if expected > 0 {
+			before = map[string]any{"version": expected}
 		}
 		return audit.Record(ctx, q, audit.Entry{
 			ActorID:     c.ID,

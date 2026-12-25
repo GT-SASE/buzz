@@ -312,10 +312,15 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
       group: "joining",
       onJoin: true,
     };
+    // Two saves: the newer row is the live one.
     await pool.query(
-      `insert into buzz_site_content (section, content, "updatedById")
-       values ('faq', $1, $2)`,
-      [JSON.stringify({ items: [item] }), users[0]],
+      `insert into buzz_site_content (section, version, content, "updatedById")
+       values ('faq', 2, $1, $3), ('faq', 1, $2, $3)`,
+      [
+        JSON.stringify({ items: [item] }),
+        JSON.stringify({ items: [] }),
+        users[0],
+      ],
     );
     expect(await getFaqs()).toEqual([item]);
   });

@@ -6,13 +6,14 @@ import "buf/validate/validate.proto";
 import "buzz/v1/options.proto";
 
 // SiteContentService holds the text of the public pages that officers edit:
-// each section is one document in buzz_site_content. A section nobody has saved
-// has no row, and the public site shows the text in the web app's code. The web
+// each save of a section is one document in buzz_site_content, and the newest is
+// live. A section nobody has saved has no row, and the public site shows the
+// text in the web app's code. The web
 // reads the rows itself (sites/web/src/data/site-content.ts), so the field names
 // below, as protojson writes them, are what that loader reads.
 service SiteContentService {
   // Get is what is saved for a section: nothing, with version 0, when it has
-  // never been saved.
+  // never been saved. Every save is kept, and before asks for an earlier one.
   rpc Get(SiteContentServiceGetRequest) returns (SiteContentServiceGetResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -133,10 +134,14 @@ message SiteContentServiceGetRequest {
       "gallery"
     ]
   }];
+  // 0 for the live text. Else the newest version saved before this one, and
+  // nothing, with version 0, when there is none.
+  int32 before = 2 [(buf.validate.field).int32.gte = 0];
 }
 
 message SiteContentServiceGetResponse {
-  // Unset until the section is first saved.
+  // Unset until the section is first saved, and when what is stored cannot be
+  // read, which the site shows as never saved.
   SiteContent content = 1;
   // 0 until the section is first saved.
   int32 version = 2;

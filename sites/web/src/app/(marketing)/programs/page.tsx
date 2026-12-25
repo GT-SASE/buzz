@@ -86,7 +86,9 @@ export default async function ProgramsPage() {
                 <h3 className="font-poster text-[clamp(2rem,10cqi,3.75rem)] leading-[0.92] break-words">
                   {program.title}
                 </h3>
-                <p className="text-body mt-5 wrap-anywhere">{program.detail}</p>
+                <p className="text-body mt-5 wrap-anywhere whitespace-pre-line">
+                  {program.detail}
+                </p>
                 {program.slug === "mentorship" && (
                   <Button
                     href="/portal/mentorship"

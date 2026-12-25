@@ -25,9 +25,13 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <details className="border-navy-deep min-w-0 rounded-[1.125rem] border-2 bg-white">
+    <details className="group border-navy-deep min-w-0 rounded-[1.125rem] border-2 bg-white">
       <summary className="text-navy-deep min-h-11 cursor-pointer rounded-[1.125rem] px-5 py-4">
         <h2 className="inline text-xl font-black tracking-tight">{title}</h2>
+        {/* The section's form marks itself, so a closed section says so too. */}
+        <span className="bg-gold-bright ml-3 hidden rounded-full px-3 py-1 align-middle text-xs font-bold group-has-data-unsaved:inline-block">
+          Unsaved changes
+        </span>
         <p className="text-ink-muted text-body-sm mt-1">{where}</p>
       </summary>
       <div className="border-navy-deep border-t-2 p-4 sm:p-5">{children}</div>

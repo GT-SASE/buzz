@@ -5,9 +5,18 @@
  */
 import "server-only";
 
+import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
 import { unstable_cache } from "next/cache";
 
 import { pool } from "@buzz/auth/db";
+import {
+  FaqContentSchema,
+  GalleryContentSchema,
+  LinksContentSchema,
+  ProgramsContentSchema,
+  SponsorsContentSchema,
+  SponsorTiersContentSchema,
+} from "@buzz/contract/gen/buzz/v1/site_content_pb";
 import { committeeDiscordHref } from "~/data/committees";
 import { programs, sponsorTiers } from "~/data/content";
 import { faqs } from "~/data/faq";
@@ -59,10 +68,13 @@ export const siteContentDefaults: SiteSections = {
 // transient failure is not served for the whole revalidate window.
 async function fetchSection(section: SiteSection): Promise<unknown> {
   if (!process.env.DATABASE_URL) return null;
+  // Every save is a row; the newest one is live.
   const { rows } = await pool.query<{ content: unknown }>(
     `select content
      from buzz_site_content
-     where section = $1`,
+     where section = $1
+     order by version desc
+     limit 1`,
     [section],
   );
   return rows[0]?.content ?? null;
@@ -76,6 +88,46 @@ const loadSection = unstable_cache(fetchSection, [SITE_CONTENT_TAG, "v1"], {
 /** PostgreSQL's code for a relation that does not exist. */
 const UNDEFINED_TABLE = "42P01";
 
+const schemas = {
+  faq: FaqContentSchema,
+  sponsorTiers: SponsorTiersContentSchema,
+  sponsors: SponsorsContentSchema,
+  links: LinksContentSchema,
+  programs: ProgramsContentSchema,
+  gallery: GalleryContentSchema,
+} as const;
+
+const unreadable = new Set<SiteSection>();
+
+/**
+ * A stored document in its section's shape, read the way Go reads it: a field
+ * the row lacks has its empty value, and one this release does not know is
+ * dropped. A row of another shape answers null, so a page never throws on it.
+ */
+function decode<K extends SiteSection>(
+  section: K,
+  row: unknown,
+): SiteSections[K] | null {
+  const schema = schemas[section];
+  try {
+    const message = fromJson(schema, row as JsonValue, {
+      ignoreUnknownFields: true,
+    });
+    return toJson(schema, message, {
+      alwaysEmitImplicit: true,
+    }) as unknown as SiteSections[K];
+  } catch (error) {
+    if (!unreadable.has(section)) {
+      unreadable.add(section);
+      console.error(
+        `site content: the stored ${section} section cannot be read, so the site shows the text built into it`,
+        error,
+      );
+    }
+    return null;
+  }
+}
+
 /**
  * A section as an officer saved it, or the code's text when none has. A database
  * error throws, so Next keeps the last good page. The one exception is a missing
@@ -87,7 +139,8 @@ async function read<K extends SiteSection>(
   section: K,
 ): Promise<SiteSections[K]> {
   try {
-    const saved = (await loadSection(section)) as SiteSections[K] | null;
+    const row = await loadSection(section);
+    const saved = row === null ? null : decode(section, row);
     return saved ?? siteContentDefaults[section];
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === UNDEFINED_TABLE) {
@@ -136,11 +189,15 @@ export async function getPrograms() {
   const saved = new Map(
     (await read("programs")).programs.map((text) => [text.slug, text]),
   );
-  return programs.map((program) => ({
-    ...program,
-    body: saved.get(program.slug)?.body ?? program.body,
-    detail: saved.get(program.slug)?.detail ?? program.detail,
-  }));
+  return programs.map((program) => {
+    const text = saved.get(program.slug);
+    // An empty text is one the row does not hold: Go stores none.
+    return {
+      ...program,
+      body: text?.body.length ? text.body : program.body,
+      detail: text?.detail.length ? text.detail : program.detail,
+    };
+  });
 }
 
 /** The photos that ship with the site keep their build-time size and blur. */

@@ -7,68 +7,57 @@ package buzz
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const siteContentGet = `-- name: SiteContentGet :one
-SELECT content, version FROM buzz_site_content WHERE section = $1
+SELECT content, version FROM buzz_site_content
+WHERE section = $1 AND ($2::int = 0 OR version < $2::int)
+ORDER BY version DESC
+LIMIT 1
 `
+
+type SiteContentGetParams struct {
+	Section string
+	Before  int32
+}
 
 type SiteContentGetRow struct {
 	Content []byte
 	Version int32
 }
 
-func (q *Queries) SiteContentGet(ctx context.Context, section string) (SiteContentGetRow, error) {
-	row := q.db.QueryRow(ctx, siteContentGet, section)
+// The newest save of a section, or with before above 0 the newest one older than
+// that version.
+func (q *Queries) SiteContentGet(ctx context.Context, arg SiteContentGetParams) (SiteContentGetRow, error) {
+	row := q.db.QueryRow(ctx, siteContentGet, arg.Section, arg.Before)
 	var i SiteContentGetRow
 	err := row.Scan(&i.Content, &i.Version)
 	return i, err
 }
 
 const siteContentInsert = `-- name: SiteContentInsert :one
-INSERT INTO buzz_site_content (section, content, "updatedById")
-VALUES ($1, $2, $3)
-ON CONFLICT (section) DO NOTHING
+INSERT INTO buzz_site_content (section, version, content, "updatedById")
+SELECT $1::text, $2::int + 1, $3::jsonb, $4::text
+WHERE $2::int = (SELECT coalesce(max(version), 0) FROM buzz_site_content WHERE section = $1::text)
+ON CONFLICT (section, version) DO NOTHING
 RETURNING version
 `
 
 type SiteContentInsertParams struct {
 	Section     string
+	Expected    int32
 	Content     []byte
-	UpdatedById pgtype.Text
+	UpdatedByID string
 }
 
-// The first save of a section. No row comes back when it has been saved already.
+// Every save adds a row. No row comes back when expected is not the newest
+// version: someone else saved since the caller read the section.
 func (q *Queries) SiteContentInsert(ctx context.Context, arg SiteContentInsertParams) (int32, error) {
-	row := q.db.QueryRow(ctx, siteContentInsert, arg.Section, arg.Content, arg.UpdatedById)
-	var version int32
-	err := row.Scan(&version)
-	return version, err
-}
-
-const siteContentUpdate = `-- name: SiteContentUpdate :one
-UPDATE buzz_site_content
-SET content = $2, "updatedById" = $3, version = version + 1, "updatedAt" = now()
-WHERE section = $1 AND version = $4
-RETURNING version
-`
-
-type SiteContentUpdateParams struct {
-	Section     string
-	Content     []byte
-	UpdatedById pgtype.Text
-	Version     int32
-}
-
-// A later save. No row comes back when someone else saved since version.
-func (q *Queries) SiteContentUpdate(ctx context.Context, arg SiteContentUpdateParams) (int32, error) {
-	row := q.db.QueryRow(ctx, siteContentUpdate,
+	row := q.db.QueryRow(ctx, siteContentInsert,
 		arg.Section,
+		arg.Expected,
 		arg.Content,
-		arg.UpdatedById,
-		arg.Version,
+		arg.UpdatedByID,
 	)
 	var version int32
 	err := row.Scan(&version)

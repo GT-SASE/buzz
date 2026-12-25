@@ -42,7 +42,7 @@ const (
 // SiteContentServiceClient is a client for the buzz.v1.SiteContentService service.
 type SiteContentServiceClient interface {
 	// Get is what is saved for a section: nothing, with version 0, when it has
-	// never been saved.
+	// never been saved. Every save is kept, and before asks for an earlier one.
 	Get(context.Context, *connect.Request[v1.SiteContentServiceGetRequest]) (*connect.Response[v1.SiteContentServiceGetResponse], error)
 	// Save stores a whole section. It is refused (aborted) when someone else
 	// saved the section after the caller read it.
@@ -94,7 +94,7 @@ func (c *siteContentServiceClient) Save(ctx context.Context, req *connect.Reques
 // SiteContentServiceHandler is an implementation of the buzz.v1.SiteContentService service.
 type SiteContentServiceHandler interface {
 	// Get is what is saved for a section: nothing, with version 0, when it has
-	// never been saved.
+	// never been saved. Every save is kept, and before asks for an earlier one.
 	Get(context.Context, *connect.Request[v1.SiteContentServiceGetRequest]) (*connect.Response[v1.SiteContentServiceGetResponse], error)
 	// Save stores a whole section. It is refused (aborted) when someone else
 	// saved the section after the caller read it.

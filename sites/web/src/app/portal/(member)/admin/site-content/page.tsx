@@ -21,10 +21,13 @@ export default function AdminSiteContentPage() {
   );
 }
 
-function AdminSiteContentBody() {
-  for (const section of Object.keys(siteContentDefaults)) {
-    void prefetch(SiteContentService.method.get, { section });
-  }
+async function AdminSiteContentBody() {
+  // Waited for, so the server draws the forms the browser hydrates.
+  await Promise.all(
+    Object.keys(siteContentDefaults).map((section) =>
+      prefetch(SiteContentService.method.get, { section }),
+    ),
+  );
 
   return (
     <HydrateClient>
