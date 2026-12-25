@@ -205,7 +205,7 @@ There is no TypeScript to fall back to. Two ways back:
 1. **Instant Rollback.** Open Deployments, pick the last good production deployment and choose Instant Rollback. It takes seconds, and it restores code only: the database keeps every migration, and there are no down migrations. Vercel then stops promoting new deployments on its own, so re-enable that once the revert below has merged.
 2. **Revert.** `git revert -m 1 <merge sha of the PR>`, then a PR and `gh pr merge`.
 
-While a position with several winners is in voting, neither roll back past `00006_ranked_seats.sql` nor revert the code that came with it: fix forward, or close the election first. The older code writes ballots without points, which the database refuses on such a position, so its votes and its close would both fail.
+While a position with several winners is in voting or scheduled to open, neither roll back past `00006_ranked_seats.sql` nor revert the code that came with it: fix forward, or close the election first. The older code writes ballots without points, which the database refuses on such a position, so its votes and its close would both fail. If you must roll back, first clear the election's opening and closing times. Once a closing time passes, the older code fails on every elections page, every vote and the elections cron until the newer code is back. The ballots stay intact.
 
 **Owner step.** `CRON_SECRET` must be set on the backend service, at least 32 characters and the value Vercel Cron sends. Both crons run in Go (`vercel.toml` rewrites `/api/cron/elections` and `/api/cron/discord-reminders` to the backend), and without the secret every call answers 401 and no scheduled flip, announcement drain or reminder runs.
 

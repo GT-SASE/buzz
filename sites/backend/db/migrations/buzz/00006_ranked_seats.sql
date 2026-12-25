@@ -35,5 +35,9 @@ END
 $$;
 -- +goose StatementEnd
 
+-- Nobody calls it directly. A trigger fires without EXECUTE on its function,
+-- which is checked only when the trigger is created, by its owner.
+REVOKE ALL ON FUNCTION buzz_election_ballot_points() FROM PUBLIC;
+
 CREATE TRIGGER buzz_election_ballot_points BEFORE INSERT ON buzz_election_ballot
   FOR EACH ROW EXECUTE FUNCTION buzz_election_ballot_points();
