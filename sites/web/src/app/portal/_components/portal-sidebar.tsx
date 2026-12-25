@@ -39,15 +39,19 @@ function phoneTabs(officerView: boolean) {
   ] as const;
 }
 
+/** Pages the card links to and no menu lists. */
+const fromCard = ["/portal/leaderboard", "/portal/committees"];
+
 /** `page` on a tab's own route, `true` on a page under it. */
 function tabCurrent(href: string, pathname: string) {
   if (pathname === href) return "page";
-  // Every portal page is under `/portal`, and every officer page under
-  // `/portal/admin`, so those two tabs cannot claim all that starts with them.
+  // Every portal page is under `/portal`, so Card claims only its own.
+  if (href === "/portal") {
+    return fromCard.includes(pathname) ? "true" : undefined;
+  }
+  // Every officer page is under `/portal/admin`: Events claims the events.
   const under = href === "/portal/admin" ? "/portal/admin/events" : href;
-  return under !== "/portal" && pathname.startsWith(`${under}/`)
-    ? "true"
-    : undefined;
+  return pathname.startsWith(`${under}/`) ? "true" : undefined;
 }
 
 const tabClass = (current: boolean) =>

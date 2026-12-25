@@ -83,6 +83,7 @@ async function DashboardBody() {
   const { stats, attended, upcoming } = home;
 
   const open = upcoming.filter((event) => event.checkInOpen);
+  const toCheckIn = open.some((event) => event.attendedAt === null);
 
   const checkInCard = (
     <Link
@@ -116,7 +117,7 @@ async function DashboardBody() {
     </Link>
   );
 
-  // Below xl the two columns are one, and an open check-in leads it.
+  // Below xl the two columns are one, and a check-in still to do leads it.
   const stackedCheckIn = <div className="xl:hidden">{checkInCard}</div>;
 
   return (
@@ -124,7 +125,7 @@ async function DashboardBody() {
       <h1 className="sr-only">My card</h1>
       <div className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14">
         <div className="grid gap-6 lg:gap-8">
-          {open.length > 0 && stackedCheckIn}
+          {toCheckIn && stackedCheckIn}
           <MemberCard
             name={session.user.name ?? session.user.email ?? "Member"}
             memberSince={
@@ -135,7 +136,7 @@ async function DashboardBody() {
             tierPoints={stats.totalPoints}
             term={semesterLabel(semester(new Date()))}
           />
-          {open.length === 0 && stackedCheckIn}
+          {!toCheckIn && stackedCheckIn}
           {kin && kin.status !== "withdrawn" && (
             <KinCard
               name={session.user.name ?? session.user.email ?? "Member"}

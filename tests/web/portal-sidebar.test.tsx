@@ -167,7 +167,11 @@ describe("portal sidebar", () => {
 });
 
 describe("the phone's bottom bar", () => {
-  function tabsAt(pathname: string, officerView = false, onMenu = () => {}) {
+  function tabsAt(
+    pathname: string,
+    officerView = false,
+    onMenu: () => void = () => undefined,
+  ) {
     render(
       <PortalTabs
         pathname={pathname}
@@ -198,6 +202,15 @@ describe("the phone's bottom bar", () => {
     expect(current(bar.getByRole("button", { name: "Menu" }))).toBe("true");
     for (const link of bar.getAllByRole("link")) {
       expect(current(link)).toBeNull();
+    }
+  });
+
+  it("marks Card on the pages only the card links to", () => {
+    for (const pathname of ["/portal/leaderboard", "/portal/committees"]) {
+      const bar = tabsAt(pathname);
+      expect(current(bar.getByRole("link", { name: "Card" }))).toBe("true");
+      expect(current(bar.getByRole("button", { name: "Menu" }))).toBeNull();
+      cleanup();
     }
   });
 

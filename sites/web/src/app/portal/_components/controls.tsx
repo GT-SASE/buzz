@@ -80,7 +80,9 @@ export function SoftButton({
 /**
  * A settings form's Save. It is not drawn until there is something to save,
  * and a failed save leaves it there. One that has focus stays drawn, so the
- * member who just pressed it does not lose their place.
+ * member who just pressed it does not lose their place. Its space is kept
+ * either way: a press below it takes the focus away, and if the page moved
+ * then, the press would land on nothing.
  */
 export function SaveButton({
   changed,
@@ -100,7 +102,7 @@ export function SaveButton({
       disabled={saving || !changed || disabled}
       className={cn(
         "h-12 w-full sm:w-auto",
-        !changed && !saving && "not-focus:hidden",
+        !changed && !saving && "not-focus:invisible",
       )}
     >
       {saving ? "Saving..." : children}

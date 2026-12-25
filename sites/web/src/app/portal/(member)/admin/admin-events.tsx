@@ -589,7 +589,7 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
 
   // Not just the list: the attendance screen reads `getById`, so it would
   // otherwise keep serving a check-in code this mutation has just revoked, and
-  // archiving moves the counts in the overview strip above the table, and
+  // archiving moves the counts in the overview strip below the table, and
   // every member total, the leaderboard and voting eligibility with it.
   const refresh = async () => {
     await Promise.all([
