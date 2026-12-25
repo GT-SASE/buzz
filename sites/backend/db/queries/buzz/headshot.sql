@@ -33,13 +33,15 @@ WHERE "electionId" = ANY(@election_ids::text[])
 ORDER BY "sortOrder" ASC;
 
 -- name: BoardCandidates :many
--- Each approved candidate with their ballots and their stored photo's etag.
+-- Each approved candidate with their ballots, their stored photo's etag and
+-- whether they have officer access.
 SELECT
   c."positionId" AS position_id,
   u.id AS user_id,
   u.name,
   ph.etag AS photo_version,
   (u.email LIKE '%@removed.invalid')::boolean AS removed,
+  (u.role <> 'MEMBER')::boolean AS officer,
   count(b.id) AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"

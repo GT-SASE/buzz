@@ -13,19 +13,22 @@ export type BoardSeat = {
 
 /**
  * The board as the published elections decided it, the same rule as
- * boardFromResults in sites/backend/internal/rpc/headshot/board.go. The main
- * election is merged with those published after it: each position, by its
- * title, is as the newest election that has it decided it, so a special
- * election replaces only its own seats. The main one is the newest published
- * election with at least a third as many positions as the largest of the two
- * years before the newest, and its positions come first, in its order.
+ * boardFromResults in sites/backend/internal/rpc/headshot/board.go. It starts
+ * from the main election, the newest published one with at least a third as
+ * many positions as the largest of the two years before the newest, and applies
+ * each later one, oldest first. A title keeps as many seats as the main election
+ * gave it, or more if a later one has more. The seats a later election fills
+ * come first, then the earlier holders of that title in order, those who still
+ * have officer access before those who do not. The main election's titles come
+ * first, in its order.
  *
  * A position goes to the approved candidate with the most ballots (everyone
  * tied at the top shares the seat), with their name and profile photo. One
- * nobody voted in is an open seat, and so is one whose winner's account was
- * removed: the runner-up does not take it. Null when no election has been
- * published. Plain SQL: the Go backend owns these tables and the web only reads
- * them. Only ballots per candidate are counted; nothing here touches who voted.
+ * nobody voted in is an open seat, and in a later election replaces no one. One
+ * whose winner's account was removed is open too: neither the runner-up nor the
+ * holder they replaced takes it. Null when no election has been published.
+ * Plain SQL: the Go backend owns these tables and the web only reads them. Only
+ * ballots per candidate are counted; nothing here touches who voted.
  */
 export async function boardFromResults(): Promise<BoardSeat[] | null> {
   // The query of BoardElections in sites/backend/db/queries/buzz/headshot.sql.
@@ -67,6 +70,7 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
       name: string | null;
       photoVersion: string | null;
       removed: boolean;
+      officer: boolean;
       votes: number;
     }>(
       `select c."positionId" as "positionId",
@@ -74,6 +78,7 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
               u.name as name,
               bp.etag as "photoVersion",
               u.email like '%@removed.invalid' as removed,
+              u.role <> 'MEMBER' as officer,
               count(b.id)::int as votes
        from buzz_election_candidate c
        join buzz_election_position p on p.id = c."positionId"
@@ -87,37 +92,67 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
     ),
   ]);
 
-  const seatsOf = (position: { id: string; title: string }): BoardSeat[] => {
+  // One position as its ballots filled it: its holder, several who tie, or one
+  // open seat.
+  const postOf = (position: { id: string; title: string }) => {
     const here = results.rows.filter((row) => row.positionId === position.id);
     const top = Math.max(0, ...here.map((row) => row.votes));
     const winners =
       top > 0 ? here.filter((row) => row.votes === top && !row.removed) : [];
-    if (winners.length === 0) return [{ role: position.title }];
-    return winners.map((winner) => ({
+    const seats: BoardSeat[] = winners.map((winner) => ({
       role: position.title,
       name: winner.name ?? "Officer",
       userId: winner.userId,
       photoVersion: winner.photoVersion ?? undefined,
     }));
+    return {
+      seats: seats.length > 0 ? seats : [{ role: position.title }],
+      officer: winners.some((winner) => winner.officer),
+      /** Whether anyone got a ballot, their account still there or not. */
+      won: top > 0,
+    };
   };
+  type Post = ReturnType<typeof postOf>;
+  const holds = (post: Post) => post.seats.some((seat) => seat.userId);
 
-  // Newest first, so the first election that has a title decides it.
-  const decided = new Map<string, BoardSeat[]>();
-  // The titles of the oldest of these, the main election, end up in first.
-  let first: string[] = [];
-  for (const electionId of electionIds) {
-    const here = new Map<string, BoardSeat[]>();
+  const board = new Map<string, Post[]>();
+  const size = new Map<string, number>();
+  // Oldest first, the main election, so that each later one takes over from
+  // what stands.
+  for (const electionId of electionIds.toReversed()) {
+    const here = new Map<string, Post[]>();
     for (const position of positions.rows) {
       if (position.electionId !== electionId) continue;
       const title = position.title.trim().toLowerCase();
-      here.set(title, [...(here.get(title) ?? []), ...seatsOf(position)]);
+      here.set(title, [...(here.get(title) ?? []), postOf(position)]);
     }
-    first = [...here.keys()];
-    for (const [title, seats] of here) {
-      if (!decided.has(title)) decided.set(title, seats);
+    for (const [title, posts] of here) {
+      const standing = board.get(title);
+      const seats = Math.max(size.get(title) ?? 0, posts.length);
+      size.set(title, seats);
+      if (!standing) {
+        board.set(title, posts);
+        continue;
+      }
+      const filled = posts.filter((post) => post.won);
+      if (filled.length === 0) continue;
+      // Those who still have officer access stay first; the sort is stable.
+      const earlier = standing
+        .filter(holds)
+        .sort((a, b) => Number(b.officer) - Number(a.officer));
+      board.set(title, [
+        ...filled.filter(holds),
+        ...earlier.slice(0, seats - filled.length),
+        // A removed winner's seat, open, after the held ones.
+        ...filled.filter((post) => !holds(post)),
+      ]);
     }
   }
-  return [...new Set([...first, ...decided.keys()])].flatMap(
-    (title) => decided.get(title) ?? [],
-  );
+  return [...board].flatMap(([title, posts]) => [
+    ...posts.flatMap((post) => post.seats),
+    ...Array.from(
+      { length: (size.get(title) ?? 0) - posts.length },
+      (): BoardSeat => ({ role: posts[0]?.seats[0]?.role ?? title }),
+    ),
+  ]);
 }

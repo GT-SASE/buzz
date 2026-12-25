@@ -131,6 +131,7 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
   });
 
   const special = [id("first"), id("second"), id("third")];
+  const directors = [id("ann"), id("ben"), id("cal"), id("dee")];
   const holder = (election: number) => users[election]!;
   /** A published election with a seat "Seat n" for each of `seats`. */
   async function publish(
@@ -138,23 +139,36 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     day: string,
     seats: readonly number[],
   ) {
+    await publishPositions(
+      election,
+      day,
+      seats.map((seat) => [`Seat ${seat}`, holder(election)]),
+    );
+  }
+  /** A published election with these positions, each won by its holder if any. */
+  async function publishPositions(
+    election: number,
+    day: string,
+    positions: readonly (readonly [string, string | null])[],
+  ) {
     const electionRow = special[election]!;
     await pool.query(
       `insert into buzz_election (id, year, title, phase, "createdAt")
        values ($1, '2090-2091', 'Later', 'published', $2)`,
       [electionRow, day],
     );
-    for (const seat of seats) {
-      const row = `${electionRow}-${seat}`;
+    for (const [order, [title, winner]] of positions.entries()) {
+      const row = `${electionRow}-${order}`;
       await pool.query(
         `insert into buzz_election_position (id, "electionId", title, "sortOrder")
          values ($1, $2, $3, $4)`,
-        [row, electionRow, `Seat ${seat}`, seat],
+        [row, electionRow, title, order],
       );
+      if (!winner) continue;
       await pool.query(
         `insert into buzz_election_candidate (id, "positionId", "userId", statement, status)
          values ($1, $1, $2, 's', 'approved')`,
-        [row, holder(election)],
+        [row, winner],
       );
       await pool.query(
         `insert into buzz_election_ballot (id, "positionId", "candidateId") values ($1, $1, $1)`,
@@ -174,6 +188,7 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     await pool.query(`delete from buzz_election where id = any($1)`, [
       [electionId, ...special],
     ]);
+    await pool.query(`delete from buzz_user where id = any($1)`, [directors]);
     await pool.query(`delete from buzz_event where id like $1 || '-event%'`, [
       run,
     ]);
@@ -382,6 +397,49 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     }
     const taken: Record<number, number> = over;
     expect(await held()).toEqual(all.map((seat) => holder(taken[seat] ?? 0)));
+  });
+
+  it("keeps two of three directors, and replaces the one who lost access", async () => {
+    const [ann, ben, cal, dee] = directors as [string, string, string, string];
+    for (const [user, role] of [
+      [ann, "ADMIN"],
+      [ben, "MEMBER"],
+      [cal, "ADMIN"],
+      [dee, "MEMBER"],
+    ]) {
+      await pool.query(
+        `insert into buzz_user (id, email, name, role) values ($1, $2, $1, $3)`,
+        [user, `${user}@example.test`, role],
+      );
+    }
+    const title = "Events Director";
+    // Enough other positions that one seat stays under a third of the board.
+    const others = [1, 2, 3, 4, 5, 6].map((n) => [`Other ${n}`, null] as const);
+    await publishPositions(0, "2090-04-01", [
+      [title, ann],
+      [title, ben],
+      [title, cal],
+      ...others,
+    ]);
+    const directorsHeld = async () => {
+      const { boardFromResults } = await import("~/data/board-seats");
+      return (await boardFromResults())
+        ?.filter((seat) => seat.role === title)
+        .map((seat) => seat.userId);
+    };
+    await publishPositions(1, "2090-09-01", [[title, dee]]);
+    expect(await directorsHeld()).toEqual([dee, ann, cal]);
+
+    // The winner's account goes: an open seat, and the one they replaced stays out.
+    await pool.query(
+      `update buzz_user set email = 'removed-' || id || '@removed.invalid' where id = $1`,
+      [dee],
+    );
+    expect(await directorsHeld()).toEqual([ann, cal, undefined]);
+
+    // A seat nobody voted in replaces no one.
+    await publishPositions(2, "2090-10-01", [[title, null]]);
+    expect(await directorsHeld()).toEqual([ann, cal, undefined]);
   });
 
   it("is replaced by the next main election, whatever its size", async () => {

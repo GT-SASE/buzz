@@ -18,6 +18,7 @@ SELECT
   u.name,
   ph.etag AS photo_version,
   (u.email LIKE '%@removed.invalid')::boolean AS removed,
+  (u.role <> 'MEMBER')::boolean AS officer,
   count(b.id) AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
@@ -35,10 +36,12 @@ type BoardCandidatesRow struct {
 	Name         pgtype.Text
 	PhotoVersion pgtype.Text
 	Removed      bool
+	Officer      bool
 	Votes        int64
 }
 
-// Each approved candidate with their ballots and their stored photo's etag.
+// Each approved candidate with their ballots, their stored photo's etag and
+// whether they have officer access.
 func (q *Queries) BoardCandidates(ctx context.Context, electionIds []string) ([]BoardCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, boardCandidates, electionIds)
 	if err != nil {
@@ -54,6 +57,7 @@ func (q *Queries) BoardCandidates(ctx context.Context, electionIds []string) ([]
 			&i.Name,
 			&i.PhotoVersion,
 			&i.Removed,
+			&i.Officer,
 			&i.Votes,
 		); err != nil {
 			return nil, err

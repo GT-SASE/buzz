@@ -599,6 +599,107 @@ func TestWhichElectionsMakeTheBoard(t *testing.T) {
 	}
 }
 
+// directors publishes an election on day with an "Events Director" position for
+// each of seats: "ann" is won by ann, "ann+ben" is a tie and "" got no votes.
+func directors(t *testing.T, pool *pgxpool.Pool, id, day string, seats ...string) {
+	t.Helper()
+	election(t, pool, id, "2030-2031", "published")
+	exec(t, pool, `UPDATE buzz_election SET "createdAt" = $2 WHERE id = $1`, id, day)
+	for i, winners := range seats {
+		pos := fmt.Sprintf("%s-%d", id, i)
+		position(t, pool, pos, id, "Events Director", i)
+		for _, winner := range strings.FieldsFunc(winners, func(r rune) bool { return r == '+' }) {
+			candidate(t, pool, pos, winner, "approved", 1)
+		}
+	}
+}
+
+// wholeBoard is a main election of the yearly kind: the directors, and enough
+// other positions that a special election stays under a third of it.
+func wholeBoard(t *testing.T, pool *pgxpool.Pool, winners ...string) {
+	t.Helper()
+	directors(t, pool, "main", "2031-04-01", winners...)
+	for n := range 6 {
+		position(t, pool, fmt.Sprintf("other-%d", n), "main", fmt.Sprintf("Other %d", n), len(winners)+n)
+	}
+}
+
+// A title keeps as many seats as the main election gave it. A later election
+// takes the seats it fills; the holders who still have officer access stay first.
+func TestASpecialElectionForARepeatedTitle(t *testing.T) {
+	// held is who holds the directors' seats in order, "" for an open one.
+	// Everyone has officer access but those in former.
+	held := func(t *testing.T, former []string, publish func(*pgxpool.Pool)) []string {
+		t.Helper()
+		pool, _ := testdb.New(t)
+		for _, id := range []string{"ann", "ben", "cal", "dee", "eli", "fay"} {
+			role := "ADMIN"
+			if slices.Contains(former, id) {
+				role = "MEMBER"
+			}
+			user(t, pool, id, role, id)
+		}
+		publish(pool)
+		var out []string
+		for _, s := range seatsOf(t, pool) {
+			if s.role == "Events Director" {
+				out = append(out, s.userID)
+			}
+		}
+		return out
+	}
+	main := func(pool *pgxpool.Pool) { wholeBoard(t, pool, "ann", "ben", "cal") }
+	by := func(pool *pgxpool.Pool, winners ...string) { directors(t, pool, "by", "2031-09-01", winners...) }
+	remove := func(pool *pgxpool.Pool, id string) {
+		exec(t, pool, `UPDATE buzz_user SET email = 'removed-' || id || '@removed.invalid' WHERE id = $1`, id)
+	}
+	for _, c := range []struct {
+		name    string
+		former  []string
+		publish func(*pgxpool.Pool)
+		want    []string
+	}{
+		{"the one who lost access is replaced", []string{"ben"}, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "cal"}},
+		{"with access alike the last one is replaced", nil, func(p *pgxpool.Pool) { main(p); by(p, "dee") }, []string{"dee", "ann", "ben"}},
+		{"more seats than the main election raise the count", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann")
+			by(p, "dee", "eli")
+		}, []string{"dee", "eli"}},
+		{"two special elections in a row", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			directors(t, p, "again", "2031-10-01", "eli")
+		}, []string{"eli", "dee", "ann"}},
+		{"a seat nobody voted in replaces no one", nil, func(p *pgxpool.Pool) { main(p); by(p, "") }, []string{"ann", "ben", "cal"}},
+		{"a removed winner leaves the seat open and the replaced one out", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			remove(p, "dee")
+		}, []string{"ann", "cal", ""}},
+		{"a later election fills that open seat", []string{"ben"}, func(p *pgxpool.Pool) {
+			main(p)
+			by(p, "dee")
+			remove(p, "dee")
+			directors(t, p, "again", "2031-10-01", "eli")
+		}, []string{"eli", "ann", "cal"}},
+		{"a vacancy is filled before anyone is replaced", nil, func(p *pgxpool.Pool) {
+			main(p)
+			remove(p, "ben")
+			by(p, "dee")
+		}, []string{"dee", "ann", "cal"}},
+		{"a runoff settles a tie", nil, func(p *pgxpool.Pool) {
+			wholeBoard(t, p, "ann+ben")
+			by(p, "ben")
+		}, []string{"ben"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := held(t, c.former, c.publish); !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // Before the election tables exist nobody holds a seat, and an upload says the
 // photos are not ready. A clone of the template stands in for a database that
 // has not run that migration.

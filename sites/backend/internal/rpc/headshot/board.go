@@ -21,16 +21,31 @@ type seat struct {
 	tied bool
 }
 
+// post is one position of an election as its ballots filled it.
+type post struct {
+	// seats is its holder, several who tie, or one open seat.
+	seats []seat
+	// officer is whether a holder still has officer access.
+	officer bool
+	// won is whether anyone got a ballot, their account still there or not.
+	won bool
+	// election indexes the election in the list BoardElections gave.
+	election int
+}
+
 // boardFromResults is the board as the published elections decided it, the same
-// rule as sites/web/src/data/board-seats.ts. The main election is merged with
-// those published after it (BoardElections): each position, by its title, is as
-// the newest election that has it decided it, so a special election replaces
-// only its own seats. The main election's positions come first, in its order.
+// rule as sites/web/src/data/board-seats.ts. It starts from the main election
+// (BoardElections) and applies each later one, oldest first. A title keeps as
+// many seats as the main election gave it, or more if a later one has more. The
+// seats a later election fills come first, then the earlier holders of that
+// title in order, those who still have officer access before those who do not.
+// The main election's titles come first, in its order.
 //
 // A position goes to the approved candidate with the most ballots (everyone tied
 // at the top shares the seat), with their name and photo. One nobody voted in is
-// an open seat, and so is one whose winner's account was removed: the runner-up
-// does not take it.
+// an open seat, and in a later election replaces no one. One whose winner's
+// account was removed is open too: neither the runner-up nor the holder they
+// replaced takes it.
 //
 // seats is nil when no election has been published, and not nil (empty for
 // elections with no positions) when one has. elections are those that decided a
@@ -53,47 +68,82 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 		return nil, nil, err
 	}
 
-	decided := map[string][]seat{}
-	// The titles of the oldest of these, the main election, end up in first.
-	var first, found []string
-	for _, e := range recent {
-		here := map[string][]seat{}
+	board, size := map[string][]post{}, map[string]int{}
+	var order []string
+	// Oldest first, the main election, so that each later one takes over from
+	// what stands.
+	for i := len(recent) - 1; i >= 0; i-- {
+		here := map[string][]post{}
 		var titles []string
 		for _, p := range positions {
-			if p.ElectionID != e.ID {
+			if p.ElectionID != recent[i].ID {
 				continue
 			}
 			title := strings.ToLower(strings.TrimSpace(p.Title))
 			if here[title] == nil {
 				titles = append(titles, title)
 			}
-			// Appended: one election may hold a title in several seats.
-			here[title] = append(here[title], positionSeats(p, candidates)...)
+			filled := positionPost(p, candidates)
+			filled.election = i
+			here[title] = append(here[title], filled)
 		}
-		first = titles
-		contributed := false
 		for _, title := range titles {
-			if decided[title] == nil {
-				decided[title], contributed = here[title], true
-				found = append(found, title)
+			standing := board[title]
+			size[title] = max(size[title], len(here[title]))
+			if standing == nil {
+				order = append(order, title)
+				board[title] = here[title]
+				continue
 			}
-		}
-		if contributed {
-			elections = append(elections, e.Title+" ("+e.Year+")")
+			// The seats this one fills: those it has a holder for, and those whose
+			// winner was removed, which are listed after the held ones.
+			var next, open []post
+			for _, p := range here[title] {
+				switch {
+				case !p.won:
+				case p.seats[0].userID == "":
+					open = append(open, p)
+				default:
+					next = append(next, p)
+				}
+			}
+			if len(next)+len(open) == 0 {
+				continue
+			}
+			left := size[title] - len(next) - len(open)
+			for _, officer := range []bool{true, false} {
+				for _, p := range standing {
+					if left > 0 && p.officer == officer && p.seats[0].userID != "" {
+						next = append(next, p)
+						left--
+					}
+				}
+			}
+			board[title] = append(next, open...)
 		}
 	}
 
 	seats = []seat{}
-	for _, title := range append(first, found...) {
-		seats = append(seats, decided[title]...)
-		// found repeats the titles of first.
-		delete(decided, title)
+	decided := make([]bool, len(recent))
+	for _, title := range order {
+		for _, p := range board[title] {
+			decided[p.election] = true
+			seats = append(seats, p.seats...)
+		}
+		for range size[title] - len(board[title]) {
+			seats = append(seats, seat{role: board[title][0].seats[0].role})
+		}
+	}
+	for i, e := range recent {
+		if decided[i] {
+			elections = append(elections, e.Title+" ("+e.Year+")")
+		}
 	}
 	return seats, elections, nil
 }
 
-// positionSeats is the seat or seats one position's ballots filled.
-func positionSeats(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRow) []seat {
+// positionPost is one position as its ballots filled it.
+func positionPost(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRow) post {
 	var top int64
 	for _, c := range candidates {
 		if c.PositionID == p.ID {
@@ -108,17 +158,19 @@ func positionSeats(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRo
 			won = append(won, c)
 		}
 	}
-	if len(won) == 0 {
-		return []seat{{role: p.Title}}
-	}
-	seats := make([]seat, len(won))
-	for i, c := range won {
-		seats[i] = seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(won) > 1}
+	out := post{won: top > 0}
+	for _, c := range won {
+		s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(won) > 1}
 		if c.Name.Valid {
-			seats[i].name = c.Name.String
+			s.name = c.Name.String
 		}
+		out.seats = append(out.seats, s)
+		out.officer = out.officer || c.Officer
 	}
-	return seats
+	if len(won) == 0 {
+		out.seats = []seat{{role: p.Title}}
+	}
+	return out
 }
 
 // PublicSeat is a seat as the public board page lists it: no more than the page
