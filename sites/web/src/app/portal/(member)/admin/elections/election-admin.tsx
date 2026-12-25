@@ -35,6 +35,7 @@ import { Textarea } from "~/components/ui/textarea";
 import {
   adminElections,
   electionYears,
+  outcomeLabel,
   phaseEnum,
   statusEnum,
   type AdminElection,
@@ -163,8 +164,16 @@ function CreateElection() {
               required
               rows={6}
               placeholder={"President\nVice President\nTreasurer\nSecretary"}
+              aria-describedby="election-positions-hint"
               className="text-base"
             />
+            <p
+              id="election-positions-hint"
+              className="text-ink-muted text-body-sm"
+            >
+              List each position once. If more than one person wins it, set how
+              many under Edit positions.
+            </p>
           </div>
           <ScheduleFields idPrefix="new-election" />
           <DialogFooter className="gap-2 sm:gap-2">
@@ -194,7 +203,7 @@ function Confirm({
 }: {
   trigger: string;
   title: string;
-  body: string;
+  body: React.ReactNode;
   action: string;
   onConfirm: () => void;
   disabled: boolean;
@@ -213,6 +222,19 @@ function Confirm({
       </Action>
     </ConfirmDialog>
   );
+}
+
+/** To check before voting opens, after which the number of winners is locked. */
+function WinnersToCheck({ positions }: { positions: Election["positions"] }) {
+  const several = positions.filter((position) => position.seats > 1);
+  if (several.length === 0) {
+    return <span className="mt-2 block">Every position has one winner.</span>;
+  }
+  return several.map((position) => (
+    <span key={position.id} className="mt-2 block font-bold">
+      {position.title}: {position.seats} winners
+    </span>
+  ));
 }
 
 function ElectionPanel({
@@ -283,15 +305,18 @@ function ElectionPanel({
 
       <div className="mt-5 grid gap-6">
         {election.positions.map((position) => {
-          const top = Math.max(
-            0,
-            ...position.candidates.map((candidate) => candidate.votes ?? 0),
-          );
+          const unit = position.seats > 1 ? "points" : "votes";
           return (
             <div key={position.id}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-navy-deep font-semibold">
                   {position.title}
+                  {position.seats > 1 && (
+                    <span className="text-ink-muted text-body-sm font-normal">
+                      {" "}
+                      ({position.seats} win)
+                    </span>
+                  )}
                 </h3>
                 {election.phase !== "nominating" && (
                   <p className="text-ink-muted text-body-sm tabular-nums">
@@ -312,13 +337,15 @@ function ElectionPanel({
                         <div className="min-w-0">
                           <p className="text-navy-deep font-semibold">
                             {candidate.name ?? candidate.email}
-                            {showCounts &&
-                              top > 0 &&
-                              candidate.votes === top && (
-                                <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent">
-                                  Leading
-                                </Badge>
-                              )}
+                            {candidate.outcome && (
+                              <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent whitespace-normal">
+                                {outcomeLabel(
+                                  candidate.outcome,
+                                  "Leading",
+                                  position.seats,
+                                )}
+                              </Badge>
+                            )}
                           </p>
                           <p className="text-ink-muted text-body-sm break-all">
                             {candidate.email}
@@ -326,7 +353,7 @@ function ElectionPanel({
                         </div>
                         {showCounts ? (
                           <span className="text-navy-deep font-bold tabular-nums">
-                            {candidate.votes} votes
+                            {candidate.votes} {unit}
                           </span>
                         ) : (
                           <Badge variant="secondary" className="capitalize">
@@ -398,7 +425,14 @@ function ElectionPanel({
             <Confirm
               trigger={next.label}
               title={`${next.label}?`}
-              body={next.body}
+              body={
+                <>
+                  {next.body}
+                  {next.to === "voting" && (
+                    <WinnersToCheck positions={election.positions} />
+                  )}
+                </>
+              }
               action={next.label}
               disabled={busy}
               onConfirm={() =>

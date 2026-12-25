@@ -22,9 +22,11 @@ JOIN buzz_election e ON e.id = p."electionId"
 WHERE p.id = $1;
 
 -- name: ElectionCandidate :one
-SELECT id, "positionId", "userId", status
-FROM buzz_election_candidate
-WHERE id = $1;
+-- With how many seats their position has.
+SELECT c.id, c."positionId", c."userId", c.status, p.seats
+FROM buzz_election_candidate c
+JOIN buzz_election_position p ON p.id = c."positionId"
+WHERE c.id = $1;
 
 -- name: ElectionInsertCandidate :one
 INSERT INTO buzz_election_candidate ("positionId", "userId", statement)
@@ -45,9 +47,10 @@ INSERT INTO buzz_election_voter ("electionId", "positionId", "voterId")
 VALUES ($1, $2, $3);
 
 -- name: ElectionInsertBallot :exec
--- What was chosen. No voter, no time: the id comes from the column's default.
-INSERT INTO buzz_election_ballot ("positionId", "candidateId")
-VALUES ($1, $2);
+-- What was chosen, and what it is worth. No voter, no time: the id comes from
+-- the column's default.
+INSERT INTO buzz_election_ballot ("positionId", "candidateId", points)
+VALUES ($1, $2, $3);
 
 -- name: ElectionTree :many
 -- One year's elections, positions and candidates in a single statement: one
@@ -63,6 +66,7 @@ SELECT
   e."rollFrozenAt",
   p.id AS "positionId",
   p.title AS "positionTitle",
+  p.seats,
   c.id AS "candidateId",
   c."userId" AS "candidateUserId",
   c.statement,
@@ -76,10 +80,19 @@ LEFT JOIN buzz_user u ON u.id = c."userId"
 WHERE e.year = $1
 ORDER BY e."createdAt" DESC, e.id, p."sortOrder", p.id, u.name, c.id;
 
+-- name: ElectionYearTurnout :many
+-- How many members voted on each position of one year's elections. Never who.
+SELECT v."positionId", count(*)::int AS voters
+FROM buzz_election_voter v
+JOIN buzz_election e ON e.id = v."electionId"
+WHERE e.year = $1
+GROUP BY v."positionId";
+
 -- name: ElectionYearTally :many
--- Ballots per candidate across one year's elections, with no phase filter:
--- the caller decides from the phase whether to show counts.
-SELECT b."positionId", b."candidateId", count(*)::int AS votes
+-- Each candidate's points across one year's elections, which on a position with
+-- one seat is their ballots. No phase filter: the caller decides from the phase
+-- whether to show counts.
+SELECT b."positionId", b."candidateId", sum(b.points)::int AS votes
 FROM buzz_election_ballot b
 WHERE b."positionId" IN (
   SELECT p.id
@@ -182,12 +195,12 @@ WHERE id = @id;
 -- Every ballot of the election, removed: what shuffling at close starts from.
 DELETE FROM buzz_election_ballot
 WHERE "positionId" IN (SELECT id FROM buzz_election_position WHERE "electionId" = $1)
-RETURNING "positionId", "candidateId";
+RETURNING "positionId", "candidateId", points;
 
 -- name: ElectionPutBallots :exec
 -- The ballots back, in the order given, under new ids from the column's default.
-INSERT INTO buzz_election_ballot ("positionId", "candidateId")
-SELECT unnest(@position_ids::text[]), unnest(@candidate_ids::text[]);
+INSERT INTO buzz_election_ballot ("positionId", "candidateId", points)
+SELECT unnest(@position_ids::text[]), unnest(@candidate_ids::text[]), unnest(@points::int[]);
 
 -- name: ElectionRollRecipients :many
 -- Who an announcement goes to once the voter list is frozen, in bytewise id order:
@@ -259,15 +272,18 @@ FROM buzz_election_position
 WHERE "electionId" = $1;
 
 -- name: ElectionInsertPosition :one
-INSERT INTO buzz_election_position ("electionId", title, "sortOrder")
-VALUES ($1, $2, $3)
+INSERT INTO buzz_election_position ("electionId", title, "sortOrder", seats)
+VALUES (@election_id, @title, @sort_order, COALESCE(sqlc.narg(seats)::int, 1))
 RETURNING id, title;
 
--- name: ElectionPositionTitle :one
-SELECT title FROM buzz_election_position WHERE id = $1;
+-- name: ElectionPositionNow :one
+SELECT title, seats FROM buzz_election_position WHERE id = $1;
 
 -- name: ElectionRenamePosition :exec
-UPDATE buzz_election_position SET title = $2 WHERE id = $1;
+-- Seats left out stay as they are.
+UPDATE buzz_election_position
+SET title = @title, seats = COALESCE(sqlc.narg(seats)::int, seats)
+WHERE id = @id;
 
 -- name: ElectionPositionCount :one
 SELECT count(*)::int AS n FROM buzz_election_position WHERE "electionId" = $1;
@@ -289,7 +305,7 @@ UPDATE buzz_election_candidate SET status = $2 WHERE id = $1 RETURNING id, statu
 DELETE FROM buzz_election WHERE id = $1;
 
 -- name: ElectionTallyPositions :many
-SELECT id, title FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder";
+SELECT id, title, seats FROM buzz_election_position WHERE "electionId" = $1 ORDER BY "sortOrder";
 
 -- name: ElectionTallyCandidates :many
 -- The approved candidates of an election, by name. One whose account was
@@ -303,8 +319,9 @@ WHERE p."electionId" = $1 AND c.status = 'approved'
 ORDER BY u.name, c.id;
 
 -- name: ElectionTallyBallots :many
--- Ballots for each candidate of an election.
-SELECT b."candidateId", count(*)::int AS votes
+-- For each candidate of an election, the ballots that name them and their
+-- points.
+SELECT b."candidateId", count(*)::int AS votes, sum(b.points)::int AS points
 FROM buzz_election_ballot b
 JOIN buzz_election_position p ON p.id = b."positionId"
 WHERE p."electionId" = $1

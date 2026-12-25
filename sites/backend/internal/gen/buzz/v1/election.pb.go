@@ -80,6 +80,58 @@ func (ElectionPhase) EnumDescriptor() ([]byte, []int) {
 	return file_buzz_v1_election_proto_rawDescGZIP(), []int{0}
 }
 
+// CandidateOutcome is how a candidate came out of the count.
+type CandidateOutcome int32
+
+const (
+	// No seat, or the counts are not shown yet.
+	CandidateOutcome_CANDIDATE_OUTCOME_UNSPECIFIED CandidateOutcome = 0
+	CandidateOutcome_CANDIDATE_OUTCOME_WON         CandidateOutcome = 1
+	// Level with others on the last seat, which the count does not settle.
+	CandidateOutcome_CANDIDATE_OUTCOME_TIED CandidateOutcome = 2
+)
+
+// Enum value maps for CandidateOutcome.
+var (
+	CandidateOutcome_name = map[int32]string{
+		0: "CANDIDATE_OUTCOME_UNSPECIFIED",
+		1: "CANDIDATE_OUTCOME_WON",
+		2: "CANDIDATE_OUTCOME_TIED",
+	}
+	CandidateOutcome_value = map[string]int32{
+		"CANDIDATE_OUTCOME_UNSPECIFIED": 0,
+		"CANDIDATE_OUTCOME_WON":         1,
+		"CANDIDATE_OUTCOME_TIED":        2,
+	}
+)
+
+func (x CandidateOutcome) Enum() *CandidateOutcome {
+	p := new(CandidateOutcome)
+	*p = x
+	return p
+}
+
+func (x CandidateOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CandidateOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_buzz_v1_election_proto_enumTypes[1].Descriptor()
+}
+
+func (CandidateOutcome) Type() protoreflect.EnumType {
+	return &file_buzz_v1_election_proto_enumTypes[1]
+}
+
+func (x CandidateOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CandidateOutcome.Descriptor instead.
+func (CandidateOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_buzz_v1_election_proto_rawDescGZIP(), []int{1}
+}
+
 // CandidateStatus is where a nomination stands.
 type CandidateStatus int32
 
@@ -117,11 +169,11 @@ func (x CandidateStatus) String() string {
 }
 
 func (CandidateStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_buzz_v1_election_proto_enumTypes[1].Descriptor()
+	return file_buzz_v1_election_proto_enumTypes[2].Descriptor()
 }
 
 func (CandidateStatus) Type() protoreflect.EnumType {
-	return &file_buzz_v1_election_proto_enumTypes[1]
+	return &file_buzz_v1_election_proto_enumTypes[2]
 }
 
 func (x CandidateStatus) Number() protoreflect.EnumNumber {
@@ -130,7 +182,7 @@ func (x CandidateStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CandidateStatus.Descriptor instead.
 func (CandidateStatus) EnumDescriptor() ([]byte, []int) {
-	return file_buzz_v1_election_proto_rawDescGZIP(), []int{1}
+	return file_buzz_v1_election_proto_rawDescGZIP(), []int{2}
 }
 
 type ElectionServiceCurrentRequest struct {
@@ -428,9 +480,12 @@ func (x *ElectionServiceWithdrawNominationResponse) GetId() string {
 }
 
 type ElectionServiceVoteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PositionId    string                 `protobuf:"bytes,1,opt,name=position_id,json=positionId,proto3" json:"position_id,omitempty"`
-	CandidateId   string                 `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PositionId string                 `protobuf:"bytes,1,opt,name=position_id,json=positionId,proto3" json:"position_id,omitempty"`
+	// The choice on a position with one seat. Send this or candidate_ids.
+	CandidateId string `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// The choices in order, first choice first: at most one for each seat.
+	CandidateIds  []string `protobuf:"bytes,3,rep,name=candidate_ids,json=candidateIds,proto3" json:"candidate_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -477,6 +532,13 @@ func (x *ElectionServiceVoteRequest) GetCandidateId() string {
 		return x.CandidateId
 	}
 	return ""
+}
+
+func (x *ElectionServiceVoteRequest) GetCandidateIds() []string {
+	if x != nil {
+		return x.CandidateIds
+	}
+	return nil
 }
 
 type ElectionServiceVoteResponse struct {
@@ -1074,7 +1136,9 @@ type ElectionServiceAddPositionRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	ElectionId string                 `protobuf:"bytes,1,opt,name=election_id,json=electionId,proto3" json:"election_id,omitempty"`
 	// One to 80 characters once trimmed, checked in the handler.
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// How many win it. Omitted, one.
+	Seats         *int32 `protobuf:"varint,3,opt,name=seats,proto3,oneof" json:"seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1121,6 +1185,13 @@ func (x *ElectionServiceAddPositionRequest) GetTitle() string {
 		return x.Title
 	}
 	return ""
+}
+
+func (x *ElectionServiceAddPositionRequest) GetSeats() int32 {
+	if x != nil && x.Seats != nil {
+		return *x.Seats
+	}
+	return 0
 }
 
 type ElectionServiceAddPositionResponse struct {
@@ -1179,7 +1250,9 @@ type ElectionServiceRenamePositionRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	PositionId string                 `protobuf:"bytes,1,opt,name=position_id,json=positionId,proto3" json:"position_id,omitempty"`
 	// One to 80 characters once trimmed, checked in the handler.
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// How many win it. Omitted, it stays.
+	Seats         *int32 `protobuf:"varint,3,opt,name=seats,proto3,oneof" json:"seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1226,6 +1299,13 @@ func (x *ElectionServiceRenamePositionRequest) GetTitle() string {
 		return x.Title
 	}
 	return ""
+}
+
+func (x *ElectionServiceRenamePositionRequest) GetSeats() int32 {
+	if x != nil && x.Seats != nil {
+		return *x.Seats
+	}
+	return 0
 }
 
 type ElectionServiceRenamePositionResponse struct {
@@ -1634,7 +1714,8 @@ type ElectionServiceExportTallyResponse struct {
 	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	Year  string                 `protobuf:"bytes,2,opt,name=year,proto3" json:"year,omitempty"`
 	// A header row, then a row for each approved candidate and a turnout row for
-	// each position. Cells are text, and the vote counts are numbers.
+	// each position. Cells are text, and the counts are numbers. An election with a
+	// position of several seats has a Points column at the end.
 	Rows          []*structpb.ListValue `protobuf:"bytes,3,rep,name=rows,proto3" json:"rows,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1900,7 +1981,9 @@ type ElectionServiceCurrentResponse_Position struct {
 	// running.
 	Mine *ElectionServiceCurrentResponse_Mine `protobuf:"bytes,4,opt,name=mine,proto3" json:"mine,omitempty"`
 	// The caller has voted on this position. Never which candidate.
-	Voted         bool `protobuf:"varint,5,opt,name=voted,proto3" json:"voted,omitempty"`
+	Voted bool `protobuf:"varint,5,opt,name=voted,proto3" json:"voted,omitempty"`
+	// How many win it. With more than one, voters rank that many.
+	Seats         int32 `protobuf:"varint,6,opt,name=seats,proto3" json:"seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1970,13 +2053,23 @@ func (x *ElectionServiceCurrentResponse_Position) GetVoted() bool {
 	return false
 }
 
+func (x *ElectionServiceCurrentResponse_Position) GetSeats() int32 {
+	if x != nil {
+		return x.Seats
+	}
+	return 0
+}
+
 type ElectionServiceCurrentResponse_Candidate struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Statement string                 `protobuf:"bytes,3,opt,name=statement,proto3" json:"statement,omitempty"`
-	// Unset until the election is published.
-	Votes         *int32 `protobuf:"varint,4,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
+	// Unset until the election is published. Points, on a position with
+	// several seats.
+	Votes *int32 `protobuf:"varint,4,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
+	// Set with votes.
+	Outcome       CandidateOutcome `protobuf:"varint,5,opt,name=outcome,proto3,enum=buzz.v1.CandidateOutcome" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2037,6 +2130,13 @@ func (x *ElectionServiceCurrentResponse_Candidate) GetVotes() int32 {
 		return *x.Votes
 	}
 	return 0
+}
+
+func (x *ElectionServiceCurrentResponse_Candidate) GetOutcome() CandidateOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return CandidateOutcome_CANDIDATE_OUTCOME_UNSPECIFIED
 }
 
 type ElectionServiceCurrentResponse_Mine struct {
@@ -2234,7 +2334,9 @@ type ElectionServiceListResponse_Position struct {
 	// Ballots cast on the position.
 	Voters int32 `protobuf:"varint,3,opt,name=voters,proto3" json:"voters,omitempty"`
 	// Every candidate in any status, by name.
-	Candidates    []*ElectionServiceListResponse_Candidate `protobuf:"bytes,4,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	Candidates []*ElectionServiceListResponse_Candidate `protobuf:"bytes,4,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	// How many win it.
+	Seats         int32 `protobuf:"varint,5,opt,name=seats,proto3" json:"seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2297,6 +2399,13 @@ func (x *ElectionServiceListResponse_Position) GetCandidates() []*ElectionServic
 	return nil
 }
 
+func (x *ElectionServiceListResponse_Position) GetSeats() int32 {
+	if x != nil {
+		return x.Seats
+	}
+	return 0
+}
+
 type ElectionServiceListResponse_Candidate struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2304,8 +2413,10 @@ type ElectionServiceListResponse_Candidate struct {
 	Email     string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	Statement string                 `protobuf:"bytes,4,opt,name=statement,proto3" json:"statement,omitempty"`
 	Status    CandidateStatus        `protobuf:"varint,5,opt,name=status,proto3,enum=buzz.v1.CandidateStatus" json:"status,omitempty"`
-	// Unset until voting is closed.
-	Votes         *int32 `protobuf:"varint,6,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
+	// Unset until voting is closed. Points, on a position with several seats.
+	Votes *int32 `protobuf:"varint,6,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
+	// Set with votes.
+	Outcome       CandidateOutcome `protobuf:"varint,7,opt,name=outcome,proto3,enum=buzz.v1.CandidateOutcome" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2382,12 +2493,19 @@ func (x *ElectionServiceListResponse_Candidate) GetVotes() int32 {
 	return 0
 }
 
+func (x *ElectionServiceListResponse_Candidate) GetOutcome() CandidateOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return CandidateOutcome_CANDIDATE_OUTCOME_UNSPECIFIED
+}
+
 var File_buzz_v1_election_proto protoreflect.FileDescriptor
 
 const file_buzz_v1_election_proto_rawDesc = "" +
 	"\n" +
 	"\x16buzz/v1/election.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x14buzz/v1/notice.proto\x1a\x15buzz/v1/options.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1f\n" +
-	"\x1dElectionServiceCurrentRequest\"\xdd\a\n" +
+	"\x1dElectionServiceCurrentRequest\"\xa9\b\n" +
 	"\x1eElectionServiceCurrentResponse\x12\x12\n" +
 	"\x04year\x18\x01 \x01(\tR\x04year\x12\x1b\n" +
 	"\tcheck_ins\x18\x02 \x01(\x05R\bcheckIns\x12N\n" +
@@ -2402,7 +2520,7 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\vroll_frozen\x18\a \x01(\bR\n" +
 	"rollFrozen\x12\x1a\n" +
 	"\beligible\x18\b \x01(\bR\beligible\x12N\n" +
-	"\tpositions\x18\t \x03(\v20.buzz.v1.ElectionServiceCurrentResponse.PositionR\tpositions\x1a\xdb\x01\n" +
+	"\tpositions\x18\t \x03(\v20.buzz.v1.ElectionServiceCurrentResponse.PositionR\tpositions\x1a\xf1\x01\n" +
 	"\bPosition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12Q\n" +
@@ -2410,12 +2528,14 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"candidates\x18\x03 \x03(\v21.buzz.v1.ElectionServiceCurrentResponse.CandidateR\n" +
 	"candidates\x12@\n" +
 	"\x04mine\x18\x04 \x01(\v2,.buzz.v1.ElectionServiceCurrentResponse.MineR\x04mine\x12\x14\n" +
-	"\x05voted\x18\x05 \x01(\bR\x05voted\x1ar\n" +
+	"\x05voted\x18\x05 \x01(\bR\x05voted\x12\x14\n" +
+	"\x05seats\x18\x06 \x01(\x05R\x05seats\x1a\xa7\x01\n" +
 	"\tCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
 	"\tstatement\x18\x03 \x01(\tR\tstatement\x12\x19\n" +
-	"\x05votes\x18\x04 \x01(\x05H\x00R\x05votes\x88\x01\x01B\b\n" +
+	"\x05votes\x18\x04 \x01(\x05H\x00R\x05votes\x88\x01\x01\x123\n" +
+	"\aoutcome\x18\x05 \x01(\x0e2\x19.buzz.v1.CandidateOutcomeR\aoutcomeB\b\n" +
 	"\x06_votes\x1af\n" +
 	"\x04Mine\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
@@ -2431,11 +2551,13 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"(ElectionServiceWithdrawNominationRequest\x12*\n" +
 	"\fcandidate_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\";\n" +
 	")ElectionServiceWithdrawNominationResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"r\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x9e\x01\n" +
 	"\x1aElectionServiceVoteRequest\x12(\n" +
 	"\vposition_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"positionId\x12*\n" +
-	"\fcandidate_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\"a\n" +
+	"positionId\x12!\n" +
+	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\x123\n" +
+	"\rcandidate_ids\x18\x03 \x03(\tB\x0e\xbaH\v\x92\x01\b\x10\n" +
+	"\"\x04r\x02\x10\x01R\fcandidateIds\"a\n" +
 	"\x1bElectionServiceVoteResponse\x12\x1f\n" +
 	"\vposition_id\x18\x01 \x01(\tR\n" +
 	"positionId\x12!\n" +
@@ -2445,7 +2567,7 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\x05years\x18\x01 \x03(\tR\x05years\"T\n" +
 	"\x1aElectionServiceListRequest\x12-\n" +
 	"\x04year\x18\x01 \x01(\tB\x14\xbaH\x11r\x0f2\r^\\d{4}-\\d{4}$H\x00R\x04year\x88\x01\x01B\a\n" +
-	"\x05_year\"\xbd\a\n" +
+	"\x05_year\"\x88\b\n" +
 	"\x1bElectionServiceListResponse\x12K\n" +
 	"\telections\x18\x01 \x03(\v2-.buzz.v1.ElectionServiceListResponse.ElectionR\telections\x1a\xea\x03\n" +
 	"\bElection\x12\x0e\n" +
@@ -2463,21 +2585,23 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\tpositions\x18\v \x03(\v2-.buzz.v1.ElectionServiceListResponse.PositionR\tpositionsB\b\n" +
 	"\x06_stuckB\f\n" +
 	"\n" +
-	"_roll_size\x1a\x98\x01\n" +
+	"_roll_size\x1a\xae\x01\n" +
 	"\bPosition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
 	"\x06voters\x18\x03 \x01(\x05R\x06voters\x12N\n" +
 	"\n" +
 	"candidates\x18\x04 \x03(\v2..buzz.v1.ElectionServiceListResponse.CandidateR\n" +
-	"candidates\x1a\xc8\x01\n" +
+	"candidates\x12\x14\n" +
+	"\x05seats\x18\x05 \x01(\x05R\x05seats\x1a\xfd\x01\n" +
 	"\tCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x1c\n" +
 	"\tstatement\x18\x04 \x01(\tR\tstatement\x120\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x18.buzz.v1.CandidateStatusR\x06status\x12\x19\n" +
-	"\x05votes\x18\x06 \x01(\x05H\x01R\x05votes\x88\x01\x01B\a\n" +
+	"\x05votes\x18\x06 \x01(\x05H\x01R\x05votes\x88\x01\x01\x123\n" +
+	"\aoutcome\x18\a \x01(\x0e2\x19.buzz.v1.CandidateOutcomeR\aoutcomeB\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_votes\"\x88\x02\n" +
 	"\x1cElectionServiceCreateRequest\x12\x14\n" +
@@ -2517,18 +2641,24 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
 	"\bopens_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aopensAt\x127\n" +
 	"\tcloses_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x12\"\n" +
-	"\rmin_check_ins\x18\x04 \x01(\x05R\vminCheckIns\"c\n" +
+	"\rmin_check_ins\x18\x04 \x01(\x05R\vminCheckIns\"\x93\x01\n" +
 	"!ElectionServiceAddPositionRequest\x12(\n" +
 	"\velection_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
 	"electionId\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"J\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12$\n" +
+	"\x05seats\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\n" +
+	"(\x01H\x00R\x05seats\x88\x01\x01B\b\n" +
+	"\x06_seats\"J\n" +
 	"\"ElectionServiceAddPositionResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"f\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"\x96\x01\n" +
 	"$ElectionServiceRenamePositionRequest\x12(\n" +
 	"\vposition_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
 	"positionId\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"M\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12$\n" +
+	"\x05seats\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\n" +
+	"(\x01H\x00R\x05seats\x88\x01\x01B\b\n" +
+	"\x06_seats\"M\n" +
 	"%ElectionServiceRenamePositionResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\"P\n" +
@@ -2570,7 +2700,11 @@ const file_buzz_v1_election_proto_rawDesc = "" +
 	"\x19ELECTION_PHASE_NOMINATING\x10\x01\x12\x19\n" +
 	"\x15ELECTION_PHASE_VOTING\x10\x02\x12\x19\n" +
 	"\x15ELECTION_PHASE_CLOSED\x10\x03\x12\x1c\n" +
-	"\x18ELECTION_PHASE_PUBLISHED\x10\x04*\x8f\x01\n" +
+	"\x18ELECTION_PHASE_PUBLISHED\x10\x04*l\n" +
+	"\x10CandidateOutcome\x12!\n" +
+	"\x1dCANDIDATE_OUTCOME_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15CANDIDATE_OUTCOME_WON\x10\x01\x12\x1a\n" +
+	"\x16CANDIDATE_OUTCOME_TIED\x10\x02*\x8f\x01\n" +
 	"\x0fCandidateStatus\x12 \n" +
 	"\x1cCANDIDATE_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CANDIDATE_STATUS_PENDING\x10\x01\x12\x1d\n" +
@@ -2606,124 +2740,127 @@ func file_buzz_v1_election_proto_rawDescGZIP() []byte {
 	return file_buzz_v1_election_proto_rawDescData
 }
 
-var file_buzz_v1_election_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_buzz_v1_election_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_buzz_v1_election_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_buzz_v1_election_proto_goTypes = []any{
 	(ElectionPhase)(0),                                // 0: buzz.v1.ElectionPhase
-	(CandidateStatus)(0),                              // 1: buzz.v1.CandidateStatus
-	(*ElectionServiceCurrentRequest)(nil),             // 2: buzz.v1.ElectionServiceCurrentRequest
-	(*ElectionServiceCurrentResponse)(nil),            // 3: buzz.v1.ElectionServiceCurrentResponse
-	(*ElectionServiceNominateRequest)(nil),            // 4: buzz.v1.ElectionServiceNominateRequest
-	(*ElectionServiceNominateResponse)(nil),           // 5: buzz.v1.ElectionServiceNominateResponse
-	(*ElectionServiceWithdrawNominationRequest)(nil),  // 6: buzz.v1.ElectionServiceWithdrawNominationRequest
-	(*ElectionServiceWithdrawNominationResponse)(nil), // 7: buzz.v1.ElectionServiceWithdrawNominationResponse
-	(*ElectionServiceVoteRequest)(nil),                // 8: buzz.v1.ElectionServiceVoteRequest
-	(*ElectionServiceVoteResponse)(nil),               // 9: buzz.v1.ElectionServiceVoteResponse
-	(*ElectionServiceYearsRequest)(nil),               // 10: buzz.v1.ElectionServiceYearsRequest
-	(*ElectionServiceYearsResponse)(nil),              // 11: buzz.v1.ElectionServiceYearsResponse
-	(*ElectionServiceListRequest)(nil),                // 12: buzz.v1.ElectionServiceListRequest
-	(*ElectionServiceListResponse)(nil),               // 13: buzz.v1.ElectionServiceListResponse
-	(*ElectionServiceCreateRequest)(nil),              // 14: buzz.v1.ElectionServiceCreateRequest
-	(*ElectionServiceCreateResponse)(nil),             // 15: buzz.v1.ElectionServiceCreateResponse
-	(*ElectionServiceConfigureRequest)(nil),           // 16: buzz.v1.ElectionServiceConfigureRequest
-	(*ElectionServiceConfigureResponse)(nil),          // 17: buzz.v1.ElectionServiceConfigureResponse
-	(*ElectionServiceAddPositionRequest)(nil),         // 18: buzz.v1.ElectionServiceAddPositionRequest
-	(*ElectionServiceAddPositionResponse)(nil),        // 19: buzz.v1.ElectionServiceAddPositionResponse
-	(*ElectionServiceRenamePositionRequest)(nil),      // 20: buzz.v1.ElectionServiceRenamePositionRequest
-	(*ElectionServiceRenamePositionResponse)(nil),     // 21: buzz.v1.ElectionServiceRenamePositionResponse
-	(*ElectionServiceRemovePositionRequest)(nil),      // 22: buzz.v1.ElectionServiceRemovePositionRequest
-	(*ElectionServiceRemovePositionResponse)(nil),     // 23: buzz.v1.ElectionServiceRemovePositionResponse
-	(*ElectionServiceSetCandidateStatusRequest)(nil),  // 24: buzz.v1.ElectionServiceSetCandidateStatusRequest
-	(*ElectionServiceSetCandidateStatusResponse)(nil), // 25: buzz.v1.ElectionServiceSetCandidateStatusResponse
-	(*ElectionServiceSetPhaseRequest)(nil),            // 26: buzz.v1.ElectionServiceSetPhaseRequest
-	(*ElectionServiceSetPhaseResponse)(nil),           // 27: buzz.v1.ElectionServiceSetPhaseResponse
-	(*ElectionServiceExportTallyRequest)(nil),         // 28: buzz.v1.ElectionServiceExportTallyRequest
-	(*ElectionServiceExportTallyResponse)(nil),        // 29: buzz.v1.ElectionServiceExportTallyResponse
-	(*ElectionServiceDeleteRequest)(nil),              // 30: buzz.v1.ElectionServiceDeleteRequest
-	(*ElectionServiceDeleteResponse)(nil),             // 31: buzz.v1.ElectionServiceDeleteResponse
-	(*ElectionServiceCurrentResponse_Election)(nil),   // 32: buzz.v1.ElectionServiceCurrentResponse.Election
-	(*ElectionServiceCurrentResponse_Position)(nil),   // 33: buzz.v1.ElectionServiceCurrentResponse.Position
-	(*ElectionServiceCurrentResponse_Candidate)(nil),  // 34: buzz.v1.ElectionServiceCurrentResponse.Candidate
-	(*ElectionServiceCurrentResponse_Mine)(nil),       // 35: buzz.v1.ElectionServiceCurrentResponse.Mine
-	(*ElectionServiceListResponse_Election)(nil),      // 36: buzz.v1.ElectionServiceListResponse.Election
-	(*ElectionServiceListResponse_Position)(nil),      // 37: buzz.v1.ElectionServiceListResponse.Position
-	(*ElectionServiceListResponse_Candidate)(nil),     // 38: buzz.v1.ElectionServiceListResponse.Candidate
-	(*timestamppb.Timestamp)(nil),                     // 39: google.protobuf.Timestamp
-	(*Notice)(nil),                                    // 40: buzz.v1.Notice
-	(*structpb.ListValue)(nil),                        // 41: google.protobuf.ListValue
+	(CandidateOutcome)(0),                             // 1: buzz.v1.CandidateOutcome
+	(CandidateStatus)(0),                              // 2: buzz.v1.CandidateStatus
+	(*ElectionServiceCurrentRequest)(nil),             // 3: buzz.v1.ElectionServiceCurrentRequest
+	(*ElectionServiceCurrentResponse)(nil),            // 4: buzz.v1.ElectionServiceCurrentResponse
+	(*ElectionServiceNominateRequest)(nil),            // 5: buzz.v1.ElectionServiceNominateRequest
+	(*ElectionServiceNominateResponse)(nil),           // 6: buzz.v1.ElectionServiceNominateResponse
+	(*ElectionServiceWithdrawNominationRequest)(nil),  // 7: buzz.v1.ElectionServiceWithdrawNominationRequest
+	(*ElectionServiceWithdrawNominationResponse)(nil), // 8: buzz.v1.ElectionServiceWithdrawNominationResponse
+	(*ElectionServiceVoteRequest)(nil),                // 9: buzz.v1.ElectionServiceVoteRequest
+	(*ElectionServiceVoteResponse)(nil),               // 10: buzz.v1.ElectionServiceVoteResponse
+	(*ElectionServiceYearsRequest)(nil),               // 11: buzz.v1.ElectionServiceYearsRequest
+	(*ElectionServiceYearsResponse)(nil),              // 12: buzz.v1.ElectionServiceYearsResponse
+	(*ElectionServiceListRequest)(nil),                // 13: buzz.v1.ElectionServiceListRequest
+	(*ElectionServiceListResponse)(nil),               // 14: buzz.v1.ElectionServiceListResponse
+	(*ElectionServiceCreateRequest)(nil),              // 15: buzz.v1.ElectionServiceCreateRequest
+	(*ElectionServiceCreateResponse)(nil),             // 16: buzz.v1.ElectionServiceCreateResponse
+	(*ElectionServiceConfigureRequest)(nil),           // 17: buzz.v1.ElectionServiceConfigureRequest
+	(*ElectionServiceConfigureResponse)(nil),          // 18: buzz.v1.ElectionServiceConfigureResponse
+	(*ElectionServiceAddPositionRequest)(nil),         // 19: buzz.v1.ElectionServiceAddPositionRequest
+	(*ElectionServiceAddPositionResponse)(nil),        // 20: buzz.v1.ElectionServiceAddPositionResponse
+	(*ElectionServiceRenamePositionRequest)(nil),      // 21: buzz.v1.ElectionServiceRenamePositionRequest
+	(*ElectionServiceRenamePositionResponse)(nil),     // 22: buzz.v1.ElectionServiceRenamePositionResponse
+	(*ElectionServiceRemovePositionRequest)(nil),      // 23: buzz.v1.ElectionServiceRemovePositionRequest
+	(*ElectionServiceRemovePositionResponse)(nil),     // 24: buzz.v1.ElectionServiceRemovePositionResponse
+	(*ElectionServiceSetCandidateStatusRequest)(nil),  // 25: buzz.v1.ElectionServiceSetCandidateStatusRequest
+	(*ElectionServiceSetCandidateStatusResponse)(nil), // 26: buzz.v1.ElectionServiceSetCandidateStatusResponse
+	(*ElectionServiceSetPhaseRequest)(nil),            // 27: buzz.v1.ElectionServiceSetPhaseRequest
+	(*ElectionServiceSetPhaseResponse)(nil),           // 28: buzz.v1.ElectionServiceSetPhaseResponse
+	(*ElectionServiceExportTallyRequest)(nil),         // 29: buzz.v1.ElectionServiceExportTallyRequest
+	(*ElectionServiceExportTallyResponse)(nil),        // 30: buzz.v1.ElectionServiceExportTallyResponse
+	(*ElectionServiceDeleteRequest)(nil),              // 31: buzz.v1.ElectionServiceDeleteRequest
+	(*ElectionServiceDeleteResponse)(nil),             // 32: buzz.v1.ElectionServiceDeleteResponse
+	(*ElectionServiceCurrentResponse_Election)(nil),   // 33: buzz.v1.ElectionServiceCurrentResponse.Election
+	(*ElectionServiceCurrentResponse_Position)(nil),   // 34: buzz.v1.ElectionServiceCurrentResponse.Position
+	(*ElectionServiceCurrentResponse_Candidate)(nil),  // 35: buzz.v1.ElectionServiceCurrentResponse.Candidate
+	(*ElectionServiceCurrentResponse_Mine)(nil),       // 36: buzz.v1.ElectionServiceCurrentResponse.Mine
+	(*ElectionServiceListResponse_Election)(nil),      // 37: buzz.v1.ElectionServiceListResponse.Election
+	(*ElectionServiceListResponse_Position)(nil),      // 38: buzz.v1.ElectionServiceListResponse.Position
+	(*ElectionServiceListResponse_Candidate)(nil),     // 39: buzz.v1.ElectionServiceListResponse.Candidate
+	(*timestamppb.Timestamp)(nil),                     // 40: google.protobuf.Timestamp
+	(*Notice)(nil),                                    // 41: buzz.v1.Notice
+	(*structpb.ListValue)(nil),                        // 42: google.protobuf.ListValue
 }
 var file_buzz_v1_election_proto_depIdxs = []int32{
-	32, // 0: buzz.v1.ElectionServiceCurrentResponse.elections:type_name -> buzz.v1.ElectionServiceCurrentResponse.Election
-	1,  // 1: buzz.v1.ElectionServiceNominateResponse.status:type_name -> buzz.v1.CandidateStatus
-	36, // 2: buzz.v1.ElectionServiceListResponse.elections:type_name -> buzz.v1.ElectionServiceListResponse.Election
-	39, // 3: buzz.v1.ElectionServiceCreateRequest.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 4: buzz.v1.ElectionServiceCreateRequest.closes_at:type_name -> google.protobuf.Timestamp
+	33, // 0: buzz.v1.ElectionServiceCurrentResponse.elections:type_name -> buzz.v1.ElectionServiceCurrentResponse.Election
+	2,  // 1: buzz.v1.ElectionServiceNominateResponse.status:type_name -> buzz.v1.CandidateStatus
+	37, // 2: buzz.v1.ElectionServiceListResponse.elections:type_name -> buzz.v1.ElectionServiceListResponse.Election
+	40, // 3: buzz.v1.ElectionServiceCreateRequest.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 4: buzz.v1.ElectionServiceCreateRequest.closes_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: buzz.v1.ElectionServiceCreateResponse.phase:type_name -> buzz.v1.ElectionPhase
-	39, // 6: buzz.v1.ElectionServiceCreateResponse.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 7: buzz.v1.ElectionServiceCreateResponse.closes_at:type_name -> google.protobuf.Timestamp
-	39, // 8: buzz.v1.ElectionServiceCreateResponse.roll_frozen_at:type_name -> google.protobuf.Timestamp
-	39, // 9: buzz.v1.ElectionServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
-	39, // 10: buzz.v1.ElectionServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
-	40, // 11: buzz.v1.ElectionServiceCreateResponse.notice:type_name -> buzz.v1.Notice
-	39, // 12: buzz.v1.ElectionServiceConfigureRequest.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 13: buzz.v1.ElectionServiceConfigureRequest.closes_at:type_name -> google.protobuf.Timestamp
-	39, // 14: buzz.v1.ElectionServiceConfigureResponse.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 15: buzz.v1.ElectionServiceConfigureResponse.closes_at:type_name -> google.protobuf.Timestamp
-	1,  // 16: buzz.v1.ElectionServiceSetCandidateStatusRequest.status:type_name -> buzz.v1.CandidateStatus
-	1,  // 17: buzz.v1.ElectionServiceSetCandidateStatusResponse.status:type_name -> buzz.v1.CandidateStatus
+	40, // 6: buzz.v1.ElectionServiceCreateResponse.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 7: buzz.v1.ElectionServiceCreateResponse.closes_at:type_name -> google.protobuf.Timestamp
+	40, // 8: buzz.v1.ElectionServiceCreateResponse.roll_frozen_at:type_name -> google.protobuf.Timestamp
+	40, // 9: buzz.v1.ElectionServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	40, // 10: buzz.v1.ElectionServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 11: buzz.v1.ElectionServiceCreateResponse.notice:type_name -> buzz.v1.Notice
+	40, // 12: buzz.v1.ElectionServiceConfigureRequest.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 13: buzz.v1.ElectionServiceConfigureRequest.closes_at:type_name -> google.protobuf.Timestamp
+	40, // 14: buzz.v1.ElectionServiceConfigureResponse.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 15: buzz.v1.ElectionServiceConfigureResponse.closes_at:type_name -> google.protobuf.Timestamp
+	2,  // 16: buzz.v1.ElectionServiceSetCandidateStatusRequest.status:type_name -> buzz.v1.CandidateStatus
+	2,  // 17: buzz.v1.ElectionServiceSetCandidateStatusResponse.status:type_name -> buzz.v1.CandidateStatus
 	0,  // 18: buzz.v1.ElectionServiceSetPhaseRequest.phase:type_name -> buzz.v1.ElectionPhase
 	0,  // 19: buzz.v1.ElectionServiceSetPhaseResponse.phase:type_name -> buzz.v1.ElectionPhase
-	40, // 20: buzz.v1.ElectionServiceSetPhaseResponse.notice:type_name -> buzz.v1.Notice
-	41, // 21: buzz.v1.ElectionServiceExportTallyResponse.rows:type_name -> google.protobuf.ListValue
+	41, // 20: buzz.v1.ElectionServiceSetPhaseResponse.notice:type_name -> buzz.v1.Notice
+	42, // 21: buzz.v1.ElectionServiceExportTallyResponse.rows:type_name -> google.protobuf.ListValue
 	0,  // 22: buzz.v1.ElectionServiceCurrentResponse.Election.phase:type_name -> buzz.v1.ElectionPhase
-	39, // 23: buzz.v1.ElectionServiceCurrentResponse.Election.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 24: buzz.v1.ElectionServiceCurrentResponse.Election.closes_at:type_name -> google.protobuf.Timestamp
-	33, // 25: buzz.v1.ElectionServiceCurrentResponse.Election.positions:type_name -> buzz.v1.ElectionServiceCurrentResponse.Position
-	34, // 26: buzz.v1.ElectionServiceCurrentResponse.Position.candidates:type_name -> buzz.v1.ElectionServiceCurrentResponse.Candidate
-	35, // 27: buzz.v1.ElectionServiceCurrentResponse.Position.mine:type_name -> buzz.v1.ElectionServiceCurrentResponse.Mine
-	1,  // 28: buzz.v1.ElectionServiceCurrentResponse.Mine.status:type_name -> buzz.v1.CandidateStatus
-	0,  // 29: buzz.v1.ElectionServiceListResponse.Election.phase:type_name -> buzz.v1.ElectionPhase
-	39, // 30: buzz.v1.ElectionServiceListResponse.Election.opens_at:type_name -> google.protobuf.Timestamp
-	39, // 31: buzz.v1.ElectionServiceListResponse.Election.closes_at:type_name -> google.protobuf.Timestamp
-	39, // 32: buzz.v1.ElectionServiceListResponse.Election.roll_frozen_at:type_name -> google.protobuf.Timestamp
-	37, // 33: buzz.v1.ElectionServiceListResponse.Election.positions:type_name -> buzz.v1.ElectionServiceListResponse.Position
-	38, // 34: buzz.v1.ElectionServiceListResponse.Position.candidates:type_name -> buzz.v1.ElectionServiceListResponse.Candidate
-	1,  // 35: buzz.v1.ElectionServiceListResponse.Candidate.status:type_name -> buzz.v1.CandidateStatus
-	2,  // 36: buzz.v1.ElectionService.Current:input_type -> buzz.v1.ElectionServiceCurrentRequest
-	4,  // 37: buzz.v1.ElectionService.Nominate:input_type -> buzz.v1.ElectionServiceNominateRequest
-	6,  // 38: buzz.v1.ElectionService.WithdrawNomination:input_type -> buzz.v1.ElectionServiceWithdrawNominationRequest
-	8,  // 39: buzz.v1.ElectionService.Vote:input_type -> buzz.v1.ElectionServiceVoteRequest
-	10, // 40: buzz.v1.ElectionService.Years:input_type -> buzz.v1.ElectionServiceYearsRequest
-	12, // 41: buzz.v1.ElectionService.List:input_type -> buzz.v1.ElectionServiceListRequest
-	14, // 42: buzz.v1.ElectionService.Create:input_type -> buzz.v1.ElectionServiceCreateRequest
-	16, // 43: buzz.v1.ElectionService.Configure:input_type -> buzz.v1.ElectionServiceConfigureRequest
-	18, // 44: buzz.v1.ElectionService.AddPosition:input_type -> buzz.v1.ElectionServiceAddPositionRequest
-	20, // 45: buzz.v1.ElectionService.RenamePosition:input_type -> buzz.v1.ElectionServiceRenamePositionRequest
-	22, // 46: buzz.v1.ElectionService.RemovePosition:input_type -> buzz.v1.ElectionServiceRemovePositionRequest
-	24, // 47: buzz.v1.ElectionService.SetCandidateStatus:input_type -> buzz.v1.ElectionServiceSetCandidateStatusRequest
-	26, // 48: buzz.v1.ElectionService.SetPhase:input_type -> buzz.v1.ElectionServiceSetPhaseRequest
-	28, // 49: buzz.v1.ElectionService.ExportTally:input_type -> buzz.v1.ElectionServiceExportTallyRequest
-	30, // 50: buzz.v1.ElectionService.Delete:input_type -> buzz.v1.ElectionServiceDeleteRequest
-	3,  // 51: buzz.v1.ElectionService.Current:output_type -> buzz.v1.ElectionServiceCurrentResponse
-	5,  // 52: buzz.v1.ElectionService.Nominate:output_type -> buzz.v1.ElectionServiceNominateResponse
-	7,  // 53: buzz.v1.ElectionService.WithdrawNomination:output_type -> buzz.v1.ElectionServiceWithdrawNominationResponse
-	9,  // 54: buzz.v1.ElectionService.Vote:output_type -> buzz.v1.ElectionServiceVoteResponse
-	11, // 55: buzz.v1.ElectionService.Years:output_type -> buzz.v1.ElectionServiceYearsResponse
-	13, // 56: buzz.v1.ElectionService.List:output_type -> buzz.v1.ElectionServiceListResponse
-	15, // 57: buzz.v1.ElectionService.Create:output_type -> buzz.v1.ElectionServiceCreateResponse
-	17, // 58: buzz.v1.ElectionService.Configure:output_type -> buzz.v1.ElectionServiceConfigureResponse
-	19, // 59: buzz.v1.ElectionService.AddPosition:output_type -> buzz.v1.ElectionServiceAddPositionResponse
-	21, // 60: buzz.v1.ElectionService.RenamePosition:output_type -> buzz.v1.ElectionServiceRenamePositionResponse
-	23, // 61: buzz.v1.ElectionService.RemovePosition:output_type -> buzz.v1.ElectionServiceRemovePositionResponse
-	25, // 62: buzz.v1.ElectionService.SetCandidateStatus:output_type -> buzz.v1.ElectionServiceSetCandidateStatusResponse
-	27, // 63: buzz.v1.ElectionService.SetPhase:output_type -> buzz.v1.ElectionServiceSetPhaseResponse
-	29, // 64: buzz.v1.ElectionService.ExportTally:output_type -> buzz.v1.ElectionServiceExportTallyResponse
-	31, // 65: buzz.v1.ElectionService.Delete:output_type -> buzz.v1.ElectionServiceDeleteResponse
-	51, // [51:66] is the sub-list for method output_type
-	36, // [36:51] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	40, // 23: buzz.v1.ElectionServiceCurrentResponse.Election.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 24: buzz.v1.ElectionServiceCurrentResponse.Election.closes_at:type_name -> google.protobuf.Timestamp
+	34, // 25: buzz.v1.ElectionServiceCurrentResponse.Election.positions:type_name -> buzz.v1.ElectionServiceCurrentResponse.Position
+	35, // 26: buzz.v1.ElectionServiceCurrentResponse.Position.candidates:type_name -> buzz.v1.ElectionServiceCurrentResponse.Candidate
+	36, // 27: buzz.v1.ElectionServiceCurrentResponse.Position.mine:type_name -> buzz.v1.ElectionServiceCurrentResponse.Mine
+	1,  // 28: buzz.v1.ElectionServiceCurrentResponse.Candidate.outcome:type_name -> buzz.v1.CandidateOutcome
+	2,  // 29: buzz.v1.ElectionServiceCurrentResponse.Mine.status:type_name -> buzz.v1.CandidateStatus
+	0,  // 30: buzz.v1.ElectionServiceListResponse.Election.phase:type_name -> buzz.v1.ElectionPhase
+	40, // 31: buzz.v1.ElectionServiceListResponse.Election.opens_at:type_name -> google.protobuf.Timestamp
+	40, // 32: buzz.v1.ElectionServiceListResponse.Election.closes_at:type_name -> google.protobuf.Timestamp
+	40, // 33: buzz.v1.ElectionServiceListResponse.Election.roll_frozen_at:type_name -> google.protobuf.Timestamp
+	38, // 34: buzz.v1.ElectionServiceListResponse.Election.positions:type_name -> buzz.v1.ElectionServiceListResponse.Position
+	39, // 35: buzz.v1.ElectionServiceListResponse.Position.candidates:type_name -> buzz.v1.ElectionServiceListResponse.Candidate
+	2,  // 36: buzz.v1.ElectionServiceListResponse.Candidate.status:type_name -> buzz.v1.CandidateStatus
+	1,  // 37: buzz.v1.ElectionServiceListResponse.Candidate.outcome:type_name -> buzz.v1.CandidateOutcome
+	3,  // 38: buzz.v1.ElectionService.Current:input_type -> buzz.v1.ElectionServiceCurrentRequest
+	5,  // 39: buzz.v1.ElectionService.Nominate:input_type -> buzz.v1.ElectionServiceNominateRequest
+	7,  // 40: buzz.v1.ElectionService.WithdrawNomination:input_type -> buzz.v1.ElectionServiceWithdrawNominationRequest
+	9,  // 41: buzz.v1.ElectionService.Vote:input_type -> buzz.v1.ElectionServiceVoteRequest
+	11, // 42: buzz.v1.ElectionService.Years:input_type -> buzz.v1.ElectionServiceYearsRequest
+	13, // 43: buzz.v1.ElectionService.List:input_type -> buzz.v1.ElectionServiceListRequest
+	15, // 44: buzz.v1.ElectionService.Create:input_type -> buzz.v1.ElectionServiceCreateRequest
+	17, // 45: buzz.v1.ElectionService.Configure:input_type -> buzz.v1.ElectionServiceConfigureRequest
+	19, // 46: buzz.v1.ElectionService.AddPosition:input_type -> buzz.v1.ElectionServiceAddPositionRequest
+	21, // 47: buzz.v1.ElectionService.RenamePosition:input_type -> buzz.v1.ElectionServiceRenamePositionRequest
+	23, // 48: buzz.v1.ElectionService.RemovePosition:input_type -> buzz.v1.ElectionServiceRemovePositionRequest
+	25, // 49: buzz.v1.ElectionService.SetCandidateStatus:input_type -> buzz.v1.ElectionServiceSetCandidateStatusRequest
+	27, // 50: buzz.v1.ElectionService.SetPhase:input_type -> buzz.v1.ElectionServiceSetPhaseRequest
+	29, // 51: buzz.v1.ElectionService.ExportTally:input_type -> buzz.v1.ElectionServiceExportTallyRequest
+	31, // 52: buzz.v1.ElectionService.Delete:input_type -> buzz.v1.ElectionServiceDeleteRequest
+	4,  // 53: buzz.v1.ElectionService.Current:output_type -> buzz.v1.ElectionServiceCurrentResponse
+	6,  // 54: buzz.v1.ElectionService.Nominate:output_type -> buzz.v1.ElectionServiceNominateResponse
+	8,  // 55: buzz.v1.ElectionService.WithdrawNomination:output_type -> buzz.v1.ElectionServiceWithdrawNominationResponse
+	10, // 56: buzz.v1.ElectionService.Vote:output_type -> buzz.v1.ElectionServiceVoteResponse
+	12, // 57: buzz.v1.ElectionService.Years:output_type -> buzz.v1.ElectionServiceYearsResponse
+	14, // 58: buzz.v1.ElectionService.List:output_type -> buzz.v1.ElectionServiceListResponse
+	16, // 59: buzz.v1.ElectionService.Create:output_type -> buzz.v1.ElectionServiceCreateResponse
+	18, // 60: buzz.v1.ElectionService.Configure:output_type -> buzz.v1.ElectionServiceConfigureResponse
+	20, // 61: buzz.v1.ElectionService.AddPosition:output_type -> buzz.v1.ElectionServiceAddPositionResponse
+	22, // 62: buzz.v1.ElectionService.RenamePosition:output_type -> buzz.v1.ElectionServiceRenamePositionResponse
+	24, // 63: buzz.v1.ElectionService.RemovePosition:output_type -> buzz.v1.ElectionServiceRemovePositionResponse
+	26, // 64: buzz.v1.ElectionService.SetCandidateStatus:output_type -> buzz.v1.ElectionServiceSetCandidateStatusResponse
+	28, // 65: buzz.v1.ElectionService.SetPhase:output_type -> buzz.v1.ElectionServiceSetPhaseResponse
+	30, // 66: buzz.v1.ElectionService.ExportTally:output_type -> buzz.v1.ElectionServiceExportTallyResponse
+	32, // 67: buzz.v1.ElectionService.Delete:output_type -> buzz.v1.ElectionServiceDeleteResponse
+	53, // [53:68] is the sub-list for method output_type
+	38, // [38:53] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_election_proto_init() }
@@ -2737,6 +2874,8 @@ func file_buzz_v1_election_proto_init() {
 	file_buzz_v1_election_proto_msgTypes[12].OneofWrappers = []any{}
 	file_buzz_v1_election_proto_msgTypes[13].OneofWrappers = []any{}
 	file_buzz_v1_election_proto_msgTypes[14].OneofWrappers = []any{}
+	file_buzz_v1_election_proto_msgTypes[16].OneofWrappers = []any{}
+	file_buzz_v1_election_proto_msgTypes[18].OneofWrappers = []any{}
 	file_buzz_v1_election_proto_msgTypes[32].OneofWrappers = []any{}
 	file_buzz_v1_election_proto_msgTypes[34].OneofWrappers = []any{}
 	file_buzz_v1_election_proto_msgTypes[36].OneofWrappers = []any{}
@@ -2745,7 +2884,7 @@ func file_buzz_v1_election_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_election_proto_rawDesc), len(file_buzz_v1_election_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,

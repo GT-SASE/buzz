@@ -1,11 +1,14 @@
 package headshot
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
+	flow "github.com/GT-SASE/buzz/sites/backend/internal/election"
 )
 
 // seat is one holder of a seat on the board, or an open seat when userID is
@@ -17,35 +20,26 @@ type seat struct {
 	userID string
 	// photoVersion is the etag of the stored photo, empty when there is none.
 	photoVersion string
-	// tied is a holder who shares the most votes with someone.
+	// tied is a holder level with someone on the last seat.
 	tied bool
-}
-
-// post is one position of an election as its ballots filled it.
-type post struct {
-	// seats is its holder, several who tie, or one open seat.
-	seats []seat
-	// officer is whether a holder still has officer access.
-	officer bool
-	// won is whether anyone got a ballot, their account still there or not.
-	won bool
-	// election indexes the election in the list BoardElections gave.
-	election int
 }
 
 // boardFromResults is the board as the published elections decided it, the same
 // rule as sites/web/src/data/board-seats.ts. It starts from the main election
-// (BoardElections) and applies each later one, oldest first. A title keeps as
-// many seats as the main election gave it, or more if a later one has more. The
-// seats a later election fills come first, then the earlier holders of that
-// title in order, those who still have officer access before those who do not.
-// The main election's titles come first, in its order.
+// (BoardElections) and applies each later one, oldest first. Its titles come
+// first, in its order.
 //
-// A position goes to the approved candidate with the most ballots (everyone tied
-// at the top shares the seat), with their name and photo. One nobody voted in is
-// an open seat, and in a later election replaces no one. One whose winner's
-// account was removed is open too: neither the runner-up nor the holder they
-// replaced takes it.
+// A position's seats go to the approved candidates with the most points (their
+// ballots, where there is one seat), by flow.Outcomes, with their name and
+// photo. Those level across the last seat are all listed, as tied. A seat
+// nobody won is open, and so is one whose winner's account was removed: the
+// runner-up does not take it.
+//
+// A title with one seat is as the newest election that has it decided it, so a
+// special election replaces only its own titles. A title with several keeps as
+// many as the most any election gave it: a later election's winners come first,
+// then the earlier holders, those who still have officer access before those who
+// do not. One nobody voted in replaces nobody.
 //
 // seats is nil when no election has been published, and not nil (empty for
 // elections with no positions) when one has. elections are those that decided a
@@ -68,70 +62,38 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 		return nil, nil, err
 	}
 
-	board, size := map[string][]post{}, map[string]int{}
-	var order []string
-	// Oldest first, the main election, so that each later one takes over from
-	// what stands.
+	board := map[string]*titleSeats{}
+	// The main election's titles, then any others, the newest election's first.
+	var main, others []string
 	for i := len(recent) - 1; i >= 0; i-- {
-		here := map[string][]post{}
-		var titles []string
-		for _, p := range positions {
-			if p.ElectionID != recent[i].ID {
+		here, titles := electionSeats(i, recent[i].ID, positions, candidates)
+		var added []string
+		for _, key := range titles {
+			if before := board[key]; before != nil {
+				before.apply(here[key])
 				continue
 			}
-			title := strings.ToLower(strings.TrimSpace(p.Title))
-			if here[title] == nil {
-				titles = append(titles, title)
-			}
-			filled := positionPost(p, candidates)
-			filled.election = i
-			here[title] = append(here[title], filled)
+			board[key] = here[key]
+			added = append(added, key)
 		}
-		for _, title := range titles {
-			standing := board[title]
-			size[title] = max(size[title], len(here[title]))
-			if standing == nil {
-				order = append(order, title)
-				board[title] = here[title]
-				continue
-			}
-			// The seats this one fills: those it has a holder for, and those whose
-			// winner was removed, which are listed after the held ones.
-			var next, open []post
-			for _, p := range here[title] {
-				switch {
-				case !p.won:
-				case p.seats[0].userID == "":
-					open = append(open, p)
-				default:
-					next = append(next, p)
-				}
-			}
-			if len(next)+len(open) == 0 {
-				continue
-			}
-			left := size[title] - len(next) - len(open)
-			for _, officer := range []bool{true, false} {
-				for _, p := range standing {
-					if left > 0 && p.officer == officer && p.seats[0].userID != "" {
-						next = append(next, p)
-						left--
-					}
-				}
-			}
-			board[title] = append(next, open...)
+		if i == len(recent)-1 {
+			main = added
+		} else {
+			others = append(added, others...)
 		}
 	}
 
 	seats = []seat{}
 	decided := make([]bool, len(recent))
-	for _, title := range order {
-		for _, p := range board[title] {
-			decided[p.election] = true
-			seats = append(seats, p.seats...)
+	for _, key := range append(main, others...) {
+		t := board[key]
+		for _, h := range t.holders {
+			decided[h.election] = true
+			seats = append(seats, h.seat)
 		}
-		for range size[title] - len(board[title]) {
-			seats = append(seats, seat{role: board[title][0].seats[0].role})
+		for range t.seats - len(t.holders) {
+			decided[t.newest] = true
+			seats = append(seats, seat{role: t.role})
 		}
 	}
 	for i, e := range recent {
@@ -142,35 +104,102 @@ func boardFromResults(ctx context.Context, q *buzz.Queries) (seats []seat, elect
 	return seats, elections, nil
 }
 
-// positionPost is one position as its ballots filled it.
-func positionPost(p buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRow) post {
-	var top int64
-	for _, c := range candidates {
-		if c.PositionID == p.ID {
-			top = max(top, c.Votes)
+// holder is someone who holds a seat.
+type holder struct {
+	seat
+	// officer is whether they still have officer access.
+	officer bool
+	// election indexes the election they won, in the list BoardElections gave.
+	election int
+}
+
+// titleSeats is the seats of one title.
+type titleSeats struct {
+	role  string
+	seats int
+	// holders are the people, without the open seats. Those tied for the last
+	// seat can make them more than seats.
+	holders []holder
+	// taken is how many seats the ballots of one election spoke for.
+	taken int
+	// newest indexes the election that last decided the title.
+	newest int
+}
+
+// apply takes a later election's seats of the same title.
+func (t *titleSeats) apply(later *titleSeats) {
+	t.seats = max(t.seats, later.seats)
+	if t.seats > 1 {
+		if later.taken == 0 {
+			return
+		}
+		// Stable, so those who still have officer access stay first, in order.
+		slices.SortStableFunc(t.holders, func(a, b holder) int {
+			switch {
+			case a.officer == b.officer:
+				return 0
+			case a.officer:
+				return -1
+			}
+			return 1
+		})
+		kept := slices.DeleteFunc(t.holders, func(h holder) bool {
+			return slices.ContainsFunc(later.holders, func(n holder) bool { return n.userID == h.userID })
+		})
+		later.holders = append(later.holders, kept[:min(len(kept), t.seats-later.taken)]...)
+	}
+	t.role, t.holders, t.newest = later.role, later.holders, later.newest
+}
+
+// electionSeats is one election's seats by title, and the titles in its order.
+// One election may hold a title in several positions.
+func electionSeats(index int, id string, positions []buzz.BoardPositionsRow, candidates []buzz.BoardCandidatesRow) (map[string]*titleSeats, []string) {
+	out := map[string]*titleSeats{}
+	var titles []string
+	for _, p := range positions {
+		if p.ElectionID != id {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(p.Title))
+		t := out[key]
+		if t == nil {
+			t = &titleSeats{role: p.Title, newest: index}
+			out[key] = t
+			titles = append(titles, key)
+		}
+		var here []buzz.BoardCandidatesRow
+		var standings []flow.Standing
+		for _, c := range candidates {
+			if c.PositionID == p.ID {
+				here = append(here, c)
+				standings = append(standings, flow.Standing{Total: c.Votes, Removed: c.Removed})
+			}
+		}
+		outcomes := flow.Outcomes(p.Seats, standings)
+		t.seats += int(p.Seats)
+		t.taken += flow.Taken(p.Seats, outcomes)
+
+		var won []int
+		for i, o := range outcomes {
+			if o != flow.Lost && !here[i].Removed {
+				won = append(won, i)
+			}
+		}
+		// Most points first; the query's order, by name, among equals.
+		slices.SortStableFunc(won, func(a, b int) int { return cmp.Compare(here[b].Votes, here[a].Votes) })
+		for _, i := range won {
+			c := here[i]
+			h := holder{
+				seat:    seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: outcomes[i] == flow.Tied},
+				officer: c.Officer, election: index,
+			}
+			if c.Name.Valid {
+				h.name = c.Name.String
+			}
+			t.holders = append(t.holders, h)
 		}
 	}
-	// The winners whose account still exists. One who was removed holds nothing,
-	// so nobody is tied with them.
-	var won []buzz.BoardCandidatesRow
-	for _, c := range candidates {
-		if c.PositionID == p.ID && c.Votes == top && top > 0 && !c.Removed {
-			won = append(won, c)
-		}
-	}
-	out := post{won: top > 0}
-	for _, c := range won {
-		s := seat{role: p.Title, name: "Officer", userID: c.UserID, photoVersion: c.PhotoVersion.String, tied: len(won) > 1}
-		if c.Name.Valid {
-			s.name = c.Name.String
-		}
-		out.seats = append(out.seats, s)
-		out.officer = out.officer || c.Officer
-	}
-	if len(won) == 0 {
-		out.seats = []seat{{role: p.Title}}
-	}
-	return out
+	return out, titles
 }
 
 // PublicSeat is a seat as the public board page lists it: no more than the page

@@ -17,6 +17,15 @@ A super admin is the only person who can give or remove officer access.
 
 Winning an election does **not** give officer access. Do step 3 next.
 
+### Positions more than one person wins
+
+Add **Events Director** once, not three times: while nominations are open, open **Edit positions** and set **How many people win?** to 3. Everyone running for it is then on one ballot. The number cannot change once voting opens, and the **Open voting** step lists every position with more than one winner, so check it there.
+
+- Each voter ranks up to 3 people, and 1st choice gets 3 points, 2nd 2 and 3rd 1. The 3 highest totals win.
+- **Tied for the last seat** means the site does not pick: settle who holds it, then give that person access.
+- To fill one of the seats later, run a special election with the same position title.
+- After a special election, remove access for the person who left (step 3): until then the site may drop the wrong Events Director. The public board page can take about an hour to follow.
+
 ## 3. Give and remove access
 
 Open **Officer**, then **Officer handover** (super admins only).

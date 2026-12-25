@@ -9,7 +9,8 @@
 // and no value the voter row holds, and the vote transaction writes the two in
 // separate statements that share none. Nothing here reads the two tables
 // together, logs a vote or audits one, and no response returns the choice of a
-// ballot to anyone but the member who has just cast it.
+// ballot to anyone but the member who has just cast it. A ranked ballot is
+// several rows, and nothing records that they belong together.
 package election
 
 import (
@@ -115,6 +116,31 @@ func statusEnum(status string) buzzv1.CandidateStatus {
 	return buzzv1.CandidateStatus(buzzv1.CandidateStatus_value["CANDIDATE_STATUS_"+strings.ToUpper(status)])
 }
 
+// tallied is a position whose counts are shown: its seats, and each approved
+// candidate's total with where their outcome goes.
+type tallied struct {
+	seats     int32
+	standings []flow.Standing
+	outcomes  []*buzzv1.CandidateOutcome
+}
+
+func (p *tallied) add(total int32, email string, outcome *buzzv1.CandidateOutcome) {
+	p.standings = append(p.standings, flow.Standing{Total: int64(total), Removed: removedAccount(email)})
+	p.outcomes = append(p.outcomes, outcome)
+}
+
+// decide says how each candidate of these positions came out, by the rule of
+// flow.Outcomes. A removed account holds nothing.
+func decide(positions map[string]*tallied) {
+	for _, p := range positions {
+		for i, o := range flow.Outcomes(p.seats, p.standings) {
+			if !p.standings[i].Removed {
+				*p.outcomes[i] = buzzv1.CandidateOutcome(o)
+			}
+		}
+	}
+}
+
 // Current is this school year's elections as a member sees them: approved
 // candidates only, the caller's own candidacies, whether they have voted on
 // each position (never for whom, because a ballot carries no voter), and counts
@@ -179,6 +205,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 	res := &buzzv1.ElectionServiceCurrentResponse{Year: year, CheckIns: mine.CheckIns}
 	elections := map[string]*buzzv1.ElectionServiceCurrentResponse_Election{}
 	positions := map[string]*buzzv1.ElectionServiceCurrentResponse_Position{}
+	shown := map[string]*tallied{}
 	for _, row := range tree {
 		e := elections[row.ElectionId]
 		if e == nil {
@@ -206,6 +233,7 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		if p == nil {
 			p = &buzzv1.ElectionServiceCurrentResponse_Position{
 				Id: row.PositionId.String, Title: row.PositionTitle.String, Voted: votedOn[row.PositionId.String],
+				Seats: row.Seats.Int32,
 			}
 			positions[row.PositionId.String] = p
 			e.Positions = append(e.Positions, p)
@@ -230,9 +258,14 @@ func (s *Service) Current(ctx context.Context, _ *connect.Request[buzzv1.Electio
 		if flow.Phase(row.Phase) == flow.Published {
 			votes := counts[row.CandidateId.String]
 			cand.Votes = &votes
+			if shown[p.Id] == nil {
+				shown[p.Id] = &tallied{seats: p.Seats}
+			}
+			shown[p.Id].add(votes, row.Email.String, &cand.Outcome)
 		}
 		p.Candidates = append(p.Candidates, cand)
 	}
+	decide(shown)
 	return connect.NewResponse(res), nil
 }
 
@@ -311,8 +344,9 @@ func (s *Service) WithdrawNomination(ctx context.Context, req *connect.Request[b
 	return connect.NewResponse(&buzzv1.ElectionServiceWithdrawNominationResponse{Id: candidate.ID}), nil
 }
 
-// Vote casts the caller's one ballot for a position. It is final, and it returns
-// no tally.
+// Vote casts the caller's one ballot for a position: one candidate, or up to as
+// many as the position has seats, first choice first. It is all or nothing,
+// final, and it returns no tally.
 //
 // One transaction under a shared lock on the election row: the flow takes it
 // FOR UPDATE and waits for the ballot, so a ballot is counted in the voting
@@ -325,7 +359,19 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err != nil {
 		return nil, err
 	}
-	positionID, candidateID := req.Msg.PositionId, req.Msg.CandidateId
+	positionID, choices := req.Msg.PositionId, req.Msg.CandidateIds
+	// A page from before candidate_ids sends candidate_id, which says enough only
+	// where there is one seat.
+	single := req.Msg.CandidateId != ""
+	if single == (len(choices) > 0) {
+		return nil, rpc.Invalid(rpc.Violation{Field: "candidate_id", Message: "Choose a candidate."})
+	}
+	if single {
+		choices = []string{req.Msg.CandidateId}
+	}
+	if len(slices.Compact(slices.Sorted(slices.Values(choices)))) != len(choices) {
+		return nil, flow.BadRequest("Rank each candidate only once.")
+	}
 	if err := s.limit.Assert(ctx, "election:"+c.ID, ratelimit.ElectionAction); err != nil {
 		return nil, err
 	}
@@ -355,15 +401,25 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 		if err != nil || flow.Phase(locked.Phase) != flow.Voting || locked.Over {
 			return notOpen()
 		}
-		// The candidate is read under the lock, so one an officer rejected while this
-		// request was on its way cannot get a ballot: nothing about the ballot can
-		// change until this transaction ends.
-		candidate, err := q.ElectionCandidate(ctx, candidateID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
+		// The candidates are read under the lock, so one an officer rejected while
+		// this request was on its way cannot get a ballot: nothing about the ballot
+		// or its seats can change until this transaction ends.
+		var seats int32
+		for _, id := range choices {
+			candidate, err := q.ElectionCandidate(ctx, id)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if err != nil || candidate.PositionId != positionID || candidate.Status != "approved" {
+				return flow.BadRequest("That candidate is not on this ballot.")
+			}
+			seats = candidate.Seats
 		}
-		if err != nil || candidate.PositionId != positionID || candidate.Status != "approved" {
-			return flow.BadRequest("That candidate is not on this ballot.")
+		switch {
+		case single && seats > 1:
+			return flow.BadRequest("Reload the page to rank your choices.")
+		case len(choices) > int(seats):
+			return flow.BadRequest("Choose no more candidates than the position has seats.")
 		}
 		listed, err := q.ElectionOnRoll(ctx, buzz.ElectionOnRollParams{ElectionId: position.ElectionId, UserId: c.ID})
 		if err != nil {
@@ -375,7 +431,12 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 		if err := q.ElectionInsertVoter(ctx, buzz.ElectionInsertVoterParams{ElectionId: position.ElectionId, PositionId: positionID, VoterId: c.ID}); err != nil {
 			return err
 		}
-		return q.ElectionInsertBallot(ctx, buzz.ElectionInsertBallotParams{PositionId: positionID, CandidateId: candidateID})
+		for rank, id := range choices {
+			if err := q.ElectionInsertBallot(ctx, buzz.ElectionInsertBallotParams{PositionId: positionID, CandidateId: id, Points: flow.Points(seats, rank)}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if isUniqueViolation(err) {
 		return nil, rpc.Refuse(connect.CodeAlreadyExists, "You already voted for this position.")
@@ -383,5 +444,5 @@ func (s *Service) Vote(ctx context.Context, req *connect.Request[buzzv1.Election
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: candidateID}), nil
+	return connect.NewResponse(&buzzv1.ElectionServiceVoteResponse{PositionId: positionID, CandidateId: choices[0]}), nil
 }

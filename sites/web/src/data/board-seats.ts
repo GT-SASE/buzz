@@ -16,19 +16,25 @@ export type BoardSeat = {
  * boardFromResults in sites/backend/internal/rpc/headshot/board.go. It starts
  * from the main election, the newest published one with at least a third as
  * many positions as the largest of the two years before the newest, and applies
- * each later one, oldest first. A title keeps as many seats as the main election
- * gave it, or more if a later one has more. The seats a later election fills
- * come first, then the earlier holders of that title in order, those who still
- * have officer access before those who do not. The main election's titles come
- * first, in its order.
+ * each later one, oldest first. The main election's titles come first, in its
+ * order.
  *
- * A position goes to the approved candidate with the most ballots (everyone
- * tied at the top shares the seat), with their name and profile photo. One
- * nobody voted in is an open seat, and in a later election replaces no one. One
- * whose winner's account was removed is open too: neither the runner-up nor the
- * holder they replaced takes it. Null when no election has been published.
- * Plain SQL: the Go backend owns these tables and the web only reads them. Only
- * ballots per candidate are counted; nothing here touches who voted.
+ * A position's seats go to the approved candidates with the most points (their
+ * ballots, where there is one seat), with their name and profile photo. Those
+ * level across the last seat are all listed. A seat nobody won is open, and so
+ * is one whose winner's account was removed: the runner-up does not take it.
+ *
+ * A title with one seat is as the newest election that has it decided it, so a
+ * special election replaces only its own titles. A title with several keeps as
+ * many as the most any election gave it: a later election's winners come first,
+ * then the earlier holders, those who still have officer access before those who
+ * do not. One nobody voted in replaces nobody.
+ *
+ * Null when no election has been published. Plain SQL: the Go backend owns these
+ * tables and the web only reads them. Only ballots per candidate are counted;
+ * nothing here touches who voted. The web can be deployed before the migration
+ * that adds seats and points has run, so both are read through to_jsonb, where a
+ * column that is not there yet reads as 1.
  */
 export async function boardFromResults(): Promise<BoardSeat[] | null> {
   // The query of BoardElections in sites/backend/db/queries/buzz/headshot.sql.
@@ -58,28 +64,23 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
   if (electionIds.length === 0) return null;
 
   const [positions, results] = await Promise.all([
-    pool.query<{ id: string; title: string; electionId: string }>(
-      `select id, title, "electionId" from buzz_election_position
-       where "electionId" = any($1)
-       order by "sortOrder" asc`,
+    pool.query<Position>(
+      `select p.id, p.title, p."electionId",
+              coalesce((to_jsonb(p) ->> 'seats')::int, 1) as seats
+       from buzz_election_position p
+       where p."electionId" = any($1)
+       order by p."sortOrder" asc`,
       [electionIds],
     ),
-    pool.query<{
-      positionId: string;
-      userId: string;
-      name: string | null;
-      photoVersion: string | null;
-      removed: boolean;
-      officer: boolean;
-      votes: number;
-    }>(
+    pool.query<Candidate>(
       `select c."positionId" as "positionId",
               u.id as "userId",
               u.name as name,
               bp.etag as "photoVersion",
               u.email like '%@removed.invalid' as removed,
               u.role <> 'MEMBER' as officer,
-              count(b.id)::int as votes
+              coalesce(sum(coalesce((to_jsonb(b) ->> 'points')::int, 1))
+                filter (where b.id is not null), 0)::int as votes
        from buzz_election_candidate c
        join buzz_election_position p on p.id = c."positionId"
        join buzz_user u on u.id = c."userId"
@@ -92,67 +93,131 @@ export async function boardFromResults(): Promise<BoardSeat[] | null> {
     ),
   ]);
 
-  // One position as its ballots filled it: its holder, several who tie, or one
-  // open seat.
-  const postOf = (position: { id: string; title: string }) => {
-    const here = results.rows.filter((row) => row.positionId === position.id);
-    const top = Math.max(0, ...here.map((row) => row.votes));
-    const winners =
-      top > 0 ? here.filter((row) => row.votes === top && !row.removed) : [];
-    const seats: BoardSeat[] = winners.map((winner) => ({
-      role: position.title,
-      name: winner.name ?? "Officer",
-      userId: winner.userId,
-      photoVersion: winner.photoVersion ?? undefined,
-    }));
-    return {
-      seats: seats.length > 0 ? seats : [{ role: position.title }],
-      officer: winners.some((winner) => winner.officer),
-      /** Whether anyone got a ballot, their account still there or not. */
-      won: top > 0,
-    };
-  };
-  type Post = ReturnType<typeof postOf>;
-  const holds = (post: Post) => post.seats.some((seat) => seat.userId);
-
-  const board = new Map<string, Post[]>();
-  const size = new Map<string, number>();
-  // Oldest first, the main election, so that each later one takes over from
-  // what stands.
-  for (const electionId of electionIds.toReversed()) {
-    const here = new Map<string, Post[]>();
-    for (const position of positions.rows) {
-      if (position.electionId !== electionId) continue;
-      const title = position.title.trim().toLowerCase();
-      here.set(title, [...(here.get(title) ?? []), postOf(position)]);
-    }
-    for (const [title, posts] of here) {
-      const standing = board.get(title);
-      const seats = Math.max(size.get(title) ?? 0, posts.length);
-      size.set(title, seats);
-      if (!standing) {
-        board.set(title, posts);
-        continue;
+  const board = new Map<string, Title>();
+  // The main election's titles, then any others, the newest election's first.
+  let main: string[] = [];
+  let others: string[] = [];
+  const oldestFirst = electionIds.toReversed();
+  for (const [index, electionId] of oldestFirst.entries()) {
+    const here = titlesOf(
+      positions.rows.filter((position) => position.electionId === electionId),
+      results.rows,
+    );
+    const added: string[] = [];
+    for (const [key, later] of here) {
+      const before = board.get(key);
+      if (before) apply(before, later);
+      else {
+        board.set(key, later);
+        added.push(key);
       }
-      const filled = posts.filter((post) => post.won);
-      if (filled.length === 0) continue;
-      // Those who still have officer access stay first; the sort is stable.
-      const earlier = standing
-        .filter(holds)
-        .sort((a, b) => Number(b.officer) - Number(a.officer));
-      board.set(title, [
-        ...filled.filter(holds),
-        ...earlier.slice(0, seats - filled.length),
-        // A removed winner's seat, open, after the held ones.
-        ...filled.filter((post) => !holds(post)),
-      ]);
+    }
+    if (index === 0) main = added;
+    else others = [...added, ...others];
+  }
+
+  return [...main, ...others].flatMap((key) => {
+    const { role, seats, holders } = board.get(key)!;
+    return [
+      ...holders.map((holder) => holder.seat),
+      ...Array.from(
+        { length: Math.max(0, seats - holders.length) },
+        (): BoardSeat => ({ role }),
+      ),
+    ];
+  });
+}
+
+type Position = {
+  id: string;
+  title: string;
+  electionId: string;
+  seats: number;
+};
+
+type Candidate = {
+  positionId: string;
+  userId: string;
+  name: string | null;
+  photoVersion: string | null;
+  removed: boolean;
+  officer: boolean;
+  /** Points: ballots, on a position with one seat. */
+  votes: number;
+};
+
+/** The seats of one title. */
+type Title = {
+  role: string;
+  seats: number;
+  /** The people, without the open seats. */
+  holders: { seat: BoardSeat; officer: boolean }[];
+  /** How many seats the ballots of one election spoke for. */
+  taken: number;
+};
+
+/**
+ * The candidates of one position who won a seat or are level for the last one,
+ * most points first: flow.Outcomes in
+ * sites/backend/internal/election/count.go. Removed accounts are among them,
+ * because the seat they won is not passed on.
+ */
+function winnersOf(seats: number, candidates: Candidate[]) {
+  return candidates
+    .filter(
+      (c) =>
+        c.votes > 0 &&
+        candidates.filter((other) => other.votes > c.votes).length < seats,
+    )
+    .sort((a, b) => b.votes - a.votes);
+}
+
+/** One election's seats by title, in its order. */
+function titlesOf(positions: Position[], results: Candidate[]) {
+  const titles = new Map<string, Title>();
+  for (const position of positions) {
+    const key = position.title.trim().toLowerCase();
+    const title = titles.get(key) ?? {
+      role: position.title,
+      seats: 0,
+      holders: [],
+      taken: 0,
+    };
+    titles.set(key, title);
+    const winners = winnersOf(
+      position.seats,
+      results.filter((row) => row.positionId === position.id),
+    );
+    title.seats += position.seats;
+    title.taken += Math.min(position.seats, winners.length);
+    for (const winner of winners) {
+      if (winner.removed) continue;
+      title.holders.push({
+        officer: winner.officer,
+        seat: {
+          role: position.title,
+          name: winner.name ?? "Officer",
+          userId: winner.userId,
+          photoVersion: winner.photoVersion ?? undefined,
+        },
+      });
     }
   }
-  return [...board].flatMap(([title, posts]) => [
-    ...posts.flatMap((post) => post.seats),
-    ...Array.from(
-      { length: (size.get(title) ?? 0) - posts.length },
-      (): BoardSeat => ({ role: posts[0]?.seats[0]?.role ?? title }),
-    ),
-  ]);
+  return titles;
+}
+
+/** Applies a later election's seats of the same title. */
+function apply(title: Title, later: Title) {
+  title.seats = Math.max(title.seats, later.seats);
+  if (title.seats > 1) {
+    if (later.taken === 0) return;
+    const won = new Set(later.holders.map((holder) => holder.seat.userId));
+    // The sort is stable, so those who still have officer access stay first.
+    const kept = title.holders
+      .filter((holder) => !won.has(holder.seat.userId))
+      .sort((a, b) => Number(b.officer) - Number(a.officer));
+    later.holders.push(...kept.slice(0, title.seats - later.taken));
+  }
+  title.role = later.role;
+  title.holders = later.holders;
 }

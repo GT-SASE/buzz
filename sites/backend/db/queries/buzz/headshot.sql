@@ -27,14 +27,14 @@ JOIN board_main ON b."createdAt" >= board_main."createdAt"
 ORDER BY b."createdAt" DESC;
 
 -- name: BoardPositions :many
-SELECT id, title, "electionId" AS election_id
+SELECT id, title, seats, "electionId" AS election_id
 FROM buzz_election_position
 WHERE "electionId" = ANY(@election_ids::text[])
 ORDER BY "sortOrder" ASC;
 
 -- name: BoardCandidates :many
--- Each approved candidate with their ballots, their stored photo's etag and
--- whether they have officer access.
+-- Each approved candidate with their points (their ballots, on a position with
+-- one seat), their stored photo's etag and whether they have officer access.
 SELECT
   c."positionId" AS position_id,
   u.id AS user_id,
@@ -42,7 +42,7 @@ SELECT
   ph.etag AS photo_version,
   (u.email LIKE '%@removed.invalid')::boolean AS removed,
   (u.role <> 'MEMBER')::boolean AS officer,
-  count(b.id) AS votes
+  COALESCE(sum(b.points), 0)::bigint AS votes
 FROM buzz_election_candidate c
 JOIN buzz_election_position p ON p.id = c."positionId"
 JOIN buzz_user u ON u.id = c."userId"

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 )
 
 // Tally is an election's results as the rows of a spreadsheet.
@@ -21,8 +24,10 @@ type Tally struct {
 var tallyHeader = []any{"Election", "School year", "Position", "Candidate", "Email", "Votes", "Share of ballots"}
 
 // TallyRows is tallyRows of packages/api/src/election-flow.ts: one row per
-// approved candidate, with the votes and their share of that position's
-// ballots, and a turnout row for each position. Only counts, never a voter: the
+// approved candidate, with the ballots that name them and their share of that
+// position's ballots, and a turnout row for each position. An election with a
+// position of several seats also gives that position's points, in a last
+// column. Only counts, never a voter: the
 // ballots are counted by candidate and the voters by position, in statements
 // that name one table each. It answers once voting is closed.
 func (f *Flow) TallyRows(ctx context.Context, electionID string) (Tally, error) {
@@ -58,16 +63,27 @@ func (f *Flow) TallyRows(ctx context.Context, electionID string) (Tally, error) 
 		return Tally{}, err
 	}
 
-	votes := make(map[string]int32, len(ballots))
+	votes, points := make(map[string]int32, len(ballots)), make(map[string]int32, len(ballots))
 	for _, b := range ballots {
-		votes[b.CandidateId] = b.Votes
+		votes[b.CandidateId], points[b.CandidateId] = b.Votes, b.Points
 	}
 	turnout := make(map[string]int32, len(voters))
 	for _, v := range voters {
 		turnout[v.PositionId] = v.Voters
 	}
 
-	rows := [][]any{tallyHeader}
+	header := tallyHeader
+	ranked := slices.ContainsFunc(positions, func(p buzz.ElectionTallyPositionsRow) bool { return p.Seats > 1 })
+	if ranked {
+		header = append(slices.Clone(header), "Points")
+	}
+	rows := [][]any{header}
+	add := func(row []any, last any) {
+		if ranked {
+			row = append(row, last)
+		}
+		rows = append(rows, row)
+	}
 	for _, p := range positions {
 		var total int32
 		for _, c := range candidates {
@@ -75,14 +91,23 @@ func (f *Flow) TallyRows(ctx context.Context, electionID string) (Tally, error) 
 				total += votes[c.ID]
 			}
 		}
+		// A ranked ballot names several candidates, so the ballots cast are the
+		// voters there.
+		if p.Seats > 1 {
+			total = turnout[p.ID]
+		}
 		for _, c := range candidates {
 			if c.PositionId != p.ID {
 				continue
 			}
 			n := votes[c.ID]
-			rows = append(rows, []any{e.Title, e.Year, p.Title, c.Name.String, c.Email, n, share(n, total)})
+			var worth any = ""
+			if p.Seats > 1 {
+				worth = points[c.ID]
+			}
+			add([]any{e.Title, e.Year, p.Title, c.Name.String, c.Email, n, share(n, total)}, worth)
 		}
-		rows = append(rows, []any{e.Title, e.Year, p.Title, "Ballots cast", "of " + strconv.Itoa(int(eligible)) + " eligible voters", turnout[p.ID], ""})
+		add([]any{e.Title, e.Year, p.Title, "Ballots cast", "of " + strconv.Itoa(int(eligible)) + " eligible voters", turnout[p.ID], ""}, "")
 	}
 	return Tally{Title: e.Title, Year: e.Year, Rows: rows}, nil
 }
