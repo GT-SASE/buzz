@@ -117,7 +117,7 @@ func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.Resume
 		return nil, rpc.Refuse(connect.CodeInvalidArgument, err.Error())
 	}
 	at, err := s.q.SaveResume(ctx, buzz.SaveResumeParams{
-		UserId:    c.ID,
+		ID:        c.ID,
 		FileName:  file.fileName,
 		MimeType:  mimePDF,
 		ByteSize:  file.byteSize,
@@ -125,6 +125,10 @@ func (s *Service) Upload(ctx context.Context, req *connect.Request[buzzv1.Resume
 	})
 	if db.IsUndefinedTable(err) {
 		return nil, rpc.Refuse(connect.CodeUnavailable, NotReady)
+	}
+	// The account was removed while the file was arriving.
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.Refuse(connect.CodeUnauthenticated, "Sign in to upload a resume.")
 	}
 	if err != nil {
 		return nil, err

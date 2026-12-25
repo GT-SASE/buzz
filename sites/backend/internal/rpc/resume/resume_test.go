@@ -4,10 +4,12 @@ package resume
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -343,4 +345,55 @@ func TestResumeDownloads(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// An upload that was past its sign-in check when the account was removed stores
+// nothing: the row stays for the history, so the foreign key alone would take it.
+func TestResumeUploadToARemovedAccountStoresNothing(t *testing.T) {
+	r := newRig(t)
+	ada := r.as(t, "ada", "MEMBER")
+	r.exec(t, `UPDATE buzz_user SET email = 'removed-1@removed.invalid' WHERE id = 'ada'`)
+	_, err := ada.Upload(t.Context(), upload("resume.pdf", "application/pdf", pdfBytes(10)))
+	rpctest.Refused(t, "an upload to a removed account", err, connect.CodeUnauthenticated, "Sign in to upload a resume.")
+	if n := r.count(t, `SELECT count(*) FROM buzz_resume`); n != 0 {
+		t.Errorf("%d resumes stored", n)
+	}
+}
+
+// One that arrives while the removal is still open waits for it, and then sees it.
+func TestResumeUploadWaitsForARemovalUnderWay(t *testing.T) {
+	r := newRig(t)
+	ada := r.as(t, "ada", "MEMBER")
+	tx, err := r.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	if _, err := tx.Exec(t.Context(), `SELECT id FROM buzz_user WHERE id = 'ada' FOR NO KEY UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	req := upload("resume.pdf", "application/pdf", pdfBytes(10))
+	go func() {
+		_, err := ada.Upload(context.WithoutCancel(t.Context()), req)
+		done <- err
+	}()
+	for r.count(t, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+		select {
+		case err := <-done:
+			t.Fatalf("the upload did not wait for the removal: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	if _, err := tx.Exec(t.Context(), `UPDATE buzz_user SET email = 'removed-1@removed.invalid' WHERE id = 'ada'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	rpctest.Refused(t, "an upload that waited", <-done, connect.CodeUnauthenticated, "Sign in to upload a resume.")
+	if n := r.count(t, `SELECT count(*) FROM buzz_resume`); n != 0 {
+		t.Errorf("%d resumes stored", n)
+	}
 }

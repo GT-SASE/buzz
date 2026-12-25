@@ -30,6 +30,7 @@ export default async function MemberPortalLayout({
         {user && (
           <PortalSidebar
             isOfficer={isOfficerRole(user.role)}
+            isSuperAdmin={user.role === "SUPER_ADMIN"}
             name={user.name ?? null}
             email={user.email ?? null}
             signOut={<SignOutButton />}

@@ -1,11 +1,22 @@
 name: CI
 
+# One pipeline, in stages joined by `needs`. A job's name starts with its stage.
+#   check   fast static checks: lint, format, types, the contract, secrets
+#   test    web tests, Go tests in shards, Go static checks, the bot's database
+#   build   the web build with its budget and axe, axe on seeded data, Go bytes
+#   ci-ok   the gate: the one check to require in branch protection
+#   deploy  pushes to main only: wait for Vercel to deploy the commit, smoke it
+# test and build both follow check and run side by side, so that the pipeline
+# takes as long as the slower of the two and not their sum.
+# Uptime probes are apart (uptime.yml): a schedule with its own write access.
+
 # A branch with an open PR is tested once, by the PR. Pushes run only on main.
 on:
   push:
     branches: [main]
   pull_request:
 
+# A run on main is never cancelled once it has started, so the deploy check ends.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -26,9 +37,16 @@ env:
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
-  lint:
+  # ---- check ----------------------------------------------------------------
+
+  check:
+    name: check / ${{ matrix.task }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, format, types]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -39,34 +57,79 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-
-      - run: bun x turbo run //#lint
+          key: turbo-${{ matrix.task }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.task }}-
+      - if: matrix.task == 'lint'
+        run: bun x turbo run //#lint
+      - if: matrix.task == 'format'
+        run: bun x turbo run //#format:check
+      # tsrs is the Rust port of the TypeScript 7.1 checker: a fast early look
+      # that never gates a merge. Its false positives have forced code
+      # workarounds before.
+      # The Go service is checked by the go jobs, which set up Go.
+      - if: matrix.task == 'types'
+        run: bun x turbo run typecheck //#typecheck:self --filter='!@buzz/backend'
+        continue-on-error: true
+      # tsc is the deciding check.
+      - if: matrix.task == 'types'
+        run: bun x turbo run typecheck:tsc //#typecheck:tsc:self
 
-  types:
+  # packages/contract: buf lint, no breaking change against main, and generated
+  # code that matches the .proto files. buf and protoc-gen-es come from bun.lock;
+  # protoc-gen-go and protoc-gen-connect-go from sites/backend/go.mod, so they
+  # match the runtime the service links. Apart from the check matrix: it needs
+  # Go and the full history.
+  contract:
+    name: check / contract
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # buf breaking reads origin/main from the history.
+          fetch-depth: 0
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-
-      # tsrs is the Rust port of the TypeScript 7.1 checker: a fast early look
-      # that never gates a merge. Its false positives have forced code
-      # workarounds before.
-      # The Go service is checked by the go job, which sets up Go.
-      - run: bun x turbo run typecheck //#typecheck:self --filter='!@buzz/backend'
-        continue-on-error: true
-      # tsc is the deciding check.
-      - run: bun x turbo run //#format:check typecheck:tsc //#typecheck:tsc:self
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/go.sum
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd packages/contract lint
+      # Until main has the contract there is nothing to compare with.
+      - name: Breaking changes against main
+        run: |
+          if git cat-file -e origin/main:packages/contract/buf.yaml 2>/dev/null; then
+            bun run --cwd packages/contract breaking
+          fi
+      - name: Generated code is fresh
+        run: |
+          bun run --cwd packages/contract generate
+          git status --short
+          test -z "$(git status --porcelain)"
+
+  secret-history:
+    name: check / secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/install-gitleaks.sh
+      - name: Refuse a .gitleaksignore file
+        run: test ! -e .gitleaksignore
+      - name: Scan every commit on every ref
+        run: .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
+
+  # ---- test -----------------------------------------------------------------
 
   test:
+    name: test / web
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -112,18 +175,34 @@ jobs:
           cache-dependency-path: sites/backend/go.sum
       - run: bun run db:migrate
       - run: bun x turbo run //#test
+      # Apart from turbo: its hash of //#test covers neither the workflows nor the
+      # Go tests, which this file reads, so there it can replay an old pass.
+      - run: bun test --isolate tests/repo/ci.test.ts
 
-  # The Go service in sites/backend. setup-go reads the toolchain line of its
-  # go.mod. Its own cache is off: it saves only when its key misses, so it never
-  # refreshed, and a PR's save stayed on that PR, which left main cold after a
-  # merge. The steps below restore on every run and save on pushes to main only,
-  # so a PR reads the newest cache from main and writes none. The key ends in the
-  # commit, so each push to main saves a fresh cache; the restore prefixes pick
-  # the newest, first one with the same go.sum files, then any for this Go
-  # version (go.sum bumps keep most of the build cache).
+  # The Go service's tests in two shards. `peak-memory` runs the one test that
+  # SLOW_TEST names, and `rest` runs every other test of the module (./... with
+  # that one skipped), so each test runs exactly once and a new package needs no
+  # change here. tests/repo/ci.test.ts holds the two to that. vet, build and the
+  # migrations from zero are in `rest`, which alone has a Postgres and saves the
+  # Go caches.
+  #
+  # setup-go reads the toolchain line of go.mod. Its own cache is off: it saves
+  # only when its key misses, so it never refreshed, and a PR's save stayed on
+  # that PR, which left main cold after a merge. The Go jobs here restore on
+  # every run and save on pushes to main only, so a PR reads the newest cache
+  # from main and writes none. The key ends in the commit, so each push to main
+  # saves a fresh cache; the restore prefixes pick the newest, first one with the
+  # same go.sum files, then any for this Go version (go.sum bumps keep most of
+  # the build cache).
   go:
+    name: test / go (${{ matrix.shard }})
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [rest, peak-memory]
     defaults:
       run:
         working-directory: sites/backend
@@ -133,21 +212,25 @@ jobs:
     # RETURNING OLD/NEW, ...): this suite would pass and production would fail.
     # The baseline migrations were dumped with pg_dump 17; the migrations' test
     # compares them with the pg_dump 18 of this server (PG_DUMP below). Pinned by
-    # the multi-arch index digest, so every workflow and scripts/start-database.sh
+    # the multi-arch index digest, so every job and scripts/start-database.sh
     # run the same bytes. Dependabot does not read a service image: to move it,
     # take the `digest` of
     # https://hub.docker.com/v2/repositories/library/postgres/tags/18 and change
-    # every `postgres:18@sha256:` (here three times: go, test and axe-data; discord-bot-db.yml;
-    # start-database.sh). tests/repo/postgres-image.test.ts holds them to one digest.
+    # every `postgres:18@sha256:` (here four times: test, go, bot-db and
+    # axe-data; and start-database.sh). tests/repo/postgres-image.test.ts holds
+    # them to one digest.
     # Throwaway password for a database that lives only as long as this job. The
     # database tests make their own databases in it from a template; the image is
     # the one the bot's concurrency job runs.
     env:
       TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
       PGPASSWORD: ci-postgres
+      # Under -race this one test takes longer than the rest of the suite.
+      SLOW_TEST: ^TestPeakMemoryOfA40MegapixelUpload$
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        # An empty image starts no service: peak-memory reads no database.
+        image: ${{ matrix.shard == 'rest' && 'postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328' || '' }}
         env:
           POSTGRES_PASSWORD: ci-postgres
         ports:
@@ -181,18 +264,22 @@ jobs:
       # The tests make and drop a database each. None of it needs to survive a crash,
       # so the server skips the syncs that make a commit wait for the disk.
       - name: Postgres without fsync
+        if: matrix.shard == 'rest'
         run: |
           until pg_isready -h localhost -U postgres; do sleep 1; done
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - run: go vet ./...
-      - run: go build ./...
+      - if: matrix.shard == 'rest'
+        run: go vet ./...
+      - if: matrix.shard == 'rest'
+        run: go build ./...
       # Both sets of goose migrations on a fresh database, as the owner (as in
-      # discord-bot-db.yml): the way production applies them. This runs before the
+      # the bot-db job): the way production applies them. This runs before the
       # tests on purpose: they make migration_owner themselves when the server has
       # none, and the baseline must be the one to make bot_app, because only its
       # creator may change its settings. A second run, and a second at the same
       # time, change nothing.
       - name: The migrations build a database from zero
+        if: matrix.shard == 'rest'
         run: |
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -v owner_password="${OWNER_PASSWORD}" <<'SQL'
           CREATE ROLE migration_owner LOGIN NOSUPERUSER CREATEROLE PASSWORD :'owner_password';
@@ -215,11 +302,26 @@ jobs:
           OWNER_PASSWORD: ci-owner
       # PG_DUMP is the server's own pg_dump 18, which the migrations' test reads
       # the schema with.
-      - run: go test -race ./...
+      - name: Every test but the slow one
+        if: matrix.shard == 'rest'
+        run: go test -race -skip "$SLOW_TEST" ./...
         env:
           PG_DUMP: docker exec -e PGPASSWORD ${{ job.services.postgres.id }} pg_dump
+      # go test passes when -run matches nothing or the test skips itself, and
+      # `rest` skips it by name, so this asks for the line that says it passed.
+      # `shell: bash` sets pipefail: go test's failure stays the step's.
+      - name: The slow test
+        if: matrix.shard == 'peak-memory'
+        shell: bash
+        run: |
+          go test -race -v -run "$SLOW_TEST" ./internal/imageproc | tee "$RUNNER_TEMP/slow.txt"
+          name=${SLOW_TEST#^}
+          if ! grep -q "^--- PASS: ${name%$} " "$RUNNER_TEMP/slow.txt"; then
+            echo "::error::${name%$} did not run and pass"
+            exit 1
+          fi
       - name: Save the Go caches
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        if: matrix.shard == 'rest' && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -227,12 +329,22 @@ jobs:
             ~/go/pkg/mod
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
-  # The Go service's static checks, apart from the tests so that the two run at the
-  # same time. golangci-lint, govulncheck and sqlc build from the module pinned in
-  # tools/go.mod. Caches as in the go job, with golangci-lint's own on top.
-  go-lint:
+  # The Go service's static checks, one tool per leg. golangci-lint, govulncheck
+  # and sqlc build from the module pinned in tools/go.mod. Caches as in the go
+  # job, one per tool, so that the parts are split and not copied: the tools are
+  # compiled into the build cache, and golangci-lint keeps its analysis results
+  # in ~/.cache/golangci-lint. Only golangci-lint's changes from commit to commit
+  # in a way that matters, so it saves on every push to main; the other two save
+  # when a go.sum changes.
+  go-static:
+    name: test / ${{ matrix.tool }}
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [golangci-lint, govulncheck, sqlc]
     defaults:
       run:
         working-directory: sites/backend
@@ -245,9 +357,6 @@ jobs:
         with:
           go-version-file: sites/backend/go.mod
           cache: false
-      # Its own key (github.job): the go job's caches hold -race builds. The lint
-      # tools are compiled into the build cache, and golangci-lint keeps its
-      # analysis results in ~/.cache/golangci-lint.
       - id: go-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -255,19 +364,22 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
             ~/.cache/golangci-lint
-          key: go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-${{ github.sha }}
+          key: go-static-${{ matrix.tool }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-${{ matrix.tool == 'golangci-lint' && github.sha || 'tools' }}
           restore-keys: |
-            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
-            go-${{ github.job }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+            go-static-${{ matrix.tool }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('sites/backend/go.sum', 'sites/backend/tools/go.sum') }}-
+            go-static-${{ matrix.tool }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
       # The lint tools run from the restored cache too: the modules of the service
       # and of tools/go.mod must both still match their go.sum.
       - run: go mod verify
       - run: go mod verify -modfile=tools/go.mod
-      - run: go tool -modfile=tools/go.mod golangci-lint run
-      - run: go tool -modfile=tools/go.mod govulncheck ./...
+      - if: matrix.tool == 'golangci-lint'
+        run: go tool -modfile=tools/go.mod golangci-lint run
+      - if: matrix.tool == 'govulncheck'
+        run: go tool -modfile=tools/go.mod govulncheck ./...
       # sqlc builds without cgo (its parser runs as WebAssembly), so the first run
       # skips compiling libpg_query.
       - name: sqlc output is fresh
+        if: matrix.tool == 'sqlc'
         run: |
           go tool -modfile=tools/go.mod sqlc generate
           git add --intent-to-add -- internal/db
@@ -284,118 +396,124 @@ jobs:
             ~/.cache/golangci-lint
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
-  # The server builds to the same bytes anywhere. Two trees at different paths,
-  # built by two users that share no HOME, build cache or module cache, give the
-  # same sha256 for cmd/server and cmd/buzzctl, and neither holds a path of the
-  # machine that built it. The Go, the environment and the flags are the ones in
-  # vercel.toml's backend buildCommand, and tests/repo/deploy.test.ts keeps the
-  # two in step, so the hash echoed here is the one Vercel's build log prints for
-  # the same tree (CI builds a PR's merge commit, Vercel its head;
-  # docs/go-backend.md#reproducible-build). No cache is restored: every object is
-  # compiled by each build.
-  go-repro:
-    runs-on: ubuntu-latest
+  # The bot's role and concurrent writes on Postgres 18. Its steps run on every
+  # push to main, and on a PR when the bot's database layer or the migrations
+  # change. The job itself always runs: a skipped job would skip every job after
+  # it that does not say otherwise, and would not pass the gate.
+  bot-db:
+    name: test / bot database
+    needs: [check, contract, secret-history]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Throwaway passwords for a database that lives only as long as this job.
+    env:
+      PGHOST: localhost
+      PGPASSWORD: ci-postgres
+      OWNER_PASSWORD: ci-owner
+      BOT_APP_PASSWORD: ci-bot-app
+    # Postgres 18, one major ahead of production (Neon runs 17) on purpose; see the
+    # go job for the warning and for how to move the digest.
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The base of a PR, which the next step compares with.
+          fetch-depth: 2
           persist-credentials: false
-          path: a
+      # A PR is checked out as its merge commit, whose first parent is the base.
+      # When git cannot compare, the tests run. A push to main always runs them:
+      # GitHub cancels a run that waits behind another, so the commit before this
+      # one may never have been tested.
+      - name: Did the bot's database files change?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != push ] && git diff --quiet HEAD^1 HEAD -- \
+            sites/backend/internal/db \
+            sites/backend/internal/testdb \
+            sites/backend/db \
+            sites/backend/internal/migrate \
+            sites/backend/cmd/buzzctl \
+            sites/backend/go.mod \
+            sites/backend/go.sum \
+            sites/backend/sqlc.yaml \
+            sites/backend/.golangci.yml \
+            .github/workflows/ci.yml; then
+            echo "::notice::No bot database file changed, so its tests are skipped."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      # As on Neon: an owner that may create roles and owns its database, but is not a
+      # superuser.
+      - name: Make the owner and its database
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          psql -v ON_ERROR_STOP=1 -U postgres -v owner_password="${OWNER_PASSWORD}" <<'SQL'
+          CREATE ROLE migration_owner LOGIN NOSUPERUSER CREATEROLE PASSWORD :'owner_password';
+          CREATE DATABASE bot OWNER migration_owner;
+          \c bot
+          CREATE SCHEMA discord_bot AUTHORIZATION migration_owner;
+          SQL
+      # The Go module holds the migrations and goose, which applies them.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: a/sites/backend/go.mod
-          cache: false
-      # The second tree is the same commit exported without .git, at another depth,
-      # owned by another user.
-      - name: Make the second user and tree
-        run: |
-          sudo useradd --create-home --shell /bin/bash builder
-          sudo -u builder mkdir -p /home/builder/b/x/y
-          git -C a archive HEAD | sudo -u builder tar -x -C /home/builder/b/x/y
-          mkdir /tmp/repro-a
-          sudo install -d -m 755 -o builder -g builder /tmp/repro-b
-      # $1 is the checkout, $2 where the binaries go. GOTOOLCHAIN is the toolchain
-      # line of go.mod, as in vercel.toml.
-      - name: Write the build script
-        run: |
-          cat > /tmp/repro-build.sh <<'SH'
-          set -eu
-          cd "$1/sites/backend"
-          GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)
-          export GOTOOLCHAIN GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly
-          go version
-          go env GOARCH GOAMD64 GOCACHE GOMODCACHE
-          go mod verify
-          for cmd in server buzzctl; do
-            go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd" "./cmd/$cmd"
-          done
-          SH
-      - name: Build as the runner, in a/
-        run: GOCACHE="$HOME/repro/cache" GOMODCACHE="$HOME/repro/mod" bash /tmp/repro-build.sh "$GITHUB_WORKSPACE/a" /tmp/repro-a
-      - name: Build as builder, in b/x/y/
-        run: |
-          sudo -H -u builder env "PATH=$PATH" GOCACHE=/home/builder/repro/cache GOMODCACHE=/home/builder/repro/mod \
-            bash /tmp/repro-build.sh /home/builder/b/x/y /tmp/repro-b
-      - name: The two builds are the same bytes
-        run: |
-          status=0
-          goroot=$(go env GOROOT)
-          for cmd in server buzzctl; do
-            sum_a=$(sha256sum "/tmp/repro-a/$cmd" | cut -d ' ' -f 1)
-            sum_b=$(sha256sum "/tmp/repro-b/$cmd" | cut -d ' ' -f 1)
-            echo "- $cmd $sum_a" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ "$sum_a" != "$sum_b" ]; then
-              echo "::error::$cmd differs between the two builds: $sum_a and $sum_b"
-              go version -m "/tmp/repro-a/$cmd"
-              go version -m "/tmp/repro-b/$cmd"
-              status=1
-            fi
-            for tree in a b; do
-              for path in "$GITHUB_WORKSPACE" "$HOME" /home/builder "$goroot"; do
-                if grep -aqF -- "$path" "/tmp/repro-$tree/$cmd"; then
-                  echo "::error::$cmd built in $tree holds the path $path"
-                  status=1
-                fi
-              done
-            done
-          done
-          exit "$status"
-
-  # packages/contract: buf lint, no breaking change against main, and generated
-  # code that matches the .proto files. buf and protoc-gen-es come from bun.lock;
-  # protoc-gen-go and protoc-gen-connect-go from sites/backend/go.mod, so they
-  # match the runtime the service links.
-  contract:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # buf breaking reads origin/main from the history.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.changes.outputs.run == 'true'
         with:
           go-version-file: sites/backend/go.mod
+          # setup-go's own cache, keyed on the module the suite builds.
           cache-dependency-path: sites/backend/go.sum
-      - run: bun install --frozen-lockfile
-      - run: bun run --cwd packages/contract lint
-      # Until main has the contract there is nothing to compare with.
-      - name: Breaking changes against main
+      - name: Apply the migrations as the owner
+        if: steps.changes.outputs.run == 'true'
+        working-directory: sites/backend
         run: |
-          if git cat-file -e origin/main:packages/contract/buf.yaml 2>/dev/null; then
-            bun run --cwd packages/contract breaking
-          fi
-      - name: Generated code is fresh
+          export DATABASE_URL="postgres://migration_owner:${OWNER_PASSWORD}@localhost:5432/bot?sslmode=disable"
+          go build -o "$RUNNER_TEMP/buzzctl" ./cmd/buzzctl
+          "$RUNNER_TEMP/buzzctl" migrate up bot
+          # A second run, and a second at the same time, change nothing.
+          "$RUNNER_TEMP/buzzctl" migrate up bot
+          "$RUNNER_TEMP/buzzctl" migrate up bot & first=$!
+          "$RUNNER_TEMP/buzzctl" migrate up bot & second=$!
+          wait "$first" && wait "$second"
+          # Version 0 and the baseline.
+          PGPASSWORD="${OWNER_PASSWORD}" psql -v ON_ERROR_STOP=1 -U migration_owner -d bot -tA -c "SELECT count(*) FROM discord_bot.goose_db_version WHERE is_applied" | grep -qx 2
+      # The owner may do this only because it made bot_app, which gave it ADMIN on the
+      # role, so this also checks that grant.
+      - name: Set bot_app's password as the owner
+        if: steps.changes.outputs.run == 'true'
         run: |
-          bun run --cwd packages/contract generate
-          git status --short
-          test -z "$(git status --porcelain)"
+          PGPASSWORD="${OWNER_PASSWORD}" psql -v ON_ERROR_STOP=1 -U migration_owner -d bot -v bot_password="${BOT_APP_PASSWORD}" <<'SQL'
+          ALTER ROLE bot_app PASSWORD :'bot_password';
+          SQL
+      # The races and rules of the bot's database, on this server and as the same
+      # bot_app login. The suite makes its own databases from the bot migrations, owned
+      # by migration_owner, and gives bot_app BOT_APP_PASSWORD, as the step above did.
+      - name: The Go suite as bot_app
+        if: steps.changes.outputs.run == 'true'
+        working-directory: sites/backend
+        env:
+          # The superuser's password is the job's PGPASSWORD, which pgx reads.
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
+        run: go test -race -count=1 ./internal/db/bot/...
+      - name: Show the server's log
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}"
+
+  # ---- build ----------------------------------------------------------------
 
   build:
+    name: build / web
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -445,6 +563,8 @@ jobs:
   # job), fills it with scripts/axe-seed.mjs, builds against it and runs axe on
   # the pages that data fills. The build job keeps the empty-state run.
   axe-data:
+    name: build / axe with data
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -499,16 +619,143 @@ jobs:
           tries=0; until curl -sf -o /dev/null http://localhost:3000/; do tries=$((tries + 1)); [ $tries -ge 60 ] && { cat next-start.log; exit 1; }; sleep 1; done
           bun scripts/axe-marketing.mjs
 
-  secret-history:
+  # The server builds to the same bytes anywhere. Two trees at different paths,
+  # built by two users that share no HOME, build cache or module cache, give the
+  # same sha256 for cmd/server and cmd/buzzctl, and neither holds a path of the
+  # machine that built it. The Go, the environment and the flags are the ones in
+  # vercel.toml's backend buildCommand, and tests/repo/deploy.test.ts keeps the
+  # two in step, so the hash echoed here is the one Vercel's build log prints for
+  # the same tree (CI builds a PR's merge commit, Vercel its head;
+  # docs/go-backend.md#reproducible-build). No cache is restored: every object is
+  # compiled by each build.
+  go-repro:
+    name: build / go reproducible
+    needs: [check, contract, secret-history]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - run: bash scripts/install-gitleaks.sh
-      - name: Refuse a .gitleaksignore file
-        run: test ! -e .gitleaksignore
-      - name: Scan every commit on every ref
-        run: .tools/gitleaks git . --config config/gitleaks/gitleaks.toml --redact --ignore-gitleaks-allow --no-banner --log-opts="--all -m --text --no-color"
+          path: a
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: a/sites/backend/go.mod
+          cache: false
+      # The second tree is the same commit exported without .git, at another depth,
+      # owned by another user. Its home starts empty: the runner's /etc/skel holds
+      # a Rust toolchain, which took useradd 20 to 37 s to copy.
+      - name: Make the second user and tree
+        run: |
+          mkdir /tmp/noskel
+          sudo useradd --create-home --skel /tmp/noskel --shell /bin/bash builder
+          sudo -u builder mkdir -p /home/builder/b/x/y
+          git -C a archive HEAD | sudo -u builder tar -x -C /home/builder/b/x/y
+          mkdir /tmp/repro-a
+          sudo install -d -m 755 -o builder -g builder /tmp/repro-b
+      # $1 is the checkout, $2 where the binaries go. GOTOOLCHAIN is the toolchain
+      # line of go.mod, as in vercel.toml.
+      - name: Write the build script
+        run: |
+          cat > /tmp/repro-build.sh <<'SH'
+          set -eu
+          cd "$1/sites/backend"
+          GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)
+          export GOTOOLCHAIN GOWORK=off CGO_ENABLED=0 GOFLAGS=-mod=readonly
+          go version
+          go env GOARCH GOAMD64 GOCACHE GOMODCACHE
+          go mod verify
+          for cmd in server buzzctl; do
+            go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd" "./cmd/$cmd"
+          done
+          SH
+      - name: Build as the runner, in a/
+        run: GOCACHE="$HOME/repro/cache" GOMODCACHE="$HOME/repro/mod" bash /tmp/repro-build.sh "$GITHUB_WORKSPACE/a" /tmp/repro-a
+      - name: Build as builder, in b/x/y/
+        run: |
+          sudo -H -u builder env "PATH=$PATH" GOCACHE=/home/builder/repro/cache GOMODCACHE=/home/builder/repro/mod \
+            bash /tmp/repro-build.sh /home/builder/b/x/y /tmp/repro-b
+      - name: The two builds are the same bytes
+        run: |
+          status=0
+          goroot=$(go env GOROOT)
+          for cmd in server buzzctl; do
+            sum_a=$(sha256sum "/tmp/repro-a/$cmd" | cut -d ' ' -f 1)
+            sum_b=$(sha256sum "/tmp/repro-b/$cmd" | cut -d ' ' -f 1)
+            echo "- $cmd $sum_a" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$sum_a" != "$sum_b" ]; then
+              echo "::error::$cmd differs between the two builds: $sum_a and $sum_b"
+              go version -m "/tmp/repro-a/$cmd"
+              go version -m "/tmp/repro-b/$cmd"
+              status=1
+            fi
+            for tree in a b; do
+              for path in "$GITHUB_WORKSPACE" "$HOME" /home/builder "$goroot"; do
+                if grep -aqF -- "$path" "/tmp/repro-$tree/$cmd"; then
+                  echo "::error::$cmd built in $tree holds the path $path"
+                  status=1
+                fi
+              done
+            done
+          done
+          exit "$status"
+
+  # ---- gate -----------------------------------------------------------------
+
+  # One check that says whether the whole pipeline passed, for branch protection
+  # to require. It runs whatever happened before it, and passes only when every
+  # job it needs succeeded. tests/repo/ci.test.ts keeps every job in `needs`.
+  ci-ok:
+    if: always()
+    needs:
+      - check
+      - contract
+      - secret-history
+      - test
+      - go
+      - go-static
+      - bot-db
+      - build
+      - axe-data
+      - go-repro
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job before this one passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)  \(.key)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
+
+  # ---- deploy ---------------------------------------------------------------
+
+  # Vercel deploys main by its own git integration. This reports on it: it waits
+  # for Vercel's status on the commit and then loads the live pages
+  # (scripts/verify-deploy.mjs). It runs after the gate whether or not the gate
+  # passed, because Vercel deploys the commit either way.
+  deploy:
+    name: deploy / verify production
+    needs: [ci-ok]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Vercel reports on a commit as a commit status.
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Wait for Vercel, then check live pages
+        # The production domain, not the per-deploy URL, which can sit behind
+        # Vercel's login. It is the repository variable SITE_URL; the fallback
+        # keeps this working until it is set, and can go then.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://buzzsase.vercel.app' }}
+        run: bun scripts/verify-deploy.mjs

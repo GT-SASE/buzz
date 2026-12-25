@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -29,7 +30,11 @@ func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(
 	stuck := electiontest.Elect(t, pool, electiontest.Spec{Title: "Stuck", OpensAt: &past})
 	secret := strings.Repeat("c", 40)
 	engine := newEngine(build{}, nil)
-	mountCron(engine, flow.New(pool, nil), secret)
+	swept := 0
+	mountCron(engine, flow.New(pool, nil), func(context.Context) error {
+		swept++
+		return errors.New("a sweep that failed does not fail the run")
+	}, secret)
 
 	call := func(method, authorization string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), method, electionsPath, http.NoBody)
@@ -79,12 +84,15 @@ func TestElectionsCronRefusesEveryoneWithoutTheSecretAndFlipsDueElectionsWithIt(
 	if rec := call(http.MethodGet, "Bearer "+secret); rec.Body.String() != `{"flipped":0,"skipped":1}` {
 		t.Errorf("a second run answered %q, want nothing flipped", rec.Body.String())
 	}
+	if swept != 2 {
+		t.Errorf("the sweep ran %d times, want once for each authorized run", swept)
+	}
 }
 
 func TestElectionsCronWithoutADatabaseFailsAfterTheSecret(t *testing.T) {
 	secret := strings.Repeat("c", 40)
 	engine := newEngine(build{}, nil)
-	mountCron(engine, nil, secret)
+	mountCron(engine, nil, nil, secret)
 	for authorization, want := range map[string]int{"": http.StatusUnauthorized, "Bearer " + secret: http.StatusInternalServerError} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 		if authorization != "" {
@@ -121,11 +129,21 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	}
 	past := time.Now().Add(-time.Minute)
 	electiontest.Elect(t, pool, electiontest.Spec{Title: "Due", OpensAt: &past, Candidates: []string{"runner"}})
+	// Something left on a removed account, which the same run clears.
+	rpctest.User(t, pool, "gone", "MEMBER")
+	for _, sql := range []string{
+		`UPDATE buzz_user SET email = 'removed-gone@removed.invalid' WHERE id = 'gone'`,
+		`INSERT INTO buzz_session ("sessionToken", "userId", expires) VALUES ('late', 'gone', now() + interval '1 day')`,
+	} {
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := &sink{}
 	n := &notify.Notifier{Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: out}}
 	secret := strings.Repeat("c", 40)
 	engine := newEngine(build{}, nil)
-	mountCron(engine, cronFlow(pool, n), secret)
+	mountCron(engine, cronFlow(pool, n), cronSweep(pool, n), secret)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+secret)
@@ -145,6 +163,10 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	slices.Sort(to)
 	if !slices.Equal(to, []string{"runner@gatech.edu", "voter@gatech.edu"}) {
 		t.Errorf("mailed %v, want the members on the frozen list", to)
+	}
+	var held bool
+	if err := pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM buzz_session WHERE "userId" = 'gone')`).Scan(&held); err != nil || held {
+		t.Errorf("the removed account still holds a session (%v %v), want the sweep to have run", held, err)
 	}
 }
 

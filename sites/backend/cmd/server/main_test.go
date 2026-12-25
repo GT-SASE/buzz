@@ -132,7 +132,7 @@ func TestEngineRefusesPathsThatNeedCleaning(t *testing.T) {
 		t.Fatal(err)
 	}
 	cronSecret := strings.Repeat("c", 40)
-	mountCron(engine, nil, cronSecret)
+	mountCron(engine, nil, nil, cronSecret)
 	mountDrain(engine, nil, testSecret)
 
 	serve := func(method, path string) *httptest.ResponseRecorder {

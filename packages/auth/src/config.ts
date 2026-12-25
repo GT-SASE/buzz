@@ -52,6 +52,12 @@ const baseAdapter = DrizzleAdapter(db, {
 });
 
 /**
+ * A removed account keeps its row, at an address no Google sign-in can have
+ * (sites/backend/internal/rpc/member/removal.go). Nothing signs in to it.
+ */
+const isRemoved = (email: string) => email.endsWith("@removed.invalid");
+
+/**
  * One identity per provider per user. Auth.js links an account it has never
  * seen to whichever user the flow resolved: the signed-in user if there is a
  * session (no step-up), else the user with the same email, else a new one. The
@@ -65,6 +71,14 @@ const baseAdapter = DrizzleAdapter(db, {
  * session is created and the existing one is left as it was.
  */
 const linkAccount: NonNullable<Adapter["linkAccount"]> = async (account) => {
+  const [user] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, account.userId))
+    .limit(1);
+  if (user && isRemoved(user.email)) {
+    throw new OAuthAccountNotLinked("This account was removed");
+  }
   const [existing] = await db
     .select({ userId: accounts.userId })
     .from(accounts)
@@ -83,6 +97,14 @@ const linkAccount: NonNullable<Adapter["linkAccount"]> = async (account) => {
   await baseAdapter.linkAccount?.(account);
 };
 
+/** A sign-in that was under way during a removal can leave a session behind. */
+const getSessionAndUser: NonNullable<Adapter["getSessionAndUser"]> = async (
+  token,
+) => {
+  const found = await baseAdapter.getSessionAndUser?.(token);
+  return found && !isRemoved(found.user.email) ? found : null;
+};
+
 export const authConfig = {
   // Vercel (and any reverse proxy) sets the host header; Auth.js needs to
   // trust it or every callback URL is built against localhost.
@@ -99,7 +121,7 @@ export const authConfig = {
   // only ever lands on a user with no Google identity yet, and a session cannot
   // pick up a second one.
   providers: [GoogleProvider({ allowDangerousEmailAccountLinking: true })],
-  adapter: { ...baseAdapter, linkAccount },
+  adapter: { ...baseAdapter, linkAccount, getSessionAndUser },
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,

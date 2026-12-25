@@ -111,7 +111,8 @@ SELECT
   (count(DISTINCT e.id) FILTER (WHERE e."startsAt" < $1::timestamptz))::int AS past_events,
   (count(DISTINCT e.id) FILTER (WHERE e."startsAt" >= $1::timestamptz))::int AS upcoming_events,
   count(c.id)::int AS check_ins,
-  count(DISTINCT c."userId")::int AS with_check_ins,
+  (count(DISTINCT c."userId") FILTER (
+    WHERE c."userId" NOT IN (SELECT id FROM buzz_user WHERE email LIKE '%@removed.invalid')))::int AS with_check_ins,
   (count(c.id) FILTER (WHERE c."checkedInAt" >= $2::timestamptz))::int AS check_ins_since,
   (count(c.id) FILTER (WHERE e."startsAt" < $1::timestamptz))::int AS past_check_ins
 FROM buzz_event e
@@ -154,7 +155,7 @@ func (q *Queries) ChapterLiveTotals(ctx context.Context, arg ChapterLiveTotalsPa
 
 const chapterMemberCount = `-- name: ChapterMemberCount :one
 
-SELECT count(*)::int AS total FROM buzz_user
+SELECT count(*)::int AS total FROM buzz_user WHERE email NOT LIKE '%@removed.invalid'
 `
 
 // Ports of packages/api/src/routers/chapter.ts. Every instant is bound by the

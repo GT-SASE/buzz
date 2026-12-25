@@ -41,6 +41,9 @@ mock.module("next/navigation", () => ({
 mock.module("~/app/portal/(member)/admin/revalidate-calendar", () => ({
   revalidatePublicCalendar: async () => undefined,
 }));
+mock.module("~/app/portal/(member)/admin/elections/revalidate-board", () => ({
+  revalidateBoard: async () => undefined,
+}));
 
 const { AdminEvents } =
   await import("~/app/portal/(member)/admin/admin-events");

@@ -227,8 +227,9 @@ func main() {
 	// The bot has its own database and its own failures, and neither stops the rest.
 	botStore, stopBot := startBot(ctx, engine, secret)
 	defer stopBot()
-	announcer := cronFlow(live.pool, notify.FromEnv(os.Getenv))
-	mountCron(engine, announcer, os.Getenv("CRON_SECRET"))
+	notifier := notify.FromEnv(os.Getenv)
+	announcer := cronFlow(live.pool, notifier)
+	mountCron(engine, announcer, cronSweep(live.pool, notifier), os.Getenv("CRON_SECRET"))
 	mountDrain(engine, announcer, secret)
 	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
 	mountImages(engine, live.pool, pub)

@@ -26,7 +26,7 @@ const boardPhotoBudget = 2
 const floodSize = 40
 
 // seatQueries are the three queries of one read of the board.
-var seatQueries = []string{"LatestPublishedElection", "BoardPositions", "BoardCandidates"}
+var seatQueries = []string{"BoardElections", "BoardPositions", "BoardCandidates"}
 
 // floodAll fetches every path at once and returns what came back, in order.
 func floodAll(t *testing.T, srv *httptest.Server, paths []string) []reply {

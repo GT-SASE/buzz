@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = [
   "member.set_role",
   "member.revoke_sessions",
   "member.set_graduation_year",
+  "member.remove",
   "committee.set_status",
   "event.manual_check_in",
   "event.remove_check_in",

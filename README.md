@@ -253,8 +253,8 @@ keeps Google's one callback working), and in dev `http://localhost:3000`. Set
 `SITE_URL` only if that domain is the wrong one. A build on Vercel with neither
 fails rather than print localhost. `/status` reads `NEXT_PUBLIC_UPTIME_URL`, which
 defaults to the `uptime-data` branch of the repository Vercel built from
-(`VERCEL_GIT_REPO_OWNER`, `VERCEL_GIT_REPO_SLUG`). The smoke and uptime workflows
-read the repository variable `SITE_URL`.
+(`VERCEL_GIT_REPO_OWNER`, `VERCEL_GIT_REPO_SLUG`). CI's deploy job and the uptime
+workflow read the repository variable `SITE_URL`.
 
 The Discord bot runs in this project too, as the Go service. In Production only, the
 Go service also reads `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`,
@@ -323,6 +323,12 @@ database session, so a change takes effect on their next request.
 
 The first super admin on a fresh database is a `role` edit in SQL (`psql` on the database). After that, the roster is the only way. You cannot
 change your own role, so another super admin has to step you down.
+
+After an election, `/portal/admin/handover` (super admins only) lists who has access, flags who to review and lists the winners who do not
+have access yet. The yearly checklist for officers, in plain words, is [docs/officer-handover.md](docs/officer-handover.md).
+
+A member can remove their own account from Settings, and a super admin from the member's page. Check-ins, points and election records stay
+without a name; the rest is deleted.
 
 ## How points work
 

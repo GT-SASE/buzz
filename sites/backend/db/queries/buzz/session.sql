@@ -5,4 +5,4 @@
 SELECT u.id, u.email, u.name, u.role
 FROM buzz_session s
 JOIN buzz_user u ON u.id = s."userId"
-WHERE s."sessionToken" = $1 AND s.expires > now();
+WHERE s."sessionToken" = $1 AND s.expires > now() AND u.email NOT LIKE '%@removed.invalid';
