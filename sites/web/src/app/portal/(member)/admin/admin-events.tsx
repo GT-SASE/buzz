@@ -17,6 +17,7 @@ import {
 } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { fitAboveKeyboard } from "~/app/portal/_components/fit-above-keyboard";
 import { MoreActions } from "~/app/portal/_components/more-actions";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -286,198 +287,202 @@ function EventForm({
           setPending(null);
         }}
       />
-      <div className="grid gap-2">
-        <Label htmlFor="title">Event title</Label>
-        <Input
-          id="title"
-          name="title"
-          required
-          maxLength={200}
-          defaultValue={event?.title ?? ""}
-          className="text-base font-extrabold"
-        />
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="portal-sheet-body grid gap-5">
         <div className="grid gap-2">
-          <Label htmlFor="startsAt">Starts (Atlanta time)</Label>
+          <Label htmlFor="title">Event title</Label>
           <Input
-            id="startsAt"
-            name="startsAt"
-            type="datetime-local"
+            id="title"
+            name="title"
             required
-            defaultValue={event ? toLocalInputValue(event.startsAt) : undefined}
-            className="text-base tabular-nums"
+            maxLength={200}
+            defaultValue={event?.title ?? ""}
+            className="text-base font-extrabold"
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="pointsValue">Points for attending</Label>
-          <Input
-            id="pointsValue"
-            name="pointsValue"
-            type="number"
-            min={0}
-            max={100}
-            required
-            defaultValue={event?.pointsValue ?? 10}
-            className="text-base tabular-nums"
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="capacityMode">Capacity</Label>
-          <Select
-            value={limited ? "limited" : "unlimited"}
-            onValueChange={(value) => setLimited(value === "limited")}
-          >
-            <SelectTrigger
-              id="capacityMode"
-              className="h-auto min-h-11 w-full text-base"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="unlimited">No limit</SelectItem>
-              <SelectItem value="limited">Limited</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {limited && (
+        <div className="grid gap-5 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="maxCheckIns">Seats</Label>
+            <Label htmlFor="startsAt">Starts (Atlanta time)</Label>
             <Input
-              id="maxCheckIns"
-              name="maxCheckIns"
-              type="number"
-              min={1}
+              id="startsAt"
+              name="startsAt"
+              type="datetime-local"
               required
-              defaultValue={event?.maxCheckIns ?? ""}
-              aria-describedby="seats-help"
+              defaultValue={
+                event ? toLocalInputValue(event.startsAt) : undefined
+              }
               className="text-base tabular-nums"
             />
-            <p id="seats-help" className="text-ink-muted text-body-sm">
-              RSVPs past this go on a waitlist. Raising it moves people off the
-              waitlist, first in line first.
-            </p>
           </div>
-        )}
-      </div>
 
-      {!event && (
-        <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="repeatMode">Repeats</Label>
+            <Label htmlFor="pointsValue">Points for attending</Label>
+            <Input
+              id="pointsValue"
+              name="pointsValue"
+              type="number"
+              min={0}
+              max={100}
+              required
+              defaultValue={event?.pointsValue ?? 10}
+              className="text-base tabular-nums"
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="capacityMode">Capacity</Label>
             <Select
-              value={cadence}
-              onValueChange={(value) => setCadence(value as Cadence | "none")}
+              value={limited ? "limited" : "unlimited"}
+              onValueChange={(value) => setLimited(value === "limited")}
             >
               <SelectTrigger
-                id="repeatMode"
+                id="capacityMode"
                 className="h-auto min-h-11 w-full text-base"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Does not repeat</SelectItem>
-                <SelectItem value="weekly">Every week</SelectItem>
-                <SelectItem value="biweekly">Every two weeks</SelectItem>
+                <SelectItem value="unlimited">No limit</SelectItem>
+                <SelectItem value="limited">Limited</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {cadence !== "none" && (
-            <>
-              <div className="grid gap-2">
-                <Label htmlFor="repeatEnd">Ends</Label>
-                <Select
-                  value={endMode}
-                  onValueChange={(value) =>
-                    setEndMode(value as "count" | "until")
-                  }
-                >
-                  <SelectTrigger
-                    id="repeatEnd"
-                    className="h-auto min-h-11 w-full text-base"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="count">
-                      After a number of events
-                    </SelectItem>
-                    <SelectItem value="until">On a date</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {endMode === "count" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="repeatCount">Number of events</Label>
-                  <Input
-                    id="repeatCount"
-                    name="repeatCount"
-                    type="number"
-                    min={2}
-                    max={26}
-                    required
-                    defaultValue={8}
-                    className="text-base tabular-nums"
-                  />
-                </div>
-              ) : (
-                <div className="grid gap-2">
-                  <Label htmlFor="repeatUntil">Last day</Label>
-                  <Input
-                    id="repeatUntil"
-                    name="repeatUntil"
-                    type="date"
-                    required
-                    className="text-base tabular-nums"
-                  />
-                </div>
-              )}
-              <p className="text-ink-muted text-body-sm sm:col-span-2">
-                Each one is its own event with its own check-in and RSVPs, at
-                the same time of day. At most 26.
+          {limited && (
+            <div className="grid gap-2">
+              <Label htmlFor="maxCheckIns">Seats</Label>
+              <Input
+                id="maxCheckIns"
+                name="maxCheckIns"
+                type="number"
+                min={1}
+                required
+                defaultValue={event?.maxCheckIns ?? ""}
+                aria-describedby="seats-help"
+                className="text-base tabular-nums"
+              />
+              <p id="seats-help" className="text-ink-muted text-body-sm">
+                RSVPs past this go on a waitlist. Raising it moves people off
+                the waitlist, first in line first.
               </p>
-            </>
+            </div>
           )}
         </div>
-      )}
 
-      <div className="grid gap-2">
-        <Label htmlFor="location">Location</Label>
-        <Input
-          id="location"
-          name="location"
-          maxLength={200}
-          defaultValue={event?.location ?? ""}
-          className="text-base"
-        />
+        {!event && (
+          <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="repeatMode">Repeats</Label>
+              <Select
+                value={cadence}
+                onValueChange={(value) => setCadence(value as Cadence | "none")}
+              >
+                <SelectTrigger
+                  id="repeatMode"
+                  className="h-auto min-h-11 w-full text-base"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Does not repeat</SelectItem>
+                  <SelectItem value="weekly">Every week</SelectItem>
+                  <SelectItem value="biweekly">Every two weeks</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {cadence !== "none" && (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="repeatEnd">Ends</Label>
+                  <Select
+                    value={endMode}
+                    onValueChange={(value) =>
+                      setEndMode(value as "count" | "until")
+                    }
+                  >
+                    <SelectTrigger
+                      id="repeatEnd"
+                      className="h-auto min-h-11 w-full text-base"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="count">
+                        After a number of events
+                      </SelectItem>
+                      <SelectItem value="until">On a date</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {endMode === "count" ? (
+                  <div className="grid gap-2">
+                    <Label htmlFor="repeatCount">Number of events</Label>
+                    <Input
+                      id="repeatCount"
+                      name="repeatCount"
+                      type="number"
+                      min={2}
+                      max={26}
+                      required
+                      defaultValue={8}
+                      className="text-base tabular-nums"
+                    />
+                  </div>
+                ) : (
+                  <div className="grid gap-2">
+                    <Label htmlFor="repeatUntil">Last day</Label>
+                    <Input
+                      id="repeatUntil"
+                      name="repeatUntil"
+                      type="date"
+                      required
+                      className="text-base tabular-nums"
+                    />
+                  </div>
+                )}
+                <p className="text-ink-muted text-body-sm sm:col-span-2">
+                  Each one is its own event with its own check-in and RSVPs, at
+                  the same time of day. At most 26.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="grid gap-2">
+          <Label htmlFor="location">Location</Label>
+          <Input
+            id="location"
+            name="location"
+            maxLength={200}
+            defaultValue={event?.location ?? ""}
+            className="text-base"
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="description">Description</Label>
+          <Textarea
+            id="description"
+            name="description"
+            rows={3}
+            maxLength={1000}
+            defaultValue={event?.description ?? ""}
+            className="text-base"
+          />
+        </div>
+
+        {/* Editing the value re-prices future attendance only. */}
+        {event && (
+          <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
+            Changing the points here affects check-ins from now on. Members who
+            already attended keep what they earned.
+          </p>
+        )}
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          name="description"
-          rows={3}
-          maxLength={1000}
-          defaultValue={event?.description ?? ""}
-          className="text-base"
-        />
-      </div>
-
-      {/* Editing the value re-prices future attendance only. */}
-      {event && (
-        <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
-          Changing the points here affects check-ins from now on. Members who
-          already attended keep what they earned.
-        </p>
-      )}
-
-      <DialogFooter className="mt-2 gap-2 sm:gap-2">
+      <DialogFooter className="portal-sheet-foot mt-2 gap-2 sm:gap-2">
         <DialogClose asChild>
           <Button type="button" variant="outline" className="min-h-11">
             Cancel
@@ -504,7 +509,10 @@ function EventDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        ref={fitAboveKeyboard}
+        className="portal-sheet max-h-[85vh] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle className="text-h3">
             {event ? "Edit event" : "New event"}

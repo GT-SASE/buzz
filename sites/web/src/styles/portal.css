@@ -232,3 +232,65 @@ body:has(.portal-scope) {
     }
   }
 }
+
+/*
+ * A long form in a dialog fills a phone's screen: the fields scroll, the buttons
+ * stay at the bottom and, with fit-above-keyboard.ts, above the keyboard.
+ */
+@media (width < 40rem) {
+  body:has(.portal-scope) [data-slot="dialog-content"].portal-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    top: var(--sheet-top, 0px);
+    left: 0;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    height: var(--sheet-height, 100dvh);
+    max-height: none;
+    overflow: hidden;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+
+    > [data-slot="dialog-header"] {
+      padding: max(1.25rem, env(safe-area-inset-top)) 3.5rem 0.75rem 1.25rem;
+      border-bottom: 2px solid var(--navy-deep);
+      text-align: left;
+    }
+
+    > form {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 0;
+      min-height: 0;
+    }
+
+    .portal-sheet-body {
+      flex: 1;
+      align-content: start;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 1.25rem;
+    }
+
+    .portal-sheet-foot {
+      flex-direction: row;
+      margin: 0;
+      padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+      border-top: 2px solid var(--navy-deep);
+
+      > * {
+        flex: 1;
+        min-height: 3rem;
+      }
+    }
+
+    > button.absolute {
+      top: max(0.125rem, env(safe-area-inset-top));
+    }
+  }
+}

@@ -233,6 +233,23 @@ describe("the officer's event list", () => {
     ).toBeTruthy();
   });
 
+  it("keeps Create outside the part of the form that scrolls on a phone", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findAllByText("Weekly sync");
+
+    await user.click(screen.getByRole("button", { name: "+ New event" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const create = dialog.getByRole("button", { name: "Create event" });
+    const title = dialog.getByLabelText("Event title");
+
+    // styles/portal.css pins one and scrolls the other by these names.
+    expect(create.closest(".portal-sheet-foot")).not.toBeNull();
+    expect(create.closest(".portal-sheet-body")).toBeNull();
+    expect(title.closest(".portal-sheet-body")).not.toBeNull();
+    expect(create.closest("form")).toBe(title.closest("form"));
+  });
+
   it("points an empty filter at the events that are under another one", async () => {
     const user = userEvent.setup();
     events = events.filter((event) => event.id === "e2");
