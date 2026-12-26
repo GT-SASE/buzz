@@ -24,7 +24,7 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Join SASE at Georgia Tech",
     description:
-      "How to join SASE at Georgia Tech in three steps. Membership is free: no application, no dues, and no major requirement.",
+      "Membership is free: no application, no dues, and no major requirement.",
     path: "/join",
   }),
 );
@@ -37,15 +37,15 @@ const stepsWith = (feeds: { label: string; href: string }[]): Step[] => [
   {
     title: "Come to a general body meeting",
     body: meeting.summary,
-    links: [{ label: "See the calendar", href: "/events" }],
+    links: [{ label: "Calendar", href: "/events" }],
   },
   {
     title: "Check in at the door",
-    body: "Scan the QR code on the presentation screen with the member portal to earn points.",
-    links: [{ label: "Open the member portal", href: "/portal/start" }],
+    body: "Scan the QR code on the screen to earn points.",
+    links: [{ label: "Member portal", href: "/portal/start" }],
   },
   {
-    title: "Follow the chapter feeds",
+    title: "Follow us",
     links: feeds.map((social) => ({
       label: social.label,
       href: social.href,
@@ -100,7 +100,7 @@ export default async function JoinPage() {
       {faqs.length > 0 && <JsonLd data={faqSchema(faqs)} />}
       <PageHeader
         title="Join SASE GT"
-        body="Open to every Georgia Tech student: any major, any year, any background."
+        body="Open to every Georgia Tech student, any major, any year."
         // Room for the dino, clipped to the card below.
         className="pb-44 lg:pb-60"
       >
@@ -117,8 +117,8 @@ export default async function JoinPage() {
                 Membership is free
               </h2>
               <p className="text-lead mt-4 max-w-md">
-                No application. Sign in to the member portal, then come to a
-                general body meeting, the only regular commitment.
+                No application, no dues. General body meetings are the only
+                regular commitment.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -133,7 +133,7 @@ export default async function JoinPage() {
                 variant="frame"
                 className="w-full justify-center sm:w-auto"
               >
-                Find the next meeting
+                Upcoming events
               </Button>
             </div>
           </div>
@@ -165,7 +165,7 @@ export default async function JoinPage() {
         <RecruitingGate closesAt={recruiting.closesAt.getTime()}>
           <Section
             tone="pale"
-            title="Want to help run the chapter?"
+            title="Committees"
             lead={`${listNames(recruiting.names)} ${recruiting.names.length === 1 ? "is" : "are"} recruiting for ${recruiting.label}.`}
           >
             <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
@@ -175,16 +175,15 @@ export default async function JoinPage() {
                   className="border-navy-deep flex flex-col border-t-[3px] pt-5"
                 >
                   <h3 className={cardTitle}>{committee.title}</h3>
-                  <p className="text-body mt-3 mb-5">{committee.blurb}</p>
                   <RuledList
                     items={committee.responsibilities}
-                    className="text-body-sm"
+                    className="text-body-sm mt-5"
                   />
                 </div>
               ))}
             </div>
             <div className={cn(sheet, "mt-10 p-6 sm:p-8")}>
-              <h3 className={cardTitle}>What committee members can expect</h3>
+              <h3 className={cardTitle}>Expectations</h3>
               <RuledList
                 items={committeeExpectations}
                 className="text-body-sm mt-5 sm:grid sm:grid-cols-2 sm:gap-x-8"
@@ -214,7 +213,7 @@ export default async function JoinPage() {
           ))}
           <p className="mt-6">
             <Link href="/faq" className={cn(stepLink, "text-body-sm")}>
-              More questions and answers
+              All questions
             </Link>
           </p>
         </Section>

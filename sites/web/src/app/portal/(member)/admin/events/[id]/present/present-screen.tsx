@@ -97,6 +97,14 @@ export function PresentScreen({ eventId }: { eventId: string }) {
     detail.data.notYetOpen === false;
 
   const closed = detail.data !== undefined && !open;
+  // Null when an officer shut it: the heading above already says closed.
+  const why = event?.archivedAt
+    ? "This event is archived."
+    : detail.data?.notYetOpen && event?.checkInEnabled
+      ? `The QR appears here at ${formatEventTime(detail.data.opensAt)}.`
+      : detail.data?.isPast
+        ? "Check-in closes 24 hours after the start."
+        : null;
 
   return (
     // A nested layout renders inside its parents, so covering the viewport is
@@ -129,15 +137,11 @@ export function PresentScreen({ eventId }: { eventId: string }) {
                 ? "Check-in opens soon."
                 : "Check-in is closed."}
             </p>
-            <p className="mt-8 text-[clamp(1.125rem,1.8vw,2rem)] font-semibold text-white">
-              {event?.archivedAt
-                ? "This event is archived. This QR will not admit anyone."
-                : detail.data?.notYetOpen && event?.checkInEnabled
-                  ? `The QR appears here at ${formatEventTime(detail.data.opensAt)}.`
-                  : detail.data?.isPast
-                    ? "Check-in closed automatically 24 hours after this event started."
-                    : "Check-in is closed. This QR will not admit anyone."}
-            </p>
+            {why && (
+              <p className="mt-8 text-[clamp(1.125rem,1.8vw,2rem)] font-semibold text-white">
+                {why}
+              </p>
+            )}
           </div>
         ) : event ? (
           // Side by side when the screen is wider than tall: stacked, the QR
@@ -155,9 +159,6 @@ export function PresentScreen({ eventId }: { eventId: string }) {
             <div className="shrink-0 text-center landscape:max-w-[30vw] landscape:text-left">
               <p className="text-gold-bright text-[clamp(1rem,3vw,3.5rem)] leading-tight font-black">
                 Scan to check in
-              </p>
-              <p className="mt-3 text-[clamp(0.875rem,1.4vw,1.25rem)] text-white/80">
-                The code stays the same for the whole event.
               </p>
             </div>
           </div>

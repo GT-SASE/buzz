@@ -402,7 +402,7 @@ export function Scanner({
       </p>
       {live && (
         <p className="text-ink-muted text-body-sm mt-3 text-center">
-          Pinch to zoom in on the QR.
+          Pinch to zoom.
         </p>
       )}
     </div>

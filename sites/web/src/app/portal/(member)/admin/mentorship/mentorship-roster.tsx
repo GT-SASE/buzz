@@ -105,7 +105,7 @@ function RowActions({
           </Action>
           <ConfirmDialog
             title={`Remove ${row.name ?? row.email} from SASE KIN?`}
-            body="They come off the roster and out of their kin group. They can sign up again from the portal."
+            body="They leave the roster and their kin group. They can sign up again."
             action="Remove"
             danger
             onConfirm={onRemove}
@@ -185,7 +185,7 @@ export function MentorshipRoster({
       <p className="text-ink-muted text-body">
         {readOnly
           ? `Nobody signed up in ${semesterLabel(semester)}.`
-          : "Nobody has signed up yet this year. Members use SASE KIN in the portal."}
+          : "No signups yet."}
       </p>
     );
   }

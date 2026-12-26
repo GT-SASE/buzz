@@ -50,9 +50,9 @@ export function KinCard({
           <p className="text-2xl leading-tight font-black tracking-tight break-words">
             {name}
           </p>
-          <p className="text-ink-muted text-body-sm mt-1">
-            {groupName ?? "Separate from event points"}
-          </p>
+          {groupName && (
+            <p className="text-ink-muted text-body-sm mt-1">{groupName}</p>
+          )}
         </CardContent>
 
         <CardFooter className="flex-wrap items-end justify-between gap-4 px-5 py-4 sm:px-6">
@@ -75,8 +75,8 @@ export function KinCard({
             aria-label="Progress to the next KIN rank"
           />
           <p className="text-ink-muted text-body-sm mt-2.5">
-            {tier.pointsToNext} more KIN points to reach {tier.next}. GBMs do
-            not count.
+            {tier.pointsToNext} more KIN points to {tier.next}. GBMs do not
+            count.
           </p>
         </div>
       )}

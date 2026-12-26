@@ -193,9 +193,7 @@ describe("an event's attendance screen", () => {
     mount();
 
     expect(await screen.findByText("Archived")).toBeTruthy();
-    expect(
-      screen.getByText(/This event is archived\. The QR will not admit anyone/),
-    ).toBeTruthy();
+    expect(screen.getByText(/The QR admits no one/)).toBeTruthy();
     expect(
       screen.queryByRole("link", { name: "Open projector view" }),
     ).toBeNull();

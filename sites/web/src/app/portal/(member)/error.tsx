@@ -1,17 +1,10 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 
 import { pageTitle } from "~/app/portal/_components/styles";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "~/components/ui/card";
+import { Card, CardFooter, CardHeader } from "~/components/ui/card";
 
 /**
  * The message stays generic on purpose: `error.message` from a server component
@@ -30,23 +23,13 @@ export default function PortalError({
 
   return (
     <section className="bg-dino-pale flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
-      <Card className="mx-auto w-full max-w-lg shadow-[6px_6px_0_var(--navy-deep)]">
+      <Card
+        role="alert"
+        className="mx-auto w-full max-w-lg shadow-[6px_6px_0_var(--navy-deep)]"
+      >
         <CardHeader className="@container">
           <h1 className={pageTitle}>The portal could not load.</h1>
         </CardHeader>
-
-        <CardContent>
-          <Alert variant="destructive" className="border-2">
-            <TriangleAlert />
-            <AlertTitle>Something went wrong</AlertTitle>
-            <AlertDescription>
-              <p>
-                This is usually temporary. Your points and attendance are stored
-                on the server, so nothing has been lost.
-              </p>
-            </AlertDescription>
-          </Alert>
-        </CardContent>
 
         <CardFooter className="flex-col items-start gap-6">
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap">

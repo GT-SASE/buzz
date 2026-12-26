@@ -22,7 +22,7 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Programs | SASE at Georgia Tech",
     description:
-      "Six programs at SASE Georgia Tech: professional development, SASE KIN, technical projects, community service, socials, and national conferences.",
+      "Professional development, SASE KIN, technical projects, community service, socials, and conferences.",
     path: "/programs",
   }),
 );
@@ -111,10 +111,10 @@ export default async function ProgramsPage() {
         </Section>
       )}
 
-      <ClosingBand title="Every program starts at a general body meeting.">
+      <ClosingBand title="Membership is free.">
         <Button href={joinHref}>Join SASE</Button>
         <Button href="/events" variant="frame" className="bg-white">
-          See upcoming events
+          Upcoming events
         </Button>
       </ClosingBand>
     </>

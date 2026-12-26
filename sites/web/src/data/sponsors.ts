@@ -2,8 +2,8 @@
  * Who sponsors the chapter, and the sponsorship packet: the defaults, until an
  * officer saves their own in the portal (data/site-content.ts). Pure data.
  *
- * With no sponsors /sponsors invites the first partner, and with no packet
- * every packet link opens an email to the chapter inbox instead.
+ * With no sponsors /sponsors leaves the logo wall out, and with no packet every
+ * packet link opens an email to the chapter inbox instead.
  */
 
 import { site } from "~/data/site";

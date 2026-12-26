@@ -67,7 +67,7 @@ describe("404 pages", () => {
       nestedMains: 0,
       h1s: 1,
     });
-    expect(getByText("We could not find that page.")).toBeTruthy();
+    expect(getByText("Page not found.")).toBeTruthy();
     expect(getByText("Back home").closest("a")?.getAttribute("href")).toBe("/");
     expect(getByText("See events").closest("a")?.getAttribute("href")).toBe(
       "/events",
@@ -102,6 +102,6 @@ describe("404 pages", () => {
       nestedMains: 0,
       h1s: 1,
     });
-    expect(getByText("We could not find that page.")).toBeTruthy();
+    expect(getByText("Page not found.")).toBeTruthy();
   });
 });

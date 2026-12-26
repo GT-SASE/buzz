@@ -29,10 +29,7 @@ async function AdminAuditBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Audit"
-        body="What officers changed, and every point that moved."
-      />
+      <PortalHeader title="Audit" />
       <Section size="sm">
         <AuditView />
       </Section>

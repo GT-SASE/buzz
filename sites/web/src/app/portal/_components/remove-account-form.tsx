@@ -17,12 +17,9 @@ export function RemovalTerms({ whose }: { whose: "your" | "their" }) {
         Cancelled: RSVPs, waitlist places, SASE KIN and mentorship sign-ups,
         committee applications and nominations that have not gone to a vote.
       </li>
+      <li>Kept without a name: check-ins, points and election records.</li>
       <li>
-        Kept with no name on them: check-ins, points and election records.
-      </li>
-      <li>
-        This cannot be undone. Signing in with the same Google account later
-        makes a new, empty account.
+        This cannot be undone. Signing in again makes a new, empty account.
       </li>
     </ul>
   );

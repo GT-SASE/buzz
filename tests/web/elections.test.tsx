@@ -160,7 +160,7 @@ describe("the member's elections page", () => {
     expect(document.body.textContent).toContain("Voting opens Thu, Nov 5");
     expect(document.body.textContent).toContain("Running: Ada");
     expect(document.body.textContent).toContain(
-      "You have at least 2 event check-ins, so you will be on the voter list when voting opens.",
+      "You have enough check-ins to vote.",
     );
   });
 
@@ -228,9 +228,7 @@ describe("the member's elections page", () => {
       name: "Cast vote for President",
     });
     expect(vote.getAttribute("aria-disabled")).toBe("true");
-    expect(
-      screen.getByText("Choose a candidate to cast your vote."),
-    ).toBeTruthy();
+    expect(screen.getByText("Choose a candidate.")).toBeTruthy();
   });
 
   it("shows the member's own candidacy by its status", async () => {
@@ -767,7 +765,7 @@ describe("the officer's elections page", () => {
         "Photo removed. The board shows their initials.",
       ),
     );
-    expect(await screen.findByText(/no photo yet/)).toBeTruthy();
+    expect(await screen.findByText(/, no photo/)).toBeTruthy();
     expect(toastWarning).toHaveBeenCalledWith(
       "The public board may take a moment to update.",
     );

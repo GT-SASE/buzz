@@ -50,7 +50,7 @@ export function HeadshotSettings({ name }: { name: string }) {
     return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-14" />;
   }
   if (!mine.data || mine.data.roles.length === 0) return null;
-  const { roles, photo } = mine.data;
+  const { photo } = mine.data;
 
   async function send(method: "POST" | "DELETE", body?: FormData) {
     setBusy(true);
@@ -100,9 +100,8 @@ export function HeadshotSettings({ name }: { name: string }) {
         Board photo.
       </h2>
       <p className="text-ink-muted text-body-sm mt-2">
-        You hold {roles.join(" and ")} on the current board. The public board
-        page shows this photo, cropped to a square. JPEG, PNG or WebP, up to{" "}
-        {IMAGE_MAX_UPLOAD_MB} MB.
+        Shown on the public board page, cropped to a square. JPEG, PNG or WebP,
+        up to {IMAGE_MAX_UPLOAD_MB} MB.
       </p>
       <div className="mt-4 flex items-center gap-4">
         <InitialDisc

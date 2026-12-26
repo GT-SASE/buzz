@@ -144,9 +144,8 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
           <AlertTitle>There is only one super admin.</AlertTitle>
           <AlertDescription>
             <p>
-              Only a super admin can change roles. Give a second person super
-              admin access, so the chapter is not locked out when one person
-              leaves.
+              Only a super admin can change roles. Add a second, so the chapter
+              is not locked out when one leaves.
             </p>
           </AlertDescription>
         </Alert>
@@ -163,7 +162,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         </h2>
         {resultsPublished && (
           <p className="text-ink-muted text-body-sm mt-2">
-            {`Results used: ${elections.join(", ")}. A special election covers only its own seats.`}
+            {`Results used: ${elections.join(", ")}. A special election covers only its seats.`}
           </p>
         )}
         {waiting.length > 0 ? (
@@ -188,8 +187,8 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         ) : (
           <p className={cn(emptyPanel, "text-ink-muted mt-4")}>
             {resultsPublished
-              ? "Every winner in these results has officer access."
-              : "No election results have been published yet."}
+              ? "Every winner has officer access."
+              : "No published results yet."}
           </p>
         )}
         {openSeats.length > 0 && (
@@ -217,7 +216,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
             >
               {person.id === viewerId ? (
                 <p className="text-ink-muted text-body-sm">
-                  This is you. Another super admin changes your role.
+                  You. Another super admin can change your role.
                 </p>
               ) : (
                 <RolePicker

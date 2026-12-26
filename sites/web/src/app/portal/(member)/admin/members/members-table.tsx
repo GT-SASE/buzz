@@ -462,9 +462,6 @@ export function MembersTable() {
           >
             {exporting ? "Exporting..." : "Export CSV"}
           </Action>
-          <p className="text-ink-muted text-body-sm mt-1.5 sm:text-right">
-            Exports all matching members to CSV.
-          </p>
         </div>
       </div>
 
@@ -529,28 +526,19 @@ export function MembersTable() {
         ) : offset > 0 ? (
           // A page past the end of a result set that shrank. Without this the
           // search empty state claims there are no matches while page 1 has them.
-          <EmptyState
-            title="Nothing on this page."
-            body="The roster is shorter than it was when this page was opened."
-          >
+          <EmptyState title="Nothing on this page.">
             <Action onClick={() => goTo(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : term.length > 0 ? (
-          <EmptyState
-            title={`No members match "${term}".`}
-            body="Try part of a name, or the email address they sign in with."
-          >
+          <EmptyState title={`No members match "${term}".`}>
             <Action onClick={clearSearch} className="min-h-11">
               Clear the search
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState
-            title="No members yet."
-            body="They appear here after their first sign-in."
-          />
+          <EmptyState title="No members yet." />
         )}
       </div>
 

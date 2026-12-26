@@ -27,7 +27,7 @@ async function AdminAnnouncementBody() {
     <HydrateClient>
       <PortalHeader
         title="Site banner"
-        body="One notice across the top of every public page. Visitors can dismiss it; saving a change shows it to everyone again."
+        body="Saving a change shows it again to visitors who dismissed it."
       />
       <Section size="sm">
         <AnnouncementForm />

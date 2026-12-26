@@ -8,6 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "FAQ",
     title: "Frequently asked questions.",
-    subtitle: "How to join, what it costs, when we meet, and how points work.",
+    subtitle: "Joining, dues, meetings, and points.",
   });
 }

@@ -400,31 +400,19 @@ function AuditLogPanel() {
             </div>
           </div>
         ) : offset > 0 ? (
-          <EmptyState
-            headingLevel="h2"
-            title="Nothing on this page."
-            body="The log is shorter than it was when this page was opened."
-          >
+          <EmptyState headingLevel="h2" title="Nothing on this page.">
             <Action onClick={() => setOffset(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : filtered ? (
-          <EmptyState
-            headingLevel="h2"
-            title="No entries match."
-            body="Widen the dates, or pick another officer or action."
-          >
+          <EmptyState headingLevel="h2" title="No entries match.">
             <Action onClick={clear} className="min-h-11">
               Clear the filters
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState
-            headingLevel="h2"
-            title="Nothing logged yet."
-            body="Role changes, application decisions, manual check-ins, point awards, exports and resume downloads appear here."
-          />
+          <EmptyState headingLevel="h2" title="Nothing logged yet." />
         )}
       </div>
 
@@ -664,31 +652,19 @@ function LedgerPanel() {
             </div>
           </div>
         ) : offset > 0 ? (
-          <EmptyState
-            headingLevel="h2"
-            title="Nothing on this page."
-            body="The ledger is shorter than it was when this page was opened."
-          >
+          <EmptyState headingLevel="h2" title="Nothing on this page.">
             <Action onClick={() => setOffset(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : filtered ? (
-          <EmptyState
-            headingLevel="h2"
-            title="No points match."
-            body="Try part of a name, another source, or wider dates."
-          >
+          <EmptyState headingLevel="h2" title="No points match.">
             <Action onClick={clear} className="min-h-11">
               Clear the filters
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState
-            headingLevel="h2"
-            title="No points yet."
-            body="Check-ins and KIN awards appear here."
-          />
+          <EmptyState headingLevel="h2" title="No points yet." />
         )}
       </div>
 

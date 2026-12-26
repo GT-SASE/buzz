@@ -41,7 +41,7 @@ export function BoardPhotos() {
         Public board photos
       </h2>
       <p className="text-ink-muted text-body-sm mt-1">
-        Winners add their own photo in portal settings. You can take one down.
+        Winners add their own in portal settings.
       </p>
       <ul className="border-navy-deep divide-navy-deep mt-4 divide-y-2 rounded-[1.125rem] border-2">
         {seats.data.seats.map((seat) => (
@@ -53,13 +53,13 @@ export function BoardPhotos() {
               <span className="text-navy-deep font-semibold">{seat.name}</span>
               <span className="text-ink-muted text-body-sm block">
                 {seat.role}
-                {seat.hasPhoto ? "" : ", no photo yet (shows initials)"}
+                {seat.hasPhoto ? "" : ", no photo"}
               </span>
             </span>
             {seat.hasPhoto && (
               <ConfirmDialog
                 title={`Remove ${seat.name}'s photo?`}
-                body="The public board shows their initials instead. They can upload another from settings."
+                body="The public board shows their initials until they upload another."
                 action="Remove photo"
                 danger
                 onConfirm={() => remove.mutate({ userId: seat.userId })}

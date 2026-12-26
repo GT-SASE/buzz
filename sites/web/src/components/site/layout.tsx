@@ -258,15 +258,11 @@ export function Section({
  */
 export function ClosingBand({
   id,
-  eyebrow,
   title,
-  body,
   children,
 }: {
   id?: string;
-  eyebrow?: string;
   title: string;
-  body?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -275,17 +271,9 @@ export function ClosingBand({
       className="bg-gold-bright text-navy-deep -mb-20 px-5 pt-14 pb-24 sm:-mb-24 sm:px-6 sm:pb-28"
     >
       <div className="max-w-content mx-auto flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          {eyebrow && (
-            <p className="text-eyebrow tracking-masthead mb-3 font-bold uppercase">
-              {eyebrow}
-            </p>
-          )}
-          <h2 className="max-w-[30rem] text-[clamp(2rem,4vw,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
-            {title}
-          </h2>
-          {body && <p className="text-lead max-w-measure mt-3">{body}</p>}
-        </div>
+        <h2 className="max-w-[30rem] text-[clamp(2rem,4vw,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
+          {title}
+        </h2>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:shrink-0 [&>a]:w-full [&>a]:justify-center sm:[&>a]:w-auto">
           {children}
         </div>

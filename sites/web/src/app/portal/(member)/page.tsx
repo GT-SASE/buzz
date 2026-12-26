@@ -15,7 +15,7 @@ import { MemberCard } from "~/app/portal/_components/member-card";
 import { SignOutButton } from "~/app/portal/_components/portal-ui";
 import { formatMonth } from "~/app/portal/_lib/format";
 import { requireSession } from "~/app/portal/_lib/session";
-import { raised, sectionTitle } from "~/app/portal/_components/styles";
+import { raised } from "~/app/portal/_components/styles";
 import { Separator } from "~/components/ui/separator";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { logLoadError } from "~/lib/log-error";
@@ -151,15 +151,7 @@ async function DashboardBody() {
           <div className="hidden xl:block">{checkInCard}</div>
 
           <nav aria-label="Portal shortcuts" className="xl:mt-10">
-            <h2
-              className={cn(
-                sectionTitle,
-                "border-navy-deep border-b-[3px] pb-2",
-              )}
-            >
-              Around the portal
-            </h2>
-            <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2">
+            <ul className="divide-navy-deep border-navy-deep divide-y-2 border-t-[3px] border-b-2">
               {(
                 [
                   {
@@ -206,7 +198,7 @@ async function DashboardBody() {
                       <span className="text-ink-muted mt-1 block text-sm">
                         {recruiting?.open
                           ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
-                          : "Check the status of your application."}
+                          : "Your application"}
                       </span>
                     </span>
                     <ArrowRight
@@ -224,7 +216,7 @@ async function DashboardBody() {
               title="Open now"
               empty={
                 <p className="text-ink-muted text-body-sm text-center">
-                  Check-in opens when an officer starts an event.
+                  No open events.
                 </p>
               }
               rows={open.map((event) => ({
@@ -253,7 +245,7 @@ async function DashboardBody() {
                 </p>
                 {open.length > 0 && (
                   <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-                    {`${open.length} ${open.length === 1 ? "event is" : "events are"} open right now.`}
+                    {`${open.length} ${open.length === 1 ? "event" : "events"} open now.`}
                   </p>
                 )}
               </div>

@@ -264,7 +264,7 @@ function CycleSettings({
             {cycle.open && (
               <ConfirmDialog
                 title={`Close ${cycle.label} applications now?`}
-                body="Members can no longer apply or edit. You can reopen by setting a later close date."
+                body="Members can no longer apply or edit. Set a later close date to reopen."
                 action="Close applications"
                 danger
                 onConfirm={() =>
@@ -350,10 +350,7 @@ export function CommitteeAdmin() {
       {selected ? (
         <CommitteeInbox cycle={selected.id} />
       ) : (
-        <p className="text-ink-muted text-body">
-          No applications yet. Open {data.currentLabel} applications above and
-          members can apply from the portal.
-        </p>
+        <p className="text-ink-muted text-body">No applications yet.</p>
       )}
     </>
   );

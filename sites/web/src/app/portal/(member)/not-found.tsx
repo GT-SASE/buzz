@@ -4,12 +4,7 @@ import Link from "next/link";
 import { kicker, pageTitle } from "~/app/portal/_components/styles";
 import { SaseDino } from "~/components/site";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "~/components/ui/card";
+import { Card, CardFooter, CardHeader } from "~/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -28,15 +23,8 @@ export default function PortalNotFound() {
         <CardHeader className="@container">
           <SaseDino className="mb-5 h-20" />
           <p className={kicker}>404</p>
-          <h1 className={pageTitle}>That page is not in the portal.</h1>
+          <h1 className={pageTitle}>Page not found.</h1>
         </CardHeader>
-
-        <CardContent>
-          <p className="text-ink-muted text-body-sm leading-relaxed">
-            The event or member may have been removed, or the link may be out of
-            date. Nothing has happened to your points or your attendance.
-          </p>
-        </CardContent>
 
         <CardFooter className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button asChild className="min-h-11 w-full sm:w-auto">

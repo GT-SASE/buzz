@@ -22,12 +22,12 @@ const roles = [
   {
     value: "mentee" as const,
     title: "Mentee",
-    body: "You want advice from an upperclassman.",
+    body: "Get advice from an upperclassman.",
   },
   {
     value: "mentor" as const,
     title: "Mentor",
-    body: "You are an upperclassman who can meet with a mentee and review a resume.",
+    body: "An upperclassman who meets a mentee and reviews a resume.",
   },
 ];
 
@@ -99,7 +99,7 @@ function MentorshipSignupForm({
 
   return (
     <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle kicker={`SASE KIN · ${term}`} title="Find your kin." />
+      <PageTitle kicker={term} title="SASE KIN" />
 
       {row && row.status !== "withdrawn" && (
         <div className="mt-8">
@@ -109,20 +109,20 @@ function MentorshipSignupForm({
             points={row.points}
             groupName={myGroup.data?.name}
           />
-          <p className="text-ink-muted text-body-sm mt-3">
-            {row.status === "interested"
-              ? "Signed up. Pick a kin group below."
-              : row.groupId
-                ? "In a kin group."
-                : "Enrolled for the year. Pick a kin group for this semester below, or an officer can place you."}
-          </p>
+          {!row.groupId && (
+            <p className="text-ink-muted text-body-sm mt-3">
+              {row.status === "interested"
+                ? "Signed up. Pick a kin group below."
+                : "Enrolled for the year. Pick a kin group below, or an officer can place you."}
+            </p>
+          )}
         </div>
       )}
 
       {locked ? (
         <p className="text-ink-muted text-body-sm mt-8">
           {row.groupId
-            ? "Leave your kin group below to change your role or withdraw."
+            ? "To change your role or withdraw, leave your kin group below."
             : "Ask an officer to change your role or withdraw."}
         </p>
       ) : (
@@ -167,9 +167,7 @@ function MentorshipSignupForm({
           </fieldset>
 
           <div>
-            <Label htmlFor="mentorship-note">
-              Anything the board should know
-            </Label>
+            <Label htmlFor="mentorship-note">Notes for the board</Label>
             <Textarea
               id="mentorship-note"
               value={note}

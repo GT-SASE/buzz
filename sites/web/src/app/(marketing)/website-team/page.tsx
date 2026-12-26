@@ -19,7 +19,7 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Website Team | SASE at Georgia Tech",
     description:
-      "Join the SASE at Georgia Tech website team. Build the chapter site and Buzz, the member portal. Any experience level.",
+      "Build the SASE at Georgia Tech site and Buzz, the member portal. Any experience level.",
     path: "/website-team",
   }),
 );

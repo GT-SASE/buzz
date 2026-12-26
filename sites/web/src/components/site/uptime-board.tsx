@@ -129,7 +129,7 @@ export function UptimeBoard({
     return (
       <div>
         <p role="status" className="text-ink-muted text-body">
-          Loading the latest check…
+          Loading uptime…
         </p>
         <div
           aria-hidden="true"
@@ -153,11 +153,10 @@ export function UptimeBoard({
         className="border-navy-deep max-w-measure rounded-[1.125rem] border-2 bg-white px-6 py-7"
       >
         <p className="text-navy-deep text-h3 font-black">
-          Uptime history is not available right now.
+          Uptime history could not load.
         </p>
         <p className="text-ink-muted text-body-sm mt-2 leading-relaxed">
-          The monitoring history could not be loaded. This does not mean the
-          chapter website is down.
+          The website may still be up.
         </p>
         {uptimeDataUrl && (
           <button
@@ -232,9 +231,6 @@ export function UptimeBoard({
       </ul>
 
       {dailyHeading}
-      <p className="text-ink-muted text-body-sm mt-2">
-        Select a day for details.
-      </p>
       <div
         role="group"
         aria-label={`Daily uptime for the last ${barDays} days`}

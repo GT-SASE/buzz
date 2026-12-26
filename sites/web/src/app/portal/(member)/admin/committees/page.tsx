@@ -29,20 +29,18 @@ async function AdminCommitteesBody() {
     <HydrateClient>
       <PortalHeader
         title="Committee applications"
-        body="Notes stay on the row. Members never see them."
+        body="Members never see your notes."
       />
       <Section size="sm">
         <CommitteeAdmin />
         <p className="text-ink-muted text-body-sm mt-8">
-          Applicants use{" "}
+          Open cycles show on /join and the member dashboard.{" "}
           <Link
             href="/portal/committees"
             className="text-navy-deep font-semibold underline underline-offset-4"
           >
-            this form
+            Application form
           </Link>
-          . While a cycle is open, /join and the member dashboard advertise it
-          on their own.
         </p>
       </Section>
     </HydrateClient>

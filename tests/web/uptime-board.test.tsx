@@ -79,7 +79,7 @@ describe("the uptime board", () => {
     answerWith(() => Promise.resolve(Response.json(history())));
     render(<UptimeBoard />);
 
-    expect(screen.getByText("Loading the latest check…")).toBeTruthy();
+    expect(screen.getByText("Loading uptime…")).toBeTruthy();
     expect(await screen.findByText("Everything is up.")).toBeTruthy();
     expect(requests).toHaveLength(1);
     expect(requests[0]?.url).toBe("https://uptime.test/history.json");
@@ -110,7 +110,7 @@ describe("the uptime board", () => {
     render(<UptimeBoard />);
 
     expect(
-      await screen.findByText("Uptime history is not available right now."),
+      await screen.findByText("Uptime history could not load."),
     ).toBeTruthy();
   });
 
@@ -144,10 +144,8 @@ describe("the uptime board", () => {
 
     // Long enough for the aborted request to have rejected.
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(
-      screen.queryByText("Uptime history is not available right now."),
-    ).toBeNull();
-    expect(screen.getByText("Loading the latest check…")).toBeTruthy();
+    expect(screen.queryByText("Uptime history could not load.")).toBeNull();
+    expect(screen.getByText("Loading uptime…")).toBeTruthy();
 
     expect(await screen.findByText("Everything is up.")).toBeTruthy();
     expect(requests).toHaveLength(2);

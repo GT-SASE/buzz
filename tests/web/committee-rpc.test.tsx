@@ -119,7 +119,7 @@ describe("the committee application form on Go", () => {
     const handle = screen.getByLabelText<HTMLInputElement>("Discord handle");
     expect(handle.value).toBe("ada#0001");
     expect(handle.disabled).toBe(true);
-    expect(screen.getByText(/An officer has this in review/)).toBeTruthy();
+    expect(screen.getByText(/Ask an officer for any changes/)).toBeTruthy();
   });
 
   it("sends the answers as they are typed, then reads the application again", async () => {
@@ -191,9 +191,7 @@ describe("the committee application form on Go", () => {
       name: "Submit application",
     });
     expect(submit.getAttribute("aria-disabled")).toBe("true");
-    expect(
-      screen.getByText("Choose at least one committee to submit."),
-    ).toBeTruthy();
+    expect(screen.getByText("Choose at least one committee.")).toBeTruthy();
     expect(submit.getAttribute("aria-describedby")).toBe(
       "committee-submit-hint",
     );

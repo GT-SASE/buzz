@@ -96,10 +96,9 @@ export function ScheduleFields({
           className="text-base"
         />
         <p className="text-ink-muted text-body-sm">
-          Left blank, you open and close voting by hand. Set, the phase flips
-          the first time anyone opens elections or votes after that moment, and
-          a daily run catches the rest. Members are emailed like a manual flip.
-          Ballots stop at the closing time itself.
+          Leave blank to open and close voting by hand. A set time works by
+          itself, sometimes late, and members are emailed. Ballots always stop
+          at the closing time.
         </p>
       </div>
       {only !== "closesAt" && (
@@ -118,7 +117,8 @@ export function ScheduleFields({
             className="text-base"
           />
           <p className="text-ink-muted text-body-sm">
-            The voter list is frozen from this rule the moment voting opens.
+            The voter list is frozen when voting opens. Archived events do not
+            count.
           </p>
         </div>
       )}
@@ -188,9 +188,7 @@ export function ScheduleDialog({
             {voting ? "Closing time" : "Schedule and eligibility"}
           </DialogTitle>
           <DialogDescription>
-            {voting
-              ? "The voter list is frozen. Only the closing time can change."
-              : "Set when voting opens and closes, and how many check-ins a member needs."}
+            Once voting opens, only the closing time can change.
           </DialogDescription>
         </DialogHeader>
         {!voting && (
@@ -321,7 +319,7 @@ function PositionRow({
         title={`Remove ${position.title}?`}
         body={
           position.candidates.length > 0
-            ? "Its nominations are removed with it. This cannot be undone."
+            ? "Its nominations are removed too. This cannot be undone."
             : "This cannot be undone."
         }
         action="Remove position"
@@ -363,9 +361,7 @@ export function PositionsDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Positions</DialogTitle>
-          <DialogDescription>
-            Positions can change until voting opens, then they are locked.
-          </DialogDescription>
+          <DialogDescription>Locked once voting opens.</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-3">
           {election.positions.map((position) => (

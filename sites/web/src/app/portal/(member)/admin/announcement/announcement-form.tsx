@@ -111,7 +111,7 @@ function AnnouncementFields({
         <Field
           label="Link label"
           htmlFor="banner-link-label"
-          hint="Optional. Leave the label and the address empty for no link."
+          hint="Optional. Leave both empty for no link."
         >
           <input
             id="banner-link-label"
@@ -128,7 +128,7 @@ function AnnouncementFields({
         <Field
           label="Link address"
           htmlFor="banner-link-href"
-          hint="/events for a page on this site, or a full https:// address."
+          hint="A path such as /events, or a full https:// address."
         >
           <input
             id="banner-link-href"

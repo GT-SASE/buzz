@@ -74,8 +74,8 @@ function FaqFields({ draft, setDraft }: Props<FaqDraft>) {
   return (
     <>
       <p className="text-ink-muted text-body-sm">
-        Once saved, point thresholds and the email address here no longer update
-        by themselves.
+        Once saved, point thresholds and the email address stop updating by
+        themselves.
       </p>
       <ListEditor
         items={draft.items}
@@ -259,7 +259,7 @@ function SponsorFields({ draft, setDraft }: Props<SponsorDraft>) {
             <Field
               label="Company name"
               htmlFor={`sponsor-name-${i}`}
-              hint="Also read aloud as the logo's description."
+              hint="Also the logo's alt text."
             >
               <input
                 id={`sponsor-name-${i}`}
@@ -297,7 +297,7 @@ function SponsorFields({ draft, setDraft }: Props<SponsorDraft>) {
       <Field
         label="Sponsorship packet link"
         htmlFor="sponsor-packet"
-        hint="An https:// address of the PDF. Left empty, every packet link opens an email to the chapter."
+        hint="The PDF's https:// address. If empty, packet links email the chapter."
       >
         <input
           id="sponsor-packet"
@@ -392,7 +392,7 @@ function LinkFields({ draft, setDraft }: Props<LinkDraft>) {
       <Field
         label="Committee Discord invite"
         htmlFor="committee-discord-invite"
-        hint="Shown on the committee application in the portal. Leave empty to hide it."
+        hint="On the committee application. Leave empty to hide it."
       >
         <input
           id="committee-discord-invite"
@@ -557,7 +557,7 @@ function GalleryFields({ draft, setDraft }: Props<GalleryDraft>) {
             <Field
               label="Description"
               htmlFor={`photo-alt-${i}`}
-              hint="Say what is in the picture, for people who cannot see it."
+              hint="Say what is in the picture."
             >
               <textarea
                 id={`photo-alt-${i}`}

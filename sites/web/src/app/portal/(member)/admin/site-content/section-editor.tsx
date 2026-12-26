@@ -183,8 +183,8 @@ function SectionForm<K extends SiteSection, D>({
           className="border-destructive grid justify-items-start gap-3 rounded-xl border-2 p-4"
         >
           <p className="text-destructive font-semibold">
-            Someone else saved this section after you opened it. Loading their
-            version replaces what you typed here.
+            Someone else saved this section. Loading their version replaces what
+            you typed.
           </p>
           <Action onClick={load}>Load their version</Action>
         </div>
@@ -200,7 +200,7 @@ function SectionForm<K extends SiteSection, D>({
         </SoftButton>
         <ConfirmDialog
           title="Load the previous version?"
-          body="It replaces what is in the form. Nothing changes on the site until you save."
+          body="It replaces what is in the form. The site changes when you save."
           action="Load it"
           onConfirm={() =>
             previous.mutate({ section: spec.section, before: filled.version })

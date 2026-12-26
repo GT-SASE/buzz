@@ -289,7 +289,7 @@ function PageForm({ saved }: { saved: Page | null }) {
           <Field
             label="Body (Markdown)"
             htmlFor="page-body"
-            hint="Headings, lists, links, tables, images, and **bold** work. Raw HTML does not."
+            hint="No raw HTML."
           >
             <textarea
               id="page-body"
@@ -322,8 +322,7 @@ function PageForm({ saved }: { saved: Page | null }) {
               {uploading ? "Uploading..." : "Insert image"}
             </Action>
             <span className="text-ink-muted text-body-sm">
-              JPEG, PNG or WebP up to {IMAGE_MAX_UPLOAD_MB} MB. Scaled to 1600
-              px wide.
+              JPEG, PNG or WebP up to {IMAGE_MAX_UPLOAD_MB} MB.
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -349,7 +348,7 @@ function PageForm({ saved }: { saved: Page | null }) {
                 </Action>
                 <ConfirmDialog
                   title="Take this page down?"
-                  body={`/${saved.liveSlug} stops showing the page. The text and history stay, and you can publish it again.`}
+                  body={`/${saved.liveSlug} stops working. The text and history stay.`}
                   action="Take down"
                   onConfirm={() => unpublish.mutate({ id: saved.id })}
                 >
@@ -364,7 +363,7 @@ function PageForm({ saved }: { saved: Page | null }) {
                 body={
                   saved.published
                     ? `/${saved.liveSlug} will stop working, and its history and redirects are deleted. This cannot be undone.`
-                    : "It is not on the public site. Its text, history and redirects are deleted. This cannot be undone."
+                    : "Its text, history and redirects are deleted. This cannot be undone."
                 }
                 action="Delete page"
                 onConfirm={() => remove.mutate({ id: saved.id })}
