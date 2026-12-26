@@ -292,15 +292,15 @@ A few behaviours are not obvious from the method names:
 
 The code is in `sites/web/src/rpc`. AGENTS.md lists [what each file does](../AGENTS.md#calling-go-from-the-web-app-siteswebsrcrpc).
 
-A page starts a query on the server, and a client component reads it:
+A page runs a query on the server, and a client component reads it:
 
 ```tsx
-void prefetch(AuditService.method.log, {});
+await prefetch(AuditService.method.log, {});
 return <HydrateClient><AuditTable /></HydrateClient>;
 // in AuditTable: const { data } = useQuery(AuditService.method.log, {});
 ```
 
-- `prefetch` does not wait, and it swallows a failure. The browser then asks again.
+- `prefetch` swallows a failure, and the browser then asks again. Await it inside the page's Suspense body, or the server and browser HTML can differ.
 - `load` waits and fails loudly. Use it when the page itself needs the answer.
 - If `PRIVATE_API_URL` or `BACKEND_INTERNAL_SECRET` is missing, every call fails.
 

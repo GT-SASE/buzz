@@ -27,17 +27,12 @@ export default function PortalShellError({
     <main
       id="content"
       tabIndex={-1}
-      className="bg-dino-pale flex min-h-[60vh] flex-1 items-center px-5 py-20 focus:shadow-none focus:outline-none sm:px-6"
+      className="flex min-h-[60vh] flex-1 items-center px-5 py-20 focus:shadow-none focus:outline-none sm:px-6"
     >
-      <div
-        role="alert"
-        className="border-navy-deep mx-auto flex w-full max-w-lg flex-col gap-6 rounded-[1.125rem] border-2 bg-white py-6 shadow-[6px_6px_0_var(--navy-deep)]"
-      >
-        <div className="@container px-6">
-          <h1 className={pageTitle}>This page could not load.</h1>
-        </div>
+      <div role="alert" className="mx-auto flex w-full max-w-lg flex-col gap-6">
+        <h1 className={pageTitle}>This page could not load.</h1>
 
-        <div className="flex flex-col items-start gap-6 px-6">
+        <div className="flex flex-col items-start gap-6">
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
             <button
               type="button"

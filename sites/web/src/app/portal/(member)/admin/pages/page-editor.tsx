@@ -46,7 +46,7 @@ export function PageEditor({ pageId }: { pageId?: string }) {
   );
 
   if (pageId === undefined) return <PageForm saved={null} />;
-  if (existing.isPending) return <Skeleton className="h-96 w-full" />;
+  if (existing.isPending) return <Skeleton className="h-96 w-full rounded" />;
   if (existing.isError) {
     return <QueryError query={existing} className="text-body-sm" />;
   }
@@ -389,7 +389,7 @@ function PageForm({ saved }: { saved: Page | null }) {
 
         <section aria-label="Preview" className="min-w-0">
           <p className="text-body-sm text-navy-deep font-bold">Preview</p>
-          <div className="border-navy-deep mt-2 rounded-[1.125rem] border-2 p-6">
+          <div className="border-sand mt-2 rounded border p-6">
             <h2 className="text-navy-deep text-h2 font-extrabold tracking-tight text-balance">
               {draft.title || "Untitled"}
             </h2>

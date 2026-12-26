@@ -63,7 +63,7 @@ afterEach(cleanup);
 const AT = timestampFromDate(new Date("2026-11-30T17:00:00Z"));
 
 describe("officer data tables name themselves for a screen reader", () => {
-  it("names the events table after the heading above it", async () => {
+  it("names the events list after the heading above it", async () => {
     renderWithRpc(<AdminEvents />, (router) => {
       router.service(EventService, {
         listAll: () => ({
@@ -79,9 +79,9 @@ describe("officer data tables name themselves for a screen reader", () => {
         }),
       });
     });
-    const table = await screen.findByRole("table", { name: "Open events" });
-    const heading = screen.getByRole("heading", { name: "Open events" });
-    expect(table.getAttribute("aria-labelledby")).toBe(heading.id);
+    const list = await screen.findByRole("list", { name: "Upcoming" });
+    const heading = screen.getByRole("heading", { name: "Upcoming" });
+    expect(list.getAttribute("aria-labelledby")).toBe(heading.id);
     expect(heading.id).not.toBe("");
   });
 

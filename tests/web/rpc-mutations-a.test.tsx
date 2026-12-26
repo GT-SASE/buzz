@@ -368,7 +368,7 @@ describe("the roster's export", () => {
     });
 
     await screen.findAllByText("Ada");
-    expect(screen.getByRole("table", { name: "Members" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Members" })).toBeTruthy();
     const [button] = screen.getAllByRole("button", { name: "Export CSV" });
     await user.click(button!);
     await waitFor(() => expect(downloads).toHaveLength(1));
@@ -431,7 +431,7 @@ describe("a member's page", () => {
       },
     );
 
-    expect(await screen.findByText("Member not found.")).toBeTruthy();
+    expect(await screen.findByText("Member not found")).toBeTruthy();
     expect(asks).toBe(1);
   });
 

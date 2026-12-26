@@ -72,10 +72,12 @@ const getTransport = cache(() =>
 );
 
 /**
- * Starts a query for a client component to find, as `useQuery` would build it,
- * and puts it in the QueryClient `HydrateClient` dehydrates. Call it without
- * `await`: the query then streams to the browser when it settles. A failure is
- * swallowed here, and the browser asks again through `/api/rpc`.
+ * Runs a query for a client component to find, as `useQuery` would build it,
+ * and puts it in the QueryClient `HydrateClient` dehydrates. Await it inside
+ * the page's Suspense body: a query left pending can settle before the browser
+ * hydrates, and the first client render then differs from the server's HTML
+ * (React error 418). A failure is swallowed here, and the browser asks again
+ * through `/api/rpc`.
  */
 export function prefetch<I extends DescMessage, O extends DescMessage>(
   method: DescMethodUnary<I, O>,

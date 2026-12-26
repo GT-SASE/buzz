@@ -8,6 +8,7 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { SaveButton } from "~/app/portal/_components/controls";
+import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -17,18 +18,14 @@ export function LeaderboardSettings() {
 
   if (mine.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
-      >
+      <div aria-busy="true" aria-live="polite">
         <span className="sr-only">Loading leaderboard setting.</span>
-        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-24 w-full rounded" />
       </div>
     );
   }
   if (mine.error) {
-    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-14" />;
+    return <QueryError query={mine} />;
   }
   return <LeaderboardFields saved={mine.data.hideName} />;
 }
@@ -55,29 +52,29 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
-      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        Leaderboard.
-      </h2>
-      <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
-        <label className="border-navy-deep has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px">
-          <input
-            type="checkbox"
-            name="hideName"
-            checked={hideName}
-            disabled={save.isPending}
-            onChange={(event) => setHideName(event.target.checked)}
-            className="accent-navy mt-1 size-4 shrink-0"
-          />
-          <span>
-            <span className="text-navy-deep block font-semibold">
-              Hide my name
+    <div>
+      <h2 className={sectionTitle}>Leaderboard</h2>
+      <form className="mt-4 grid gap-2 sm:gap-4" onSubmit={onSubmit}>
+        <div className={ruledList}>
+          <label className="has-[:focus-visible]:ring-navy hover:bg-cream flex min-h-11 cursor-pointer gap-3 px-2 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset">
+            <input
+              type="checkbox"
+              name="hideName"
+              checked={hideName}
+              disabled={save.isPending}
+              onChange={(event) => setHideName(event.target.checked)}
+              className="accent-navy mt-1 size-4 shrink-0"
+            />
+            <span>
+              <span className="text-navy-deep block font-extrabold">
+                Hide my name
+              </span>
+              <span className="text-ink-muted text-body-sm block">
+                Others see &quot;Anonymous member&quot;. You keep your rank.
+              </span>
             </span>
-            <span className="text-ink-muted text-body-sm mt-1 block">
-              Others see &quot;Anonymous member&quot;. You keep your rank.
-            </span>
-          </span>
-        </label>
+          </label>
+        </div>
         <SaveButton changed={hideName !== saved} saving={save.isPending}>
           Save leaderboard setting
         </SaveButton>

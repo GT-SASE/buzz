@@ -3,8 +3,8 @@ import { Suspense } from "react";
 
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
@@ -29,10 +29,12 @@ async function AdminAuditBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader title="Audit" />
-      <Section size="sm">
-        <AuditView />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Audit" />
+        <div className="mt-5">
+          <AuditView />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

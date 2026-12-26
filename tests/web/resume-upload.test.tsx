@@ -20,6 +20,10 @@ describe("the member resume form", () => {
     });
 
     expect(await screen.findByLabelText("PDF")).toBeTruthy();
+    // A voice user says the words on the button, so the name holds them.
+    expect(
+      screen.getByRole("button", { name: /^Choose File/ }).textContent,
+    ).toBe("Choose File");
     expect(
       screen
         .getByRole("button", { name: "Upload resume" })

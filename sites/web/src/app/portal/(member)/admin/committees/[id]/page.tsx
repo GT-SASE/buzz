@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cache } from "react";
 
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
-import { Section } from "~/components/site";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
+import { page } from "~/app/portal/_components/styles";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { HydrateClient } from "~/rpc/hydrate";
 import { load } from "~/rpc/server";
@@ -46,8 +46,8 @@ export default async function AdminCommitteeApplicationPage({
 
   return (
     <HydrateClient>
-      <Section size="sm">
-        <Breadcrumb className="mb-8">
+      <div className={page}>
+        <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>
               <BreadcrumbLink
@@ -67,7 +67,7 @@ export default async function AdminCommitteeApplicationPage({
         </Breadcrumb>
 
         <CommitteeApplication applicationId={id} />
-      </Section>
+      </div>
     </HydrateClient>
   );
 }

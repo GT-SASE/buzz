@@ -55,7 +55,7 @@ export function SectionEditor<K extends SiteSection, D>({
   const saved = useQuery(SiteContentService.method.get, {
     section: spec.section,
   });
-  if (saved.isPending) return <Skeleton className="h-40 w-full" />;
+  if (saved.isPending) return <Skeleton className="h-40 w-full rounded" />;
   if (!saved.data) {
     return <QueryError query={saved} className="text-body-sm" />;
   }
@@ -180,7 +180,7 @@ function SectionForm<K extends SiteSection, D>({
       {outdated && (
         <div
           role="alert"
-          className="border-destructive grid justify-items-start gap-3 rounded-xl border-2 p-4"
+          className="border-destructive grid justify-items-start gap-3 rounded border p-4"
         >
           <p className="text-destructive font-semibold">
             Someone else saved this section. Loading their version replaces what

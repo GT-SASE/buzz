@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
-
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
-import { Button } from "~/components/ui/button";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import { Attendance } from "./attendance";
@@ -36,26 +31,8 @@ async function AdminEventsBody() {
   ]);
 
   return (
-    <>
-      <PortalHeader
-        title="Events"
-        aside={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link href="/portal/check-in">Scan to check in</Link>
-          </Button>
-        }
-      />
-
-      <HydrateClient>
-        {/* The events are the job; the figures can wait. */}
-        <Section size="sm" className="border-navy-deep border-b-2">
-          <AdminEvents />
-        </Section>
-
-        <Overview />
-
-        <Attendance />
-      </HydrateClient>
-    </>
+    <HydrateClient>
+      <AdminEvents figures={<Overview />} turnout={<Attendance />} />
+    </HydrateClient>
   );
 }

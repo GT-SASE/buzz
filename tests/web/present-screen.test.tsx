@@ -329,7 +329,7 @@ describe("the projector view", () => {
     expect(screen.getByText("2 checked in")).toBeTruthy();
     expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
     expect(screen.getByText("Scan to check in")).toBeTruthy();
-    expect(screen.queryByText("Check-in is closed.")).toBeNull();
+    expect(screen.queryByText("Check-in is closed")).toBeNull();
   });
 
   it("shows no QR for an archived event, and says why", async () => {
@@ -344,7 +344,7 @@ describe("the projector view", () => {
     });
     render(<PresentScreen eventId="e1" />, { wrapper });
 
-    expect(await screen.findByText("Check-in is closed.")).toBeTruthy();
+    expect(await screen.findByText("Check-in is closed")).toBeTruthy();
     expect(screen.getByText("This event is archived.")).toBeTruthy();
     expect(presentCode).not.toHaveBeenCalled();
   });
@@ -356,7 +356,7 @@ describe("the projector view", () => {
     });
     render(<PresentScreen eventId="e1" />, { wrapper });
 
-    expect(await screen.findByText("Check-in opens soon.")).toBeTruthy();
+    expect(await screen.findByText("Check-in opens soon")).toBeTruthy();
     expect(document.body.textContent).toContain("The QR appears here at");
     expect(document.body.textContent).toContain("12:00 PM");
     expect(presentCode).not.toHaveBeenCalled();
@@ -473,7 +473,7 @@ describe("the projector's poll", () => {
         vi.useFakeTimers();
         render(<PresentScreen eventId="e1" />, { wrapper });
         await tick(0);
-        expect(document.body.textContent).toContain("Check-in is closed.");
+        expect(document.body.textContent).toContain("Check-in is closed");
         expect(getById).toHaveBeenCalledTimes(1);
 
         await tick(SHUT_POLL_MS - 1);
@@ -491,13 +491,13 @@ describe("the projector's poll", () => {
       vi.useFakeTimers();
       render(<PresentScreen eventId="e1" />, { wrapper });
       await tick(0);
-      expect(document.body.textContent).toContain("Check-in is closed.");
+      expect(document.body.textContent).toContain("Check-in is closed");
 
       detail = open();
       await tick(SHUT_POLL_MS);
       expect(getById).toHaveBeenCalledTimes(2);
       await tick(0);
-      expect(document.body.textContent).not.toContain("Check-in is closed.");
+      expect(document.body.textContent).not.toContain("Check-in is closed");
       expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
 
       await tick(POLL_MS);
@@ -512,7 +512,7 @@ describe("the projector's poll", () => {
       vi.useFakeTimers();
       render(<PresentScreen eventId="e1" />, { wrapper });
       await tick(0);
-      expect(document.body.textContent).toContain("Check-in opens soon.");
+      expect(document.body.textContent).toContain("Check-in opens soon");
 
       detail = open();
       await tick(POLL_MS);

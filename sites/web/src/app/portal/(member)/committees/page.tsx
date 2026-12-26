@@ -24,8 +24,10 @@ export default function CommitteeApplyPage() {
 
 async function CommitteeApplyBody() {
   await requireSession("/portal/committees");
-  void prefetch(CommitteeService.method.mine, {});
-  const { committeeDiscord } = await getLinks();
+  const [{ committeeDiscord }] = await Promise.all([
+    getLinks(),
+    prefetch(CommitteeService.method.mine, {}),
+  ]);
 
   return (
     <HydrateClient>

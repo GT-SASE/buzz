@@ -5,6 +5,7 @@
  * keeps its last good copy. Here nothing is stored, so the home swallows the
  * throw: one blip in that read must not become a 500 for every signed-in member.
  */
+import * as React from "react";
 import { renderToReadableStream } from "react-dom/server";
 import {
   afterAll,
@@ -21,6 +22,20 @@ import {
 import { stubEnv, unstubAllEnvs } from "../helpers/env";
 
 mock.module("server-only", () => ({}));
+// React's `cache` memoizes for one server render and passes through anywhere
+// else. This stands in for a render, so the home's prefetch and its
+// `HydrateClient` share one QueryClient, as they do under Next.
+let memo = new Map<unknown, unknown>();
+mock.module("react", () => ({
+  ...React,
+  default: React,
+  cache:
+    <A extends unknown[], R>(fn: (...args: A) => R) =>
+    (...args: A): R => {
+      if (!memo.has(fn)) memo.set(fn, fn(...args));
+      return memo.get(fn) as R;
+    },
+}));
 // A loader's data cache would answer a later test from an earlier one.
 mock.module("next/cache", () => ({
   unstable_cache:
@@ -39,10 +54,6 @@ mock.module("next/headers", () => ({
     Promise.resolve(new Headers({ cookie: "authjs.session-token=tok" })),
 }));
 mock.module("next/server", () => ({ after: () => undefined }));
-// Sign-out reaches next-auth; the home only mounts the button.
-mock.module("~/app/portal/_components/portal-ui", () => ({
-  SignOutButton: () => <button type="button">Sign out</button>,
-}));
 
 const BLIP = "connect ECONNREFUSED 127.0.0.1:5432";
 const query = mock(async (..._args: unknown[]): Promise<unknown> => {
@@ -52,6 +63,23 @@ mock.module("@buzz/auth/db", () => ({ pool: { query }, db: {} }));
 
 const { default: PortalHome } =
   await import("../../sites/web/src/app/portal/(member)/page");
+const { HydrateClient } = await import("../../sites/web/src/rpc/hydrate");
+
+/** The first element of a type in a tree no renderer has walked. */
+function find(
+  node: React.ReactNode,
+  type: unknown,
+): React.JSX.Element | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = find(child, type);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return;
+  return node.type === type ? node : find(node.props.children, type);
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
@@ -84,7 +112,19 @@ const answers: Record<string, unknown> = {
       },
     ],
   },
+  "buzz.v1.EventService/Upcoming": {
+    events: [
+      {
+        id: "u2",
+        title: "January GBM",
+        startsAt: iso(7 * DAY),
+        rsvpOpen: true,
+      },
+    ],
+  },
   "buzz.v1.MemberService/Leaderboard": {
+    // Ranked, so the only check-in link on the page is the button itself.
+    you: { rank: 4, totalPoints: 30, totalEvents: 3 },
     top: [
       {
         rank: 1,
@@ -114,6 +154,7 @@ const openCycle = () => ({
  * both: an absent card in a skeleton would prove nothing.
  */
 async function renderHome() {
+  memo = new Map();
   const failures: unknown[] = [];
   const stream = await renderToReadableStream(<PortalHome />, {
     onError: (error) => {
@@ -178,11 +219,9 @@ describe("the member's home while the recruiting read fails", () => {
     expect(html).toContain("Spring GBM");
     expect(html).toContain("Open Mic Night");
     expect(html).toContain("Grace Hopper");
+    expect(html).toContain("January GBM");
+    // "All events". The other pages are the navigation's to link.
     expect(html).toContain('href="/portal/events"');
-    expect(html).toContain('href="/portal/mentorship"');
-    expect(html).toContain('href="/portal/elections"');
-    expect(html).toContain('href="/portal/resume"');
-    expect(html).toContain('href="/portal/settings"');
   });
 
   it("logs the failure once, under the recruiting event", async () => {
@@ -217,13 +256,55 @@ describe("the member's home while a cycle is open", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
-  it("puts an open check-in above the member's card", async () => {
+  // The other reads hold kin group-mates' emails and the member's application.
+  it("puts the upcoming events in the HTML's query state, and nothing else", async () => {
+    memo = new Map();
+    const body = PortalHome().props.children as React.JSX.Element;
+    const tree = await (body.type as () => Promise<React.JSX.Element>)();
+    const boundary = find(tree, HydrateClient)!;
+
+    const { state } = HydrateClient(boundary.props).props.children.props;
+
+    expect(
+      state.queries.map(
+        (sent: { queryKey: [string, { methodName: string }] }) =>
+          sent.queryKey[1].methodName,
+      ),
+    ).toEqual(["Upcoming"]);
+  });
+
+  it("puts the card, then the open event and its button, then the tabs", async () => {
     const { html } = await renderHome();
 
-    expect(html.indexOf("Open Mic Night")).toBeGreaterThan(-1);
-    expect(html.indexOf('href="/portal/check-in"')).toBeLessThan(
-      html.indexOf("Hello, my name is"),
+    const order = [
+      "Ada Lovelace",
+      "Open Mic Night",
+      'href="/portal/check-in"',
+      'role="tablist"',
+    ].map((mark) => html.indexOf(mark));
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("shows the KIN band to a member who signed up, and to no one else", async () => {
+    expect((await renderHome()).html).not.toContain(
+      'href="/portal/mentorship"',
     );
+
+    const mine = "buzz.v1.MentorshipService/Mine";
+    const usual = answers[mine];
+    answers[mine] = {
+      signup: {
+        role: "MENTORSHIP_ROLE_MENTEE",
+        status: "MENTORSHIP_STATUS_ENROLLED",
+        points: 10,
+      },
+    };
+    const { html } = await renderHome();
+    answers[mine] = usual;
+
+    expect(html).toContain('href="/portal/mentorship"');
+    expect(html).toContain("KIN points");
   });
 });
 
@@ -246,24 +327,39 @@ describe("the member's home after checking in", () => {
     ...(attended ? { attendedAt: iso(-30 * 1000) } : {}),
   });
 
-  async function checkInLeads(upcoming: object[]) {
+  async function homeWith(upcoming: object[]) {
     answers[home] = { ...usual, upcoming };
     const { html, failures } = await renderHome();
     expect(failures).toEqual([]);
-    expect(html).toContain("Hello, my name is");
-    return (
-      html.indexOf('href="/portal/check-in"') <
-      html.indexOf("Hello, my name is")
-    );
+    return {
+      // React marks the seam between two text nodes with a comment.
+      text: html.replaceAll("<!-- -->", ""),
+      button: html.includes('href="/portal/check-in"'),
+    };
   }
 
-  it("puts the card first once every open event is checked in to", async () => {
-    expect(await checkInLeads([openEvent("u1", true)])).toBe(false);
+  it("says Checked in instead of the button once every open event is done", async () => {
+    const { text, button } = await homeWith([openEvent("u1", true)]);
+
+    expect(text).toContain("Checked in +5");
+    expect(button).toBe(false);
   });
 
-  it("keeps check-in first while one of two open events is left", async () => {
-    expect(
-      await checkInLeads([openEvent("u1", true), openEvent("u2", false)]),
-    ).toBe(true);
+  it("keeps the button while one of two open events is left", async () => {
+    const { text, button } = await homeWith([
+      openEvent("u1", true),
+      openEvent("u2", false),
+    ]);
+
+    expect(text).toContain("Event u1");
+    expect(text).toContain("Event u2");
+    expect(button).toBe(true);
+  });
+
+  it("keeps the button, with no event title, when nothing is open", async () => {
+    const { text, button } = await homeWith([]);
+
+    expect(button).toBe(true);
+    expect(text).not.toContain("Checked in +");
   });
 });

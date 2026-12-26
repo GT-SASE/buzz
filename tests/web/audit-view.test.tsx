@@ -371,7 +371,7 @@ describe("AuditView points ledger", () => {
     fireEvent.change(screen.getByLabelText("Member"), {
       target: { value: "zzz" },
     });
-    await screen.findByText("No points match.");
+    await screen.findByText("No points match");
 
     // A new search, then the clear before its pause is up.
     fireEvent.change(screen.getByLabelText("Member"), {

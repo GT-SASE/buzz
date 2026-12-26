@@ -7,6 +7,7 @@ import Link from "next/link";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { ruledList } from "~/app/portal/_components/styles";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -15,7 +16,17 @@ import { toPageList } from "~/rpc/page";
 export function PageList() {
   const pages = useQuery(PageService.method.list, {}, { select: toPageList });
 
-  if (pages.isPending) return <Skeleton className="h-40 w-full" />;
+  if (pages.isPending) {
+    return (
+      <div aria-hidden="true" className={ruledList}>
+        {[0, 1, 2, 3].map((row) => (
+          <div key={row} className="py-4">
+            <Skeleton className="h-5 w-64 max-w-full rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (pages.isError) {
     return <QueryError query={pages} className="text-body-sm" />;
   }
@@ -30,20 +41,20 @@ export function PageList() {
         </div>
       )}
       {pages.data.length === 0 ? (
-        <EmptyState headingLevel="h2" title="No pages yet.">
+        <EmptyState headingLevel="h2" title="No pages yet">
           <Action asChild tone="primary">
             <Link href="/portal/admin/pages/new">New page</Link>
           </Action>
         </EmptyState>
       ) : (
-        <ul role="list" className="border-navy-deep border-t-2">
+        <ul role="list" className={ruledList}>
           {pages.data.map((page) => (
-            <li key={page.id} className="border-navy-deep border-b-2">
+            <li key={page.id}>
               <Link
                 href={`/portal/admin/pages/${page.id}`}
-                className="hover:bg-dino-pale flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-4 transition"
+                className="hover:bg-cream flex flex-wrap items-center gap-x-4 gap-y-1 py-4"
               >
-                <span className="text-navy-deep text-body font-semibold">
+                <span className="text-navy-deep text-body font-extrabold">
                   {page.title}
                 </span>
                 <span className="text-ink-muted text-body-sm">

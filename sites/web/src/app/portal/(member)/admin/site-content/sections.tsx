@@ -63,7 +63,7 @@ function Preview({ src }: { src: string }) {
       width={160}
       height={120}
       unoptimized={isUploadedImage(src) || src.endsWith(".svg")}
-      className="bg-sand h-24 w-40 rounded-lg object-contain"
+      className="bg-sand h-24 w-40 rounded object-contain"
     />
   );
 }
@@ -436,9 +436,9 @@ function ProgramFields({ draft, setDraft }: Props<ProgramDraft>) {
       {draft.programs.map((text) => (
         <fieldset
           key={text.slug}
-          className="border-navy-deep grid min-w-0 gap-4 rounded-[1.125rem] border-2 p-4"
+          className="border-sand grid min-w-0 gap-4 border-t pt-4"
         >
-          <legend className="text-navy-deep px-1 font-bold">
+          <legend className="text-navy-deep pr-2 font-extrabold">
             {programs.find((program) => program.slug === text.slug)?.title}
           </legend>
           <Field

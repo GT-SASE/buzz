@@ -15,6 +15,8 @@ import {
   toLocalInputValue,
 } from "~/app/portal/_lib/format";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { livePill, panel } from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -27,6 +29,7 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
+import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
 import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
@@ -74,7 +77,7 @@ function CommitteePicker({
         {committees.map((committee) => (
           <label
             key={committee.id}
-            className="border-navy-deep text-navy-deep hover:bg-dino-pale group has-[:checked]:bg-navy/10 has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
+            className="border-sand text-navy-deep hover:bg-cream group has-[:checked]:bg-dino-pale has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded border bg-white px-3.5 text-[0.9375rem] font-bold has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]"
           >
             <input
               type="checkbox"
@@ -120,7 +123,7 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
 
   return (
     <form
-      className="border-navy-deep grid gap-4 rounded-[1.125rem] border-2 bg-white p-5 sm:grid-cols-[1fr_auto] sm:items-end"
+      className="border-navy-deep grid gap-4 border-2 p-4 sm:grid-cols-[1fr_auto] sm:items-end sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         open.mutate({
@@ -204,16 +207,25 @@ function CycleSettings({
   );
 
   return (
-    <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5">
+    <div
+      className={
+        cycle.open
+          ? "border-navy-deep border-2 p-4 sm:p-6"
+          : cn(panel, "p-4 sm:p-6")
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={cycle.open ? "default" : "secondary"}>
+        <Badge
+          variant={cycle.open ? "default" : "secondary"}
+          className={cycle.open ? livePill : undefined}
+        >
           {cycle.open ? "Open" : "Closed"}
         </Badge>
         <p className="text-ink-muted text-body-sm">
           {cycle.open ? "Closes" : "Closed"} {formatDeadline(cycle.closesAt)}
         </p>
         {readOnly && (
-          <p className="text-ink-muted text-body-sm">Past cycle, read only.</p>
+          <p className="text-ink-muted text-body-sm">Past cycle, read only</p>
         )}
       </div>
       <div className="mt-4 grid">
@@ -295,10 +307,10 @@ export function CommitteeAdmin() {
   const [picked, setPicked] = useState<string | null>(null);
 
   if (cycles.isPending) {
-    return <Skeleton className="h-24 w-full rounded-[1.125rem]" />;
+    return <Skeleton className="h-24 w-full rounded" />;
   }
   if (cycles.error) {
-    return <QueryError query={cycles} />;
+    return <QueryError query={cycles} variant="card" />;
   }
 
   const data = cycles.data;
@@ -350,7 +362,7 @@ export function CommitteeAdmin() {
       {selected ? (
         <CommitteeInbox cycle={selected.id} />
       ) : (
-        <p className="text-ink-muted text-body">No applications yet.</p>
+        <EmptyState title="No applications yet" headingLevel="h2" />
       )}
     </>
   );

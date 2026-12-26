@@ -1,10 +1,12 @@
-import { ArrowRight } from "lucide-react";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { matchQuery, type Query } from "@tanstack/react-query";
+import { ArrowRight, QrCode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { EventRows } from "~/app/portal/_components/event-rows";
-import { KinCard } from "~/app/portal/_components/kin-card";
+import { KinBand } from "~/app/portal/_components/kin-card";
 import { semester, semesterLabel } from "~/lib/terms";
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
@@ -12,31 +14,49 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { Leaderboard } from "~/app/portal/_components/leaderboard";
 import { MemberCard } from "~/app/portal/_components/member-card";
-import { SignOutButton } from "~/app/portal/_components/portal-ui";
-import { formatMonth } from "~/app/portal/_lib/format";
+import {
+  formatClock,
+  formatDay,
+  formatEventTime,
+  formatShortMonth,
+} from "~/app/portal/_lib/format";
 import { requireSession } from "~/app/portal/_lib/session";
-import { raised } from "~/app/portal/_components/styles";
-import { Separator } from "~/components/ui/separator";
+import { checkInAction } from "~/app/portal/_components/styles";
+import { Toaster } from "~/components/ui/sonner";
 import { getCommitteeRecruiting, listNames } from "~/data/committee-recruiting";
 import { logLoadError } from "~/lib/log-error";
 import { cn } from "~/lib/utils";
 import { toMine as toApplication } from "~/rpc/committee";
 import { homeEvents } from "~/rpc/events";
+import { HydrateClient } from "~/rpc/hydrate";
 import { toMine as toSeat, toMyGroup } from "~/rpc/mentorship";
-import { load } from "~/rpc/server";
+import { load, prefetch } from "~/rpc/server";
 import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
+import { HomeTabs } from "./home-tabs";
+import { HomeUpcoming } from "./home-upcoming";
 import PortalLoading from "./loading";
 
 export const metadata: Metadata = {
   title: "My card",
 };
 
-const shortcut =
-  "hover:bg-dino-pale active:bg-dino-pale flex min-h-[3.25rem] items-center justify-between gap-4 px-1 py-3";
+const upcomingKey = createConnectQueryKey({
+  schema: EventService.method.upcoming,
+  cardinality: "finite",
+});
 
 /**
- * The whole member portal, on one screen: the card is the heading, the check-in
- * is the one loud control, everything else is rows.
+ * The HTML carries one read, for the Upcoming tab's `useQuery`. The others are
+ * drawn here and stay on the server: a kin group holds its members' emails, and
+ * an application everything its member wrote.
+ */
+const sendsUpcoming = (query: Query) =>
+  query.state.status === "success" &&
+  matchQuery({ queryKey: upcomingKey }, query);
+
+/**
+ * The member's home: the points card, the check-in, KIN, then one list at a
+ * time behind tabs.
  */
 export default function PortalDashboard() {
   return (
@@ -77,209 +97,159 @@ async function DashboardBody() {
       load(CommitteeService.method.mine)
         .then(toApplication)
         .catch(() => null),
+      // For the Upcoming tab's `useQuery`. It never throws.
+      prefetch(EventService.method.upcoming, {}),
     ],
   );
-  const hasApplication = !!committee?.application;
   const { stats, attended, upcoming } = home;
 
   const open = upcoming.filter((event) => event.checkInOpen);
-  const toCheckIn = open.some((event) => event.attendedAt === null);
-
-  const checkInCard = (
-    <Link
-      href="/portal/check-in"
-      className={cn(
-        raised,
-        "bg-gold-bright border-navy-deep text-navy-deep group flex min-h-11 items-center justify-between gap-4 rounded-[1.125rem] border-2 px-5 py-7 sm:px-7",
-      )}
-    >
-      <span className="min-w-0">
-        <span className="block text-4xl leading-none font-black tracking-tight">
-          Check in
-        </span>
-        {open.length === 1 ? (
-          <span className="mt-3 flex flex-wrap items-baseline gap-x-3 font-bold">
-            <span className="min-w-0 break-words">{open[0]!.title}</span>
-            <span className="font-poster text-2xl whitespace-nowrap tabular-nums">
-              +{open[0]!.pointsValue}
-            </span>
-          </span>
-        ) : (
-          <span className="mt-3 block font-semibold">
-            Scan the QR on the screen
-          </span>
-        )}
-      </span>
-      <ArrowRight
-        aria-hidden="true"
-        className="size-9 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-1"
-      />
-    </Link>
+  // With nothing open the button stays, for an event opened since this render.
+  const toCheckIn =
+    open.length === 0 || open.some((event) => event.attendedAt === null);
+  const earned = new Map(
+    attended.map((event) => [event.id, event.pointsEarned]),
   );
-
-  // Below xl the two columns are one, and a check-in still to do leads it.
-  const stackedCheckIn = <div className="xl:hidden">{checkInCard}</div>;
+  const today = formatDay(new Date());
+  const term = semesterLabel(semester(new Date()));
 
   return (
-    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-10">
+    <div className="max-w-content mx-auto px-4 pt-1 pb-10 sm:px-6 lg:py-8">
       <h1 className="sr-only">My card</h1>
-      <div className="grid gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:items-start xl:gap-14">
-        <div className="grid gap-6 lg:gap-8">
-          {toCheckIn && stackedCheckIn}
+      <div className="mx-auto grid max-w-xl gap-6 lg:max-w-none lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10 xl:grid-cols-[26rem_minmax(0,1fr)] xl:gap-12">
+        <div className="grid gap-5">
           <MemberCard
             name={session.user.name ?? session.user.email ?? "Member"}
             memberSince={
-              stats.memberSince ? formatMonth(stats.memberSince) : null
+              stats.memberSince ? formatShortMonth(stats.memberSince) : null
             }
             totalPoints={stats.semester.totalPoints}
             totalEvents={stats.semester.totalEvents}
             tierPoints={stats.totalPoints}
-            term={semesterLabel(semester(new Date()))}
+            term={term}
           />
-          {!toCheckIn && stackedCheckIn}
+
+          <div className="grid gap-4">
+            {open.map((event) => (
+              <div key={event.id}>
+                <h2 className="text-navy-deep text-[1.3125rem] leading-tight font-extrabold break-words">
+                  {event.title}
+                </h2>
+                <p className="text-ink-muted mt-1">
+                  {[
+                    formatDay(event.startsAt) === today
+                      ? formatClock(event.startsAt)
+                      : formatEventTime(event.startsAt),
+                    event.location,
+                    `+${event.pointsValue} ${event.pointsValue === 1 ? "point" : "points"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+                {event.attendedAt !== null && (
+                  <p className="bg-dino-pale text-navy mt-3 flex min-h-14 items-center justify-center rounded text-lg font-extrabold">
+                    Checked in +{earned.get(event.id) ?? event.pointsValue}
+                  </p>
+                )}
+              </div>
+            ))}
+            {toCheckIn && (
+              <Link
+                href="/portal/check-in"
+                className={cn(
+                  checkInAction,
+                  "mb-1 flex w-[calc(100%-4px)] items-center justify-center gap-2.5 text-[1.1875rem]",
+                )}
+              >
+                <QrCode aria-hidden="true" className="size-[1.375rem]" />
+                Check in
+              </Link>
+            )}
+          </div>
+
           {kin && kin.status !== "withdrawn" && (
-            <KinCard
-              name={session.user.name ?? session.user.email ?? "Member"}
+            <KinBand
               role={kin.role}
               points={kin.points}
               groupName={kinGroup?.name}
             />
           )}
-        </div>
 
-        <div>
-          <div className="hidden xl:block">{checkInCard}</div>
-
-          <nav aria-label="Portal shortcuts" className="xl:mt-10">
-            <ul className="divide-navy-deep border-navy-deep divide-y-2 border-t-[3px] border-b-2">
-              {(
-                [
-                  {
-                    href: "/portal/events",
-                    title: "Upcoming events",
-                  },
-                  {
-                    href: "/portal/mentorship",
-                    title: "SASE KIN",
-                  },
-                  {
-                    href: "/portal/elections",
-                    title: "Elections",
-                  },
-                  {
-                    href: "/portal/resume",
-                    title: "Resume",
-                  },
-                  {
-                    href: "/portal/settings",
-                    title: "Settings",
-                  },
-                ] as const
-              ).map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className={shortcut}>
-                    <span className="text-navy-deep min-w-0 text-lg font-extrabold">
-                      {item.title}
-                    </span>
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="text-navy-deep size-5 shrink-0"
-                    />
-                  </Link>
-                </li>
-              ))}
-              {(!!recruiting?.open || hasApplication) && (
-                <li>
-                  <Link href="/portal/committees" className={shortcut}>
-                    <span className="min-w-0">
-                      <span className="text-navy-deep block text-lg font-extrabold">
-                        Committees
-                      </span>
-                      <span className="text-ink-muted mt-1 block text-sm">
-                        {recruiting?.open
-                          ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
-                          : "Your application"}
-                      </span>
-                    </span>
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="text-navy-deep size-5 shrink-0"
-                    />
-                  </Link>
-                </li>
-              )}
-            </ul>
-          </nav>
-
-          {open.length !== 1 && (
-            <EventRows
-              title="Open now"
-              empty={
-                <p className="text-ink-muted text-body-sm text-center">
-                  No open events.
-                </p>
-              }
-              rows={open.map((event) => ({
-                key: event.id,
-                title: event.title,
-                at: event.startsAt,
-                location: event.location,
-                points: event.pointsValue,
-                done: event.attendedAt !== null,
-                href: "/portal/check-in",
-              }))}
-            />
+          {(!!recruiting?.open || !!committee?.application) && (
+            <Link
+              href="/portal/committees"
+              className="border-sand hover:bg-cream flex min-h-14 items-center justify-between gap-4 border-y px-1 py-3"
+            >
+              <span className="min-w-0">
+                <span className="text-navy-deep block font-extrabold">
+                  Committees
+                </span>
+                <span className="text-ink-muted block text-sm">
+                  {recruiting?.open
+                    ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
+                    : "Your application"}
+                </span>
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="text-navy-deep size-5 shrink-0"
+              />
+            </Link>
           )}
-
-          <EventRows
-            title="Your check-ins"
-            count={
-              stats.totalEvents > 0
-                ? `${stats.totalEvents} · ${stats.totalPoints} pts`
-                : undefined
-            }
-            empty={
-              <div className="text-center">
-                <p className="text-navy-deep text-h3 font-extrabold">
-                  No check-ins yet.
-                </p>
-                {open.length > 0 && (
-                  <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-                    {`${open.length} ${open.length === 1 ? "event" : "events"} open now.`}
-                  </p>
-                )}
-              </div>
-            }
-            totalCount={stats.totalEvents}
-            rows={attended.map((event) => ({
-              key: event.id,
-              title: event.title,
-              at: event.startsAt,
-              location: event.location,
-              points: event.pointsEarned,
-              note: event.method === "manual" ? "Added by an officer" : null,
-            }))}
-          />
-
-          <Leaderboard
-            data={board}
-            label={`Leaderboard, ${semesterLabel(semester(new Date()))}`}
-            footer={
-              <Link
-                href="/portal/leaderboard"
-                className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
-              >
-                School year and all time
-              </Link>
-            }
-          />
-
-          <Separator className="bg-navy-deep mt-10 data-[orientation=horizontal]:h-0.5" />
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
-            <p className="text-ink-muted text-body-sm">{session.user.email}</p>
-            <SignOutButton />
-          </div>
         </div>
+
+        <HydrateClient shouldDehydrateQuery={sendsUpcoming}>
+          <div className="min-w-0">
+            <HomeTabs
+              upcoming={<HomeUpcoming />}
+              checkIns={
+                <>
+                  <EventRows
+                    label="Your check-ins"
+                    empty="No check-ins yet."
+                    totalCount={stats.totalEvents}
+                    rows={attended.map((event) => ({
+                      key: event.id,
+                      title: event.title,
+                      at: event.startsAt,
+                      points: event.pointsEarned,
+                      note:
+                        event.method === "manual"
+                          ? "Added by an officer"
+                          : null,
+                    }))}
+                  />
+                  {stats.totalEvents > 0 && (
+                    <p className="text-ink-muted mt-3 text-sm tabular-nums">
+                      All time: {stats.totalEvents}{" "}
+                      {stats.totalEvents === 1 ? "event" : "events"},{" "}
+                      {stats.totalPoints} points
+                    </p>
+                  )}
+                </>
+              }
+              leaderboard={
+                <Leaderboard
+                  data={board}
+                  heading={false}
+                  compact
+                  label={`Leaderboard, ${term}`}
+                  emptyMessage="No check-ins yet."
+                  footer={
+                    <Link
+                      href="/portal/leaderboard"
+                      className="text-navy mt-2 inline-flex min-h-11 items-center gap-2 font-extrabold"
+                    >
+                      Full leaderboard
+                      <ArrowRight aria-hidden="true" className="size-5" />
+                    </Link>
+                  }
+                />
+              }
+            />
+            <Toaster position="bottom-center" />
+          </div>
+        </HydrateClient>
       </div>
     </div>
   );

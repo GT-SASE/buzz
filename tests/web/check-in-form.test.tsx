@@ -120,7 +120,7 @@ describe("CheckInForm", () => {
     cameraFail.current = true;
     mount("");
 
-    expect(await screen.findByText("Camera is off.")).toBeTruthy();
+    expect(await screen.findByText("Camera is off")).toBeTruthy();
     expect(screen.getByText("This device has no camera.")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(checkIn).not.toHaveBeenCalled();
