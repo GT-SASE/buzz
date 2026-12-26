@@ -15,20 +15,13 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
+import { ruledList } from "~/app/portal/_components/styles";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatDate } from "~/app/portal/_lib/format";
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import {
@@ -49,148 +42,25 @@ const DEBOUNCE_MS = 250;
 /** Matches the router's input cap, so a long paste cannot become a zod error. */
 const SEARCH_MAX = 100;
 
-/**
- * Each sort has one fixed direction — a roster read "least recent first" is
- * nobody's question — so a header click picks a sort rather than flipping one.
- */
-const sorts = {
-  points: { direction: "descending", phrase: "highest first" },
-  name: { direction: "ascending", phrase: "A to Z" },
-  recent: { direction: "descending", phrase: "most recent first" },
-} as const;
+/** Name, role, tier, points, last check-in, where the list is wide enough. */
+const columns =
+  "@2xl:grid-cols-[minmax(0,1fr)_6rem_7.5rem_4.5rem_7.5rem] @2xl:gap-x-4";
 
-const columnHeading = "h-auto py-3";
-
-function SortHeader({
-  label,
-  sortKey,
-  sort,
-  onSort,
-  className,
-}: {
-  label: string;
-  sortKey: SortKey;
-  sort: SortKey;
-  onSort: (next: SortKey) => void;
-  className?: string;
-}) {
-  const active = sort === sortKey;
-  const { direction, phrase } = sorts[sortKey];
-
+function ColumnNames() {
   return (
-    <TableHead
-      aria-sort={active ? direction : "none"}
-      className={cn(columnHeading, className)}
+    <div
+      aria-hidden="true"
+      className={cn(
+        "text-ink-muted hidden pb-2 text-[0.8125rem] font-bold @2xl:grid",
+        columns,
+      )}
     >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        aria-label={
-          active ? `${label}, sorted ${phrase}` : `Sort by ${label}, ${phrase}`
-        }
-        className={cn(
-          "inline-flex min-h-11 items-center gap-1.5",
-          active ? "text-navy-deep" : "hover:text-navy-deep",
-        )}
-      >
-        {label}
-        {/* Held in the layout when inactive so the heading does not jump, and
-            so the arrow — not colour alone — marks the sorted column. */}
-        <span aria-hidden="true" className={active ? "" : "opacity-0"}>
-          {direction === "ascending" ? "↑" : "↓"}
-        </span>
-      </button>
-    </TableHead>
-  );
-}
-
-function RosterTable({
-  sort,
-  onSort,
-  children,
-}: {
-  sort: SortKey;
-  onSort: (next: SortKey) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-      <Table label="Members" className="min-w-[44rem] text-left">
-        <TableCaption className="sr-only">Members</TableCaption>
-        <TableHeader>
-          <TableRow>
-            {/* w-full on the one elastic column; the rest hug their text. */}
-            <SortHeader
-              label="Name"
-              sortKey="name"
-              sort={sort}
-              onSort={onSort}
-              className="w-full pr-6 font-semibold"
-            />
-            <TableHead className={cn(columnHeading, "pr-6")}>Role</TableHead>
-            <TableHead className={cn(columnHeading, "pr-6")}>
-              Class of
-            </TableHead>
-            <SortHeader
-              label="All-time points"
-              sortKey="points"
-              sort={sort}
-              onSort={onSort}
-              className="pr-6 text-right font-semibold"
-            />
-            <TableHead className={cn(columnHeading, "pr-6 text-right")}>
-              Events
-            </TableHead>
-            <SortHeader
-              label="Last check-in"
-              sortKey="recent"
-              sort={sort}
-              onSort={onSort}
-              className="text-right font-semibold"
-            />
-          </TableRow>
-        </TableHeader>
-        <TableBody>{children}</TableBody>
-      </Table>
+      <span>Name</span>
+      <span>Role</span>
+      <span>Tier</span>
+      <span className="text-right">All-time</span>
+      <span className="text-right">Last check-in</span>
     </div>
-  );
-}
-
-function MemberCard({
-  member,
-  graduationYear,
-}: {
-  member: Member;
-  graduationYear: number | undefined;
-}) {
-  return (
-    <li>
-      <Link
-        href={`/portal/admin/members/${member.id}`}
-        className="border-navy-deep block min-h-11 rounded-[1.125rem] border-2 bg-white p-4 transition-colors"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-navy-deep text-base font-extrabold">
-            {member.name ?? "—"}
-          </p>
-          <RoleBadge role={member.role} className="shrink-0" />
-        </div>
-        <p className="text-ink-muted text-body-sm mt-1 break-all">
-          {member.email}
-        </p>
-        <div className="border-navy-deep text-ink-muted text-body-sm mt-3 flex items-center justify-between border-t-2 pt-2.5 tabular-nums">
-          <span>
-            {member.totalPoints} pts all time · {member.totalEvents}{" "}
-            {member.totalEvents === 1 ? "event" : "events"}
-            {graduationYear ? ` · Class of ${graduationYear}` : ""}
-          </span>
-          <span>
-            Last:{" "}
-            {member.lastCheckInAt ? formatDate(member.lastCheckInAt) : "never"}
-          </span>
-        </div>
-      </Link>
-    </li>
   );
 }
 
@@ -202,72 +72,64 @@ function MemberRow({
   graduationYear: number | undefined;
 }) {
   return (
-    <TableRow>
-      <TableCell className="py-3.5 pr-6 whitespace-normal">
-        {/* A real anchor, so middle-click and open-in-new-tab work. The label
-            carries the email when there is no name to read out. */}
-        <Link
-          href={`/portal/admin/members/${member.id}`}
-          aria-label={member.name ?? `Member ${member.email}`}
-          className="text-navy-deep hover:text-gold-ink inline-flex min-h-9 items-center text-base font-extrabold"
-        >
-          {member.name ?? "—"}
-        </Link>
-        <p className="text-ink-muted text-body-sm wrap-anywhere">
-          {member.email}
-        </p>
-      </TableCell>
-
-      <TableCell className="py-3.5 pr-6">
-        <RoleBadge role={member.role} />
-      </TableCell>
-
-      <TableCell className="text-ink-muted text-body-sm py-3.5 pr-6 tabular-nums">
-        {graduationYear ?? "—"}
-      </TableCell>
-
-      <TableCell className="text-navy-deep py-3.5 pr-6 text-right font-bold tabular-nums">
-        {member.totalPoints}
-      </TableCell>
-
-      <TableCell className="text-ink-muted py-3.5 pr-6 text-right tabular-nums">
-        {member.totalEvents}
-      </TableCell>
-
-      <TableCell className="text-ink-muted text-body-sm py-3.5 text-right tabular-nums">
-        {member.lastCheckInAt ? formatDate(member.lastCheckInAt) : "Never"}
-      </TableCell>
-    </TableRow>
+    <li>
+      {/* The whole row is the link, so middle-click opens it anywhere. */}
+      <Link
+        href={`/portal/admin/members/${member.id}`}
+        className={cn(
+          "hover:bg-cream grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3",
+          columns,
+        )}
+      >
+        <span className="min-w-0">
+          <span className="text-navy-deep block font-extrabold break-words">
+            {member.name ?? "—"}
+          </span>
+          <span className="text-ink-muted block text-sm wrap-anywhere">
+            {member.email}
+          </span>
+          <span className="text-ink-muted block text-[0.8125rem] tabular-nums">
+            {graduationYear !== undefined && (
+              <>
+                Class of <span>{graduationYear}</span>,{" "}
+              </>
+            )}
+            {member.totalEvents} {member.totalEvents === 1 ? "event" : "events"}
+          </span>
+        </span>
+        <span className="self-start @2xl:self-center">
+          <RoleBadge role={member.role} />
+        </span>
+        <span className="text-ink-muted col-span-2 flex flex-wrap gap-x-3 text-sm tabular-nums @2xl:contents">
+          <span>{tierFor(member.totalPoints).name}</span>
+          <span className="text-navy-deep font-extrabold @2xl:text-right">
+            {member.totalPoints}
+            <span className="@2xl:sr-only"> pts all time</span>
+          </span>
+          <span className="@2xl:text-right">
+            <span className="@2xl:sr-only">Last check-in </span>
+            {member.lastCheckInAt ? formatDate(member.lastCheckInAt) : "never"}
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
 function SkeletonRows() {
   return (
-    <>
+    <ul className={ruledList}>
       {Array.from({ length: 6 }, (_, index) => (
-        <TableRow key={index}>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="mt-2 h-3 w-52" />
-          </TableCell>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="h-5 w-16 rounded-full" />
-          </TableCell>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="h-4 w-10" />
-          </TableCell>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="ml-auto h-4 w-8" />
-          </TableCell>
-          <TableCell className="py-4 pr-6">
-            <Skeleton className="ml-auto h-4 w-8" />
-          </TableCell>
-          <TableCell className="py-4">
-            <Skeleton className="ml-auto h-4 w-24" />
-          </TableCell>
-        </TableRow>
+        <li key={index} className="flex items-center gap-4 py-3">
+          <div className="grid flex-1 gap-2">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="h-3 w-52 max-w-full rounded" />
+          </div>
+          <Skeleton className="h-5 w-16 rounded-sm" />
+          <Skeleton className="h-4 w-24 rounded" />
+        </li>
       ))}
-    </>
+    </ul>
   );
 }
 
@@ -418,9 +280,9 @@ export function MembersTable() {
   };
 
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="w-full max-w-sm">
+    <div className="mt-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-56 flex-1">
           <Field label="Search members" htmlFor="member-search">
             <Input
               id="member-search"
@@ -437,63 +299,40 @@ export function MembersTable() {
               className={cn(inputClass, "h-11")}
             />
           </Field>
-          {/* The desktop table sorts from its headers; phones get this. */}
-          <div className="mt-4 md:hidden">
-            <Field label="Sort by" htmlFor="member-sort">
-              <select
-                id="member-sort"
-                value={sort}
-                onChange={(event) => changeSort(event.target.value as SortKey)}
-                className={cn(inputClass, "h-11 w-full bg-white px-3")}
-              >
-                <option value="points">Points</option>
-                <option value="name">Name</option>
-                <option value="recent">Last check-in</option>
-              </select>
-            </Field>
-          </div>
         </div>
-
-        <div className="hidden flex-col items-start sm:flex sm:items-end">
-          <Action
-            onClick={() => void exportRoster()}
-            disabled={exporting || total === 0}
-            className="min-h-11"
-          >
-            {exporting ? "Exporting..." : "Export CSV"}
-          </Action>
+        <div className="min-w-40 flex-1 sm:flex-none">
+          <Field label="Sort by" htmlFor="member-sort">
+            <select
+              id="member-sort"
+              value={sort}
+              onChange={(event) => changeSort(event.target.value as SortKey)}
+              className={cn(inputClass, "h-11 w-full bg-white px-3")}
+            >
+              <option value="points">Points</option>
+              <option value="name">Name</option>
+              <option value="recent">Last check-in</option>
+            </select>
+          </Field>
         </div>
+        <Action
+          onClick={() => void exportRoster()}
+          disabled={exporting || total === 0}
+          className="min-h-11"
+        >
+          {exporting ? "Exporting..." : "Export CSV"}
+        </Action>
       </div>
 
-      <div className="mt-8" aria-busy={stale}>
+      <div className="@container mt-6" aria-busy={stale}>
         {listing.error ? (
           <QueryError
             query={listing}
             variant="card"
             title="Could not load members."
-            className="border-navy-deep"
           />
         ) : listing.isPending ? (
-          // inert as well as hidden: the sort headers are real buttons, and a
-          // focusable control inside an aria-hidden subtree is a trap.
-          <div aria-hidden="true" inert>
-            <ul className="grid gap-3 md:hidden">
-              {Array.from({ length: 4 }, (_, index) => (
-                <li
-                  key={index}
-                  className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
-                >
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="mt-2 h-3 w-48" />
-                  <Skeleton className="mt-3 h-3 w-24" />
-                </li>
-              ))}
-            </ul>
-            <div className="hidden md:block">
-              <RosterTable sort={sort} onSort={changeSort}>
-                <SkeletonRows />
-              </RosterTable>
-            </div>
+          <div aria-hidden="true">
+            <SkeletonRows />
           </div>
         ) : members.length > 0 ? (
           <div
@@ -502,54 +341,38 @@ export function MembersTable() {
               stale && "opacity-60",
             )}
           >
-            <ul className="grid gap-3 md:hidden">
+            <ColumnNames />
+            <ul aria-label="Members" className={ruledList}>
               {members.map((member) => (
-                <MemberCard
+                <MemberRow
                   key={member.id}
                   member={member}
                   graduationYear={years?.[member.id]}
                 />
               ))}
             </ul>
-            <div className="hidden md:block">
-              <RosterTable sort={sort} onSort={changeSort}>
-                {members.map((member) => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    graduationYear={years?.[member.id]}
-                  />
-                ))}
-              </RosterTable>
-            </div>
           </div>
         ) : offset > 0 ? (
           // A page past the end of a result set that shrank. Without this the
           // search empty state claims there are no matches while page 1 has them.
-          <EmptyState title="Nothing on this page.">
+          <EmptyState title="Nothing on this page." headingLevel="h2">
             <Action onClick={() => goTo(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : term.length > 0 ? (
-          <EmptyState title={`No members match "${term}".`}>
+          <EmptyState title={`No members match "${term}".`} headingLevel="h2">
             <Action onClick={clearSearch} className="min-h-11">
               Clear the search
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState title="No members yet." />
+          <EmptyState title="No members yet." headingLevel="h2" />
         )}
       </div>
 
       {!listing.error && (
-        <div
-          className={cn(
-            "mt-4 flex flex-wrap items-center justify-between gap-4",
-            (total > PAGE_SIZE || offset > 0) &&
-              "border-navy-deep rounded-[1.125rem] border-2 bg-white p-4",
-          )}
-        >
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           {/* The only thing that tells a screen reader the page moved, and the
               one region the export reports into rather than opening a second. */}
           <p
@@ -560,14 +383,6 @@ export function MembersTable() {
             {exportStatus ? ` · ${exportStatus}` : ""}
           </p>
 
-          <Action
-            onClick={() => void exportRoster()}
-            disabled={exporting || total === 0}
-            className="min-h-11 sm:hidden"
-          >
-            {exporting ? "Exporting..." : "Export CSV"}
-          </Action>
-
           {/* Both disabled while the rows are stale: `total` still describes
               the previous result set, so Next would page past the end of a
               narrower search that has not landed yet. */}
@@ -576,14 +391,14 @@ export function MembersTable() {
               <Action
                 disabled={stale || offset === 0}
                 onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}
-                className="min-h-11 px-4 text-sm font-semibold"
+                className="min-h-11 px-4"
               >
                 Previous
               </Action>
               <Action
                 disabled={stale || offset + PAGE_SIZE >= total}
                 onClick={() => goTo(offset + PAGE_SIZE)}
-                className="min-h-11 px-4 text-sm font-semibold"
+                className="min-h-11 px-4"
               >
                 Next
               </Action>

@@ -11,7 +11,7 @@
  * site sets its own.
  */
 body:has(.portal-scope) {
-  --primary: var(--navy-deep);
+  --primary: var(--navy);
   --secondary: var(--dino-pale);
   --secondary-foreground: var(--navy-deep);
   --accent: var(--dino-pale);
@@ -30,19 +30,19 @@ body:has(.portal-scope) {
     [data-slot="alert-dialog-cancel"]
   ) {
     &.rounded-md {
-      border-radius: 9999px;
+      border-radius: 0.25rem;
     }
     &.font-medium {
-      font-weight: 700;
+      font-weight: 800;
     }
     &.border {
       border-width: 2px;
       --tw-shadow: 0 0 #0000;
     }
     &.bg-primary:hover {
-      background-color: var(--navy);
+      background-color: var(--navy-deep);
     }
-    /* A call site with its own press (`raised`) keeps it. */
+    /* A call site with its own press (`checkInAction`) keeps it. */
     &:not([class*="active:"]):active {
       @media (prefers-reduced-motion: no-preference) {
         translate: 0 1px;
@@ -61,7 +61,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-md {
-      border-radius: 0.75rem;
+      border-radius: 0.25rem;
     }
     &.bg-transparent {
       background-color: var(--paper);
@@ -82,7 +82,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-xl {
-      border-radius: 1.125rem;
+      border-radius: 0.5rem;
     }
     &.shadow-sm {
       --tw-shadow: 0 0 #0000;
@@ -95,7 +95,7 @@ body:has(.portal-scope) {
 
   [data-slot="alert"] {
     &.rounded-lg {
-      border-radius: 1.125rem;
+      border-radius: 0.25rem;
     }
     &.text-destructive {
       border-color: var(--destructive);
@@ -106,26 +106,28 @@ body:has(.portal-scope) {
     font-weight: 800;
   }
 
-  [data-slot="table-row"].border-b {
-    border-bottom-width: 2px;
+  /* Tables read as the portal's ruled lists: 1px sand, names on the edge. */
+  [data-slot="table"] {
+    border-bottom: 1px solid var(--sand);
   }
 
-  [data-slot="table-header"] [data-slot="table-row"] {
-    border-bottom-width: 3px;
-  }
-
-  /* The panel around a table already closes it. */
-  [data-slot="table-body"] [data-slot="table-row"]:last-child {
-    border-bottom-width: 0;
+  [data-slot="table-row"] {
+    border-color: var(--sand);
   }
 
   [data-slot="table-head"] {
+    font-size: 0.8125rem;
+
     &.font-medium {
-      font-weight: 800;
+      font-weight: 700;
     }
     &.text-foreground {
-      color: var(--navy-deep);
+      color: var(--ink-muted);
     }
+  }
+
+  :is([data-slot="table-head"], [data-slot="table-cell"]):first-child {
+    padding-left: 0;
   }
 
   :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
@@ -137,7 +139,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-lg {
-      border-radius: 1.125rem;
+      border-radius: 0.5rem;
     }
     &.shadow-lg {
       --tw-shadow: 6px 6px 0 var(--navy-deep);
@@ -171,7 +173,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-md {
-      border-radius: 0.75rem;
+      border-radius: 0.25rem;
     }
     &.shadow-md {
       --tw-shadow: 4px 4px 0 var(--navy-deep);
@@ -210,7 +212,7 @@ body:has(.portal-scope) {
 
   /* Sonner sets this inline on the toaster, so it takes !important. */
   [data-sonner-toaster] {
-    --border-radius: 1.125rem !important;
+    --border-radius: 0.5rem !important;
   }
 
   /* A native select, drawn as the custom one: its chevron, 14px in. */
@@ -249,16 +251,17 @@ body:has(.portal-scope) {
 }
 
 /*
- * The phone's bottom bar (portal-sidebar.tsx) is fixed over the page. Keep the
- * end of every page, a focused control and the toasts clear of it.
+ * The phone's bottom bar (portal-sidebar.tsx) floats over the page, 68px tall
+ * and 12px clear of the safe area. Keep the end of every page, a focused
+ * control and the toasts clear of it.
  */
 @media (width < 64rem) {
   html:has(.portal-tabs) {
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 
   body:has(.portal-tabs) {
-    --tab-bar: calc(4rem + 2px + env(safe-area-inset-bottom));
+    --tab-bar: calc(68px + 1.5rem + env(safe-area-inset-bottom));
 
     #content {
       padding-bottom: var(--tab-bar);

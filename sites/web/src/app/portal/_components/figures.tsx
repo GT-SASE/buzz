@@ -1,9 +1,12 @@
-import { panel } from "~/app/portal/_components/styles";
+import { display } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
-export const figureGrid = "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4";
+/** A page's figures as one ruled strip: a `<dl>` of `Figure`s. */
+export const figureStrip =
+  "border-navy-deep border-b-sand grid grid-cols-2 gap-x-6 gap-y-3 border-t-2 border-b py-3.5 lg:flex lg:flex-wrap lg:justify-between";
 
+/** A big number, what it counts, and any notes under them. */
 export function Figure({
   label,
   value,
@@ -11,33 +14,30 @@ export function Figure({
 }: {
   label: string;
   value: string;
-  note: React.ReactNode;
+  note?: React.ReactNode;
 }) {
   return (
-    <div className={cn(panel, "flex flex-col p-4 sm:p-5")}>
-      <dt className="text-navy-deep text-body-sm font-bold">{label}</dt>
-      <dd className="mt-3">
-        <span className="font-poster text-navy-deep block text-4xl leading-none tabular-nums sm:text-5xl">
-          {value}
-        </span>
-        <span className="text-ink-muted text-body-sm mt-2 block tabular-nums">
-          {note}
-        </span>
+    // The number is drawn first and read after its name.
+    <div className="flex flex-wrap content-start items-baseline gap-x-2">
+      <dt className="text-ink-muted order-2 text-[0.9375rem]">{label}</dt>
+      <dd className={cn(display, "order-1 text-[1.625rem] leading-none")}>
+        {value}
       </dd>
+      {note && (
+        <dd className="text-ink-muted order-3 mt-1 basis-full text-[0.8125rem] tabular-nums">
+          {note}
+        </dd>
+      )}
     </div>
   );
 }
 
-/** Four placeholder figures, the same grid the real ones fill. */
+/** Four placeholder figures, in the strip the real ones fill. */
 export function FigureSkeletons() {
   return (
-    <div className={figureGrid}>
+    <div className={figureStrip}>
       {[0, 1, 2, 3].map((figure) => (
-        <div key={figure} className={cn(panel, "p-4 sm:p-5")}>
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="mt-3 h-10 w-20 sm:h-12" />
-          <Skeleton className="mt-2 h-4 w-28 max-w-full" />
-        </div>
+        <Skeleton key={figure} className="h-7 w-32 max-w-full" />
       ))}
     </div>
   );

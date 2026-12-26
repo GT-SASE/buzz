@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { Section } from "~/components/site";
+import { page as pageBox } from "~/app/portal/_components/styles";
 import { RpcProvider } from "~/rpc/client";
 import { PageBreadcrumb } from "../page-breadcrumb";
 import { PageEditor } from "../page-editor";
@@ -12,11 +12,11 @@ export default async function NewPagePage() {
   await requireOfficer("/portal/admin/pages/new");
 
   return (
-    <Section size="sm">
+    <div className={pageBox}>
       <PageBreadcrumb current="New page" />
       <RpcProvider>
         <PageEditor />
       </RpcProvider>
-    </Section>
+    </div>
   );
 }

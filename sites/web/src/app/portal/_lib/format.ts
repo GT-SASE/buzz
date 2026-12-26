@@ -52,6 +52,46 @@ export function formatEventTime(value: Date | string | number) {
     : dateTimeAndYear.format(date);
 }
 
+const weekdayAndDay = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: CHAPTER_ZONE,
+});
+
+/** "Sat, Jan 23", with the year when it is not this one. */
+export function formatDay(value: Date | string | number) {
+  const date = asRenderableDate(value);
+  if (!date) return "—";
+  return yearOnly.format(date) === yearOnly.format(new Date())
+    ? weekdayAndDay.format(date)
+    : `${weekdayAndDay.format(date)}, ${yearOnly.format(date)}`;
+}
+
+const clock = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: CHAPTER_ZONE,
+});
+
+/** "6:30 PM". */
+export function formatClock(value: Date | string | number) {
+  const date = asRenderableDate(value);
+  return date ? clock.format(date) : "—";
+}
+
+const shortMonth = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: CHAPTER_ZONE,
+});
+
+/** "Aug 2026", where the long month does not fit. */
+export function formatShortMonth(value: Date | string | number) {
+  const date = asRenderableDate(value);
+  return date ? shortMonth.format(date) : "—";
+}
+
 const deadline = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
   month: "short",

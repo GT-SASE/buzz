@@ -113,7 +113,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
       <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <h1
           className={cn(
-            "font-poster min-w-0 break-words text-white landscape:flex-1",
+            "font-display min-w-0 font-bold break-words text-white landscape:flex-1",
             // A long title is smaller, so all of it fits above the QR.
             (event?.title.length ?? 0) > 40
               ? "text-[clamp(1.25rem,min(3.2vw,6vh),4rem)] leading-[0.95]"
@@ -123,7 +123,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
           {event?.title ?? "Loading"}
         </h1>
         {detail.data && (
-          <Badge className="bg-gold-bright text-navy-deep border-transparent px-5 py-1.5 text-[clamp(1.125rem,1.9vw,2.25rem)] leading-none font-extrabold tabular-nums">
+          <Badge className="text-navy-deep rounded border-transparent bg-white px-5 py-1.5 text-[clamp(1.125rem,1.9vw,2.25rem)] leading-none font-extrabold tabular-nums">
             {`${detail.data.rosterTotal} checked in`}
           </Badge>
         )}
@@ -132,10 +132,10 @@ export function PresentScreen({ eventId }: { eventId: string }) {
       <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-center">
         {closed ? (
           <div className="text-center">
-            <p className="font-poster text-[clamp(2.5rem,7vw,7rem)] leading-[0.9] text-white">
+            <p className="font-display text-[clamp(2.5rem,7vw,7rem)] leading-[0.9] font-bold text-white">
               {detail.data?.notYetOpen && event?.checkInEnabled
-                ? "Check-in opens soon."
-                : "Check-in is closed."}
+                ? "Check-in opens soon"
+                : "Check-in is closed"}
             </p>
             {why && (
               <p className="mt-8 text-[clamp(1.125rem,1.8vw,2rem)] font-semibold text-white">
@@ -153,11 +153,11 @@ export function PresentScreen({ eventId }: { eventId: string }) {
                 showCode
                 codeClassName="text-[clamp(1rem,2vw,1.75rem)] text-white"
                 statusClassName="text-[clamp(1.125rem,2.2vw,2.25rem)]"
-                className="aspect-square h-full max-h-[min(66vh,40rem)] w-auto max-w-full rounded-[1.125rem] bg-white p-5 sm:p-8"
+                className="aspect-square h-full max-h-[min(66vh,40rem)] w-auto max-w-full rounded bg-white p-5 sm:p-8"
               />
             </div>
             <div className="shrink-0 text-center landscape:max-w-[30vw] landscape:text-left">
-              <p className="text-gold-bright text-[clamp(1rem,3vw,3.5rem)] leading-tight font-black">
+              <p className="text-[clamp(1rem,3vw,3.5rem)] leading-tight font-black text-white">
                 Scan to check in
               </p>
             </div>

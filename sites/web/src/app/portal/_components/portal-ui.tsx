@@ -1,21 +1,20 @@
 import { PageTitle } from "~/app/portal/_components/page-title";
+import { emptyPanel, sectionTitle } from "~/app/portal/_components/styles";
 import { SaseDino } from "~/components/site";
-import { Card, CardContent } from "~/components/ui/card";
+import { cn } from "~/lib/utils";
 
 /** Portal masthead. Quieter than the marketing `PageHeader` on purpose. */
 export function PortalHeader({
   title,
-  body,
   aside,
 }: {
   title: string;
-  body?: string;
   aside?: React.ReactNode;
 }) {
   return (
-    <section className="px-5 pt-5 sm:px-6 sm:pt-10">
+    <section className="px-5 pt-5 sm:px-6 sm:pt-8">
       <div className="max-w-content mx-auto">
-        <PageTitle title={title} body={body} aside={aside} />
+        <PageTitle title={title} aside={aside} />
       </div>
     </section>
   );
@@ -35,24 +34,20 @@ export function EmptyState({
   headingLevel?: "h2" | "h3";
 }) {
   return (
-    <Card className="border-dashed py-10 text-center">
-      <CardContent>
-        <SaseDino className="mx-auto mb-4 h-20" />
-        <Heading className="text-navy-deep text-h3 font-extrabold text-balance">
-          {title}
-        </Heading>
-        {body && (
-          <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-            {body}
-          </p>
-        )}
-        {children && (
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {children}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <div className={emptyPanel}>
+      <SaseDino className="mx-auto mb-4 h-16" />
+      <Heading className={cn(sectionTitle, "text-balance")}>{title}</Heading>
+      {body && (
+        <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
+          {body}
+        </p>
+      )}
+      {children && (
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 

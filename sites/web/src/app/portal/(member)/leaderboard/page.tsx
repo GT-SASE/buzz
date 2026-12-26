@@ -4,9 +4,9 @@ import { Suspense } from "react";
 
 import { Leaderboard } from "~/app/portal/_components/leaderboard";
 import { PageTitle } from "~/app/portal/_components/page-title";
+import { choice, page } from "~/app/portal/_components/styles";
 import { firstParam } from "~/app/portal/_lib/paths";
 import { requireSession } from "~/app/portal/_lib/session";
-import { cn } from "~/lib/utils";
 import { load } from "~/rpc/server";
 import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
@@ -57,58 +57,59 @@ async function LeaderboardBody({
     });
 
   const now = new Date();
-  const tabs: { period: Period; label: string; note: string }[] = [
+  const tabs: { period: Period; label: string; note?: string }[] = [
     {
       period: "semester",
       label: "This semester",
       note: semesterLabel(semester(now)),
     },
     { period: "year", label: "This school year", note: schoolYear(now) },
-    { period: "all", label: "All time", note: "Since the chapter began" },
+    { period: "all", label: "All time" },
   ];
   const current = tabs.find((tab) => tab.period === period)!;
 
   return (
-    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-6 sm:py-10">
-      <PageTitle kicker={current.note} title="Leaderboard" />
-      <nav aria-label="Leaderboard period" className="mt-5">
-        <ul className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
-            <li key={tab.period}>
-              <Link
-                href={
-                  tab.period === "semester"
-                    ? "/portal/leaderboard"
-                    : `/portal/leaderboard?period=${tab.period}`
-                }
-                aria-current={tab.period === period ? "page" : undefined}
-                className={cn(
-                  "border-navy-deep focus-visible:ring-navy inline-flex min-h-11 items-center rounded-full border-2 px-4 text-sm font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-safe:active:translate-y-px",
-                  tab.period === period
-                    ? "bg-navy-deep border-navy-deep text-white"
-                    : "text-navy-deep hover:bg-dino-pale",
-                )}
-              >
-                {tab.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <div className={page}>
+      <PageTitle title="Leaderboard" />
+      <div className="max-w-3xl">
+        <nav aria-label="Leaderboard period" className="mt-5">
+          <ul className="flex flex-wrap gap-1">
+            {tabs.map((tab) => (
+              <li key={tab.period}>
+                <Link
+                  href={
+                    tab.period === "semester"
+                      ? "/portal/leaderboard"
+                      : `/portal/leaderboard?period=${tab.period}`
+                  }
+                  aria-current={tab.period === period ? "page" : undefined}
+                  className={`${choice} inline-flex items-center`}
+                >
+                  {tab.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {current.note && (
+          <p className="text-ink-muted mt-2 mb-3 text-sm">{current.note}</p>
+        )}
 
-      <Leaderboard
-        data={board}
-        heading={false}
-        emptyMessage="No check-ins yet."
-        footer={
-          <Link
-            href="/portal/settings"
-            className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
-          >
-            Hide my name
-          </Link>
-        }
-      />
+        <Leaderboard
+          data={board}
+          heading={false}
+          tiered={period === "all"}
+          emptyMessage="No check-ins yet."
+          footer={
+            <Link
+              href="/portal/settings"
+              className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+            >
+              Hide my name
+            </Link>
+          }
+        />
+      </div>
     </div>
   );
 }

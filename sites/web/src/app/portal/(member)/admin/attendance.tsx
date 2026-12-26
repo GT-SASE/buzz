@@ -9,8 +9,8 @@ import {
   type ChapterServiceAttendanceResponse,
 } from "@buzz/contract/gen/buzz/v1/chapter_pb";
 
+import { choice, sectionTitle } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
-import { cn } from "~/lib/utils";
 import { turnout as turnoutView, type Turnout } from "~/rpc/shapes-a";
 import { Legend, RsvpBars, TurnoutChart, TurnoutTable } from "./turnout-charts";
 
@@ -36,28 +36,20 @@ function PeriodSwitch({
     <div
       role="radiogroup"
       aria-label="Attendance period"
-      className="border-navy-deep grid grid-cols-2 gap-1 rounded-[1.375rem] border-2 bg-white p-1 sm:flex sm:flex-wrap sm:rounded-full"
+      className="flex flex-wrap gap-1"
     >
-      {periods.map((period) => {
-        const selected = period.id === value;
-        return (
-          <button
-            key={period.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(period.id)}
-            className={cn(
-              "min-h-11 rounded-full px-3 py-1.5 text-sm font-bold transition-colors motion-safe:active:translate-y-px sm:min-h-9 sm:text-xs",
-              selected
-                ? "bg-navy-deep text-white"
-                : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale",
-            )}
-          >
-            {period.label}
-          </button>
-        );
-      })}
+      {periods.map((period) => (
+        <button
+          key={period.id}
+          type="button"
+          role="radio"
+          aria-checked={period.id === value}
+          onClick={() => onChange(period.id)}
+          className={choice}
+        >
+          {period.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -80,7 +72,7 @@ function PeriodSummary({ data }: { data: Attendance }) {
   );
 }
 
-const panel = "border-navy-deep bg-white rounded-[1.125rem] border-2 p-5";
+const panel = "border-sand border-t pt-5";
 
 function Charts({ turnout }: { turnout: Turnout }) {
   return (
@@ -160,7 +152,7 @@ function AttendanceSkeleton() {
   return (
     <div aria-hidden="true" className="mt-6">
       <Skeleton className="h-5 w-3/4 max-w-lg" />
-      <div className="border-navy-deep mt-6 rounded-[1.125rem] border-2 bg-white p-5">
+      <div className="border-sand mt-6 border-t pt-5">
         <Skeleton className="h-4 w-40" />
         <Skeleton className="mt-4 h-52 w-full" />
       </div>
@@ -168,7 +160,7 @@ function AttendanceSkeleton() {
   );
 }
 
-/** Attendance over a chosen window. Sits under the chapter figures. */
+/** Attendance over a chosen window: the events page's Turnout view. */
 export function Attendance() {
   const [period, setPeriod] = useState<Period>("semester");
   const attendance = useQuery(
@@ -183,39 +175,27 @@ export function Attendance() {
   );
 
   return (
-    <section
-      aria-labelledby="attendance-heading"
-      className="border-navy-deep border-b-2 py-8 sm:py-10"
-    >
-      <div className="max-w-content mx-auto px-5 sm:px-6">
-        <div>
-          <div className="border-navy-deep flex flex-col gap-4 border-b-[3px] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2
-                id="attendance-heading"
-                className="text-navy-deep text-xl font-extrabold tracking-tight"
-              >
-                Attendance over time
-              </h2>
-            </div>
-            <PeriodSwitch value={period} onChange={setPeriod} />
-          </div>
+    <section aria-labelledby="attendance-heading" className="mt-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 id="attendance-heading" className={sectionTitle}>
+          Attendance over time
+        </h2>
+        <PeriodSwitch value={period} onChange={setPeriod} />
+      </div>
 
-          <div aria-live="polite" aria-busy={attendance.isPending}>
-            {attendance.data ? (
-              <AttendanceBody data={attendance.data} turnout={turnout.data} />
-            ) : attendance.error ? (
-              <p className="text-ink-muted text-body-sm mt-6">
-                Attendance could not load.
-              </p>
-            ) : (
-              <>
-                <p className="sr-only">Loading attendance.</p>
-                <AttendanceSkeleton />
-              </>
-            )}
-          </div>
-        </div>
+      <div aria-live="polite" aria-busy={attendance.isPending}>
+        {attendance.data ? (
+          <AttendanceBody data={attendance.data} turnout={turnout.data} />
+        ) : attendance.error ? (
+          <p className="text-ink-muted text-body-sm mt-6">
+            Attendance could not load.
+          </p>
+        ) : (
+          <>
+            <p className="sr-only">Loading attendance.</p>
+            <AttendanceSkeleton />
+          </>
+        )}
       </div>
     </section>
   );

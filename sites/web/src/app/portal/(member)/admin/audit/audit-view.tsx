@@ -11,9 +11,9 @@ import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { choice, ruledList } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -49,7 +49,7 @@ type View = "log" | "ledger";
 const DEBOUNCE_MS = 250;
 const SEARCH_MAX = 100;
 
-const columnHeading = "h-auto py-3";
+const columnHeading = "text-ink-muted h-auto py-2 text-[0.8125rem] font-bold";
 
 const controlClass = cn(inputClass, "bg-white h-11 w-full px-3");
 
@@ -71,36 +71,26 @@ export function AuditView() {
 
   return (
     <div>
-      {/* One track, two positions, the same control the events list uses. */}
-      <div
-        role="group"
-        aria-label="Choose a list"
-        className="border-navy-deep bg-dino-pale inline-grid max-w-full grid-cols-2 gap-1 rounded-[1.125rem] border-2 p-1"
-      >
+      <div role="group" aria-label="Choose a list" className="flex gap-1">
         {(
           [
             ["log", "Audit log"],
             ["ledger", "Points ledger"],
           ] as const
         ).map(([key, label]) => (
-          <Button
+          <button
             key={key}
-            size="sm"
-            variant={view === key ? "default" : "ghost"}
+            type="button"
             aria-pressed={view === key}
             onClick={() => setView(key)}
-            className={cn(
-              "min-h-11 px-4 text-sm transition-all sm:min-h-9 sm:text-xs",
-              view !== key &&
-                "text-ink-muted hover:text-navy-deep hover:bg-white",
-            )}
+            className={choice}
           >
             {label}
-          </Button>
+          </button>
         ))}
       </div>
 
-      <div className="mt-8">
+      <div className="mt-5">
         {view === "log" ? <AuditLogPanel /> : <LedgerPanel />}
       </div>
     </div>
@@ -124,12 +114,7 @@ function Pager({
   const paged = total > PAGE_SIZE || offset > 0;
 
   return (
-    <div
-      className={cn(
-        "mt-4 flex flex-wrap items-center justify-between gap-4",
-        paged && "border-navy-deep rounded-[1.125rem] border-2 bg-white p-4",
-      )}
-    >
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
       <p
         aria-live="polite"
         className="text-ink-muted text-body-sm font-medium tabular-nums"
@@ -160,14 +145,11 @@ function Pager({
 
 function SkeletonList() {
   return (
-    <div aria-hidden="true" inert className="grid gap-3">
+    <div aria-hidden="true" inert className={ruledList}>
       {Array.from({ length: 5 }, (_, index) => (
-        <div
-          key={index}
-          className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
-        >
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="mt-2 h-3 w-64 max-w-full" />
+        <div key={index} className="py-3">
+          <Skeleton className="h-4 w-40 rounded" />
+          <Skeleton className="mt-2 h-3 w-64 max-w-full rounded" />
         </div>
       ))}
     </div>
@@ -355,7 +337,6 @@ function AuditLogPanel() {
             query={listing}
             variant="card"
             title="Could not load the audit log."
-            className="border-navy-deep"
           />
         ) : listing.isPending ? (
           <SkeletonList />
@@ -366,12 +347,12 @@ function AuditLogPanel() {
               stale && "opacity-60",
             )}
           >
-            <ul className="grid gap-3 md:hidden">
+            <ul className={cn(ruledList, "md:hidden")}>
               {rows.map((row) => (
                 <AuditCard key={row.id} row={row} />
               ))}
             </ul>
-            <div className="border-navy-deep hidden overflow-hidden rounded-[1.125rem] border-2 bg-white md:block">
+            <div className="border-sand hidden border-b md:block">
               <Table label="Audit log" className="min-w-[48rem] text-left">
                 <TableCaption className="sr-only">Audit log</TableCaption>
                 <TableHeader>
@@ -400,19 +381,19 @@ function AuditLogPanel() {
             </div>
           </div>
         ) : offset > 0 ? (
-          <EmptyState headingLevel="h2" title="Nothing on this page.">
+          <EmptyState headingLevel="h2" title="Nothing on this page">
             <Action onClick={() => setOffset(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : filtered ? (
-          <EmptyState headingLevel="h2" title="No entries match.">
+          <EmptyState headingLevel="h2" title="No entries match">
             <Action onClick={clear} className="min-h-11">
               Clear the filters
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState headingLevel="h2" title="Nothing logged yet." />
+          <EmptyState headingLevel="h2" title="Nothing logged yet" />
         )}
       </div>
 
@@ -464,7 +445,7 @@ function AuditRow({ row }: { row: LogRow }) {
 
 function AuditCard({ row }: { row: LogRow }) {
   return (
-    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-4">
+    <li className="py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge variant="outline" className="text-navy-deep font-semibold">
           {actionLabels[row.action]}
@@ -479,7 +460,7 @@ function AuditCard({ row }: { row: LogRow }) {
       <p className="text-ink-muted text-body-sm mt-1 break-words">
         {describeChange(row)}
       </p>
-      <p className="text-ink-muted text-body-sm border-navy-deep mt-3 border-t-2 pt-2.5">
+      <p className="text-ink-muted text-body-sm mt-1">
         By {who(row.actorName, row.actorEmail, "a removed account")}
       </p>
     </li>
@@ -607,7 +588,6 @@ function LedgerPanel() {
             query={listing}
             variant="card"
             title="Could not load the ledger."
-            className="border-navy-deep"
           />
         ) : listing.isPending ? (
           <SkeletonList />
@@ -618,12 +598,12 @@ function LedgerPanel() {
               stale && "opacity-60",
             )}
           >
-            <ul className="grid gap-3 md:hidden">
+            <ul className={cn(ruledList, "md:hidden")}>
               {rows.map((row) => (
                 <LedgerCard key={row.id} row={row} />
               ))}
             </ul>
-            <div className="border-navy-deep hidden overflow-hidden rounded-[1.125rem] border-2 bg-white md:block">
+            <div className="border-sand hidden border-b md:block">
               <Table label="Points ledger" className="min-w-[48rem] text-left">
                 <TableCaption className="sr-only">Points ledger</TableCaption>
                 <TableHeader>
@@ -652,19 +632,19 @@ function LedgerPanel() {
             </div>
           </div>
         ) : offset > 0 ? (
-          <EmptyState headingLevel="h2" title="Nothing on this page.">
+          <EmptyState headingLevel="h2" title="Nothing on this page">
             <Action onClick={() => setOffset(0)} className="min-h-11">
               Back to the first page
             </Action>
           </EmptyState>
         ) : filtered ? (
-          <EmptyState headingLevel="h2" title="No points match.">
+          <EmptyState headingLevel="h2" title="No points match">
             <Action onClick={clear} className="min-h-11">
               Clear the filters
             </Action>
           </EmptyState>
         ) : (
-          <EmptyState headingLevel="h2" title="No points yet." />
+          <EmptyState headingLevel="h2" title="No points yet" />
         )}
       </div>
 
@@ -732,7 +712,7 @@ function LedgerTableRow({ row }: { row: LedgerRow }) {
 
 function LedgerCard({ row }: { row: LedgerRow }) {
   return (
-    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-4">
+    <li className="py-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-navy-deep font-semibold break-words">
           {who(row.name, row.email, row.userId)}
@@ -740,7 +720,7 @@ function LedgerCard({ row }: { row: LedgerRow }) {
         <PointsFigure delta={row.delta} />
       </div>
       <p className="text-navy-deep mt-1 break-words">{row.reason}</p>
-      <p className="text-ink-muted text-body-sm border-navy-deep mt-3 flex flex-wrap justify-between gap-2 border-t-2 pt-2.5">
+      <p className="text-ink-muted text-body-sm mt-1 flex flex-wrap justify-between gap-2">
         <span>
           {sourceLabels[row.source]}
           {(row.actorName ?? row.actorEmail)

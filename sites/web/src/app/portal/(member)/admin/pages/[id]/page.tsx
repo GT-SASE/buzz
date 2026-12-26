@@ -3,7 +3,7 @@ import { cache } from "react";
 
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { Section } from "~/components/site";
+import { page as pageBox } from "~/app/portal/_components/styles";
 import { HydrateClient } from "~/rpc/hydrate";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
@@ -40,10 +40,10 @@ export default async function EditPagePage({
 
   return (
     <HydrateClient>
-      <Section size="sm">
+      <div className={pageBox}>
         <PageBreadcrumb current={page.draft?.title ?? "Page"} />
         <PageEditor pageId={id} />
-      </Section>
+      </div>
     </HydrateClient>
   );
 }

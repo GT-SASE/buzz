@@ -9,6 +9,7 @@ import {
   RemovalTerms,
   RemoveAccountForm,
 } from "~/app/portal/_components/remove-account-form";
+import { sectionTitle } from "~/app/portal/_components/styles";
 import { clearQueryCache } from "~/rpc/browser-query-client";
 import { removeOwnAccount } from "./remove-own-account";
 
@@ -22,10 +23,8 @@ export function RemoveAccountSettings({ officer }: { officer: boolean }) {
       "You have officer history. Ask a super admin to remove your account.";
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
-      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        Remove your account.
-      </h2>
+    <div>
+      <h2 className={sectionTitle}>Remove your account</h2>
       {blocked ? (
         <p className="text-ink-muted text-body-sm mt-4">{blocked}</p>
       ) : (

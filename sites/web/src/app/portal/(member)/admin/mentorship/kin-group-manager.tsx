@@ -9,6 +9,8 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { MoreActions } from "~/app/portal/_components/more-actions";
+import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { seatsLabel } from "~/app/portal/(member)/mentorship/kin-groups";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -26,6 +28,7 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "~/lib/terms";
+import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, type Group } from "~/rpc/mentorship";
@@ -235,10 +238,10 @@ export function KinGroupManager({
   });
 
   if (groups.isPending) {
-    return <Skeleton className="h-24 w-full rounded-[1.125rem]" />;
+    return <Skeleton className="h-24 w-full rounded" />;
   }
   if (groups.error) {
-    return <QueryError query={groups} />;
+    return <QueryError query={groups} variant="card" />;
   }
 
   const all = groups.data ?? [];
@@ -246,10 +249,7 @@ export function KinGroupManager({
   return (
     <section aria-labelledby="kin-groups-admin">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          id="kin-groups-admin"
-          className="text-navy-deep text-h3 font-extrabold tracking-tight"
-        >
+        <h2 id="kin-groups-admin" className={sectionTitle}>
           Groups
         </h2>
         {!readOnly && (
@@ -270,44 +270,48 @@ export function KinGroupManager({
       </div>
 
       {all.length === 0 ? (
-        <p className="text-ink-muted text-body mt-4">
-          {readOnly
-            ? `No groups in ${semesterLabel(semester)}.`
-            : "No groups yet."}
-        </p>
+        <div className="mt-3">
+          <EmptyState
+            title={
+              readOnly
+                ? `No groups in ${semesterLabel(semester)}`
+                : "No groups yet"
+            }
+          />
+        </div>
       ) : (
-        <ul className="mt-5 grid gap-4 md:grid-cols-2">
+        <ul className={cn(ruledList, "@container mt-3")}>
           {all.map((group) => (
             <li
               key={group.id}
-              className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5"
+              className="grid gap-3 py-3 @2xl:grid-cols-[minmax(0,1fr)_15rem] @2xl:items-center"
             >
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-navy-deep text-lg font-extrabold">
-                  {group.name}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-navy-deep text-[1.0625rem] font-extrabold break-words">
+                    {group.name}
+                  </p>
+                  <Badge variant="secondary">
+                    {group.isOpen ? "Open" : "Invite-only"}
+                  </Badge>
+                </div>
+                {group.description && (
+                  <p className="text-ink-muted text-sm">{group.description}</p>
+                )}
+                <p className="text-ink-muted text-sm">
+                  {seatsLabel(group)},{" "}
+                  <span className="text-navy-deep font-extrabold tabular-nums">
+                    {group.points} pts
+                  </span>
                 </p>
-                <Badge variant="secondary" className="shrink-0">
-                  {group.isOpen ? "Open" : "Invite-only"}
-                </Badge>
+                {group.mentors.length > 0 && (
+                  <p className="text-ink-muted text-sm">
+                    Mentors: {group.mentors.join(", ")}
+                  </p>
+                )}
               </div>
-              {group.description && (
-                <p className="text-ink-muted text-body-sm mt-2">
-                  {group.description}
-                </p>
-              )}
-              <p className="text-ink-muted text-body-sm mt-3">
-                {seatsLabel(group)} ·{" "}
-                <span className="text-navy-deep font-semibold tabular-nums">
-                  {group.points} pts
-                </span>
-              </p>
-              {group.mentors.length > 0 && (
-                <p className="text-ink-muted text-body-sm mt-1">
-                  Mentors: {group.mentors.join(", ")}
-                </p>
-              )}
               {!readOnly && (
-                <div className="border-navy-deep mt-4 border-t-2 pt-3">
+                <div>
                   <MoreActions
                     label={`More for ${group.name}`}
                     primary={

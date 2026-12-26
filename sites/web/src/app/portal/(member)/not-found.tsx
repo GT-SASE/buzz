@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { kicker, pageTitle } from "~/app/portal/_components/styles";
+import { pageTitle } from "~/app/portal/_components/styles";
 import { SaseDino } from "~/components/site";
 import { Button } from "~/components/ui/button";
-import { Card, CardFooter, CardHeader } from "~/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -18,27 +17,21 @@ export const metadata: Metadata = {
  */
 export default function PortalNotFound() {
   return (
-    <section className="bg-dino-pale flex min-h-[60vh] items-center px-5 py-20 sm:px-6">
-      <Card className="mx-auto w-full max-w-lg shadow-[6px_6px_0_var(--navy-deep)]">
-        <CardHeader className="@container">
-          <SaseDino className="mb-5 h-20" />
-          <p className={kicker}>404</p>
-          <h1 className={pageTitle}>Page not found.</h1>
-        </CardHeader>
-
-        <CardFooter className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <Button asChild className="min-h-11 w-full sm:w-auto">
-            <Link href="/portal">Back to your card</Link>
-          </Button>
-          <Button
-            asChild
-            variant="outline"
-            className="active:bg-dino-pale min-h-11 w-full sm:w-auto"
-          >
-            <Link href="/portal/check-in">Check in</Link>
-          </Button>
-        </CardFooter>
-      </Card>
+    <section className="mx-auto max-w-lg px-5 py-16 sm:px-6">
+      <SaseDino className="mb-5 h-20" />
+      <h1 className={pageTitle}>Page not found.</h1>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <Button asChild className="min-h-11 w-full sm:w-auto">
+          <Link href="/portal">Back to your card</Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="active:bg-dino-pale min-h-11 w-full sm:w-auto"
+        >
+          <Link href="/portal/check-in">Check in</Link>
+        </Button>
+      </div>
     </section>
   );
 }

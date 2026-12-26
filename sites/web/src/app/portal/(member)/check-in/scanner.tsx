@@ -338,7 +338,7 @@ export function Scanner({
   return (
     <div>
       <div
-        className="bg-navy-deep border-navy-deep relative mx-auto aspect-square w-full max-w-[min(22rem,max(12rem,calc(100dvh-18.5rem)))] touch-none overflow-hidden rounded-[1.125rem] border-2"
+        className="bg-navy-deep border-navy-deep relative mx-auto aspect-square w-full max-w-[min(22rem,max(12rem,calc(100dvh-18.5rem)))] touch-none overflow-hidden rounded border-2"
         onTouchStart={(event) => {
           if (event.touches.length !== 2) {
             pinchRef.current = null;
@@ -386,7 +386,7 @@ export function Scanner({
 
         {!live && (
           <div className="bg-navy-deep absolute inset-0 grid place-items-center">
-            <Spinner className="text-gold-bright" />
+            <Spinner className="text-white" />
           </div>
         )}
       </div>

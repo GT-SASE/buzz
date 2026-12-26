@@ -3,8 +3,8 @@ import { Suspense } from "react";
 
 import { AnnouncementService } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
@@ -25,13 +25,12 @@ async function AdminAnnouncementBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Site banner"
-        body="Saving a change shows it again to visitors who dismissed it."
-      />
-      <Section size="sm">
-        <AnnouncementForm />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Site banner" />
+        <div className="mt-5">
+          <AnnouncementForm />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

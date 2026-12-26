@@ -7,6 +7,7 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { requireSession } from "~/app/portal/_lib/session";
 import { Toaster } from "~/components/ui/sonner";
 import { HydrateClient } from "~/rpc/hydrate";
@@ -41,16 +42,19 @@ async function SettingsBody() {
 
   return (
     <HydrateClient>
-      <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-8 sm:px-6 sm:pt-10">
+      <div className={page}>
         <PageTitle title="Settings" />
+        {/* Each Save keeps its space while hidden, so phones add little. */}
+        <div className="mt-8 grid max-w-xl gap-3 sm:gap-10">
+          <NotificationSettings />
+          <ProfileSettings />
+          <LeaderboardSettings />
+          <HeadshotSettings
+            name={session.user.name ?? session.user.email ?? "Member"}
+          />
+          <RemoveAccountSettings officer={isOfficerRole(session.user.role)} />
+        </div>
       </div>
-      <NotificationSettings />
-      <ProfileSettings />
-      <LeaderboardSettings />
-      <HeadshotSettings
-        name={session.user.name ?? session.user.email ?? "Member"}
-      />
-      <RemoveAccountSettings officer={isOfficerRole(session.user.role)} />
       <Toaster position="bottom-center" />
     </HydrateClient>
   );

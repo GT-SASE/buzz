@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 describe("the sign-in card", () => {
   it("keeps Continue with Google as the primary action", () => {
-    render(<SignInView from="/portal" dino={null} eyebrow={null} />);
+    render(<SignInView from="/portal" dino={null} />);
     expect(
       screen.getByRole("button", { name: "Continue with Google" }),
     ).toBeTruthy();
@@ -26,7 +26,6 @@ describe("the sign-in card", () => {
       <SignInView
         from="/portal"
         dino={null}
-        eyebrow={null}
         error="That Google account could not be used to sign in. Use an account with a verified email."
       />,
     );

@@ -59,8 +59,10 @@ function tabCurrent(
 
 const tabClass = (current: boolean) =>
   cn(
-    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold motion-safe:active:translate-y-px",
-    current ? "bg-navy-deep text-white" : "text-navy-deep active:bg-dino-pale",
+    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[0.6875rem] text-[0.8125rem] font-bold motion-safe:active:translate-y-px",
+    current
+      ? "bg-navy font-extrabold text-white"
+      : "text-ink-muted active:bg-dino-pale",
   );
 
 export function PortalTabs({
@@ -83,9 +85,9 @@ export function PortalTabs({
     <nav
       aria-label="Portal tabs"
       // styles/portal.css keeps the page and the toasts clear of `portal-tabs`.
-      className="portal-tabs border-navy-deep fixed inset-x-0 bottom-0 z-40 border-t-2 bg-white pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
+      className="portal-tabs border-navy-deep fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mr-[env(safe-area-inset-right)] ml-[env(safe-area-inset-left)] rounded-2xl border-2 bg-white lg:hidden"
     >
-      <ul role="list" className="grid h-16 grid-cols-4 gap-1 p-1">
+      <ul role="list" className="grid h-16 grid-cols-4 gap-1 p-1.5">
         {tabs.map(({ href, label, icon: Icon, current }) => (
           <li key={label} className="grid">
             <Link
@@ -147,11 +149,11 @@ export function PortalSidebar({
   return (
     <>
       {/* Mobile: a top bar for the brand, a bottom bar for getting around. */}
-      <header className="border-navy-deep sticky top-0 z-40 border-b-2 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
+      <header className="sticky top-0 z-40 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5 px-5 py-3 sm:px-6">
           <Brand />
           {officerView && (
-            <span className="bg-navy-deep shrink-0 rounded-full px-2.5 py-1 text-xs font-bold text-white">
+            <span className="bg-navy shrink-0 rounded-sm px-2 py-1 text-[0.8125rem] font-bold text-white">
               Officer
             </span>
           )}
@@ -177,8 +179,8 @@ export function PortalSidebar({
         }}
         className="fixed inset-y-0 right-auto left-0 m-0 h-full max-h-none w-72 max-w-[85vw] -translate-x-full overflow-hidden border-0 p-0 opacity-0 shadow-lg transition-[translate,opacity,display,overlay] transition-discrete duration-300 ease-out backdrop:bg-black/0 backdrop:transition-[background-color,display,overlay] backdrop:transition-discrete backdrop:duration-300 open:block open:translate-x-0 open:opacity-100 open:backdrop:bg-black/50 motion-reduce:transition-none motion-reduce:backdrop:transition-none lg:hidden starting:open:-translate-x-full starting:open:opacity-0 starting:open:backdrop:bg-black/0"
       >
-        <div className="border-navy-deep flex h-full flex-col overflow-y-auto overscroll-contain border-r-2 bg-white pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="border-navy-deep flex items-center justify-between border-b-2 px-4 pb-3">
+        <div className="bg-cream flex h-full flex-col overflow-y-auto overscroll-contain pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between px-3.5">
             <Brand />
             <Button
               type="button"
@@ -205,7 +207,7 @@ export function PortalSidebar({
       </dialog>
 
       {/* Desktop: a fixed-width column that stays put while the page scrolls. */}
-      <aside className="border-navy-deep z-40 hidden w-64 shrink-0 border-r-2 bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
+      <aside className="bg-cream z-40 hidden w-[13.25rem] shrink-0 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <SidebarContents
           isOfficer={isOfficer}
           isSuperAdmin={isSuperAdmin}
@@ -266,7 +268,7 @@ export function SidebarContents({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 py-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-3.5 py-3.5">
       <div className="hidden lg:block">
         <Brand />
       </div>
@@ -275,7 +277,7 @@ export function SidebarContents({
         <div
           role="group"
           aria-label="View"
-          className="border-navy-deep grid grid-cols-2 gap-1 rounded-full border-2 p-1"
+          className="bg-sand grid grid-cols-2 gap-[3px] rounded-md p-[3px]"
         >
           {[
             { href: "/portal/admin", label: "Officer", selected: officerView },
@@ -287,10 +289,10 @@ export function SidebarContents({
               onClick={onNavigate}
               aria-current={view.selected ? "true" : undefined}
               className={cn(
-                "text-body-sm flex min-h-11 items-center justify-center rounded-full font-bold transition-colors motion-safe:active:translate-y-px",
+                "flex min-h-11 items-center justify-center rounded text-[0.9375rem] transition-colors motion-safe:active:translate-y-px",
                 view.selected
-                  ? "bg-navy-deep text-white"
-                  : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale",
+                  ? "text-navy bg-white font-extrabold"
+                  : "text-ink font-bold hover:bg-white/60 active:bg-white/60",
               )}
             >
               {view.label}
@@ -300,7 +302,7 @@ export function SidebarContents({
       )}
 
       <nav aria-label="Portal">
-        <ul role="list" className="grid gap-1">
+        <ul role="list" className="grid gap-0.5">
           {links.map((link) => {
             const active = link.href === activeHref;
 
@@ -319,10 +321,10 @@ export function SidebarContents({
                         : "true"
                   }
                   className={cn(
-                    "text-body-sm flex min-h-11 items-center rounded-xl px-3 transition-colors motion-safe:active:translate-y-px",
+                    "flex min-h-11 items-center rounded px-3 text-[0.9375rem] transition-colors motion-safe:active:translate-y-px",
                     active
-                      ? "bg-navy-deep active:bg-navy font-extrabold text-white"
-                      : "text-navy-deep hover:bg-dino-pale active:bg-dino-pale font-semibold",
+                      ? "bg-navy active:bg-navy-deep font-extrabold text-white"
+                      : "text-navy-deep hover:bg-sand active:bg-sand font-semibold",
                   )}
                 >
                   {link.label}
@@ -333,13 +335,13 @@ export function SidebarContents({
         </ul>
       </nav>
 
-      <div className="border-navy-deep mt-auto grid gap-1 border-t-2 pt-4">
-        <div className="px-3 pb-1">
-          <p className="text-navy-deep text-body-sm truncate font-extrabold">
+      <div className="mt-auto grid justify-items-start pt-4">
+        <div className="w-full min-w-0 px-3">
+          <p className="text-navy-deep truncate text-[0.9375rem] font-extrabold">
             {name ?? email}
           </p>
           {name && email && (
-            <p className="text-ink-muted truncate text-xs">{email}</p>
+            <p className="text-ink-muted truncate text-[0.8125rem]">{email}</p>
           )}
         </div>
         {signOut}

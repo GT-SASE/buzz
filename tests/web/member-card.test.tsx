@@ -5,21 +5,35 @@ import { MemberCard } from "../../sites/web/src/app/portal/_components/member-ca
 
 afterEach(cleanup);
 
+const card = (tierPoints: number) =>
+  render(
+    <MemberCard
+      name="Ada"
+      memberSince="Sep 2025"
+      totalPoints={10}
+      totalEvents={2}
+      tierPoints={tierPoints}
+      term="Fall 2026"
+    />,
+  );
+
 describe("MemberCard", () => {
-  it("labels tier progress as all-time next to the semester points", () => {
-    render(
-      <MemberCard
-        name="Ada"
-        memberSince="Fall 2025"
-        totalPoints={10}
-        totalEvents={2}
-        tierPoints={40}
-        term="Fall 2026"
-      />,
-    );
-    expect(screen.getByText(/Event points, Fall 2026/)).toBeTruthy();
-    expect(
-      screen.getByText(/All-time 40 pts · \d+ more to reach/),
-    ).toBeTruthy();
+  it("shows the semester's points beside an all-time tier", () => {
+    const { container } = card(35);
+
+    expect(container.textContent).toContain("10 points");
+    expect(screen.getByText("2 events, Fall 2026")).toBeTruthy();
+    expect(screen.getByText("Since Sep 2025")).toBeTruthy();
+    expect(screen.getByText("Regular")).toBeTruthy();
+    // A rank is a place on the leaderboard, which this is not.
+    expect(container.textContent).not.toContain("Rank");
+    expect(screen.getByText("15 to Active")).toBeTruthy();
+  });
+
+  it("has no next tier to count down to at the top one", () => {
+    const { container } = card(230);
+
+    expect(screen.getByText("Distinguished")).toBeTruthy();
+    expect(container.textContent).not.toContain(" to ");
   });
 });

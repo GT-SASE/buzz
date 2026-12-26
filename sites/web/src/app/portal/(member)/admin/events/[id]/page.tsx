@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { page } from "~/app/portal/_components/styles";
 import { seedDoorQr } from "~/app/portal/_lib/door-qr";
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { Section } from "~/components/site";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -52,8 +52,8 @@ export default async function AdminEventPage({
 
   return (
     <HydrateClient>
-      <Section size="sm">
-        <Breadcrumb className="mb-8">
+      <div className={page}>
+        <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>
               <BreadcrumbLink
@@ -73,7 +73,7 @@ export default async function AdminEventPage({
         </Breadcrumb>
 
         <EventAttendance eventId={id} />
-      </Section>
+      </div>
     </HydrateClient>
   );
 }

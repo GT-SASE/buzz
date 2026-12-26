@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { page } from "~/app/portal/_components/styles";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import { semester } from "~/lib/terms";
@@ -20,21 +20,22 @@ export default function AdminMentorshipPage() {
   );
 }
 
-function AdminMentorshipBody() {
+async function AdminMentorshipBody() {
   const currentSemester = semester(new Date());
-  void prefetch(MentorshipService.method.list, { semester: currentSemester });
-  void prefetch(MentorshipService.method.groups, { semester: currentSemester });
-  void prefetch(MentorshipService.method.semesters, {});
+  await Promise.all([
+    prefetch(MentorshipService.method.list, { semester: currentSemester }),
+    prefetch(MentorshipService.method.groups, { semester: currentSemester }),
+    prefetch(MentorshipService.method.semesters, {}),
+  ]);
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Kin groups"
-        body="Groups last a semester. Signups and KIN points last the school year."
-      />
-      <Section size="sm">
-        <KinAdmin currentSemester={currentSemester} />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Kin groups" />
+        <div className="mt-5">
+          <KinAdmin currentSemester={currentSemester} />
+        </div>
+      </div>
     </HydrateClient>
   );
 }
