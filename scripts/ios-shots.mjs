@@ -83,6 +83,15 @@ function agent() {
       return { dialog: box(all('[role="dialog"]')[0]) };
     },
     turnout: () => press(named("Turnout")),
+    // The longest title the form takes, in the size the page gives it.
+    longTitle: async () => {
+      const h1 = document.querySelector("h1");
+      h1.textContent = "Spring General Body Meeting and Officer Elections ".repeat(4);
+      h1.style.cssText =
+        "font-size:clamp(1.25rem,min(3.2vw,6vh),4rem);line-height:.95";
+      await wait(500);
+      return { qr: box(all('img[alt="Check-in QR code"]')[0]) };
+    },
   };
   addEventListener("load", async () => {
     const { id, step } = await (await fetch("/__job")).json();
@@ -234,6 +243,7 @@ const shots = [
   ["officer", "menu", "/portal/admin", "menu"],
   ["officer", "attendance", `/portal/admin/events/${open}`, "top"],
   ["officer", "present", `/portal/admin/events/${open}/present`, "top"],
+  ["officer", "present-long", `/portal/admin/events/${open}/present`, "longTitle"],
   ["officer", "members", "/portal/admin/members", "top"],
   ["officer", "kin", "/portal/admin/mentorship", "top"],
   ["officer", "kin-more-last", "/portal/admin/mentorship", "moreLast"],
