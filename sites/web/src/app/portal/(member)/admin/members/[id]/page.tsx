@@ -6,7 +6,6 @@ import { cache } from "react";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { orNotFound } from "~/app/portal/_lib/missing";
-import { Section } from "~/components/site";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -53,8 +52,8 @@ export default async function AdminMemberPage({
 
   return (
     <HydrateClient>
-      <Section size="sm">
-        <Breadcrumb className="mb-8">
+      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+        <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>
               <BreadcrumbLink
@@ -77,7 +76,7 @@ export default async function AdminMemberPage({
           memberId={id}
           canManageRoles={session?.user.role === "SUPER_ADMIN"}
         />
-      </Section>
+      </div>
     </HydrateClient>
   );
 }

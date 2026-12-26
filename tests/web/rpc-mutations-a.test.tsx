@@ -431,7 +431,7 @@ describe("a member's page", () => {
       },
     );
 
-    expect(await screen.findByText("Member not found.")).toBeTruthy();
+    expect(await screen.findByText("Member not found")).toBeTruthy();
     expect(asks).toBe(1);
   });
 

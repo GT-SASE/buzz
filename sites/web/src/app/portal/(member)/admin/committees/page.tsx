@@ -3,8 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { HydrateClient } from "~/rpc/hydrate";
 import { load, prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
@@ -27,22 +26,18 @@ async function AdminCommitteesBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Committee applications"
-        body="Members never see your notes."
-      />
-      <Section size="sm">
-        <CommitteeAdmin />
-        <p className="text-ink-muted text-body-sm mt-8">
-          Open cycles show on /join and the member dashboard.{" "}
-          <Link
-            href="/portal/committees"
-            className="text-navy-deep font-semibold underline underline-offset-4"
-          >
-            Application form
-          </Link>
-        </p>
-      </Section>
+      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+        <PageTitle title="Committee applications" />
+        <div className="mt-5">
+          <CommitteeAdmin />
+        </div>
+        <Link
+          href="/portal/committees"
+          className="text-navy-deep mt-6 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
+          Application form
+        </Link>
+      </div>
     </HydrateClient>
   );
 }

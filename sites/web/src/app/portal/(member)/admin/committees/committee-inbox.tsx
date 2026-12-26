@@ -8,6 +8,8 @@ import { toast } from "sonner";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
+import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatDate } from "~/app/portal/_lib/format";
@@ -23,6 +25,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { committees, selectedCommitteeIds } from "~/data/committees";
+import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import {
   toApplicationRows,
@@ -73,15 +76,19 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
 
   if (listing.isPending) {
     return (
-      <div className="grid gap-3">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
+      <div className={ruledList}>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="py-3">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full rounded" />
+          </div>
+        ))}
       </div>
     );
   }
 
   if (listing.error) {
-    return <QueryError query={listing} />;
+    return <QueryError query={listing} variant="card" />;
   }
 
   const rows = listing.data ?? [];
@@ -153,10 +160,10 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-ink-muted text-body-sm">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h2 className={sectionTitle}>
           {rows.length} application{rows.length === 1 ? "" : "s"}
-        </p>
+        </h2>
         <Action
           tone="quiet"
           disabled={exporting}
@@ -170,28 +177,28 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
       )}
 
       {rows.length === 0 ? (
-        <p className="text-ink-muted text-body">No applications yet.</p>
+        <EmptyState title="No applications yet" />
       ) : (
         <>
-          <ul className="grid gap-4 md:hidden">
+          <ul className={cn(ruledList, "md:hidden")}>
             {rows.map((row) => (
               <li key={row.id}>
                 <Link
                   href={`/portal/admin/committees/${row.id}`}
-                  className="border-navy-deep block rounded-[1.125rem] border-2 bg-white p-5"
+                  className="hover:bg-cream block py-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-navy-deep text-base font-extrabold">
+                      <p className="text-navy-deep font-extrabold break-words">
                         {row.name ?? row.email}
                       </p>
-                      <p className="text-ink-muted text-body-sm mt-0.5 break-all">
+                      <p className="text-ink-muted text-sm break-all">
                         {row.email}
                       </p>
                     </div>
                     <StatusBadge status={row.status} />
                   </div>
-                  <p className="text-ink-muted text-body-sm mt-2.5">
+                  <p className="text-ink-muted mt-1 text-sm">
                     {committeePhrase(row)}
                   </p>
                 </Link>
@@ -200,50 +207,48 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
           </ul>
 
           <div className="hidden md:block">
-            <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-              <Table label="Committee applications">
-                <TableCaption className="sr-only">
-                  Committee applications
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Applicant</TableHead>
-                    <TableHead>Committees</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Submitted</TableHead>
+            <Table label="Committee applications">
+              <TableCaption className="sr-only">
+                Committee applications
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Applicant</TableHead>
+                  <TableHead>Committees</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Submitted</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="py-4 whitespace-normal">
+                      <Link
+                        href={`/portal/admin/committees/${row.id}`}
+                        className="text-navy-deep font-semibold hover:underline"
+                      >
+                        {row.name ?? row.email}
+                      </Link>
+                      <p className="text-ink-muted text-body-sm mt-0.5">
+                        {row.email}
+                      </p>
+                      <p className="text-ink-muted text-body-sm mt-0.5">
+                        {row.discordHandle}
+                      </p>
+                    </TableCell>
+                    <TableCell className="text-navy-deep font-medium">
+                      {committeePhrase(row)}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={row.status} />
+                    </TableCell>
+                    <TableCell className="text-ink-muted text-body-sm">
+                      {formatDate(row.submittedAt)}
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="py-4 whitespace-normal">
-                        <Link
-                          href={`/portal/admin/committees/${row.id}`}
-                          className="text-navy-deep font-semibold hover:underline"
-                        >
-                          {row.name ?? row.email}
-                        </Link>
-                        <p className="text-ink-muted text-body-sm mt-0.5">
-                          {row.email}
-                        </p>
-                        <p className="text-ink-muted text-body-sm mt-0.5">
-                          {row.discordHandle}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-navy-deep font-medium">
-                        {committeePhrase(row)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={row.status} />
-                      </TableCell>
-                      <TableCell className="text-ink-muted text-body-sm">
-                        {formatDate(row.submittedAt)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         </>
       )}

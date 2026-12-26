@@ -8,7 +8,8 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Badge } from "~/components/ui/badge";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
-import { livePill } from "~/app/portal/_components/styles";
+import { EmptyState } from "~/app/portal/_components/portal-ui";
+import { livePill, ruledList } from "~/app/portal/_components/styles";
 import {
   Select,
   SelectContent,
@@ -168,25 +169,31 @@ export function MentorshipRoster({
 
   if (listing.isPending) {
     return (
-      <div className="grid gap-3">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
+      <div className={ruledList}>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="py-3">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full rounded" />
+          </div>
+        ))}
       </div>
     );
   }
 
   if (listing.error) {
-    return <QueryError query={listing} />;
+    return <QueryError query={listing} variant="card" />;
   }
 
   const rows = listing.data ?? [];
   if (rows.length === 0) {
     return (
-      <p className="text-ink-muted text-body">
-        {readOnly
-          ? `Nobody signed up in ${semesterLabel(semester)}.`
-          : "No signups yet."}
-      </p>
+      <EmptyState
+        title={
+          readOnly
+            ? `Nobody signed up in ${semesterLabel(semester)}`
+            : "No signups yet"
+        }
+      />
     );
   }
 
@@ -236,20 +243,15 @@ export function MentorshipRoster({
 
   return (
     <>
-      <ul className="grid gap-4 md:hidden">
+      <ul className={cn(ruledList, "md:hidden")}>
         {rows.map((row) => (
-          <li
-            key={row.userId}
-            className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 transition"
-          >
+          <li key={row.userId} className="py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-navy-deep text-base font-extrabold">
+                <p className="text-navy-deep font-extrabold break-words">
                   {row.name ?? row.email}
                 </p>
-                <p className="text-ink-muted text-body-sm mt-0.5 break-all">
-                  {row.email}
-                </p>
+                <p className="text-ink-muted text-sm break-all">{row.email}</p>
               </div>
               <Badge
                 variant={row.status === "enrolled" ? "default" : "secondary"}
@@ -261,7 +263,7 @@ export function MentorshipRoster({
                 {row.status}
               </Badge>
             </div>
-            <p className="text-ink-muted text-body-sm mt-2.5 font-medium capitalize">
+            <p className="text-ink-muted mt-1 text-sm capitalize">
               {row.role} ·{" "}
               <span className="text-navy-deep font-semibold tabular-nums">
                 {row.points} pts
@@ -272,7 +274,7 @@ export function MentorshipRoster({
                 {row.note}
               </p>
             )}
-            <div className="border-navy-deep mt-4 grid gap-3 border-t-2 pt-3">
+            <div className="mt-2 grid gap-2">
               {picker(row)}
               {actions(row)}
             </div>
@@ -281,63 +283,61 @@ export function MentorshipRoster({
       </ul>
 
       <div className="hidden md:block">
-        <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-          <Table label="SASE KIN">
-            <TableCaption className="sr-only">SASE KIN roster</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Group</TableHead>
-                <TableHead>Points</TableHead>
-                <TableHead className="text-right">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.userId}>
-                  <TableCell className="py-4 whitespace-normal">
-                    <p className="text-navy-deep font-semibold">
-                      {row.name ?? row.email}
+        <Table label="SASE KIN">
+          <TableCaption className="sr-only">SASE KIN roster</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Member</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Group</TableHead>
+              <TableHead>Points</TableHead>
+              <TableHead className="text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.userId}>
+                <TableCell className="py-4 whitespace-normal">
+                  <p className="text-navy-deep font-semibold">
+                    {row.name ?? row.email}
+                  </p>
+                  <p className="text-ink-muted text-body-sm mt-0.5">
+                    {row.email}
+                  </p>
+                  {row.note && (
+                    <p className="text-ink-muted text-body-sm mt-1 italic">
+                      {row.note}
                     </p>
-                    <p className="text-ink-muted text-body-sm mt-0.5">
-                      {row.email}
-                    </p>
-                    {row.note && (
-                      <p className="text-ink-muted text-body-sm mt-1 italic">
-                        {row.note}
-                      </p>
+                  )}
+                </TableCell>
+                <TableCell className="text-navy-deep font-medium capitalize">
+                  {row.role}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={
+                      row.status === "enrolled" ? "default" : "secondary"
+                    }
+                    className={cn(
+                      "font-semibold capitalize",
+                      row.status === "enrolled" && livePill,
                     )}
-                  </TableCell>
-                  <TableCell className="text-navy-deep font-medium capitalize">
-                    {row.role}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        row.status === "enrolled" ? "default" : "secondary"
-                      }
-                      className={cn(
-                        "font-semibold capitalize",
-                        row.status === "enrolled" && livePill,
-                      )}
-                    >
-                      {row.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{picker(row)}</TableCell>
-                  <TableCell className="text-navy-deep font-bold tabular-nums">
-                    {row.points}
-                  </TableCell>
-                  <TableCell>{actions(row)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                  >
+                    {row.status}
+                  </Badge>
+                </TableCell>
+                <TableCell>{picker(row)}</TableCell>
+                <TableCell className="text-navy-deep font-bold tabular-nums">
+                  {row.points}
+                </TableCell>
+                <TableCell>{actions(row)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     </>
   );
