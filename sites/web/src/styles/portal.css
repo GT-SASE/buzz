@@ -274,6 +274,23 @@ body:has(.portal-scope) {
 }
 
 /*
+ * iOS draws date fields as its own control, wider than the form and with the
+ * text centered. Only iOS supports this property.
+ */
+@supports (-webkit-touch-callout: none) {
+  body:has(.portal-scope) input:is([type="date"], [type="datetime-local"]) {
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+
+    &::-webkit-date-and-time-value {
+      min-height: 1.5em;
+      text-align: left;
+    }
+  }
+}
+
+/*
  * A long form in a dialog fills a phone's screen: the fields scroll, the buttons
  * stay at the bottom and, with fit-above-keyboard.ts, above the keyboard.
  */
