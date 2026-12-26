@@ -37,6 +37,20 @@ describe("MoreActions", () => {
     expect(edit()).toBeNull();
   });
 
+  it("opens upward where a phone's tab bar would cover it", async () => {
+    const user = userEvent.setup();
+    menu();
+    const panel = () => edit()!.parentElement!.className;
+    await user.click(more());
+    expect(panel()).toContain("top-full");
+    await user.click(more());
+
+    more().getBoundingClientRect = () =>
+      ({ bottom: window.innerHeight - 120 }) as DOMRect;
+    await user.click(more());
+    expect(panel()).toContain("bottom-full");
+  });
+
   it("shuts on Escape and puts focus back on its button", async () => {
     const user = userEvent.setup();
     menu();

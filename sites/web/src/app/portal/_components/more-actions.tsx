@@ -6,6 +6,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
+/** Room for the panel and the phone's tab bar under it, in px. */
+const ROOM_BELOW = 250;
+
 /**
  * A row's direct button, with the rest behind "...". A disclosure and not a
  * menu: what is inside stays ordinary buttons in the tab order, and their
@@ -24,6 +27,7 @@ export function MoreActions({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
 
@@ -71,7 +75,11 @@ export function MoreActions({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={label}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          const { bottom } = event.currentTarget.getBoundingClientRect();
+          setAbove(window.innerHeight - bottom < ROOM_BELOW);
+          setOpen(!open);
+        }}
         className="text-navy size-11 shrink-0 px-0"
       >
         <Ellipsis aria-hidden="true" className="size-5" />
@@ -79,7 +87,10 @@ export function MoreActions({
       <div
         id={panelId}
         hidden={!open}
-        className="border-sand absolute top-full right-0 z-20 mt-1 grid w-max min-w-44 gap-1 rounded border bg-white p-1.5 shadow-lg"
+        className={cn(
+          "border-sand absolute right-0 z-20 grid w-max min-w-44 gap-1 rounded border bg-white p-1.5 shadow-lg",
+          above ? "bottom-full mb-1" : "top-full mt-1",
+        )}
       >
         {children}
       </div>

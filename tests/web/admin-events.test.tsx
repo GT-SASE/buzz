@@ -508,6 +508,30 @@ describe("an event that changes group", () => {
       expect(document.activeElement?.id).toBe("admin-event-e1"),
     );
   });
+
+  it("follows an event out of the Upcoming filter when its check-in opens", async () => {
+    const user = userEvent.setup();
+    setCheckInEnabled.mockImplementation((request: { enabled: boolean }) => {
+      change("e4", { checkInEnabled: request.enabled });
+      return { id: "e4", checkInEnabled: request.enabled };
+    });
+    mount();
+    await screen.findAllByText("Weekly sync");
+    await user.click(screen.getByRole("button", { name: "Upcoming" }));
+
+    await user.click(
+      rowOf("Weekly sync").getByRole("button", {
+        name: "Open check-in for Weekly sync",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("admin-event-e4"),
+    );
+    expect(
+      screen.getByRole("button", { name: "Open" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
 });
 
 describe("creating and editing an event", () => {
