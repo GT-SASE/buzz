@@ -1,0 +1,82 @@
+# Throwaway: screenshots of the signed-in portal on made-up data. This file lives
+# only on the shots/portal branch, which is never merged. To shoot a newer tree,
+# merge it into this branch and push.
+name: Portal shots
+
+on:
+  push:
+    branches: [shots/portal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/buzz
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/buzz
+      PGPASSWORD: ci-postgres
+      SITE_URL: http://localhost:3000
+      PRIVATE_API_URL: http://localhost:3001
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+          POSTGRES_DB: buzz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/go.sum
+      - name: Secrets for this run only
+        run: |
+          for name in AUTH_SECRET BACKEND_INTERNAL_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET; do
+            echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          done
+      - run: bun install --frozen-lockfile
+      - run: bun run db:migrate
+      - run: bun scripts/shots-seed.mjs
+      - run: bun run build
+      - name: Build the backend
+        working-directory: sites/backend
+        run: go build -o "$RUNNER_TEMP/server" ./cmd/server
+      - name: Shoot the portal
+        run: |
+          mkdir -p shots
+          PORT=3001 "$RUNNER_TEMP/server" > shots/go.log 2>&1 &
+          bun run --cwd sites/web start -p 3000 > shots/next.log 2>&1 &
+          for url in http://localhost:3001/healthz http://localhost:3000/; do
+            tries=0
+            until curl -sf -o /dev/null "$url"; do
+              tries=$((tries + 1))
+              [ $tries -ge 60 ] && { cat shots/go.log shots/next.log; exit 1; }
+              sleep 1
+            done
+          done
+          bun scripts/shots.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: portal-shots
+          path: shots
+          retention-days: 3
