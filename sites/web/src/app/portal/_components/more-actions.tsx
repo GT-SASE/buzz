@@ -1,7 +1,7 @@
 "use client";
 
 import { Ellipsis } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -25,9 +25,28 @@ export function MoreActions({
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+
+  // A press outside shuts it. It is listened for on the document, as a
+  // full-screen layer inside a container-query box covers only that box in
+  // older Safari.
+  useEffect(() => {
+    if (!open) return;
+    const press = ({ target }: PointerEvent) => {
+      // A dialog over the page owns its presses, those on its backdrop too.
+      const dialog = document.querySelector(
+        '[role="dialog"], [role="alertdialog"]',
+      );
+      if (dialog && !dialog.contains(root.current)) return;
+      if (!root.current?.contains(target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", press);
+    return () => document.removeEventListener("pointerdown", press);
+  }, [open]);
 
   return (
     <div
+      ref={root}
       className={cn("relative flex gap-2", className)}
       onKeyDown={(event) => {
         // A dialog opened from here is a React child and not a DOM one: its
@@ -57,13 +76,6 @@ export function MoreActions({
       >
         <Ellipsis aria-hidden="true" className="size-5" />
       </Button>
-      {open && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-10"
-          onClick={() => setOpen(false)}
-        />
-      )}
       <div
         id={panelId}
         hidden={!open}

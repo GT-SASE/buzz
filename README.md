@@ -198,4 +198,5 @@ The footer shows `MAJOR.MINOR.PATCH`. `PATCH` goes up with each merge into `main
 | 2.5 | 2026-11 | Admin page builder |
 | 3.0 | 2026-11-23 | New versions of officer tools, elections, events and the page builder |
 | 4.0 | 2026-12 | Go backend and Go Discord bot |
+| 4.4 | 2026-12-26 | New member and officer portal layout |
 | 4.3 | 2026-12 | Officer handover, content officers edit in the portal, ranked votes for positions with several winners, phone polish |

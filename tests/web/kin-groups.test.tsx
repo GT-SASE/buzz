@@ -120,6 +120,9 @@ describe("KinGroups", () => {
     ).toBe("mailto:mina@example.com");
     expect(screen.getByText("mentor")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Leave group" })).toBeTruthy();
+    expect(
+      screen.getByText("Leave your group to switch, change role or withdraw."),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Join/ })).toBe(null);
   });
 });

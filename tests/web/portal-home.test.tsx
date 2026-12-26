@@ -63,6 +63,23 @@ mock.module("@buzz/auth/db", () => ({ pool: { query }, db: {} }));
 
 const { default: PortalHome } =
   await import("../../sites/web/src/app/portal/(member)/page");
+const { HydrateClient } = await import("../../sites/web/src/rpc/hydrate");
+
+/** The first element of a type in a tree no renderer has walked. */
+function find(
+  node: React.ReactNode,
+  type: unknown,
+): React.JSX.Element | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = find(child, type);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return;
+  return node.type === type ? node : find(node.props.children, type);
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
@@ -239,6 +256,23 @@ describe("the member's home while a cycle is open", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  // The other reads hold kin group-mates' emails and the member's application.
+  it("puts the upcoming events in the HTML's query state, and nothing else", async () => {
+    memo = new Map();
+    const body = PortalHome().props.children as React.JSX.Element;
+    const tree = await (body.type as () => Promise<React.JSX.Element>)();
+    const boundary = find(tree, HydrateClient)!;
+
+    const { state } = HydrateClient(boundary.props).props.children.props;
+
+    expect(
+      state.queries.map(
+        (sent: { queryKey: [string, { methodName: string }] }) =>
+          sent.queryKey[1].methodName,
+      ),
+    ).toEqual(["Upcoming"]);
+  });
+
   it("puts the card, then the open event and its button, then the tabs", async () => {
     const { html } = await renderHome();
 
@@ -270,7 +304,7 @@ describe("the member's home while a cycle is open", () => {
     answers[mine] = usual;
 
     expect(html).toContain('href="/portal/mentorship"');
-    expect(html).toContain("Meeting");
+    expect(html).toContain("KIN points");
   });
 });
 
