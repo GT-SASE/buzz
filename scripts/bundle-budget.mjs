@@ -51,7 +51,9 @@ const ON_DEMAND = {
   // The phone's bottom bar and its styles add about 1.7 kB to every member
   // page, more than the room "/portal" and "/portal/leaderboard" had, so both
   // are raised 2 KiB.
-  "/portal": 228352,
+  // The home now RSVPs from its Upcoming tab, so it ships what /portal/events
+  // ships (Connect, React Query, sonner) and ui-sdk's tabs.
+  "/portal": 323584,
   "/portal/admin": 362496,
   "/portal/admin/announcement": 299008,
   "/portal/admin/audit": 309248,

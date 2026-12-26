@@ -1,10 +1,9 @@
 "use client";
 
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
-import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { useQuery } from "@connectrpc/connect-query";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
@@ -20,11 +19,10 @@ import { SoftButton } from "~/app/portal/_components/controls";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
 import { isReminder } from "~/lib/event-time";
-import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
+import { useRsvp } from "./use-rsvp";
 
 type Upcoming = UpcomingEvent;
 
@@ -41,38 +39,7 @@ function EventRow({
     if (focused) rowRef.current?.scrollIntoView({ block: "center" });
   }, [focused]);
 
-  const invalidate = useInvalidate();
-  const refresh = () =>
-    invalidate(EventService.method.upcoming, EventService.method.home);
-  const rsvp = useMutation(EventService.method.rsvp, {
-    onSuccess: async (result) => {
-      if (result.waitlisted) {
-        toast.success(
-          `You're on the waitlist, number ${result.waitlistPosition}. We'll email you if a seat opens.`,
-        );
-      } else {
-        toast.success(
-          result.invited
-            ? "You're in. Calendar invite sent."
-            : "You're in. Add it to your calendar below.",
-        );
-      }
-      await refresh();
-    },
-    onError: (error) => toast.error(errorText(error)),
-  });
-  const cancel = useMutation(EventService.method.cancelRsvp, {
-    onSuccess: async (result) => {
-      toast.success(
-        result.uninvited
-          ? "RSVP cancelled and taken off your calendar."
-          : "RSVP cancelled.",
-      );
-      await refresh();
-    },
-    onError: (error) => toast.error(errorText(error)),
-  });
-  const busy = rsvp.isPending || cancel.isPending;
+  const { rsvp, cancel, busy } = useRsvp();
 
   return (
     <li

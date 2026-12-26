@@ -151,19 +151,39 @@ afterEach(cleanup);
 
 const mount = () => render(<AdminEvents />, { wrapper });
 
+/** The row of an event in the Upcoming or Past list. */
+const rowOf = (title: string) =>
+  within(screen.getByRole("heading", { name: title }).closest("li")!);
+/** The block of an event whose check-in is open. */
+const blockOf = (title: string) =>
+  within(screen.getByRole("region", { name: title }));
+/** The names of the controls that show, links first. */
+const controls = (scope: ReturnType<typeof rowOf>) =>
+  [...scope.queryAllByRole("link"), ...scope.queryAllByRole("button")].map(
+    (control) => control.getAttribute("aria-label"),
+  );
+
 describe("the officer's event list", () => {
-  it("asks for the most Go allows, and shows the open events soonest first", async () => {
+  it("asks for the most Go allows, and leads with what is open, then what is next", async () => {
+    events.push({
+      id: "e5",
+      title: "Study hall",
+      startsAt: at(3),
+      pointsValue: 1,
+    });
     mount();
 
     await screen.findAllByText("GBM 4");
     expect(listAll.mock.calls[0]?.[0]).toMatchObject({ limit: 200, offset: 0 });
-    // The table and the phone's cards both hold the list; the table is the one with rows.
-    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual([
-      expect.stringContaining("GBM 4"),
-      expect.stringContaining("Weekly sync"),
-    ]);
-    expect(document.body.textContent).toContain("2 of 4 on record");
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["GBM 4", "Upcoming"]);
+    expect(
+      within(screen.getByRole("list", { name: "Upcoming" }))
+        .getAllByRole("heading")
+        .map((h) => h.textContent),
+    ).toEqual(["Study hall", "Weekly sync"]);
+    expect(document.body.textContent).toContain("3 of 5 on record");
   });
 
   it("keeps the past and archived events behind their filters", async () => {
@@ -190,47 +210,115 @@ describe("the officer's event list", () => {
     mount();
     await screen.findAllByText("GBM 4");
 
-    const row = within(screen.getByRole("table"))
-      .getByText("Weekly sync")
-      .closest("tr")!;
-    const names = within(row)
-      .getAllByRole("link")
-      .concat(within(row).getAllByRole("button"))
-      .map((control) => control.getAttribute("aria-label"));
-    expect(names).toEqual([
+    const user = userEvent.setup();
+    const row = rowOf("Weekly sync");
+    await user.click(row.getByRole("button", { name: "More for Weekly sync" }));
+    expect(controls(row)).toEqual([
       "Attendance for Weekly sync",
       "Open check-in for Weekly sync",
+      "More for Weekly sync",
       "Edit Weekly sync",
       "Archive Weekly sync",
     ]);
   });
 
-  it("gives a phone card one primary button and keeps the rest behind More", async () => {
+  // [state, event, what shows, what is behind "..."]
+  it.each([
+    [
+      "shut and still to come",
+      "Weekly sync",
+      ["Open check-in for Weekly sync"],
+      ["Attendance for Weekly sync", "Edit Weekly sync", "Archive Weekly sync"],
+    ],
+    [
+      "set to open later",
+      "Board night",
+      ["Attendance for Board night"],
+      [
+        "Close check-in for Board night",
+        "Edit Board night",
+        "Archive Board night",
+      ],
+    ],
+    [
+      "past",
+      "Old social",
+      ["Attendance for Old social"],
+      ["Edit Old social", "Archive Old social"],
+    ],
+    [
+      "archived",
+      "Cancelled talk",
+      ["Attendance for Cancelled talk"],
+      ["Edit Cancelled talk", "Restore Cancelled talk"],
+    ],
+  ])(
+    "leads a row that is %s with one button",
+    async (_state, title, lead, rest) => {
+      const user = userEvent.setup();
+      events.push({
+        id: "e6",
+        title: "Board night",
+        startsAt: at(4),
+        pointsValue: 1,
+        checkInEnabled: true,
+        notYetOpen: true,
+        opensAt: at(4),
+      });
+      mount();
+      await screen.findAllByText("GBM 4");
+      await user.click(screen.getByRole("button", { name: "All" }));
+
+      const row = rowOf(title);
+      const more = `More for ${title}`;
+      expect(controls(row).sort()).toEqual([...lead, more].sort());
+
+      await user.click(row.getByRole("button", { name: more }));
+      expect(controls(row).sort()).toEqual([...lead, more, ...rest].sort());
+    },
+  );
+
+  it("gives an open event both its buttons, with the rest behind ...", async () => {
     const user = userEvent.setup();
     mount();
-    await screen.findAllByText("Weekly sync");
+    await screen.findAllByText("GBM 4");
 
-    const card = within(screen.getAllByRole("list")[0]!);
-    // What is behind More is hidden, so it is not in the card's roles. A shut
-    // door on an event still to come is the one action that leads.
-    expect(card.queryByRole("button", { name: "Edit Weekly sync" })).toBeNull();
-    expect(
-      card.getByRole("button", { name: "Open check-in for Weekly sync" }),
-    ).toBeTruthy();
-    expect(
-      card.getByRole("link", { name: "Attendance for GBM 4" }),
-    ).toBeTruthy();
+    const block = blockOf("GBM 4");
+    expect(controls(block)).toEqual([
+      "Attendance for GBM 4",
+      "Close check-in for GBM 4",
+      "More for GBM 4",
+    ]);
+    await user.click(block.getByRole("button", { name: "More for GBM 4" }));
+    expect(controls(block)).toEqual([
+      "Attendance for GBM 4",
+      "Close check-in for GBM 4",
+      "More for GBM 4",
+      "Edit GBM 4",
+      "Archive GBM 4",
+    ]);
+  });
 
-    const more = card.getByRole("button", { name: "More for Weekly sync" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    await user.click(more);
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    for (const name of ["Edit Weekly sync", "Archive Weekly sync"]) {
-      expect(card.getByRole("button", { name })).toBeTruthy();
-    }
+  it("shows the figures it is given, and attendance only under Turnout", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminEvents
+        figures={<p>148 members</p>}
+        turnout={<button type="button">Last 30 days</button>}
+      />,
+      { wrapper },
+    );
+    await screen.findAllByText("GBM 4");
+
+    expect(screen.getByText("148 members")).toBeTruthy();
     expect(
-      card.getByRole("link", { name: "Attendance for Weekly sync" }),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: "Last 30 days" }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Turnout" }));
+    expect(screen.getByRole("button", { name: "Last 30 days" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "GBM 4" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Filter events" })).toBeNull();
   });
 
   it("keeps Create outside the part of the form that scrolls on a phone", async () => {
@@ -238,7 +326,7 @@ describe("the officer's event list", () => {
     mount();
     await screen.findAllByText("Weekly sync");
 
-    await user.click(screen.getByRole("button", { name: "+ New event" }));
+    await user.click(screen.getByRole("button", { name: "New event" }));
     const dialog = within(await screen.findByRole("dialog"));
     const create = dialog.getByRole("button", { name: "Create event" });
     const title = dialog.getByLabelText("Event title");
@@ -320,10 +408,10 @@ describe("the officer's event list", () => {
     const user = userEvent.setup();
     mount();
 
-    const [archive] = await screen.findAllByRole("button", {
-      name: "Archive GBM 4",
-    });
-    await user.click(archive!);
+    await user.click(
+      await screen.findByRole("button", { name: "More for GBM 4" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Archive GBM 4" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Yes, archive" }),
@@ -351,10 +439,10 @@ describe("the officer's event list", () => {
     });
     mount();
 
-    const [archive] = await screen.findAllByRole("button", {
-      name: "Archive GBM 4",
-    });
-    await user.click(archive!);
+    await user.click(
+      await screen.findByRole("button", { name: "More for GBM 4" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Archive GBM 4" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Yes, archive" }),
@@ -374,7 +462,7 @@ describe("creating and editing an event", () => {
     mount();
 
     await user.click(
-      await screen.findByRole("button", { name: "+ New event" }),
+      await screen.findByRole("button", { name: "New event" }),
     );
     await user.type(await screen.findByLabelText("Event title"), "Kickoff");
     // 18:00 in Atlanta in November is 23:00 UTC.
@@ -405,7 +493,7 @@ describe("creating and editing an event", () => {
     mount();
 
     await user.click(
-      await screen.findByRole("button", { name: "+ New event" }),
+      await screen.findByRole("button", { name: "New event" }),
     );
     await user.type(await screen.findByLabelText("Event title"), "Kickoff");
     fireEvent.change(screen.getByLabelText("Starts (Atlanta time)"), {
@@ -430,12 +518,9 @@ describe("creating and editing an event", () => {
     mount();
 
     await screen.findAllByText("Weekly sync");
-    const row = within(screen.getByRole("table"))
-      .getByText("Weekly sync")
-      .closest("tr")!;
-    await user.click(
-      within(row).getByRole("button", { name: "Edit Weekly sync" }),
-    );
+    const row = rowOf("Weekly sync");
+    await user.click(row.getByRole("button", { name: "More for Weekly sync" }));
+    await user.click(row.getByRole("button", { name: "Edit Weekly sync" }));
     const title = await screen.findByLabelText("Event title");
     await user.clear(title);
     await user.type(title, "Weekly sync, new room");

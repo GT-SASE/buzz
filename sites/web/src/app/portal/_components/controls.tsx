@@ -11,9 +11,9 @@ import { cn } from "~/lib/utils";
  */
 const actionTones = {
   /** The one committing action in a form, or a navigation that matters. */
-  primary: "bg-navy-deep text-white hover:bg-navy hover:text-white",
+  primary: "bg-navy text-white hover:bg-navy-deep hover:text-white",
   /** Everything reversible. */
-  quiet: "border-navy-deep text-navy-deep hover:bg-dino-pale border-2 bg-white",
+  quiet: "border-navy text-navy hover:bg-dino-pale border-2 bg-white",
   /** Reserved for the confirm step of something destructive. */
   danger:
     "border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive border-2 bg-white",
@@ -112,7 +112,7 @@ export function SaveButton({
 
 /** The placeholder is full-strength muted ink: it is text, so it needs 4.5:1. */
 export const inputClass =
-  "border-navy-deep text-ink placeholder:text-ink-muted w-full rounded-xl border-2 bg-white px-4 py-2.5 text-base transition";
+  "border-navy-deep text-ink placeholder:text-ink-muted w-full rounded border-2 bg-white px-4 py-2.5 text-base transition";
 
 export function Field({
   label,

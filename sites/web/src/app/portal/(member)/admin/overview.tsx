@@ -6,58 +6,52 @@ import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
 
 import {
   Figure,
-  figureGrid,
+  figureStrip,
   FigureSkeletons,
 } from "~/app/portal/_components/figures";
 import { chapterOverview, type ChapterOverview } from "~/rpc/shapes-a";
 
 function Figures({ data }: { data: ChapterOverview }) {
   const { members, checkIns, events } = data;
+  const memberWord = members.total === 1 ? "member" : "members";
 
   // Four zeroes describe a broken screen, not a chapter that has not run
   // anything yet.
   if (events.total === 0) {
     return (
-      <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
-        <p className="text-navy-deep text-h3 font-extrabold">No events yet.</p>
-        <p className="text-ink-muted text-body max-w-measure mt-3">
-          <span className="text-navy-deep font-semibold tabular-nums">
-            {members.total}
-          </span>{" "}
-          {members.total === 1 ? "member" : "members"}
+      <div className={figureStrip}>
+        <p className="text-navy-deep font-extrabold">No events yet.</p>
+        <p className="text-ink-muted tabular-nums">
+          {members.total} {memberWord}
         </p>
       </div>
     );
   }
 
-  const attendanceNote =
+  const past =
     events.past === 0
-      ? "No past events yet"
-      : `across ${events.past} past ${events.past === 1 ? "event" : "events"}`;
+      ? "no past events yet"
+      : `${events.past} past ${events.past === 1 ? "event" : "events"}`;
 
   return (
-    <dl className={figureGrid}>
+    <dl className={figureStrip}>
       <Figure
-        label="Members"
+        label={`${memberWord}, ${members.withCheckIns} checked in`}
         value={String(members.total)}
-        note={`${members.withCheckIns} ${members.withCheckIns === 1 ? "has" : "have"} checked in`}
       />
       <Figure
-        label="Check-ins"
+        label={`check-ins, ${checkIns.last30Days} in 30 days`}
         value={String(checkIns.total)}
-        note={`${checkIns.last30Days} in the last 30 days`}
       />
       <Figure
-        label="Events"
+        label={`events, ${events.upcoming} upcoming`}
         value={String(events.total)}
-        note={`${events.upcoming} upcoming`}
       />
       {/* Already one decimal from the server; toFixed keeps the trailing zero
           so the figure does not change shape week to week. */}
       <Figure
-        label="Avg. attendance"
+        label={`average attendance, ${past}`}
         value={events.averageAttendance.toFixed(1)}
-        note={attendanceNote}
       />
     </dl>
   );
@@ -74,7 +68,7 @@ function OverviewSkeleton() {
   );
 }
 
-/** The chapter, in figures. Sits below the events table and never blocks it. */
+/** The chapter, in figures. It loads on its own and never holds the events. */
 export function Overview() {
   const overview = useQuery(
     ChapterService.method.overview,
@@ -83,30 +77,25 @@ export function Overview() {
   );
 
   return (
-    <section
-      aria-labelledby="chapter-overview-heading"
-      className="border-navy-deep bg-dino-pale border-b-2"
-    >
-      <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
-        <h2 id="chapter-overview-heading" className="sr-only">
-          Chapter figures
-        </h2>
+    <section aria-labelledby="chapter-overview-heading">
+      <h2 id="chapter-overview-heading" className="sr-only">
+        Chapter figures
+      </h2>
 
-        {/* One live region that outlives every state, so the figures landing
-            after the skeleton are actually announced. */}
-        <div aria-live="polite" aria-busy={overview.isPending}>
-          {/* Data, if there is any, outranks the error: a failed background
-              refetch should not wipe figures that are still in cache. */}
-          {overview.data ? (
-            <Figures data={overview.data} />
-          ) : overview.error ? (
-            <p className="text-ink-muted text-body-sm">
-              Chapter figures could not load.
-            </p>
-          ) : (
-            <OverviewSkeleton />
-          )}
-        </div>
+      {/* One live region that outlives every state, so the figures landing
+          after the skeleton are actually announced. */}
+      <div aria-live="polite" aria-busy={overview.isPending}>
+        {/* Data, if there is any, outranks the error: a failed background
+            refetch should not wipe figures that are still in cache. */}
+        {overview.data ? (
+          <Figures data={overview.data} />
+        ) : overview.error ? (
+          <p className="text-ink-muted text-body-sm">
+            Chapter figures could not load.
+          </p>
+        ) : (
+          <OverviewSkeleton />
+        )}
       </div>
     </section>
   );

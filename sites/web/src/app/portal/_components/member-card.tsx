@@ -1,21 +1,10 @@
-import { Badge } from "~/components/ui/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
-import { Progress } from "~/components/ui/progress";
+import { display } from "~/app/portal/_components/styles";
 import { tierFor } from "~/data/portal";
-import { site } from "~/data/site";
-import { SaseMark } from "~/components/site/hive";
+import { cn } from "~/lib/utils";
 
 /**
- * The chapter membership card — the one element on the portal allowed to read as
- * a physical object rather than a panel, so it alone casts a shadow unpressed.
+ * The points card: this semester's points big, who and since when beside them,
+ * and the all-time rank along the foot.
  */
 export function MemberCard({
   name,
@@ -38,69 +27,40 @@ export function MemberCard({
   const tier = tierFor(tierPoints);
 
   return (
-    <div className="w-full max-w-[26rem]">
-      {/* The member's badge: paper stock, a strap slot and a navy band. */}
-      <Card className="relative gap-0 overflow-hidden py-0 shadow-[6px_6px_0_var(--navy-deep)]">
-        <div
-          aria-hidden="true"
-          className="border-navy-deep bg-dino-pale mx-auto mt-4 h-3 w-[4.5rem] rounded-full border-2"
-        />
-        <CardHeader className="bg-navy-deep mt-3.5 flex items-center justify-between gap-3 px-5 py-4 text-white sm:px-6">
-          <div>
-            <CardTitle className="text-xl leading-none font-extrabold">
-              {site.portalName}
-            </CardTitle>
-            <CardDescription className="mt-1 text-[0.8125rem] text-white/75">
-              {site.shortName} Member
-            </CardDescription>
-          </div>
-          <CardAction>
-            <SaseMark tile className="h-10 w-10" />
-          </CardAction>
-        </CardHeader>
-
-        <CardContent className="px-5 pt-5 sm:px-6">
-          <p className="text-ink-muted text-[0.8125rem] font-semibold">
-            Hello, my name is
-          </p>
-          <p className="text-navy-deep mt-1 text-[1.75rem] leading-tight font-black tracking-tight break-words">
+    <div className="border-navy-deep bg-dino-pale overflow-hidden rounded-xl border-2">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-[1.125rem] pb-4">
+        <p
+          className={cn(
+            display,
+            "text-[6.5rem] leading-[0.74] tracking-[-0.06em]",
+          )}
+        >
+          {totalPoints}
+          <span className="sr-only"> points</span>
+        </p>
+        {/* A third digit leaves no room beside the number, so this wraps. */}
+        <div className="min-w-36 flex-1">
+          <h2 className="text-navy-deep text-xl leading-tight font-extrabold break-words">
             {name}
+          </h2>
+          <p className="text-ink-muted mt-1 text-sm">
+            {totalEvents} {totalEvents === 1 ? "event" : "events"}, {term}
           </p>
           {memberSince && (
-            <p className="text-ink-muted text-body-sm mt-1">
-              Member since {memberSince}
-            </p>
+            <p className="text-ink-muted mt-1 text-sm">Since {memberSince}</p>
           )}
-        </CardContent>
-
-        <CardFooter className="border-navy-deep mx-5 mt-5 mb-5 flex-wrap items-end justify-between gap-4 border-t-2 border-dashed px-0 pt-4 sm:mx-6">
-          <div>
-            <p className="font-poster text-navy-deep text-6xl leading-none tabular-nums">
-              {totalPoints}
-            </p>
-            <p className="text-ink-muted text-body-sm mt-2">
-              Event points, {term} · {totalEvents}{" "}
-              {totalEvents === 1 ? "event" : "events"}
-            </p>
-          </div>
-          <Badge className="bg-gold-bright text-navy-deep max-w-full shrink border-transparent px-3 py-1 text-[0.8125rem] whitespace-normal">
-            Rank {tier.level} · {tier.name}
-          </Badge>
-        </CardFooter>
-      </Card>
-
-      {tier.pointsToNext !== null && (
-        <div className="mt-4 px-1">
-          <Progress
-            value={Math.round(tier.progress * 100)}
-            aria-label="Progress to the next tier"
-          />
-          <p className="text-ink-muted text-body-sm mt-2.5">
-            All-time {tierPoints} pts · {tier.pointsToNext} more to reach{" "}
-            {tier.next}.
-          </p>
         </div>
-      )}
+      </div>
+      <p className="bg-navy-deep flex flex-wrap justify-between gap-x-4 px-4 py-2.5 text-sm font-bold text-white">
+        <span>
+          Rank {tier.level}, {tier.name}
+        </span>
+        {tier.next && (
+          <span>
+            {tier.pointsToNext} to {tier.next}
+          </span>
+        )}
+      </p>
     </div>
   );
 }

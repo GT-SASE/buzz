@@ -1,3 +1,6 @@
+import Link from "next/link";
+
+import { display, panel } from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import {
   Card,
@@ -11,6 +14,50 @@ import {
 import { Progress } from "~/components/ui/progress";
 import { SaseMark } from "~/components/site/hive";
 import { mentorshipTierFor } from "~/data/portal";
+import { cn } from "~/lib/utils";
+
+/** KIN as one plain band on the home: the group, the points, the KIN rank. */
+export function KinBand({
+  role,
+  points,
+  groupName,
+}: {
+  role: "mentor" | "mentee";
+  points: number;
+  groupName?: string | null;
+}) {
+  return (
+    <Link
+      href="/portal/mentorship"
+      className={cn(
+        panel,
+        "hover:bg-dino-pale flex items-center justify-between gap-4 px-4 py-3.5 motion-safe:active:translate-y-px",
+      )}
+    >
+      <span className="min-w-0">
+        <span className="text-navy-deep block text-[1.0625rem] font-extrabold break-words">
+          {groupName ?? "SASE KIN"}
+        </span>
+        <span className="text-ink-muted block text-sm">
+          {groupName
+            ? `SASE KIN, ${role}`
+            : role === "mentor"
+              ? "Mentor"
+              : "Mentee"}
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className={cn(display, "block text-[1.625rem] leading-none")}>
+          {points}
+          <span className="sr-only"> KIN points</span>
+        </span>
+        <span className="text-ink-muted block text-sm">
+          {mentorshipTierFor(points).name}
+        </span>
+      </span>
+    </Link>
+  );
+}
 
 /**
  * KIN points live on this card, not on the event membership card. Pale and
@@ -57,9 +104,7 @@ export function KinCard({
 
         <CardFooter className="flex-wrap items-end justify-between gap-4 px-5 py-4 sm:px-6">
           <div>
-            <p className="font-poster text-gold-ink text-5xl leading-none tabular-nums">
-              {points}
-            </p>
+            <p className={cn(display, "text-5xl leading-none")}>{points}</p>
             <p className="text-ink-muted text-body-sm mt-2">KIN points</p>
           </div>
           <Badge className="max-w-full shrink px-3 py-1 text-[0.8125rem] whitespace-normal">

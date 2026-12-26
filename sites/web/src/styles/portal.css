@@ -11,7 +11,7 @@
  * site sets its own.
  */
 body:has(.portal-scope) {
-  --primary: var(--navy-deep);
+  --primary: var(--navy);
   --secondary: var(--dino-pale);
   --secondary-foreground: var(--navy-deep);
   --accent: var(--dino-pale);
@@ -30,17 +30,17 @@ body:has(.portal-scope) {
     [data-slot="alert-dialog-cancel"]
   ) {
     &.rounded-md {
-      border-radius: 9999px;
+      border-radius: 0.25rem;
     }
     &.font-medium {
-      font-weight: 700;
+      font-weight: 800;
     }
     &.border {
       border-width: 2px;
       --tw-shadow: 0 0 #0000;
     }
     &.bg-primary:hover {
-      background-color: var(--navy);
+      background-color: var(--navy-deep);
     }
     /* A call site with its own press (`raised`) keeps it. */
     &:not([class*="active:"]):active {
@@ -61,7 +61,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-md {
-      border-radius: 0.75rem;
+      border-radius: 0.25rem;
     }
     &.bg-transparent {
       background-color: var(--paper);
@@ -82,7 +82,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-xl {
-      border-radius: 1.125rem;
+      border-radius: 0.5rem;
     }
     &.shadow-sm {
       --tw-shadow: 0 0 #0000;
@@ -95,7 +95,7 @@ body:has(.portal-scope) {
 
   [data-slot="alert"] {
     &.rounded-lg {
-      border-radius: 1.125rem;
+      border-radius: 0.25rem;
     }
     &.text-destructive {
       border-color: var(--destructive);
@@ -137,7 +137,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-lg {
-      border-radius: 1.125rem;
+      border-radius: 0.5rem;
     }
     &.shadow-lg {
       --tw-shadow: 6px 6px 0 var(--navy-deep);
@@ -171,7 +171,7 @@ body:has(.portal-scope) {
       border-width: 2px;
     }
     &.rounded-md {
-      border-radius: 0.75rem;
+      border-radius: 0.25rem;
     }
     &.shadow-md {
       --tw-shadow: 4px 4px 0 var(--navy-deep);
@@ -210,7 +210,7 @@ body:has(.portal-scope) {
 
   /* Sonner sets this inline on the toaster, so it takes !important. */
   [data-sonner-toaster] {
-    --border-radius: 1.125rem !important;
+    --border-radius: 0.5rem !important;
   }
 
   /* A native select, drawn as the custom one: its chevron, 14px in. */
@@ -249,16 +249,17 @@ body:has(.portal-scope) {
 }
 
 /*
- * The phone's bottom bar (portal-sidebar.tsx) is fixed over the page. Keep the
- * end of every page, a focused control and the toasts clear of it.
+ * The phone's bottom bar (portal-sidebar.tsx) floats over the page, 68px tall
+ * and 12px clear of the safe area. Keep the end of every page, a focused
+ * control and the toasts clear of it.
  */
 @media (width < 64rem) {
   html:has(.portal-tabs) {
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 
   body:has(.portal-tabs) {
-    --tab-bar: calc(4rem + 2px + env(safe-area-inset-bottom));
+    --tab-bar: calc(68px + 1.5rem + env(safe-area-inset-bottom));
 
     #content {
       padding-bottom: var(--tab-bar);

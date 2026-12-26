@@ -5,12 +5,16 @@ import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { Plus, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
 import {
+  formatClock,
+  formatDay,
   formatEventTime,
   fromLocalInputValue,
   toLocalInputValue,
@@ -19,7 +23,14 @@ import { noticeToast } from "~/app/portal/_lib/notice";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { fitAboveKeyboard } from "~/app/portal/_components/fit-above-keyboard";
 import { MoreActions } from "~/app/portal/_components/more-actions";
-import { livePill } from "~/app/portal/_components/styles";
+import {
+  choice,
+  display,
+  emptyPanel,
+  openSquare,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -42,14 +53,6 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
 import {
@@ -69,6 +72,7 @@ import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
   adminEventFilters,
+  groupEvents,
   visibleEvents,
   type AdminEventFilter,
 } from "./visible-events";
@@ -522,21 +526,27 @@ function EventDialog({
   );
 }
 
-function StatusBadges({ event }: { event: AdminEvent }) {
+const pointsLabel = (points: number) =>
+  `${points} ${points === 1 ? "point" : "points"}`;
+
+/** What an event says beyond its date, title and count. */
+function Marks({ event }: { event: AdminEvent }) {
   const archived = event.archivedAt !== null;
   const full =
     event.maxCheckIns !== null && event.attendees >= event.maxCheckIns;
+  const waiting = !archived && event.checkInEnabled && event.notYetOpen;
 
+  if (!archived && !waiting && !full && !event.series) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {archived ? (
-        <Badge variant="secondary">Archived</Badge>
-      ) : event.checkInEnabled && event.notYetOpen ? (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {archived && (
+        <>
+          <Badge variant="secondary">Archived</Badge>
+          <span className="text-ink-muted text-sm">Hidden from members</span>
+        </>
+      )}
+      {waiting && (
         <Badge variant="outline">Opens {formatEventTime(event.opensAt)}</Badge>
-      ) : event.checkInEnabled ? (
-        <Badge className={livePill}>Check-in open</Badge>
-      ) : (
-        <Badge variant="outline">Check-in closed</Badge>
       )}
       {full && <Badge variant="destructive">At capacity</Badge>}
       {event.series && (
@@ -544,45 +554,41 @@ function StatusBadges({ event }: { event: AdminEvent }) {
           Repeats {cadenceLabel(event.series.cadence)}
         </Badge>
       )}
-      {event.isPast && !archived && <Badge variant="outline">Past</Badge>}
     </div>
   );
 }
 
-function EventIdentity({ event }: { event: AdminEvent }) {
-  const archived = event.archivedAt !== null;
+/** The three weights an event's control takes, by where it sits. */
+const looks = {
+  main: { variant: "default", className: "h-11 min-h-11 w-full" },
+  second: {
+    variant: "outline",
+    className: "border-navy text-navy h-11 min-h-11 w-full",
+  },
+  menu: {
+    variant: "ghost",
+    className: "text-navy h-11 min-h-11 w-full justify-start px-3",
+  },
+} as const;
 
-  return (
-    <>
-      <span
-        className={cn(
-          "block text-base leading-snug font-extrabold",
-          archived ? "text-ink-muted" : "text-navy-deep",
-        )}
-      >
-        {event.title}
-      </span>
-      <span className="text-ink-muted text-body-sm mt-1 block">
-        {formatEventTime(event.startsAt)}
-        {event.location ? ` · ${event.location}` : ""}
-      </span>
-      {archived && (
-        <span className="text-ink-muted text-body-sm mt-1 block italic">
-          Hidden from members
-        </span>
-      )}
-    </>
-  );
-}
-
-/** The table row shows every action; the phone's card shows one, then "More". */
-function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
+/**
+ * The block of an open event leads with Attendance and Close check-in. A row
+ * leads with one button: Open check-in while it is shut and still to come,
+ * Attendance otherwise. The rest is behind "...".
+ */
+function EventActions({
+  event,
+  block,
+}: {
+  event: AdminEvent;
+  block?: boolean;
+}) {
   const invalidate = useInvalidate();
 
   // Not just the list: the attendance screen reads `getById`, so it would
   // otherwise keep serving a check-in code this mutation has just revoked, and
-  // archiving moves the counts in the overview strip below the table, and
-  // every member total, the leaderboard and voting eligibility with it.
+  // archiving moves the counts in the figures above the list, and every member
+  // total, the leaderboard and voting eligibility with it.
   const refresh = async () => {
     await Promise.all([
       invalidate(
@@ -638,28 +644,25 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
   });
 
   const archived = event.archivedAt !== null;
+  // `event.checkIn` refuses an archived event, and check-in closes a day after
+  // the start (`isPast`, from the server), so neither has a door to work.
+  const hasDoor = !archived && !event.isPast;
+  const opensFirst = hasDoor && !event.checkInEnabled;
 
-  // A shut door on an event that has not happened yet is the one thing in this
-  // row worth a solid button. `isPast` comes from the server.
-  const openingIsUrgent = !archived && !event.checkInEnabled && !event.isPast;
-
-  const toggleLabel =
-    event.isPast && !archived
-      ? "Check-in ended"
-      : event.checkInEnabled
-        ? "Close check-in"
-        : "Open check-in";
-  // Every row says the same few words, so each button also says which event it
-  // is for; the visible words come first, as the accessible name must start
+  const toggleLabel = event.checkInEnabled ? "Close check-in" : "Open check-in";
+  // Every event says the same few words, so each button also says which event
+  // it is for; the visible words come first, as the accessible name must start
   // with them.
   const archiveLabel = archived ? "Restore" : "Archive";
+  const archiveClass = cn(
+    looks.menu.className,
+    !archived && "text-destructive hover:text-destructive",
+  );
 
   const attendance = (
     <Button
       asChild
-      variant={card && !openingIsUrgent ? "default" : "outline"}
-      size="sm"
-      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
+      {...looks[block ? "main" : opensFirst ? "menu" : "second"]}
     >
       <Link
         href={`/portal/admin/events/${event.id}`}
@@ -670,15 +673,10 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
     </Button>
   );
 
-  /* Disabled on an archived event because `event.checkIn` refuses one
-     outright. Check-in closes a day after the event starts, so a past event
-     has nothing left to toggle. */
-  const door = (
+  const door = hasDoor && (
     <Button
-      size="sm"
-      className="h-11 min-h-11 w-full md:h-9 md:min-h-9 md:w-auto"
-      variant={openingIsUrgent ? "default" : "outline"}
-      disabled={toggle.isPending || archived || event.isPast}
+      {...looks[block || opensFirst ? "second" : "menu"]}
+      disabled={toggle.isPending}
       aria-label={`${toggleLabel} for ${event.title}`}
       onClick={() =>
         toggle.mutate({ id: event.id, enabled: !event.checkInEnabled })
@@ -692,12 +690,7 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
     <EventDialog
       event={event}
       trigger={
-        <Button
-          size="sm"
-          className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
-          variant="ghost"
-          aria-label={`Edit ${event.title}`}
-        >
+        <Button {...looks.menu} aria-label={`Edit ${event.title}`}>
           Edit
         </Button>
       }
@@ -726,9 +719,8 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
         }}
       />
       <Button
-        size="sm"
         variant="ghost"
-        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        className={archiveClass}
         disabled={archive.isPending}
         aria-label={`${archiveLabel} ${event.title}`}
         onClick={() => setScopeOpen(true)}
@@ -755,9 +747,8 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
       }
     >
       <Button
-        size="sm"
         variant="ghost"
-        className="text-ink-muted hover:text-navy-deep max-md:border-navy-deep h-11 min-h-11 w-full max-md:border md:h-9 md:min-h-9 md:w-auto"
+        className={archiveClass}
         disabled={archive.isPending}
         aria-label={`${archiveLabel} ${event.title}`}
       >
@@ -766,86 +757,176 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
     </ConfirmDialog>
   );
 
-  if (card) {
-    return (
-      <MoreActions
-        label={`More for ${event.title}`}
-        primary={openingIsUrgent ? door : attendance}
-      >
-        {openingIsUrgent ? attendance : door}
-        {edit}
-        {archiving}
-      </MoreActions>
-    );
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {attendance}
-      {door}
+    <MoreActions
+      label={`More for ${event.title}`}
+      className="items-start"
+      primary={
+        block ? (
+          <div className="grid gap-2.5">
+            {attendance}
+            {door}
+          </div>
+        ) : opensFirst ? (
+          door
+        ) : (
+          attendance
+        )
+      }
+    >
+      {!block && (opensFirst ? attendance : door)}
       {edit}
       {archiving}
-    </div>
+    </MoreActions>
   );
 }
 
-function EventRow({ event }: { event: AdminEvent }) {
-  const archived = event.archivedAt !== null;
+/** An event whose check-in is open now: the page's one outlined block. */
+function OpenEvent({ event }: { event: AdminEvent }) {
+  const headingId = useId();
 
   return (
-    <TableRow className={cn(archived && "bg-dino-pale")}>
-      <TableCell className="py-4 whitespace-normal">
-        <EventIdentity event={event} />
-      </TableCell>
-
-      <TableCell className="py-4">
-        <StatusBadges event={event} />
-      </TableCell>
-
-      <TableCell className="text-navy-deep py-4 font-semibold tabular-nums">
-        {event.pointsValue} pts
-      </TableCell>
-
-      <TableCell className="text-ink-muted py-4 tabular-nums">
-        <span className="text-navy-deep font-semibold">{event.attendees}</span>
-        {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
-      </TableCell>
-
-      <TableCell className="py-4 whitespace-normal">
-        <EventActions event={event} />
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function EventCard({ event }: { event: AdminEvent }) {
-  const archived = event.archivedAt !== null;
-
-  return (
-    <li
-      className={cn(
-        "border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 transition",
-        archived && "bg-dino-pale",
-      )}
+    <section
+      aria-labelledby={headingId}
+      className="border-navy-deep grid gap-4 border-2 p-4 @2xl:grid-cols-[minmax(0,1fr)_auto_16rem] @2xl:items-center @2xl:gap-8 @2xl:p-6"
     >
-      <EventIdentity event={event} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <StatusBadges event={event} />
-        <span className="text-ink-muted text-body-sm tabular-nums">
-          {event.pointsValue} pts · {event.attendees}
-          {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""} checked
-          in
+      <div className="min-w-0">
+        <p className="text-navy-deep flex items-center gap-2 text-sm font-extrabold">
+          <span aria-hidden="true" className={openSquare} />
+          Check-in open
+        </p>
+        <h2
+          id={headingId}
+          className={cn(
+            display,
+            "mt-2 text-2xl leading-tight break-words @2xl:text-3xl",
+          )}
+        >
+          {event.title}
+        </h2>
+        <p className="text-ink-muted mt-1 text-[0.9375rem]">
+          {[
+            formatEventTime(event.startsAt),
+            event.location,
+            pointsLabel(event.pointsValue),
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </p>
+        <Marks event={event} />
+      </div>
+
+      <p className="text-ink-muted flex items-baseline gap-2 @2xl:block @2xl:text-center">
+        <span
+          className={cn(
+            display,
+            "text-5xl leading-none @2xl:block @2xl:text-[5.25rem] @2xl:leading-[0.85]",
+          )}
+        >
+          {event.attendees}
+        </span>{" "}
+        <span>
+          checked in
+          {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
         </span>
+      </p>
+
+      <EventActions event={event} block />
+    </section>
+  );
+}
+
+/** Date, title, count, button. It stacks where the page is narrow. */
+function EventRow({ event }: { event: AdminEvent }) {
+  const past = event.isPast;
+
+  return (
+    <li className="grid gap-x-4 gap-y-2 py-3 @2xl:grid-cols-[6.5rem_minmax(0,1fr)_5rem_13rem] @2xl:items-center @4xl:grid-cols-[7rem_minmax(0,1fr)_5.5rem_6rem_14rem]">
+      <p className="text-sm">
+        <span className="text-navy-deep font-extrabold">
+          {formatDay(event.startsAt)}
+        </span>
+        {!past && (
+          <span className="text-ink-muted ml-2 @2xl:ml-0 @2xl:block">
+            {formatClock(event.startsAt)}
+          </span>
+        )}
+        <span className="text-ink-muted @2xl:hidden">, </span>
+        <span className="text-ink-muted @2xl:block @4xl:hidden">
+          {pointsLabel(event.pointsValue)}
+        </span>
+      </p>
+
+      <div className="min-w-0">
+        <h3
+          className={cn(
+            "leading-snug font-extrabold break-words",
+            past ? "text-[0.9375rem]" : "text-[1.0625rem]",
+            event.archivedAt !== null ? "text-ink-muted" : "text-navy-deep",
+          )}
+        >
+          {event.title}
+        </h3>
+        {event.location && (
+          <p className="text-ink-muted text-sm">{event.location}</p>
+        )}
+        <Marks event={event} />
       </div>
-      <div className="border-navy-deep mt-4 border-t-2 pt-3">
-        <EventActions event={event} card />
-      </div>
+
+      <p className="text-ink-muted hidden text-sm @4xl:block">
+        {pointsLabel(event.pointsValue)}
+      </p>
+
+      <p className="text-ink-muted text-sm tabular-nums">
+        <span className={cn(display, past ? "text-lg" : "text-2xl")}>
+          {event.attendees}
+        </span>
+        {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
+        <span className="@2xl:sr-only"> checked in</span>
+      </p>
+
+      <EventActions event={event} />
     </li>
   );
 }
 
-export function AdminEvents() {
-  const tableHeadingId = useId();
+function EventGroup({
+  title,
+  events,
+}: {
+  title: string;
+  events: AdminEvent[];
+}) {
+  const headingId = useId();
+  if (events.length === 0) return null;
+
+  return (
+    <div className="mt-6">
+      <h2 id={headingId} className={cn(sectionTitle, "mb-2")}>
+        {title}
+      </h2>
+      <ul aria-labelledby={headingId} className={ruledList}>
+        {events.map((event) => <EventRow key={event.id} event={event} />)}
+      </ul>
+    </div>
+  );
+}
+
+const views = [
+  { id: "schedule", label: "Schedule" },
+  { id: "turnout", label: "Turnout" },
+] as const;
+
+export function AdminEvents({
+  figures,
+  turnout,
+}: {
+  /** The chapter's figures. They load on their own and never hold the list. */
+  figures?: React.ReactNode;
+  /** Attendance over time, shown in place of the list. */
+  turnout?: React.ReactNode;
+}) {
+  const [view, setView] = useState<(typeof views)[number]["id"]>("schedule");
   const [filter, setFilter] = useState<AdminEventFilter>("Open");
   // Cap matches the procedure max so the filter still sees the chapter.
   const listing = useQuery(
@@ -859,55 +940,83 @@ export function AdminEvents() {
   // `isPast` is decided server-side against the same cutoff the check-in door
   // uses, so this list never disagrees with what a member can actually enter.
   const visible = visibleEvents(allEvents, filter);
-
-  const createAction = (
-    <EventDialog
-      trigger={<Button className="min-h-11 px-4">+ New event</Button>}
-    />
-  );
+  const groups = groupEvents(visible);
 
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* One track, four positions. */}
-        <div
-          role="group"
-          aria-label="Filter events"
-          className="border-navy-deep bg-dino-pale grid max-w-full grid-cols-4 gap-1 rounded-[1.375rem] border-2 p-1 sm:flex sm:rounded-full"
-        >
-          {adminEventFilters.map((option) => (
+    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <PageTitle
+        title="Events"
+        aside={
+          <div className="flex flex-wrap gap-2.5">
             <Button
-              key={option}
-              size="sm"
-              variant={filter === option ? "default" : "ghost"}
-              aria-pressed={filter === option}
-              onClick={() => setFilter(option)}
-              className={cn(
-                "min-h-11 w-full shrink-0 px-2 text-sm transition-all sm:min-h-9 sm:w-auto sm:px-3.5 sm:text-xs",
-                filter !== option &&
-                  "text-ink-muted hover:text-navy-deep hover:bg-white",
-              )}
+              asChild
+              variant="outline"
+              className="border-navy text-navy min-h-11 flex-1 sm:flex-none"
             >
-              {option}
+              <Link href="/portal/check-in">
+                <QrCode aria-hidden="true" className="size-5" />
+                Scan to check in
+              </Link>
             </Button>
+            <EventDialog
+              trigger={
+                <Button className="min-h-11 flex-1 px-4 sm:flex-none">
+                  <Plus aria-hidden="true" className="size-5" />
+                  New event
+                </Button>
+              }
+            />
+          </div>
+        }
+      />
+
+      {figures && <div className="mt-5">{figures}</div>}
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div role="group" aria-label="Events view" className="flex gap-1">
+          {views.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={view === option.id}
+              onClick={() => setView(option.id)}
+              className={choice}
+            >
+              {option.label}
+            </button>
           ))}
         </div>
-
-        {createAction}
+        {view === "schedule" && (
+          <div
+            role="group"
+            aria-label="Filter events"
+            className="flex flex-wrap gap-1"
+          >
+            {adminEventFilters.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={filter === option}
+                onClick={() => setFilter(option)}
+                className={choice}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="mt-8">
+      <div hidden={view !== "schedule"} className="@container mt-4">
         {listing.isPending ? (
           <>
             <p className="sr-only">Loading events.</p>
-            <div aria-hidden="true" className="border-navy-deep border-y-2">
+            <div aria-hidden="true" className={ruledList}>
               {[0, 1, 2].map((row) => (
-                <div
-                  key={row}
-                  className="border-navy-deep border-b-2 px-3 py-6 last:border-0"
-                >
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="mt-3 h-3 w-1/2" />
+                <div key={row} className="flex items-center gap-4 py-4">
+                  <Skeleton className="h-4 w-20 rounded" />
+                  <Skeleton className="h-4 flex-1 rounded" />
+                  <Skeleton className="h-11 w-32 rounded" />
                 </div>
               ))}
             </div>
@@ -920,74 +1029,40 @@ export function AdminEvents() {
           />
         ) : visible.length > 0 ? (
           <>
-            {/* What am I looking at, and how much of it. */}
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-              <h2
-                id={tableHeadingId}
-                className="text-body-sm text-navy-deep font-bold"
-              >
-                {filter === "All" ? "All events" : `${filter} events`}
-              </h2>
-              <p className="text-ink-muted text-body-sm tabular-nums">
-                <span className="text-navy-deep font-semibold">
-                  {visible.length}
-                </span>{" "}
-                of {allEvents.length} on record
-              </p>
-            </div>
-
-            <ul className="mt-4 grid gap-4 md:hidden">
-              {visible.map((event) => (
-                <EventCard key={event.id} event={event} />
+            <div className="grid gap-3 empty:hidden">
+              {groups.open.map((event) => (
+                <OpenEvent key={event.id} event={event} />
               ))}
-            </ul>
-
-            <div className="hidden md:block">
-              <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-                <Table label="Events" aria-labelledby={tableHeadingId}>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Event</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Points</TableHead>
-                      <TableHead>Checked in</TableHead>
-                      <TableHead className="text-right">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visible.map((event) => (
-                      <EventRow key={event.id} event={event} />
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
             </div>
+            <EventGroup title="Upcoming" events={groups.upcoming} />
+            <EventGroup title="Past" events={groups.past} />
+            <p className="text-ink-muted mt-3 text-sm tabular-nums">
+              {visible.length} of {allEvents.length} on record
+            </p>
           </>
         ) : (
-          <div className="border-navy-deep bg-dino-pale rounded-[1.125rem] border-2 border-dashed px-6 py-14 text-center">
-            <h3 className="text-navy-deep text-h3 font-extrabold text-balance">
+          <div className={emptyPanel}>
+            <h2 className={cn(sectionTitle, "text-balance")}>
               {filter === "All"
                 ? "No events yet."
                 : `No ${filter.toLowerCase()} events.`}
-            </h3>
-            <div className="mt-7 flex flex-wrap justify-center gap-4">
-              {allEvents.length > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setFilter("All")}
-                  className="min-h-11 px-4"
-                >
-                  Show all events
-                </Button>
-              )}
-              {createAction}
-            </div>
+            </h2>
+            {allEvents.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFilter("All")}
+                className="mt-6 min-h-11 px-4"
+              >
+                Show all events
+              </Button>
+            )}
           </div>
         )}
       </div>
+
+      {/* Kept mounted, so the chosen window survives a look at the schedule. */}
+      <div hidden={view !== "turnout"}>{turnout}</div>
     </div>
   );
 }

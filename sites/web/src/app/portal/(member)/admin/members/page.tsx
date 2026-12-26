@@ -3,8 +3,7 @@ import { Suspense } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { tierFloors } from "~/data/portal";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
@@ -40,14 +39,13 @@ async function AdminMembersBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader title="Roster" />
-
-      {/* The search and the table are the job; the figures can wait. */}
-      <Section size="sm" className="border-navy-deep border-b-2">
-        <MembersTable />
-      </Section>
-
-      <RosterMetrics />
+      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+        <PageTitle title="Roster" />
+        {/* The search and the list are the job; the figures can wait. */}
+        <RosterMetrics>
+          <MembersTable />
+        </RosterMetrics>
+      </div>
     </HydrateClient>
   );
 }

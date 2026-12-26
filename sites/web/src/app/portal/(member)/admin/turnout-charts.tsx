@@ -128,7 +128,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                 y={y(tick)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-ink-muted text-[11px] tabular-nums"
+                className="fill-ink-muted text-[13px] tabular-nums"
               >
                 {tick}
               </text>
@@ -179,7 +179,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
                     x={x + column / 2}
                     y={CHART_HEIGHT + 16}
                     textAnchor="middle"
-                    className="fill-ink-muted text-[11px]"
+                    className="fill-ink-muted text-[13px]"
                   >
                     {shortDate.format(row.startsAt)}
                   </text>
@@ -202,7 +202,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
       {active && hovered !== null && (
         <div
           role="status"
-          className="border-navy-deep pointer-events-none absolute top-0 z-10 w-56 rounded-[1.125rem] border-2 bg-white p-3"
+          className="border-sand pointer-events-none absolute top-0 z-10 w-56 rounded border bg-white p-3 shadow-lg"
           style={{
             left: Math.min(
               Math.max(0, AXIS_WIDTH + hovered * band + band / 2 - 112),
@@ -213,7 +213,7 @@ export function TurnoutChart({ events }: { events: TurnoutEvent[] }) {
           <p className="text-navy-deep text-body-sm font-semibold">
             {active.title}
           </p>
-          <p className="text-ink-muted text-xs">
+          <p className="text-ink-muted text-[0.8125rem]">
             {formatDate(active.startsAt)}
           </p>
           <dl className="text-body-sm mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 tabular-nums">
@@ -247,8 +247,8 @@ export function TurnoutTable({ events }: { events: TurnoutEvent[] }) {
     <div className="overflow-x-auto">
       <table className="text-body-sm w-full min-w-[32rem] tabular-nums">
         <caption className="sr-only">Turnout by event</caption>
-        <thead className="text-navy-deep text-left text-xs">
-          <tr className="border-navy-deep border-b-[3px]">
+        <thead className="text-navy-deep text-left text-[0.8125rem]">
+          <tr className="border-sand border-b">
             <th className="py-2 font-extrabold">Event</th>
             <th className="py-2 font-extrabold">Date</th>
             <th className="py-2 text-right font-extrabold">Returning</th>
@@ -258,7 +258,7 @@ export function TurnoutTable({ events }: { events: TurnoutEvent[] }) {
         </thead>
         <tbody>
           {[...events].reverse().map((row) => (
-            <tr key={row.id} className="border-navy-deep border-b-2">
+            <tr key={row.id} className="border-sand border-b">
               <td className="py-2 pr-4">
                 <Link
                   href={`/portal/admin/events/${row.id}`}
@@ -296,7 +296,7 @@ export function RsvpBars({ upcoming }: { upcoming: Turnout["upcoming"] }) {
               <span className="text-navy-deep text-body-sm line-clamp-2 block font-semibold">
                 {row.title}
               </span>
-              <span className="text-ink-muted block text-xs">
+              <span className="text-ink-muted block text-[0.8125rem]">
                 {formatDate(row.startsAt)}
               </span>
             </span>

@@ -5,8 +5,8 @@ import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
 
 const roleClass = {
-  SUPER_ADMIN: "bg-navy-deep text-gold-bright border-transparent",
-  ADMIN: "bg-gold-bright text-navy-deep border-transparent",
+  SUPER_ADMIN: "bg-navy-deep text-white border-transparent",
+  ADMIN: "bg-dino-pale text-navy-deep border-transparent",
   MEMBER: "border-navy-deep text-navy-deep",
 } satisfies Record<UserRole, string>;
 

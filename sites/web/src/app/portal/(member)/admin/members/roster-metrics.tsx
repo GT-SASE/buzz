@@ -9,11 +9,12 @@ import {
 
 import {
   Figure,
-  figureGrid,
+  figureStrip,
   FigureSkeletons,
 } from "~/app/portal/_components/figures";
-import { Skeleton } from "~/components/ui/skeleton";
+import { panel, sectionTitle } from "~/app/portal/_components/styles";
 import { tierFloors, tiers } from "~/data/portal";
+import { cn } from "~/lib/utils";
 
 type Metrics = MemberServiceMetricsResponse;
 
@@ -31,20 +32,16 @@ function TierBars({ data }: { data: Metrics }) {
   }));
 
   return (
-    <div className="border-navy-deep mt-8 rounded-[1.125rem] border-2 bg-white p-6">
-      <div className="border-navy-deep border-b-2 pb-4">
-        <h3 className="text-body-sm text-navy-deep font-bold">
-          Ranks by all-time points
-        </h3>
-      </div>
-      <ul role="list" className="mt-6 grid gap-4">
+    <div className={cn(panel, "mt-10 p-4 sm:p-6")}>
+      <h2 className={sectionTitle}>Ranks by all-time points</h2>
+      <ul role="list" className="mt-5 grid gap-4">
         {bands.map((band, index) => {
           const percent = share(band.members, data.total);
           return (
             <li key={band.name}>
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-navy-deep font-semibold">
-                  <span className="text-gold-ink mr-2 tabular-nums">
+                  <span className="text-ink-muted mr-2 tabular-nums">
                     {index + 1}
                   </span>
                   {band.name}
@@ -60,11 +57,11 @@ function TierBars({ data }: { data: Metrics }) {
                 </p>
               </div>
               <div
-                className="bg-dino-pale mt-2 h-2.5 overflow-hidden rounded-full"
+                className="mt-2 h-2.5 overflow-hidden rounded-sm bg-white"
                 aria-hidden="true"
               >
                 <div
-                  className="bg-gold-bright h-full rounded-full transition-[width] duration-500"
+                  className="bg-navy h-full motion-safe:transition-[width] motion-safe:duration-500"
                   style={{ width: `${percent}%` }}
                 />
               </div>
@@ -79,44 +76,40 @@ function TierBars({ data }: { data: Metrics }) {
 function Figures({ data }: { data: Metrics }) {
   if (data.total === 0) {
     return (
-      <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
-        <p className="text-navy-deep text-h3 font-extrabold">No members yet.</p>
+      <div className={figureStrip}>
+        <p className="text-navy-deep font-extrabold">No members yet.</p>
       </div>
     );
   }
 
   return (
-    <>
-      <dl className={figureGrid}>
-        <Figure
-          label="Members"
-          value={String(data.total)}
-          note={`${data.officers} ${data.officers === 1 ? "officer" : "officers"}`}
-        />
-        <Figure
-          label="Active this year"
-          value={String(data.activeThisYear)}
-          note={
-            <>
-              <span className="block">{`${share(data.activeThisYear, data.total)}% of the roster`}</span>
-              <span className="block">{`${data.activeLast30} in the last 30 days`}</span>
-            </>
-          }
-        />
-        <Figure
-          label="New this month"
-          value={String(data.newLast30)}
-          note="first check-in in the last 30 days"
-        />
-        <Figure
-          label="Average points"
-          value={Number(data.averagePoints).toFixed(1)}
-          note={`${data.neverCheckedIn} never checked in`}
-        />
-      </dl>
-
-      <TierBars data={data} />
-    </>
+    <dl className={figureStrip}>
+      <Figure
+        label="members"
+        value={String(data.total)}
+        note={`${data.officers} ${data.officers === 1 ? "officer" : "officers"}`}
+      />
+      <Figure
+        label="active this year"
+        value={String(data.activeThisYear)}
+        note={
+          <>
+            <span className="block">{`${share(data.activeThisYear, data.total)}% of the roster`}</span>
+            <span className="block">{`${data.activeLast30} in the last 30 days`}</span>
+          </>
+        }
+      />
+      <Figure
+        label="new this month"
+        value={String(data.newLast30)}
+        note="first check-in in the last 30 days"
+      />
+      <Figure
+        label="average points"
+        value={Number(data.averagePoints).toFixed(1)}
+        note={`${data.neverCheckedIn} never checked in`}
+      />
+    </dl>
   );
 }
 
@@ -126,34 +119,23 @@ function MetricsSkeleton() {
       <p className="sr-only">Loading roster figures.</p>
       <div aria-hidden="true">
         <FigureSkeletons />
-        <div className="border-navy-deep mt-8 rounded-[1.125rem] border-2 bg-white p-6">
-          <Skeleton className="h-4 w-40" />
-          <div className="mt-6 grid gap-4">
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((band) => (
-              <div key={band}>
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="mt-2 h-2.5 w-full" />
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </>
   );
 }
 
-/** The roster, in figures. Sits below the table and never blocks it. */
-export function RosterMetrics() {
+/**
+ * The roster in figures, around the list: the strip above it and the ranks
+ * below. It loads on its own and never holds the list.
+ */
+export function RosterMetrics({ children }: { children?: React.ReactNode }) {
   const metrics = useQuery(MemberService.method.metrics, {
     tiers: tierFloors,
   });
 
   return (
-    <section
-      aria-labelledby="roster-metrics-heading"
-      className="border-navy-deep bg-dino-pale border-b-2"
-    >
-      <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
+    <>
+      <section aria-labelledby="roster-metrics-heading" className="mt-5">
         <h2 id="roster-metrics-heading" className="sr-only">
           Roster figures
         </h2>
@@ -170,7 +152,11 @@ export function RosterMetrics() {
             <MetricsSkeleton />
           )}
         </div>
-      </div>
-    </section>
+      </section>
+
+      {children}
+
+      {!!metrics.data?.total && <TierBars data={metrics.data} />}
+    </>
   );
 }
