@@ -795,9 +795,7 @@ Before and after:
 
 The same source gives the same server file, byte for byte, on any machine. So you can check that what runs in production was built from this repository.
 
-To compare, take the sha256 at the end of the backend's build log in Vercel. The `go-repro` job in CI prints its own in the job summary, for the same commit. For a PR the two match only when the branch is up to date, because CI builds the merged result.
-
-`go-repro` builds the server and `buzzctl` twice, in different folders and as different users. It fails if the results differ or if a file contains a path from the build machine.
+To compare, build the same commit with the command and settings in `vercel.toml`, and match the sha256 at the end of the backend's build log in Vercel.
 
 | Setting | Why |
 | --- | --- |
@@ -811,7 +809,7 @@ To compare, take the sha256 at the end of the backend's build log in Vercel. The
 | `-buildvcs=false` | Leaves out the commit and the time. The server reads its commit from Vercel instead |
 
 - **To upgrade Go**, change `sites/backend/go.mod`, `sites/backend/tools/go.mod` and `vercel.toml` together.
-- **To change a flag**, change `vercel.toml` and `ci.yml` together. A test compares them.
+- **To change a flag**, change `vercel.toml` and the test that pins it, `tests/repo/deploy.test.ts`.
 - Use one `-ldflags` only. A second one replaces the first.
 
 ## The MCP server

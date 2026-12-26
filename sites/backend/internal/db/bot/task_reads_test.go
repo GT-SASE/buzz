@@ -179,7 +179,8 @@ func TestSearchTasks(t *testing.T) {
 		if !slices.Equal(taskIDs(openAll), []string{mineID}) {
 			t.Errorf("open tasks by prefix = %v, want only the open one", taskIDs(openAll))
 		}
-		liveAll, err := s.SearchLiveTasksByIDPrefix(ctx, g.GuildID, "abcd")
+		// Seven digits: a task made above with a random ID can start with four.
+		liveAll, err := s.SearchLiveTasksByIDPrefix(ctx, g.GuildID, "abcd123")
 		noError(t, err)
 		if !slices.Equal(taskIDs(liveAll), []string{mineID, theirID}) {
 			t.Errorf("live tasks by prefix = %v, want both, by ID", taskIDs(liveAll))
