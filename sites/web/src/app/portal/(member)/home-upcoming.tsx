@@ -130,7 +130,7 @@ export function HomeUpcoming() {
 
   return (
     <>
-      {upcoming.data.length === 0 && (
+      {rows.length === 0 && (
         <p className="text-ink-muted py-4">No upcoming events.</p>
       )}
       {rows.length > 0 && (

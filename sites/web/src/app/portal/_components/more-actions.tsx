@@ -7,6 +7,12 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 /**
+ * Room for a panel of three (160px) and the phone's tab bar under it (92px, and
+ * 34px more over a home indicator).
+ */
+const ROOM_BELOW = 290;
+
+/**
  * A row's direct button, with the rest behind "...". A disclosure and not a
  * menu: what is inside stays ordinary buttons in the tab order, and their
  * confirm dialogs work as they do anywhere else.
@@ -24,6 +30,7 @@ export function MoreActions({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
 
@@ -71,7 +78,12 @@ export function MoreActions({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={label}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // The panel hangs from this box, which can be taller than the button.
+          const bottom = root.current?.getBoundingClientRect().bottom ?? 0;
+          setAbove(window.innerHeight - bottom < ROOM_BELOW);
+          setOpen(!open);
+        }}
         className="text-navy size-11 shrink-0 px-0"
       >
         <Ellipsis aria-hidden="true" className="size-5" />
@@ -79,7 +91,10 @@ export function MoreActions({
       <div
         id={panelId}
         hidden={!open}
-        className="border-sand absolute top-full right-0 z-20 mt-1 grid w-max min-w-44 gap-1 rounded border bg-white p-1.5 shadow-lg"
+        className={cn(
+          "border-sand absolute right-0 z-20 grid w-max min-w-44 gap-1 rounded border bg-white p-1.5 shadow-lg",
+          above ? "bottom-full mb-1" : "top-full mt-1",
+        )}
       >
         {children}
       </div>
