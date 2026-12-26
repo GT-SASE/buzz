@@ -5,6 +5,7 @@ name: iPhone shots
 on:
   push:
     branches: [test/ios-shots]
+    paths: ["sites/**", "scripts/ios-shots.mjs", ".github/workflows/ios-shots.yml"]
 
 permissions:
   contents: read

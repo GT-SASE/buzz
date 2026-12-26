@@ -1,0 +1,29 @@
+<!doctype html><meta name=viewport content="width=device-width">
+<style>@font-face{font-family:"current";src:url("current.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"stat";src:url("stat.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"no-avar";src:url("no-avar.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"no-hvar";src:url("no-hvar.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"no-instances";src:url("no-instances.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"renamed";src:url("renamed.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"all-widths";src:url("all-widths.woff2");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"original";src:url("original.ttf");font-weight:100 900;font-stretch:100% 125%;}@font-face{font-family:"css-no-stretch";src:url("current.woff2");font-weight:100 900;}@font-face{font-family:"css-no-ranges";src:url("current.woff2");} body{font:12px -apple-system;margin:8px} p{margin:0 0 6px} b{font-size:22px;margin-right:10px;white-space:nowrap}</style>
+<div id=out></div><script>
+const cases = ["current", "stat", "no-avar", "no-hvar", "no-instances", "renamed", "all-widths", "original", "css-no-stretch", "css-no-ranges"];
+const styles = [[400,100],[600,100],[700,100],[900,100],[900,125]];
+(async () => {
+  const result = {};
+  for (const name of cases) {
+    const p = document.createElement("p");
+    p.append(name, document.createElement("br"));
+    result[name] = [];
+    for (const [w, s] of styles) {
+      let loaded = "";
+      try { loaded = (await document.fonts.load(`${w} 22px "${name}"`)).length; } catch (e) { loaded = String(e); }
+      const b = document.createElement("b");
+      b.textContent = "HaMn";
+      b.style.cssText = `font-family:"${name}";font-weight:${w};font-stretch:${s}%`;
+      p.append(b);
+      result[name].push([b, loaded]);
+    }
+    out.append(p);
+  }
+  await document.fonts.ready;
+  await new Promise((r) => setTimeout(r, 1500));
+  for (const name of cases)
+    result[name] = result[name].map(([b, l]) => l + ":" + b.getBoundingClientRect().width.toFixed(1)).join("  ");
+  await fetch("/report", { method: "POST", body: JSON.stringify(result) });
+})();
+</script>
