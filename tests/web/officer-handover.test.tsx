@@ -112,7 +112,7 @@ describe("the handover list", () => {
     expect(me.queryByRole("button")).toBeNull();
     expect(me.queryByText(/^Review:/)).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(
-      "There is only one super admin.",
+      "There is only one super admin",
     );
     expect(screen.getByText("Every winner has officer access.")).toBeTruthy();
   });
@@ -163,7 +163,7 @@ describe("the handover list", () => {
         }),
       ).toBeNull(),
     );
-    expect(screen.queryByText("There is only one super admin.")).toBeNull();
+    expect(screen.queryByText("There is only one super admin")).toBeNull();
     // The row that opened the dialog is gone, so focus goes to its section.
     await waitFor(() =>
       expect(document.activeElement?.textContent).toBe(

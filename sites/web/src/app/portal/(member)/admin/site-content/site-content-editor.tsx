@@ -1,5 +1,6 @@
 "use client";
 
+import { sectionTitle } from "~/app/portal/_components/styles";
 import type { SiteSections } from "~/lib/site-content";
 import { SectionEditor } from "./section-editor";
 import {
@@ -25,16 +26,16 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <details className="group border-navy-deep min-w-0 rounded-[1.125rem] border-2 bg-white">
-      <summary className="text-navy-deep min-h-11 cursor-pointer rounded-[1.125rem] px-5 py-4">
-        <h2 className="inline text-xl font-black tracking-tight">{title}</h2>
+    <details className="group min-w-0">
+      <summary className="text-navy-deep hover:bg-cream min-h-11 cursor-pointer py-4">
+        <h2 className={`${sectionTitle} inline`}>{title}</h2>
         {/* The section's form marks itself, so a closed section says so too. */}
-        <span className="bg-gold-bright ml-3 hidden rounded-full px-3 py-1 align-middle text-xs font-bold group-has-data-unsaved:inline-block">
+        <span className="bg-dino-pale text-navy ml-3 hidden rounded-sm px-2 py-1 align-middle text-[0.8125rem] font-bold group-has-data-unsaved:inline-block">
           Unsaved changes
         </span>
         {note && <p className="text-ink-muted text-body-sm mt-1">{note}</p>}
       </summary>
-      <div className="border-navy-deep border-t-2 p-4 sm:p-5">{children}</div>
+      <div className="pt-2 pb-6">{children}</div>
     </details>
   );
 }
@@ -42,7 +43,7 @@ function Panel({
 /** `defaults` is the text built into the site. */
 export function SiteContentEditor({ defaults }: { defaults: SiteSections }) {
   return (
-    <div className="grid gap-4">
+    <div className="divide-sand border-sand grid divide-y border-y">
       <Panel title="FAQ">
         <SectionEditor spec={faqSpec} fallback={defaults.faq} />
       </Panel>

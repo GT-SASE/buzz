@@ -22,7 +22,15 @@ import { revalidateAnnouncement } from "./revalidate-announcement";
 export function AnnouncementForm() {
   const saved = useQuery(AnnouncementService.method.get, {});
 
-  if (saved.isPending) return <Skeleton className="h-96 w-full" />;
+  if (saved.isPending) {
+    return (
+      <div aria-hidden="true" className="grid gap-5 lg:w-1/2">
+        <Skeleton className="h-28 w-full rounded" />
+        <Skeleton className="h-11 w-full rounded" />
+        <Skeleton className="h-11 w-full rounded" />
+      </div>
+    );
+  }
   if (saved.isError) {
     return <QueryError query={saved} className="text-body-sm" />;
   }
@@ -158,6 +166,9 @@ function AnnouncementFields({
           />
           Show the banner on the public site
         </label>
+        <p className="text-ink-muted text-body-sm">
+          Saving a change shows it again to visitors who dismissed it.
+        </p>
         <div className="flex flex-wrap items-center gap-3">
           <Action
             type="submit"
@@ -177,8 +188,8 @@ function AnnouncementFields({
         <p className="text-body-sm text-navy-deep font-bold">
           Preview{draft.enabled ? "" : " (switched off)"}
         </p>
-        <div className="bg-navy-deep text-body-sm mt-2 rounded-lg px-5 py-3 leading-snug text-white">
-          {message || "Your message appears here."}
+        <div className="bg-navy-deep text-body-sm mt-2 rounded px-5 py-3 leading-snug text-white">
+          {message || "Your message"}
           {showsLink && (
             <>
               {" "}

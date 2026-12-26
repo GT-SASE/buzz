@@ -393,7 +393,7 @@ describe("the page list on Go", () => {
       router.service(PageService, { list: () => ({ pages: [] }) }),
     );
 
-    expect(await screen.findByText("No pages yet.")).toBeTruthy();
+    expect(await screen.findByText("No pages yet")).toBeTruthy();
     const links = screen.getAllByRole("link", { name: "New page" });
     expect(links).toHaveLength(1);
     expect(links[0]?.getAttribute("href")).toBe("/portal/admin/pages/new");

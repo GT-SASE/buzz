@@ -97,9 +97,9 @@ export function ListEditor<T>({
             {/* Focusable, so focus can land on a row when another is removed. */}
             <fieldset
               tabIndex={-1}
-              className="border-navy-deep grid min-w-0 scroll-mt-20 gap-4 rounded-[1.125rem] border-2 p-4"
+              className="border-sand grid min-w-0 scroll-mt-20 gap-4 border-t pt-4"
             >
-              <legend className="text-navy-deep px-1 font-bold">
+              <legend className="text-navy-deep pr-2 font-extrabold">
                 {heading} {i + 1}
               </legend>
               {children(
