@@ -126,7 +126,7 @@ export default async function JoinPage() {
                 href={joinHref}
                 className="dino-trigger w-full justify-center sm:w-auto"
               >
-                Become a member
+                Join SASE
               </Button>
               <Button
                 href="/events"
@@ -205,7 +205,7 @@ export default async function JoinPage() {
       )}
 
       {faqs.length > 0 && (
-        <Section tone="pale" title="Common questions" layout="split">
+        <Section tone="pale" title="FAQ" layout="split">
           {faqs.map((faq) => (
             <Disclosure key={faq.id} name="faq" summary={faq.q}>
               {faq.a}

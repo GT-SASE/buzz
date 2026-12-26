@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderShareCard({
     label: "About",
-    title: "About SASE GT.",
+    title: "About",
     subtitle:
       "The Georgia Tech chapter of the Society of Asian Scientists and Engineers.",
   });

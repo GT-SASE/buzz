@@ -12,10 +12,10 @@ import { localDateKey } from "~/lib/event-time";
  * Bump `v` when the card changes: previews cache by image URL.
  */
 export const shareImage = {
-  url: `${site.url}/opengraph-image?v=2`,
+  url: `${site.url}/opengraph-image?v=3`,
   width: 1200,
   height: 630,
-  alt: `${site.name} — ${site.tagline}`,
+  alt: `${site.name} | ${site.tagline}`,
   type: "image/png",
 } as const;
 

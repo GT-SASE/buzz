@@ -50,7 +50,7 @@ async function verify({ vercel, main = SHA, live = SHA, timeout }: Scene) {
       }
       // Every page holds what smoke.mjs looks for.
       return new Response(
-        'Find your Events SASE Join Contact Continue with Google "icons" <urlset',
+        'SASE at Events SASE Join Contact Continue with Google "icons" <urlset',
       );
     },
   });

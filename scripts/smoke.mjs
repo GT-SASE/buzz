@@ -14,7 +14,7 @@ const commit = process.env.SMOKE_COMMIT?.slice(0, 7);
 
 /** [path, text the page must contain] */
 const checks = [
-  ["/", "Find your"],
+  ["/", "SASE at"],
   ["/events", "Events"],
   ["/about", "SASE"],
   ["/join", "Join"],

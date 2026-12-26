@@ -111,7 +111,7 @@ export default async function ProgramsPage() {
         </Section>
       )}
 
-      <ClosingBand title="Membership is free.">
+      <ClosingBand title="Membership is free">
         <Button href={joinHref}>Join SASE</Button>
         <Button href="/events" variant="frame" className="bg-white">
           Upcoming events
