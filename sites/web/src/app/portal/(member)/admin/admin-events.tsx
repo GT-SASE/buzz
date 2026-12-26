@@ -375,7 +375,7 @@ function EventForm({
         </div>
 
         {!event && (
-          <div className="border-navy-deep grid gap-5 rounded-[1.125rem] border-2 p-4 sm:grid-cols-2">
+          <div className="bg-cream grid gap-5 rounded p-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="repeatMode">Repeats</Label>
               <Select
