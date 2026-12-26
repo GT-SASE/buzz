@@ -1004,7 +1004,11 @@ export function AdminEvents({
 
   const actions: ListActions = {
     toggled,
-    onToggled: (id, enabled) => setToggled({ id, enabled }),
+    onToggled: (id, enabled) => {
+      setToggled({ id, enabled });
+      // Upcoming leaves out an open event; Open shows it first.
+      if (enabled && filter === "Upcoming") setFilter("Open");
+    },
     // Once only, so a later remount of the heading leaves focus alone.
     onArrived: (heading) => {
       if (!heading) return;

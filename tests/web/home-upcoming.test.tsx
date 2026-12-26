@@ -125,6 +125,13 @@ describe("the home's upcoming list", () => {
     ).toBe("/portal/events");
   });
 
+  it("says so when all that is upcoming is open above the tabs", async () => {
+    events = [row("now", { checkInOpen: true })];
+    mount();
+
+    expect(await screen.findByText("No upcoming events.")).toBeTruthy();
+  });
+
   it("RSVPs, then says Going and offers the calendar when no invite went", async () => {
     const user = userEvent.setup();
     mount();
