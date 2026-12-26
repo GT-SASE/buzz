@@ -31,10 +31,7 @@ async function AdminSiteContentBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Site content"
-        body="The text on the public pages. Open a section, change it, and save: the site shows it on the next visit."
-      />
+      <PortalHeader title="Site content" />
       <Section size="sm">
         <SiteContentEditor defaults={siteContentDefaults} />
       </Section>

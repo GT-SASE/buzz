@@ -19,8 +19,7 @@ import { cn } from "~/lib/utils";
 export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Board | SASE at Georgia Tech",
-    description:
-      "The elected executive board of SASE at Georgia Tech, what each officer handles, and how to reach them.",
+    description: "The elected executive board of SASE at Georgia Tech.",
     path: "/board",
   }),
 );
@@ -43,7 +42,7 @@ export default async function BoardPage() {
 
       <Section
         title="Executive board"
-        lead="Elected each spring by members in the portal; any member can run."
+        lead="Elected each spring. Any member can run."
       >
         {openSeats > 0 && (
           <div
@@ -70,8 +69,8 @@ export default async function BoardPage() {
         </ul>
       </Section>
 
-      <ClosingBand title="Not sure who to ask?">
-        <Button href={`mailto:${site.email}`}>Email the board</Button>
+      <ClosingBand title="Email the board">
+        <Button href={`mailto:${site.email}`}>{site.email}</Button>
       </ClosingBand>
     </>
   );

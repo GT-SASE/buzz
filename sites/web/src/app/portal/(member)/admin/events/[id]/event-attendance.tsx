@@ -495,21 +495,17 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             ) : (
               <p className="text-body-sm mt-4 text-white/75">
                 {state === "archived"
-                  ? "This event is archived. The QR will not admit anyone, and these check-ins count toward nobody's points or voting until you restore it."
+                  ? "Archived. The QR admits no one, and these check-ins do not count toward points or voting until you restore it."
                   : isPast
-                    ? "Check-in closed automatically 24 hours after this event started."
-                    : "Check-in is closed. Members who scan this QR will be turned away."}
+                    ? "Check-in closed 24 hours after the start."
+                    : "Check-in is closed. The QR admits no one."}
               </p>
             )}
           </div>
-          <p className="relative mt-4 text-sm text-white/75">
-            The QR stays the same for the whole event. Revoke it if a photo of
-            it gets shared.
-          </p>
           <div className="relative mt-4">
             <ConfirmDialog
               title="Revoke the codes on screen?"
-              body="Every QR shown so far, including the one on screen this second, stops working at once. The screen picks up a fresh one within a few seconds."
+              body="Every QR shown so far, and any photo of it, stops working at once. The screen gets a new one within a few seconds."
               action="Yes, revoke"
               danger
               onConfirm={() => rotate.mutate({ id: event.id })}
@@ -553,7 +549,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 +{event.pointsValue}
               </span>
               <span className="text-ink-muted text-body-sm mt-1 block">
-                per person who checks in.
+                per check-in
               </span>
             </div>
           </div>
@@ -563,7 +559,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             <span className="font-poster text-navy-deep mt-4 block text-3xl tabular-nums sm:text-4xl">
               {rsvps.length}
             </span>
-            {rsvps.length > 0 ? (
+            {rsvps.length > 0 && (
               <ul className="text-ink-muted text-body-sm mt-3 flex flex-wrap gap-x-4 gap-y-1">
                 {rsvps.map((row) => (
                   <li key={row.userId} className="break-all">
@@ -571,10 +567,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="text-ink-muted text-body-sm mt-1">
-                Nobody has RSVPed yet.
-              </p>
             )}
             {waitlist.length > 0 && (
               <div className="border-navy-deep mt-5 border-t-2 pt-4">
@@ -651,10 +643,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               </div>
             </>
           ) : (
-            <EmptyState
-              title="Nobody has checked in yet."
-              body="Open the projector for members to scan, or add someone below."
-            />
+            <EmptyState title="No check-ins yet." />
           )}
         </div>
       </div>
@@ -705,10 +694,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </form>
 
           <p className="text-ink-muted text-body-sm max-w-measure mt-4">
-            They have to have signed in to the portal at least once, and they
-            earn the same{" "}
-            <span className="tabular-nums">{event.pointsValue}</span> points as
-            everyone who used the code.
+            They must have signed in to the portal once. Same points as a scan.
           </p>
 
           {manual.error && (

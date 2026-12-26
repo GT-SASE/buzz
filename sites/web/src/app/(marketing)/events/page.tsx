@@ -24,7 +24,7 @@ export const revalidate = 3600;
 export const metadata = pageMetadata({
   title: "Events | SASE at Georgia Tech",
   description:
-    "General body meetings, recruiter resume workshops, socials, and national conference delegations. Open to all Georgia Tech students unless noted.",
+    "SASE at Georgia Tech events, open to all Georgia Tech students unless noted.",
   path: "/events",
 });
 
@@ -125,7 +125,7 @@ export default async function EventsPage() {
         </div>
       </section>
 
-      <ClosingBand title="Changes go out on Instagram and Discord first.">
+      <ClosingBand title="Changes are posted on Instagram and Discord.">
         <Button href={joinHref}>Become a member</Button>
         {instagram && (
           <Button
@@ -134,7 +134,7 @@ export default async function EventsPage() {
             external
             className="bg-white"
           >
-            Follow on {instagram.label}
+            {instagram.label}
           </Button>
         )}
         {discord && (
@@ -144,7 +144,7 @@ export default async function EventsPage() {
             external
             className="bg-white"
           >
-            Join the {discord.label}
+            {discord.label}
           </Button>
         )}
       </ClosingBand>

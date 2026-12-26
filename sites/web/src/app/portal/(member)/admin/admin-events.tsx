@@ -363,8 +363,8 @@ function EventForm({
                 className="text-base tabular-nums"
               />
               <p id="seats-help" className="text-ink-muted text-body-sm">
-                RSVPs past this go on a waitlist. Raising it moves people off
-                the waitlist, first in line first.
+                Extra RSVPs go on a waitlist. Raising this moves people off it
+                in order.
               </p>
             </div>
           )}
@@ -443,8 +443,8 @@ function EventForm({
                   </div>
                 )}
                 <p className="text-ink-muted text-body-sm sm:col-span-2">
-                  Each one is its own event with its own check-in and RSVPs, at
-                  the same time of day. At most 26.
+                  Each has its own check-in and RSVPs. Same time of day, at most
+                  26.
                 </p>
               </>
             )}
@@ -473,14 +473,6 @@ function EventForm({
             className="text-base"
           />
         </div>
-
-        {/* Editing the value re-prices future attendance only. */}
-        {event && (
-          <p className="border-navy-deep text-ink-muted text-body-sm border-t-2 pt-4">
-            Changing the points here affects check-ins from now on. Members who
-            already attended keep what they earned.
-          </p>
-        )}
       </div>
 
       <DialogFooter className="portal-sheet-foot mt-2 gap-2 sm:gap-2">
@@ -520,8 +512,8 @@ function EventDialog({
           </DialogTitle>
           <DialogDescription>
             {event
-              ? "Attendance already recorded keeps the points it was stamped with."
-              : "Check-in opens two hours before it starts, with a check-in QR."}
+              ? "New points apply to later check-ins only."
+              : "Check-in opens two hours before the start."}
           </DialogDescription>
         </DialogHeader>
         <EventForm event={event} onDone={() => setOpen(false)} />
@@ -722,7 +714,7 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
         title={
           archived ? "Restore a repeating event" : "Archive a repeating event"
         }
-        description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. ${archived ? "Restore" : "Archive"} this event only, or it and every later one? Members who RSVPed to an event that has not started are told.`}
+        description={`"${event.title}" repeats ${cadenceLabel(event.series.cadence)}. Members who RSVPed to an event that has not started are told.`}
         busy={archive.isPending}
         onChoose={(scope) => {
           archive.mutate({
@@ -749,8 +741,8 @@ function EventActions({ event, card }: { event: AdminEvent; card?: boolean }) {
       title={archived ? "Restore this event?" : "Archive this event?"}
       body={
         archived
-          ? `"${event.title}" goes back on the members' list, its code works again, and its check-ins count toward points, the leaderboard, and voting. If it has not started yet, members who RSVPed get their calendar entry back.`
-          : `"${event.title}" keeps its ${event.attendees} recorded check-ins, but members stop seeing it, its code stops working, and those check-ins stop counting toward points, the leaderboard, and voting until you restore it. If it has not started yet, members who RSVPed get a cancellation.`
+          ? `Members see "${event.title}" again, its code works, and its check-ins count toward points and voting. If it has not started, members who RSVPed get their calendar entry back.`
+          : `Members stop seeing "${event.title}", its code stops working, and its ${event.attendees} check-ins stop counting toward points and voting until you restore it. If it has not started, members who RSVPed get a cancellation.`
       }
       action={archived ? "Yes, restore" : "Yes, archive"}
       danger={!archived}
@@ -980,11 +972,6 @@ export function AdminEvents() {
                 ? "No events yet."
                 : `No ${filter.toLowerCase()} events.`}
             </h3>
-            <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-              {allEvents.length > 0
-                ? `The other ${allEvents.length === 1 ? "event is" : `${allEvents.length} events are`} under a different filter.`
-                : "Creating one generates its check-in code straight away, so it is ready to put on a screen."}
-            </p>
             <div className="mt-7 flex flex-wrap justify-center gap-4">
               {allEvents.length > 0 && (
                 <Button

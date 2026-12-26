@@ -110,9 +110,8 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
   return (
     <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
       <PageTitle
-        kicker="Resume book"
-        title="Upload your resume."
-        body="Officers use this for the member resume book. It is not posted on the public site."
+        title="Resume"
+        body="For the member resume book. Not on the public site."
       />
 
       {row && (
@@ -131,7 +130,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
             href="/api/portal/resume"
             className="text-navy-deep decoration-gold mt-3 inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
           >
-            Download the file on record
+            Download
           </a>
         </div>
       )}
@@ -173,7 +172,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
             id="resume-file-hint"
             className="text-ink-muted text-body-sm mt-1.5"
           >
-            PDF only, 2 MB or less.
+            PDF, 2 MB or less.
           </p>
           {error && (
             <p
@@ -185,12 +184,6 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
             </p>
           )}
         </div>
-
-        {!file && (
-          <p className="text-ink-muted text-body-sm">
-            Choose a PDF to enable upload.
-          </p>
-        )}
 
         <SoftButton
           type="submit"
@@ -204,7 +197,7 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
       {row && (
         <ConfirmDialog
           title="Remove your resume?"
-          body="It comes out of the member resume book. Upload it again any time."
+          body="It comes out of the member resume book."
           action="Remove"
           danger
           onConfirm={() => remove.mutate({})}

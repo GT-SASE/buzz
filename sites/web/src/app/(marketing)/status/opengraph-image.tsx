@@ -8,7 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Status",
     title: "Site status.",
-    subtitle:
-      "Whether the SASE GT website is up, and its uptime over the last 90 days.",
+    subtitle: "Uptime over the last 90 days.",
   });
 }

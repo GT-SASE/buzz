@@ -41,11 +41,11 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
 function roleChangeBody(role: UserRole) {
   switch (role) {
     case "MEMBER":
-      return "They lose officer tools the next time they load the portal.";
+      return "They lose officer tools on their next page load.";
     case "SUPER_ADMIN":
-      return "They keep every officer tool, and they will be able to change anyone's role.";
+      return "They can use every officer tool and change anyone's role.";
     case "ADMIN":
-      return "They will see the officer tools the next time they load the portal.";
+      return "They get officer tools on their next page load.";
   }
 }
 

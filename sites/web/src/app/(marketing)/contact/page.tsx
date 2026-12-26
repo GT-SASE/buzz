@@ -20,7 +20,7 @@ export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Contact | SASE at Georgia Tech",
     description:
-      "How to reach SASE at Georgia Tech: general body meetings for prospective members, Discord, the mailing list, and sponsorship contacts for companies.",
+      "Meetings, Discord, mailing list, and sponsorship contacts for SASE at Georgia Tech.",
     path: "/contact",
   }),
 );
@@ -64,14 +64,11 @@ export default async function ContactPage() {
       <Section
         id="prospective"
         eyebrow="Prospective members"
-        title="Start at a general body meeting"
+        title="General body meetings"
         layout="split"
       >
         <div className={cn(mainSheet, "p-6 sm:p-8")}>
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className={cardTitle}>General body meetings</h3>
-            <ChannelBadge>{meeting.cadence}</ChannelBadge>
-          </div>
+          <ChannelBadge>{meeting.cadence}</ChannelBadge>
 
           <p className="text-body mt-4">{meeting.summary}</p>
 
@@ -100,15 +97,12 @@ export default async function ContactPage() {
         title="Discord and email"
       >
         <div className="grid gap-5 md:grid-cols-2">
-          <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
-            <div className="flex flex-wrap items-center gap-3">
-              <h3 className={cardTitle}>Discord</h3>
-              <ChannelBadge>Fastest reply</ChannelBadge>
-            </div>
-            <p className="text-body mt-4">
-              Room changes and quick questions for the board.
-            </p>
-            {discord && (
+          {discord && (
+            <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className={cardTitle}>Discord</h3>
+                <ChannelBadge>Fastest reply</ChannelBadge>
+              </div>
               <p className="mt-auto pt-5">
                 <TextLink
                   href={discord.href}
@@ -118,8 +112,8 @@ export default async function ContactPage() {
                   Open the server
                 </TextLink>
               </p>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
             <div className="flex flex-wrap items-center gap-3">
@@ -127,8 +121,8 @@ export default async function ContactPage() {
               <ChannelBadge>Weekly digest</ChannelBadge>
             </div>
             <p className="text-body mt-4">
-              Events, info sessions, and internship postings. Email us to be
-              added, or sign up at a general body meeting.
+              Events, info sessions, and internships. Email us to be added, or
+              sign up at a meeting.
             </p>
             <p className="mt-auto pt-5">
               <TextLink
@@ -142,11 +136,7 @@ export default async function ContactPage() {
         </div>
       </Section>
 
-      <ClosingBand
-        id="partners"
-        eyebrow="Corporate partners"
-        title="Recruit from this chapter."
-      >
+      <ClosingBand id="partners" title="Corporate partners">
         <Button href={packet.href} external={packet.external}>
           {packet.label}
         </Button>

@@ -30,11 +30,10 @@ export function NotFoundBody({ className }: { className?: string }) {
           </p>
           <SaseDino className="h-24 sm:h-40" />
         </div>
-        <div className="border-navy-deep mt-8 grid gap-x-14 gap-y-4 border-t-[6px] pt-8 lg:grid-cols-[7fr_4fr] lg:items-end">
+        <div className="border-navy-deep mt-8 border-t-[6px] pt-8">
           <h1 className="font-poster text-[clamp(2.1875rem,7vw,4.5rem)] leading-[0.9]">
-            We could not find that page.
+            Page not found.
           </h1>
-          <p className="text-lead max-w-measure">The link may be outdated.</p>
         </div>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button href="/" className="w-full justify-center sm:w-auto">

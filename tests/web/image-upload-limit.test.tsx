@@ -92,7 +92,7 @@ function renderHeadshot() {
 }
 
 const headshotInput = async () => {
-  await screen.findByText(/You hold President/);
+  await screen.findByText(/Shown on the public board page/);
   return document.querySelector<HTMLInputElement>("input[type=file]")!;
 };
 
@@ -190,11 +190,7 @@ describe("the page image upload", () => {
   it("names the cap in its copy", () => {
     renderEditor();
 
-    expect(
-      screen.getByText(
-        /JPEG, PNG or WebP up to 4 MB\. Scaled to 1600 px wide\./,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(/JPEG, PNG or WebP up to 4 MB\./)).toBeTruthy();
   });
 
   it("refuses a 4.5 to 5 MB image before it is sent, saying why", async () => {

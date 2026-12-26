@@ -188,15 +188,9 @@ export default async function EventPage({ params }: Params) {
 
               <div className="mt-6 flex flex-col items-start">
                 {past ? (
-                  <>
-                    <p className="text-body-sm">This event has passed.</p>
-                    <TextLink
-                      href="/events"
-                      className="text-navy-deep mt-1 font-bold"
-                    >
-                      See what is coming up
-                    </TextLink>
-                  </>
+                  <TextLink href="/events" className="text-navy-deep font-bold">
+                    Upcoming events
+                  </TextLink>
                 ) : (
                   <RsvpProvider
                     eventIds={event.reminder ? [] : [event.id]}
@@ -204,8 +198,7 @@ export default async function EventPage({ params }: Params) {
                   >
                     {event.reminder ? (
                       <p className="text-body-sm leading-relaxed">
-                        Campus event, not hosted by SASE GT. No RSVP or check-in
-                        needed.
+                        Not hosted by SASE GT. No RSVP or check-in.
                       </p>
                     ) : (
                       <RsvpControl
@@ -223,13 +216,8 @@ export default async function EventPage({ params }: Params) {
                         </Button>
                       </RsvpControl>
                     )}
-                    <div className="mt-6 w-full">
-                      <p className="text-eyebrow tracking-caps mb-1 font-bold uppercase">
-                        Add to your calendar
-                      </p>
-                      <div className="flex flex-col items-start">
-                        <AddToCalendar event={event} />
-                      </div>
+                    <div className="mt-6 flex w-full flex-col items-start">
+                      <AddToCalendar event={event} />
                     </div>
                   </RsvpProvider>
                 )}

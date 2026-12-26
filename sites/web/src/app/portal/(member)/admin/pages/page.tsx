@@ -24,10 +24,7 @@ function AdminPagesBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Pages"
-        body="Drafts stay hidden until you publish."
-      />
+      <PortalHeader title="Pages" />
       <Section size="sm">
         <PageList />
       </Section>

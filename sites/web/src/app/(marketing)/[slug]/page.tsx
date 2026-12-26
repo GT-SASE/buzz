@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
-import { PageHeader, Section, TextLink } from "~/components/site";
+import { PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { Markdown } from "~/components/site/markdown";
 import { getPageRedirect, getPublishedPage } from "~/data/pages";
@@ -44,20 +44,6 @@ export default async function PublishedPage({ params }: Params) {
             {page.body}
           </Markdown>
         </article>
-        <nav
-          aria-label="Chapter pages"
-          className="border-navy-deep max-w-narrow mt-12 flex flex-wrap items-center gap-x-8 gap-y-2 border-t-[3px] pt-5"
-        >
-          <TextLink href="/" className="text-navy-deep font-bold">
-            Back to home
-          </TextLink>
-          <TextLink href="/events" className="text-navy-deep font-bold">
-            Upcoming events
-          </TextLink>
-          <TextLink href="/contact" className="text-navy-deep font-bold">
-            Contact the chapter
-          </TextLink>
-        </nav>
       </Section>
     </>
   );

@@ -40,10 +40,9 @@ async function AdminElectionsBody() {
     <HydrateClient>
       <PortalHeader
         title="Officer elections"
-        body="Open nominations, approve the ballot, then open voting by hand or on a schedule. The voter list is frozen from members' check-ins this school year (events not archived) the moment voting opens. Ballots are secret, and counts stay hidden until you close voting."
         aside={
           <Button asChild variant="outline" className="min-h-11">
-            <Link href="/portal/elections">Run or vote as a member</Link>
+            <Link href="/portal/elections">Run or vote</Link>
           </Button>
         }
       />

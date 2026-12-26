@@ -74,8 +74,7 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
               Hide my name
             </span>
             <span className="text-ink-muted text-body-sm mt-1 block">
-              Other members see &quot;Anonymous member&quot; in your place. You
-              keep your rank, and you still see yourself on the board.
+              Others see &quot;Anonymous member&quot;. You keep your rank.
             </span>
           </span>
         </label>

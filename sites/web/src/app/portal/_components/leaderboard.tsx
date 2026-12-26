@@ -121,7 +121,7 @@ export function Leaderboard({
     return (
       <Board heading={heading} label={label}>
         <p className="text-ink-muted text-body-sm mt-4">
-          Leaderboard could not be loaded.{" "}
+          Leaderboard could not load.{" "}
           <a
             href=""
             className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
@@ -202,9 +202,7 @@ export function Leaderboard({
 
       <div className="hidden md:block">
         <Table label="Chapter leaderboard">
-          <TableCaption className="sr-only">
-            Members ranked by the points they have earned.
-          </TableCaption>
+          <TableCaption className="sr-only">Leaderboard</TableCaption>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-14 px-1">Rank</TableHead>
@@ -240,14 +238,13 @@ export function Leaderboard({
 
       {you === null && (
         <p className="text-ink-muted text-body-sm mt-4">
-          You are not on the board yet.{" "}
+          Not ranked yet.{" "}
           <Link
             href="/portal/check-in"
             className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
           >
-            Check in at your next event
-          </Link>{" "}
-          and you will appear here.
+            Check in
+          </Link>
         </p>
       )}
       {footer}

@@ -20,7 +20,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <head>
-        <title>Something went wrong · GT SASE</title>
+        <title>Could not load · GT SASE</title>
         <style>{`
           :root { color-scheme: light; }
           * { box-sizing: border-box; }
@@ -92,23 +92,12 @@ export default function GlobalError({
               fontSize: "1.625rem",
               fontWeight: 800,
               color: "#003057",
-              margin: "0 0 0.75rem",
+              margin: 0,
               letterSpacing: "-0.02em",
             }}
           >
-            Something went wrong.
+            The site could not load.
           </h1>
-          <p
-            style={{
-              margin: 0,
-              color: "#4a5866",
-              lineHeight: 1.6,
-              fontSize: "0.9375rem",
-            }}
-          >
-            The site could not load. This is usually temporary. Try again, or go
-            back to the homepage.
-          </p>
           <div className="ge-actions">
             <button
               type="button"

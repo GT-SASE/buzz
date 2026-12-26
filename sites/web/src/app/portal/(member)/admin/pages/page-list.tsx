@@ -30,11 +30,7 @@ export function PageList() {
         </div>
       )}
       {pages.data.length === 0 ? (
-        <EmptyState
-          headingLevel="h2"
-          title="No pages yet."
-          body="Create one to publish on the public site."
-        >
+        <EmptyState headingLevel="h2" title="No pages yet.">
           <Action asChild tone="primary">
             <Link href="/portal/admin/pages/new">New page</Link>
           </Action>

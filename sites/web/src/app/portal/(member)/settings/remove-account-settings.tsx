@@ -17,7 +17,7 @@ export function RemoveAccountSettings({ officer }: { officer: boolean }) {
   const profile = useQuery(MemberService.method.profile, {});
   // Said before anything is typed. Go refuses both whatever this shows.
   const blocked = officer
-    ? "Officers and super admins cannot remove their own account. Ask a super admin to change your role to Member first."
+    ? "Ask a super admin to change your role to Member first."
     : profile.data?.officerHistory &&
       "You have officer history. Ask a super admin to remove your account.";
 

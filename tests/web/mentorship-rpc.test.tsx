@@ -85,7 +85,7 @@ describe("the member's SASE KIN signup on Go", () => {
 
     await user.click(await screen.findByLabelText(/^Mentor/));
     await user.type(
-      screen.getByLabelText(/Anything the board/),
+      screen.getByLabelText("Notes for the board"),
       "  CS, 3rd year ",
     );
     await user.click(screen.getByRole("button", { name: "Sign up" }));
@@ -125,9 +125,7 @@ describe("the member's SASE KIN signup on Go", () => {
       member(signup({ status: MentorshipStatus.ENROLLED, points: 10 }), []),
     );
 
-    expect(
-      await screen.findByText(/Pick a kin group for this semester below/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Pick a kin group below/)).toBeTruthy();
     expect(screen.getByText(/Ask an officer to change your role/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign up" })).toBeNull();
   });

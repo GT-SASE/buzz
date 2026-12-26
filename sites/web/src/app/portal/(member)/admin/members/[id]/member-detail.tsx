@@ -228,7 +228,7 @@ function GraduationYearEditor({
       >
         <label className="grid gap-1">
           <span className="text-ink-muted text-body-sm">
-            Class of, for {displayName}. Blank means unset.
+            Class of, for {displayName}
           </span>
           <input
             name="graduationYear"
@@ -377,10 +377,7 @@ export function MemberDetail({
   if (detail.error) {
     return isNotFound(detail.error) ? (
       <div role="status">
-        <EmptyState
-          title="Member not found."
-          body="Nobody on the roster has this link. They may have been removed since it was shared."
-        >
+        <EmptyState title="Member not found.">
           <Button asChild className="min-h-11">
             <Link href="/portal/admin/members">Back to the roster</Link>
           </Button>
@@ -498,7 +495,7 @@ export function MemberDetail({
         ) : (
           <EmptyState
             title="No check-ins yet."
-            body="Check-ins at events that are not archived show up here."
+            body="Archived events are not listed."
           />
         )}
       </div>
@@ -521,7 +518,7 @@ export function MemberDetail({
             {(canManageRoles || member.role !== "SUPER_ADMIN") && (
               <ConfirmDialog
                 title={`Sign ${displayName} out everywhere?`}
-                body="Every device they are signed in on is signed out. They can sign back in with Google."
+                body="Every device is signed out. They can sign back in."
                 action="Revoke sessions"
                 danger
                 onConfirm={() => revoke.mutate({ userId: member.id })}
@@ -551,8 +548,7 @@ export function MemberDetail({
             <RemoveMember memberId={member.id} displayName={displayName} />
           ) : (
             <p className="text-ink-muted text-body-sm mt-3">
-              Change their role to Member first, then their account can be
-              removed.
+              Change their role to Member first.
             </p>
           )}
         </section>

@@ -114,8 +114,8 @@ function EventRow({
         <p className="text-ink-muted text-body-sm mt-3 tabular-nums">
           {event.full
             ? event.waitlistPosition !== null
-              ? "This event is full. You are on the waitlist."
-              : "This event is full. Join the waitlist and we will email you if a seat opens."
+              ? "Full. You are on the waitlist."
+              : "Full. Join the waitlist and we will email you if a seat opens."
             : `${event.seatsLeft} ${event.seatsLeft === 1 ? "seat" : "seats"} left.`}
         </p>
       )}
@@ -133,9 +133,7 @@ function EventRow({
           </Button>
         )}
         {!event.rsvpOpen && !event.checkInOpen && !event.attendedAt && (
-          <p className="text-ink-muted text-body-sm">
-            Started. Check-in is closed.
-          </p>
+          <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
         )}
         {event.rsvpOpen &&
           (event.rsvpedAt || event.waitlistPosition !== null ? (
@@ -183,10 +181,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle
-        title="Upcoming events."
-        body="RSVPs go on your calendar. Check in at the door for points."
-      />
+      <PageTitle title="Upcoming events" />
 
       {upcoming.isPending ? (
         <div aria-busy="true" aria-live="polite" className="mt-6 grid gap-4">
@@ -199,7 +194,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
       ) : upcoming.data.length === 0 ? (
         <div className={cn(emptyPanel, "mt-6")}>
           <h2 className="text-navy-deep text-h3 font-extrabold">
-            Nothing on the calendar yet.
+            No upcoming events.
           </h2>
           <Link
             href="/portal/check-in"

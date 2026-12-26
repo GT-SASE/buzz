@@ -8,7 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Join",
     title: "Join SASE GT.",
-    subtitle:
-      "Open to every Georgia Tech student: any major, any year, any background.",
+    subtitle: "Free. Any major, any year.",
   });
 }

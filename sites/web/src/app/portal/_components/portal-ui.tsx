@@ -21,7 +21,7 @@ export function PortalHeader({
   );
 }
 
-/** Nothing here yet — always carrying the action that fills it. */
+/** Nothing here yet, with the action that fills it. */
 export function EmptyState({
   title,
   body,
@@ -29,7 +29,7 @@ export function EmptyState({
   headingLevel: Heading = "h3",
 }: {
   title: string;
-  body: string;
+  body?: string;
   children?: React.ReactNode;
   /** Pass "h2" where no h2 comes before it, so levels do not skip. */
   headingLevel?: "h2" | "h3";
@@ -41,9 +41,11 @@ export function EmptyState({
         <Heading className="text-navy-deep text-h3 font-extrabold text-balance">
           {title}
         </Heading>
-        <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
-          {body}
-        </p>
+        {body && (
+          <p className="text-ink-muted text-body max-w-measure mx-auto mt-3">
+            {body}
+          </p>
+        )}
         {children && (
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {children}

@@ -75,17 +75,17 @@ const advance: Partial<
   nominating: {
     to: "voting",
     label: "Open voting",
-    body: "Only approved candidates go on the ballot, and the ballot is locked once voting opens. Members who checked in this school year are emailed.",
+    body: "The ballot locks with approved candidates only. Members who checked in this school year are emailed.",
   },
   voting: {
     to: "closed",
     label: "Close voting",
-    body: "No more ballots are accepted. You will see the counts; members will not until you publish.",
+    body: "Ballots stop. You see the counts; members do not until you publish.",
   },
   closed: {
     to: "published",
     label: "Publish results",
-    body: "Every member will see the counts for each position. Members who checked in this school year are emailed.",
+    body: "Every member sees the counts. Members who checked in this school year are emailed.",
   },
 };
 
@@ -122,8 +122,8 @@ function CreateElection() {
         <DialogHeader>
           <DialogTitle>New election</DialogTitle>
           <DialogDescription>
-            Nominations open as soon as you create it, and members who checked
-            in this school year are emailed.
+            Nominations open at once, and members who checked in this school
+            year are emailed.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -172,8 +172,7 @@ function CreateElection() {
               id="election-positions-hint"
               className="text-ink-muted text-body-sm"
             >
-              List each position once. If more than one person wins it, set how
-              many under Edit positions.
+              List each once. Set the number of winners under Edit positions.
             </p>
           </div>
           <ScheduleFields idPrefix="new-election" />
@@ -435,7 +434,7 @@ function ElectionPanel({
             <Confirm
               trigger="Back to nominations"
               title="Reopen nominations?"
-              body="Only possible while nobody has voted. The ballot unlocks for edits."
+              body="Only possible before the first vote. The ballot unlocks."
               action="Reopen nominations"
               disabled={busy}
               onConfirm={() =>
@@ -531,9 +530,7 @@ export function ElectionAdmin({
         <QueryError query={list} />
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
-          {readOnly
-            ? `No elections in ${year}.`
-            : "No election this school year yet. Create one to open nominations."}
+          {readOnly ? `No elections in ${year}.` : "No elections yet."}
         </p>
       ) : (
         <ul className="grid gap-5">

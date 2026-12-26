@@ -99,18 +99,14 @@ async function LeaderboardBody({
       <Leaderboard
         data={board}
         heading={false}
-        emptyMessage="Nobody has checked in during this period yet."
+        emptyMessage="No check-ins yet."
         footer={
-          <p className="text-ink-muted text-body-sm mt-6">
-            Members can hide their name in{" "}
-            <Link
-              href="/portal/settings"
-              className="text-navy-deep inline-flex min-h-11 items-center font-bold underline underline-offset-4"
-            >
-              settings
-            </Link>
-            .
-          </p>
+          <Link
+            href="/portal/settings"
+            className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+          >
+            Hide my name
+          </Link>
         }
       />
     </div>

@@ -33,10 +33,9 @@ function TierBars({ data }: { data: Metrics }) {
   return (
     <div className="border-navy-deep mt-8 rounded-[1.125rem] border-2 bg-white p-6">
       <div className="border-navy-deep border-b-2 pb-4">
-        <h3 className="text-body-sm text-navy-deep font-bold">Chapter ranks</h3>
-        <p className="text-ink-muted text-body-sm mt-0.5">
-          Ranks come from all-time event points.
-        </p>
+        <h3 className="text-body-sm text-navy-deep font-bold">
+          Ranks by all-time points
+        </h3>
       </div>
       <ul role="list" className="mt-6 grid gap-4">
         {bands.map((band, index) => {
@@ -81,9 +80,7 @@ function Figures({ data }: { data: Metrics }) {
   if (data.total === 0) {
     return (
       <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
-        <p className="text-navy-deep text-h3 font-extrabold">
-          Nobody has signed in yet.
-        </p>
+        <p className="text-navy-deep text-h3 font-extrabold">No members yet.</p>
       </div>
     );
   }
@@ -157,14 +154,9 @@ export function RosterMetrics() {
       className="border-navy-deep bg-dino-pale border-b-2"
     >
       <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
-        <div className="mb-6 flex items-center justify-between">
-          <h2
-            id="roster-metrics-heading"
-            className="text-body-sm text-navy-deep font-bold"
-          >
-            Roster at a glance
-          </h2>
-        </div>
+        <h2 id="roster-metrics-heading" className="sr-only">
+          Roster figures
+        </h2>
 
         <div aria-live="polite" aria-busy={metrics.isPending}>
           {/* Cached figures outrank a failed background refetch. */}
@@ -172,7 +164,7 @@ export function RosterMetrics() {
             <Figures data={metrics.data} />
           ) : metrics.error ? (
             <p className="text-ink-muted text-body-sm">
-              Roster figures are unavailable right now. The table is unaffected.
+              Roster figures could not load.
             </p>
           ) : (
             <MetricsSkeleton />

@@ -24,8 +24,7 @@ export const revalidate = 3600;
 
 export const metadata = pageMetadata({
   title: `${site.name} — ${site.tagline}`,
-  description:
-    "The Georgia Tech chapter of the Society of Asian Scientists and Engineers. SASE KIN mentorship, resume workshops, and programs are open to all majors.",
+  description: site.description,
   path: "/",
 });
 
@@ -178,8 +177,8 @@ export default async function Home() {
                 <span className="block">STEM.</span>
               </h1>
               <p className="text-body mt-4 sm:mt-6">
-                We are the Georgia Tech chapter of the Society of Asian
-                Scientists and Engineers. Every Georgia Tech student can join.
+                The Georgia Tech chapter of the Society of Asian Scientists and
+                Engineers. Free, and open to every student.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap">
                 <Button
@@ -193,7 +192,7 @@ export default async function Home() {
                   variant="frame"
                   className="w-full justify-center sm:w-auto"
                 >
-                  See every event
+                  Upcoming events
                 </Button>
               </div>
             </div>
@@ -222,7 +221,7 @@ export default async function Home() {
                 {hosted.length === 1 && (
                   <div className="mt-6">
                     <MoreDates
-                      message="Nothing else is scheduled yet."
+                      message="Nothing else scheduled."
                       links={links}
                     />
                   </div>
@@ -246,10 +245,7 @@ export default async function Home() {
             </div>
           ) : (
             <div className="border-navy-deep mt-10 rounded-[1.125rem] border-2 bg-white p-6 sm:p-8">
-              <MoreDates
-                message="No events are scheduled right now."
-                links={links}
-              />
+              <MoreDates message="No upcoming events." links={links} />
             </div>
           )}
         </div>
@@ -290,7 +286,6 @@ export default async function Home() {
                   <h3 className="font-poster mt-6 text-[clamp(1.75rem,13cqi,3.125rem)] leading-none">
                     {pillar.title}
                   </h3>
-                  <p className="text-body mt-3">{pillar.line}</p>
                 </li>
               );
             })}
@@ -300,7 +295,7 @@ export default async function Home() {
             href="/about"
             className="text-navy-deep hover:text-navy-deep mt-10"
           >
-            More about the chapter
+            About us
           </TextLink>
         </div>
       </section>
@@ -331,7 +326,7 @@ export default async function Home() {
             ))}
           </ul>
           <TextLink href="/programs" className="mt-6">
-            Read about each program
+            All programs
           </TextLink>
         </div>
       </section>
@@ -418,7 +413,7 @@ export default async function Home() {
               variant="frame"
               className="mt-4 w-full justify-center sm:w-auto"
             >
-              See the full board
+              Full board
             </Button>
           </div>
 
@@ -427,29 +422,12 @@ export default async function Home() {
             <h2 className="font-poster text-[clamp(1.75rem,12cqi,4.5rem)] leading-[0.9]">
               Recruit from this chapter
             </h2>
-            <ul role="list" className="border-gold-bright mt-6 border-t-2">
-              {[
-                "Info sessions and technical workshops",
-                "Resume book access",
-                "Named signature events",
-                "Logo on chapter apparel",
-              ].map((perk) => (
-                <li
-                  key={perk}
-                  className="border-gold-bright text-lead border-b-2 py-3.5 font-bold"
-                >
-                  {perk}
-                </li>
-              ))}
-            </ul>
             <Button
               href="/sponsors"
               variant="solid"
               className="mt-8 w-full justify-center sm:w-auto"
             >
-              {tiers.length > 0
-                ? "See sponsorship tiers"
-                : "Sponsor the chapter"}
+              {tiers.length > 0 ? "Sponsorship tiers" : "Sponsors"}
             </Button>
           </div>
         </div>
@@ -462,7 +440,7 @@ export default async function Home() {
           <div className="border-navy-deep flex flex-col gap-8 border-t-[6px] pt-10 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="max-w-[30rem] text-[clamp(2rem,4cqi,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
-                Come to a general body meeting.
+                Come to a meeting.
               </h2>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">

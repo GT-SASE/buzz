@@ -130,7 +130,7 @@ describe("Home page events", () => {
 
     expect(container.querySelectorAll("[data-ticket]")).toHaveLength(1);
     expect(screen.getByRole("table")).toBeTruthy();
-    expect(screen.getByText(/Nothing else is scheduled yet/)).toBeTruthy();
+    expect(screen.getByText(/Nothing else scheduled/)).toBeTruthy();
     expect(screen.queryByText("All events")).toBeNull();
   });
 
@@ -140,6 +140,6 @@ describe("Home page events", () => {
     render(await Home());
 
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText(/No events are scheduled right now/)).toBeTruthy();
+    expect(screen.getByText(/No upcoming events/)).toBeTruthy();
   });
 });

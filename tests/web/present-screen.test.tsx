@@ -345,11 +345,7 @@ describe("the projector view", () => {
     render(<PresentScreen eventId="e1" />, { wrapper });
 
     expect(await screen.findByText("Check-in is closed.")).toBeTruthy();
-    expect(
-      screen.getByText(
-        "This event is archived. This QR will not admit anyone.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("This event is archived.")).toBeTruthy();
     expect(presentCode).not.toHaveBeenCalled();
   });
 
@@ -371,9 +367,7 @@ describe("the projector view", () => {
     render(<PresentScreen eventId="e1" />, { wrapper });
 
     expect(
-      await screen.findByText(
-        "Check-in closed automatically 24 hours after this event started.",
-      ),
+      await screen.findByText("Check-in closes 24 hours after the start."),
     ).toBeTruthy();
   });
 });

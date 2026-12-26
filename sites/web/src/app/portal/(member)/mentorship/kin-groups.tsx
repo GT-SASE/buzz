@@ -129,7 +129,7 @@ export function KinGroups({
           </ul>
           <ConfirmDialog
             title={`Leave ${mine.name}?`}
-            body="Your seat opens up for someone else, so you may not get it back if the group fills."
+            body="If the group fills, you may not get your seat back."
             action="Leave group"
             danger
             onConfirm={() => leave.mutate({})}
@@ -140,7 +140,7 @@ export function KinGroups({
               disabled={busy}
               className="text-ink-muted mt-3 h-11 px-0"
             >
-              {leave.isPending ? "Leaving..." : "Leave this group"}
+              {leave.isPending ? "Leaving..." : "Leave group"}
             </SoftButton>
           </ConfirmDialog>
         </section>
@@ -158,13 +158,13 @@ export function KinGroups({
         </h2>
         <p className="text-ink-muted text-body-sm mt-2">
           {mine
-            ? "Leave your group first if you want to switch."
+            ? "To switch, leave your group first."
             : signedUp
-              ? "Join an open group with room. Invite-only groups are placed by an officer."
-              : "Sign up above first, then join a group."}
+              ? "An officer places members in invite-only groups."
+              : "Sign up above first."}
         </p>
         <p className="text-ink-muted text-body-sm mt-2">
-          An officer adds KIN points after your group meets. Groups change every
+          Officers add KIN points after each meeting. Groups change every
           semester; signups and points last the school year.
         </p>
 
@@ -172,9 +172,6 @@ export function KinGroups({
           <div className={cn(emptyPanel, "mt-6")}>
             <p className="text-navy-deep text-h3 font-extrabold">
               No kin groups yet.
-            </p>
-            <p className="text-ink-muted text-body-sm max-w-measure mx-auto mt-2">
-              Officers set them up at the start of the semester.
             </p>
           </div>
         ) : (

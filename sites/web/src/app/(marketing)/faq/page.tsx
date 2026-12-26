@@ -7,7 +7,7 @@ import {
 } from "~/components/site";
 import { Disclosure } from "~/components/site/disclosure";
 import { JsonLd } from "~/components/site/json-ld";
-import { joinHref, site } from "~/data/site";
+import { site } from "~/data/site";
 import { getFaqs } from "~/data/site-content";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "~/lib/seo";
 import { withOwnShareImage } from "~/lib/own-share-image";
@@ -15,8 +15,7 @@ import { withOwnShareImage } from "~/lib/own-share-image";
 export const metadata = withOwnShareImage(
   pageMetadata({
     title: "FAQ | SASE at Georgia Tech",
-    description:
-      "Answers about SASE at Georgia Tech: how to join, dues, meetings, what to bring, and how chapter points work.",
+    description: "Joining, dues, meetings, and points at SASE at Georgia Tech.",
     path: "/faq",
   }),
 );
@@ -37,7 +36,7 @@ export default async function FaqPage() {
     .filter((group) => group.items.length > 0);
   const topicLinks = [
     ...faqGroups.map((group) => ({ href: `#${group.id}`, label: group.title })),
-    { href: "#still-stuck", label: "Another question?" },
+    { href: "#still-stuck", label: "Ask us" },
   ];
 
   return (
@@ -67,13 +66,10 @@ export default async function FaqPage() {
         </Section>
       ))}
 
-      <ClosingBand id="still-stuck" title="Another question?">
+      <ClosingBand id="still-stuck" title="Ask us">
         <Button href={`mailto:${site.email}`}>Email {site.email}</Button>
         <Button href="/discord" variant="frame" className="bg-white">
-          Ask on Discord
-        </Button>
-        <Button href={joinHref} variant="frame" className="bg-white">
-          Join SASE
+          Discord
         </Button>
       </ClosingBand>
     </>

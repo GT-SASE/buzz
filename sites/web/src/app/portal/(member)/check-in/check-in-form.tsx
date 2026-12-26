@@ -14,13 +14,7 @@ import { formatEventTime } from "~/app/portal/_lib/format";
 import { checkInPath, signInPath } from "~/app/portal/_lib/paths";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
 import { focusIfLost } from "~/lib/focus";
@@ -231,7 +225,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         </Button>
 
         <p className="text-ink-muted text-body-sm mt-6 text-center">
-          Ask an officer to add you if it will not go through.
+          Still not working? Ask an officer to add you.
         </p>
       </div>
     );
@@ -310,16 +304,14 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         <CardContent>
           <Alert variant="destructive" className="border-2 bg-white">
             <CameraOffIcon />
-            <AlertTitle>The scanner cannot start</AlertTitle>
             <AlertDescription>
               <p>{cameraNote}</p>
             </AlertDescription>
           </Alert>
 
           <p className="text-ink-muted text-body-sm mt-6">
-            Point your phone&rsquo;s own camera at the QR on the screen. It
-            opens this page ready to check in. Otherwise ask an officer to add
-            you, or email{" "}
+            Scan the QR with your phone&rsquo;s own camera, ask an officer to
+            add you, or email{" "}
             <a
               href={`mailto:${site.email}`}
               className="text-navy-deep py-3 underline"
@@ -348,9 +340,6 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         <CardTitle className="text-navy-deep text-h3 mt-2 font-extrabold">
           <h2>Scan the QR code.</h2>
         </CardTitle>
-        <CardDescription className="text-ink-muted text-body-sm">
-          It is on the screen at the front of the room.
-        </CardDescription>
       </CardHeader>
 
       <CardContent>

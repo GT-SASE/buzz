@@ -114,9 +114,7 @@ describe("the handover list", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       "There is only one super admin.",
     );
-    expect(
-      screen.getByText("Every winner in these results has officer access."),
-    ).toBeTruthy();
+    expect(screen.getByText("Every winner has officer access.")).toBeTruthy();
   });
 
   it("changes a role through SetRole, after the confirm step", async () => {
@@ -216,7 +214,7 @@ describe("the handover list", () => {
     expect(tie.queryByText(/No seat/)).toBeNull();
     expect(
       screen.getByText(
-        "Results used: Treasurer by-election (2027-2028), Spring election (2026-2027). A special election covers only its own seats.",
+        "Results used: Treasurer by-election (2027-2028), Spring election (2026-2027). A special election covers only its seats.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("No winner: Secretary, Webmaster.")).toBeTruthy();

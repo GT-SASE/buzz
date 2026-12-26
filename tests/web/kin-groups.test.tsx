@@ -85,9 +85,6 @@ describe("KinGroups", () => {
     renderWithRpc(<KinGroups signedUp term="Fall 2026" />, goes);
 
     expect(await screen.findByText("No kin groups yet.")).toBeTruthy();
-    expect(
-      screen.getByText(/Officers set them up at the start of the semester/),
-    ).toBeTruthy();
   });
 
   it("hides Join until the member has signed up", async () => {
@@ -122,9 +119,7 @@ describe("KinGroups", () => {
       ).getAttribute("href"),
     ).toBe("mailto:mina@example.com");
     expect(screen.getByText("mentor")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Leave this group" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Leave group" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Join/ })).toBe(null);
   });
 });

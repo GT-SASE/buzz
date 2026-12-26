@@ -256,7 +256,7 @@ export function KinGroupManager({
           <div className="flex flex-wrap gap-2">
             <ConfirmDialog
               title={`Copy groups from ${semesterLabel(previousSemester(semester))}?`}
-              body={`Adds last semester's groups here with the same names, descriptions and seats. Nobody is moved over, so members join again. A group whose name is already here is left alone. Nothing is deleted.`}
+              body="Copies names, descriptions and seats. Members join again. Groups whose name is already here are skipped."
               action="Copy groups"
               onConfirm={() => carry.mutate({})}
             >
@@ -273,7 +273,7 @@ export function KinGroupManager({
         <p className="text-ink-muted text-body mt-4">
           {readOnly
             ? `No groups in ${semesterLabel(semester)}.`
-            : "No groups yet this semester. Create one and members can join it from SASE KIN."}
+            : "No groups yet."}
         </p>
       ) : (
         <ul className="mt-5 grid gap-4 md:grid-cols-2">

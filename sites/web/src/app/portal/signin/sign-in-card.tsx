@@ -94,26 +94,20 @@ export function SignInView({
       </div>
 
       <div className="px-6">
-        <p className="text-ink-muted text-body">
-          {checkingIn
-            ? "Sign in so the chapter can record your check-in and add your points."
-            : "Sign in with Google and you are a member."}
-        </p>
-
         {error && (
-          <p role="alert" className="text-destructive text-body-sm mt-4">
+          <p role="alert" className="text-destructive text-body-sm mb-5">
             {error}
           </p>
         )}
 
-        <form action={signInWithGoogle} className="mt-7">
+        <form action={signInWithGoogle}>
           <input type="hidden" name="from" value={from} />
           <GoogleSubmit />
         </form>
 
         <p className="text-ink-muted text-body-sm mt-6">
-          Sign in with any Google account. Nothing is posted anywhere and the
-          chapter only sees your name and email.
+          Any Google account works. We only see your name and email, and post
+          nothing.
         </p>
       </div>
     </div>

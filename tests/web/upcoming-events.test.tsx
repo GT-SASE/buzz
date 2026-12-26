@@ -116,9 +116,7 @@ describe("the member's upcoming events", () => {
   it("says there is nothing yet for an empty list", async () => {
     events = [];
     mount();
-    expect(
-      await screen.findByText("Nothing on the calendar yet."),
-    ).toBeTruthy();
+    expect(await screen.findByText("No upcoming events.")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Go to check-in" }).getAttribute("href"),
     ).toBe("/portal/check-in");
@@ -158,9 +156,7 @@ describe("the member's upcoming events", () => {
     expect(screen.getByText("Going")).toBeTruthy();
     expect(screen.getByText("Waitlist #2")).toBeTruthy();
     expect(screen.getByText("Full")).toBeTruthy();
-    expect(
-      screen.getByText("This event is full. You are on the waitlist."),
-    ).toBeTruthy();
+    expect(screen.getByText("Full. You are on the waitlist.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Leave waitlist" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel RSVP" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Join waitlist" })).toBeTruthy();
