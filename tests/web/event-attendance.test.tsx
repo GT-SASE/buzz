@@ -164,7 +164,7 @@ describe("an event's attendance screen", () => {
     expect(screen.getByText("Waitlist")).toBeTruthy();
     expect(screen.getByText("Cy")).toBeTruthy();
     expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Officer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Manual").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("link", { name: "Open projector view" }),
     ).toBeTruthy();

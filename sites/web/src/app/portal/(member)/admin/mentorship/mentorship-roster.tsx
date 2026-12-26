@@ -247,12 +247,9 @@ export function MentorshipRoster({
         {rows.map((row) => (
           <li key={row.userId} className="py-3">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-navy-deep font-extrabold break-words">
-                  {row.name ?? row.email}
-                </p>
-                <p className="text-ink-muted text-sm break-all">{row.email}</p>
-              </div>
+              <p className="text-navy-deep min-w-0 font-extrabold break-words">
+                {row.name ?? row.email}
+              </p>
               <Badge
                 variant={row.status === "enrolled" ? "default" : "secondary"}
                 className={cn(
@@ -263,6 +260,7 @@ export function MentorshipRoster({
                 {row.status}
               </Badge>
             </div>
+            <p className="text-ink-muted text-sm wrap-anywhere">{row.email}</p>
             <p className="text-ink-muted mt-1 text-sm capitalize">
               {row.role} ·{" "}
               <span className="text-navy-deep font-semibold tabular-nums">

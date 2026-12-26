@@ -188,16 +188,15 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
                   className="hover:bg-cream block py-3"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-navy-deep font-extrabold break-words">
-                        {row.name ?? row.email}
-                      </p>
-                      <p className="text-ink-muted text-sm break-all">
-                        {row.email}
-                      </p>
-                    </div>
+                    <p className="text-navy-deep min-w-0 font-extrabold break-words">
+                      {row.name ?? row.email}
+                    </p>
                     <StatusBadge status={row.status} />
                   </div>
+                  {/* Its own line: beside the pill an email breaks mid-word. */}
+                  <p className="text-ink-muted text-sm wrap-anywhere">
+                    {row.email}
+                  </p>
                   <p className="text-ink-muted mt-1 text-sm">
                     {committeePhrase(row)}
                   </p>

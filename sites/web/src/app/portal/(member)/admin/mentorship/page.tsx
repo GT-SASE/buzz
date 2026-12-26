@@ -19,11 +19,13 @@ export default function AdminMentorshipPage() {
   );
 }
 
-function AdminMentorshipBody() {
+async function AdminMentorshipBody() {
   const currentSemester = semester(new Date());
-  void prefetch(MentorshipService.method.list, { semester: currentSemester });
-  void prefetch(MentorshipService.method.groups, { semester: currentSemester });
-  void prefetch(MentorshipService.method.semesters, {});
+  await Promise.all([
+    prefetch(MentorshipService.method.list, { semester: currentSemester }),
+    prefetch(MentorshipService.method.groups, { semester: currentSemester }),
+    prefetch(MentorshipService.method.semesters, {}),
+  ]);
 
   return (
     <HydrateClient>

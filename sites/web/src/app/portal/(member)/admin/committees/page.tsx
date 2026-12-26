@@ -22,7 +22,7 @@ export default function AdminCommitteesPage() {
 
 async function AdminCommitteesBody() {
   const cycles = await load(CommitteeService.method.cycles, {});
-  void prefetch(CommitteeService.method.list, { cycle: defaultCycle(cycles) });
+  await prefetch(CommitteeService.method.list, { cycle: defaultCycle(cycles) });
 
   return (
     <HydrateClient>
