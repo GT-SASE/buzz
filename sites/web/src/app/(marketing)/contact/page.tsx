@@ -97,12 +97,12 @@ export default async function ContactPage() {
         title="Discord and email"
       >
         <div className="grid gap-5 md:grid-cols-2">
-          <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
-            <div className="flex flex-wrap items-center gap-3">
-              <h3 className={cardTitle}>Discord</h3>
-              <ChannelBadge>Fastest reply</ChannelBadge>
-            </div>
-            {discord && (
+          {discord && (
+            <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className={cardTitle}>Discord</h3>
+                <ChannelBadge>Fastest reply</ChannelBadge>
+              </div>
               <p className="mt-auto pt-5">
                 <TextLink
                   href={discord.href}
@@ -112,8 +112,8 @@ export default async function ContactPage() {
                   Open the server
                 </TextLink>
               </p>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
             <div className="flex flex-wrap items-center gap-3">
