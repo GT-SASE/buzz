@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderShareCard({
     label: "Board",
-    title: "Meet the board.",
-    subtitle: "The students who run SASE GT.",
+    title: "Board",
+    subtitle: "Elected each spring.",
   });
 }

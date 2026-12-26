@@ -253,7 +253,9 @@ describe("the member's home while a cycle is open", () => {
   });
 
   it("shows the KIN band to a member who signed up, and to no one else", async () => {
-    expect((await renderHome()).html).not.toContain('href="/portal/mentorship"');
+    expect((await renderHome()).html).not.toContain(
+      'href="/portal/mentorship"',
+    );
 
     const mine = "buzz.v1.MentorshipService/Mine";
     const usual = answers[mine];

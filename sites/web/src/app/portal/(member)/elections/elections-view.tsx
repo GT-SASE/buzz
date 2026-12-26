@@ -329,9 +329,7 @@ function Ballot({
   const vote = useCastVote();
 
   if (position.candidates.length === 0) {
-    return (
-      <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>
-    );
+    return <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>;
   }
 
   if (position.seats > 1) {
@@ -420,9 +418,7 @@ function Ballot({
 
 function Results({ position }: { position: Position }) {
   if (position.candidates.length === 0) {
-    return (
-      <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>
-    );
+    return <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>;
   }
 
   const sorted = [...position.candidates].sort(

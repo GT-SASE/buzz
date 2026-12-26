@@ -126,7 +126,7 @@ export default async function EventsPage() {
       </section>
 
       <ClosingBand title="Changes are posted on Instagram and Discord.">
-        <Button href={joinHref}>Become a member</Button>
+        <Button href={joinHref}>Join SASE</Button>
         {instagram && (
           <Button
             href={instagram.href}

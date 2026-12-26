@@ -660,10 +660,7 @@ function EventActions({
   );
 
   const attendance = (
-    <Button
-      asChild
-      {...looks[block ? "main" : opensFirst ? "menu" : "second"]}
-    >
+    <Button asChild {...looks[block ? "main" : opensFirst ? "menu" : "second"]}>
       <Link
         href={`/portal/admin/events/${event.id}`}
         aria-label={`Attendance for ${event.title}`}
@@ -906,7 +903,9 @@ function EventGroup({
         {title}
       </h2>
       <ul aria-labelledby={headingId} className={ruledList}>
-        {events.map((event) => <EventRow key={event.id} event={event} />)}
+        {events.map((event) => (
+          <EventRow key={event.id} event={event} />
+        ))}
       </ul>
     </div>
   );

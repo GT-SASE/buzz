@@ -141,8 +141,13 @@ export function HomeUpcoming() {
         <p className="text-ink-muted py-4">No upcoming events.</p>
       )}
       {rows.length > 0 && (
-        <ul aria-label="Upcoming events" className={cn(ruledList, "border-t-0")}>
-          {rows.map((event) => <UpcomingRow key={event.id} event={event} />)}
+        <ul
+          aria-label="Upcoming events"
+          className={cn(ruledList, "border-t-0")}
+        >
+          {rows.map((event) => (
+            <UpcomingRow key={event.id} event={event} />
+          ))}
         </ul>
       )}
       <Link

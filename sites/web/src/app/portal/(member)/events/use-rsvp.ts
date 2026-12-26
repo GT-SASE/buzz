@@ -21,8 +21,8 @@ export function useRsvp() {
       } else {
         toast.success(
           result.invited
-            ? "You're in. Calendar invite sent."
-            : "You're in. Add it to your calendar below.",
+            ? "RSVP saved. Calendar invite sent."
+            : "RSVP saved. Add it to your calendar below.",
         );
       }
       await refresh();

@@ -530,9 +530,7 @@ export function ElectionAdmin({
         <QueryError query={list} />
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
-          {readOnly
-            ? `No elections in ${year}.`
-            : "No elections yet."}
+          {readOnly ? `No elections in ${year}.` : "No elections yet."}
         </p>
       ) : (
         <ul className="grid gap-5">

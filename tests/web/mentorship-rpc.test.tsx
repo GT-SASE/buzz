@@ -96,7 +96,7 @@ describe("the member's SASE KIN signup on Go", () => {
       note: "CS, 3rd year",
     });
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("You're on the list."),
+      expect(toast.success).toHaveBeenCalledWith("Signed up."),
     );
   });
 

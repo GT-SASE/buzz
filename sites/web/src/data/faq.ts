@@ -67,7 +67,7 @@ export const faqs = [
     group: "chapter",
     onJoin: false,
     q: "What should I bring?",
-    a: "Nothing, and you do not need to be a member. Scan the QR code on the screen to check in. For the resume workshop, bring a draft resume.",
+    a: "Only your phone, to scan the check-in QR code. For the resume workshop, bring a draft resume. You do not need to be a member.",
   },
   {
     id: "points",

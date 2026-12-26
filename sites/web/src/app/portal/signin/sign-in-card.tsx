@@ -89,7 +89,7 @@ export function SignInView({
       <div className="@container grid gap-2 px-6">
         {eyebrow}
         <h1 className={pageTitle}>
-          {checkingIn ? "Sign in to check in." : "Become a member."}
+          {checkingIn ? "Sign in to check in" : "Sign in"}
         </h1>
       </div>
 

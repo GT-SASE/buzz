@@ -3,10 +3,8 @@
  * `/` does not also decode the about/board JPEGs.
  */
 
-import campusTabling from "../../public/photos/campus-tabling.jpg";
 import chinatownTrip from "../../public/photos/chinatown-trip.jpg";
 import conventionDelegation from "../../public/photos/convention-delegation.jpeg";
-import generalBody from "../../public/photos/general-body.jpg";
 import hawksNight from "../../public/photos/hawks-night.jpg";
 import origamiSocial from "../../public/photos/origami-social.jpg";
 import seattleCareerFair from "../../public/photos/seattle-career-fair.jpg";
@@ -31,14 +29,6 @@ export const homePhotos = {
   chinatownTrip: {
     src: chinatownTrip,
     alt: "Nine SASE GT members posing under the Chinatown gate on a chapter trip.",
-  },
-  campusTabling: {
-    src: campusTabling,
-    alt: "SASE GT members gathered around an outdoor table on campus at a calligraphy activity in autumn.",
-  },
-  generalBody: {
-    src: generalBody,
-    alt: "A lecture hall packed with SASE GT members in business attire, seated across every row.",
   },
 } as const;
 

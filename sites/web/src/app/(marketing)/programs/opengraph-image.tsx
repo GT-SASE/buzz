@@ -8,6 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Programs",
     title: "Our programs.",
-    subtitle: "Six programs, every semester.",
+    subtitle: "Professional development, KIN, projects, service, socials.",
   });
 }

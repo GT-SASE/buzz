@@ -311,9 +311,7 @@ describe("the officer's event list", () => {
     await screen.findAllByText("GBM 4");
 
     expect(screen.getByText("148 members")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: "Last 30 days" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Last 30 days" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Turnout" }));
     expect(screen.getByRole("button", { name: "Last 30 days" })).toBeTruthy();
@@ -461,9 +459,7 @@ describe("creating and editing an event", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(
-      await screen.findByRole("button", { name: "New event" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "New event" }));
     await user.type(await screen.findByLabelText("Event title"), "Kickoff");
     // 18:00 in Atlanta in November is 23:00 UTC.
     fireEvent.change(screen.getByLabelText("Starts (Atlanta time)"), {
@@ -492,9 +488,7 @@ describe("creating and editing an event", () => {
     );
     mount();
 
-    await user.click(
-      await screen.findByRole("button", { name: "New event" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "New event" }));
     await user.type(await screen.findByLabelText("Event title"), "Kickoff");
     fireEvent.change(screen.getByLabelText("Starts (Atlanta time)"), {
       target: { value: "2026-11-20T18:00" },
