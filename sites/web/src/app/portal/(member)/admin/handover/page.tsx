@@ -26,7 +26,7 @@ async function HandoverBody() {
   const session = await requireOfficer("/portal/admin/handover");
   // Go refuses the call to anyone else; this saves showing them a refusal.
   if (session.user.role !== "SUPER_ADMIN") redirect("/portal/admin");
-  void prefetch(MemberService.method.handover, {});
+  await prefetch(MemberService.method.handover, {});
 
   return (
     <HydrateClient>

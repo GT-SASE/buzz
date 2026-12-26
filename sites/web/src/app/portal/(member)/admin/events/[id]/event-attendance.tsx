@@ -141,7 +141,7 @@ function RosterRows({
               variant={row.method === "manual" ? "secondary" : "outline"}
               className="text-body-sm font-semibold"
             >
-              {row.method === "manual" ? "Officer" : "Code"}
+              {row.method === "manual" ? "Manual" : "Code"}
             </Badge>
           </TableCell>
           <TableCell className="text-navy-deep py-4 pr-6 text-right font-extrabold tabular-nums">
@@ -187,7 +187,7 @@ function RosterList({
                 variant={row.method === "manual" ? "secondary" : "outline"}
                 className="font-semibold"
               >
-                {row.method === "manual" ? "Officer" : "Code"}
+                {row.method === "manual" ? "Manual" : "Code"}
               </Badge>
               <span className="text-navy-deep font-extrabold">
                 +{row.pointsEarned}

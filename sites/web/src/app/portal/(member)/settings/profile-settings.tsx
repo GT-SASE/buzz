@@ -8,6 +8,7 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { SaveButton } from "~/app/portal/_components/controls";
+import { sectionTitle } from "~/app/portal/_components/styles";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -25,18 +26,14 @@ export function ProfileSettings() {
 
   if (mine.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6"
-      >
+      <div aria-busy="true" aria-live="polite">
         <span className="sr-only">Loading your details.</span>
-        <Skeleton className="h-24 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-24 w-full rounded" />
       </div>
     );
   }
   if (mine.error) {
-    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-10" />;
+    return <QueryError query={mine} />;
   }
   return <ProfileFields saved={mine.data.graduationYear ?? null} />;
 }
@@ -68,10 +65,8 @@ function ProfileFields({ saved }: { saved: number | null }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
-      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        About you.
-      </h2>
+    <div>
+      <h2 className={sectionTitle}>About you</h2>
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
         <div className="grid gap-2">
           <Label htmlFor="graduation-year">Graduation year</Label>

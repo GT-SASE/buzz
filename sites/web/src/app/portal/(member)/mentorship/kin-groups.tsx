@@ -6,7 +6,12 @@ import { toast } from "sonner";
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
-import { emptyPanel } from "~/app/portal/_components/styles";
+import {
+  display,
+  emptyPanel,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -55,7 +60,7 @@ export function KinGroups({
   });
   const leave = useMutation(MentorshipService.method.leaveGroup, {
     onSuccess: async () => {
-      toast.success("You left the group.");
+      toast.success("Left the group.");
       await refresh();
     },
     onError: (error) => toast.error(errorText(error)),
@@ -63,18 +68,24 @@ export function KinGroups({
 
   if (groups.isPending || myGroup.isPending) {
     return (
-      <div aria-busy="true" aria-live="polite" className="mt-12 grid gap-3">
+      <div aria-busy="true" aria-live="polite" className="mt-10">
         <span className="sr-only">Loading kin groups.</span>
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
-        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-6 w-40 rounded" />
+        <div aria-hidden="true" className={cn(ruledList, "mt-3")}>
+          {[0, 1].map((row) => (
+            <div key={row} className="grid gap-2 py-4">
+              <Skeleton className="h-5 w-40 rounded" />
+              <Skeleton className="h-4 w-56 max-w-full rounded" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (groups.error || myGroup.error) {
     return (
-      <QueryError query={groups.error ? groups : myGroup} className="mt-12" />
+      <QueryError query={groups.error ? groups : myGroup} className="mt-10" />
     );
   }
 
@@ -88,22 +99,18 @@ export function KinGroups({
   return (
     <>
       {mine && (
-        <section aria-labelledby="my-kin-group" className="mt-12">
-          <p className="text-body-sm text-gold-ink font-bold">Your kin group</p>
-          <h2
-            id="my-kin-group"
-            className="text-navy-deep text-h3 mt-2 font-extrabold tracking-tight"
-          >
+        <section aria-labelledby="my-kin-group" className="mt-10">
+          <h2 id="my-kin-group" className={sectionTitle}>
             {mine.name}
           </h2>
           {mine.description && (
             <p className="text-ink-muted text-body mt-2">{mine.description}</p>
           )}
-          <ul className="border-navy-deep divide-navy-deep mt-5 divide-y-2 rounded-[1.125rem] border-2">
+          <ul className={cn(ruledList, "mt-3")}>
             {mine.members.map((member) => (
               <li
                 key={member.userId}
-                className="flex items-start justify-between gap-3 px-4 py-3"
+                className="flex items-start justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
                   <p className="text-navy-deep font-semibold">
@@ -146,11 +153,8 @@ export function KinGroups({
         </section>
       )}
 
-      <section aria-labelledby="kin-groups" className="mt-12">
-        <h2
-          id="kin-groups"
-          className="text-navy-deep text-h3 font-extrabold tracking-tight"
-        >
+      <section aria-labelledby="kin-groups" className="mt-10">
+        <h2 id="kin-groups" className={sectionTitle}>
           {mine ? "All kin groups" : "Pick a kin group"}
           <span className="text-ink-muted ml-2 text-base font-semibold">
             {term}
@@ -163,19 +167,16 @@ export function KinGroups({
               ? "An officer places members in invite-only groups."
               : "Sign up above first."}
         </p>
-        <p className="text-ink-muted text-body-sm mt-2">
-          Officers add KIN points after each meeting. Groups change every
-          semester; signups and points last the school year.
+        <p className="text-ink-muted text-body-sm mt-1">
+          Groups change every semester; signups and points last the school year.
         </p>
 
         {all.length === 0 ? (
-          <div className={cn(emptyPanel, "mt-6")}>
-            <p className="text-navy-deep text-h3 font-extrabold">
-              No kin groups yet.
-            </p>
+          <div className={cn(emptyPanel, "mt-4")}>
+            <p className={sectionTitle}>No kin groups yet</p>
           </div>
         ) : (
-          <ul className="mt-6 grid gap-4">
+          <ul className={cn(ruledList, "mt-4")}>
             {all.map((group) => {
               const full =
                 group.capacity !== null && group.memberCount >= group.capacity;
@@ -183,10 +184,7 @@ export function KinGroups({
               const canJoin = signedUp && !mine && group.isOpen && !full;
 
               return (
-                <li
-                  key={group.id}
-                  className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5"
-                >
+                <li key={group.id} className="py-4">
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-navy-deep text-lg font-extrabold">
                       {group.name}
@@ -205,11 +203,11 @@ export function KinGroups({
                     </Badge>
                   </div>
                   {group.description && (
-                    <p className="text-ink-muted text-body-sm mt-2">
+                    <p className="text-ink-muted text-body-sm mt-1">
                       {group.description}
                     </p>
                   )}
-                  <p className="text-ink-muted text-body-sm mt-3">
+                  <p className="text-ink-muted text-body-sm mt-1">
                     {seatsLabel(group)} ·{" "}
                     <span className="text-navy-deep font-semibold tabular-nums">
                       {group.points} KIN pts
@@ -225,7 +223,7 @@ export function KinGroups({
                       type="button"
                       disabled={busy}
                       onClick={() => join.mutate({ groupId: group.id })}
-                      className="mt-4 min-h-11"
+                      className="mt-3 min-h-11"
                     >
                       Join {group.name}
                     </SoftButton>
@@ -238,26 +236,23 @@ export function KinGroups({
       </section>
 
       {standings.length > 1 && (
-        <section aria-labelledby="kin-standings" className="mt-12">
-          <h2
-            id="kin-standings"
-            className="text-navy-deep text-h3 font-extrabold tracking-tight"
-          >
+        <section aria-labelledby="kin-standings" className="mt-10">
+          <h2 id="kin-standings" className={sectionTitle}>
             Group standings
           </h2>
-          <ol className="border-navy-deep divide-navy-deep mt-5 divide-y-2 rounded-[1.125rem] border-2">
+          <ol className={cn(ruledList, "mt-3")}>
             {standings.map((group, index) => (
               <li
                 key={group.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex items-center justify-between gap-3 py-3"
               >
-                <span className="text-navy-deep min-w-0 font-semibold">
-                  <span className="font-poster text-gold-ink mr-3 text-xl tabular-nums">
+                <span className="text-navy-deep min-w-0 font-extrabold">
+                  <span className={cn(display, "mr-3 text-xl")}>
                     {index + 1}
                   </span>
                   {group.name}
                 </span>
-                <span className="font-poster text-navy-deep shrink-0 text-xl tabular-nums">
+                <span className={cn(display, "shrink-0 text-xl")}>
                   {group.points}
                 </span>
               </li>

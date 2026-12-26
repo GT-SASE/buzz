@@ -19,8 +19,8 @@ export default function AdminPagesPage() {
   );
 }
 
-function AdminPagesBody() {
-  void prefetch(PageService.method.list, {});
+async function AdminPagesBody() {
+  await prefetch(PageService.method.list, {});
 
   return (
     <HydrateClient>

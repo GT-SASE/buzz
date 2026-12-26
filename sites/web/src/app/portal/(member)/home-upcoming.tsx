@@ -21,7 +21,6 @@ const SHOWN = 5;
 
 const rowButton = "h-auto min-h-11 shrink-0 px-4";
 const outlined = "border-navy text-navy";
-const pale = "bg-dino-pale text-navy hover:bg-dino-pale hover:text-navy";
 const still = "text-navy shrink-0 text-[0.9375rem] font-extrabold";
 
 function UpcomingRow({ event }: { event: UpcomingEvent }) {
@@ -32,32 +31,26 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
   let action: React.ReactNode = null;
   if (event.attendedAt) {
     action = <p className={still}>Checked in</p>;
-  } else if (!event.rsvpOpen) {
-    action = going ? <p className={still}>Going</p> : null;
-  } else if (going || waitlisted) {
+  } else if (going) {
+    // A label here: cancelling an RSVP is the Events page's button, so no
+    // single tap on the home gives up a seat.
+    action = <p className={still}>Going</p>;
+  } else if (event.rsvpOpen && waitlisted) {
     action = (
       <SoftButton
         type="button"
-        variant={waitlisted ? "outline" : "ghost"}
+        variant="outline"
         disabled={busy}
         aria-label={
-          cancel.isPending
-            ? undefined
-            : waitlisted
-              ? `Leave waitlist for ${event.title}`
-              : `Going to ${event.title}. Cancel RSVP`
+          cancel.isPending ? undefined : `Leave waitlist for ${event.title}`
         }
         onClick={() => cancel.mutate({ eventId: event.id })}
-        className={cn(rowButton, waitlisted ? outlined : pale)}
+        className={cn(rowButton, outlined)}
       >
-        {cancel.isPending
-          ? "Cancelling..."
-          : waitlisted
-            ? "Leave waitlist"
-            : "Going"}
+        {cancel.isPending ? "Cancelling..." : "Leave waitlist"}
       </SoftButton>
     );
-  } else {
+  } else if (event.rsvpOpen) {
     action = (
       <SoftButton
         type="button"

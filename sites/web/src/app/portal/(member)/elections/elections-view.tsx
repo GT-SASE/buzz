@@ -7,7 +7,13 @@ import { toast } from "sonner";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
-import { emptyPanel, panel } from "~/app/portal/_components/styles";
+import {
+  emptyPanel,
+  livePill,
+  page,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -207,7 +213,7 @@ function RankedBallot({
         </p>
       )}
       <fieldset
-        className="grid gap-3"
+        className={ruledList}
         disabled={!open}
         aria-describedby={open ? hintId : undefined}
       >
@@ -229,7 +235,7 @@ function RankedBallot({
                     : [...ids, candidate.id].slice(0, seats),
                 )
               }
-              className="border-navy-deep enabled:hover:bg-dino-pale aria-pressed:bg-dino-pale focus-visible:ring-navy flex w-full cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-default aria-disabled:cursor-default"
+              className="enabled:hover:bg-cream aria-pressed:bg-dino-pale focus-visible:ring-navy flex w-full cursor-pointer gap-3 px-2 py-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-default aria-disabled:cursor-default"
             >
               <span
                 className={cn(
@@ -345,12 +351,12 @@ function Ballot({
       className="mt-3 grid gap-3"
       onSubmit={(event) => event.preventDefault()}
     >
-      <fieldset className="grid gap-3" disabled={!!voted || !eligible}>
+      <fieldset className={ruledList} disabled={!!voted || !eligible}>
         <legend className="sr-only">Vote for {position.title}</legend>
         {position.candidates.map((candidate) => (
           <label
             key={candidate.id}
-            className="border-navy-deep hover:bg-dino-pale has-[:checked]:bg-dino-pale flex cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:disabled]:cursor-default has-[:disabled]:hover:bg-transparent"
+            className="hover:bg-cream has-[:checked]:bg-dino-pale flex min-h-11 cursor-pointer gap-3 px-2 py-3 has-[:disabled]:cursor-default has-[:disabled]:hover:bg-transparent"
           >
             <input
               type="radio"
@@ -433,16 +439,16 @@ function Results({ position }: { position: Position }) {
           {position.seats} seats, counted by points.
         </p>
       )}
-      <ol className="border-navy-deep divide-navy-deep mt-3 divide-y-2 rounded-[1.125rem] border-2">
+      <ol className={cn(ruledList, "mt-3")}>
         {sorted.map((candidate) => (
           <li
             key={candidate.id}
-            className="flex items-center justify-between gap-3 px-4 py-3"
+            className="flex items-center justify-between gap-3 py-3"
           >
             <span className="text-navy-deep min-w-0 font-semibold wrap-anywhere">
               {candidate.name}
               {candidate.outcome && (
-                <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent whitespace-normal">
+                <Badge className={cn(livePill, "ml-2 whitespace-normal")}>
                   {outcomeLabel(candidate.outcome, "Elected", position.seats)}
                 </Badge>
               )}
@@ -500,11 +506,9 @@ function ElectionCard({
 }) {
   const { eligible } = election;
   return (
-    <section className={cn(panel, "mt-6 p-5 sm:p-6")}>
+    <section className="mt-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-navy-deep text-h3 font-extrabold tracking-tight">
-          {election.title}
-        </h2>
+        <h2 className={sectionTitle}>{election.title}</h2>
         <Badge variant="secondary">{phaseLabel[election.phase]}</Badge>
       </div>
 
@@ -524,14 +528,8 @@ function ElectionCard({
             : `Voting needs ${needed(election.minCheckIns)} this school year, counted when voting opens. You have ${checkIns}.`}
         </p>
       )}
-      {election.phase === "closed" && (
-        <p className="text-ink-muted text-body-sm mt-3">
-          Results are being counted.
-        </p>
-      )}
-
       {election.phase !== "closed" && (
-        <div className="border-navy-deep divide-navy-deep mt-4 divide-y-2 border-t-2">
+        <div className="divide-sand border-sand mt-4 divide-y border-t">
           {election.positions.map((position) => (
             <div key={position.id} className="py-4 last:pb-0">
               <h3 className="text-navy-deep text-lg font-extrabold">
@@ -571,43 +569,40 @@ export function ElectionsView() {
 
   if (current.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
-      >
+      <div aria-busy="true" aria-live="polite" className={page}>
         <span className="sr-only">Loading elections.</span>
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="mt-6 h-48 w-full rounded-[1.125rem]" />
+        <div aria-hidden="true" className="max-w-3xl">
+          <Skeleton className="h-9 w-48 rounded lg:h-12" />
+          <Skeleton className="mt-8 h-6 w-56 rounded" />
+          <Skeleton className="mt-4 h-40 w-full rounded" />
+        </div>
       </div>
     );
   }
   if (current.error) {
-    return (
-      <QueryError query={current} className="mx-auto max-w-2xl px-5 py-10" />
-    );
+    return <QueryError query={current} className={page} />;
   }
 
-  const { year, checkIns, elections } = current.data;
+  const { checkIns, elections } = current.data;
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle kicker={year} title="Elections" />
+    <div className={page}>
+      <PageTitle title="Elections" />
 
-      {elections.length === 0 ? (
-        <div className={cn(emptyPanel, "mt-6")}>
-          <p className="text-navy-deep text-h3 font-extrabold">
-            No elections yet.
-          </p>
-        </div>
-      ) : (
-        elections.map((election) => (
-          <ElectionCard
-            key={election.id}
-            election={election}
-            checkIns={checkIns}
-          />
-        ))
-      )}
+      <div className="max-w-3xl">
+        {elections.length === 0 ? (
+          <div className={cn(emptyPanel, "mt-6")}>
+            <p className={sectionTitle}>No elections yet</p>
+          </div>
+        ) : (
+          elections.map((election) => (
+            <ElectionCard
+              key={election.id}
+              election={election}
+              checkIns={checkIns}
+            />
+          ))
+        )}
+      </div>
     </div>
   );
 }

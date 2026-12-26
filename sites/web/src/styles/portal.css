@@ -42,7 +42,7 @@ body:has(.portal-scope) {
     &.bg-primary:hover {
       background-color: var(--navy-deep);
     }
-    /* A call site with its own press (`raised`) keeps it. */
+    /* A call site with its own press (`checkInAction`) keeps it. */
     &:not([class*="active:"]):active {
       @media (prefers-reduced-motion: no-preference) {
         translate: 0 1px;

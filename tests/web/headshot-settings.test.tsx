@@ -29,7 +29,7 @@ describe("board photo settings", () => {
     await waitFor(() =>
       expect(screen.queryByText("Loading board photo.")).toBeNull(),
     );
-    expect(screen.queryByRole("heading", { name: "Board photo." })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Board photo" })).toBeNull();
   });
 
   it("says why the photo section could not load", async () => {
@@ -52,7 +52,7 @@ describe("board photo settings", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "Board photo." }),
+      await screen.findByRole("heading", { name: "Board photo" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Upload photo" })).toBeTruthy();
   });

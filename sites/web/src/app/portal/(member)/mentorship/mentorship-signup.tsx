@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { KinCard } from "~/app/portal/_components/kin-card";
 import { PageTitle } from "~/app/portal/_components/page-title";
+import { page, ruledList } from "~/app/portal/_components/styles";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
@@ -42,22 +43,19 @@ export function MentorshipSignup({
 
   if (mine.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14"
-      >
+      <div aria-busy="true" aria-live="polite" className={page}>
         <span className="sr-only">Loading SASE KIN signup.</span>
-        <Skeleton className="h-4 w-24 rounded-full" />
-        <Skeleton className="mt-3 h-10 w-64" />
-        <Skeleton className="mt-4 h-12 w-full" />
-        <Skeleton className="mt-8 h-28 w-full rounded-[1.125rem]" />
+        <div aria-hidden="true" className="max-w-xl">
+          <Skeleton className="h-9 w-48 rounded lg:h-12" />
+          <Skeleton className="mt-6 h-36 w-full rounded" />
+          <Skeleton className="mt-6 h-12 w-full rounded" />
+        </div>
       </div>
     );
   }
 
   if (mine.error) {
-    return <QueryError query={mine} className="mx-auto max-w-lg px-5 py-10" />;
+    return <QueryError query={mine} className={page} />;
   }
 
   return <MentorshipSignupForm name={name} term={term} row={mine.data} />;
@@ -98,120 +96,123 @@ function MentorshipSignupForm({
   const locked = row?.status === "enrolled";
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle kicker={term} title="SASE KIN" />
-
-      {row && row.status !== "withdrawn" && (
-        <div className="mt-8">
-          <KinCard
-            name={name}
-            role={row.role}
-            points={row.points}
-            groupName={myGroup.data?.name}
-          />
-          {!row.groupId && (
-            <p className="text-ink-muted text-body-sm mt-3">
-              {row.status === "interested"
-                ? "Signed up. Pick a kin group below."
-                : "Enrolled for the year. Pick a kin group below, or an officer can place you."}
-            </p>
-          )}
-        </div>
-      )}
-
-      {locked ? (
-        <p className="text-ink-muted text-body-sm mt-8">
-          {row.groupId
-            ? "To change your role or withdraw, leave your kin group below."
-            : "Ask an officer to change your role or withdraw."}
-        </p>
-      ) : (
-        <form
-          className="mt-6 grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const trimmed = note.trim();
-            enroll.mutate({
-              role: mentorshipRole.value(role),
-              note: trimmed ? trimmed : undefined,
-            });
-          }}
-        >
-          <fieldset className="grid gap-3">
-            <legend className="text-body-sm text-navy-deep font-bold">
-              I want to be a
-            </legend>
-            {roles.map((option) => (
-              <label
-                key={option.value}
-                className="border-navy-deep has-[:checked]:bg-dino-pale has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px"
-              >
-                <input
-                  type="radio"
-                  name="role"
-                  value={option.value}
-                  checked={role === option.value}
-                  onChange={() => setRole(option.value)}
-                  className="accent-navy mt-1 size-4 shrink-0"
-                />
-                <span>
-                  <span className="text-navy-deep block font-semibold">
-                    {option.title}
-                  </span>
-                  <span className="text-ink-muted text-body-sm mt-1 block">
-                    {option.body}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          <div>
-            <Label htmlFor="mentorship-note">Notes for the board</Label>
-            <Textarea
-              id="mentorship-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={400}
-              rows={3}
-              placeholder="Major, year, what you want out of it"
-              className="mt-2 text-base"
+    <div className={page}>
+      <PageTitle title="SASE KIN" />
+      <div className="max-w-xl">
+        {row && row.status !== "withdrawn" && (
+          <div className="mt-8">
+            <KinCard
+              name={name}
+              role={row.role}
+              points={row.points}
+              groupName={myGroup.data?.name}
             />
+            {!row.groupId && (
+              <p className="text-ink-muted text-body-sm mt-3">
+                {row.status === "interested"
+                  ? "Signed up."
+                  : "Enrolled for the year. An officer can place you."}
+              </p>
+            )}
           </div>
+        )}
 
-          {enroll.error && (
-            <Alert variant="destructive" className="border-2" role="alert">
-              <AlertDescription>{errorText(enroll.error)}</AlertDescription>
-            </Alert>
-          )}
-
-          <SoftButton
-            type="submit"
-            disabled={enroll.isPending}
-            className="h-12 w-full sm:w-auto"
+        {locked ? (
+          <p className="text-ink-muted text-body-sm mt-8">
+            {row.groupId
+              ? "To change your role or withdraw, leave your kin group below."
+              : "Ask an officer to change your role or withdraw."}
+          </p>
+        ) : (
+          <form
+            className="mt-6 grid gap-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const trimmed = note.trim();
+              enroll.mutate({
+                role: mentorshipRole.value(role),
+                note: trimmed ? trimmed : undefined,
+              });
+            }}
           >
-            {enroll.isPending
-              ? "Saving..."
-              : row && row.status !== "withdrawn"
-                ? "Update signup"
-                : "Sign up"}
+            <fieldset>
+              <legend className="text-body-sm text-navy-deep mb-2 font-bold">
+                I want to be a
+              </legend>
+              <div className={ruledList}>
+                {roles.map((option) => (
+                  <label
+                    key={option.value}
+                    className="has-[:checked]:bg-dino-pale has-[:focus-visible]:ring-navy hover:bg-cream flex min-h-11 cursor-pointer gap-3 px-3 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset"
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      value={option.value}
+                      checked={role === option.value}
+                      onChange={() => setRole(option.value)}
+                      className="accent-navy mt-1 size-4 shrink-0"
+                    />
+                    <span>
+                      <span className="text-navy-deep block font-extrabold">
+                        {option.title}
+                      </span>
+                      <span className="text-ink-muted text-body-sm block">
+                        {option.body}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <Label htmlFor="mentorship-note">Notes for the board</Label>
+              <Textarea
+                id="mentorship-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={400}
+                rows={3}
+                placeholder="Major, year, what you want out of it"
+                className="mt-2 text-base"
+              />
+            </div>
+
+            {enroll.error && (
+              <Alert variant="destructive" className="border-2" role="alert">
+                <AlertDescription>{errorText(enroll.error)}</AlertDescription>
+              </Alert>
+            )}
+
+            <SoftButton
+              type="submit"
+              disabled={enroll.isPending}
+              className="h-12 w-full sm:w-auto"
+            >
+              {enroll.isPending
+                ? "Saving..."
+                : row && row.status !== "withdrawn"
+                  ? "Update signup"
+                  : "Sign up"}
+            </SoftButton>
+          </form>
+        )}
+
+        {row?.status === "interested" && (
+          <SoftButton
+            type="button"
+            variant="ghost"
+            disabled={withdraw.isPending}
+            onClick={() => withdraw.mutate({})}
+            className="text-ink-muted mt-4 h-11 px-0"
+          >
+            Withdraw signup
           </SoftButton>
-        </form>
-      )}
+        )}
 
-      {row?.status === "interested" && (
-        <SoftButton
-          type="button"
-          variant="ghost"
-          disabled={withdraw.isPending}
-          onClick={() => withdraw.mutate({})}
-          className="text-ink-muted mt-4 h-11 px-0"
-        >
-          Withdraw signup
-        </SoftButton>
-      )}
-
-      <KinGroups term={term} signedUp={!!row && row.status !== "withdrawn"} />
+        <KinGroups term={term} signedUp={!!row && row.status !== "withdrawn"} />
+      </div>
     </div>
   );
 }
