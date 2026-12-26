@@ -369,7 +369,7 @@ export default async function Home() {
               variant="solid"
               className="mt-8 w-full justify-center sm:w-auto"
             >
-              {tiers.length > 0 ? "Tiers" : "Contact us"}
+              {tiers.length > 0 ? "Tiers" : "Sponsorship"}
             </Button>
           </div>
         </div>
