@@ -50,7 +50,10 @@ function agent() {
   const openMore = async (el, gap) => {
     if (!el) throw Error("no More button");
     const row = el.parentElement;
-    scrollBy(0, row.getBoundingClientRect().bottom - (innerHeight - gap));
+    scrollBy({
+      top: row.getBoundingClientRect().bottom - (innerHeight - gap),
+      behavior: "instant",
+    });
     await wait(600);
     await press(el);
     const panel = document.getElementById(el.getAttribute("aria-controls"));
@@ -70,7 +73,7 @@ function agent() {
       await wait(900);
     },
     menu: () => press(all(".portal-tabs button")[0]),
-    moreLast: () => openMore(mores().at(-1), 0),
+    moreLast: () => openMore(mores().at(-1), 84),
     moreAboveBar: () => openMore(mores().at(-2) ?? mores()[0], 130),
     // Just enough room to open down, so the tightest fit.
     moreTight: () => openMore(mores().at(-2) ?? mores()[0], 291),
@@ -112,10 +115,39 @@ function agent() {
         .filter((el) => el.getBoundingClientRect().right > doc.clientWidth + 1)
         .slice(-3)
         .map((el) => el.outerHTML.slice(0, 160));
+    // Bold has to be wider than regular, or the font ignores its weight.
+    const width = (weight) => {
+      const el = document.body.appendChild(document.createElement("span"));
+      el.style.cssText = `position:fixed;font:${weight} 40px Archivo`;
+      el.textContent = "HaMn";
+      const w = el.getBoundingClientRect().width;
+      el.remove();
+      return Math.round(w);
+    };
+    report.weights = [width(400), width(900)];
+    report.offEdge = all("input, select, textarea, button")
+      .filter((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return el.getAttribute("aria-hidden") !== "true" && right > innerWidth + 1 && left < innerWidth;
+      })
+      .map((el) => el.id || el.textContent);
+    // Text under something else on the projector page.
+    if (location.pathname.endsWith("/present"))
+      report.hidden = all("h1, header [data-slot=badge], p, footer a")
+        .filter((el) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect();
+          if (right - left < 5) return false;
+          return [top + 3, bottom - 3].some((y) => {
+            const hit = document.elementFromPoint((left + right) / 2, y);
+            return !hit || !(el.contains(hit) || hit.contains(el));
+          });
+        })
+        .map((el) => el.textContent);
     // iOS zooms the page when a field with smaller text takes focus.
     report.zooms = all("input, select, textarea")
       .filter(
         (el) =>
+          el.getAttribute("aria-hidden") !== "true" &&
           !["checkbox", "radio", "file", "hidden"].includes(el.type) &&
           parseFloat(getComputedStyle(el).fontSize) < 16,
       )
@@ -268,6 +300,9 @@ for (const [phone, udid] of [
       report.wider > 0 &&
         `OVERFLOW ${report.wider}px ${report.widest?.join(" ")}`,
       result?.clear === false && "COVERED",
+      report.weights[0] === report.weights[1] && "THIN: weights ignored",
+      report.offEdge.length > 0 && `OFF THE EDGE ${report.offEdge}`,
+      report.hidden?.length > 0 && `HIDDEN ${report.hidden.join(" / ")}`,
       zooms.length > 0 && `ZOOMS ${zooms.join(", ")}`,
       ...errors,
     ].filter(Boolean);
