@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { page } from "~/app/portal/_components/styles";
 import { seedDoorQr } from "~/app/portal/_lib/door-qr";
 import { requireOfficer } from "~/app/portal/_lib/session";
 import {
@@ -51,7 +52,7 @@ export default async function AdminEventPage({
 
   return (
     <HydrateClient>
-      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <div className={page}>
         <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>

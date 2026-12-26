@@ -106,26 +106,28 @@ body:has(.portal-scope) {
     font-weight: 800;
   }
 
-  [data-slot="table-row"].border-b {
-    border-bottom-width: 2px;
+  /* Tables read as the portal's ruled lists: 1px sand, names on the edge. */
+  [data-slot="table"] {
+    border-bottom: 1px solid var(--sand);
   }
 
-  [data-slot="table-header"] [data-slot="table-row"] {
-    border-bottom-width: 3px;
-  }
-
-  /* The panel around a table already closes it. */
-  [data-slot="table-body"] [data-slot="table-row"]:last-child {
-    border-bottom-width: 0;
+  [data-slot="table-row"] {
+    border-color: var(--sand);
   }
 
   [data-slot="table-head"] {
+    font-size: 0.8125rem;
+
     &.font-medium {
-      font-weight: 800;
+      font-weight: 700;
     }
     &.text-foreground {
-      color: var(--navy-deep);
+      color: var(--ink-muted);
     }
+  }
+
+  :is([data-slot="table-head"], [data-slot="table-cell"]):first-child {
+    padding-left: 0;
   }
 
   :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {

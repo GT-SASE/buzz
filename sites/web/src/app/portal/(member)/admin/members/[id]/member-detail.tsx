@@ -416,7 +416,7 @@ export function MemberDetail({
               variant="outline"
               className="text-navy-deep text-body-sm font-semibold"
             >
-              Rank {tier.level} · {tier.name}
+              {tier.name}
             </Badge>
           </div>
           {tier.pointsToNext !== null && (

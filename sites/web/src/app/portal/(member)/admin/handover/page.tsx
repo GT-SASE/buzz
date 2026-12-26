@@ -4,9 +4,9 @@ import { Suspense } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { requireOfficer } from "~/app/portal/_lib/session";
-import { Section } from "~/components/site";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
@@ -30,10 +30,12 @@ async function HandoverBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader title="Officer handover" />
-      <Section size="sm">
-        <HandoverList viewerId={session.user.id} />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Officer handover" />
+        <div className="mt-5">
+          <HandoverList viewerId={session.user.id} />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

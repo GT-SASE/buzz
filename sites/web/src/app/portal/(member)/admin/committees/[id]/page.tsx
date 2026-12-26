@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
+import { page } from "~/app/portal/_components/styles";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { HydrateClient } from "~/rpc/hydrate";
 import { load } from "~/rpc/server";
@@ -45,7 +46,7 @@ export default async function AdminCommitteeApplicationPage({
 
   return (
     <HydrateClient>
-      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <div className={page}>
         <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>

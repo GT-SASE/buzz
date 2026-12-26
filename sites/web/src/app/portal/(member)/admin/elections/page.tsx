@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Action } from "~/app/portal/_components/controls";
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import { schoolYear } from "~/lib/terms";
@@ -38,20 +38,22 @@ async function AdminElectionsBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Officer elections"
-        aside={
-          <Action asChild>
-            <Link href="/portal/elections">Run or vote</Link>
-          </Action>
-        }
-      />
-      <Section size="sm">
-        <ElectionAdmin
-          currentYear={currentYear}
-          superAdmin={session?.user.role === "SUPER_ADMIN"}
+      <div className={page}>
+        <PageTitle
+          title="Officer elections"
+          aside={
+            <Action asChild>
+              <Link href="/portal/elections">Run or vote</Link>
+            </Action>
+          }
         />
-      </Section>
+        <div className="mt-5">
+          <ElectionAdmin
+            currentYear={currentYear}
+            superAdmin={session?.user.role === "SUPER_ADMIN"}
+          />
+        </div>
+      </div>
     </HydrateClient>
   );
 }
