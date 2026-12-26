@@ -1,3 +1,5 @@
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { matchQuery, type Query } from "@tanstack/react-query";
 import { ArrowRight, QrCode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -37,6 +39,20 @@ import PortalLoading from "./loading";
 export const metadata: Metadata = {
   title: "My card",
 };
+
+const upcomingKey = createConnectQueryKey({
+  schema: EventService.method.upcoming,
+  cardinality: "finite",
+});
+
+/**
+ * The HTML carries one read, for the Upcoming tab's `useQuery`. The others are
+ * drawn here and stay on the server: a kin group holds its members' emails, and
+ * an application everything its member wrote.
+ */
+const sendsUpcoming = (query: Query) =>
+  query.state.status === "success" &&
+  matchQuery({ queryKey: upcomingKey }, query);
 
 /**
  * The member's home: the points card, the check-in, KIN, then one list at a
@@ -182,7 +198,7 @@ async function DashboardBody() {
           )}
         </div>
 
-        <HydrateClient>
+        <HydrateClient shouldDehydrateQuery={sendsUpcoming}>
           <div className="min-w-0">
             <HomeTabs
               upcoming={<HomeUpcoming />}
