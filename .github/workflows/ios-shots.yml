@@ -1,42 +1,27 @@
-# Throwaway: screenshots of the signed-in portal on made-up data. This file lives
-# only on the shots/portal branch, which is never merged. To shoot a newer tree,
-# merge it into this branch and push.
-name: Portal shots
+# Throwaway: the portal in iOS Safari, in Apple's simulator, on made-up data.
+# Lives only on the test/ios-shots branch, which is never merged.
+name: iPhone shots
 
 on:
   push:
-    branches: [shots/portal]
+    branches: [test/ios-shots]
 
 permissions:
   contents: read
 
 concurrency:
-  group: shots
+  group: ios-shots
   cancel-in-progress: true
 
 jobs:
-  shots:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 40
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/buzz
       TEST_DATABASE_URL: postgres://postgres@localhost:5432/buzz
-      PGPASSWORD: ci-postgres
       SITE_URL: http://localhost:3000
       PRIVATE_API_URL: http://localhost:3001
-    services:
-      postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-        env:
-          POSTGRES_PASSWORD: ci-postgres
-          POSTGRES_DB: buzz
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -h localhost -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +33,22 @@ jobs:
         with:
           go-version-file: sites/backend/go.mod
           cache-dependency-path: sites/backend/go.sum
+      - name: Start the simulator early
+        run: |
+          mkdir -p shots
+          xcrun simctl list devices available | tee shots/devices.txt
+          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['isAvailable'] and 'iOS' in r['identifier']][-1])")
+          big=$(xcrun simctl create buzz-17 "iPhone 17" "$runtime")
+          echo "IPHONE_17=$big" >> "$GITHUB_ENV"
+          small=$(xcrun simctl create buzz-se "iPhone SE (3rd generation)" "$runtime") && echo "IPHONE_SE=$small" >> "$GITHUB_ENV" || echo "no iPhone SE here"
+          xcrun simctl boot "$big"
+      - name: Postgres
+        run: |
+          brew install --quiet postgresql@18
+          bin="$(brew --prefix postgresql@18)/bin"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust > /dev/null
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
+          "$bin/createdb" -h localhost -U postgres buzz
       - name: Secrets for this run only
         run: |
           for name in AUTH_SECRET BACKEND_INTERNAL_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET; do
@@ -62,7 +63,6 @@ jobs:
         run: go build -o "$RUNNER_TEMP/server" ./cmd/server
       - name: Shoot the portal
         run: |
-          mkdir -p shots
           PORT=3001 "$RUNNER_TEMP/server" > shots/go.log 2>&1 &
           bun run --cwd sites/web start -p 3000 > shots/next.log 2>&1 &
           for url in http://localhost:3001/healthz http://localhost:3000/; do
@@ -73,10 +73,10 @@ jobs:
               sleep 1
             done
           done
-          bun scripts/shots.mjs
+          bun scripts/ios-shots.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: portal-shots
+          name: iphone-shots
           path: shots
           retention-days: 3
