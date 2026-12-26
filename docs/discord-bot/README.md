@@ -177,7 +177,7 @@ Run the Go commands from `sites/backend`.
 
 - **Never point `TEST_DATABASE_URL` at a server that holds anything else.** The tests create roles on the whole server. They refuse a server that is not local.
 - To run one test, name it: `go test ./internal/bot/handlers -run TestRoutesGolden`.
-- CI runs all of this. Its `bot-db` job runs the database tests on every push to `main`, and on a pull request that changes the database code, the migrations or `buzzctl`.
+- CI runs all of this.
 
 To scan the whole history for secrets, as CI does, use a full clone:
 

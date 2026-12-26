@@ -77,8 +77,7 @@ env = "PRIVATE_API_URL"
 # deployment keeps serving. DATABASE_URL is the pooled host here; buzzctl maps it
 # to the direct one, which the migration's session lock needs. Previews share the production database and never
 # migrate. The bot's migrations are the owner's, by hand (docs/discord-bot/SETUP.md).
-# The same source gives the same bytes (docs/go-backend.md#reproducible-build), so
-# the build log's sha256 can be compared with the go-repro job's in CI:
+# The same source gives the same bytes (docs/go-backend.md#reproducible-build):
 #   GOTOOLCHAIN   the exact Go, which a newer one on Vercel's image cannot replace;
 #                 a test keeps it equal to the toolchain line of go.mod
 #   GOWORK=off    one module, whatever go.work files appear later
