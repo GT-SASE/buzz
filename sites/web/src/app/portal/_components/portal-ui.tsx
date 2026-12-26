@@ -6,17 +6,15 @@ import { cn } from "~/lib/utils";
 /** Portal masthead. Quieter than the marketing `PageHeader` on purpose. */
 export function PortalHeader({
   title,
-  body,
   aside,
 }: {
   title: string;
-  body?: string;
   aside?: React.ReactNode;
 }) {
   return (
     <section className="px-5 pt-5 sm:px-6 sm:pt-8">
       <div className="max-w-content mx-auto">
-        <PageTitle title={title} body={body} aside={aside} />
+        <PageTitle title={title} aside={aside} />
       </div>
     </section>
   );

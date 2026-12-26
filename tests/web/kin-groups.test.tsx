@@ -84,7 +84,7 @@ describe("KinGroups", () => {
   it("says when officers have not set up groups yet", async () => {
     renderWithRpc(<KinGroups signedUp term="Fall 2026" />, goes);
 
-    expect(await screen.findByText("No kin groups yet.")).toBeTruthy();
+    expect(await screen.findByText("No kin groups yet")).toBeTruthy();
   });
 
   it("hides Join until the member has signed up", async () => {

@@ -8,6 +8,7 @@ import { NotificationService } from "@buzz/contract/gen/buzz/v1/notification_pb"
 
 import { QueryError } from "~/app/portal/_components/query-error";
 import { SaveButton } from "~/app/portal/_components/controls";
+import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -19,20 +20,16 @@ export function NotificationSettings() {
 
   if (mine.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6"
-      >
+      <div aria-busy="true" aria-live="polite">
         <span className="sr-only">Loading settings.</span>
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="mt-4 h-24 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-6 w-32 rounded" />
+        <Skeleton className="mt-3 h-32 w-full rounded" />
       </div>
     );
   }
 
   if (mine.error) {
-    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-10" />;
+    return <QueryError query={mine} />;
   }
 
   return <SettingsFields saved={mine.data} />;
@@ -80,18 +77,16 @@ function SettingsFields({ saved }: { saved: Prefs }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
-      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        Emails.
-      </h2>
+    <div>
+      <h2 className={sectionTitle}>Emails</h2>
 
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
-        <fieldset className="grid gap-3">
+        <fieldset className={ruledList}>
           <legend className="sr-only">Optional emails</legend>
           {switches.map(({ name, title, body }) => (
             <label
               key={name}
-              className="border-navy-deep has-[:focus-visible]:ring-navy hover:bg-dino-pale flex min-h-11 cursor-pointer gap-3 rounded-[1.125rem] border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 motion-safe:active:translate-y-px"
+              className="has-[:focus-visible]:ring-navy hover:bg-cream flex min-h-11 cursor-pointer gap-3 px-2 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset"
             >
               <input
                 type="checkbox"
@@ -104,10 +99,10 @@ function SettingsFields({ saved }: { saved: Prefs }) {
                 className="accent-navy mt-1 size-4 shrink-0"
               />
               <span>
-                <span className="text-navy-deep block font-semibold">
+                <span className="text-navy-deep block font-extrabold">
                   {title}
                 </span>
-                <span className="text-ink-muted text-body-sm mt-1 block">
+                <span className="text-ink-muted text-body-sm block">
                   {body}
                 </span>
               </span>
@@ -115,9 +110,9 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           ))}
         </fieldset>
 
-        <div className="border-navy-deep bg-dino-pale rounded-[1.125rem] border-2 p-4">
-          <p className="text-navy-deep font-semibold">Committee application</p>
-          <p className="text-ink-muted text-body-sm mt-1">
+        <div>
+          <p className="text-navy-deep font-extrabold">Committee application</p>
+          <p className="text-ink-muted text-body-sm">
             You always get the decision on your application.
           </p>
         </div>

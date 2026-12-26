@@ -13,14 +13,14 @@ import {
 import { pageTitle } from "~/app/portal/_components/styles";
 
 /**
- * The mascot and the portal-name eyebrow are static, so the page renders them
- * on the server and passes them in. Every public page prefetches this route
+ * The mascot is static, so the page renders it on the server and passes it
+ * in. Every public page prefetches this route
  * (the Join buttons point here), and this file is its client JS: importing
  * `Button`, `Card` or the site barrel here put tailwind-merge, Slot and lucide
  * (~59 kB decoded) into every public page's prefetch. tests/web/public-bundle.test.ts
  * keeps them out.
  */
-type Slots = { dino: React.ReactNode; eyebrow: React.ReactNode };
+type Slots = { dino: React.ReactNode };
 
 /**
  * Reads `from` in the browser and sends an already signed-in visitor on to
@@ -28,7 +28,7 @@ type Slots = { dino: React.ReactNode; eyebrow: React.ReactNode };
  * prerendered; without a session cookie /api/auth/session never touches the
  * database.
  */
-export function SignInCard({ dino, eyebrow }: Slots) {
+export function SignInCard({ dino }: Slots) {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.getAll("from");
@@ -50,7 +50,7 @@ export function SignInCard({ dino, eyebrow }: Slots) {
     };
   }, [from, router]);
 
-  return <SignInView from={from} dino={dino} eyebrow={eyebrow} error={error} />;
+  return <SignInView from={from} dino={dino} error={error} />;
 }
 
 function signInErrorText(code: string | null) {
@@ -68,7 +68,7 @@ function GoogleSubmit() {
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="bg-navy-deep hover:bg-navy focus-visible:outline-navy-deep inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold whitespace-nowrap text-white transition focus-visible:outline-[3px] focus-visible:outline-offset-4 disabled:opacity-70 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-px"
+      className="bg-navy hover:bg-navy-deep focus-visible:outline-navy-deep inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded px-6 text-base font-extrabold whitespace-nowrap text-white transition focus-visible:outline-[3px] focus-visible:outline-offset-4 disabled:opacity-70 motion-safe:active:translate-y-px"
     >
       {pending ? "Redirecting to Google..." : "Continue with Google"}
     </button>
@@ -78,16 +78,14 @@ function GoogleSubmit() {
 export function SignInView({
   from,
   dino,
-  eyebrow,
   error,
 }: { from: string; error?: string | null } & Slots) {
   const checkingIn = from.startsWith(checkInPath());
 
   return (
-    <div className="border-navy-deep relative mx-auto flex w-full max-w-md flex-col gap-5 rounded-[1.125rem] border-2 bg-white py-7 shadow-[6px_6px_0_var(--navy-deep)]">
+    <div className="border-navy-deep relative mx-auto flex w-full max-w-md flex-col gap-5 rounded border-2 bg-white py-7">
       {dino}
-      <div className="@container grid gap-2 px-6">
-        {eyebrow}
+      <div className="@container px-6">
         <h1 className={pageTitle}>
           {checkingIn ? "Sign in to check in" : "Sign in"}
         </h1>

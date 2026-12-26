@@ -9,12 +9,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { checkInAction, kicker } from "~/app/portal/_components/styles";
+import { checkInAction, display } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { checkInPath, signInPath } from "~/app/portal/_lib/paths";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
 import { focusIfLost } from "~/lib/focus";
@@ -23,6 +22,26 @@ import { errorText, isUnauthenticated } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { peekedEvent } from "~/rpc/events";
 import { Scanner, codeFromScan } from "./scanner";
+
+/** The one visible title of each step; the page's `h1` is read out only. */
+const stepTitle = cn(display, "text-[1.75rem] leading-tight");
+
+/** A wait, with what it is for. */
+function Waiting({
+  note,
+  ...props
+}: React.ComponentProps<"div"> & { note: string }) {
+  return (
+    <div
+      role="status"
+      className="grid justify-items-center gap-4 py-14 text-center outline-none"
+      {...props}
+    >
+      <Spinner className="text-navy-deep size-8" />
+      <p className="text-ink-muted text-body-sm">{note}</p>
+    </div>
+  );
+}
 
 function codeFromHash() {
   if (typeof window === "undefined") return "";
@@ -47,7 +66,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   /**
    * The server cannot see `#code=`, so nothing below renders until the browser
    * can read it: otherwise hydration mismatches and the scanner flashes (and
-   * asks for the camera) before the "QR scanned" card replaces it.
+   * asks for the camera) before the confirm step replaces it.
    */
   const hydrated = useSyncExternalStore(
     noSubscribe,
@@ -114,19 +133,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     checkIn.mutate({ code });
   };
 
-  if (!hydrated) {
-    return (
-      <Card>
-        <CardContent
-          role="status"
-          className="grid justify-items-center gap-4 py-14 text-center"
-        >
-          <Spinner className="text-navy-deep size-8" />
-          <p className="text-ink-muted text-body-sm">Loading check-in.</p>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (!hydrated) return <Waiting note="Loading check-in." />;
 
   if (checkIn.data) {
     const { eventTitle, pointsEarned, totalPoints, totalEvents } = checkIn.data;
@@ -137,19 +144,22 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           ref={focusIfLost}
           tabIndex={-1}
           role="status"
-          className="bg-navy-deep relative overflow-hidden border-2 px-5 py-10 text-center text-white outline-none sm:px-6"
+          className="border-navy-deep bg-dino-pale text-navy-deep border-2 px-5 py-10 text-center outline-none sm:px-6"
         >
-          <AlertTitle className="text-body-sm text-gold-bright relative font-bold">
+          <AlertTitle className="text-base font-extrabold">
             Checked in
           </AlertTitle>
-          <AlertDescription className="relative justify-items-center text-white">
-            <p className="font-poster text-gold-bright mt-4 text-[clamp(5rem,30vw,8rem)] leading-none tabular-nums">
+          <AlertDescription className="text-navy-deep justify-items-center">
+            <p
+              className={cn(
+                display,
+                "mt-4 text-[clamp(5rem,30vw,8rem)] leading-none",
+              )}
+            >
               +{pointsEarned}
             </p>
-            <p className="mt-6 text-xl font-extrabold text-white">
-              {eventTitle}
-            </p>
-            <p className="mt-3 text-white/70">
+            <p className="mt-6 text-xl font-extrabold">{eventTitle}</p>
+            <p className="text-ink-muted mt-3">
               {totalPoints} points across {totalEvents}{" "}
               {totalEvents === 1 ? "event" : "events"}.
             </p>
@@ -173,32 +183,12 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   // viewfinder rather than sitting under it.
   if (checkIn.isPending) {
     return (
-      <Card>
-        <CardContent
-          ref={focusIfLost}
-          tabIndex={-1}
-          role="status"
-          className="grid justify-items-center gap-4 py-14 text-center outline-none"
-        >
-          <Spinner className="text-navy-deep size-8" />
-          <p className="text-ink-muted text-body-sm">Checking you in...</p>
-        </CardContent>
-      </Card>
+      <Waiting ref={focusIfLost} tabIndex={-1} note="Checking you in..." />
     );
   }
 
   if (isUnauthenticated(checkIn.error)) {
-    return (
-      <Card>
-        <CardContent
-          role="status"
-          className="grid justify-items-center gap-4 py-14 text-center"
-        >
-          <Spinner className="text-navy-deep size-8" />
-          <p className="text-ink-muted text-body-sm">Signing you back in...</p>
-        </CardContent>
-      </Card>
-    );
+    return <Waiting note="Signing you back in..." />;
   }
 
   if (checkIn.error) {
@@ -237,33 +227,26 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     const event = peek.data;
     const closed = event?.checkInOpen === false;
     return (
-      <Card>
-        <CardHeader>
-          <p className={kicker}>QR scanned</p>
-          <CardTitle className="text-navy-deep text-h3 mt-2 leading-tight font-extrabold">
-            <h2>
-              {event
-                ? `Check in to ${event.title}?`
-                : "Check in to this event?"}
-            </h2>
-          </CardTitle>
-          {event && (
-            <p className="text-ink-muted text-body-sm mt-2">
-              {formatEventTime(event.startsAt)}
-              {event.location ? ` · ${event.location}` : ""}
-              {event.pointsValue > 0 && (
-                <>
-                  {" · "}
-                  <span className="text-gold-ink font-extrabold whitespace-nowrap">
-                    +{event.pointsValue} pts
-                  </span>
-                </>
-              )}
-            </p>
-          )}
-        </CardHeader>
+      <div className="border-navy-deep border-2 p-5">
+        <h2 className={stepTitle}>
+          {event ? `Check in to ${event.title}?` : "Check in to this event?"}
+        </h2>
+        {event && (
+          <p className="text-ink-muted text-body-sm mt-2">
+            {formatEventTime(event.startsAt)}
+            {event.location ? ` · ${event.location}` : ""}
+            {event.pointsValue > 0 && (
+              <>
+                {" · "}
+                <span className="text-navy-deep font-extrabold whitespace-nowrap">
+                  +{event.pointsValue} pts
+                </span>
+              </>
+            )}
+          </p>
+        )}
 
-        <CardContent>
+        <div className="mt-5">
           {closed ? (
             <p className="text-destructive text-body-sm font-medium">
               Check-in for this event is closed.
@@ -277,74 +260,59 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
               Check in
             </Button>
           )}
+        </div>
 
-          <div className="mt-6 flex justify-center">
-            <Button
-              variant="ghost"
-              onClick={dismiss}
-              className="text-ink-muted hover:text-navy-deep text-body-sm min-h-11"
-            >
-              Scan a different QR
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        <div className="mt-4 flex justify-center">
+          <Button
+            variant="ghost"
+            onClick={dismiss}
+            className="text-ink-muted hover:text-navy-deep text-body-sm min-h-11"
+          >
+            Scan a different QR
+          </Button>
+        </div>
+      </div>
     );
   }
 
   if (cameraNote) {
     return (
-      <Card>
-        <CardHeader>
-          <p className={kicker}>Check in</p>
-          <CardTitle className="text-navy-deep text-h3 mt-2 font-extrabold">
-            <h2>Camera is off.</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Alert variant="destructive" className="border-2 bg-white">
-            <CameraOffIcon />
-            <AlertDescription>
-              <p>{cameraNote}</p>
-            </AlertDescription>
-          </Alert>
+      <div>
+        <h2 className={stepTitle}>Camera is off</h2>
+        <Alert variant="destructive" className="mt-4 border-2 bg-white">
+          <CameraOffIcon />
+          <AlertDescription>
+            <p>{cameraNote}</p>
+          </AlertDescription>
+        </Alert>
 
-          <p className="text-ink-muted text-body-sm mt-6">
-            Scan the QR with your phone&rsquo;s own camera, ask an officer to
-            add you, or email{" "}
-            <a
-              href={`mailto:${site.email}`}
-              className="text-navy-deep py-3 underline"
-            >
-              {site.email}
-            </a>
-            .
-          </p>
-
-          <Button
-            variant="outline"
-            onClick={() => setCameraNote(null)}
-            className="mt-6 min-h-11 w-full"
+        <p className="text-ink-muted text-body-sm mt-5">
+          Scan the QR with your phone&rsquo;s own camera, ask an officer to add
+          you, or email{" "}
+          <a
+            href={`mailto:${site.email}`}
+            className="text-navy-deep py-3 underline"
           >
-            Try the camera again
-          </Button>
-        </CardContent>
-      </Card>
+            {site.email}
+          </a>
+          .
+        </p>
+
+        <Button
+          variant="outline"
+          onClick={() => setCameraNote(null)}
+          className="border-navy text-navy mt-5 min-h-11 w-full"
+        >
+          Try the camera again
+        </Button>
+      </div>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <p className={kicker}>Check in</p>
-        <CardTitle className="text-navy-deep text-h3 mt-2 font-extrabold">
-          <h2>Scan the QR code.</h2>
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent>
-        <Scanner onDetect={submit} onUnavailable={setCameraNote} />
-      </CardContent>
-    </Card>
+    <div>
+      <h2 className={cn(stepTitle, "mb-4")}>Scan the QR code</h2>
+      <Scanner onDetect={submit} onUnavailable={setCameraNote} />
+    </div>
   );
 }

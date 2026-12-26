@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { HeadshotService } from "@buzz/contract/gen/buzz/v1/headshot_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
+import { sectionTitle } from "~/app/portal/_components/styles";
 import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -36,18 +37,14 @@ export function HeadshotSettings({ name }: { name: string }) {
 
   if (mine.isPending) {
     return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6"
-      >
+      <div aria-busy="true" aria-live="polite">
         <span className="sr-only">Loading board photo.</span>
-        <Skeleton className="h-28 w-full rounded-[1.125rem]" />
+        <Skeleton className="h-28 w-full rounded" />
       </div>
     );
   }
   if (mine.error) {
-    return <QueryError query={mine} className="mx-auto max-w-lg px-5 pb-14" />;
+    return <QueryError query={mine} />;
   }
   if (!mine.data || mine.data.roles.length === 0) return null;
   const { photo } = mine.data;
@@ -95,10 +92,8 @@ export function HeadshotSettings({ name }: { name: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-5 pb-14 sm:px-6">
-      <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        Board photo.
-      </h2>
+    <div>
+      <h2 className={sectionTitle}>Board photo</h2>
       <p className="text-ink-muted text-body-sm mt-2">
         Shown on the public board page, cropped to a square. JPEG, PNG or WebP,
         up to {IMAGE_MAX_UPLOAD_MB} MB.
@@ -140,7 +135,7 @@ export function HeadshotSettings({ name }: { name: string }) {
                 }
                 aria-describedby={error ? "board-photo-error" : undefined}
                 aria-invalid={error ? true : undefined}
-                className="border-navy-deep text-navy-deep hover:bg-dino-pale focus-visible:ring-navy min-h-11 shrink-0 rounded-full border-2 bg-white px-4 font-bold focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 motion-safe:active:translate-y-px"
+                className="border-navy text-navy hover:bg-dino-pale focus-visible:ring-navy min-h-11 shrink-0 rounded border-2 bg-white px-4 font-extrabold focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 motion-safe:active:translate-y-px"
               >
                 {file ? "Replace file" : "Choose File"}
               </FileInputTrigger>

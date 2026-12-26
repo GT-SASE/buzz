@@ -11,6 +11,10 @@ export const display = "font-display font-bold tabular-nums text-navy-deep";
 /** The one title of a page: 28px on phones, 48px on laptops. */
 export const pageTitle = `${display} text-[1.75rem] leading-none break-words lg:text-5xl`;
 
+/** A page's box, so every title starts at the same edge. */
+export const page =
+  "max-w-content mx-auto w-full px-5 pt-5 pb-10 sm:px-8 sm:pt-8";
+
 /** A group heading. */
 export const sectionTitle = "text-navy-deep text-xl font-extrabold";
 
@@ -23,9 +27,9 @@ export const panel = "bg-cream rounded";
 /** A panel with nothing to list. */
 export const emptyPanel = "bg-cream rounded px-6 py-10 text-center";
 
-/** A filter, view or period button: pale when `aria-pressed` or `aria-checked`. */
+/** A filter, view or period button or link: pale when pressed, checked or current. */
 export const choice =
-  "min-h-11 rounded px-3.5 text-[0.9375rem] font-bold text-ink-muted hover:bg-cream hover:text-navy aria-checked:bg-dino-pale aria-checked:text-navy aria-checked:font-extrabold aria-pressed:bg-dino-pale aria-pressed:text-navy aria-pressed:font-extrabold motion-safe:active:translate-y-px";
+  "aria-[current=page]:bg-dino-pale aria-[current=page]:text-navy aria-[current=page]:font-extrabold min-h-11 rounded px-3.5 text-[0.9375rem] font-bold text-ink-muted hover:bg-cream hover:text-navy aria-checked:bg-dino-pale aria-checked:text-navy aria-checked:font-extrabold aria-pressed:bg-dino-pale aria-pressed:text-navy aria-pressed:font-extrabold motion-safe:active:translate-y-px";
 
 /** The small gold square beside "Check-in open". */
 export const openSquare =
@@ -41,10 +45,3 @@ export const livePill =
  */
 export const checkInAction =
   "bg-gold-bright hover:bg-gold border-navy-deep text-navy-deep h-auto min-h-14 w-full rounded border-2 py-4 text-lg font-extrabold shadow-[4px_4px_0_var(--navy-deep)] active:shadow-none motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
-
-/** A hard shadow with a lift. The new design has it on no other control. */
-export const raised =
-  "shadow-[4px_4px_0_var(--navy-deep)] transition-[translate,box-shadow,background-color] duration-150 hover:shadow-[7px_7px_0_var(--navy-deep)] active:shadow-none motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-navy-deep";
-
-/** A line above a title. The new design has none. */
-export const kicker = "text-gold-ink text-body-sm font-bold";

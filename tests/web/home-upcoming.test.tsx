@@ -100,7 +100,9 @@ describe("the home's upcoming list", () => {
     const label = (item: typeof open) =>
       item!.getByRole("button").getAttribute("aria-label");
     expect(label(open)).toBe("RSVP to Event open");
-    expect(label(going)).toBe("Going to Event going. Cancel RSVP");
+    // A label, so no one tap on the home gives up a seat.
+    expect(going!.getByText("Going")).toBeTruthy();
+    expect(going!.queryByRole("button")).toBeNull();
     expect(label(full)).toBe("Join waitlist for Event full");
     expect(label(queued)).toBe("Leave waitlist for Event queued");
     expect(queued!.getByText("Waitlist #2")).toBeTruthy();
@@ -123,26 +125,35 @@ describe("the home's upcoming list", () => {
     ).toBe("/portal/events");
   });
 
-  it("RSVPs, offers the calendar when no invite went, and cancels", async () => {
+  it("RSVPs, then says Going and offers the calendar when no invite went", async () => {
     const user = userEvent.setup();
     mount();
 
     await user.click(
       await screen.findByRole("button", { name: "RSVP to Event e1" }),
     );
-    const going = await screen.findByRole("button", {
-      name: "Going to Event e1. Cancel RSVP",
-    });
+    expect(await screen.findByText("Going")).toBeTruthy();
     expect(rsvped).toHaveBeenCalledWith("e1");
+    expect(screen.queryByRole("button")).toBeNull();
     expect(
       screen.getByRole("link", { name: /Add to Google Calendar/ }),
     ).toBeTruthy();
+    expect(cancelled).not.toHaveBeenCalled();
+  });
 
-    await user.click(going);
+  it("leaves the waitlist from its own button", async () => {
+    events = [row("e1", { full: true, waitlistPosition: 2 })];
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Leave waitlist for Event e1",
+      }),
+    );
     expect(
       await screen.findByRole("button", { name: "RSVP to Event e1" }),
     ).toBeTruthy();
     expect(cancelled).toHaveBeenCalledWith("e1");
-    expect(screen.queryByRole("link", { name: /Calendar/ })).toBeNull();
   });
 });

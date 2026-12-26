@@ -116,7 +116,7 @@ describe("the member's upcoming events", () => {
   it("says there is nothing yet for an empty list", async () => {
     events = [];
     mount();
-    expect(await screen.findByText("No upcoming events.")).toBeTruthy();
+    expect(await screen.findByText("No upcoming events")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Go to check-in" }).getAttribute("href"),
     ).toBe("/portal/check-in");

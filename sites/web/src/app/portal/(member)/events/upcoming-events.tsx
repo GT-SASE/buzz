@@ -11,6 +11,10 @@ import {
   checkInAction,
   emptyPanel,
   livePill,
+  openSquare,
+  page,
+  ruledList,
+  sectionTitle,
 } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
@@ -46,24 +50,27 @@ function EventRow({
       ref={rowRef}
       id={eventRowId(event.id)}
       data-focused={focused || undefined}
-      className="data-[focused]:bg-dino-pale data-[focused]:outline-navy-deep scroll-mt-20 py-5 data-[focused]:px-3 data-[focused]:outline-2 sm:py-6"
+      className="data-[focused]:bg-dino-pale data-[focused]:outline-navy-deep scroll-mt-20 py-4 data-[focused]:px-3 data-[focused]:outline-2"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="text-gold-ink text-body-sm font-bold">
+          <p className="text-navy-deep text-sm font-extrabold">
             {formatEventTime(event.startsAt)}
           </p>
-          <h2 className="text-navy-deep sm:text-h3 mt-1 text-xl font-extrabold break-words">
+          <h2 className="text-navy-deep mt-0.5 text-xl font-extrabold break-words">
             {event.title}
           </h2>
           {event.location && (
-            <p className="text-ink-muted text-body-sm mt-1">{event.location}</p>
+            <p className="text-ink-muted text-sm">{event.location}</p>
           )}
         </div>
         {event.attendedAt ? (
           <Badge variant="secondary">Checked in</Badge>
         ) : event.checkInOpen ? (
-          <Badge className={livePill}>Check-in open</Badge>
+          <p className="text-navy-deep flex items-center gap-2 text-sm font-extrabold">
+            <span aria-hidden="true" className={openSquare} />
+            Check-in open
+          </p>
         ) : event.rsvpedAt ? (
           <Badge className={livePill}>Going</Badge>
         ) : event.waitlistPosition !== null ? (
@@ -74,11 +81,11 @@ function EventRow({
       </div>
 
       {event.description && (
-        <p className="text-ink-muted text-body-sm mt-3">{event.description}</p>
+        <p className="text-ink-muted text-body-sm mt-2">{event.description}</p>
       )}
 
       {event.rsvpOpen && event.seatsLeft !== null && !event.rsvpedAt && (
-        <p className="text-ink-muted text-body-sm mt-3 tabular-nums">
+        <p className="text-ink-muted mt-2 text-sm tabular-nums">
           {event.full
             ? event.waitlistPosition !== null
               ? "Full. You are on the waitlist."
@@ -87,7 +94,7 @@ function EventRow({
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3 empty:hidden">
+      <div className="mt-3 flex flex-wrap items-center gap-3 empty:hidden">
         {event.checkInOpen && !event.attendedAt && (
           <Button
             asChild
@@ -109,7 +116,7 @@ function EventRow({
               variant="outline"
               disabled={busy}
               onClick={() => cancel.mutate({ eventId: event.id })}
-              className="min-h-11 w-full sm:w-auto"
+              className="border-navy text-navy min-h-11 w-full sm:w-auto"
             >
               {cancel.isPending
                 ? "Cancelling..."
@@ -147,40 +154,47 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
+    <div className={page}>
       <PageTitle title="Upcoming events" />
 
-      {upcoming.isPending ? (
-        <div aria-busy="true" aria-live="polite" className="mt-6 grid gap-4">
-          <span className="sr-only">Loading upcoming events.</span>
-          <Skeleton className="h-36 w-full rounded-[1.125rem]" />
-          <Skeleton className="h-36 w-full rounded-[1.125rem]" />
-        </div>
-      ) : upcoming.error ? (
-        <QueryError query={upcoming} className="mt-6" />
-      ) : upcoming.data.length === 0 ? (
-        <div className={cn(emptyPanel, "mt-6")}>
-          <h2 className="text-navy-deep text-h3 font-extrabold">
-            No upcoming events.
-          </h2>
-          <Link
-            href="/portal/check-in"
-            className="text-navy-deep mt-5 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
-          >
-            Go to check-in
-          </Link>
-        </div>
-      ) : (
-        <ul className="divide-navy-deep border-navy-deep divide-y-2 border-b-2">
-          {upcoming.data.map((event) => (
-            <EventRow
-              key={event.id}
-              event={event}
-              focused={event.id === focusId}
-            />
-          ))}
-        </ul>
-      )}
+      <div className="mt-6 max-w-3xl">
+        {upcoming.isPending ? (
+          <div aria-busy="true" aria-live="polite">
+            <span className="sr-only">Loading upcoming events.</span>
+            <div aria-hidden="true" className={ruledList}>
+              {[0, 1, 2].map((row) => (
+                <div key={row} className="grid gap-2 py-4">
+                  <Skeleton className="h-4 w-32 rounded" />
+                  <Skeleton className="h-5 w-56 max-w-full rounded" />
+                  <Skeleton className="h-11 w-28 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : upcoming.error ? (
+          <QueryError query={upcoming} />
+        ) : upcoming.data.length === 0 ? (
+          <div className={emptyPanel}>
+            <h2 className={sectionTitle}>No upcoming events</h2>
+            <Link
+              href="/portal/check-in"
+              className="text-navy-deep mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+            >
+              Go to check-in
+            </Link>
+          </div>
+        ) : (
+          <ul className={ruledList}>
+            {upcoming.data.map((event) => (
+              <EventRow
+                key={event.id}
+                event={event}
+                focused={event.id === focusId}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

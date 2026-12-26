@@ -1,18 +1,7 @@
 import Link from "next/link";
 
 import { display, panel } from "~/app/portal/_components/styles";
-import { Badge } from "~/components/ui/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
 import { Progress } from "~/components/ui/progress";
-import { SaseMark } from "~/components/site/hive";
 import { mentorshipTierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
 
@@ -60,8 +49,8 @@ export function KinBand({
 }
 
 /**
- * KIN points live on this card, not on the event membership card. Pale and
- * flat so the two objects cannot be read as the same ledger.
+ * KIN points live on this card, not on the event membership card: the two are
+ * separate ledgers.
  */
 export function KinCard({
   name,
@@ -77,49 +66,37 @@ export function KinCard({
   const tier = mentorshipTierFor(points);
 
   return (
-    <div className="w-full max-w-[26rem]">
-      <Card className="bg-dino-pale text-navy-deep gap-0 overflow-hidden py-0">
-        <CardHeader className="border-navy-deep flex items-center justify-between gap-3 border-b-2 px-5 py-4 sm:px-6">
-          <div>
-            <CardTitle className="text-xl leading-none font-extrabold">
-              SASE KIN
-            </CardTitle>
-            <CardDescription className="text-ink-muted mt-1 text-[0.8125rem] font-bold">
-              {role === "mentor" ? "Mentor" : "Mentee"}
-            </CardDescription>
-          </div>
-          <CardAction>
-            <SaseMark tile className="h-10 w-10" />
-          </CardAction>
-        </CardHeader>
-
-        <CardContent className="border-navy-deep border-b-2 px-5 py-4 sm:px-6">
-          <p className="text-2xl leading-tight font-black tracking-tight break-words">
-            {name}
+    <div>
+      <div className="border-navy-deep bg-dino-pale overflow-hidden rounded border-2">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2 p-4">
+          <p className="text-navy-deep">
+            <span className={cn(display, "block text-6xl leading-none")}>
+              {points}
+            </span>
+            <span className="text-sm font-bold">KIN points</span>
           </p>
-          {groupName && (
-            <p className="text-ink-muted text-body-sm mt-1">{groupName}</p>
-          )}
-        </CardContent>
-
-        <CardFooter className="flex-wrap items-end justify-between gap-4 px-5 py-4 sm:px-6">
-          <div>
-            <p className={cn(display, "text-5xl leading-none")}>{points}</p>
-            <p className="text-ink-muted text-body-sm mt-2">KIN points</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-navy-deep text-xl font-extrabold break-words">
+              {name}
+            </p>
+            <p className="text-ink-muted text-sm break-words">
+              {role === "mentor" ? "Mentor" : "Mentee"}
+              {groupName ? `, ${groupName}` : ""}
+            </p>
           </div>
-          <Badge className="max-w-full shrink px-3 py-1 text-[0.8125rem] whitespace-normal">
-            {tier.name}
-          </Badge>
-        </CardFooter>
-      </Card>
+        </div>
+        <p className="bg-navy-deep px-4 py-2 text-sm font-extrabold text-white">
+          {tier.name}
+        </p>
+      </div>
 
       {tier.pointsToNext !== null && (
-        <div className="mt-4 px-1">
+        <div className="mt-3">
           <Progress
             value={Math.round(tier.progress * 100)}
             aria-label="Progress to the next KIN rank"
           />
-          <p className="text-ink-muted text-body-sm mt-2.5">
+          <p className="text-ink-muted mt-2 text-sm">
             {tier.pointsToNext} more KIN points to {tier.next}. GBMs do not
             count.
           </p>
