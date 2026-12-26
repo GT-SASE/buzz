@@ -19,12 +19,18 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { formatClock } from "~/lib/event-time";
-import { kicker, livePill } from "~/app/portal/_components/styles";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import {
+  display,
+  openSquare,
+  panel,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -52,8 +58,8 @@ type DoorState = "open" | "scheduled" | "closed" | "archived";
 const columnHeading = "h-auto py-3";
 
 /**
- * The door, as a state rather than a sentence. A filled disc and a hollow one
- * differ without relying on colour.
+ * The door, as a state rather than a sentence. The open one has a square, so it
+ * differs without relying on colour.
  */
 function CheckInStatus({
   state,
@@ -65,20 +71,8 @@ function CheckInStatus({
   const open = state === "open";
 
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "text-body-sm gap-2.5 px-4 py-1.5 font-bold",
-        open && livePill,
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-2.5 rounded-full",
-          open ? "bg-navy-deep" : "border-ink-muted border",
-        )}
-      />
+    <p className="text-navy-deep flex items-center gap-2 text-sm font-extrabold">
+      {open && <span aria-hidden="true" className={openSquare} />}
       {open
         ? "Check-in open"
         : state === "scheduled"
@@ -86,7 +80,7 @@ function CheckInStatus({
           : state === "archived"
             ? "Archived"
             : "Check-in closed"}
-    </Badge>
+    </p>
   );
 }
 
@@ -150,7 +144,7 @@ function RosterRows({
               {row.method === "manual" ? "Officer" : "Code"}
             </Badge>
           </TableCell>
-          <TableCell className="text-gold-ink py-4 pr-6 text-right font-semibold tabular-nums">
+          <TableCell className="text-navy-deep py-4 pr-6 text-right font-extrabold tabular-nums">
             +{row.pointsEarned}
           </TableCell>
           <TableCell className="text-ink-muted text-body-sm py-4 pr-6 text-right tabular-nums">
@@ -170,7 +164,7 @@ function RosterRows({
   );
 }
 
-function RosterCards({
+function RosterList({
   rows,
   onRemove,
   removing,
@@ -180,41 +174,33 @@ function RosterCards({
   removing: boolean;
 }) {
   return (
-    <ul className="grid gap-3 md:hidden">
+    <ul className={cn(ruledList, "md:hidden")}>
       {rows.map((row) => (
-        <li
-          key={row.userId}
-          className="border-navy-deep rounded-[1.125rem] border-2 px-4 py-4"
-        >
-          <p className="text-navy-deep font-semibold">
-            {row.name ?? row.email}
-          </p>
-          <p className="text-ink-muted text-body-sm mt-0.5 break-all">
-            {row.email}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge
-              variant={row.method === "manual" ? "secondary" : "outline"}
-              className="text-body-sm font-semibold"
-            >
-              {row.method === "manual" ? "Officer" : "Code"}
-            </Badge>
-            <span className="text-gold-ink text-body-sm font-semibold tabular-nums">
-              +{row.pointsEarned}
-            </span>
+        <li key={row.userId} className="flex items-center gap-3 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-navy-deep font-extrabold break-words">
+              {row.name ?? row.email}
+            </p>
+            <p className="text-ink-muted text-sm break-all">{row.email}</p>
+            <p className="text-ink-muted mt-1 flex flex-wrap items-center gap-x-2 text-[0.8125rem] tabular-nums">
+              <Badge
+                variant={row.method === "manual" ? "secondary" : "outline"}
+                className="font-semibold"
+              >
+                {row.method === "manual" ? "Officer" : "Code"}
+              </Badge>
+              <span className="text-navy-deep font-extrabold">
+                +{row.pointsEarned}
+              </span>
+              <span>{formatEventTime(row.checkedInAt)}</span>
+            </p>
           </div>
-          <p className="text-ink-muted text-body-sm mt-2 tabular-nums">
-            {formatEventTime(row.checkedInAt)}
-          </p>
-          {/* The button's side padding would indent its word. */}
-          <div className="mt-3 -ml-4">
-            <RemoveCheckIn
-              name={row.name ?? row.email}
-              points={row.pointsEarned}
-              removing={removing}
-              onRemove={() => onRemove(row.userId)}
-            />
-          </div>
+          <RemoveCheckIn
+            name={row.name ?? row.email}
+            points={row.pointsEarned}
+            removing={removing}
+            onRemove={() => onRemove(row.userId)}
+          />
         </li>
       ))}
     </ul>
@@ -278,13 +264,19 @@ function EventSkeleton() {
   return (
     <div aria-busy="true">
       <span className="sr-only">Loading event...</span>
-      <Skeleton className="h-9 w-2/3" />
-      <Skeleton className="mt-3 h-4 w-72" />
-      <Skeleton className="mt-8 h-64 w-full rounded-[1.125rem]" />
-      <div className="mt-14">
-        <Skeleton className="h-6 w-48" />
-      </div>
-      <div className="mt-6 hidden md:block">
+      <Skeleton className="h-7 w-2/3 rounded lg:h-12" />
+      <Skeleton className="mt-3 h-4 w-72 max-w-full rounded" />
+      <Skeleton className="mt-5 h-28 w-full rounded" />
+      <Skeleton className="mt-8 h-6 w-48 rounded" />
+      <ul className={cn(ruledList, "mt-3 md:hidden")}>
+        {[0, 1, 2].map((row) => (
+          <li key={row} className="py-3">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full rounded" />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 hidden md:block">
         <RosterTable>
           <SkeletonRows />
         </RosterTable>
@@ -374,9 +366,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   // Only before the first answer: a poll that fails keeps the last roster on
   // screen, and the next one fills it in again.
   if (detail.error && !detail.data) {
-    return (
-      <QueryError query={detail} variant="card" className="border-navy-deep" />
-    );
+    return <QueryError query={detail} variant="card" />;
   }
 
   const {
@@ -441,59 +431,84 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     <div>
       {/* No <Toaster /> here — the officer layout already mounts one for this
           whole subtree, and two mounted Toasters render every toast twice. */}
+      <PageTitle title={event.title} />
+      <p className="text-ink-muted mt-2 text-[0.9375rem]">
+        {[
+          formatEventTime(event.startsAt),
+          event.location,
+          `+${event.pointsValue} per check-in`,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+      </p>
+      {series && (
+        <p className="text-ink-muted text-sm">
+          Repeats{" "}
+          {series.cadence === "biweekly" ? "every two weeks" : "every week"}
+        </p>
+      )}
 
-      {/* Deliberately an h2-sized h1: on this screen the title is the label and
-          the code is the content. */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-poster text-navy-deep text-[clamp(1.75rem,5vw,2.75rem)] leading-[0.95] text-balance break-words">
-              {event.title}
-            </h1>
-            <CheckInStatus state={state} opensAt={opensAt} />
-            {series && (
-              <span className="text-ink-muted text-body-sm">
-                Repeats{" "}
-                {series.cadence === "biweekly"
-                  ? "every two weeks"
-                  : "every week"}
-              </span>
-            )}
-          </div>
-          <p className="text-ink-muted text-body mt-2">
-            {formatEventTime(event.startsAt)}
-            {event.location ? ` · ${event.location}` : ""}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {(state === "open" || state === "scheduled") && (
-            <Button asChild className="min-h-11 w-full px-4 sm:w-auto">
-              <Link href={`/portal/admin/events/${event.id}/present`}>
-                Open projector view
-              </Link>
-            </Button>
+      <div
+        className={cn(
+          "mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
+          state === "open"
+            ? "border-navy-deep border-2 p-4 sm:p-6"
+            : "border-sand border-y py-4",
+        )}
+      >
+        <div className="min-w-0">
+          <CheckInStatus state={state} opensAt={opensAt} />
+          <h2 className="text-ink-muted mt-2 flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
+            <span className={cn(display, "text-5xl leading-none")}>
+              {rosterTotal}
+            </span>{" "}
+            <span>checked in</span>{" "}
+            <span className="tabular-nums">
+              {event.maxCheckIns !== null
+                ? `of ${event.maxCheckIns} seats filled`
+                : "unlimited capacity"}
+            </span>
+          </h2>
+          {overCapacity && (
+            <p className="text-destructive mt-1 text-sm font-bold">
+              Over capacity limit
+            </p>
+          )}
+          {/* The last roster stays up when a poll fails, so say how old it is:
+              an expired session or a lost connection would otherwise freeze the
+              list with no sign. Gone with the next good answer. */}
+          {detail.isRefetchError && (
+            <p
+              role="status"
+              className="text-destructive text-body-sm mt-1 font-medium"
+            >
+              Couldn&apos;t refresh. Showing the roster as of{" "}
+              {formatClock(new Date(detail.dataUpdatedAt))}.
+            </p>
           )}
         </div>
+        {(state === "open" || state === "scheduled") && (
+          <Button asChild className="min-h-11 w-full px-4 sm:w-auto">
+            <Link href={`/portal/admin/events/${event.id}/present`}>
+              Open projector view
+            </Link>
+          </Button>
+        )}
       </div>
 
-      {/* Overview Grid: QR Preview & Quick Metrics */}
-      <div className="mt-8 grid gap-6 md:grid-cols-[auto_1fr]">
-        {/* Preview of the wall QR */}
-        <div className="bg-navy-deep border-navy-deep relative flex flex-col justify-between overflow-hidden rounded-[1.125rem] border-2 p-6 text-white md:w-80">
-          <div className="relative">
-            <p className="text-body-sm text-gold-bright font-bold">
-              Check-in QR
-            </p>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <aside className={cn(panel, "grid gap-6 p-4 lg:col-start-2")}>
+          <div>
+            <h2 className={sectionTitle}>Check-in QR</h2>
             {state === "open" || state === "scheduled" ? (
-              <div className="mt-4 flex justify-center">
+              <div className="mt-3 flex justify-center">
                 <RotatingCheckInQr
                   eventId={event.id}
-                  className="size-48 rounded-lg bg-white p-3 sm:size-52"
+                  className="size-48 rounded bg-white p-3 sm:size-52"
                 />
               </div>
             ) : (
-              <p className="text-body-sm mt-4 text-white/75">
+              <p className="text-ink-muted mt-2 text-sm">
                 {state === "archived"
                   ? "Archived. The QR admits no one, and these check-ins do not count toward points or voting until you restore it."
                   : isPast
@@ -501,66 +516,30 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                     : "Check-in is closed. The QR admits no one."}
               </p>
             )}
-          </div>
-          <div className="relative mt-4">
-            <ConfirmDialog
-              title="Revoke the codes on screen?"
-              body="Every QR shown so far, and any photo of it, stops working at once. The screen gets a new one within a few seconds."
-              action="Yes, revoke"
-              danger
-              onConfirm={() => rotate.mutate({ id: event.id })}
-            >
-              <Button
-                variant="outline"
-                disabled={rotate.isPending}
-                className="text-navy-deep min-h-11 px-4"
+            <div className="mt-3">
+              <ConfirmDialog
+                title="Revoke the codes on screen?"
+                body="Every QR shown so far, and any photo of it, stops working at once. The screen gets a new one within a few seconds."
+                action="Yes, revoke"
+                danger
+                onConfirm={() => rotate.mutate({ id: event.id })}
               >
-                {rotate.isPending ? "Revoking..." : "Revoke codes"}
-              </Button>
-            </ConfirmDialog>
-          </div>
-        </div>
-
-        {/* Quick event stats */}
-        <div className="grid grid-cols-2 content-start gap-3 sm:gap-4">
-          <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-navy-deep text-xs font-bold">Attendance</span>
-            <div className="mt-4">
-              <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
-                {rosterTotal}
-              </span>
-              <span className="text-ink-muted text-body-sm mt-1 block tabular-nums">
-                {event.maxCheckIns !== null
-                  ? `of ${event.maxCheckIns} seats filled`
-                  : "unlimited capacity"}
-              </span>
-            </div>
-            {overCapacity && (
-              <p className="text-destructive mt-2 text-xs font-medium">
-                Over capacity limit.
-              </p>
-            )}
-          </div>
-
-          <div className="border-navy-deep flex flex-col rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-navy-deep text-xs font-bold">Points</span>
-            <div className="mt-4">
-              <span className="font-poster text-navy-deep block text-3xl tabular-nums sm:text-4xl">
-                +{event.pointsValue}
-              </span>
-              <span className="text-ink-muted text-body-sm mt-1 block">
-                per check-in
-              </span>
+                <Button
+                  variant="outline"
+                  disabled={rotate.isPending}
+                  className="border-navy text-navy min-h-11 w-full px-4"
+                >
+                  {rotate.isPending ? "Revoking..." : "Revoke codes"}
+                </Button>
+              </ConfirmDialog>
             </div>
           </div>
 
-          <div className="border-navy-deep col-span-2 rounded-[1.125rem] border-2 bg-white p-5">
-            <span className="text-navy-deep text-xs font-bold">RSVPs</span>
-            <span className="font-poster text-navy-deep mt-4 block text-3xl tabular-nums sm:text-4xl">
-              {rsvps.length}
-            </span>
+          <div>
+            <h2 className={sectionTitle}>RSVPs</h2>
+            <p className={cn(display, "mt-1 text-2xl")}>{rsvps.length}</p>
             {rsvps.length > 0 && (
-              <ul className="text-ink-muted text-body-sm mt-3 flex flex-wrap gap-x-4 gap-y-1">
+              <ul className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:grid">
                 {rsvps.map((row) => (
                   <li key={row.userId} className="break-all">
                     {row.name ?? row.email}
@@ -568,95 +547,26 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 ))}
               </ul>
             )}
-            {waitlist.length > 0 && (
-              <div className="border-navy-deep mt-5 border-t-2 pt-4">
-                <span className="text-navy-deep text-xs font-bold">
-                  Waitlist
-                </span>
-                <ol className="text-ink-muted text-body-sm mt-2 grid list-inside list-decimal gap-1">
-                  {waitlist.map((row) => (
-                    <li key={row.userId} className="break-all">
-                      {row.name ?? row.email}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
           </div>
-        </div>
-      </div>
 
-      <div className="mt-12">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
-          <div>
-            <p className={kicker}>Roster</p>
-            <h2 className="text-navy-deep text-h3 mt-2 font-extrabold tabular-nums">
-              {rosterTotal} checked in
-              {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
-            </h2>
-            {/* The last roster stays up when a poll fails, so say how old it is:
-                an expired session or a lost connection would otherwise freeze
-                the list with no sign. Gone with the next good answer. */}
-            {detail.isRefetchError && (
-              <p
-                role="status"
-                className="text-destructive text-body-sm mt-1 font-medium"
-              >
-                Couldn&apos;t refresh. Showing the roster as of{" "}
-                {formatClock(new Date(detail.dataUpdatedAt))}.
-              </p>
-            )}
-          </div>
-          {rosterTotal > 0 && (
-            <Button
-              variant="outline"
-              onClick={() => void exportAttendance()}
-              className="min-h-11 px-4"
-            >
-              Export CSV
-            </Button>
+          {waitlist.length > 0 && (
+            <div>
+              <h2 className={sectionTitle}>Waitlist</h2>
+              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
+                {waitlist.map((row) => (
+                  <li key={row.userId} className="break-all">
+                    {row.name ?? row.email}
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
-        </div>
+        </aside>
 
-        <div>
-          {roster.length > 0 ? (
-            <>
-              <RosterCards
-                rows={roster}
-                removing={remove.isPending}
-                onRemove={(userId) =>
-                  remove.mutate({ eventId: event.id, userId })
-                }
-              />
-              <div className="hidden md:block">
-                <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-                  <RosterTable>
-                    <RosterRows
-                      rows={roster}
-                      removing={remove.isPending}
-                      onRemove={(userId) =>
-                        remove.mutate({ eventId: event.id, userId })
-                      }
-                    />
-                  </RosterTable>
-                </div>
-              </div>
-            </>
-          ) : (
-            <EmptyState title="No check-ins yet." />
-          )}
-        </div>
-      </div>
-
-      <Card className="mt-10 shadow-none">
-        <CardHeader className="border-navy-deep border-b-2 pb-6">
-          <CardTitle className="text-navy-deep text-h3 font-extrabold">
-            Manual check-in
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <h2 className={sectionTitle}>Manual check-in</h2>
           <form
-            className="flex flex-wrap items-end gap-3"
+            className="mt-3 flex flex-wrap items-end gap-3"
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
               if (!email.trim()) return;
@@ -681,6 +591,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
                 value={email}
                 onChange={(changeEvent) => setEmail(changeEvent.target.value)}
                 placeholder="member@gatech.edu"
+                aria-describedby="manual-email-hint"
                 className="mt-2 h-11 focus-visible:bg-white"
               />
             </div>
@@ -692,18 +603,53 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               {manual.isPending ? "Adding..." : "Add to roster"}
             </Button>
           </form>
-
-          <p className="text-ink-muted text-body-sm max-w-measure mt-4">
-            They must have signed in to the portal once. Same points as a scan.
+          <p id="manual-email-hint" className="text-ink-muted mt-2 text-sm">
+            They must have signed in to the portal once.
           </p>
-
           {manual.error && (
             <Alert variant="destructive" className="mt-4">
               <AlertDescription>{errorText(manual.error)}</AlertDescription>
             </Alert>
           )}
-        </CardContent>
-      </Card>
+
+          <div className="mt-8 mb-2 flex flex-wrap items-center justify-between gap-3">
+            <h2 className={sectionTitle}>Roster</h2>
+            {rosterTotal > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => void exportAttendance()}
+                className="border-navy text-navy min-h-11 px-4"
+              >
+                Export CSV
+              </Button>
+            )}
+          </div>
+          {roster.length > 0 ? (
+            <>
+              <RosterList
+                rows={roster}
+                removing={remove.isPending}
+                onRemove={(userId) =>
+                  remove.mutate({ eventId: event.id, userId })
+                }
+              />
+              <div className="hidden md:block">
+                <RosterTable>
+                  <RosterRows
+                    rows={roster}
+                    removing={remove.isPending}
+                    onRemove={(userId) =>
+                      remove.mutate({ eventId: event.id, userId })
+                    }
+                  />
+                </RosterTable>
+              </div>
+            </>
+          ) : (
+            <EmptyState title="No check-ins yet" />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

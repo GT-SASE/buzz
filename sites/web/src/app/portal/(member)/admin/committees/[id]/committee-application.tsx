@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
+import { pageTitle, panel } from "~/app/portal/_components/styles";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
@@ -21,6 +22,7 @@ import {
   committees,
   selectedCommitteeIds,
 } from "~/data/committees";
+import { cn } from "~/lib/utils";
 import {
   committeeStatus,
   toApplicationRow,
@@ -90,14 +92,14 @@ export function CommitteeApplication({
   if (query.isPending) {
     return (
       <div className="grid gap-3">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-7 w-64 max-w-full rounded lg:h-12" />
+        <Skeleton className="h-24 w-full rounded" />
       </div>
     );
   }
 
   if (query.error) {
-    return <QueryError query={query} />;
+    return <QueryError query={query} variant="card" />;
   }
 
   const row = query.data;
@@ -136,9 +138,7 @@ function ApplicationBody({
       <div>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-navy-deep text-h2 font-extrabold tracking-tight">
-              {row.name ?? row.email}
-            </h1>
+            <h1 className={pageTitle}>{row.name ?? row.email}</h1>
             <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere">
               {row.email}
             </p>
@@ -192,7 +192,7 @@ function ApplicationBody({
         </div>
       </div>
 
-      <aside className="grid gap-8">
+      <aside className={cn(panel, "grid gap-8 p-4")}>
         <div>
           <p className="text-body-sm text-navy-deep font-bold">Status</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -238,13 +238,17 @@ function ApplicationBody({
           }}
         >
           <Label htmlFor="officer-notes">Interview notes</Label>
+          <p id="officer-notes-privacy" className="text-ink-muted text-sm">
+            Members never see your notes.
+          </p>
           <Textarea
             id="officer-notes"
+            aria-describedby="officer-notes-privacy"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             maxLength={4000}
             rows={8}
-            className="text-base"
+            className="bg-white text-base"
           />
           <Action type="submit" tone="primary" disabled={notesPending}>
             {notesPending ? "Saving..." : "Save notes"}

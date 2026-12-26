@@ -19,7 +19,12 @@ import {
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { RolePicker } from "~/app/portal/_components/role-picker";
 import { formatDate, formatMonth } from "~/app/portal/_lib/format";
-import { kicker, pageTitle, panel } from "~/app/portal/_components/styles";
+import { Figure, figureStrip } from "~/app/portal/_components/figures";
+import {
+  pageTitle,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { InitialDisc } from "~/components/site";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -42,25 +47,6 @@ import { graduationYears, memberDetail, type HistoryRow } from "~/rpc/shapes-a";
 import { revalidateBoard } from "../../elections/revalidate-board";
 
 const columnHeading = "h-auto py-3";
-
-function Figure({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: string;
-  className?: string;
-}) {
-  return (
-    <div className={cn(panel, "flex flex-col p-4 sm:p-5", className)}>
-      <dt className="text-navy-deep text-body-sm font-bold">{label}</dt>
-      <dd className="font-poster text-navy-deep mt-3 text-4xl leading-none tabular-nums sm:text-5xl">
-        {value}
-      </dd>
-    </div>
-  );
-}
 
 function HistoryTable({ children }: { children: React.ReactNode }) {
   return (
@@ -110,7 +96,7 @@ function HistoryRows({ rows }: { rows: HistoryRow[] }) {
               </span>
             )}
           </TableCell>
-          <TableCell className="text-gold-ink py-4 pr-6 text-right font-semibold tabular-nums">
+          <TableCell className="text-navy-deep py-4 pr-6 text-right font-extrabold tabular-nums">
             +{row.pointsEarned}
           </TableCell>
           <TableCell className="text-ink-muted text-body-sm py-4">
@@ -122,26 +108,28 @@ function HistoryRows({ rows }: { rows: HistoryRow[] }) {
   );
 }
 
-function HistoryCards({ rows }: { rows: HistoryRow[] }) {
+function HistoryList({ rows }: { rows: HistoryRow[] }) {
   return (
-    <ul className="grid gap-3 md:hidden">
+    <ul className={cn(ruledList, "md:hidden")}>
       {rows.map((row) => (
         <li key={row.eventId}>
           <Link
             href={`/portal/admin/events/${row.eventId}`}
-            className="border-navy-deep hover:bg-dino-pale active:bg-dino-pale block min-h-11 rounded-[1.125rem] border-2 px-4 py-4"
+            className="hover:bg-cream active:bg-cream block min-h-11 py-3"
           >
-            <p className="text-navy-deep font-semibold">{row.title}</p>
+            <p className="text-navy-deep font-extrabold break-words">
+              {row.title}
+            </p>
             {row.location && (
-              <p className="text-ink-muted text-body-sm mt-1">{row.location}</p>
+              <p className="text-ink-muted text-sm">{row.location}</p>
             )}
-            <p className="text-ink-muted text-body-sm mt-2 tabular-nums">
+            <p className="text-ink-muted text-sm tabular-nums">
               {formatDate(row.startsAt)}
               {formatDate(row.checkedInAt) !== formatDate(row.startsAt) &&
-                ` · checked in ${formatDate(row.checkedInAt)}`}
+                `, checked in ${formatDate(row.checkedInAt)}`}
             </p>
-            <p className="text-gold-ink text-body-sm mt-2 font-extrabold tabular-nums">
-              +{row.pointsEarned} ·{" "}
+            <p className="text-navy-deep text-sm font-extrabold tabular-nums">
+              +{row.pointsEarned},{" "}
               {row.method === "manual" ? "Added by an officer" : "Scanned"}
             </p>
           </Link>
@@ -210,10 +198,8 @@ function GraduationYearEditor({
   });
 
   return (
-    <section className="border-navy-deep mt-12 border-t-2 pt-6">
-      <h2 className="text-navy-deep text-body font-semibold">
-        Graduation year
-      </h2>
+    <section className="border-sand mt-8 border-t pt-5">
+      <h2 className={sectionTitle}>Graduation year</h2>
       <form
         className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -238,7 +224,7 @@ function GraduationYearEditor({
             aria-invalid={invalid}
             aria-describedby={invalid ? "graduation-year-problem" : undefined}
             onChange={(event) => setText(event.target.value)}
-            className="border-navy-deep min-h-11 w-32 rounded-xl border-2 px-3 text-base tabular-nums"
+            className="border-navy-deep min-h-11 w-32 rounded border-2 px-3 text-base tabular-nums"
           />
         </label>
         <Button
@@ -318,25 +304,28 @@ function MemberSkeleton() {
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading member...</span>
-      <div className="flex items-start gap-5">
+      <div className="flex items-start gap-4">
         <Skeleton className="size-14 shrink-0 rounded-full" />
         <div className="flex-1">
-          <Skeleton className="h-9 w-2/3" />
-          <Skeleton className="mt-3 h-4 w-56" />
+          <Skeleton className="h-7 w-2/3 rounded lg:h-12" />
+          <Skeleton className="mt-3 h-4 w-56 max-w-full rounded" />
         </div>
       </div>
-      <div className="border-navy-deep mt-10 grid gap-8 border-y-2 py-8 sm:grid-cols-3">
-        {[0, 1, 2].map((figure) => (
-          <div key={figure}>
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="mt-3 h-7 w-20" />
-          </div>
+      <div className={cn(figureStrip, "mt-6")}>
+        {[0, 1].map((figure) => (
+          <Skeleton key={figure} className="h-7 w-32 max-w-full" />
         ))}
       </div>
-      <div className="mt-14">
-        <Skeleton className="h-6 w-48" />
-      </div>
-      <div className="mt-6 hidden md:block">
+      <Skeleton className="mt-8 h-6 w-48 rounded" />
+      <ul className={cn(ruledList, "mt-3 md:hidden")}>
+        {[0, 1, 2].map((row) => (
+          <li key={row} className="py-3">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full rounded" />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 hidden md:block">
         <HistoryTable>
           <SkeletonRows />
         </HistoryTable>
@@ -377,7 +366,7 @@ export function MemberDetail({
   if (detail.error) {
     return isNotFound(detail.error) ? (
       <div role="status">
-        <EmptyState title="Member not found.">
+        <EmptyState title="Member not found" headingLevel="h2">
           <Button asChild className="min-h-11">
             <Link href="/portal/admin/members">Back to the roster</Link>
           </Button>
@@ -388,7 +377,6 @@ export function MemberDetail({
         query={detail}
         variant="card"
         title="Could not load this member."
-        className="border-navy-deep"
       />
     );
   }
@@ -404,15 +392,8 @@ export function MemberDetail({
       <div className="grid gap-4 sm:flex sm:items-start sm:gap-5">
         <InitialDisc label={displayName} />
 
-        <div className="@container min-w-0 flex-1">
-          <h1
-            className={cn(
-              pageTitle,
-              "text-[clamp(1.375rem,8cqi,3.5rem)] leading-[0.9]",
-            )}
-          >
-            {displayName}
-          </h1>
+        <div className="min-w-0 flex-1">
+          <h1 className={pageTitle}>{displayName}</h1>
           <p className="text-ink-muted text-body mt-2 break-words">
             {member.email}
           </p>
@@ -433,7 +414,7 @@ export function MemberDetail({
             <RoleBadge role={member.role} className="text-body-sm" />
             <Badge
               variant="outline"
-              className="text-gold-ink border-gold-ink/40 text-body-sm font-semibold"
+              className="text-navy-deep text-body-sm font-semibold"
             >
               Rank {tier.level} · {tier.name}
             </Badge>
@@ -462,28 +443,21 @@ export function MemberDetail({
         </div>
       </div>
 
-      <dl className="mt-8 grid grid-cols-2 gap-3 sm:gap-4">
+      <dl className={cn(figureStrip, "mt-6")}>
         <Figure label="All-time points" value={String(totalPoints)} />
         <Figure label="Events attended" value={String(totalEvents)} />
       </dl>
 
-      <div className="mt-12">
-        <p className={kicker}>Attendance</p>
-        <h2 className="text-navy-deep text-h3 mt-2 font-extrabold tabular-nums">
-          {totalEvents} {totalEvents === 1 ? "event" : "events"}
-        </h2>
-      </div>
+      <h2 className={cn(sectionTitle, "mt-8")}>Attendance</h2>
 
-      <div className="mt-6">
+      <div className="mt-3">
         {history.length > 0 ? (
           <>
-            <HistoryCards rows={history} />
+            <HistoryList rows={history} />
             <div className="hidden md:block">
-              <div className="border-navy-deep overflow-hidden rounded-[1.125rem] border-2 bg-white">
-                <HistoryTable>
-                  <HistoryRows rows={history} />
-                </HistoryTable>
-              </div>
+              <HistoryTable>
+                <HistoryRows rows={history} />
+              </HistoryTable>
             </div>
             {history.length < totalEvents && (
               <p className="text-ink-muted text-body-sm mt-4">
@@ -494,7 +468,7 @@ export function MemberDetail({
           </>
         ) : (
           <EmptyState
-            title="No check-ins yet."
+            title="No check-ins yet"
             body="Archived events are not listed."
           />
         )}
@@ -504,8 +478,8 @@ export function MemberDetail({
 
       {/* An officer has nothing to do on a super admin's access. */}
       {(canManageRoles || member.role !== "SUPER_ADMIN") && (
-        <section className="border-navy-deep mt-12 border-t-2 pt-6">
-          <h2 className="text-navy-deep text-body font-semibold">Access</h2>
+        <section className="border-sand mt-8 border-t pt-5">
+          <h2 className={sectionTitle}>Access</h2>
           <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
             {canManageRoles && (
               <RolePicker
@@ -540,10 +514,8 @@ export function MemberDetail({
       )}
 
       {canManageRoles && (
-        <section className="border-navy-deep mt-12 border-t-2 pt-6">
-          <h2 className="text-navy-deep text-body font-semibold">
-            Remove account
-          </h2>
+        <section className="border-sand mt-8 border-t pt-5">
+          <h2 className={sectionTitle}>Remove account</h2>
           {member.role === "MEMBER" ? (
             <RemoveMember memberId={member.id} displayName={displayName} />
           ) : (

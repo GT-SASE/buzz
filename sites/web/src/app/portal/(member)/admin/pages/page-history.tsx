@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -44,21 +45,19 @@ export function PageHistory({ pageId }: { pageId: string }) {
 
   return (
     <section aria-label="Version history" className="grid gap-3">
-      <h2 className="text-navy-deep text-h3 font-extrabold tracking-tight">
-        Version history
-      </h2>
+      <h2 className={sectionTitle}>Version history</h2>
       {versions.isPending ? (
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full rounded" />
       ) : versions.isError ? (
         <QueryError query={versions} className="text-body-sm" />
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>
       ) : (
-        <ul role="list" className="border-navy-deep border-t-2">
+        <ul role="list" className={ruledList}>
           {versions.data.map((version) => (
             <li
               key={version.number}
-              className="border-navy-deep flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 px-2 py-3"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
             >
               <span className="text-navy-deep text-body font-semibold tabular-nums">
                 v{version.number}

@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Action } from "~/app/portal/_components/controls";
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
 import { Section } from "~/components/site";
-import { Button } from "~/components/ui/button";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import { schoolYear } from "~/lib/terms";
@@ -41,9 +41,9 @@ async function AdminElectionsBody() {
       <PortalHeader
         title="Officer elections"
         aside={
-          <Button asChild variant="outline" className="min-h-11">
+          <Action asChild>
             <Link href="/portal/elections">Run or vote</Link>
-          </Button>
+          </Action>
         }
       />
       <Section size="sm">

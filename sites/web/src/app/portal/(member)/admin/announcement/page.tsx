@@ -25,10 +25,7 @@ async function AdminAnnouncementBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Site banner"
-        body="Saving a change shows it again to visitors who dismissed it."
-      />
+      <PortalHeader title="Site banner" />
       <Section size="sm">
         <AnnouncementForm />
       </Section>

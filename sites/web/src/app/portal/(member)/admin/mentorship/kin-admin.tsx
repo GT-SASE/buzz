@@ -4,6 +4,7 @@ import { MentorshipService } from "@buzz/contract/gen/buzz/v1/mentorship_pb";
 import { useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
 
+import { sectionTitle } from "~/app/portal/_components/styles";
 import { Label } from "~/components/ui/label";
 import {
   Select,
@@ -13,6 +14,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { semesterLabel } from "~/lib/terms";
+import { cn } from "~/lib/utils";
 import { toSemesters } from "~/rpc/mentorship";
 import { KinGroupManager } from "./kin-group-manager";
 import { MentorshipRoster } from "./mentorship-roster";
@@ -29,7 +31,7 @@ export function KinAdmin({ currentSemester }: { currentSemester: string }) {
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <Label htmlFor="kin-semester">Semester</Label>
         <Select value={term} onValueChange={setTerm}>
           <SelectTrigger id="kin-semester" className="h-auto min-h-11 w-40">
@@ -45,15 +47,13 @@ export function KinAdmin({ currentSemester }: { currentSemester: string }) {
         </Select>
         {readOnly && (
           <p className="text-ink-muted text-body-sm">
-            Past semester, read only.
+            Past semester, read only
           </p>
         )}
       </div>
 
       <KinGroupManager semester={term} readOnly={readOnly} />
-      <h2 className="text-navy-deep text-h3 mt-12 mb-5 font-extrabold tracking-tight">
-        Signups
-      </h2>
+      <h2 className={cn(sectionTitle, "mt-8 mb-2")}>Signups</h2>
       <MentorshipRoster semester={term} readOnly={readOnly} />
     </>
   );

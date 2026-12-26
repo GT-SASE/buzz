@@ -10,15 +10,13 @@ export default function PresentLoading() {
       <span className="sr-only">Loading present screen.</span>
       <div
         aria-hidden="true"
-        className="bg-gold-bright/20 h-3 w-32 animate-pulse rounded-full motion-reduce:animate-none"
+        className="h-3 w-32 animate-pulse rounded bg-white/20 motion-reduce:animate-none"
       />
       <div
         aria-hidden="true"
-        className="bg-gold-bright/30 mt-8 h-14 w-full max-w-2xl animate-pulse rounded-lg motion-reduce:animate-none"
+        className="mt-8 h-14 w-full max-w-2xl animate-pulse rounded bg-white/25 motion-reduce:animate-none"
       />
-      <p className="text-gold-bright/80 mt-10 text-sm">
-        Loading present screen
-      </p>
+      <p className="mt-10 text-sm text-white/80">Loading present screen</p>
     </div>
   );
 }

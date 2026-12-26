@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import { semester } from "~/lib/terms";
@@ -28,13 +27,12 @@ function AdminMentorshipBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader
-        title="Kin groups"
-        body="Groups last a semester. Signups and KIN points last the school year."
-      />
-      <Section size="sm">
-        <KinAdmin currentSemester={currentSemester} />
-      </Section>
+      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+        <PageTitle title="Kin groups" />
+        <div className="mt-5">
+          <KinAdmin currentSemester={currentSemester} />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

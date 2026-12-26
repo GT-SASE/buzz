@@ -9,6 +9,11 @@ import { toast } from "sonner";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
+import {
+  livePill,
+  ruledList,
+  sectionTitle,
+} from "~/app/portal/_components/styles";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -32,6 +37,7 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
+import { cn } from "~/lib/utils";
 import {
   adminElections,
   electionYears,
@@ -227,9 +233,12 @@ function Confirm({
 function ElectionPanel({
   election,
   readOnly,
+  outlined,
 }: {
   election: Election;
   readOnly: boolean;
+  /** The one being run now: the screen's navy outline. */
+  outlined: boolean;
 }) {
   const refresh = useRefresh();
   const onError = (error: unknown) => toast.error(errorText(error));
@@ -278,12 +287,16 @@ function ElectionPanel({
     election.phase === "closed" || election.phase === "published";
 
   return (
-    <li className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-5 sm:p-6">
+    <li
+      className={
+        outlined
+          ? "border-navy-deep rounded border-2 p-4 sm:p-5"
+          : "border-sand border-t pt-5"
+      }
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-navy-deep text-lg font-extrabold">
-            {election.title}
-          </h2>
+          <h2 className={sectionTitle}>{election.title}</h2>
           <p className="text-ink-muted text-body-sm">{election.year}</p>
           <Schedule election={election} />
         </div>
@@ -317,15 +330,20 @@ function ElectionPanel({
                   No nominations yet.
                 </p>
               ) : (
-                <ul className="border-navy-deep divide-navy-deep mt-2 divide-y-2 rounded-[1.125rem] border-2">
+                <ul className={cn(ruledList, "mt-2")}>
                   {position.candidates.map((candidate) => (
-                    <li key={candidate.id} className="px-4 py-3">
+                    <li key={candidate.id} className="py-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-navy-deep font-semibold">
                             {candidate.name ?? candidate.email}
                             {candidate.outcome && (
-                              <Badge className="bg-gold-bright text-navy-deep ml-2 border-transparent whitespace-normal">
+                              <Badge
+                                className={cn(
+                                  livePill,
+                                  "ml-2 whitespace-normal",
+                                )}
+                              >
                                 {outcomeLabel(
                                   candidate.outcome,
                                   "Leading",
@@ -395,13 +413,13 @@ function ElectionPanel({
       </div>
 
       {showCounts && (
-        <div className="border-navy-deep mt-5 flex flex-wrap gap-2 border-t-2 pt-4">
+        <div className="border-sand mt-5 flex flex-wrap gap-2 border-t pt-4">
           <ExportTally election={election} />
         </div>
       )}
 
       {!readOnly && (next ?? election.phase === "voting") && (
-        <div className="border-navy-deep mt-5 flex flex-wrap gap-2 border-t-2 pt-4">
+        <div className="border-sand mt-5 flex flex-wrap gap-2 border-t pt-4">
           {(election.phase === "nominating" || election.phase === "voting") && (
             <ScheduleDialog election={election} disabled={busy} />
           )}
@@ -482,6 +500,9 @@ export function ElectionAdmin({
     { select: adminElections },
   );
   const readOnly = year !== currentYear;
+  const running = readOnly
+    ? undefined
+    : list.data?.find((election) => election.phase !== "published");
 
   return (
     <>
@@ -500,9 +521,7 @@ export function ElectionAdmin({
               ))}
             </SelectContent>
           </Select>
-          {readOnly && (
-            <p className="text-ink-muted text-body-sm">Past year, read only.</p>
-          )}
+          {readOnly && <p className="text-ink-muted text-body-sm">Read only</p>}
         </div>
         {!readOnly && <CreateElection />}
       </div>
@@ -525,7 +544,14 @@ export function ElectionAdmin({
         )}
 
       {list.isPending ? (
-        <Skeleton className="h-40 w-full rounded-[1.125rem]" />
+        <div aria-hidden="true" className={ruledList}>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="grid gap-2 py-4">
+              <Skeleton className="h-5 w-56 max-w-full rounded" />
+              <Skeleton className="h-4 w-40 rounded" />
+            </div>
+          ))}
+        </div>
       ) : list.error ? (
         <QueryError query={list} />
       ) : list.data.length === 0 ? (
@@ -533,12 +559,13 @@ export function ElectionAdmin({
           {readOnly ? `No elections in ${year}.` : "No elections yet."}
         </p>
       ) : (
-        <ul className="grid gap-5">
+        <ul className="grid gap-8">
           {list.data.map((election) => (
             <ElectionPanel
               key={election.id}
               election={election}
               readOnly={readOnly}
+              outlined={election.id === running?.id}
             />
           ))}
         </ul>

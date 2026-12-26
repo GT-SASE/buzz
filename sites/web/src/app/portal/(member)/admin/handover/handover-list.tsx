@@ -11,7 +11,7 @@ import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { RolePicker } from "~/app/portal/_components/role-picker";
 import {
   emptyPanel,
-  panel,
+  ruledList,
   sectionTitle,
 } from "~/app/portal/_components/styles";
 import { formatDate } from "~/app/portal/_lib/format";
@@ -51,17 +51,19 @@ function Person({
   const name = person.name ?? person.email;
 
   return (
-    <li className={cn(panel, "grid gap-3 p-4 sm:p-5")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={`/portal/admin/members/${person.id}`}
-          className="text-navy-deep inline-flex min-h-11 min-w-0 items-center font-extrabold break-all hover:underline"
-        >
-          {name}
-        </Link>
-        <RoleBadge role={person.role} />
+    <li className="grid gap-3 py-4 xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] xl:items-center xl:gap-x-6">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <Link
+            href={`/portal/admin/members/${person.id}`}
+            className="text-navy-deep inline-flex min-h-11 min-w-0 items-center font-extrabold break-all hover:underline"
+          >
+            {name}
+          </Link>
+          <RoleBadge role={person.role} />
+        </div>
+        <p className="text-ink-muted text-body-sm break-all">{person.email}</p>
       </div>
-      <p className="text-ink-muted text-body-sm break-all">{person.email}</p>
       <dl className="text-body-sm grid gap-x-6 gap-y-1 sm:grid-cols-3">
         {[
           ["Graduation year", person.graduationYear ?? "Not set"],
@@ -77,10 +79,13 @@ function Person({
           </div>
         ))}
       </dl>
+      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
+        {children}
+      </div>
       {notes.length > 0 && (
         <ul
           aria-label={`To review for ${name}`}
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-2 xl:col-span-3"
         >
           {notes.map((note) => (
             <li key={note}>
@@ -94,9 +99,6 @@ function Person({
           ))}
         </ul>
       )}
-      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-        {children}
-      </div>
     </li>
   );
 }
@@ -113,10 +115,14 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
 
   if (query.isPending) {
     return (
-      <div role="status" aria-busy="true" className="grid gap-3">
+      <div role="status" aria-busy="true" className={ruledList}>
         <span className="sr-only">Loading officers...</span>
-        <Skeleton className="h-40 w-full rounded-[1.125rem]" />
-        <Skeleton className="h-40 w-full rounded-[1.125rem]" />
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="grid gap-2 py-4">
+            <Skeleton className="h-5 w-40 rounded" />
+            <Skeleton className="h-4 w-64 max-w-full rounded" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -141,7 +147,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
     <div className="grid gap-10">
       {superAdmins < 2 && (
         <Alert variant="destructive" className="border-2" role="alert">
-          <AlertTitle>There is only one super admin.</AlertTitle>
+          <AlertTitle>There is only one super admin</AlertTitle>
           <AlertDescription>
             <p>
               Only a super admin can change roles. Add a second, so the chapter
@@ -166,7 +172,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
           </p>
         )}
         {waiting.length > 0 ? (
-          <ul role="list" className="mt-4 grid gap-3">
+          <ul role="list" className={cn(ruledList, "mt-3")}>
             {waiting.map((person) => (
               <Person
                 key={`${person.id}:${person.role}`}
@@ -207,7 +213,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         >
           Officers and super admins
         </h2>
-        <ul role="list" className="mt-4 grid gap-3">
+        <ul role="list" className={cn(ruledList, "mt-3")}>
           {officers.map((person) => (
             <Person
               key={`${person.id}:${person.role}`}
