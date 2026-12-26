@@ -46,7 +46,7 @@ export default async function ProgramsPage() {
         <JumpPills
           label="Programs"
           links={jumpLinks}
-          className="max-w-content mx-auto max-sm:-mx-5 max-sm:scroll-px-5 max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-2 max-sm:[scrollbar-width:none]"
+          className="max-w-content mx-auto max-sm:-mx-5 max-sm:scroll-px-5 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-2"
         />
       </div>
 
