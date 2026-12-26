@@ -304,7 +304,7 @@ describe("the member's home while a cycle is open", () => {
     answers[mine] = usual;
 
     expect(html).toContain('href="/portal/mentorship"');
-    expect(html).toContain("Meeting");
+    expect(html).toContain("KIN points");
   });
 });
 
