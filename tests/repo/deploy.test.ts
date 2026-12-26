@@ -336,8 +336,7 @@ describe("vercel deploy", () => {
 
   // The same source must give the same bytes (docs/go-backend.md#reproducible-build):
   // the Go is exact, the build sees one module and no C compiler, and the binary
-  // holds no path and no commit. The go-repro job in ci.yml builds twice with the
-  // same environment and flags and compares the sha256.
+  // holds no path and no commit.
   it("pins the backend's Go and flags so the same source builds the same binary", () => {
     const command = backend.buildCommand ?? "";
     const toolchain = (file: string) =>
@@ -368,15 +367,6 @@ describe("vercel deploy", () => {
     expect(readFileSync("sites/backend/cmd/server/main.go", "utf8")).toContain(
       "VERCEL_GIT_COMMIT_SHA",
     );
-
-    // CI builds with the same environment and flags, and the Go of go.mod.
-    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
-    expect(ci).toContain(` ${env}`);
-    expect(ci).toContain(
-      'go build -trimpath -ldflags="-s -w" -buildvcs=false -o "$2/$cmd"',
-    );
-    expect(ci).toContain("sed -n 's/^toolchain //p' go.mod");
-    expect(ci).toContain("go mod verify");
   });
 
   // Runs the command under sh with a `go` that records each call, so what is

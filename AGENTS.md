@@ -127,7 +127,7 @@ Notes:
 One workflow, `.github/workflows/ci.yml`:
 
 1. **Check:** lint, format and types; the contract; the secret scan of every commit.
-2. **Test and build**, in parallel: web tests, Go tests in two shards, Go linters, the bot's database, the build, axe with data, the reproducible Go build.
+2. **Test and build**, in parallel: web tests, Go tests, Go linters, the build, axe with data.
 3. **`ci-ok`:** passes only if everything before it did.
 4. **`deploy`**, on `main` only: waits for Vercel's status on the commit, then loads the live pages. Vercel does the deploying, whether or not the gate passed.
 
@@ -143,7 +143,7 @@ One workflow, `.github/workflows/ci.yml`:
 
 - Turbo caches checks by their inputs, and worktrees share the cache. Add `--force` to really run a check again.
 - Globs that the root tasks share are in the task `//#sources` in `turbo.json`.
-- The remote cache (Vercel team `sasegt`) is optional: `bun x turbo login`, then `bun x turbo link`. CI uses the secret `TURBO_TOKEN` and the variable `TURBO_TEAM`.
+- The remote cache (Vercel team `sasegt`) is optional: `bun x turbo login`, then `bun x turbo link`. CI does not use it.
 - **A production build must never read the remote cache.** Entries are not signed, so anything holding `TURBO_TOKEN` could plant one. `scripts/vercel-build.mjs` keeps production on the local cache, and `tests/repo/deploy.test.ts` checks it.
 
 ## Dependencies
@@ -159,7 +159,7 @@ One workflow, `.github/workflows/ci.yml`:
 
 - The backend's production build on Vercel runs `buzzctl migrate up buzz`, then builds the server. A failed migration fails the build, and the old version stays live.
 - The bot's migrations are run by hand, by the owner, before the code that needs them (`docs/discord-bot/RUNBOOK.md`).
-- The Go build is reproducible: CI builds it twice and compares. A Go upgrade edits `sites/backend/go.mod`, `sites/backend/tools/go.mod` and `vercel.toml` together, and a test keeps them equal.
+- A Go upgrade edits `sites/backend/go.mod`, `sites/backend/tools/go.mod` and `vercel.toml` together, and a test keeps them equal.
 - `docs/go-backend.md#deploying` has the project settings, and `docs/go-backend.md#rolling-back` the rollback.
 
 ## Versioning

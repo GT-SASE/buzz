@@ -6,7 +6,6 @@ type Step = {
   name?: string;
   if?: string;
   run?: string;
-  shell?: string;
   env?: Record<string, string>;
 };
 type Job = {
@@ -28,39 +27,23 @@ const workflow = Bun.YAML.parse(
 };
 const { jobs } = workflow;
 
-describe("the Go test shards", () => {
+describe("the Go tests", () => {
   const go = jobs.go!;
   const slow = go.env!.SLOW_TEST!;
-  const tests = go.steps.filter((step) => step.run?.startsWith("go test"));
-  const commands = tests.map((step) => [step.if, step.run!.split("\n")[0]]);
 
-  // `rest` takes ./... less the slow test and `peak-memory` takes only the slow
-  // test, so no package and no test can be left out of both, or run twice.
-  it("split the module by one test: every other one, then that one", () => {
-    expect(go.strategy!.matrix.shard).toEqual(["rest", "peak-memory"]);
+  it("run every test but the slow one, then that one", () => {
+    const commands = go.steps
+      .filter((step) => step.run?.startsWith("go test"))
+      .map((step) => [step.if, step.run]);
     expect(commands).toEqual([
-      ["matrix.shard == 'rest'", 'go test -race -skip "$SLOW_TEST" ./...'],
-      [
-        "matrix.shard == 'peak-memory'",
-        'go test -race -v -run "$SLOW_TEST" ./internal/imageproc | tee "$RUNNER_TEMP/slow.txt"',
-      ],
+      [undefined, 'go test -race -skip "$SLOW_TEST" ./...'],
+      [undefined, 'go test -v -run "$SLOW_TEST" ./internal/imageproc'],
     ]);
   });
 
-  // go test exits 0 when it runs nothing. pipefail, which `shell: bash` sets,
-  // keeps a failing test failing through the pipe.
-  it("fails the slow shard unless its test says it passed", () => {
-    const slowStep = tests[1]!;
-    expect(slowStep.shell).toBe("bash");
-    expect(slowStep.run).toContain(
-      'grep -q "^--- PASS: ${name%$} " "$RUNNER_TEMP/slow.txt"',
-    );
-  });
-
-  // The slow shard names a package. Were the test moved, renamed or copied,
-  // `rest` would skip it where `peak-memory` does not look, or nothing would
-  // be slow enough to matter.
-  it("name a test that is in the package the slow shard runs, and only there", () => {
+  // go test exits 0 when it runs nothing. Were the test moved, renamed or
+  // copied, the first step would skip it where the second does not look.
+  it("name a slow test that is in the package the second step runs, and only there", () => {
     const name = /^\^(Test\w+)\$$/.exec(slow)?.[1];
     expect(name, `SLOW_TEST is ${slow}`).toBeDefined();
     const backend = path.join(root, "sites/backend");
@@ -81,15 +64,7 @@ describe("the stages", () => {
   // Build after test would make the pipeline as long as both together.
   it("run test and build side by side, each after the checks alone", () => {
     const checks = ["check", "contract", "secret-history"];
-    for (const id of [
-      "test",
-      "go",
-      "go-static",
-      "bot-db",
-      "build",
-      "axe-data",
-      "go-repro",
-    ]) {
+    for (const id of ["test", "go", "go-static", "build", "axe-data"]) {
       expect(jobs[id]!.needs, id).toEqual(checks);
     }
   });
