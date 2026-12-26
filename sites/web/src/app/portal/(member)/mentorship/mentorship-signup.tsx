@@ -118,11 +118,12 @@ function MentorshipSignupForm({
         )}
 
         {locked ? (
-          <p className="text-ink-muted text-body-sm mt-8">
-            {row.groupId
-              ? "To change your role or withdraw, leave your kin group below."
-              : "Ask an officer to change your role or withdraw."}
-          </p>
+          // In a group, the line beside Leave group says what to do.
+          !row.groupId && (
+            <p className="text-ink-muted text-body-sm mt-8">
+              Ask an officer to change your role or withdraw.
+            </p>
+          )
         ) : (
           <form
             className="mt-6 grid gap-5"

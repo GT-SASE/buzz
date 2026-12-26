@@ -134,22 +134,27 @@ export function KinGroups({
               </li>
             ))}
           </ul>
-          <ConfirmDialog
-            title={`Leave ${mine.name}?`}
-            body="If the group fills, you may not get your seat back."
-            action="Leave group"
-            danger
-            onConfirm={() => leave.mutate({})}
-          >
-            <SoftButton
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              className="text-ink-muted mt-3 h-11 px-0"
+          <div className="mt-3 flex flex-wrap items-center gap-x-4">
+            <ConfirmDialog
+              title={`Leave ${mine.name}?`}
+              body="If the group fills, you may not get your seat back."
+              action="Leave group"
+              danger
+              onConfirm={() => leave.mutate({})}
             >
-              {leave.isPending ? "Leaving..." : "Leave group"}
-            </SoftButton>
-          </ConfirmDialog>
+              <SoftButton
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                className="text-ink-muted h-11 px-0"
+              >
+                {leave.isPending ? "Leaving..." : "Leave group"}
+              </SoftButton>
+            </ConfirmDialog>
+            <p className="text-ink-muted text-body-sm">
+              Leave your group to switch, change role or withdraw.
+            </p>
+          </div>
         </section>
       )}
 
@@ -160,13 +165,13 @@ export function KinGroups({
             {term}
           </span>
         </h2>
-        <p className="text-ink-muted text-body-sm mt-2">
-          {mine
-            ? "To switch, leave your group first."
-            : signedUp
+        {!mine && (
+          <p className="text-ink-muted text-body-sm mt-2">
+            {signedUp
               ? "An officer places members in invite-only groups."
               : "Sign up above first."}
-        </p>
+          </p>
+        )}
         <p className="text-ink-muted text-body-sm mt-1">
           Groups change every semester; signups and points last the school year.
         </p>
