@@ -18,8 +18,7 @@ import { cn } from "~/lib/utils";
 export const metadata = withOwnShareImage(
   pageMetadata({
     title: "About | SASE at Georgia Tech",
-    description:
-      "SASE at Georgia Tech is the campus chapter of the Society of Asian Scientists and Engineers. Our mission, our history, and how the chapter is run.",
+    description: "The mission and history of SASE at Georgia Tech.",
     path: "/about",
   }),
 );
@@ -30,7 +29,7 @@ export default function AboutPage() {
       <JsonLd data={breadcrumbSchema("About", "/about")} />
       <PageHeader
         title="About SASE GT"
-        body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit for Asian heritage students and professionals in STEM."
+        body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit."
       >
         <PhotoFrame
           photo={photos.workshop}
@@ -50,14 +49,11 @@ export default function AboutPage() {
             <h2 className={posterHeading}>History</h2>
             <div className="text-lead mt-6 space-y-5">
               <p>
-                SASE was founded nationally in November 2007. The Georgia Tech
-                chapter started that year, one of the oldest in the nation, and
-                hosted the SASE Southeast Regional Conference in 2017 and 2019.
+                SASE was founded in November 2007, and the Georgia Tech chapter
+                the same year. We hosted the Southeast Regional Conference in
+                2017 and 2019.
               </p>
-              <p>
-                An elected executive board and its committees run the chapter.
-                Every year has a fall kickoff and a spring banquet.
-              </p>
+              <p>Every year has a fall kickoff and a spring banquet.</p>
             </div>
           </div>
           <PhotoFrame
@@ -71,7 +67,7 @@ export default function AboutPage() {
       <ClosingBand title="Come to a meeting.">
         <Button href={joinHref}>Join SASE</Button>
         <Button href="/programs" variant="frame" className="bg-white">
-          See the programs
+          Our programs
         </Button>
       </ClosingBand>
     </>

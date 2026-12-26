@@ -20,7 +20,6 @@ describe("the member resume form", () => {
     });
 
     expect(await screen.findByLabelText("PDF")).toBeTruthy();
-    expect(screen.getByText("Choose a PDF to enable upload.")).toBeTruthy();
     expect(
       screen
         .getByRole("button", { name: "Upload resume" })

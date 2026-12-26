@@ -8,8 +8,7 @@ import { withOwnShareImage } from "~/lib/own-share-image";
 export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Status | SASE at Georgia Tech",
-    description:
-      "Whether the SASE at Georgia Tech website is up, and its uptime over the last 90 days.",
+    description: "SASE at Georgia Tech website uptime over the last 90 days.",
     path: "/status",
   }),
 );

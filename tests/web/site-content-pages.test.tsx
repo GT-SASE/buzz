@@ -64,7 +64,7 @@ describe("an emptied FAQ", () => {
     expect(container.querySelectorAll("details")).toHaveLength(0);
     expect(heading("Joining & membership")).toBeNull();
     expect(link("Joining & membership")).toBeNull();
-    expect(link("Another question?")).not.toBeNull();
+    expect(link("Ask us")).not.toBeNull();
     expect(graphs(container).map((graph) => graph["@type"])).toEqual([
       "BreadcrumbList",
     ]);
@@ -108,7 +108,7 @@ describe("emptied sponsor tiers", () => {
     rows.set("sponsorTiers", { tiers: [] });
     render(await SponsorsPage());
 
-    expect(heading("Pick a level, or ask for something custom")).toBeNull();
+    expect(heading("Tiers")).toBeNull();
     expect(link("See the tiers")).toBeNull();
   });
 
@@ -124,10 +124,11 @@ describe("emptied sponsor tiers", () => {
     rows.set("sponsorTiers", {
       tiers: [{ tier: "Platinum", amount: "$9,000", perks: [] }],
     });
-    render(await SponsorsPage());
+    const { container } = render(await SponsorsPage());
 
     expect(heading("Platinum")).not.toBeNull();
-    expect(screen.queryByText("Includes")).toBeNull();
+    // The tiers are a list, and each tier's perks a list inside it.
+    expect(container.querySelector("ul ul")).toBeNull();
   });
 
   it("are replaced by the saved ones otherwise", async () => {
@@ -137,7 +138,7 @@ describe("emptied sponsor tiers", () => {
     render(await SponsorsPage());
 
     expect(heading("Platinum")).not.toBeNull();
-    expect(link("Start with Platinum")).not.toBeNull();
+    expect(link("Choose Platinum")).not.toBeNull();
     expect(heading("Buzz")).toBeNull();
   });
 });
@@ -186,9 +187,7 @@ describe("emptied social links", () => {
 
     expect(link(/Join the server/)).toBeNull();
     expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
-    expect(
-      screen.getByText(/The invite link is not up right now/),
-    ).toBeTruthy();
+    expect(screen.getByText("No invite link right now.")).toBeTruthy();
   });
 
   it("are replaced by the saved ones in the footer, with the packet", async () => {

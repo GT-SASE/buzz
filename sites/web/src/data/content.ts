@@ -25,19 +25,16 @@ export const missionPillars = [
     icon: "cap",
     title: "Prepare",
     body: "Prepare Asian heritage scientists and engineers for success in the global business world through technical, professional, and leadership development.",
-    line: "Technical, professional, and leadership development.",
   },
   {
     icon: "globe",
     title: "Celebrate",
     body: "Celebrate diversity on campus and in the workplace, and build a community where students of every background belong.",
-    line: "Diversity on campus and in the workplace.",
   },
   {
     icon: "handshake",
     title: "Contribute",
     body: "Contribute to the Georgia Tech and greater Atlanta communities through outreach, service, and STEM education for the next generation.",
-    line: "Outreach, service, and STEM education.",
   },
 ] as const;
 
@@ -49,7 +46,7 @@ export const programs = [
     title: "Professional Development",
     body: "Resume reviews, mock interviews, and recruiter info sessions.",
     detail:
-      "Workshops run in the first half of fall: resume line edits with industry mentors, behavioral and technical mock interviews, and closed info sessions hosted by partner companies. Bring a resume draft in any state; no internship needed.",
+      "First half of fall: resume edits with industry mentors, behavioral and technical mock interviews, and closed info sessions with partner companies. Any resume draft works.",
   },
   {
     slug: "mentorship",
@@ -57,7 +54,7 @@ export const programs = [
     title: "SASE KIN",
     body: "Small kin groups, new every semester.",
     detail:
-      "Sign up in the member portal as a mentor or mentee. Groups of underclassmen and upperclassmen, some with an alum in industry, are new every semester and set their own meeting times.",
+      "Groups of underclassmen and upperclassmen, some with an alum in industry. New every semester, on their own schedule. Sign up as a mentor or mentee.",
   },
   {
     slug: "technical-projects",
@@ -65,7 +62,7 @@ export const programs = [
     title: "Technical Projects",
     body: "Team projects in software, hardware, and data.",
     detail:
-      "Teams of four to six pick a software, hardware, or data project in the first weeks and finish it by the end-of-year showcase. Beginners work with experienced members.",
+      "Teams of four to six build a software, hardware, or data project for the end-of-year showcase. Beginners work with experienced members.",
   },
   {
     slug: "community-service",
@@ -73,7 +70,7 @@ export const programs = [
     title: "Community Service",
     body: "K-12 STEM outreach and local volunteering.",
     detail:
-      "Hands-on STEM outreach for Atlanta-area K-12 students and volunteer days at local nonprofits. Sessions are short, and you can come to just one.",
+      "Hands-on STEM outreach for Atlanta-area K-12 students, and volunteer days at local nonprofits. You can come to just one.",
   },
   {
     slug: "socials",
@@ -89,7 +86,7 @@ export const programs = [
     title: "Conferences",
     body: "SASE national and regional conferences.",
     detail:
-      "Delegations go to the SASE National Convention and the Southeast Regional Conference for the career fair and workshops. The board announces travel and any cost help each semester.",
+      "Career fair and workshops at the SASE National Convention and Southeast Regional Conference. The board announces travel and any cost help each semester.",
   },
 ] as const;
 

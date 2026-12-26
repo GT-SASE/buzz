@@ -311,9 +311,7 @@ describe("a page that prefetches, and the client components that read it", () =>
     expect(
       (screen.getByLabelText("Graduation year") as HTMLInputElement).value,
     ).toBe("2028");
-    expect(
-      screen.getByText(/You hold President on the current board/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Shown on the public board page/)).toBeTruthy();
     expect(browserCalls()).toEqual([]);
   });
 

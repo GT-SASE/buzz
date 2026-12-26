@@ -77,7 +77,7 @@ describe("RosterMetrics", () => {
     renderMetrics();
 
     expect(
-      await screen.findByRole("heading", { name: "Roster at a glance" }),
+      await screen.findByRole("heading", { name: "Roster figures" }),
     ).toBeTruthy();
     expect(await screen.findByText("40")).toBeTruthy();
     expect(screen.getByText("3 officers")).toBeTruthy();
@@ -144,7 +144,7 @@ describe("RosterMetrics", () => {
     };
     renderMetrics();
 
-    expect(await screen.findByText("Nobody has signed in yet.")).toBeTruthy();
+    expect(await screen.findByText("No members yet.")).toBeTruthy();
     expect(screen.queryByText("Distinguished")).toBeNull();
   });
 });

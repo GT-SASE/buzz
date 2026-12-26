@@ -86,7 +86,7 @@ export function PageHistory({ pageId }: { pageId: string }) {
               {version.state !== "draft" && (
                 <ConfirmDialog
                   title={`Restore v${version.number}?`}
-                  body="Its text becomes a new draft. The live page does not change until you publish, and any draft you have open stays in the history."
+                  body="It becomes a new draft; the live page changes when you publish. Your open draft stays in the history."
                   action="Restore as draft"
                   onConfirm={() =>
                     restore.mutate({ id: pageId, number: version.number })

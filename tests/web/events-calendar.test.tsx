@@ -178,10 +178,10 @@ describe("Events calendar", () => {
     const { container } = await month("2027-01");
 
     const note = screen.getByRole("note");
-    expect(note.textContent).toContain("Nothing scheduled in January 2027.");
+    expect(note.textContent).toContain("No events in January 2027.");
     expect(
       within(note)
-        .getByRole("link", { name: "See past events" })
+        .getByRole("link", { name: "Past events" })
         .getAttribute("href"),
     ).toBe("/events#past");
     expect(dayLinks(container)).toEqual([]);
@@ -330,7 +330,7 @@ describe("Events page past events", () => {
     const view = await pastSection();
 
     expect(view.section.textContent).toContain("No past events yet.");
-    expect(screen.getByText(/Nothing scheduled in/)).toBeTruthy();
+    expect(screen.getByText(/No events in/)).toBeTruthy();
   });
 });
 

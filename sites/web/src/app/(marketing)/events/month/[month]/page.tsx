@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     ...pageMetadata({
       title: `${label} events | ${site.name}`,
-      description: `Every SASE at Georgia Tech event in ${label}, on a calendar.`,
+      description: `SASE at Georgia Tech events in ${label}.`,
       path: eventMonthPath(month),
     }),
     // One page per month with no end: worth a visit, not worth a search

@@ -163,8 +163,7 @@ function useCastVote() {
 function VoteRecorded() {
   return (
     <p className="text-ink-muted text-body-sm">
-      Your vote is recorded. Ballots are final and secret: nobody, you included,
-      can look up which candidate you chose.
+      Vote recorded. Ballots are final, and nobody can look up your choice.
     </p>
   );
 }
@@ -268,21 +267,19 @@ function RankedBallot({
                 id={`vote-hint-${position.id}`}
                 className="text-ink-muted text-body-sm"
               >
-                Choose a candidate to cast your vote.
+                Choose a candidate.
               </p>
             )}
             {full && (
               <p className="text-ink-muted text-body-sm">
-                You have ranked {seats}. Tap one again to remove it.
+                Tap one again to remove it.
               </p>
             )}
             <ConfirmDialog
               title="Cast this ballot?"
               body={
                 <>
-                  <span className="block">
-                    This is your {position.title} vote, in this order:
-                  </span>
+                  <span className="block">For {position.title}, in order:</span>
                   {picked.map((candidate, i) => (
                     <span
                       key={candidate.id}
@@ -292,7 +289,7 @@ function RankedBallot({
                     </span>
                   ))}
                   <span className="mt-2 block">
-                    Ballots are final and secret, so it cannot be changed.
+                    Ballots are final and secret.
                   </span>
                 </>
               }
@@ -333,9 +330,7 @@ function Ballot({
 
   if (position.candidates.length === 0) {
     return (
-      <p className="text-ink-muted text-body-sm mt-3">
-        Nobody is on the ballot for this position.
-      </p>
+      <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>
     );
   }
 
@@ -388,12 +383,12 @@ function Ballot({
                 id={`vote-hint-${position.id}`}
                 className="text-ink-muted text-body-sm"
               >
-                Choose a candidate to cast your vote.
+                Choose a candidate.
               </p>
             )}
             <ConfirmDialog
               title={`Vote for ${chosen?.name ?? "this candidate"}?`}
-              body={`This is your ${position.title} vote. Ballots are final and secret, so it cannot be changed.`}
+              body={`For ${position.title}. Ballots are final and secret.`}
               action="Cast vote"
               onConfirm={() => {
                 if (choice)
@@ -426,9 +421,7 @@ function Ballot({
 function Results({ position }: { position: Position }) {
   if (position.candidates.length === 0) {
     return (
-      <p className="text-ink-muted text-body-sm mt-3">
-        Nobody ran for this position.
-      </p>
+      <p className="text-ink-muted text-body-sm mt-3">No candidates.</p>
     );
   }
 
@@ -523,22 +516,21 @@ function ElectionCard({
       {election.phase === "voting" && !eligible && (
         <p className="text-ink-muted text-body-sm mt-3">
           {election.rollFrozen
-            ? "The voter list was frozen when voting opened, and you were not on it."
+            ? "You were not on the voter list when voting opened."
             : `Voting needs ${needed(election.minCheckIns)} this school year.`}{" "}
-          Check-ins after voting opens do not change the list.
+          Later check-ins do not count.
         </p>
       )}
       {election.phase === "nominating" && (
         <p className="text-ink-muted text-body-sm mt-3">
           {eligible
-            ? `You have ${needed(election.minCheckIns)}, so you will be on the voter list when voting opens.`
-            : `Voting will need ${needed(election.minCheckIns)} this school year, counted when voting opens. You have ${checkIns}.`}
+            ? "You have enough check-ins to vote."
+            : `Voting needs ${needed(election.minCheckIns)} this school year, counted when voting opens. You have ${checkIns}.`}
         </p>
       )}
       {election.phase === "closed" && (
         <p className="text-ink-muted text-body-sm mt-3">
-          Voting is closed. Officers are counting, and results will show here
-          once published.
+          Results are being counted.
         </p>
       )}
 
@@ -603,16 +595,12 @@ export function ElectionsView() {
   const { year, checkIns, elections } = current.data;
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-5 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
-      <PageTitle
-        kicker={`Elections · ${year}`}
-        title="Elect next year's board."
-        body="Run for a position with a short statement; officers approve the ballot. Members with enough event check-ins this school year can vote, once per position. Ballots are secret."
-      />
+      <PageTitle kicker={year} title="Elections" />
 
       {elections.length === 0 ? (
         <div className={cn(emptyPanel, "mt-6")}>
           <p className="text-navy-deep text-h3 font-extrabold">
-            No election yet.
+            No elections yet.
           </p>
         </div>
       ) : (

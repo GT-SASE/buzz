@@ -257,9 +257,6 @@ describe("the officer's event list", () => {
 
     await user.click(await screen.findByRole("button", { name: "Open" }));
     expect(await screen.findByText("No open events.")).toBeTruthy();
-    expect(
-      screen.getByText("The other event is under a different filter."),
-    ).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Show all events" }));
     expect((await screen.findAllByText("Old social")).length).toBeGreaterThan(

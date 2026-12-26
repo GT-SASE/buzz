@@ -17,11 +17,11 @@ import {
  */
 function Panel({
   title,
-  where,
+  note,
   children,
 }: {
   title: string;
-  where: string;
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -32,7 +32,7 @@ function Panel({
         <span className="bg-gold-bright ml-3 hidden rounded-full px-3 py-1 align-middle text-xs font-bold group-has-data-unsaved:inline-block">
           Unsaved changes
         </span>
-        <p className="text-ink-muted text-body-sm mt-1">{where}</p>
+        {note && <p className="text-ink-muted text-body-sm mt-1">{note}</p>}
       </summary>
       <div className="border-navy-deep border-t-2 p-4 sm:p-5">{children}</div>
     </details>
@@ -43,34 +43,25 @@ function Panel({
 export function SiteContentEditor({ defaults }: { defaults: SiteSections }) {
   return (
     <div className="grid gap-4">
-      <Panel
-        title="FAQ"
-        where="The FAQ page, and the questions repeated on the Join page."
-      >
+      <Panel title="FAQ">
         <SectionEditor spec={faqSpec} fallback={defaults.faq} />
       </Panel>
       <Panel
         title="Sponsor tiers"
-        where="The Sponsors page. The first tier is shown as the signature one."
+        note="The first tier is shown as the signature one."
       >
         <SectionEditor spec={tierSpec} fallback={defaults.sponsorTiers} />
       </Panel>
-      <Panel
-        title="Sponsors and packet"
-        where="Partner logos on the Sponsors page, and the sponsorship packet link."
-      >
+      <Panel title="Sponsors and packet">
         <SectionEditor spec={sponsorSpec} fallback={defaults.sponsors} />
       </Panel>
-      <Panel
-        title="Social links"
-        where="The footer of every page, the Discord page and the other join links."
-      >
+      <Panel title="Social links">
         <SectionEditor spec={linkSpec} fallback={defaults.links} />
       </Panel>
-      <Panel title="Programs" where="The home page and the Programs page.">
+      <Panel title="Programs">
         <SectionEditor spec={programSpec} fallback={defaults.programs} />
       </Panel>
-      <Panel title="Trip gallery" where="The photos on the Programs page.">
+      <Panel title="Trip gallery">
         <SectionEditor spec={gallerySpec} fallback={defaults.gallery} />
       </Panel>
     </div>

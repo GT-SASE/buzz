@@ -139,7 +139,7 @@ function CommitteeApplyFields({
         <PageTitle
           kicker={data.label}
           title="Not recruiting right now."
-          body="Events, Marketing, Treasury and the website team recruit once a semester. Watch the Discord."
+          body="Committees recruit once a semester. Watch the Discord."
         />
       </div>
     );
@@ -151,12 +151,9 @@ function CommitteeApplyFields({
         kicker={data.label}
         title={data.open ? "Apply to a committee." : "Committee applications."}
         body={
-          <>
-            For {shown.map((committee) => committee.title).join(", ")}.{" "}
-            {data.open
-              ? `Closes ${formatDeadline(data.closesAt)}. We will reach out to schedule a call.`
-              : "Recruiting for this cycle is over."}
-          </>
+          data.open
+            ? `Closes ${formatDeadline(data.closesAt)}. We will reach out to schedule a call.`
+            : `Closed ${formatDate(data.closesAt)}.`
         }
       />
 
@@ -174,25 +171,15 @@ function CommitteeApplyFields({
             {statusLabel[row.status]}
           </Badge>
           <p className="text-ink-muted text-body-sm mt-3">
-            Saved {formatDate(row.submittedAt)}. Name and email come from the
-            Google account you signed in with.
+            Saved {formatDate(row.submittedAt)}. Name and email come from your
+            Google account.
           </p>
         </div>
       )}
 
-      {!data.open && (
-        <p className="text-ink-muted text-body-sm mt-8">
-          This cycle closed {formatDate(data.closesAt)}.{" "}
-          {row
-            ? "Your answers are still on file."
-            : "The next recruiting cycle will open here."}
-        </p>
-      )}
-
       {locked && (
         <p className="text-ink-muted text-body-sm mt-8">
-          An officer has this in review. If something should change, ask them.
-          You cannot edit from here once a callback is underway.
+          In review. Ask an officer for any changes.
         </p>
       )}
 
@@ -262,7 +249,7 @@ function CommitteeApplyFields({
               className="mt-2 h-11 text-base"
             />
             <p className="text-ink-muted text-body-sm mt-1.5">
-              We will use a Discord channel for the committee.
+              Committees use Discord.
               {discordHref && (
                 <>
                   {" "}
@@ -479,7 +466,7 @@ function CommitteeApplyFields({
               id="committee-submit-hint"
               className="text-ink-muted text-body-sm"
             >
-              Choose at least one committee to submit.
+              Choose at least one committee.
             </p>
           )}
 
@@ -505,7 +492,7 @@ function CommitteeApplyFields({
       {canEdit && row?.status === "submitted" && (
         <ConfirmDialog
           title="Withdraw your application?"
-          body="Officers will no longer review it. You can submit again while applications are open."
+          body="You can submit again while applications are open."
           action="Withdraw"
           danger
           onConfirm={() => withdraw.mutate({})}

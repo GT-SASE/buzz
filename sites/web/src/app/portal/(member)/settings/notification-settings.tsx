@@ -42,12 +42,12 @@ const switches = [
   {
     name: "eventEmails",
     title: "Event changes",
-    body: "When an event you RSVPed to moves, changes place or is cancelled. Turned off, your calendar keeps the old entry.",
+    body: "When an event you RSVPed to moves or is cancelled. If off, your calendar keeps the old entry.",
   },
   {
     name: "electionEmails",
     title: "Elections",
-    body: "When nominations open, voting opens and results are published.",
+    body: "Nominations, voting and results.",
   },
 ] as const;
 
@@ -82,7 +82,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
   return (
     <div className="mx-auto w-full max-w-lg px-5 pb-10 sm:px-6">
       <h2 className="text-navy-deep border-navy-deep border-b-2 pb-2 text-xl font-extrabold tracking-tight">
-        Email from the chapter.
+        Emails.
       </h2>
 
       <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
@@ -118,8 +118,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
         <div className="border-navy-deep bg-dino-pale rounded-[1.125rem] border-2 p-4">
           <p className="text-navy-deep font-semibold">Committee application</p>
           <p className="text-ink-muted text-body-sm mt-1">
-            You always get the decision on an application you submitted. This
-            cannot be turned off.
+            You always get the decision on your application.
           </p>
         </div>
 

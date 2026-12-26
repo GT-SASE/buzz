@@ -209,14 +209,14 @@ export function EventsCalendar({
               className="border-navy-deep bg-dino-pale border-y-2 px-5 py-6 md:border-b-0 md:px-7"
             >
               <p className="text-h3 font-black tracking-tight">
-                Nothing scheduled in {label}.
+                No events in {label}.
               </p>
               <p className="mt-2">
                 <Link
                   href="/events#past"
                   className="decoration-gold-bright hover:text-gold-ink active:text-navy text-body-sm inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
                 >
-                  See past events
+                  Past events
                 </Link>
               </p>
             </div>

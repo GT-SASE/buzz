@@ -97,7 +97,6 @@ export function SiteNavShell({
   const menusRef = useRef<HTMLUListElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const descriptionId = useId();
 
   // The dropdowns are native <details>, so they open without any script. This
   // only adds what <details> lacks: closing on a press or focus outside, and
@@ -296,7 +295,6 @@ export function SiteNavShell({
         <dialog
           ref={sheetRef}
           aria-labelledby={titleId}
-          aria-describedby={descriptionId}
           onClick={(event) => {
             const target = event.target as Element;
             if (target === event.currentTarget || target.closest("a")) {
@@ -313,9 +311,6 @@ export function SiteNavShell({
               >
                 Site menu
               </h2>
-              <p id={descriptionId} className="sr-only">
-                Chapter pages, how to join, and how to reach us.
-              </p>
               <button
                 type="button"
                 aria-label="Close menu"
@@ -379,9 +374,6 @@ export function SiteNavShell({
               })}
 
               <div className="mt-6 px-3">
-                <p className="text-eyebrow tracking-caps text-ink-muted font-semibold uppercase">
-                  Get in touch
-                </p>
                 <a
                   href={`mailto:${site.email}`}
                   className="text-navy decoration-gold hover:text-gold-ink active:text-navy-deep text-body-sm mt-1 inline-flex min-h-11 items-center rounded-sm py-2 font-semibold underline decoration-2 underline-offset-4 transition-colors"

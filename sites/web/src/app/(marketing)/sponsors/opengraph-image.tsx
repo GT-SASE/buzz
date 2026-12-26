@@ -8,6 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Sponsors",
     title: "Sponsors.",
-    subtitle: "Put your company in front of hundreds of Georgia Tech students.",
+    subtitle: "Sponsor the Georgia Tech chapter.",
   });
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PortalHeader } from "~/app/portal/_components/portal-ui";
@@ -31,20 +30,10 @@ function AdminMentorshipBody() {
     <HydrateClient>
       <PortalHeader
         title="Kin groups"
-        body="Groups change every semester; signups and KIN points last the school year. Tap +5 after a meeting."
+        body="Groups last a semester. Signups and KIN points last the school year."
       />
       <Section size="sm">
         <KinAdmin currentSemester={currentSemester} />
-        <p className="text-ink-muted text-body-sm mt-8">
-          Officers can join a kin group too. They can{" "}
-          <Link
-            href="/portal/mentorship"
-            className="text-navy-deep font-semibold underline underline-offset-4"
-          >
-            sign up here
-          </Link>
-          .
-        </p>
       </Section>
     </HydrateClient>
   );

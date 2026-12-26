@@ -21,13 +21,10 @@ function Figures({ data }: { data: ChapterOverview }) {
       <div className="border-navy-deep rounded-[1.125rem] border-2 bg-white p-6">
         <p className="text-navy-deep text-h3 font-extrabold">No events yet.</p>
         <p className="text-ink-muted text-body max-w-measure mt-3">
-          Attendance figures appear here once the first event is on the
-          calendar.{" "}
           <span className="text-navy-deep font-semibold tabular-nums">
             {members.total}
           </span>{" "}
-          {members.total === 1 ? "member has" : "members have"} signed in to the
-          portal so far.
+          {members.total === 1 ? "member" : "members"}
         </p>
       </div>
     );
@@ -91,14 +88,9 @@ export function Overview() {
       className="border-navy-deep bg-dino-pale border-b-2"
     >
       <div className="max-w-content mx-auto px-5 py-8 sm:px-6 sm:py-10">
-        <div className="mb-6 flex items-center justify-between">
-          <h2
-            id="chapter-overview-heading"
-            className="text-navy-deep text-lg font-extrabold tracking-tight"
-          >
-            Chapter at a glance
-          </h2>
-        </div>
+        <h2 id="chapter-overview-heading" className="sr-only">
+          Chapter figures
+        </h2>
 
         {/* One live region that outlives every state, so the figures landing
             after the skeleton are actually announced. */}
@@ -109,8 +101,7 @@ export function Overview() {
             <Figures data={overview.data} />
           ) : overview.error ? (
             <p className="text-ink-muted text-body-sm">
-              Chapter figures are unavailable right now. The events are
-              unaffected.
+              Chapter figures could not load.
             </p>
           ) : (
             <OverviewSkeleton />

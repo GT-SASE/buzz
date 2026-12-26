@@ -42,11 +42,7 @@ async function SettingsBody() {
   return (
     <HydrateClient>
       <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-8 sm:px-6 sm:pt-10">
-        <PageTitle
-          kicker="Settings"
-          title="Your account."
-          body="Each section saves on its own."
-        />
+        <PageTitle title="Settings" />
       </div>
       <NotificationSettings />
       <ProfileSettings />

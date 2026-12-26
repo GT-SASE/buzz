@@ -121,12 +121,9 @@ describe("packetAction", () => {
 });
 
 describe("/sponsors", () => {
-  it("invites the first partner when there are none, with no logo wall", async () => {
+  it("asks for the packet when there are no partners, with no logo wall", async () => {
     const { container, getByRole, queryByText } = render(await SponsorsPage());
 
-    expect(
-      getByRole("heading", { name: "Become our first partner." }),
-    ).toBeTruthy();
     expect(queryByText("Our partners")).toBeNull();
     expect(container.querySelectorAll("img")).toHaveLength(0);
     const request = getByRole("link", {
@@ -135,14 +132,11 @@ describe("/sponsors", () => {
     expect(request.getAttribute("href")).toMatch(/^mailto:/);
   });
 
-  it("shows the wall and drops the invitation once partners exist", async () => {
+  it("shows the wall once partners exist", async () => {
     save(partners);
-    const { container, getByRole, queryByRole } = render(await SponsorsPage());
+    const { container, getByRole } = render(await SponsorsPage());
 
     expect(getByRole("heading", { name: "Our partners" })).toBeTruthy();
-    expect(
-      queryByRole("heading", { name: "Become our first partner." }),
-    ).toBeNull();
     expect(container.querySelectorAll("img")).toHaveLength(3);
   });
 

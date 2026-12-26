@@ -170,9 +170,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
       )}
 
       {rows.length === 0 ? (
-        <p className="text-ink-muted text-body">
-          Nobody has applied this cycle yet.
-        </p>
+        <p className="text-ink-muted text-body">No applications yet.</p>
       ) : (
         <>
           <ul className="grid gap-4 md:hidden">

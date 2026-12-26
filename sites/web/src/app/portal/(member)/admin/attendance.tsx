@@ -137,8 +137,8 @@ function AttendanceBody({
   if (data.events === 0) {
     return (
       <p className="text-ink-muted text-body max-w-measure mt-6">
-        No countable events in this window. Campus listings without check-in and
-        archived events stay off this list.
+        No events in this window. Archived events and campus listings are not
+        counted.
       </p>
     );
   }
@@ -206,7 +206,7 @@ export function Attendance() {
               <AttendanceBody data={attendance.data} turnout={turnout.data} />
             ) : attendance.error ? (
               <p className="text-ink-muted text-body-sm mt-6">
-                Attendance for this window is unavailable right now.
+                Attendance could not load.
               </p>
             ) : (
               <>

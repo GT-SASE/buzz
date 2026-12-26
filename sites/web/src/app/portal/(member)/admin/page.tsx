@@ -39,7 +39,6 @@ async function AdminEventsBody() {
     <>
       <PortalHeader
         title="Events"
-        body="Open check-in and put the QR on a screen. Officers scan it too."
         aside={
           <Button asChild variant="outline" className="min-h-11">
             <Link href="/portal/check-in">Scan to check in</Link>

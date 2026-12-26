@@ -1,10 +1,4 @@
-import {
-  Button,
-  ClosingBand,
-  PageHeader,
-  RuledList,
-  Section,
-} from "~/components/site";
+import { Button, PageHeader, RuledList, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { inlineLink, posterHeading, sheet } from "~/components/site/layout";
 import { SponsorWall } from "~/components/site/sponsor-wall";
@@ -22,8 +16,7 @@ export const revalidate = 3600;
 export const metadata = withOwnShareImage(
   pageMetadata({
     title: "Sponsors | SASE at Georgia Tech",
-    description:
-      "Sponsor SASE at Georgia Tech and recruit from hundreds of Georgia Tech engineering, computing, science, and business students. Tiers, perks, and how to start.",
+    description: "Sponsorship tiers and perks for SASE at Georgia Tech.",
     path: "/sponsors",
   }),
 );
@@ -43,11 +36,11 @@ export default async function SponsorsPage() {
       <JsonLd data={breadcrumbSchema("Sponsors", "/sponsors")} />
       <PageHeader
         title="Sponsors"
-        body="Recruit from hundreds of Georgia Tech undergraduate and graduate students in computing, engineering, the sciences, and business."
+        body="Hundreds of Georgia Tech undergraduate and graduate students in computing, engineering, science, and business."
       />
 
       {tiers.length > 0 && (
-        <Section id="tiers" title="Pick a level, or ask for something custom">
+        <Section id="tiers" title="Tiers">
           <ul role="list" className="grid gap-5 lg:grid-cols-3">
             {tiers.map((tier, i) => {
               const top = i === 0;
@@ -74,18 +67,13 @@ export default async function SponsorsPage() {
                     {tier.amount}
                   </p>
                   {tier.perks.length > 0 && (
-                    <>
-                      <p className="text-eyebrow tracking-caps mt-6 mb-3 font-bold uppercase">
-                        Includes
-                      </p>
-                      <RuledList
-                        items={tier.perks}
-                        className={cn(
-                          "text-body [&>li]:font-medium",
-                          top && "border-white/30 [&>li]:border-white/30",
-                        )}
-                      />
-                    </>
+                    <RuledList
+                      items={tier.perks}
+                      className={cn(
+                        "text-body mt-6 [&>li]:font-medium",
+                        top && "border-white/30 [&>li]:border-white/30",
+                      )}
+                    />
                   )}
                   <div className="mt-auto pt-7">
                     <Button
@@ -93,7 +81,7 @@ export default async function SponsorsPage() {
                       variant={top ? "solid" : "frame"}
                       className="w-full justify-center"
                     >
-                      Start with {tier.tier}
+                      Choose {tier.tier}
                     </Button>
                   </div>
                 </li>
@@ -103,8 +91,7 @@ export default async function SponsorsPage() {
         </Section>
       )}
 
-      {/* Until there are logos the page invites the first partner instead: an
-          empty wall advertises that the chapter has none. */}
+      {/* An empty wall would advertise that the chapter has no partners. */}
       {hasPartners && (
         <Section tone="pale" eyebrow={year} title="Our partners">
           <SponsorWall sponsors={sponsors} />
@@ -114,11 +101,11 @@ export default async function SponsorsPage() {
       {/* With no partners the tiers above already leave the gap. */}
       <Section className={hasPartners ? undefined : "pt-0!"}>
         <div className={cn(sheet, "@container p-6 sm:p-10")}>
-          <h2 className={posterHeading}>Need a custom package?</h2>
+          <h2 className={posterHeading}>Custom packages</h2>
           <p className="text-body max-w-measure mt-4">
-            Every tier is negotiable, and single-event sponsorships are
-            available. Early partners choose their event first. Fall recruiting
-            slots are set over the summer; spring slots in December.
+            Tiers are negotiable, and you can sponsor a single event. Early
+            partners choose their event first. Fall recruiting slots are set
+            over the summer, spring slots in December.
           </p>
           <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
             <Button
@@ -140,16 +127,6 @@ export default async function SponsorsPage() {
           </div>
         </div>
       </Section>
-
-      {!hasPartners && (
-        <ClosingBand title="Become our first partner.">
-          <Button
-            href={`mailto:${site.email}?subject=${encodeURIComponent("Becoming a SASE GT partner")}`}
-          >
-            Email us
-          </Button>
-        </ClosingBand>
-      )}
     </>
   );
 }
