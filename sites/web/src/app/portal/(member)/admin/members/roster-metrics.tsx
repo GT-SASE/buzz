@@ -83,7 +83,7 @@ function Figures({ data }: { data: Metrics }) {
   }
 
   return (
-    <dl className={figureStrip}>
+    <dl className={cn(figureStrip, "lg:grid lg:grid-cols-4")}>
       <Figure
         label="members"
         value={String(data.total)}

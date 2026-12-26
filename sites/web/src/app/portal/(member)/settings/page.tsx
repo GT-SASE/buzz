@@ -44,7 +44,8 @@ async function SettingsBody() {
     <HydrateClient>
       <div className={page}>
         <PageTitle title="Settings" />
-        <div className="mt-8 grid max-w-xl gap-10">
+        {/* Each Save keeps its space while hidden, so phones add little. */}
+        <div className="mt-8 grid max-w-xl gap-3 sm:gap-10">
           <NotificationSettings />
           <ProfileSettings />
           <LeaderboardSettings />
