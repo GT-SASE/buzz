@@ -45,8 +45,8 @@ describe("MoreActions", () => {
     expect(panel()).toContain("top-full");
     await user.click(more());
 
-    more().getBoundingClientRect = () =>
-      ({ bottom: window.innerHeight - 120 }) as DOMRect;
+    more().parentElement!.getBoundingClientRect = () =>
+      ({ bottom: window.innerHeight - 280 }) as DOMRect;
     await user.click(more());
     expect(panel()).toContain("bottom-full");
   });

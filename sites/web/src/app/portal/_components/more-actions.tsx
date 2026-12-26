@@ -6,8 +6,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
-/** Room for the panel and the phone's tab bar under it, in px. */
-const ROOM_BELOW = 250;
+/**
+ * Room for a panel of three (160px) and the phone's tab bar under it (92px, and
+ * 34px more over a home indicator).
+ */
+const ROOM_BELOW = 290;
 
 /**
  * A row's direct button, with the rest behind "...". A disclosure and not a
@@ -75,8 +78,9 @@ export function MoreActions({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={label}
-        onClick={(event) => {
-          const { bottom } = event.currentTarget.getBoundingClientRect();
+        onClick={() => {
+          // The panel hangs from this box, which can be taller than the button.
+          const bottom = root.current?.getBoundingClientRect().bottom ?? 0;
           setAbove(window.innerHeight - bottom < ROOM_BELOW);
           setOpen(!open);
         }}
