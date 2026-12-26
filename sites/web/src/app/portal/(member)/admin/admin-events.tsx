@@ -7,7 +7,7 @@ import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { Plus, QrCode } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
@@ -28,6 +28,7 @@ import {
   display,
   emptyPanel,
   openSquare,
+  page,
   ruledList,
   sectionTitle,
 } from "~/app/portal/_components/styles";
@@ -54,6 +55,7 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
+import { focusIfLost } from "~/lib/focus";
 import { cn } from "~/lib/utils";
 import {
   cadenceEnum,
@@ -80,6 +82,33 @@ import {
 const CALENDAR_STALE = "The public calendar may take a moment to update.";
 
 type AdminEvent = ListedEvent;
+
+/**
+ * What a row asks of the list, which outlives it: a refetch can move an event
+ * to another group, and the row it was in unmounts.
+ */
+type ListActions = {
+  onEdit: (event: AdminEvent, button: HTMLElement) => void;
+  onToggled: (id: string, enabled: boolean) => void;
+  /** The check-in last opened or closed from this page. */
+  toggled: { id: string; enabled: boolean } | null;
+};
+
+const headingOf = (id: string) => `admin-event-${id}`;
+
+/**
+ * A row's heading. Once the list shows the check-in opened or closed, it takes
+ * focus if the button that did it is gone.
+ */
+function headingProps(event: AdminEvent, { toggled }: ListActions) {
+  const arrived =
+    toggled?.id === event.id && toggled.enabled === event.checkInEnabled;
+  return {
+    id: headingOf(event.id),
+    tabIndex: -1,
+    ref: arrived ? focusIfLost : undefined,
+  };
+}
 
 /**
  * Asks whether a change to one occurrence of a repeating event is for that
@@ -493,21 +522,27 @@ function EventForm({
   );
 }
 
-/** Create and edit share one dialog; the trigger decides which it is. */
+/** Create and edit share one dialog. */
 function EventDialog({
   event,
   trigger,
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
 }: {
   event?: AdminEvent;
-  trigger: React.ReactNode;
+  /** The button that opens it. The list opens an edit itself. */
+  trigger?: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (closing: Event) => void;
 }) {
-  const [open, setOpen] = useState(false);
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         ref={fitAboveKeyboard}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="portal-sheet max-h-[85vh] overflow-y-auto sm:max-w-2xl"
       >
         <DialogHeader>
@@ -520,7 +555,7 @@ function EventDialog({
               : "Check-in opens two hours before the start."}
           </DialogDescription>
         </DialogHeader>
-        <EventForm event={event} onDone={() => setOpen(false)} />
+        <EventForm event={event} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -578,9 +613,11 @@ const looks = {
  */
 function EventActions({
   event,
+  actions,
   block,
 }: {
   event: AdminEvent;
+  actions: ListActions;
   block?: boolean;
 }) {
   const invalidate = useInvalidate();
@@ -615,6 +652,7 @@ function EventActions({
       toast.success(
         updated.checkInEnabled ? "Check-in is open." : "Check-in is closed.",
       );
+      actions.onToggled(event.id, updated.checkInEnabled);
       await refresh();
     },
     onError: async (e) => {
@@ -684,14 +722,13 @@ function EventActions({
   );
 
   const edit = (
-    <EventDialog
-      event={event}
-      trigger={
-        <Button {...looks.menu} aria-label={`Edit ${event.title}`}>
-          Edit
-        </Button>
-      }
-    />
+    <Button
+      {...looks.menu}
+      aria-label={`Edit ${event.title}`}
+      onClick={(click) => actions.onEdit(event, click.currentTarget)}
+    >
+      Edit
+    </Button>
   );
 
   /* Archiving is reversible on purpose: an event with attendance is chapter
@@ -779,12 +816,16 @@ function EventActions({
 }
 
 /** An event whose check-in is open now: the page's one outlined block. */
-function OpenEvent({ event }: { event: AdminEvent }) {
-  const headingId = useId();
-
+function OpenEvent({
+  event,
+  actions,
+}: {
+  event: AdminEvent;
+  actions: ListActions;
+}) {
   return (
     <section
-      aria-labelledby={headingId}
+      aria-labelledby={headingOf(event.id)}
       className="border-navy-deep grid gap-4 border-2 p-4 @2xl:grid-cols-[minmax(0,1fr)_auto_16rem] @2xl:items-center @2xl:gap-8 @2xl:p-6"
     >
       <div className="min-w-0">
@@ -793,7 +834,7 @@ function OpenEvent({ event }: { event: AdminEvent }) {
           Check-in open
         </p>
         <h2
-          id={headingId}
+          {...headingProps(event, actions)}
           className={cn(
             display,
             "mt-2 text-2xl leading-tight break-words @2xl:text-3xl",
@@ -828,13 +869,19 @@ function OpenEvent({ event }: { event: AdminEvent }) {
         </span>
       </p>
 
-      <EventActions event={event} block />
+      <EventActions event={event} actions={actions} block />
     </section>
   );
 }
 
 /** Date, title, count, button. It stacks where the page is narrow. */
-function EventRow({ event }: { event: AdminEvent }) {
+function EventRow({
+  event,
+  actions,
+}: {
+  event: AdminEvent;
+  actions: ListActions;
+}) {
   const past = event.isPast;
 
   return (
@@ -856,6 +903,7 @@ function EventRow({ event }: { event: AdminEvent }) {
 
       <div className="min-w-0">
         <h3
+          {...headingProps(event, actions)}
           className={cn(
             "leading-snug font-extrabold break-words",
             past ? "text-[0.9375rem]" : "text-[1.0625rem]",
@@ -882,7 +930,7 @@ function EventRow({ event }: { event: AdminEvent }) {
         <span className="@2xl:sr-only"> checked in</span>
       </p>
 
-      <EventActions event={event} />
+      <EventActions event={event} actions={actions} />
     </li>
   );
 }
@@ -890,9 +938,11 @@ function EventRow({ event }: { event: AdminEvent }) {
 function EventGroup({
   title,
   events,
+  actions,
 }: {
   title: string;
   events: AdminEvent[];
+  actions: ListActions;
 }) {
   const headingId = useId();
   if (events.length === 0) return null;
@@ -904,7 +954,7 @@ function EventGroup({
       </h2>
       <ul aria-labelledby={headingId} className={ruledList}>
         {events.map((event) => (
-          <EventRow key={event.id} event={event} />
+          <EventRow key={event.id} event={event} actions={actions} />
         ))}
       </ul>
     </div>
@@ -941,8 +991,38 @@ export function AdminEvents({
   const visible = visibleEvents(allEvents, filter);
   const groups = groupEvents(visible);
 
+  const [creating, setCreating] = useState(false);
+  // The edit dialog lives here and not in a row, so what has been typed stays
+  // when a refetch moves the event to another group.
+  const [editing, setEditing] = useState<{
+    event: AdminEvent;
+    open: boolean;
+  } | null>(null);
+  const [toggled, setToggled] = useState<ListActions["toggled"]>(null);
+  const editButton = useRef<HTMLElement | null>(null);
+
+  const actions: ListActions = {
+    toggled,
+    onToggled: (id, enabled) => setToggled({ id, enabled }),
+    onEdit: (event, button) => {
+      editButton.current = button;
+      setEditing({ event, open: true });
+    },
+  };
+
+  // With no trigger the dialog cannot hand focus back by itself: to the Edit
+  // button, or to the event's heading when that row is gone.
+  function returnFocus(closing: Event) {
+    closing.preventDefault();
+    const button = editButton.current;
+    if (button?.isConnected && !button.closest("[hidden]")) button.focus();
+    else if (editing) {
+      document.getElementById(headingOf(editing.event.id))?.focus();
+    }
+  }
+
   return (
-    <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+    <div className={page}>
       <PageTitle
         title="Events"
         aside={
@@ -958,6 +1038,8 @@ export function AdminEvents({
               </Link>
             </Button>
             <EventDialog
+              open={creating}
+              onOpenChange={setCreating}
               trigger={
                 <Button className="min-h-11 flex-1 px-4 sm:flex-none">
                   <Plus aria-hidden="true" className="size-5" />
@@ -1034,11 +1116,15 @@ export function AdminEvents({
           <>
             <div className="grid gap-3 empty:hidden">
               {groups.open.map((event) => (
-                <OpenEvent key={event.id} event={event} />
+                <OpenEvent key={event.id} event={event} actions={actions} />
               ))}
             </div>
-            <EventGroup title="Upcoming" events={groups.upcoming} />
-            <EventGroup title="Past" events={groups.past} />
+            <EventGroup
+              title="Upcoming"
+              events={groups.upcoming}
+              actions={actions}
+            />
+            <EventGroup title="Past" events={groups.past} actions={actions} />
             <p className="text-ink-muted mt-3 text-sm tabular-nums">
               {visible.length} of {allEvents.length} on record
             </p>
@@ -1066,6 +1152,16 @@ export function AdminEvents({
 
       {/* Kept mounted, so the chosen window survives a look at the schedule. */}
       <div hidden={view !== "turnout"}>{turnout}</div>
+
+      {editing && (
+        <EventDialog
+          key={editing.event.id}
+          event={editing.event}
+          open={editing.open}
+          onOpenChange={(open) => setEditing({ ...editing, open })}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
     </div>
   );
 }

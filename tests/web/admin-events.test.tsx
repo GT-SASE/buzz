@@ -72,6 +72,7 @@ const update = vi.fn();
 const setCheckInEnabled = vi.fn();
 const setArchived = vi.fn();
 let wrapper: ReturnType<typeof rpcWrapper>["wrapper"];
+let queryClient: ReturnType<typeof rpcWrapper>["queryClient"];
 
 beforeEach(() => {
   toastSuccess.mockReset();
@@ -134,7 +135,7 @@ beforeEach(() => {
     occurrences: 1,
     invites: { sent: 2 },
   });
-  ({ wrapper } = rpcWrapper(({ service }) => {
+  ({ wrapper, queryClient } = rpcWrapper(({ service }) => {
     service(EventService, {
       listAll: (request) => {
         listAll(request);
@@ -451,6 +452,61 @@ describe("the officer's event list", () => {
       "1 of 2 calendar updates did not send. Tell those members it is cancelled.",
     );
     expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("an event that changes group", () => {
+  const change = (id: string, to: Partial<Listed>) => {
+    events = events.map((event) =>
+      event.id === id ? { ...event, ...to } : event,
+    );
+  };
+
+  it("keeps what was typed in an open edit, then sends focus to its heading", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findAllByText("Weekly sync");
+    const row = rowOf("Weekly sync");
+    await user.click(row.getByRole("button", { name: "More for Weekly sync" }));
+    await user.click(row.getByRole("button", { name: "Edit Weekly sync" }));
+    const title = await screen.findByLabelText("Event title");
+    await user.clear(title);
+    await user.type(title, "Half typed");
+
+    // Its check-in opens, so it leaves Upcoming for the open block.
+    change("e4", { checkInEnabled: true });
+    await queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(document.getElementById("admin-event-e4")?.tagName).toBe("H2"),
+    );
+
+    expect(
+      (screen.getByLabelText("Event title") as HTMLInputElement).value,
+    ).toBe("Half typed");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("admin-event-e4"),
+    );
+  });
+
+  it("moves focus to the heading once its check-in closes", async () => {
+    const user = userEvent.setup();
+    setCheckInEnabled.mockImplementation((request: { enabled: boolean }) => {
+      change("e1", { checkInEnabled: request.enabled });
+      return { id: "e1", checkInEnabled: request.enabled };
+    });
+    mount();
+    const [close] = await screen.findAllByRole("button", {
+      name: "Close check-in for GBM 4",
+    });
+    expect(document.activeElement).toBe(document.body);
+
+    await user.click(close!);
+
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("admin-event-e1"),
+    );
   });
 });
 

@@ -16,6 +16,7 @@ const menu = () =>
         <button type="button">Edit</button>
       </MoreActions>
       <button type="button">Elsewhere</button>
+      <p>Plain text</p>
     </>,
   );
 const more = () => screen.getByRole("button", { name: "More for GBM" });
@@ -57,5 +58,29 @@ describe("MoreActions", () => {
 
     expect(document.activeElement?.textContent).toBe("Elsewhere");
     expect(edit()).toBeNull();
+  });
+
+  // Nothing takes focus, so only the press itself can shut it.
+  it("shuts on a press outside it", async () => {
+    const user = userEvent.setup();
+    menu();
+    await user.click(more());
+
+    await user.click(screen.getByText("Plain text"));
+
+    expect(edit()).toBeNull();
+  });
+
+  it("stays open under a dialog, whose presses are its own", async () => {
+    const user = userEvent.setup();
+    menu();
+    await user.click(more());
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+
+    await user.click(dialog);
+
+    expect(edit()).toBeTruthy();
+    dialog.remove();
   });
 });
