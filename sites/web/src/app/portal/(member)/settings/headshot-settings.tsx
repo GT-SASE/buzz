@@ -92,7 +92,7 @@ export function HeadshotSettings({ name }: { name: string }) {
   }
 
   return (
-    <div>
+    <div className="mb-6 sm:mb-0">
       <h2 className={sectionTitle}>Board photo</h2>
       <p className="text-ink-muted text-body-sm mt-2">
         Shown on the public board page, cropped to a square. JPEG, PNG or WebP,
@@ -131,7 +131,9 @@ export function HeadshotSettings({ name }: { name: string }) {
               <FileInputTrigger
                 id="board-photo"
                 aria-label={
-                  file ? "Replace board photo file" : "Choose a photo"
+                  file
+                    ? "Replace file, board photo"
+                    : "Choose File, board photo"
                 }
                 aria-describedby={error ? "board-photo-error" : undefined}
                 aria-invalid={error ? true : undefined}

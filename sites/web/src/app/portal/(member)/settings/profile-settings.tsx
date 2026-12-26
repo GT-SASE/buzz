@@ -67,7 +67,7 @@ function ProfileFields({ saved }: { saved: number | null }) {
   return (
     <div>
       <h2 className={sectionTitle}>About you</h2>
-      <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
+      <form className="mt-4 grid gap-2 sm:gap-4" onSubmit={onSubmit}>
         <div className="grid gap-2">
           <Label htmlFor="graduation-year">Graduation year</Label>
           <Input

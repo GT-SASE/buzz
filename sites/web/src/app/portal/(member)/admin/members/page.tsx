@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { page } from "~/app/portal/_components/styles";
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { tierFloors } from "~/data/portal";
 import { HydrateClient } from "~/rpc/hydrate";
@@ -39,7 +40,7 @@ async function AdminMembersBody() {
 
   return (
     <HydrateClient>
-      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <div className={page}>
         <PageTitle title="Roster" />
         {/* The search and the list are the job; the figures can wait. */}
         <RosterMetrics>

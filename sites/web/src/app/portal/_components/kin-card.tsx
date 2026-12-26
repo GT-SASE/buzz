@@ -5,7 +5,7 @@ import { Progress } from "~/components/ui/progress";
 import { mentorshipTierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
 
-/** KIN as one plain band on the home: the group, the points, the KIN rank. */
+/** KIN as one plain band on the home: the group and the KIN points. */
 export function KinBand({
   role,
   points,
@@ -38,11 +38,8 @@ export function KinBand({
       <span className="shrink-0 text-right">
         <span className={cn(display, "block text-[1.625rem] leading-none")}>
           {points}
-          <span className="sr-only"> KIN points</span>
-        </span>
-        <span className="text-ink-muted block text-sm">
-          {mentorshipTierFor(points).name}
-        </span>
+        </span>{" "}
+        <span className="text-ink-muted block text-sm">KIN points</span>
       </span>
     </Link>
   );

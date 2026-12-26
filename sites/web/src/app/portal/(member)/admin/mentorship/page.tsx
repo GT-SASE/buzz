@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { page } from "~/app/portal/_components/styles";
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
@@ -29,7 +30,7 @@ async function AdminMentorshipBody() {
 
   return (
     <HydrateClient>
-      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <div className={page}>
         <PageTitle title="Kin groups" />
         <div className="mt-5">
           <KinAdmin currentSemester={currentSemester} />

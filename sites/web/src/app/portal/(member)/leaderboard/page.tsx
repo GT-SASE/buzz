@@ -98,6 +98,7 @@ async function LeaderboardBody({
         <Leaderboard
           data={board}
           heading={false}
+          tiered={period === "all"}
           emptyMessage="No check-ins yet."
           footer={
             <Link

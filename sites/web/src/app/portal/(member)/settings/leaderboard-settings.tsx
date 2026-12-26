@@ -54,7 +54,7 @@ function LeaderboardFields({ saved }: { saved: boolean }) {
   return (
     <div>
       <h2 className={sectionTitle}>Leaderboard</h2>
-      <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
+      <form className="mt-4 grid gap-2 sm:gap-4" onSubmit={onSubmit}>
         <div className={ruledList}>
           <label className="has-[:focus-visible]:ring-navy hover:bg-cream flex min-h-11 cursor-pointer gap-3 px-2 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset">
             <input

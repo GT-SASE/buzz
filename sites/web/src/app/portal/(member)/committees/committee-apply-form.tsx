@@ -143,7 +143,13 @@ function CommitteeApplyFields({
   return (
     <div className={page}>
       <PageTitle
-        title={data.open ? "Apply to a committee" : "Committee applications"}
+        title={
+          row && row.status !== "withdrawn"
+            ? "Your application"
+            : data.open
+              ? "Apply to a committee"
+              : "Committee applications"
+        }
       />
       <div className="max-w-xl">
         <p className="text-ink-muted text-body-sm mt-2">
@@ -154,14 +160,20 @@ function CommitteeApplyFields({
 
         {row && (
           <div className="border-navy-deep bg-dino-pale mt-6 rounded border-2 p-4">
+            {/* The box is pale blue, so a waiting status sits on white. */}
             <Badge
               variant={
                 row.status === "accepted"
                   ? "default"
                   : row.status === "declined"
                     ? "destructive"
-                    : "secondary"
+                    : "outline"
               }
+              className={cn(
+                row.status !== "accepted" &&
+                  row.status !== "declined" &&
+                  "border-navy-deep bg-white",
+              )}
             >
               {statusLabel[row.status]}
             </Badge>

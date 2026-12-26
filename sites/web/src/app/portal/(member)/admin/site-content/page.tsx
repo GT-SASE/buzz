@@ -3,8 +3,8 @@ import { Suspense } from "react";
 
 import { SiteContentService } from "@buzz/contract/gen/buzz/v1/site_content_pb";
 
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { siteContentDefaults } from "~/data/site-content";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
@@ -31,10 +31,12 @@ async function AdminSiteContentBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader title="Site content" />
-      <Section size="sm">
-        <SiteContentEditor defaults={siteContentDefaults} />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Site content" />
+        <div className="mt-5">
+          <SiteContentEditor defaults={siteContentDefaults} />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

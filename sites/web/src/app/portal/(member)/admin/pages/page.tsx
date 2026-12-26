@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageService } from "@buzz/contract/gen/buzz/v1/page_pb";
-import { PortalHeader } from "~/app/portal/_components/portal-ui";
-import { Section } from "~/components/site";
+import { PageTitle } from "~/app/portal/_components/page-title";
+import { page } from "~/app/portal/_components/styles";
 import { HydrateClient } from "~/rpc/hydrate";
 import { prefetch } from "~/rpc/server";
 import AdminLoading from "../loading";
@@ -24,10 +24,12 @@ async function AdminPagesBody() {
 
   return (
     <HydrateClient>
-      <PortalHeader title="Pages" />
-      <Section size="sm">
-        <PageList />
-      </Section>
+      <div className={page}>
+        <PageTitle title="Pages" />
+        <div className="mt-5">
+          <PageList />
+        </div>
+      </div>
     </HydrateClient>
   );
 }

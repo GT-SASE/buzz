@@ -1,16 +1,11 @@
 import { FigureSkeletons } from "~/app/portal/_components/figures";
-import { ruledList } from "~/app/portal/_components/styles";
+import { ruledList, page } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
 
 /** Title, figure strip, then ruled rows: the officer pages' shape. */
 export default function AdminLoading() {
   return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-live="polite"
-      className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8"
-    >
+    <div role="status" aria-busy="true" aria-live="polite" className={page}>
       <span className="sr-only">Loading admin.</span>
 
       <div aria-hidden="true">

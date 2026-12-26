@@ -154,7 +154,12 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
               <div className="border-navy-deep mt-2 flex min-h-12 items-center gap-3 rounded border-2 bg-white px-2 py-2 text-base">
                 <FileInputTrigger
                   id="resume-pdf"
-                  aria-label={file ? "Replace resume PDF" : "Choose resume PDF"}
+                  // The name starts with the words on the button.
+                  aria-label={
+                    file
+                      ? "Replace file, resume PDF"
+                      : "Choose File, resume PDF"
+                  }
                   aria-describedby={
                     error ? "resume-file-error" : "resume-file-hint"
                   }

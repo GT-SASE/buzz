@@ -838,7 +838,7 @@ function EventRow({ event }: { event: AdminEvent }) {
   const past = event.isPast;
 
   return (
-    <li className="grid gap-x-4 gap-y-2 py-3 @2xl:grid-cols-[6.5rem_minmax(0,1fr)_5rem_13rem] @2xl:items-center @4xl:grid-cols-[7rem_minmax(0,1fr)_5.5rem_6rem_14rem]">
+    <li className="grid gap-x-4 gap-y-2 py-3 @2xl:grid-cols-[9.5rem_minmax(0,1fr)_5rem_13rem] @2xl:items-center @4xl:grid-cols-[9.5rem_minmax(0,1fr)_5.5rem_6rem_14rem]">
       <p className="text-sm">
         <span className="text-navy-deep font-extrabold">
           {formatDay(event.startsAt)}
@@ -989,7 +989,7 @@ export function AdminEvents({
           <div
             role="group"
             aria-label="Filter events"
-            className="flex flex-wrap gap-1"
+            className="flex w-full gap-0.5 sm:w-auto sm:gap-1"
           >
             {adminEventFilters.map((option) => (
               <button
@@ -997,7 +997,11 @@ export function AdminEvents({
                 type="button"
                 aria-pressed={filter === option}
                 onClick={() => setFilter(option)}
-                className={choice}
+                // All five on one phone row.
+                className={cn(
+                  choice,
+                  "flex-auto px-1.5 text-sm sm:flex-none sm:px-3.5 sm:text-[0.9375rem]",
+                )}
               >
                 {option}
               </button>

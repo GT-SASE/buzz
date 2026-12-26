@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
+import { page } from "~/app/portal/_components/styles";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import {
   Breadcrumb,
@@ -52,7 +53,7 @@ export default async function AdminMemberPage({
 
   return (
     <HydrateClient>
-      <div className="max-w-content mx-auto px-5 pt-5 pb-10 sm:px-8 sm:pt-8">
+      <div className={page}>
         <Breadcrumb className="mb-4">
           <BreadcrumbList className="text-ink-muted text-body-sm">
             <BreadcrumbItem>

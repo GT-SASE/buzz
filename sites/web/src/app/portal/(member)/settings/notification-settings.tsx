@@ -80,7 +80,7 @@ function SettingsFields({ saved }: { saved: Prefs }) {
     <div>
       <h2 className={sectionTitle}>Emails</h2>
 
-      <form className="mt-4 grid gap-4" onSubmit={onSubmit}>
+      <form className="mt-4 grid gap-2 sm:gap-4" onSubmit={onSubmit}>
         <fieldset className={ruledList}>
           <legend className="sr-only">Optional emails</legend>
           {switches.map(({ name, title, body }) => (

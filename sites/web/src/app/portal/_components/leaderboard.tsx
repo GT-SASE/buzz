@@ -35,6 +35,7 @@ function Standing({
   totalEvents,
   isYou,
   compact,
+  tiered,
   pinned = false,
 }: {
   rank: number;
@@ -44,6 +45,8 @@ function Standing({
   isYou: boolean;
   /** Name and points only. */
   compact: boolean;
+  /** Names each row's tier. */
+  tiered: boolean;
   /** Below the visible top N, under its own divider. */
   pinned?: boolean;
 }) {
@@ -62,8 +65,8 @@ function Standing({
         {name}
         {!compact && (
           <span className="text-ink-muted block text-[0.8125rem] font-medium">
-            {tierFor(totalPoints).name}, {totalEvents}{" "}
-            {totalEvents === 1 ? "event" : "events"}
+            {tiered && `${tierFor(totalPoints).name}, `}
+            {totalEvents} {totalEvents === 1 ? "event" : "events"}
           </span>
         )}
       </p>
@@ -81,6 +84,7 @@ export function Leaderboard({
   heading = true,
   label = "Leaderboard",
   compact = false,
+  tiered = false,
   emptyMessage,
   footer,
 }: {
@@ -91,6 +95,8 @@ export function Leaderboard({
   label?: string;
   /** Name and points only. */
   compact?: boolean;
+  /** Only for all-time points: a tier is earned on those. */
+  tiered?: boolean;
   /** Shown when nobody has points; without it an empty board renders nothing. */
   emptyMessage?: string;
   footer?: React.ReactNode;
@@ -138,6 +144,7 @@ export function Leaderboard({
             totalEvents={row.totalEvents}
             isYou={row.isYou}
             compact={compact}
+            tiered={tiered}
           />
         ))}
         {pinned && (
@@ -148,6 +155,7 @@ export function Leaderboard({
             totalEvents={pinned.totalEvents}
             isYou
             compact={compact}
+            tiered={tiered}
             pinned
           />
         )}

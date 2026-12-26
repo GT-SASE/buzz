@@ -24,9 +24,11 @@ export default function MentorshipPage() {
 
 async function MentorshipBody() {
   const session = await requireSession("/portal/mentorship");
-  void prefetch(MentorshipService.method.mine, {});
-  void prefetch(MentorshipService.method.groups, {});
-  void prefetch(MentorshipService.method.myGroup, {});
+  await Promise.all([
+    prefetch(MentorshipService.method.mine, {}),
+    prefetch(MentorshipService.method.groups, {}),
+    prefetch(MentorshipService.method.myGroup, {}),
+  ]);
 
   return (
     <HydrateClient>

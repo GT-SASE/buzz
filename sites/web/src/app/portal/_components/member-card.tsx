@@ -4,7 +4,7 @@ import { cn } from "~/lib/utils";
 
 /**
  * The points card: this semester's points big, who and since when beside them,
- * and the all-time rank along the foot.
+ * and the all-time tier along the foot.
  */
 export function MemberCard({
   name,
@@ -29,14 +29,18 @@ export function MemberCard({
   return (
     <div className="border-navy-deep bg-dino-pale overflow-hidden rounded-xl border-2">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-[1.125rem] pb-4">
-        <p
-          className={cn(
-            display,
-            "text-[6.5rem] leading-[0.74] tracking-[-0.06em]",
-          )}
-        >
-          {totalPoints}
-          <span className="sr-only"> points</span>
+        <p>
+          <span
+            className={cn(
+              display,
+              "block text-[6.5rem] leading-[0.74] tracking-[-0.06em]",
+            )}
+          >
+            {totalPoints}
+          </span>{" "}
+          <span className="text-navy-deep mt-2 block text-sm font-bold">
+            {totalPoints === 1 ? "point" : "points"}
+          </span>
         </p>
         {/* A third digit leaves no room beside the number, so this wraps. */}
         <div className="min-w-36 flex-1">
@@ -52,9 +56,7 @@ export function MemberCard({
         </div>
       </div>
       <p className="bg-navy-deep flex flex-wrap justify-between gap-x-4 px-4 py-2.5 text-sm font-bold text-white">
-        <span>
-          Rank {tier.level}, {tier.name}
-        </span>
+        <span>{tier.name}</span>
         {tier.next && (
           <span>
             {tier.pointsToNext} to {tier.next}
