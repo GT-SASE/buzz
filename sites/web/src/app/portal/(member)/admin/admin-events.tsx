@@ -92,6 +92,7 @@ type ListActions = {
   onToggled: (id: string, enabled: boolean) => void;
   /** The check-in last opened or closed from this page. */
   toggled: { id: string; enabled: boolean } | null;
+  onArrived: (heading: HTMLElement | null) => void;
 };
 
 const headingOf = (id: string) => `admin-event-${id}`;
@@ -100,13 +101,13 @@ const headingOf = (id: string) => `admin-event-${id}`;
  * A row's heading. Once the list shows the check-in opened or closed, it takes
  * focus if the button that did it is gone.
  */
-function headingProps(event: AdminEvent, { toggled }: ListActions) {
+function headingProps(event: AdminEvent, { toggled, onArrived }: ListActions) {
   const arrived =
     toggled?.id === event.id && toggled.enabled === event.checkInEnabled;
   return {
     id: headingOf(event.id),
     tabIndex: -1,
-    ref: arrived ? focusIfLost : undefined,
+    ref: arrived ? onArrived : undefined,
   };
 }
 
@@ -1004,11 +1005,22 @@ export function AdminEvents({
   const actions: ListActions = {
     toggled,
     onToggled: (id, enabled) => setToggled({ id, enabled }),
+    // Once only, so a later remount of the heading leaves focus alone.
+    onArrived: (heading) => {
+      if (!heading) return;
+      focusIfLost(heading);
+      setToggled(null);
+    },
     onEdit: (event, button) => {
       editButton.current = button;
       setEditing({ event, open: true });
     },
   };
+
+  function showOnly(next: AdminEventFilter) {
+    setFilter(next);
+    setToggled(null);
+  }
 
   // With no trigger the dialog cannot hand focus back by itself: to the Edit
   // button, or to the event's heading when that row is gone.
@@ -1078,7 +1090,7 @@ export function AdminEvents({
                 key={option}
                 type="button"
                 aria-pressed={filter === option}
-                onClick={() => setFilter(option)}
+                onClick={() => showOnly(option)}
                 // All five on one phone row.
                 className={cn(
                   choice,
@@ -1140,7 +1152,7 @@ export function AdminEvents({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setFilter("All")}
+                onClick={() => showOnly("All")}
                 className="mt-6 min-h-11 px-4"
               >
                 Show all events
