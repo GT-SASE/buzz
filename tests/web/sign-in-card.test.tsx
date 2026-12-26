@@ -17,7 +17,7 @@ describe("the sign-in card", () => {
       screen.getByRole("button", { name: "Continue with Google" }),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Become a member.",
+      "Sign in",
     );
   });
 

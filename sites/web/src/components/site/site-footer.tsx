@@ -108,7 +108,7 @@ export function SiteFooter({
           )}
 
           <div className={`${column} max-sm:self-start`}>
-            <h2 className={columnLabel}>Partner with us</h2>
+            <h2 className={columnLabel}>Sponsors</h2>
             <TextLink
               href={packet.href}
               external={packet.external}

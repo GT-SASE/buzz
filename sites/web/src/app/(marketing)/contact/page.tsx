@@ -55,7 +55,7 @@ export default async function ContactPage() {
     <>
       <JsonLd data={breadcrumbSchema("Contact", "/contact")} />
       <PageHeader
-        title="Contact the chapter"
+        title="Contact"
         actions={
           <JumpPills label="Jump to contact section" links={audienceLinks} />
         }
@@ -99,10 +99,7 @@ export default async function ContactPage() {
         <div className="grid gap-5 md:grid-cols-2">
           {discord && (
             <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
-              <div className="flex flex-wrap items-center gap-3">
-                <h3 className={cardTitle}>Discord</h3>
-                <ChannelBadge>Fastest reply</ChannelBadge>
-              </div>
+              <h3 className={cardTitle}>Discord</h3>
               <p className="mt-auto pt-5">
                 <TextLink
                   href={discord.href}
@@ -116,13 +113,9 @@ export default async function ContactPage() {
           )}
 
           <div className={cn(sheet, "flex flex-col p-6 sm:p-8")}>
-            <div className="flex flex-wrap items-center gap-3">
-              <h3 className={cardTitle}>Mailing list</h3>
-              <ChannelBadge>Weekly digest</ChannelBadge>
-            </div>
+            <h3 className={cardTitle}>Mailing list</h3>
             <p className="text-body mt-4">
-              Events, info sessions, and internships. Email us to be added, or
-              sign up at a meeting.
+              Weekly. Email us to be added, or sign up at a meeting.
             </p>
             <p className="mt-auto pt-5">
               <TextLink

@@ -15,7 +15,7 @@ export const shareImage = {
   url: `${site.url}/opengraph-image?v=2`,
   width: 1200,
   height: 630,
-  alt: `${site.name} — ${site.tagline}`,
+  alt: `${site.name} | ${site.tagline}`,
   type: "image/png",
 } as const;
 

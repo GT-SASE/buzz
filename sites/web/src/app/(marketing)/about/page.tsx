@@ -28,7 +28,7 @@ export default function AboutPage() {
     <>
       <JsonLd data={breadcrumbSchema("About", "/about")} />
       <PageHeader
-        title="About SASE GT"
+        title="About"
         body="The Georgia Tech chapter of the Society of Asian Scientists and Engineers, a national nonprofit."
       >
         <PhotoFrame
@@ -64,7 +64,7 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <ClosingBand title="Come to a meeting.">
+      <ClosingBand title="Membership is free">
         <Button href={joinHref}>Join SASE</Button>
         <Button href="/programs" variant="frame" className="bg-white">
           Our programs

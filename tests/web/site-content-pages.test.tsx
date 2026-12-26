@@ -74,7 +74,7 @@ describe("an emptied FAQ", () => {
     rows.set("faq", { items: [] });
     const { container } = render(await JoinPage());
 
-    expect(heading("Common questions")).toBeNull();
+    expect(heading("FAQ")).toBeNull();
     expect(graphs(container).map((graph) => graph["@type"])).toEqual([
       "BreadcrumbList",
     ]);

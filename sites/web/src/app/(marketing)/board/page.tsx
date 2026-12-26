@@ -31,7 +31,7 @@ export default async function BoardPage() {
   return (
     <>
       <JsonLd data={breadcrumbSchema("Board", "/board")} />
-      <PageHeader title="Meet the board">
+      <PageHeader title="Board">
         <PhotoFrame
           photo={photos.boardPortrait}
           priority
@@ -56,7 +56,7 @@ export default async function BoardPage() {
               href="/join"
               className="text-navy-deep mt-2 -mb-3 font-bold"
             >
-              Get involved
+              Join
             </TextLink>
           </div>
         )}
