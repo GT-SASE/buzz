@@ -35,6 +35,8 @@ clean rerun changes nothing. `--dry-run` prints sizes and writes nothing.
   rescales every delta below that and moves advances by 1/1000 em. That rewraps
   body text to save about 1 KB. The width axis has its default at the limit, so
   cutting it moves no advances.
+- The `STAT` table stays in the variable font. Without it Safari, on iPhones too,
+  ignores every weight and width and draws the thinnest cut.
 - Core holds all of Latin-1. Kerning cannot cross font files, so moving accented
   letters to the extended file loses kerning against their ASCII neighbours.
   `--small-core` builds that smaller version.
