@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { site } from "~/data/site";
 import { ogColors, ogDino, ogFonts } from "~/lib/og";
 
-export const alt = `${site.name} — ${site.tagline}`;
+export const alt = `${site.name} | ${site.tagline}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -64,7 +64,7 @@ export default async function OpengraphImage() {
               letterSpacing: -2,
             }}
           >
-            Find your people
+            SASE at
           </div>
           <div
             style={{
@@ -75,7 +75,7 @@ export default async function OpengraphImage() {
               letterSpacing: -2,
             }}
           >
-            in STEM.
+            Georgia Tech
           </div>
           <div style={{ fontSize: 28, color: muted, marginTop: 26 }}>
             Free to join. Any major, any year.

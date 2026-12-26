@@ -170,7 +170,7 @@ describe("the member's upcoming events", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "You're in. Calendar invite sent.",
+        "RSVP saved. Calendar invite sent.",
       ),
     );
     expect(rsvp).toHaveBeenCalledWith(
@@ -203,7 +203,7 @@ describe("the member's upcoming events", () => {
     expect(href.searchParams.get("location")).toBe("Klaus 1443");
     // Not invited by email, so the toast sends the member to the links.
     expect(toastSuccess).toHaveBeenCalledWith(
-      "You're in. Add it to your calendar below.",
+      "RSVP saved. Add it to your calendar below.",
     );
   });
 

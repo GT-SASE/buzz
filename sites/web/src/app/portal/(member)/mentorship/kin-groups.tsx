@@ -48,7 +48,7 @@ export function KinGroups({
 
   const join = useMutation(MentorshipService.method.joinGroup, {
     onSuccess: async () => {
-      toast.success("Welcome to your kin group.");
+      toast.success("Joined.");
       await refresh();
     },
     onError: (error) => toast.error(errorText(error)),

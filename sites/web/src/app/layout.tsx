@@ -11,7 +11,7 @@ import { site } from "~/data/site";
 import { env } from "~/env";
 import { googleSiteVerification, shareImage } from "~/lib/seo";
 
-const defaultTitle = `${site.name} — ${site.tagline}`;
+const defaultTitle = `${site.name} | ${site.tagline}`;
 const defaultDescription = site.description;
 const googleVerification = googleSiteVerification(
   env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,

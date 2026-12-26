@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderShareCard({
     label: "FAQ",
-    title: "Frequently asked questions.",
+    title: "FAQ",
     subtitle: "Joining, dues, meetings, and points.",
   });
 }

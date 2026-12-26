@@ -10,7 +10,7 @@ import {
 import { JsonLd } from "~/components/site/json-ld";
 import { getBoard } from "~/data/board";
 import { getChapterEvents } from "~/data/chapter-events";
-import { firstMonth, missionPillars } from "~/data/content";
+import { missionPillars } from "~/data/content";
 import { homePhotos, programPhotos } from "~/data/photos-home";
 import { joinHref, site } from "~/data/site";
 import { getLinks, getPrograms, getSponsorTiers } from "~/data/site-content";
@@ -23,7 +23,7 @@ import { cn } from "~/lib/utils";
 export const revalidate = 3600;
 
 export const metadata = pageMetadata({
-  title: `${site.name} — ${site.tagline}`,
+  title: `${site.name} | ${site.tagline}`,
   description: site.description,
   path: "/",
 });
@@ -172,9 +172,9 @@ export default async function Home() {
             <div className="home-card-in @container relative rounded-[1.125rem] bg-white p-5 pt-9 shadow-[8px_8px_0_var(--navy-deep)] sm:p-8 sm:pt-12 lg:p-9 lg:pt-14 lg:shadow-[12px_12px_0_var(--navy-deep)] xl:p-10 xl:pt-16">
               <ClippedDino className="right-2 h-24 sm:right-4 sm:h-36 lg:right-auto lg:left-10 lg:h-44" />
               <h1 className="font-poster text-navy-deep text-[clamp(2.5rem,17cqi,5.75rem)] leading-[0.9]">
-                <span className="block">Find your</span>{" "}
-                <span className="block">people in</span>{" "}
-                <span className="block">STEM.</span>
+                <span className="block">SASE at</span>{" "}
+                <span className="block">Georgia</span>{" "}
+                <span className="block">Tech</span>
               </h1>
               <p className="text-body mt-4 sm:mt-6">
                 The Georgia Tech chapter of the Society of Asian Scientists and
@@ -185,7 +185,7 @@ export default async function Home() {
                   href={joinHref}
                   className="dino-trigger w-full justify-center sm:w-auto"
                 >
-                  Become a member
+                  Join SASE
                 </Button>
                 <Button
                   href="/events"
@@ -331,69 +331,11 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* The hesitation to answer is not "what is SASE" but "what happens if I
-          show up alone". */}
       <section className="bg-dino-pale text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
-        <div className="max-w-content mx-auto grid gap-12 lg:grid-cols-2 lg:gap-14">
-          <div className="@container">
-            <h2 className="font-poster text-[clamp(2.75rem,15.5cqi,7rem)] leading-[0.86] lg:text-[clamp(4rem,20cqi,7rem)]">
-              Your first month
-            </h2>
-            <div className="relative mt-9 aspect-[556/560] max-w-[34.75rem]">
-              <div className="settle border-navy-deep absolute top-0 left-0 aspect-[47/33] w-[84%] overflow-hidden rounded-[1.125rem] border-[6px]">
-                <Image
-                  src={homePhotos.campusTabling.src}
-                  alt={homePhotos.campusTabling.alt}
-                  fill
-                  sizes="(min-width: 640px) 470px, 80vw"
-                  placeholder="blur"
-                  className="object-cover"
-                />
-              </div>
-              <div className="settle border-navy-deep absolute right-0 bottom-0 aspect-[43/30] w-[77%] overflow-hidden rounded-[1.125rem] border-[6px]">
-                <Image
-                  src={homePhotos.generalBody.src}
-                  alt={homePhotos.generalBody.alt}
-                  fill
-                  sizes="(min-width: 640px) 430px, 75vw"
-                  placeholder="blur"
-                  className="object-cover"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <ol role="list">
-              {firstMonth.map((step) => (
-                <li
-                  key={step.when}
-                  className="settle border-navy-deep grid gap-2 border-b-[3px] py-7 first:pt-0 sm:grid-cols-[6.5rem_1fr] sm:gap-5"
-                >
-                  <span className="text-gold-ink pt-1.5 font-mono text-sm">
-                    {step.when}
-                  </span>
-                  <h3 className="text-[clamp(1.5rem,2.6vw,2rem)] leading-[1.05] font-black tracking-tight">
-                    {step.title}
-                  </h3>
-                </li>
-              ))}
-            </ol>
-            <Button
-              href={joinHref}
-              className="mt-9 w-full justify-center sm:w-auto"
-            >
-              Join SASE
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-paper text-navy-deep px-5 py-16 sm:px-6 lg:py-24">
         <div className="max-w-content mx-auto grid items-start gap-14 lg:grid-cols-[5fr_7fr] lg:gap-12">
           <div className="@container">
             <h2 className="font-poster text-[clamp(3rem,15.5cqi,5.75rem)] leading-[0.86] lg:text-[clamp(3rem,20cqi,5.75rem)]">
-              The board
+              Board
             </h2>
             <ul role="list" className="mt-6">
               {board.slice(0, 4).map((member, seat) => (
@@ -420,14 +362,14 @@ export default async function Home() {
           {/* Partners. An invitation, not a wall of empty logo tiles. */}
           <div className="bg-navy-deep @container rounded-[1.125rem] p-6 text-white sm:p-11">
             <h2 className="font-poster text-[clamp(1.75rem,12cqi,4.5rem)] leading-[0.9]">
-              Recruit from this chapter
+              Sponsors
             </h2>
             <Button
               href="/sponsors"
               variant="solid"
               className="mt-8 w-full justify-center sm:w-auto"
             >
-              {tiers.length > 0 ? "Sponsorship tiers" : "Sponsors"}
+              {tiers.length > 0 ? "Tiers" : "Sponsorship"}
             </Button>
           </div>
         </div>
@@ -440,7 +382,7 @@ export default async function Home() {
           <div className="border-navy-deep flex flex-col gap-8 border-t-[6px] pt-10 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="max-w-[30rem] text-[clamp(2rem,4cqi,2.5rem)] leading-[1.05] font-black tracking-tight text-balance">
-                Come to a meeting.
+                Membership is free
               </h2>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">

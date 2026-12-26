@@ -90,18 +90,6 @@ export const programs = [
   },
 ] as const;
 
-/**
- * Answers the question a hesitant first-year actually has, which is not "what
- * is SASE" but "what happens if I show up". Every step below is drawn from a
- * real program above — nothing here promises anything the chapter does not run.
- */
-export const firstMonth = [
-  { when: "Week one", title: "Go to a general body meeting" },
-  { when: "Week two", title: "Join a SASE KIN group" },
-  { when: "Week three", title: "Join a project, service day, or boba run" },
-  { when: "Week four", title: "Bring a draft resume to the workshop" },
-] as const;
-
 export type BoardMember = {
   /** Omitted while the seat is unannounced — render the role on its own. */
   name?: string;

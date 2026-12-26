@@ -83,7 +83,7 @@ function MentorshipSignupForm({
 
   const enroll = useMutation(MentorshipService.method.expressInterest, {
     onSuccess: async () => {
-      toast.success("You're on the list.");
+      toast.success("Signed up.");
       await invalidate(MentorshipService.method.mine);
     },
   });

@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderShareCard({
     label: "Contact",
-    title: "Contact the chapter.",
+    title: "Contact",
     subtitle: "Meetings, Discord, email, and sponsorship.",
   });
 }
