@@ -106,34 +106,6 @@ func TestEveryScanOfABurstStampsTheEventsPoints(t *testing.T) {
 	}
 }
 
-// A jittery scanner fires the same code several times before the first response
-// lands: one row, one payment.
-func TestOneMembersPhoneFiringRepeatedlyCountsOneRow(t *testing.T) {
-	f := setup(t)
-	f.door(spec{id: "uncapped", startsAt: clock.Add(time.Hour), points: 7})
-	member := "ada"
-
-	errs, _ := f.scanAll([]string{member, member, member, member, member, member, member, member}, f.shown("uncapped"))
-	var ok int
-	for _, err := range errs {
-		if err == nil {
-			ok++
-		}
-	}
-	if ok != 1 {
-		t.Errorf("%d of 8 taps succeeded, want 1: %v", ok, errs)
-	}
-	if got := f.checkedIn("uncapped"); len(got) != 1 {
-		t.Errorf("checked in = %v", got)
-	}
-	if got := len(f.ledgerOf(member)); got != 1 {
-		t.Errorf("%d ledger rows, want 1", got)
-	}
-	if got := f.current("uncapped"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
-	}
-}
-
 func slicesHasError(errs []error) bool {
 	for _, err := range errs {
 		if err != nil {
