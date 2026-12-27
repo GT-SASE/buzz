@@ -180,6 +180,13 @@ export function doorIsShut(answer: EventServiceGetByIdResponse) {
  */
 export const projectorInput = (id: string) => ({ id, limit: 1 });
 
+/**
+ * What the officer's attendance screen asks `getById` for: the longest door
+ * list the contract allows. The server render and the browser hook share it, as
+ * with `projectorInput`.
+ */
+export const rosterInput = (id: string) => ({ id, limit: 500 });
+
 /** The officer's event list, newest start first. */
 export const listedEvents = (answer: EventServiceListAllResponse) => ({
   events: answer.events.map(listedEvent),

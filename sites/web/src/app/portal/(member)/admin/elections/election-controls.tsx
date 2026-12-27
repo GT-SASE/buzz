@@ -181,7 +181,7 @@ export function ScheduleDialog({
           {voting ? "Change closing time" : "Schedule and eligibility"}
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {voting ? "Closing time" : "Schedule and eligibility"}
@@ -357,7 +357,7 @@ export function PositionsDialog({
           Edit positions
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Positions</DialogTitle>
           <DialogDescription>Locked once voting opens.</DialogDescription>

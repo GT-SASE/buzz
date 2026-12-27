@@ -152,7 +152,7 @@ function GroupDialog({ group }: { group?: Group }) {
           <Action tone="primary">New kin group</Action>
         )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {group ? `Edit ${group.name}` : "New group"}

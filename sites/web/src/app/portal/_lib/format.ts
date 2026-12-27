@@ -146,6 +146,11 @@ export function toLocalInputValue(value: Date) {
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
 
+/** "2026-10-14 19:05" in Atlanta time, for a CSV cell. */
+export function formatCsvTime(value: Date) {
+  return toLocalInputValue(value).replace("T", " ");
+}
+
 const zoneParts = new Intl.DateTimeFormat("en-US", {
   timeZone: CHAPTER_ZONE,
   hour12: false,

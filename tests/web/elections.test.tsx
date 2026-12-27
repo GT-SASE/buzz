@@ -613,7 +613,11 @@ describe("the officer's elections page", () => {
     await user.click(
       await screen.findByRole("button", { name: "Edit positions" }),
     );
-    const dialog = within(await screen.findByRole("dialog"));
+    // Taller than a small screen with many positions, so it scrolls.
+    expect((await screen.findByRole("dialog")).className).toContain(
+      "overflow-y-auto",
+    );
+    const dialog = within(screen.getByRole("dialog"));
     const [existing, added] = dialog.getAllByLabelText("How many people win?");
 
     await user.clear(existing!);

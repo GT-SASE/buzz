@@ -8,7 +8,7 @@ import {
   type CommitteeServiceSubmitRequest,
 } from "../../packages/contract/src/gen/buzz/v1/committee_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -34,6 +34,8 @@ const { CommitteeApplyForm } =
   await import("../../sites/web/src/app/portal/(member)/committees/committee-apply-form");
 const { CommitteeAdmin } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/committee-admin");
+const { CommitteeApplication } =
+  await import("../../sites/web/src/app/portal/(member)/admin/committees/[id]/committee-application");
 const { errorText, violations } =
   await import("../../sites/web/src/rpc/errors");
 const { committeeId, committeeStatus, toCycles, toMine } =
@@ -369,5 +371,60 @@ describe("Go's answers as the committee pages read them", () => {
       open: true,
       applications: 3,
     });
+  });
+});
+
+describe("a next semester's cycle that has closed", () => {
+  it("still takes a new close date", async () => {
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        cycles: () => ({
+          current: "fall-2026",
+          currentLabel: "Fall 2026",
+          cycles: [
+            {
+              id: "spring-2027",
+              label: "Spring 2027",
+              closesAt: SEEN,
+              open: false,
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Save date" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Past cycle, read only")).toBeNull();
+  });
+});
+
+describe("interview notes saved by someone else", () => {
+  it("keeps the unsaved notes and says they changed", async () => {
+    const user = userEvent.setup();
+    let officerNotes = "Theirs.";
+    const { queryClient } = renderWithRpc(
+      <CommitteeApplication applicationId="a1" />,
+      (router) =>
+        router.service(CommitteeService, {
+          byId: () => ({
+            ...answer(CommitteeStatus.SUBMITTED),
+            email: "ada@gatech.edu",
+            officerNotes,
+          }),
+        }),
+    );
+    const notes =
+      await screen.findByLabelText<HTMLTextAreaElement>("Interview notes");
+    await user.type(notes, " Mine.");
+
+    officerNotes = "Theirs, again.";
+    await act(() => queryClient.invalidateQueries());
+
+    expect(
+      await screen.findByText(/Someone else saved these notes\./),
+    ).toBeTruthy();
+    expect(notes.value).toBe("Theirs. Mine.");
   });
 });
