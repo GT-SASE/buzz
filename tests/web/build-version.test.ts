@@ -29,13 +29,18 @@ describe("appBuild", () => {
     });
   });
 
+  it("counts on from the patch in package.json", () => {
+    expect(appBuild("2.5.5", fakeGit("0").git).version).toBe("2.5.5");
+    expect(appBuild("2.5.5", fakeGit("5").git).version).toBe("2.6.0");
+  });
+
   it("rolls into minor at 10 patches", () => {
     expect(appBuild("2.5.0", fakeGit("9").git).version).toBe("2.5.9");
     expect(appBuild("2.5.0", fakeGit("10").git).version).toBe("2.6.0");
     expect(appBuild("2.5.0", fakeGit("25").git).version).toBe("2.7.5");
   });
 
-  it("starts at .0 on the merge that brings a new version into main", () => {
+  it("shows the new version on the merge that brings a new version into main", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "buzz-version-"));
     const git = (...args: string[]) =>
       execFileSync(

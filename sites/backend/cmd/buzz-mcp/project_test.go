@@ -213,6 +213,10 @@ func TestSiteVersion(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
 	}
+	patched := fakeRepo(t, map[string]string{"root": "4.2.5", "auth": "4.2.5", "web": "4.2.5"})
+	if got := patched.siteVersion(gitWith("false", "5", "")); got != "4.3.0" {
+		t.Errorf("counting on from 4.2.5: %q, want 4.3.0", got)
+	}
 }
 
 func TestStatusSaysWhichPartIsUnavailable(t *testing.T) {

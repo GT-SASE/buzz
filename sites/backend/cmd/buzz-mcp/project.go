@@ -96,17 +96,16 @@ func runGit(dir string, args ...string) (string, error) {
 const versionLine = `-G^\s*.version.:`
 
 // siteVersion is the footer's vX.Y.Z, as sites/web/build-version.ts computes it:
-// MAJOR and MINOR are the site package.json's, and PATCH counts first-parent
-// commits since that version line last changed, rolling into MINOR at 10. A
-// shallow clone has no history to count, and the TypeScript would fetch it from
-// the network; this answers MAJOR.MINOR.0 instead. A checkout with no git
-// answers the package's own version.
+// the site package.json's version plus one patch for each first-parent commit
+// since that line last changed, rolling into MINOR at 10. A shallow clone has no
+// history to count, and the TypeScript would fetch it from the network; this
+// answers the package's own version instead, as does a checkout with no git.
 func (r repo) siteVersion(g git) string {
 	pkg, err := r.readPackage("sites", "web")
 	if err != nil {
 		return "unknown"
 	}
-	major, minor, ok := majorMinor(pkg.Version)
+	major, minor, patch, ok := versionParts(pkg.Version)
 	if !ok {
 		return pkg.Version
 	}
@@ -115,7 +114,7 @@ func (r repo) siteVersion(g git) string {
 		return pkg.Version
 	}
 	if shallow, err := g(web, "rev-parse", "--is-shallow-repository"); err != nil || shallow == "true" {
-		return fmt.Sprintf("%d.%d.0", major, minor)
+		return pkg.Version
 	}
 	base, err := g(web, "log", "-1", "--first-parent", "--format=%H", versionLine, "--", "package.json")
 	if err != nil {
@@ -133,18 +132,20 @@ func (r repo) siteVersion(g git) string {
 	if err != nil {
 		return pkg.Version
 	}
-	return fmt.Sprintf("%d.%d.%d", major, minor+merges/10, merges%10)
+	patches := patch + merges
+	return fmt.Sprintf("%d.%d.%d", major, minor+patches/10, patches%10)
 }
 
-func majorMinor(version string) (major, minor int, ok bool) {
+func versionParts(version string) (major, minor, patch int, ok bool) {
 	parts := strings.Split(version, ".")
-	if len(parts) < 2 {
-		return 0, 0, false
+	if len(parts) != 3 {
+		return 0, 0, 0, false
 	}
-	var err1, err2 error
+	var err1, err2, err3 error
 	major, err1 = strconv.Atoi(parts[0])
 	minor, err2 = strconv.Atoi(parts[1])
-	return major, minor, err1 == nil && err2 == nil
+	patch, err3 = strconv.Atoi(parts[2])
+	return major, minor, patch, err1 == nil && err2 == nil && err3 == nil
 }
 
 // commitStatus is one of GitHub's commit statuses.
