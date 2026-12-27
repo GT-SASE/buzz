@@ -332,6 +332,77 @@ describe("the officer's kin groups on Go", () => {
     );
   });
 
+  it("says what the edit was opened from, and keeps the text when refused", async () => {
+    const user = userEvent.setup();
+    let description = "Mondays";
+    const opened: (string | undefined)[] = [];
+    renderWithRpc(
+      <KinGroupManager semester="fall-2026" readOnly={false} />,
+      (router) =>
+        router.service(MentorshipService, {
+          groups: () => ({
+            groups: [{ id: "g1", name: "Roots", description, isOpen: true }],
+          }),
+          list: () => ({ rows: [] }),
+          updateGroup: (request) => {
+            opened.push(request.opened?.description);
+            throw new ConnectError("Refused.", Code.Aborted);
+          },
+        }),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Edit Roots" }));
+    const field =
+      await screen.findByLabelText<HTMLTextAreaElement>("Description");
+    await user.type(field, " at 6");
+    description = "Fridays";
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    // The list behind the dialog reads theirs; the form keeps what was typed.
+    expect(await screen.findByText("Fridays")).toBeTruthy();
+    expect(field.value).toBe("Mondays at 6");
+    await user.click(
+      await screen.findByRole("button", { name: "Save changes" }),
+    );
+    await waitFor(() => expect(opened).toEqual(["Mondays", "Mondays"]));
+  });
+
+  it("starts the next save from one whose answer was lost", async () => {
+    const user = userEvent.setup();
+    let description = "Mondays";
+    const opened: (string | undefined)[] = [];
+    renderWithRpc(
+      <KinGroupManager semester="fall-2026" readOnly={false} />,
+      (router) =>
+        router.service(MentorshipService, {
+          groups: () => ({
+            groups: [{ id: "g1", name: "Roots", description, isOpen: true }],
+          }),
+          list: () => ({ rows: [] }),
+          updateGroup: (request) => {
+            opened.push(request.opened?.description);
+            description = request.description ?? "";
+            throw new ConnectError("Lost.", Code.Unavailable);
+          },
+        }),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Edit Roots" }));
+    const field =
+      await screen.findByLabelText<HTMLTextAreaElement>("Description");
+    await user.type(field, " at 6");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByText("Mondays at 6", { selector: "p" }),
+    ).toBeTruthy();
+
+    await user.type(field, " pm");
+    await user.click(
+      await screen.findByRole("button", { name: "Save changes" }),
+    );
+    await waitFor(() => expect(opened).toEqual(["Mondays", "Mondays at 6"]));
+  });
+
   it("tells the officer how many groups a copy made", async () => {
     const user = userEvent.setup();
     renderWithRpc(

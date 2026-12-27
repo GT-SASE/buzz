@@ -310,6 +310,28 @@ func (q *Queries) LockGroupYearTotals(ctx context.Context, arg LockGroupYearTota
 	return items, nil
 }
 
+const lockKinGroupForEdit = `-- name: LockKinGroupForEdit :one
+SELECT id, year, name, description, capacity, "isOpen", "createdAt", "updatedAt", semester FROM buzz_kin_group WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// The group an edit replaces, held so two saves from one copy cannot both pass.
+func (q *Queries) LockKinGroupForEdit(ctx context.Context, id string) (BuzzKinGroup, error) {
+	row := q.db.QueryRow(ctx, lockKinGroupForEdit, id)
+	var i BuzzKinGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Year,
+		&i.Name,
+		&i.Description,
+		&i.Capacity,
+		&i.IsOpen,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Semester,
+	)
+	return i, err
+}
+
 const lockKinGroupShared = `-- name: LockKinGroupShared :one
 SELECT id FROM buzz_kin_group WHERE id = $1 FOR KEY SHARE
 `

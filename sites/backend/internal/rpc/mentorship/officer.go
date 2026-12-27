@@ -320,15 +320,43 @@ func (s *Service) CarryForwardGroups(ctx context.Context, _ *connect.Request[buz
 	return connect.NewResponse(res), nil
 }
 
-// UpdateGroup changes a group of any semester.
+// UpdateGroup changes a group of any semester. With the form it was opened as,
+// it does not replace a change made since.
 func (s *Service) UpdateGroup(ctx context.Context, req *connect.Request[buzzv1.MentorshipServiceUpdateGroupRequest]) (*connect.Response[buzzv1.MentorshipServiceUpdateGroupResponse], error) {
 	f, err := parseGroup(req.Msg.Name, req.Msg.Description, req.Msg.Capacity, req.Msg.GetIsOpen())
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.q.UpdateKinGroup(ctx, buzz.UpdateKinGroupParams{
+	params := buzz.UpdateKinGroupParams{
 		Name: f.name, Description: f.description, Capacity: f.capacity, IsOpen: f.open, ID: req.Msg.Id,
-	})
+	}
+	var row buzz.BuzzKinGroup
+	if o := req.Msg.Opened; o == nil {
+		row, err = s.q.UpdateKinGroup(ctx, params)
+	} else {
+		// As it was read, not parsed: it is compared with the row.
+		opened := groupFields{name: o.Name, open: o.IsOpen}
+		if o.Description != nil {
+			opened.description = pgtype.Text{String: *o.Description, Valid: true}
+		}
+		if o.Capacity != nil {
+			opened.capacity = pgtype.Int4{Int32: *o.Capacity, Valid: true}
+		}
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := s.q.WithTx(tx)
+			held, err := q.LockKinGroupForEdit(ctx, req.Msg.Id)
+			if err != nil {
+				return err
+			}
+			// The same group again is a retry of a save whose answer was lost.
+			now := groupFields{name: held.Name, description: held.Description, capacity: held.Capacity, open: held.IsOpen}
+			if now != opened && now != f {
+				return rpc.Refuse(connect.CodeAborted, "Someone else changed this group. Copy your text, then open it again.")
+			}
+			row, err = q.UpdateKinGroup(ctx, params)
+			return err
+		})
+	}
 	if isUniqueViolation(err) {
 		return nil, duplicateName()
 	}

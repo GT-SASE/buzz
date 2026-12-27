@@ -358,6 +358,18 @@ message MentorshipServiceUpdateGroupRequest {
     lte: 100
   }];
   optional bool is_open = 5 [(buf.validate.field).required = true];
+  // The group as the form was loaded. The save is refused (aborted) when the
+  // group is by then neither that nor what is being saved. Unset saves over
+  // anything.
+  KinGroupOpenedForm opened = 6;
+}
+
+// KinGroupOpenedForm is a kin group's fields as an editor loaded them.
+message KinGroupOpenedForm {
+  string name = 1;
+  optional string description = 2;
+  optional int32 capacity = 3;
+  bool is_open = 4;
 }
 
 message MentorshipServiceUpdateGroupResponse {
