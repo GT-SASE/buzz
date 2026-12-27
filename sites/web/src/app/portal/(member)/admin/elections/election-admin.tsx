@@ -81,7 +81,7 @@ const advance: Partial<
   nominating: {
     to: "voting",
     label: "Open voting",
-    body: "The ballot locks with approved candidates only. Members who checked in this school year are emailed.",
+    body: "The ballot locks with approved candidates only. Announce it in Discord too.",
   },
   voting: {
     to: "closed",
@@ -91,11 +91,11 @@ const advance: Partial<
   closed: {
     to: "published",
     label: "Publish results",
-    body: "Every member sees the counts. Members who checked in this school year are emailed.",
+    body: "Every member sees the counts. Announce it in Discord too.",
   },
 };
 
-/** Voters hear about an election by email; a failed send is the officer's to follow up. */
+/** A failed email is the officer's to follow up. */
 const electionNotice = (done: string) => ({
   done,
   unit: "email",
@@ -128,8 +128,7 @@ function CreateElection() {
         <DialogHeader>
           <DialogTitle>New election</DialogTitle>
           <DialogDescription>
-            Nominations open at once, and members who checked in this school
-            year are emailed.
+            Nominations open at once. Announce it in Discord too.
           </DialogDescription>
         </DialogHeader>
         <form

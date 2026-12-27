@@ -110,13 +110,6 @@ function SettingsFields({ saved }: { saved: Prefs }) {
           ))}
         </fieldset>
 
-        <div>
-          <p className="text-navy-deep font-extrabold">Committee application</p>
-          <p className="text-ink-muted text-body-sm">
-            You always get the decision on your application.
-          </p>
-        </div>
-
         <SaveButton changed={changed} saving={save.isPending}>
           Save email settings
         </SaveButton>
