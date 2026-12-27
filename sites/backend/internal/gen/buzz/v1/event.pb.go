@@ -2539,7 +2539,10 @@ type EventServiceUpdateRequest struct {
 	// The form as it was loaded. Only what differs from it is written, and a field
 	// someone else has changed since is refused. Unset compares with the event as
 	// it is now.
-	Opened        *EventOpenedForm `protobuf:"bytes,9,opt,name=opened,proto3" json:"opened,omitempty"`
+	Opened *EventOpenedForm `protobuf:"bytes,9,opt,name=opened,proto3" json:"opened,omitempty"`
+	// Names this save. The same save sent again, after a lost answer, carries the
+	// same id, and one that has landed is answered without writing again.
+	SaveId        *string `protobuf:"bytes,10,opt,name=save_id,json=saveId,proto3,oneof" json:"save_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2635,6 +2638,13 @@ func (x *EventServiceUpdateRequest) GetOpened() *EventOpenedForm {
 		return x.Opened
 	}
 	return nil
+}
+
+func (x *EventServiceUpdateRequest) GetSaveId() string {
+	if x != nil && x.SaveId != nil {
+		return *x.SaveId
+	}
+	return ""
 }
 
 // EventOpenedForm is an event's fields as an editor loaded them, each written as
@@ -4673,7 +4683,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\voccurrences\x18\x0e \x01(\x05R\voccurrencesB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
-	"\x0e_max_check_ins\"\xe5\x03\n" +
+	"\x0e_max_check_ins\"\x98\x04\n" +
 	"\x19EventServiceUpdateRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4684,11 +4694,15 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\rmax_check_ins\x18\a \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x123\n" +
 	"\x05scope\x18\b \x01(\x0e2\x13.buzz.v1.EventScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x120\n" +
-	"\x06opened\x18\t \x01(\v2\x18.buzz.v1.EventOpenedFormR\x06openedB\x0e\n" +
+	"\x06opened\x18\t \x01(\v2\x18.buzz.v1.EventOpenedFormR\x06opened\x12%\n" +
+	"\asave_id\x18\n" +
+	" \x01(\tB\a\xbaH\x04r\x02\x18@H\x04R\x06saveId\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x0f\n" +
 	"\r_points_valueB\x10\n" +
-	"\x0e_max_check_ins\"\xa3\x02\n" +
+	"\x0e_max_check_insB\n" +
+	"\n" +
+	"\b_save_id\"\xa3\x02\n" +
 	"\x0fEventOpenedForm\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +
 	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +

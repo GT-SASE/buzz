@@ -28,6 +28,10 @@ type Entry struct {
 	After  map[string]any
 }
 
+// SaveIDKey is the key in After of the id of the save that made a row. It tells
+// a save sent again from a new one, and is never shown to anyone.
+const SaveIDKey = "saveId"
+
 // labelMax is the longest text a column holds. Longer is cut, never refused: a
 // log must not fail the action it records.
 const labelMax = 255

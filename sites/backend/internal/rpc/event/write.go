@@ -334,6 +334,8 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// someone waiting.
 	var results []edit
 	mine := -1 // where the event named is in results
+	var landed buzz.BuzzEvent
+	var landedCount int32 // above 0 when this save has already landed
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := lockOccurrences(ctx, q, id, scope)
@@ -345,6 +347,19 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			return notFound()
 		}
 		target := locked[i]
+		// Read under the lock, which a first send still in flight holds until it
+		// commits. A landed save writes, sends and records nothing again.
+		saveID := m.GetSaveId()
+		if saveID != "" {
+			n, err := q.EventSaveLanded(ctx, buzz.EventSaveLandedParams{ActorID: caller.ID, EventID: id, SaveID: saveID})
+			if err == nil {
+				landed, landedCount = target, n
+				return nil
+			}
+			if !noRows(err) {
+				return err
+			}
+		}
 
 		now := valuesOf(target.Title, target.Description, target.Location, target.StartsAt, target.PointsValue, target.MaxCheckIns)
 		// A web build that sends no opened form compares with the event as it is.
@@ -380,13 +395,18 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			if changed.startsAt {
 				next.StartsAt, touched = f.startsAt, true
 				if current.ID != id {
-					// From where the event is, not from where the form was opened: the
-					// same save sent again must not shift the later weeks twice.
-					if now.startsAt != f.startsAt.UnixMilli() {
+					opened := time.UnixMilli(base.startsAt)
+					switch {
+					case now.startsAt != f.startsAt.UnixMilli():
 						next.StartsAt = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt)
-					} else {
-						// The event already holds the sent time, so it says nothing of the shift.
-						next.StartsAt = series.ShiftResent(current.StartsAt, time.UnixMilli(base.startsAt), f.startsAt)
+					case saveID != "":
+						// An old form: the event already holds the sent time, so only
+						// where the form was opened says what the shift is.
+						next.StartsAt = series.ShiftLike(current.StartsAt, opened, f.startsAt)
+					default:
+						// A web build with no save id may be sending a landed save
+						// again, so no later week changes day.
+						next.StartsAt = series.Retime(current.StartsAt, opened, f.startsAt)
 					}
 				}
 			}
@@ -447,10 +467,13 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			results = append(results, edit{before: was, row: rows[i], promoted: promoted[was.ID]})
 		}
 
-		return auditUpdate(ctx, q, caller.ID, results, mine, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1)
+		return auditUpdate(ctx, q, caller.ID, saveID, results, mine, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1)
 	})
 	if err != nil {
 		return nil, err
+	}
+	if landedCount > 0 {
+		return updated(landed, notify.NoNotice.Proto(), landedCount, 0), nil
 	}
 
 	// Members who RSVPed have the old time or place on their calendar. Past
@@ -489,14 +512,18 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, seated, true)
 	}
 
-	row := results[mine].row
+	return updated(results[mine].row, invites.Proto(), count(len(results)), promoted), nil
+}
+
+// updated is Update's answer: the event named, and what the edit did.
+func updated(row buzz.BuzzEvent, invites *buzzv1.Notice, occurrences, promoted int32) *connect.Response[buzzv1.EventServiceUpdateResponse] {
 	return connect.NewResponse(&buzzv1.EventServiceUpdateResponse{
 		Id: row.ID, Title: row.Title, Description: textOf(row.Description), Location: textOf(row.Location),
 		StartsAt: ts(row.StartsAt), PointsValue: row.PointsValue, CheckInEnabled: row.CheckInEnabled,
 		MaxCheckIns: intOf(row.MaxCheckIns), CurrentCheckIns: row.CurrentCheckIns, ArchivedAt: tsOf(row.ArchivedAt),
 		CreatedById: row.CreatedById, CreatedAt: ts(row.CreatedAt), UpdatedAt: tsOf(row.UpdatedAt),
-		Invites: invites.Proto(), Occurrences: count(len(results)), Promoted: promoted,
-	}), nil
+		Invites: invites, Occurrences: occurrences, Promoted: promoted,
+	})
 }
 
 func indexOf(rows []buzz.BuzzEvent, id string) int {
@@ -509,8 +536,9 @@ func indexOf(rows []buzz.BuzzEvent, id string) int {
 }
 
 // auditUpdate writes what an edit changed of the event it was made on, nothing
-// when nothing the log names changed there or on a later occurrence.
-func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, results []edit, at int, wholeSeries bool) error {
+// when nothing the log names changed there or on a later occurrence. The row
+// keeps the save's id, which is how EventSaveLanded knows it again.
+func auditUpdate(ctx context.Context, q *buzz.Queries, actor, saveID string, results []edit, at int, wholeSeries bool) error {
 	before, after := map[string]any{}, map[string]any{}
 	pair := func(key string, from, to any) { before[key], after[key] = from, to }
 	nullable := func(t pgtype.Text) any {
@@ -551,6 +579,9 @@ func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, results []e
 	if wholeSeries {
 		action = "event.update_series"
 		after["occurrences"] = len(results)
+	}
+	if saveID != "" {
+		after[audit.SaveIDKey] = saveID
 	}
 	return audit.Record(ctx, q, audit.Entry{
 		ActorID: actor, Action: action, TargetType: "event", TargetID: row.ID, TargetLabel: row.Title,

@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	record "github.com/GT-SASE/buzz/sites/backend/internal/audit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
 	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
@@ -154,6 +155,7 @@ func (s *Service) Log(ctx context.Context, req *connect.Request[buzzv1.AuditServ
 		if e.After, err = object(after); err != nil {
 			return nil, fmt.Errorf("audit.log: row %s: after: %w", e.Id, err)
 		}
+		delete(e.After.GetFields(), record.SaveIDKey)
 		res.Rows = append(res.Rows, e)
 	}
 	if err := rows.Err(); err != nil {

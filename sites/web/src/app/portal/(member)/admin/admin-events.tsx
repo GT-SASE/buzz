@@ -298,6 +298,23 @@ function EventForm({
     },
   });
 
+  // A save sent again after a lost answer keeps its id, so Go knows it.
+  const lastSave = useRef({ sent: "", id: "" });
+  const save = (values: FormValues, scope: Scope) => {
+    if (!event) return;
+    const sent = JSON.stringify([values, scope]);
+    if (lastSave.current.sent !== sent) {
+      lastSave.current = { sent, id: crypto.randomUUID() };
+    }
+    update.mutate({
+      ...eventFields(values),
+      opened: openedFields(event),
+      id: event.id,
+      scope: scopeEnum(scope),
+      saveId: lastSave.current.id,
+    });
+  };
+
   const busy = create.isPending || update.isPending;
 
   return (
@@ -306,19 +323,13 @@ function EventForm({
       onSubmit={(submitEvent) => {
         submitEvent.preventDefault();
         const read = readValues(submitEvent.currentTarget, event?.startsAt);
-        if (event?.series) {
-          setPending(read);
+        if (event) {
+          if (event.series) setPending(read);
+          else save(read, "one");
           return;
         }
         const { repeatCount, repeatUntil, ...values } = read;
-        if (event) {
-          update.mutate({
-            ...eventFields(values),
-            opened: openedFields(event),
-            id: event.id,
-            scope: scopeEnum("one"),
-          });
-        } else if (cadence === "none") {
+        if (cadence === "none") {
           create.mutate(eventFields(values));
         } else {
           create.mutate({
@@ -346,13 +357,8 @@ function EventForm({
         description={`"${event?.title ?? ""}" repeats ${cadenceLabel(event?.series?.cadence ?? "weekly")}. Apply these changes to this event only, or to it and every later one? Later events only take the fields you changed.`}
         busy={update.isPending}
         onChoose={(scope) => {
-          if (!pending || !event) return;
-          update.mutate({
-            ...eventFields(pending),
-            opened: openedFields(event),
-            id: event.id,
-            scope: scopeEnum(scope),
-          });
+          if (!pending) return;
+          save(pending, scope);
           setPending(null);
         }}
       />

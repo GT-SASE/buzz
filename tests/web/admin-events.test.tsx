@@ -603,6 +603,35 @@ describe("creating and editing an event", () => {
     expect((title as HTMLInputElement).value).toBe("GBM 5");
   });
 
+  it("names a save the same when it is sent again, and anew once it changes", async () => {
+    const user = userEvent.setup();
+    update.mockImplementation(() => {
+      throw new ConnectError("Lost.", Code.Unavailable);
+    });
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: "More for GBM 4" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit GBM 4" }));
+    const title = await screen.findByLabelText("Event title");
+    const sendAgain = async (times: number) => {
+      await user.click(
+        await screen.findByRole("button", { name: "Save changes" }),
+      );
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(times));
+    };
+    await sendAgain(1);
+    await sendAgain(2);
+    await user.type(title, " again");
+    await sendAgain(3);
+
+    const ids = update.mock.calls.map(([request]) => request.saveId);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it("creates an event: the start as a time, the seats left unset when unlimited", async () => {
     const user = userEvent.setup();
     mount();

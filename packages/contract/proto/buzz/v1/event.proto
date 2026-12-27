@@ -590,6 +590,9 @@ message EventServiceUpdateRequest {
   // someone else has changed since is refused. Unset compares with the event as
   // it is now.
   EventOpenedForm opened = 9;
+  // Names this save. The same save sent again, after a lost answer, carries the
+  // same id, and one that has landed is answered without writing again.
+  optional string save_id = 10 [(buf.validate.field).string.max_len = 64];
 }
 
 // EventOpenedForm is an event's fields as an editor loaded them, each written as

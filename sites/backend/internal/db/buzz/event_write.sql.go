@@ -562,6 +562,32 @@ func (q *Queries) EventRsvpTotal(ctx context.Context, eventid string) (int32, er
 	return column_1, err
 }
 
+const eventSaveLanded = `-- name: EventSaveLanded :one
+SELECT coalesce((after->>'occurrences')::int, 1)::int AS occurrences
+FROM buzz_audit_log
+WHERE "actorId" = $1 AND at > now() - interval '7 days'
+  AND action IN ('event.update', 'event.update_series')
+  AND "targetId" = $2::text AND after->>'saveId' = $3::text
+ORDER BY at DESC NULLS LAST
+LIMIT 1
+`
+
+type EventSaveLandedParams struct {
+	ActorID string
+	EventID string
+	SaveID  string
+}
+
+// How many events the actor's save with this id wrote, no row when none has
+// landed on this event. The caller holds the event's row, so a first send still
+// in flight has committed. Reads buzz_audit_log_actor_at_idx.
+func (q *Queries) EventSaveLanded(ctx context.Context, arg EventSaveLandedParams) (int32, error) {
+	row := q.db.QueryRow(ctx, eventSaveLanded, arg.ActorID, arg.EventID, arg.SaveID)
+	var occurrences int32
+	err := row.Scan(&occurrences)
+	return occurrences, err
+}
+
 const eventSeriesAdd = `-- name: EventSeriesAdd :exec
 INSERT INTO buzz_event_series_member ("eventId", "seriesId", cadence, "position")
 SELECT t.event_id, $1::text, $2::text, (t.place - 1)::int
