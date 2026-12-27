@@ -115,6 +115,22 @@ export function measureHtml(dir, file) {
 }
 
 /**
+ * Whether a prerendered page shows its heading before any script runs. React
+ * puts a large Suspense boundary's content in `<div hidden id="S:0">` at the end
+ * of the page, so a loading.tsx over a static page shows its skeleton first.
+ *
+ * @param {URL} dir the .next folder
+ * @param {string} file the page's HTML under server/app
+ */
+export function paintsWithoutScript(dir, file) {
+  const [shown = ""] = readFileSync(
+    new URL(`server/app/${file}`, dir),
+    "utf8",
+  ).split('<div hidden id="S:');
+  return shown.includes("<h1");
+}
+
+/**
  * A page rendered per request: the root runtime (`rootMainFiles`) plus the
  * chunks and stylesheets its client reference manifest lists for the page and
  * its layouts. The manifest is a script, not JSON; it only fills in
@@ -201,6 +217,17 @@ if (import.meta.main) {
       );
     } else {
       console.log(`ok   ${route}: ${kb(bytes)} <= ${kb(budget)}`);
+    }
+  }
+  for (const [route, [file]] of Object.entries(PRERENDERED)) {
+    // Sign-in sits under portal/loading.tsx, which the signed-in pages need.
+    if (
+      !print &&
+      !route.startsWith("/portal") &&
+      !paintsWithoutScript(next, file)
+    ) {
+      failed = true;
+      console.error(`FAIL ${route}: its content is hidden until a script runs`);
     }
   }
   for (const route of Object.keys(ON_DEMAND)) {
