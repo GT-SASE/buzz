@@ -114,16 +114,15 @@ describe("AnnouncementBanner", () => {
   });
 
   it("does nothing on a second run over the same banner", () => {
-    const { container, getByRole } = render(
+    const { container } = render(
       <AnnouncementBanner announcement={announcement} />,
     );
     runScript();
-    const save = spyOn(Storage.prototype, "setItem");
+    const button = container.querySelector<HTMLElement>("[data-dismiss]");
+    if (!button) throw new Error("no dismiss button");
+    const listen = spyOn(button, "addEventListener");
     runScript();
-    fireEvent.click(getByRole("button", { hidden: true }));
-    expect(save).toHaveBeenCalledTimes(1);
-    save.mockRestore();
-    expect(container.querySelector<HTMLElement>("section")?.hidden).toBe(true);
+    expect(listen).not.toHaveBeenCalled();
   });
 
   it("hides on dismiss and remembers the version", () => {

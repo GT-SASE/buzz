@@ -54,7 +54,11 @@ export function useServerDraft<D>(
     } else if (state.sent.some((text) => sameSave(latest, text))) {
       // The same, with more typed since.
       next.base = latest;
-    } else next.changed = true;
+    } else {
+      next.changed = true;
+      // Theirs came after anything sent from here.
+      next.sent = [];
+    }
     if (!next.changed) next.revision = latestRevision;
     setState(next);
   }

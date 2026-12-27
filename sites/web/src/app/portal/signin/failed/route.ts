@@ -4,15 +4,20 @@ import {
   signInPath,
 } from "~/app/portal/_lib/paths";
 
-/** Where Auth.js keeps the address a sign-in was headed for. */
-const callbackCookie = /(?:^|;\s*)(?:__Secure-)?authjs\.callback-url=([^;]*)/;
+/**
+ * Where Auth.js keeps the address a sign-in was headed for: the first name over
+ * https, the second in development.
+ */
+const callbackCookies = ["__Secure-authjs.callback-url", "authjs.callback-url"];
 
 function headedFor(request: Request) {
-  const value = callbackCookie.exec(request.headers.get("cookie") ?? "")?.[1];
-  if (value) {
+  const cookies = (request.headers.get("cookie") ?? "").split(/;\s*/);
+  for (const name of callbackCookies) {
+    const value = cookies.find((cookie) => cookie.startsWith(`${name}=`));
+    if (!value) continue;
     try {
       const { pathname, search } = new URL(
-        decodeURIComponent(value),
+        decodeURIComponent(value.slice(name.length + 1)),
         request.url,
       );
       // The bare site is what Auth.js writes when nothing was asked for, and
@@ -21,7 +26,7 @@ function headedFor(request: Request) {
         return safeRedirectPath(pathname + search);
       }
     } catch {
-      // Not an address: the usual landing.
+      // Not an address: try the next.
     }
   }
   return afterSignIn;

@@ -6,10 +6,17 @@ import { GET } from "../../sites/web/src/app/portal/signin/failed/route";
 const SITE = "https://chapter.example.edu";
 const SECURE = "__Secure-authjs.callback-url";
 
-function land(cookie?: [string, string], query = "?error=OAuthCallbackError") {
+function land(
+  cookie?: [string, string],
+  query = "?error=OAuthCallbackError",
+  before = "",
+) {
   const headers = new Headers();
   if (cookie)
-    headers.set("cookie", `${cookie[0]}=${encodeURIComponent(cookie[1])}`);
+    headers.set(
+      "cookie",
+      `${before}${cookie[0]}=${encodeURIComponent(cookie[1])}`,
+    );
   const response = GET(
     new Request(`${SITE}${SIGN_IN_FAILED}${query}`, { headers }),
   );
@@ -32,6 +39,13 @@ describe("a sign-in that did not finish", () => {
       });
     },
   );
+
+  it("is not misled by an older cookie of the other name", () => {
+    const old = `authjs.callback-url=${encodeURIComponent(`${SITE}/events`)}; `;
+    expect(land([SECURE, `${SITE}/events/e1?rsvp=1`], "", old).from).toBe(
+      "/events/e1?rsvp=1",
+    );
+  });
 
   it("keeps the event of an RSVP", () => {
     expect(land([SECURE, `${SITE}/events/e1?rsvp=1`]).from).toBe(
