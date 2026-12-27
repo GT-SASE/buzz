@@ -215,6 +215,8 @@ function CycleSettings({
     read: string;
     committees: PublicCommitteeId[];
   }>();
+  // Dropped for good then: the cycle can come back to the set it had before.
+  if (saved && saved.read !== read) setSaved(undefined);
   const offered = saved?.read === read ? saved.committees : cycle.committees;
   const setCommittees = useMutation(
     CommitteeService.method.setCycleCommittees,

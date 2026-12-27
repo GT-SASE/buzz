@@ -488,6 +488,34 @@ describe("changing which committees a cycle takes", () => {
     );
   });
 
+  it("shows the set it had before again when someone puts it back", async () => {
+    const user = userEvent.setup();
+    let held = [CommitteeId.EVENTS, CommitteeId.WEBSITE];
+    const { queryClient } = renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        cycles: () => cycles(held),
+        list: () => ({ rows: [] }),
+        setCycleCommittees: (request) => {
+          held = request.committees?.ids ?? [];
+          return { committees: held };
+        },
+      }),
+    );
+    const website = () =>
+      screen.getByRole<HTMLInputElement>("checkbox", { name: /Website/ });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Website/ }));
+    await waitFor(() => expect(website().checked).toBe(false));
+    // The save is read back before anyone else changes it.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await waitFor(() => expect(website().disabled).toBe(false));
+
+    held = [CommitteeId.EVENTS, CommitteeId.WEBSITE];
+    await act(() => queryClient.invalidateQueries());
+
+    await waitFor(() => expect(website().checked).toBe(true));
+  });
+
   it("reads theirs when the change is refused", async () => {
     const user = userEvent.setup();
     let held = [CommitteeId.EVENTS];

@@ -351,7 +351,10 @@ describe("the officer's kin groups on Go", () => {
         }),
     );
 
-    await user.click(await screen.findByRole("button", { name: "Edit Roots" }));
+    await user.click(
+      await screen.findByRole("button", { name: "More for Roots" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Roots" }));
     const field =
       await screen.findByLabelText<HTMLTextAreaElement>("Description");
     await user.type(field, " at 6");
@@ -387,7 +390,10 @@ describe("the officer's kin groups on Go", () => {
         }),
     );
 
-    await user.click(await screen.findByRole("button", { name: "Edit Roots" }));
+    await user.click(
+      await screen.findByRole("button", { name: "More for Roots" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Roots" }));
     const field =
       await screen.findByLabelText<HTMLTextAreaElement>("Description");
     await user.type(field, " at 6");
