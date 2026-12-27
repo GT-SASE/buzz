@@ -9,6 +9,7 @@ import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { errorText } from "~/rpc/errors";
+import { eventToRate } from "~/rpc/events";
 import { useInvalidate } from "~/rpc/invalidate";
 
 const RATINGS = [1, 2, 3, 4, 5];
@@ -94,8 +95,11 @@ function FeedbackForm({ eventId, title }: { eventId: string; title: string }) {
 
 /** The newest event the member can still rate. Nothing when there is none. */
 export function HomeFeedback() {
-  const pending = useQuery(EventService.method.pendingFeedback, {});
-  const event = pending.data?.events[0];
+  const { data: event } = useQuery(
+    EventService.method.pendingFeedback,
+    {},
+    { select: eventToRate },
+  );
   // Keyed, so the next event starts with an empty form.
   return event ? (
     <FeedbackForm key={event.id} eventId={event.id} title={event.title} />

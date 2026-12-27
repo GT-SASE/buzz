@@ -240,7 +240,6 @@ SELECT "eventId" FROM buzz_event_rsvp r WHERE r."userId" = @user_id
 UNION
 SELECT "eventId" FROM buzz_event_waitlist w WHERE w."userId" = @user_id;
 
-
 -- name: EventFeedbackSave :exec
 -- A member's answer for an event; a second one replaces the first.
 INSERT INTO buzz_event_feedback (event_id, user_id, rating, comment)

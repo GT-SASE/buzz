@@ -47,6 +47,7 @@ import {
   dateOf,
   doorIsShut,
   eventDetail,
+  eventFeedback,
   exportRows,
   type RosterRow,
 } from "~/rpc/events";
@@ -209,7 +210,11 @@ function RosterList({
 
 /** What members said of the event, added up, with no names. */
 function Feedback({ eventId }: { eventId: string }) {
-  const feedback = useQuery(EventService.method.feedback, { eventId });
+  const feedback = useQuery(
+    EventService.method.feedback,
+    { eventId },
+    { select: eventFeedback },
+  );
   if (feedback.error && !feedback.data) {
     return <QueryError query={feedback} className="mt-8" />;
   }
@@ -221,7 +226,7 @@ function Feedback({ eventId }: { eventId: string }) {
       <h2 id="feedback-heading" className={sectionTitle}>
         Feedback
       </h2>
-      {average === undefined ? (
+      {average === null ? (
         <p className="text-ink-muted mt-2 text-sm">
           {count} {count === 1 ? "answer" : "answers"}. Shown after 3 answers
         </p>
