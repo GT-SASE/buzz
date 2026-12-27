@@ -395,7 +395,7 @@ for (const [phone, udid] of [
     await photo(udid, `${phone}-stuck`);
     continue;
   }
-  for (const [who, name, path, step] of shots.filter(([, n]) => /^attendance|^present$/.test(n))) {
+  for (const [who, name, path, step] of shots.filter(([, n]) => /^present/.test(n))) {
     const label = `${phone}-${who}-${name}`;
     const report =
       (await visit(udid, who, path, step, 30)) ??
