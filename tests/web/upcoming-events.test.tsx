@@ -310,7 +310,7 @@ describe("the member's upcoming events", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "You're on the waitlist, number 3. We'll email you if a seat opens.",
+        "You're on the waitlist, number 3. Open seats go in order.",
       ),
     );
   });
