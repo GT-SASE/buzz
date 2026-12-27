@@ -1,0 +1,43 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "bun:test";
+
+import { useServerDraft } from "../../sites/web/src/app/portal/_lib/use-server-draft";
+
+const mount = () =>
+  renderHook(({ latest, saving }) => useServerDraft<string>(latest, saving), {
+    initialProps: { latest: "old", saving: false },
+  });
+
+describe("useServerDraft", () => {
+  it("does not take its own trimmed save for someone else's", () => {
+    const { result, rerender } = mount();
+    act(() => result.current.setDraft("mine "));
+    act(() => result.current.markSaved("mine "));
+    act(() => result.current.setDraft("mine and more"));
+    rerender({ latest: "mine", saving: false });
+
+    expect(result.current.changed).toBe(false);
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.draft).toBe("mine and more");
+  });
+
+  it("settles on a save whose answer was lost", () => {
+    const { result, rerender } = mount();
+    act(() => result.current.setDraft("mine"));
+    rerender({ latest: "mine", saving: false });
+
+    expect(result.current.changed).toBe(false);
+    expect(result.current.dirty).toBe(false);
+  });
+
+  it("reports another officer's save that was read during one that failed", () => {
+    const { result, rerender } = mount();
+    act(() => result.current.setDraft("mine"));
+    rerender({ latest: "theirs", saving: true });
+    expect(result.current.changed).toBe(false);
+    rerender({ latest: "theirs", saving: false });
+
+    expect(result.current.changed).toBe(true);
+    expect(result.current.draft).toBe("mine");
+  });
+});

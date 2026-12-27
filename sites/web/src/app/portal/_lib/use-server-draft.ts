@@ -2,8 +2,12 @@
 
 import { useState, type SetStateAction } from "react";
 
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
+// Go trims what it saves, so spaces at the ends are not a difference.
+const trimmed = (value: unknown) =>
+  JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === "string" ? item.trim() : item,
+  );
+const same = (a: unknown, b: unknown) => trimmed(a) === trimmed(b);
 
 /**
  * Text being edited over a saved value that can change underneath. A refetch
@@ -20,15 +24,16 @@ export function useServerDraft<D>(latest: D, saving: boolean) {
     changed: false,
   });
 
-  if (!same(state.seen, latest)) {
+  // A value read while a save is out waits for the save to settle: it is most
+  // likely that save, and if not it still has to be reported.
+  if (!saving && !same(state.seen, latest)) {
     const next = { ...state, seen: latest };
     if (same(latest, state.base)) next.changed = false;
-    else if (same(state.draft, state.base)) {
+    // No edits, or a save that went through with its answer lost.
+    else if (same(state.draft, state.base) || same(state.draft, latest)) {
       next.draft = next.base = latest;
       next.changed = false;
-    }
-    // While a save is out, the new value is most likely that save.
-    else if (!saving) next.changed = true;
+    } else next.changed = true;
     setState(next);
   }
 
