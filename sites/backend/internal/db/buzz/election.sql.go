@@ -1170,7 +1170,7 @@ func (q *Queries) ElectionYears(ctx context.Context) ([]string, error) {
 }
 
 const electionsDue = `-- name: ElectionsDue :many
-SELECT id, phase
+SELECT id, phase, COALESCE("closesAt" <= $1, false)::boolean AS "pastClosing"
 FROM buzz_election
 WHERE (phase = 'nominating' AND "opensAt" <= $1)
    OR (phase = 'voting' AND "closesAt" <= $1)
@@ -1178,11 +1178,13 @@ ORDER BY "createdAt" ASC
 `
 
 type ElectionsDueRow struct {
-	ID    string
-	Phase string
+	ID          string
+	Phase       string
+	PastClosing bool
 }
 
-// Elections whose open or close time has passed, oldest first.
+// Elections whose open or close time has passed, oldest first, and whether the
+// closing time has.
 func (q *Queries) ElectionsDue(ctx context.Context, now pgtype.Timestamptz) ([]ElectionsDueRow, error) {
 	rows, err := q.db.Query(ctx, electionsDue, now)
 	if err != nil {
@@ -1192,7 +1194,7 @@ func (q *Queries) ElectionsDue(ctx context.Context, now pgtype.Timestamptz) ([]E
 	var items []ElectionsDueRow
 	for rows.Next() {
 		var i ElectionsDueRow
-		if err := rows.Scan(&i.ID, &i.Phase); err != nil {
+		if err := rows.Scan(&i.ID, &i.Phase, &i.PastClosing); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

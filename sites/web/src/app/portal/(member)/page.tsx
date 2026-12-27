@@ -114,6 +114,8 @@ async function DashboardBody() {
     ],
   );
   const { stats, attended, upcoming } = home;
+  const applied =
+    !!committee?.application && committee.application.status !== "withdrawn";
 
   const open = upcoming.filter((event) => event.checkInOpen);
   // With nothing open the button stays, for an event opened since this render.
@@ -202,7 +204,7 @@ async function DashboardBody() {
                   Committees
                 </span>
                 <span className="text-ink-muted block text-sm">
-                  {recruiting?.open
+                  {recruiting?.open && !applied
                     ? `Apply to ${listNames(recruiting.names).replace(/,? and /, " or ")}. Closes ${recruiting.closesLabel}.`
                     : "Your application"}
                 </span>
