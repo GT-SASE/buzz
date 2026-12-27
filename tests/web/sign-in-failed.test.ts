@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { describe, expect, it } from "bun:test";
 
 import { SIGN_IN_FAILED } from "../../packages/auth/src/sign-in-failed";
@@ -12,7 +11,7 @@ function land(cookie?: [string, string], query = "?error=OAuthCallbackError") {
   if (cookie)
     headers.set("cookie", `${cookie[0]}=${encodeURIComponent(cookie[1])}`);
   const response = GET(
-    new NextRequest(`${SITE}${SIGN_IN_FAILED}${query}`, { headers }),
+    new Request(`${SITE}${SIGN_IN_FAILED}${query}`, { headers }),
   );
   const url = new URL(response.headers.get("Location") ?? "");
   return {
