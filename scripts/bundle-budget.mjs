@@ -220,12 +220,7 @@ if (import.meta.main) {
     }
   }
   for (const [route, [file]] of Object.entries(PRERENDERED)) {
-    // Sign-in sits under portal/loading.tsx, which the signed-in pages need.
-    if (
-      !print &&
-      !route.startsWith("/portal") &&
-      !paintsWithoutScript(next, file)
-    ) {
+    if (!print && !paintsWithoutScript(next, file)) {
       failed = true;
       console.error(`FAIL ${route}: its content is hidden until a script runs`);
     }
