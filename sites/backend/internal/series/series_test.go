@@ -171,11 +171,32 @@ func TestShiftLikeIsTheTypeScripts(t *testing.T) {
 		{"2027-03-14T11:00:00.000Z", "2027-03-07T12:00:00.000Z", "2027-03-07T07:30:00.000Z", "2027-03-14T06:30:00.000Z"},
 		{"2026-11-08T05:00:00.000Z", "2026-11-01T12:00:00.000Z", "2026-11-01T06:30:00.000Z", "2026-11-08T06:30:00.000Z"},
 		{"2026-11-12T00:00:00.000Z", "2026-10-29T22:30:00.000Z", "2026-10-28T23:00:00.000Z", "2026-11-11T00:00:00.000Z"},
-		{"2026-03-04T00:00:00.000Z", "2026-01-31T17:00:00.000Z", "2026-02-01T17:00:00.000Z", "2026-03-04T17:00:00.000Z"},
+		// The time of day is not edited, so the target keeps its 7 pm. The
+		// TypeScript answered 2026-03-04T17:00:00.000Z, the edited event's noon.
+		{"2026-03-04T00:00:00.000Z", "2026-01-31T17:00:00.000Z", "2026-02-01T17:00:00.000Z", "2026-03-05T00:00:00.000Z"},
 		{"2026-11-29T18:00:00.456Z", "2026-11-29T18:00:00.000Z", "2026-11-29T20:00:00.000Z", "2026-11-29T20:00:00.000Z"},
 	} {
 		if got := iso(ShiftLike(at(t, c.target), at(t, c.before), at(t, c.after))); got != c.want {
 			t.Errorf("ShiftLike(%s, %s, %s) = %s, want %s", c.target, c.before, c.after, got, c.want)
+		}
+	}
+}
+
+func TestShiftResentMovesOnlyWhatIsStillWhereTheFormWasOpened(t *testing.T) {
+	const (
+		tue     = "2026-12-01T23:00:00.000Z" // Tue 6 pm Atlanta
+		wed     = "2026-12-02T23:00:00.000Z" // Wed 6 pm
+		wedLate = "2026-12-03T00:00:00.000Z" // Wed 7 pm
+	)
+	for _, c := range []struct{ name, target, opened, sent, want string }{
+		{"still on Tuesday", "2026-12-08T23:00:00.000Z", tue, wed, "2026-12-09T23:00:00.000Z"},
+		{"already moved", "2026-12-09T23:00:00.000Z", tue, wed, "2026-12-09T23:00:00.000Z"},
+		{"moved by hand to Friday, keeps its time", "2026-12-12T01:00:00.000Z", tue, wed, "2026-12-12T01:00:00.000Z"},
+		{"moved by hand to Friday, takes a new time", "2026-12-11T23:00:00.000Z", tue, wedLate, "2026-12-12T00:00:00.000Z"},
+		{"time only", "2026-12-09T23:00:00.000Z", wed, wedLate, "2026-12-10T00:00:00.000Z"},
+	} {
+		if got := iso(ShiftResent(at(t, c.target), at(t, c.opened), at(t, c.sent))); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
 		}
 	}
 }
