@@ -72,6 +72,14 @@ function agent() {
       scrollTo(0, document.documentElement.scrollHeight);
       await wait(900);
     },
+    homeTip: async () => {
+      const tip = all("details").at(-1);
+      tip.open = true;
+      await wait(300);
+      scrollTo(0, document.documentElement.scrollHeight);
+      await wait(900);
+      return { tip: box(tip), bar: box(document.querySelector(".portal-tabs")) };
+    },
     menu: () => press(all(".portal-tabs button")[0]),
     moreLast: () => openMore(mores().at(-1), 84),
     moreAboveBar: () => openMore(mores().at(-2) ?? mores()[0], 130),
@@ -95,6 +103,10 @@ function agent() {
       el.scrollIntoView({ block: "center", behavior: "instant" });
       await wait(500);
       return { fields: fields.length, at: box(el) };
+    },
+    electionDates: async () => {
+      await press(named("New election"));
+      return steps.dates();
     },
     dialogDates: async () => {
       await steps.dialog();
@@ -245,6 +257,7 @@ const shots = [
   ["public", "signin", "/portal/signin", "top"],
   ["member", "home", "/portal", "top"],
   ["member", "home-end", "/portal", "bottom"],
+  ["member", "home-tip", "/portal", "homeTip"],
   ["member", "menu", "/portal", "menu"],
   ["member", "check-in", "/portal/check-in", "top"],
   ["member", "events", "/portal/events", "top"],
@@ -263,7 +276,7 @@ const shots = [
   ["officer", "events-new-dates", "/portal/admin", "dialogDates"],
   ["officer", "audit-dates", "/portal/admin/audit", "dates"],
   ["officer", "committees-dates", "/portal/admin/committees", "dates"],
-  ["officer", "elections-dates", "/portal/admin/elections", "dates"],
+  ["officer", "elections-dates", "/portal/admin/elections", "electionDates"],
   ["officer", "turnout", "/portal/admin", "turnout"],
   ["officer", "menu", "/portal/admin", "menu"],
   ["officer", "attendance", `/portal/admin/events/${open}`, "top"],
