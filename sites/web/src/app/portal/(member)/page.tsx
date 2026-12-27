@@ -33,6 +33,7 @@ import { HydrateClient } from "~/rpc/hydrate";
 import { toMine as toSeat, toMyGroup } from "~/rpc/mentorship";
 import { load, prefetch } from "~/rpc/server";
 import { leaderboardData, leaderboardPeriod } from "~/rpc/shapes-a";
+import { HomeFeedback } from "./home-feedback";
 import { HomeTabs } from "./home-tabs";
 import { HomeUpcoming } from "./home-upcoming";
 import PortalLoading from "./loading";
@@ -45,15 +46,23 @@ const upcomingKey = createConnectQueryKey({
   schema: EventService.method.upcoming,
   cardinality: "finite",
 });
+const feedbackKey = createConnectQueryKey({
+  schema: EventService.method.pendingFeedback,
+  cardinality: "finite",
+});
 
 /**
- * The HTML carries one read, for the Upcoming tab's `useQuery`. The others are
- * drawn here and stay on the server: a kin group holds its members' emails, and
- * an application everything its member wrote.
+ * The HTML carries two reads, each for a client `useQuery`: the Upcoming tab's
+ * and the feedback card's. The others are drawn here and stay on the server: a
+ * kin group holds its members' emails, and an application everything its member
+ * wrote.
  */
 const sendsUpcoming = (query: Query) =>
   query.state.status === "success" &&
   matchQuery({ queryKey: upcomingKey }, query);
+const sendsFeedback = (query: Query) =>
+  query.state.status === "success" &&
+  matchQuery({ queryKey: feedbackKey }, query);
 
 /**
  * The member's home: the points card, the check-in, KIN, then one list at a
@@ -100,6 +109,8 @@ async function DashboardBody() {
         .catch(() => null),
       // For the Upcoming tab's `useQuery`. It never throws.
       prefetch(EventService.method.upcoming, {}),
+      // For the feedback card's. It never throws either.
+      prefetch(EventService.method.pendingFeedback, {}),
     ],
   );
   const { stats, attended, upcoming } = home;
@@ -167,6 +178,11 @@ async function DashboardBody() {
               </Link>
             )}
           </div>
+
+          {/* Under the check-in, so it never pushes the button down. */}
+          <HydrateClient shouldDehydrateQuery={sendsFeedback}>
+            <HomeFeedback />
+          </HydrateClient>
 
           {kin && kin.status !== "withdrawn" && (
             <KinBand

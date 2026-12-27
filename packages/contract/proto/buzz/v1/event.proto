@@ -154,6 +154,26 @@ service EventService {
   rpc CancelRsvp(EventServiceCancelRsvpRequest) returns (EventServiceCancelRsvpResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
+
+  // PendingFeedback is what the caller checked in to and has not rated, among
+  // the events taking feedback: from their start until 14 days after it.
+  rpc PendingFeedback(EventServicePendingFeedbackRequest) returns (EventServicePendingFeedbackResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // SubmitFeedback saves the caller's rating of an event they checked in to,
+  // while it takes feedback. A repeat replaces the earlier one. It takes one of
+  // the caller's 10 feedback tokens a minute.
+  rpc SubmitFeedback(EventServiceSubmitFeedbackRequest) returns (EventServiceSubmitFeedbackResponse) {
+    option (buzz.v1.access) = ACCESS_MEMBER;
+  }
+
+  // Feedback is what members said of one event, with nothing of who said it:
+  // the count, and from the third answer the average, the count of each rating
+  // and the comments. It answers NotFound for an event that does not exist.
+  rpc Feedback(EventServiceFeedbackRequest) returns (EventServiceFeedbackResponse) {
+    option (buzz.v1.access) = ACCESS_OFFICER;
+  }
 }
 
 // EventCadence is how often a series repeats.
@@ -714,4 +734,44 @@ message EventServiceCancelRsvpResponse {
   bool rsvped = 2;
   // A cancellation was sent to the caller's email.
   bool uninvited = 3;
+}
+
+message EventServicePendingFeedbackRequest {}
+
+message EventServicePendingFeedbackResponse {
+  message Event {
+    string id = 1;
+    string title = 2;
+    google.protobuf.Timestamp starts_at = 3;
+  }
+
+  // Newest start first.
+  repeated Event events = 1;
+}
+
+message EventServiceSubmitFeedbackRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+  int32 rating = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  // Trimmed, up to 500 characters. Unset or blank is none.
+  optional string comment = 3;
+}
+
+message EventServiceSubmitFeedbackResponse {}
+
+message EventServiceFeedbackRequest {
+  string event_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message EventServiceFeedbackResponse {
+  // How many answered.
+  int32 count = 1;
+  // Unset, and the two lists empty, while fewer than 3 have answered.
+  optional double average = 2;
+  // How many gave 1, 2, 3, 4 and 5, in that order.
+  repeated int32 ratings = 3;
+  // In alphabetical order, which says nothing of when each was written.
+  repeated string comments = 4;
 }

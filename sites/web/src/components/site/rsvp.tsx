@@ -242,7 +242,7 @@ export function RsvpProvider({
             going: !result.waitlisted,
             waitlist: result.waitlistPosition ?? 0,
             detail: result.waitlisted
-              ? "We will email you if a seat opens."
+              ? "Open seats go to the waitlist in order."
               : result.invited
                 ? "Calendar invite sent."
                 : "",

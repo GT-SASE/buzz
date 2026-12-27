@@ -29,7 +29,7 @@ import (
 var keyless = []protoreflect.Name{
 	"ListAll", "GetById", "ExportAttendance", "MyEvents", "MyStats", "MyRsvps", "RsvpState", "Upcoming", "Peek", "Home",
 	"Create", "Update", "SetCheckInEnabled", "SetArchived", "RegenerateCode", "ManualCheckIn", "RemoveCheckIn",
-	"CheckIn", "Rsvp", "CancelRsvp",
+	"CheckIn", "Rsvp", "CancelRsvp", "PendingFeedback", "SubmitFeedback", "Feedback",
 }
 
 // No response of such a method has a field that could hold the key: a message

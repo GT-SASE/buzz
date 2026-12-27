@@ -65,20 +65,13 @@ const { default: PortalHome } =
   await import("../../sites/web/src/app/portal/(member)/page");
 const { HydrateClient } = await import("../../sites/web/src/rpc/hydrate");
 
-/** The first element of a type in a tree no renderer has walked. */
-function find(
-  node: React.ReactNode,
-  type: unknown,
-): React.JSX.Element | undefined {
+/** Every element of a type in a tree no renderer has walked, in page order. */
+function findAll(node: React.ReactNode, type: unknown): React.JSX.Element[] {
   if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = find(child, type);
-      if (found) return found;
-    }
-    return undefined;
+    return node.flatMap((child) => findAll(child, type));
   }
-  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return;
-  return node.type === type ? node : find(node.props.children, type);
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return [];
+  return node.type === type ? [node] : findAll(node.props.children, type);
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -121,6 +114,9 @@ const answers: Record<string, unknown> = {
         rsvpOpen: true,
       },
     ],
+  },
+  "buzz.v1.EventService/PendingFeedback": {
+    events: [{ id: "p1", title: "Last GBM", startsAt: iso(-DAY) }],
   },
   "buzz.v1.MemberService/Leaderboard": {
     // Ranked, so the only check-in link on the page is the button itself.
@@ -257,29 +253,31 @@ describe("the member's home while a cycle is open", () => {
   });
 
   // The other reads hold kin group-mates' emails and the member's application.
-  it("puts the upcoming events in the HTML's query state, and nothing else", async () => {
+  it("puts the upcoming events and pending feedback in the HTML's query state, and nothing else", async () => {
     memo = new Map();
     const body = PortalHome().props.children as React.JSX.Element;
     const tree = await (body.type as () => Promise<React.JSX.Element>)();
-    const boundary = find(tree, HydrateClient)!;
-
-    const { state } = HydrateClient(boundary.props).props.children.props;
+    const queries = findAll(tree, HydrateClient).flatMap(
+      (boundary) =>
+        HydrateClient(boundary.props).props.children.props.state.queries,
+    );
 
     expect(
-      state.queries.map(
+      queries.map(
         (sent: { queryKey: [string, { methodName: string }] }) =>
           sent.queryKey[1].methodName,
       ),
-    ).toEqual(["Upcoming"]);
+    ).toEqual(["PendingFeedback", "Upcoming"]);
   });
 
-  it("puts the card, then the open event and its button, then the tabs", async () => {
+  it("puts the card, then the check-in, then the feedback card, then the tabs", async () => {
     const { html } = await renderHome();
 
     const order = [
       "Ada Lovelace",
       "Open Mic Night",
       'href="/portal/check-in"',
+      "Rate this event",
       'role="tablist"',
     ].map((mark) => html.indexOf(mark));
     expect(order.every((at) => at > -1)).toBe(true);

@@ -82,6 +82,14 @@ const (
 	EventServiceRsvpProcedure = "/buzz.v1.EventService/Rsvp"
 	// EventServiceCancelRsvpProcedure is the fully-qualified name of the EventService's CancelRsvp RPC.
 	EventServiceCancelRsvpProcedure = "/buzz.v1.EventService/CancelRsvp"
+	// EventServicePendingFeedbackProcedure is the fully-qualified name of the EventService's
+	// PendingFeedback RPC.
+	EventServicePendingFeedbackProcedure = "/buzz.v1.EventService/PendingFeedback"
+	// EventServiceSubmitFeedbackProcedure is the fully-qualified name of the EventService's
+	// SubmitFeedback RPC.
+	EventServiceSubmitFeedbackProcedure = "/buzz.v1.EventService/SubmitFeedback"
+	// EventServiceFeedbackProcedure is the fully-qualified name of the EventService's Feedback RPC.
+	EventServiceFeedbackProcedure = "/buzz.v1.EventService/Feedback"
 )
 
 // EventServiceClient is a client for the buzz.v1.EventService service.
@@ -162,6 +170,17 @@ type EventServiceClient interface {
 	// goes to the first member on the waitlist in the same transaction, who is
 	// told after it commits.
 	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
+	// PendingFeedback is what the caller checked in to and has not rated, among
+	// the events taking feedback: from their start until 14 days after it.
+	PendingFeedback(context.Context, *connect.Request[v1.EventServicePendingFeedbackRequest]) (*connect.Response[v1.EventServicePendingFeedbackResponse], error)
+	// SubmitFeedback saves the caller's rating of an event they checked in to,
+	// while it takes feedback. A repeat replaces the earlier one. It takes one of
+	// the caller's 10 feedback tokens a minute.
+	SubmitFeedback(context.Context, *connect.Request[v1.EventServiceSubmitFeedbackRequest]) (*connect.Response[v1.EventServiceSubmitFeedbackResponse], error)
+	// Feedback is what members said of one event, with nothing of who said it:
+	// the count, and from the third answer the average, the count of each rating
+	// and the comments. It answers NotFound for an event that does not exist.
+	Feedback(context.Context, *connect.Request[v1.EventServiceFeedbackRequest]) (*connect.Response[v1.EventServiceFeedbackResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buzz.v1.EventService service. By default, it
@@ -301,6 +320,24 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("CancelRsvp")),
 			connect.WithClientOptions(opts...),
 		),
+		pendingFeedback: connect.NewClient[v1.EventServicePendingFeedbackRequest, v1.EventServicePendingFeedbackResponse](
+			httpClient,
+			baseURL+EventServicePendingFeedbackProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("PendingFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		submitFeedback: connect.NewClient[v1.EventServiceSubmitFeedbackRequest, v1.EventServiceSubmitFeedbackResponse](
+			httpClient,
+			baseURL+EventServiceSubmitFeedbackProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("SubmitFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		feedback: connect.NewClient[v1.EventServiceFeedbackRequest, v1.EventServiceFeedbackResponse](
+			httpClient,
+			baseURL+EventServiceFeedbackProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("Feedback")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -327,6 +364,9 @@ type eventServiceClient struct {
 	checkIn           *connect.Client[v1.EventServiceCheckInRequest, v1.EventServiceCheckInResponse]
 	rsvp              *connect.Client[v1.EventServiceRsvpRequest, v1.EventServiceRsvpResponse]
 	cancelRsvp        *connect.Client[v1.EventServiceCancelRsvpRequest, v1.EventServiceCancelRsvpResponse]
+	pendingFeedback   *connect.Client[v1.EventServicePendingFeedbackRequest, v1.EventServicePendingFeedbackResponse]
+	submitFeedback    *connect.Client[v1.EventServiceSubmitFeedbackRequest, v1.EventServiceSubmitFeedbackResponse]
+	feedback          *connect.Client[v1.EventServiceFeedbackRequest, v1.EventServiceFeedbackResponse]
 }
 
 // ListAll calls buzz.v1.EventService.ListAll.
@@ -434,6 +474,21 @@ func (c *eventServiceClient) CancelRsvp(ctx context.Context, req *connect.Reques
 	return c.cancelRsvp.CallUnary(ctx, req)
 }
 
+// PendingFeedback calls buzz.v1.EventService.PendingFeedback.
+func (c *eventServiceClient) PendingFeedback(ctx context.Context, req *connect.Request[v1.EventServicePendingFeedbackRequest]) (*connect.Response[v1.EventServicePendingFeedbackResponse], error) {
+	return c.pendingFeedback.CallUnary(ctx, req)
+}
+
+// SubmitFeedback calls buzz.v1.EventService.SubmitFeedback.
+func (c *eventServiceClient) SubmitFeedback(ctx context.Context, req *connect.Request[v1.EventServiceSubmitFeedbackRequest]) (*connect.Response[v1.EventServiceSubmitFeedbackResponse], error) {
+	return c.submitFeedback.CallUnary(ctx, req)
+}
+
+// Feedback calls buzz.v1.EventService.Feedback.
+func (c *eventServiceClient) Feedback(ctx context.Context, req *connect.Request[v1.EventServiceFeedbackRequest]) (*connect.Response[v1.EventServiceFeedbackResponse], error) {
+	return c.feedback.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buzz.v1.EventService service.
 type EventServiceHandler interface {
 	// ListAll is every event with its attendance count, newest start first, a
@@ -512,6 +567,17 @@ type EventServiceHandler interface {
 	// goes to the first member on the waitlist in the same transaction, who is
 	// told after it commits.
 	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
+	// PendingFeedback is what the caller checked in to and has not rated, among
+	// the events taking feedback: from their start until 14 days after it.
+	PendingFeedback(context.Context, *connect.Request[v1.EventServicePendingFeedbackRequest]) (*connect.Response[v1.EventServicePendingFeedbackResponse], error)
+	// SubmitFeedback saves the caller's rating of an event they checked in to,
+	// while it takes feedback. A repeat replaces the earlier one. It takes one of
+	// the caller's 10 feedback tokens a minute.
+	SubmitFeedback(context.Context, *connect.Request[v1.EventServiceSubmitFeedbackRequest]) (*connect.Response[v1.EventServiceSubmitFeedbackResponse], error)
+	// Feedback is what members said of one event, with nothing of who said it:
+	// the count, and from the third answer the average, the count of each rating
+	// and the comments. It answers NotFound for an event that does not exist.
+	Feedback(context.Context, *connect.Request[v1.EventServiceFeedbackRequest]) (*connect.Response[v1.EventServiceFeedbackResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -647,6 +713,24 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("CancelRsvp")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServicePendingFeedbackHandler := connect.NewUnaryHandler(
+		EventServicePendingFeedbackProcedure,
+		svc.PendingFeedback,
+		connect.WithSchema(eventServiceMethods.ByName("PendingFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceSubmitFeedbackHandler := connect.NewUnaryHandler(
+		EventServiceSubmitFeedbackProcedure,
+		svc.SubmitFeedback,
+		connect.WithSchema(eventServiceMethods.ByName("SubmitFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceFeedbackHandler := connect.NewUnaryHandler(
+		EventServiceFeedbackProcedure,
+		svc.Feedback,
+		connect.WithSchema(eventServiceMethods.ByName("Feedback")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buzz.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceListAllProcedure:
@@ -691,6 +775,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceRsvpHandler.ServeHTTP(w, r)
 		case EventServiceCancelRsvpProcedure:
 			eventServiceCancelRsvpHandler.ServeHTTP(w, r)
+		case EventServicePendingFeedbackProcedure:
+			eventServicePendingFeedbackHandler.ServeHTTP(w, r)
+		case EventServiceSubmitFeedbackProcedure:
+			eventServiceSubmitFeedbackHandler.ServeHTTP(w, r)
+		case EventServiceFeedbackProcedure:
+			eventServiceFeedbackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -782,4 +872,16 @@ func (UnimplementedEventServiceHandler) Rsvp(context.Context, *connect.Request[v
 
 func (UnimplementedEventServiceHandler) CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.CancelRsvp is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) PendingFeedback(context.Context, *connect.Request[v1.EventServicePendingFeedbackRequest]) (*connect.Response[v1.EventServicePendingFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.PendingFeedback is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) SubmitFeedback(context.Context, *connect.Request[v1.EventServiceSubmitFeedbackRequest]) (*connect.Response[v1.EventServiceSubmitFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.SubmitFeedback is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) Feedback(context.Context, *connect.Request[v1.EventServiceFeedbackRequest]) (*connect.Response[v1.EventServiceFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buzz.v1.EventService.Feedback is not implemented"))
 }
