@@ -284,7 +284,7 @@ body:has(.portal-scope) {
     max-width: 100%;
 
     &::-webkit-date-and-time-value {
-      min-height: 1.5em;
+      line-height: 1.25;
       text-align: left;
     }
   }
