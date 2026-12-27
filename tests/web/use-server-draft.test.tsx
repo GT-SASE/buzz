@@ -40,4 +40,10 @@ describe("useServerDraft", () => {
     expect(result.current.changed).toBe(true);
     expect(result.current.draft).toBe("mine");
   });
+
+  it("counts a space at the end as an edit", () => {
+    const { result } = mount();
+    act(() => result.current.setDraft("old "));
+    expect(result.current.dirty).toBe(true);
+  });
 });

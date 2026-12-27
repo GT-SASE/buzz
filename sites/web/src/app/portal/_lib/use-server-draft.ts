@@ -2,12 +2,15 @@
 
 import { useState, type SetStateAction } from "react";
 
-// Go trims what it saves, so spaces at the ends are not a difference.
-const trimmed = (value: unknown) =>
-  JSON.stringify(value, (_key, item: unknown) =>
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** Go trims titles and labels, so a save can come back without its end spaces. */
+const trimmed = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
     typeof item === "string" ? item.trim() : item,
   );
-const same = (a: unknown, b: unknown) => trimmed(a) === trimmed(b);
+const sameSave = (a: unknown, b: unknown) => same(trimmed(a), trimmed(b));
 
 /**
  * Text being edited over a saved value that can change underneath. A refetch
@@ -28,11 +31,13 @@ export function useServerDraft<D>(latest: D, saving: boolean) {
   // likely that save, and if not it still has to be reported.
   if (!saving && !same(state.seen, latest)) {
     const next = { ...state, seen: latest };
-    if (same(latest, state.base)) next.changed = false;
-    // No edits, or a save that went through with its answer lost.
-    else if (same(state.draft, state.base) || same(state.draft, latest)) {
-      next.draft = next.base = latest;
-      next.changed = false;
+    next.changed = false;
+    if (same(state.draft, state.base)) next.draft = next.base = latest;
+    else if (sameSave(latest, state.base)) {
+      // The save that just went out, with more typed since.
+    } else if (sameSave(latest, state.draft)) {
+      // A save that went through with its answer lost.
+      next.base = latest;
     } else next.changed = true;
     setState(next);
   }
