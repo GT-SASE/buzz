@@ -44,6 +44,8 @@ function EventRow({
   }, [focused]);
 
   const { rsvp, cancel, busy } = useRsvp();
+  // The door opens two hours early, so someone can be in before the start.
+  const canRsvp = event.rsvpOpen && !event.attendedAt;
 
   return (
     <li
@@ -84,7 +86,7 @@ function EventRow({
         <p className="text-ink-muted text-body-sm mt-2">{event.description}</p>
       )}
 
-      {event.rsvpOpen && event.seatsLeft !== null && !event.rsvpedAt && (
+      {canRsvp && event.seatsLeft !== null && !event.rsvpedAt && (
         <p className="text-ink-muted mt-2 text-sm tabular-nums">
           {event.full
             ? event.waitlistPosition !== null
@@ -109,7 +111,7 @@ function EventRow({
         {!event.rsvpOpen && !event.checkInOpen && !event.attendedAt && (
           <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
         )}
-        {event.rsvpOpen &&
+        {canRsvp &&
           (event.rsvpedAt || event.waitlistPosition !== null ? (
             <SoftButton
               type="button"

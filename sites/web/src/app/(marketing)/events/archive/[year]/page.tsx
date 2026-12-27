@@ -6,6 +6,7 @@ import { eventArchivePath } from "~/app/portal/_lib/paths";
 import { PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { PastEventList } from "~/components/site/past-events";
+import { notFoundMetadata } from "~/components/site/not-found-body";
 import { getEventDays, getSchoolYearEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import { isSettled } from "~/lib/event-time";
@@ -28,7 +29,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { year } = await params;
-  if (!(await archiveYears()).includes(year)) return {};
+  if (!(await archiveYears()).includes(year)) return notFoundMetadata;
   return pageMetadata({
     title: `${year} events | ${site.name}`,
     description: `Events from the ${year} school year at SASE at Georgia Tech.`,

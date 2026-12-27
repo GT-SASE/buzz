@@ -18,7 +18,12 @@ import { Spinner } from "~/components/ui/spinner";
 import { site } from "~/data/site";
 import { focusIfLost } from "~/lib/focus";
 import { cn } from "~/lib/utils";
-import { errorText, isUnauthenticated } from "~/rpc/errors";
+import {
+  errorText,
+  isAlreadyDone,
+  isOffline,
+  isUnauthenticated,
+} from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { peekedEvent } from "~/rpc/events";
 import { Scanner, codeFromScan } from "./scanner";
@@ -43,6 +48,20 @@ function Waiting({
   );
 }
 
+function CardLink() {
+  return (
+    <div className="mt-6 flex justify-center">
+      <Button
+        asChild
+        size="lg"
+        className="h-auto min-h-12 w-full px-8 sm:w-auto"
+      >
+        <Link href="/portal">See your card</Link>
+      </Button>
+    </div>
+  );
+}
+
 function codeFromHash() {
   if (typeof window === "undefined") return "";
   return (
@@ -53,6 +72,9 @@ function codeFromHash() {
 }
 
 const noSubscribe = () => () => undefined;
+
+/** Go opens check-in this long before the start. */
+const OPENS_BEFORE_MS = 2 * 60 * 60 * 1000;
 
 /** Drops `?code=` and `#code=` so a refresh or a shared link cannot re-use it. */
 function clearCodeFromUrl() {
@@ -104,25 +126,29 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     );
   }, []);
 
+  // The dashboard is server-rendered, so both the query cache and the RSC
+  // payload have to be told the totals moved.
+  const refreshTotals = async () => {
+    await invalidate(
+      EventService.method.home,
+      EventService.method.myStats,
+      EventService.method.myEvents,
+      EventService.method.upcoming,
+      MemberService.method.leaderboard,
+    );
+    router.refresh();
+  };
+
   const checkIn = useMutation(EventService.method.checkIn, {
-    onSuccess: async () => {
-      // No toast: the screen this turns into says it, and takes the focus.
-      // The dashboard is server-rendered, so both the query cache and the RSC
-      // payload have to be told the totals moved.
-      await invalidate(
-        EventService.method.home,
-        EventService.method.myStats,
-        EventService.method.myEvents,
-        EventService.method.upcoming,
-        MemberService.method.leaderboard,
-      );
-      router.refresh();
-    },
+    // No toast: the screen this turns into says it, and takes the focus.
+    onSuccess: refreshTotals,
     onError: (error, variables) => {
       if (isUnauthenticated(error)) {
         router.push(signInPath(checkInPath(variables.code)));
         return;
       }
+      // An earlier try may have gone through with its answer lost.
+      if (isAlreadyDone(error)) return refreshTotals();
       toast.error("Not checked in", { description: errorText(error) });
     },
   });
@@ -166,15 +192,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           </AlertDescription>
         </Alert>
 
-        <div className="mt-6 flex justify-center">
-          <Button
-            asChild
-            size="lg"
-            className="h-auto min-h-12 w-full px-8 sm:w-auto"
-          >
-            <Link href="/portal">See your card</Link>
-          </Button>
-        </div>
+        <CardLink />
       </div>
     );
   }
@@ -191,7 +209,27 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
     return <Waiting note="Signing you back in..." />;
   }
 
+  if (isAlreadyDone(checkIn.error)) {
+    return (
+      <div>
+        <Alert
+          ref={focusIfLost}
+          tabIndex={-1}
+          role="status"
+          className="border-navy-deep bg-dino-pale text-navy-deep border-2 px-5 py-10 text-center outline-none sm:px-6"
+        >
+          <AlertTitle className="text-xl font-extrabold">
+            Already checked in
+          </AlertTitle>
+        </Alert>
+        <CardLink />
+      </div>
+    );
+  }
+
   if (checkIn.error) {
+    const { code } = checkIn.variables;
+    const resend = code && isOffline(checkIn.error) ? code : null;
     return (
       <div>
         <Alert variant="destructive" className="border-2 bg-white">
@@ -202,14 +240,29 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           </AlertDescription>
         </Alert>
 
+        {resend && (
+          <Button
+            ref={focusIfLost}
+            size="lg"
+            onClick={() => submit(resend)}
+            className={cn(checkInAction, "mt-5")}
+          >
+            Try again
+          </Button>
+        )}
         <Button
-          ref={focusIfLost}
+          ref={resend ? undefined : focusIfLost}
           size="lg"
+          variant={resend ? "outline" : "default"}
           onClick={() => {
             dismiss();
             checkIn.reset();
           }}
-          className={cn(checkInAction, "mt-5")}
+          className={
+            resend
+              ? "border-navy text-navy mt-3 min-h-11 w-full"
+              : cn(checkInAction, "mt-5")
+          }
         >
           Scan again
         </Button>
@@ -226,6 +279,10 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   if (confirm) {
     const event = peek.data;
     const closed = event?.checkInOpen === false;
+    // As of when Go answered, which is when it judged the window too. Check-in
+    // may also be switched off, so this promises no opening time.
+    const early =
+      closed && event.startsAt.getTime() - peek.dataUpdatedAt > OPENS_BEFORE_MS;
     return (
       <div className="border-navy-deep border-2 p-5">
         <h2 className={stepTitle}>
@@ -249,7 +306,9 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
         <div className="mt-5">
           {closed ? (
             <p className="text-destructive text-body-sm font-medium">
-              Check-in for this event is closed.
+              {early
+                ? "Check-in for this event is not open."
+                : "Check-in for this event is closed."}
             </p>
           ) : (
             <Button
