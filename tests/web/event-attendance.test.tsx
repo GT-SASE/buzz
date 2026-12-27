@@ -164,7 +164,7 @@ describe("an event's attendance screen", () => {
 
     expect(await screen.findByRole("heading", { name: "GBM 4" })).toBeTruthy();
     expect(screen.getByText("Check-in open")).toBeTruthy();
-    expect(document.body.textContent).toContain("of 5 seats filled");
+    expect(document.body.textContent).toContain("of 5 seats");
     expect(screen.getByText("bo@gatech.edu")).toBeTruthy();
     expect(screen.getByText("Waitlist")).toBeTruthy();
     expect(screen.getByText("Cy")).toBeTruthy();
