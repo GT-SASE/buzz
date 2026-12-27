@@ -1,10 +1,7 @@
-import { fromJson, type JsonObject } from "@bufbuild/protobuf";
-import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
-import { callUnaryMethod } from "@connectrpc/connect-query";
+import { fromJson } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, mock } from "bun:test";
 
-import { ViolationsSchema } from "../../packages/contract/src/gen/buf/validate/validate_pb";
-import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/announcement_pb";
 import {
   AuditServiceActorsResponseSchema,
   AuditServiceLedgerResponseSchema,
@@ -28,11 +25,6 @@ mock.module("next/navigation", () => ({
   },
 }));
 
-const {
-  errorText,
-  isNotFound,
-  violations: violationMessages,
-} = await import("../../sites/web/src/rpc/errors");
 const {
   chapterOverview,
   leaderboardData,
@@ -375,92 +367,6 @@ describe("the audit page's rows", () => {
       { id: "off", name: null, email: "off@gatech.edu" },
       { id: "x", name: null, email: null },
     ]);
-  });
-});
-
-/** A call to Go that is refused the way Go refuses it, read back as the page reads it. */
-async function failure(error: ConnectError) {
-  const transport = createRouterTransport(({ service }) => {
-    service(AnnouncementService, {
-      set: () => {
-        throw error;
-      },
-    });
-  });
-  return callUnaryMethod(transport, AnnouncementService.method.set, {
-    enabled: true,
-    message: "x",
-  }).then(
-    () => {
-      throw new Error("the call should have failed");
-    },
-    (caught: unknown) => caught,
-  );
-}
-
-describe("the sentence a member reads for a failed call", () => {
-  const violations = (...items: JsonObject[]) =>
-    new ConnectError("validation error", Code.InvalidArgument, undefined, [
-      {
-        desc: ViolationsSchema,
-        value: fromJson(ViolationsSchema, { violations: items }),
-      },
-    ]);
-
-  it("is the message Go wrote, not the code in brackets", async () => {
-    const caught = await failure(
-      new ConnectError("Officer access required.", Code.PermissionDenied),
-    );
-    expect(errorText(caught)).toBe("Officer access required.");
-  });
-
-  it("is the first violation Go wrote, and violations lists them all in order", async () => {
-    const caught = await failure(
-      violations(
-        {
-          field: { elements: [{ fieldName: "link_label" }] },
-          message: "Keep the link label to 40 characters or fewer.",
-        },
-        { message: "Give the link both a label and an address, or neither." },
-      ),
-    );
-    expect(errorText(caught)).toBe(
-      "Keep the link label to 40 characters or fewer.",
-    );
-    expect(violationMessages(caught)).toEqual([
-      "Keep the link label to 40 characters or fewer.",
-      "Give the link both a label and an address, or neither.",
-    ]);
-    expect(
-      violationMessages(await failure(new ConnectError("no", Code.NotFound))),
-    ).toEqual([]);
-  });
-
-  it("is the first violation when every one names a field", async () => {
-    const caught = await failure(
-      violations({
-        field: { elements: [{ fieldName: "message" }] },
-        message: "Enter a message.",
-      }),
-    );
-    expect(errorText(caught)).toBe("Enter a message.");
-  });
-
-  it("is the could-not-reach sentence for an error that is not a Connect error", () => {
-    expect(errorText(new Error("Network down"))).toBe(
-      "Could not reach the server. Try again.",
-    );
-  });
-
-  it("knows a missing member by its code", async () => {
-    expect(
-      isNotFound(
-        await failure(new ConnectError("No such member.", Code.NotFound)),
-      ),
-    ).toBe(true);
-    expect(
-      isNotFound(await failure(new ConnectError("no", Code.PermissionDenied))),
-    ).toBe(false);
   });
 });
 

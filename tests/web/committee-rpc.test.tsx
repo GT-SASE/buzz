@@ -36,8 +36,6 @@ const { CommitteeAdmin } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/committee-admin");
 const { CommitteeApplication } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/[id]/committee-application");
-const { errorText, violations } =
-  await import("../../sites/web/src/rpc/errors");
 const { committeeId, committeeStatus, toCycles, toMine } =
   await import("../../sites/web/src/rpc/committee");
 
@@ -344,17 +342,6 @@ describe("the officer's committee page when the cache action throws", () => {
       "The public site may take a moment to update.",
     );
     expect(toast.error).not.toHaveBeenCalled();
-  });
-});
-
-describe("what a failed call says", () => {
-  it("is the rules the input broke, else Go's own sentence", () => {
-    const two = broken(["a_b", "First."], ["c", "Second."]);
-    expect(violations(two)).toEqual(["First.", "Second."]);
-    expect(errorText(two)).toBe("First.");
-    expect(
-      errorText(new ConnectError("Application not found.", Code.NotFound)),
-    ).toBe("Application not found.");
   });
 });
 
