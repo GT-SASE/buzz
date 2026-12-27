@@ -19,11 +19,14 @@ describe("useServerDraft", () => {
     expect(result.current.changed).toBe(false);
     expect(result.current.dirty).toBe(true);
     expect(result.current.draft).toBe("mine and more");
+
+    act(() => result.current.setDraft("mine"));
+    expect(result.current.dirty).toBe(false);
   });
 
   it("settles on a save whose answer was lost", () => {
     const { result, rerender } = mount();
-    act(() => result.current.setDraft("mine"));
+    act(() => result.current.setDraft("mine "));
     rerender({ latest: "mine", saving: false });
 
     expect(result.current.changed).toBe(false);

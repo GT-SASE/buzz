@@ -35,9 +35,10 @@ export function useServerDraft<D>(latest: D, saving: boolean) {
     if (same(state.draft, state.base)) next.draft = next.base = latest;
     else if (sameSave(latest, state.base)) {
       // The save that just went out, with more typed since.
+      next.base = latest;
     } else if (sameSave(latest, state.draft)) {
       // A save that went through with its answer lost.
-      next.base = latest;
+      next.base = state.draft;
     } else next.changed = true;
     setState(next);
   }
