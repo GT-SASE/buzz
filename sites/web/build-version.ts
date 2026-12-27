@@ -31,10 +31,9 @@ function deepenFrom(env: Record<string, string | undefined>) {
 }
 
 /**
- * Build version `MAJOR.MINOR.PATCH`. MAJOR and MINOR are set by hand in this
- * package's package.json. PATCH counts merges into main since that version
- * line last changed, so every deploy adds one; at 10 it rolls into MINOR to
- * stay one digit. Vercel clones with depth 1, which has no history to count,
+ * Build version `MAJOR.MINOR.PATCH`: the version in this package's
+ * package.json, plus one patch for each merge into main since that line last
+ * changed. At 10 the patch rolls into MINOR to stay one digit. Vercel clones with depth 1, which has no history to count,
  * so a shallow clone is deepened from the public repo first.
  */
 export function appBuild(
@@ -42,7 +41,7 @@ export function appBuild(
   git: Git = runGit,
   env: Record<string, string | undefined> = process.env,
 ): Build {
-  const [major, minor] = version.split(".").map(Number);
+  const [major, minor, patch] = version.split(".").map(Number);
   let commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "";
   try {
     commit = git("rev-parse", "--short", "HEAD");
@@ -53,9 +52,12 @@ export function appBuild(
     if (git("rev-parse", "--is-shallow-repository") === "true") {
       git("fetch", "--quiet", "--unshallow", deepenFrom(env), "HEAD");
     }
+    // --first-parent: the base is the merge that brought the change into main,
+    // not the side commit, so the release that makes it shows that version.
     const base = git(
       "log",
       "-1",
+      "--first-parent",
       "--format=%H",
       "-G^\\s*.version.:",
       "--",
@@ -65,8 +67,9 @@ export function appBuild(
     const merges = Number(
       git("rev-list", "--first-parent", "--count", ...range),
     );
+    const patches = patch! + merges;
     return {
-      version: `${major}.${minor! + Math.floor(merges / 10)}.${merges % 10}`,
+      version: `${major}.${minor! + Math.floor(patches / 10)}.${patches % 10}`,
       commit,
     };
   } catch (e) {
