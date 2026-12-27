@@ -45,7 +45,7 @@ jobs:
           xcrun simctl boot "$big"
       - name: Postgres
         run: |
-          brew install --quiet postgresql@18
+          for try in 1 2 3; do brew install --quiet postgresql@18 && break; sleep 15; done
           bin="$(brew --prefix postgresql@18)/bin"
           "$bin/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust > /dev/null
           "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
