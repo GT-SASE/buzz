@@ -114,7 +114,8 @@ WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
 -- event only (0 for the rest). waitlist_place is the member's place in line, 1
 -- for next, or 0 when they are not waiting: an event without seats has no line,
 -- and a row left behind by a seat the member holds is not a place in line. The
--- line ahead is EventWaitlistAhead's count.
+-- line ahead is EventWaitlistAhead's count. The list is the next 80, and any
+-- later one the member has an RSVP or a waitlist place on.
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
   e."checkInEnabled", e."maxCheckIns",
@@ -134,8 +135,12 @@ LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
 LEFT JOIN buzz_event_waitlist w ON w."eventId" = e.id AND w."userId" = $1
   AND e."maxCheckIns" IS NOT NULL AND r."userId" IS NULL
 WHERE e."archivedAt" IS NULL AND e."startsAt" >= @cutoff::timestamptz
-ORDER BY e."startsAt" ASC
-LIMIT 20;
+  AND (r."userId" IS NOT NULL OR w."userId" IS NOT NULL OR e.id IN (
+    SELECT n.id FROM buzz_event n
+    WHERE n."archivedAt" IS NULL AND n."startsAt" >= @cutoff::timestamptz
+    ORDER BY n."startsAt" ASC
+    LIMIT 80))
+ORDER BY e."startsAt" ASC;
 
 -- name: EventSemesterPoints :one
 -- This semester's attendance from the points ledger: the attendance rows net of

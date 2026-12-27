@@ -13,7 +13,7 @@ A super admin is the only person who can give or remove officer access.
 ## 2. Publish the election results
 
 1. Sign in to the site and open **Officer**, then **Elections**.
-2. Close voting, check the counts, then publish. Publishing updates the public board page and emails the members who checked in this school year. Run the yearly election as one election. A special election should cover only the seats it fills, and be published before you create the next yearly one.
+2. Close voting, check the counts, then publish. Publishing updates the public board page and emails the members who checked in this school year. Run the yearly election as one election. A special election should cover only the seats it fills, and be published before you create the next yearly one. Publish the yearly election before July 25, and create fall elections after it.
 
 Winning an election does **not** give officer access. Do step 3 next.
 

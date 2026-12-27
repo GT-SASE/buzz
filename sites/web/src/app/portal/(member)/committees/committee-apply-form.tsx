@@ -26,7 +26,7 @@ import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate, formatDeadline } from "~/app/portal/_lib/format";
 import { cn } from "~/lib/utils";
-import { errorText, violations } from "~/rpc/errors";
+import { errorText, isUnauthenticated, violations } from "~/rpc/errors";
 import { toMine } from "~/rpc/committee";
 import { useInvalidate } from "~/rpc/invalidate";
 
@@ -49,11 +49,19 @@ export function CommitteeApplyForm({ discordHref }: { discordHref: string }) {
     );
   }
 
-  if (mine.error) {
+  if (mine.data === undefined) {
     return <QueryError query={mine} className={page} />;
   }
 
-  return <CommitteeApplyFields data={mine.data} discordHref={discordHref} />;
+  return (
+    <>
+      {/* Above the form, so what is typed can still be copied. */}
+      {isUnauthenticated(mine.error) && (
+        <QueryError query={mine} className={cn(page, "pb-0")} />
+      )}
+      <CommitteeApplyFields data={mine.data} discordHref={discordHref} />
+    </>
+  );
 }
 
 function CommitteeApplyFields({

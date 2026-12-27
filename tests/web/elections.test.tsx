@@ -864,9 +864,9 @@ describe("the officer's elections page", () => {
     expect(request).toMatchObject({
       electionId: "el1",
       clearOpensAt: true,
-      minCheckIns: 1,
     });
     expect(request.opensAt).toBeUndefined();
+    expect(request.minCheckIns).toBeUndefined();
     // 09:30 in Atlanta in November is 14:30 UTC.
     expect(request.closesAt.seconds).toBe(
       BigInt(Date.parse("2026-11-20T14:30:00Z") / 1000),
@@ -891,6 +891,10 @@ describe("the officer's elections page", () => {
     expect(
       screen.queryByLabelText("Voting opens (Atlanta time, optional)"),
     ).toBeNull();
+    fireEvent.change(
+      screen.getByLabelText("Voting closes (Atlanta time, optional)"),
+      { target: { value: "2026-11-13T14:00" } },
+    );
     await user.click(screen.getByRole("button", { name: "Save schedule" }));
 
     await waitFor(() => expect(handlers.configure).toHaveBeenCalledTimes(1));
@@ -902,5 +906,46 @@ describe("the officer's elections page", () => {
     expect(document.body.textContent).toContain(
       "12 eligible voters, list frozen",
     );
+  });
+
+  it("sends only the schedule fields the officer changed", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      opensAt: at("2026-11-05T19:00:00Z"),
+      closesAt: at("2026-11-12T19:00:00Z"),
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Schedule and eligibility" }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText("Voting closes (Atlanta time, optional)"),
+      { target: { value: "2026-11-20T09:30" } },
+    );
+    await user.click(screen.getByRole("button", { name: "Save schedule" }));
+
+    await waitFor(() => expect(handlers.configure).toHaveBeenCalledTimes(1));
+    const request = handlers.configure.mock.calls[0]?.[0];
+    expect(request.closesAt).toBeDefined();
+    expect(request.opensAt).toBeUndefined();
+    expect(request.clearOpensAt).toBe(false);
+    expect(request.minCheckIns).toBeUndefined();
+  });
+
+  it("closes without a request when the schedule is saved unchanged", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING);
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Schedule and eligibility" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Save schedule" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(handlers.configure).not.toHaveBeenCalled();
   });
 });

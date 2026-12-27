@@ -41,7 +41,7 @@ import {
 import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isNotFound } from "~/rpc/errors";
+import { errorText, isNotFound, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { graduationYears, memberDetail, type HistoryRow } from "~/rpc/shapes-a";
 import { revalidateBoard } from "../../elections/revalidate-board";
@@ -363,12 +363,12 @@ export function MemberDetail({
     return <MemberSkeleton />;
   }
 
-  if (detail.error) {
+  if (detail.data === undefined || isRefused(detail.error)) {
     return isNotFound(detail.error) ? (
       <div role="status">
         <EmptyState title="Member not found" headingLevel="h2">
           <Button asChild className="min-h-11">
-            <Link href="/portal/admin/members">Back to the roster</Link>
+            <Link href="/portal/admin/members">Back to members</Link>
           </Button>
         </EmptyState>
       </div>
@@ -493,7 +493,7 @@ export function MemberDetail({
               <ConfirmDialog
                 title={`Sign ${displayName} out everywhere?`}
                 body="Every device is signed out. They can sign back in."
-                action="Revoke sessions"
+                action="Sign out everywhere"
                 danger
                 onConfirm={() => revoke.mutate({ userId: member.id })}
               >
@@ -503,9 +503,7 @@ export function MemberDetail({
                   disabled={revoke.isPending}
                   className="min-h-11 w-full sm:w-auto"
                 >
-                  {revoke.isPending
-                    ? "Revoking sessions..."
-                    : "Revoke all sessions"}
+                  {revoke.isPending ? "Signing out..." : "Sign out everywhere"}
                 </Button>
               </ConfirmDialog>
             )}

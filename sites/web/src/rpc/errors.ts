@@ -76,6 +76,19 @@ export function isUnauthenticated(error: unknown): boolean {
 }
 
 /**
+ * Go refused the read: the session is gone, the role was taken away, or the
+ * thing no longer exists. What an earlier answer left on screen must go too.
+ */
+export function isRefused(error: unknown): boolean {
+  const { code } = ConnectError.from(error);
+  return (
+    code === Code.Unauthenticated ||
+    code === Code.PermissionDenied ||
+    code === Code.NotFound
+  );
+}
+
+/**
  * Whether asking again could change the answer. It cannot when the thing is not
  * there, the member may not see it, the input is wrong, or the session is gone
  * (sign-in is the answer to that one).
