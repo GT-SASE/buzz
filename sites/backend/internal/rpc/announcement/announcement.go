@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -47,7 +48,8 @@ func (s *Service) Get(ctx context.Context, _ *connect.Request[buzzv1.Announcemen
 }
 
 // Set saves the banner. Every save, including switching it off and on, is a
-// new version, so a visitor who dismissed an earlier one sees this one.
+// new version, so a visitor who dismissed an earlier one sees this one. With
+// the banner the form opened as, it does not replace one saved since.
 func (s *Service) Set(ctx context.Context, req *connect.Request[buzzv1.AnnouncementServiceSetRequest]) (*connect.Response[buzzv1.AnnouncementServiceSetResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -57,14 +59,24 @@ func (s *Service) Set(ctx context.Context, req *connect.Request[buzzv1.Announcem
 	if err != nil {
 		return nil, err
 	}
-	updatedAt, err := s.q.SaveAnnouncement(ctx, buzz.SaveAnnouncementParams{
+	params := buzz.SaveAnnouncementParams{
 		Slug:        Slug,
 		Title:       in.message,
 		Description: in.linkLabel,
 		Body:        in.linkHref,
 		Published:   req.Msg.Enabled,
 		CreatedByID: c.ID,
-	})
+	}
+	if o := req.Msg.Opened; o != nil {
+		params.OpenedTitle = pgtype.Text{String: o.Message, Valid: true}
+		params.OpenedDescription = pgtype.Text{String: o.LinkLabel, Valid: true}
+		params.OpenedBody = pgtype.Text{String: o.LinkHref, Valid: true}
+		params.OpenedPublished = pgtype.Bool{Bool: o.Enabled, Valid: true}
+	}
+	updatedAt, err := s.q.SaveAnnouncement(ctx, params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.Refuse(connect.CodeAborted, "Someone else saved the banner. Copy your text, then load their version.")
+	}
 	if err != nil {
 		return nil, err
 	}

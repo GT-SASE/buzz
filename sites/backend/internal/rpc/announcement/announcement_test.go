@@ -357,3 +357,53 @@ func TestEverySaveIsANewVersionOfOneRow(t *testing.T) {
 		t.Errorf("row = %+v, want the second text, no link, and ada as creator", rows[0])
 	}
 }
+
+// A save that says what it was edited from does not replace another's.
+func TestSetFromAnOpenedBanner(t *testing.T) {
+	testdb.Parallel(t)
+	pool, _ := testdb.New(t)
+	rpctest.User(t, pool, "ada", "ADMIN")
+	officer := as(serve(t, pool), "ada", "ADMIN")
+	banner := func(message string) *buzzv1.AnnouncementOpenedForm {
+		return &buzzv1.AnnouncementOpenedForm{Enabled: true, Message: message}
+	}
+	save := func(message string, opened *buzzv1.AnnouncementOpenedForm) error {
+		req := set(true, message, "", "")
+		req.Msg.Opened = opened
+		_, err := officer.Set(t.Context(), req)
+		return err
+	}
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	held := func() string {
+		t.Helper()
+		res, err := officer.Get(t.Context(), connect.NewRequest(&buzzv1.AnnouncementServiceGetRequest{}))
+		check(err)
+		return res.Msg.Message
+	}
+
+	// The first save is edited from the empty banner Get answers with.
+	empty := &buzzv1.AnnouncementOpenedForm{}
+	check(save("Monday", empty))
+	// Sent again after a lost answer.
+	check(save("Monday", empty))
+	// The next save starts from the first one.
+	check(save("Tuesday", banner("Monday")))
+
+	const refusal = "Someone else saved the banner. Copy your text, then load their version."
+	rpctest.Refused(t, "save over a change", save("Friday", banner("Monday")), connect.CodeAborted, refusal)
+	rpctest.Refused(t, "a second first save", save("Friday", empty), connect.CodeAborted, refusal)
+	if got := held(); got != "Tuesday" {
+		t.Errorf("message = %q, want the refused saves to write nothing", got)
+	}
+
+	// A web build that sends no opened banner saves over anything, as before.
+	check(save("Friday", nil))
+	if got := held(); got != "Friday" {
+		t.Errorf("message = %q", got)
+	}
+}

@@ -44,6 +44,19 @@ message AnnouncementServiceSetRequest {
   // At most 500 characters once trimmed: a site path or an https URL. Empty for
   // no link. A link has both a label and an address, or neither.
   string link_href = 4;
+  // The saved banner the form was edited from. The save is refused (aborted)
+  // when the banner is by then neither that nor what is being saved. Unset
+  // saves over anything.
+  AnnouncementOpenedForm opened = 5;
+}
+
+// AnnouncementOpenedForm is the banner as an editor loaded it, as
+// AnnouncementServiceGetResponse gave it.
+message AnnouncementOpenedForm {
+  bool enabled = 1;
+  string message = 2;
+  string link_label = 3;
+  string link_href = 4;
 }
 
 message AnnouncementServiceSetResponse {

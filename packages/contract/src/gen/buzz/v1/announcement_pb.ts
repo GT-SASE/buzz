@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buzz/v1/announcement.proto.
  */
 export const file_buzz_v1_announcement: GenFile = /*@__PURE__*/
-  fileDesc("ChpidXp6L3YxL2Fubm91bmNlbWVudC5wcm90bxIHYnV6ei52MSIfCh1Bbm5vdW5jZW1lbnRTZXJ2aWNlR2V0UmVxdWVzdCKZAQoeQW5ub3VuY2VtZW50U2VydmljZUdldFJlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgSDwoHbWVzc2FnZRgCIAEoCRISCgpsaW5rX2xhYmVsGAMgASgJEhEKCWxpbmtfaHJlZhgEIAEoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJoCh1Bbm5vdW5jZW1lbnRTZXJ2aWNlU2V0UmVxdWVzdBIPCgdlbmFibGVkGAEgASgIEg8KB21lc3NhZ2UYAiABKAkSEgoKbGlua19sYWJlbBgDIAEoCRIRCglsaW5rX2hyZWYYBCABKAkiUAoeQW5ub3VuY2VtZW50U2VydmljZVNldFJlc3BvbnNlEi4KCnVwZGF0ZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wMtEBChNBbm5vdW5jZW1lbnRTZXJ2aWNlElwKA0dldBImLmJ1enoudjEuQW5ub3VuY2VtZW50U2VydmljZUdldFJlcXVlc3QaJy5idXp6LnYxLkFubm91bmNlbWVudFNlcnZpY2VHZXRSZXNwb25zZSIEiLUYAhJcCgNTZXQSJi5idXp6LnYxLkFubm91bmNlbWVudFNlcnZpY2VTZXRSZXF1ZXN0GicuYnV6ei52MS5Bbm5vdW5jZW1lbnRTZXJ2aWNlU2V0UmVzcG9uc2UiBIi1GAJCoAEKC2NvbS5idXp6LnYxQhFBbm5vdW5jZW1lbnRQcm90b1ABWkFnaXRodWIuY29tL0dULVNBU0UvYnV6ei9zaXRlcy9iYWNrZW5kL2ludGVybmFsL2dlbi9idXp6L3YxO2J1enp2MaICA0JYWKoCB0J1enouVjHKAgdCdXp6XFYx4gITQnV6elxWMVxHUEJNZXRhZGF0YeoCCEJ1eno6OlYxYgZwcm90bzM", [file_buzz_v1_options, file_google_protobuf_timestamp]);
+  fileDesc("ChpidXp6L3YxL2Fubm91bmNlbWVudC5wcm90bxIHYnV6ei52MSIfCh1Bbm5vdW5jZW1lbnRTZXJ2aWNlR2V0UmVxdWVzdCKZAQoeQW5ub3VuY2VtZW50U2VydmljZUdldFJlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgSDwoHbWVzc2FnZRgCIAEoCRISCgpsaW5rX2xhYmVsGAMgASgJEhEKCWxpbmtfaHJlZhgEIAEoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKZAQodQW5ub3VuY2VtZW50U2VydmljZVNldFJlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCBIPCgdtZXNzYWdlGAIgASgJEhIKCmxpbmtfbGFiZWwYAyABKAkSEQoJbGlua19ocmVmGAQgASgJEi8KBm9wZW5lZBgFIAEoCzIfLmJ1enoudjEuQW5ub3VuY2VtZW50T3BlbmVkRm9ybSJhChZBbm5vdW5jZW1lbnRPcGVuZWRGb3JtEg8KB2VuYWJsZWQYASABKAgSDwoHbWVzc2FnZRgCIAEoCRISCgpsaW5rX2xhYmVsGAMgASgJEhEKCWxpbmtfaHJlZhgEIAEoCSJQCh5Bbm5vdW5jZW1lbnRTZXJ2aWNlU2V0UmVzcG9uc2USLgoKdXBkYXRlZF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAy0QEKE0Fubm91bmNlbWVudFNlcnZpY2USXAoDR2V0EiYuYnV6ei52MS5Bbm5vdW5jZW1lbnRTZXJ2aWNlR2V0UmVxdWVzdBonLmJ1enoudjEuQW5ub3VuY2VtZW50U2VydmljZUdldFJlc3BvbnNlIgSItRgCElwKA1NldBImLmJ1enoudjEuQW5ub3VuY2VtZW50U2VydmljZVNldFJlcXVlc3QaJy5idXp6LnYxLkFubm91bmNlbWVudFNlcnZpY2VTZXRSZXNwb25zZSIEiLUYAkKgAQoLY29tLmJ1enoudjFCEUFubm91bmNlbWVudFByb3RvUAFaQWdpdGh1Yi5jb20vR1QtU0FTRS9idXp6L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2J1enovdjE7YnV6enYxogIDQlhYqgIHQnV6ei5WMcoCB0J1enpcVjHiAhNCdXp6XFYxXEdQQk1ldGFkYXRh6gIIQnV6ejo6VjFiBnByb3RvMw", [file_buzz_v1_options, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message buzz.v1.AnnouncementServiceGetRequest
@@ -100,6 +100,15 @@ export type AnnouncementServiceSetRequest = Message<"buzz.v1.AnnouncementService
    * @generated from field: string link_href = 4;
    */
   linkHref: string;
+
+  /**
+   * The saved banner the form was edited from. The save is refused (aborted)
+   * when the banner is by then neither that nor what is being saved. Unset
+   * saves over anything.
+   *
+   * @generated from field: buzz.v1.AnnouncementOpenedForm opened = 5;
+   */
+  opened?: AnnouncementOpenedForm | undefined;
 };
 
 /**
@@ -108,6 +117,41 @@ export type AnnouncementServiceSetRequest = Message<"buzz.v1.AnnouncementService
  */
 export const AnnouncementServiceSetRequestSchema: GenMessage<AnnouncementServiceSetRequest> = /*@__PURE__*/
   messageDesc(file_buzz_v1_announcement, 2);
+
+/**
+ * AnnouncementOpenedForm is the banner as an editor loaded it, as
+ * AnnouncementServiceGetResponse gave it.
+ *
+ * @generated from message buzz.v1.AnnouncementOpenedForm
+ */
+export type AnnouncementOpenedForm = Message<"buzz.v1.AnnouncementOpenedForm"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: string message = 2;
+   */
+  message: string;
+
+  /**
+   * @generated from field: string link_label = 3;
+   */
+  linkLabel: string;
+
+  /**
+   * @generated from field: string link_href = 4;
+   */
+  linkHref: string;
+};
+
+/**
+ * Describes the message buzz.v1.AnnouncementOpenedForm.
+ * Use `create(AnnouncementOpenedFormSchema)` to create a new message.
+ */
+export const AnnouncementOpenedFormSchema: GenMessage<AnnouncementOpenedForm> = /*@__PURE__*/
+  messageDesc(file_buzz_v1_announcement, 3);
 
 /**
  * @generated from message buzz.v1.AnnouncementServiceSetResponse
@@ -126,7 +170,7 @@ export type AnnouncementServiceSetResponse = Message<"buzz.v1.AnnouncementServic
  * Use `create(AnnouncementServiceSetResponseSchema)` to create a new message.
  */
 export const AnnouncementServiceSetResponseSchema: GenMessage<AnnouncementServiceSetResponse> = /*@__PURE__*/
-  messageDesc(file_buzz_v1_announcement, 3);
+  messageDesc(file_buzz_v1_announcement, 4);
 
 /**
  * AnnouncementService is the site-wide banner. It has no table of its own: it

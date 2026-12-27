@@ -129,7 +129,7 @@ export function PresentScreen({ eventId }: { eventId: string }) {
         )}
       </header>
 
-      <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-center">
+      <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-center portrait:pt-4">
         {closed ? (
           <div className="text-center">
             <p className="font-display text-[clamp(2.5rem,7vw,7rem)] leading-[0.9] font-bold text-white">

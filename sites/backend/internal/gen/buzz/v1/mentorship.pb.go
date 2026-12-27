@@ -2023,12 +2023,16 @@ func (x *MentorshipServiceCarryForwardGroupsResponse) GetSkipped() int32 {
 }
 
 type MentorshipServiceUpdateGroupRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Capacity      *int32                 `protobuf:"varint,4,opt,name=capacity,proto3,oneof" json:"capacity,omitempty"`
-	IsOpen        *bool                  `protobuf:"varint,5,opt,name=is_open,json=isOpen,proto3,oneof" json:"is_open,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Capacity    *int32                 `protobuf:"varint,4,opt,name=capacity,proto3,oneof" json:"capacity,omitempty"`
+	IsOpen      *bool                  `protobuf:"varint,5,opt,name=is_open,json=isOpen,proto3,oneof" json:"is_open,omitempty"`
+	// The group as the form was loaded. The save is refused (aborted) when the
+	// group is by then neither that nor what is being saved. Unset saves over
+	// anything.
+	Opened        *KinGroupOpenedForm `protobuf:"bytes,6,opt,name=opened,proto3" json:"opened,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2098,6 +2102,82 @@ func (x *MentorshipServiceUpdateGroupRequest) GetIsOpen() bool {
 	return false
 }
 
+func (x *MentorshipServiceUpdateGroupRequest) GetOpened() *KinGroupOpenedForm {
+	if x != nil {
+		return x.Opened
+	}
+	return nil
+}
+
+// KinGroupOpenedForm is a kin group's fields as an editor loaded them.
+type KinGroupOpenedForm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Capacity      *int32                 `protobuf:"varint,3,opt,name=capacity,proto3,oneof" json:"capacity,omitempty"`
+	IsOpen        bool                   `protobuf:"varint,4,opt,name=is_open,json=isOpen,proto3" json:"is_open,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KinGroupOpenedForm) Reset() {
+	*x = KinGroupOpenedForm{}
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KinGroupOpenedForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KinGroupOpenedForm) ProtoMessage() {}
+
+func (x *KinGroupOpenedForm) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KinGroupOpenedForm.ProtoReflect.Descriptor instead.
+func (*KinGroupOpenedForm) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *KinGroupOpenedForm) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *KinGroupOpenedForm) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *KinGroupOpenedForm) GetCapacity() int32 {
+	if x != nil && x.Capacity != nil {
+		return *x.Capacity
+	}
+	return 0
+}
+
+func (x *KinGroupOpenedForm) GetIsOpen() bool {
+	if x != nil {
+		return x.IsOpen
+	}
+	return false
+}
+
 type MentorshipServiceUpdateGroupResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Group         *KinGroupRow           `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
@@ -2107,7 +2187,7 @@ type MentorshipServiceUpdateGroupResponse struct {
 
 func (x *MentorshipServiceUpdateGroupResponse) Reset() {
 	*x = MentorshipServiceUpdateGroupResponse{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[34]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2119,7 +2199,7 @@ func (x *MentorshipServiceUpdateGroupResponse) String() string {
 func (*MentorshipServiceUpdateGroupResponse) ProtoMessage() {}
 
 func (x *MentorshipServiceUpdateGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[34]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2132,7 +2212,7 @@ func (x *MentorshipServiceUpdateGroupResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use MentorshipServiceUpdateGroupResponse.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceUpdateGroupResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{34}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MentorshipServiceUpdateGroupResponse) GetGroup() *KinGroupRow {
@@ -2151,7 +2231,7 @@ type MentorshipServiceDeleteGroupRequest struct {
 
 func (x *MentorshipServiceDeleteGroupRequest) Reset() {
 	*x = MentorshipServiceDeleteGroupRequest{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[35]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +2243,7 @@ func (x *MentorshipServiceDeleteGroupRequest) String() string {
 func (*MentorshipServiceDeleteGroupRequest) ProtoMessage() {}
 
 func (x *MentorshipServiceDeleteGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[35]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +2256,7 @@ func (x *MentorshipServiceDeleteGroupRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MentorshipServiceDeleteGroupRequest.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceDeleteGroupRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{35}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MentorshipServiceDeleteGroupRequest) GetId() string {
@@ -2195,7 +2275,7 @@ type MentorshipServiceDeleteGroupResponse struct {
 
 func (x *MentorshipServiceDeleteGroupResponse) Reset() {
 	*x = MentorshipServiceDeleteGroupResponse{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[36]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2287,7 @@ func (x *MentorshipServiceDeleteGroupResponse) String() string {
 func (*MentorshipServiceDeleteGroupResponse) ProtoMessage() {}
 
 func (x *MentorshipServiceDeleteGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[36]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2300,7 @@ func (x *MentorshipServiceDeleteGroupResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use MentorshipServiceDeleteGroupResponse.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceDeleteGroupResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{36}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MentorshipServiceDeleteGroupResponse) GetId() string {
@@ -2241,7 +2321,7 @@ type MentorshipServiceAssignGroupRequest struct {
 
 func (x *MentorshipServiceAssignGroupRequest) Reset() {
 	*x = MentorshipServiceAssignGroupRequest{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[37]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2253,7 +2333,7 @@ func (x *MentorshipServiceAssignGroupRequest) String() string {
 func (*MentorshipServiceAssignGroupRequest) ProtoMessage() {}
 
 func (x *MentorshipServiceAssignGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[37]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2266,7 +2346,7 @@ func (x *MentorshipServiceAssignGroupRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MentorshipServiceAssignGroupRequest.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceAssignGroupRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{37}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *MentorshipServiceAssignGroupRequest) GetUserId() string {
@@ -2292,7 +2372,7 @@ type MentorshipServiceAssignGroupResponse struct {
 
 func (x *MentorshipServiceAssignGroupResponse) Reset() {
 	*x = MentorshipServiceAssignGroupResponse{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[38]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2304,7 +2384,7 @@ func (x *MentorshipServiceAssignGroupResponse) String() string {
 func (*MentorshipServiceAssignGroupResponse) ProtoMessage() {}
 
 func (x *MentorshipServiceAssignGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[38]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2317,7 +2397,7 @@ func (x *MentorshipServiceAssignGroupResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use MentorshipServiceAssignGroupResponse.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceAssignGroupResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{38}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MentorshipServiceAssignGroupResponse) GetSignup() *MentorshipSignup {
@@ -2337,7 +2417,7 @@ type MentorshipServiceAwardGroupPointsRequest struct {
 
 func (x *MentorshipServiceAwardGroupPointsRequest) Reset() {
 	*x = MentorshipServiceAwardGroupPointsRequest{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[39]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2349,7 +2429,7 @@ func (x *MentorshipServiceAwardGroupPointsRequest) String() string {
 func (*MentorshipServiceAwardGroupPointsRequest) ProtoMessage() {}
 
 func (x *MentorshipServiceAwardGroupPointsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[39]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2362,7 +2442,7 @@ func (x *MentorshipServiceAwardGroupPointsRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use MentorshipServiceAwardGroupPointsRequest.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceAwardGroupPointsRequest) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{39}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MentorshipServiceAwardGroupPointsRequest) GetGroupId() string {
@@ -2389,7 +2469,7 @@ type MentorshipServiceAwardGroupPointsResponse struct {
 
 func (x *MentorshipServiceAwardGroupPointsResponse) Reset() {
 	*x = MentorshipServiceAwardGroupPointsResponse{}
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[40]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2401,7 +2481,7 @@ func (x *MentorshipServiceAwardGroupPointsResponse) String() string {
 func (*MentorshipServiceAwardGroupPointsResponse) ProtoMessage() {}
 
 func (x *MentorshipServiceAwardGroupPointsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_mentorship_proto_msgTypes[40]
+	mi := &file_buzz_v1_mentorship_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2414,7 +2494,7 @@ func (x *MentorshipServiceAwardGroupPointsResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use MentorshipServiceAwardGroupPointsResponse.ProtoReflect.Descriptor instead.
 func (*MentorshipServiceAwardGroupPointsResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{40}
+	return file_buzz_v1_mentorship_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MentorshipServiceAwardGroupPointsResponse) GetAwarded() int32 {
@@ -2579,17 +2659,25 @@ const file_buzz_v1_mentorship_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x18\n" +
 	"\acreated\x18\x03 \x01(\x05R\acreated\x12\x18\n" +
-	"\askipped\x18\x04 \x01(\x05R\askipped\"\xf4\x01\n" +
+	"\askipped\x18\x04 \x01(\x05R\askipped\"\xa9\x02\n" +
 	"#MentorshipServiceUpdateGroupRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12*\n" +
 	"\bcapacity\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\bcapacity\x88\x01\x01\x12$\n" +
-	"\ais_open\x18\x05 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x02R\x06isOpen\x88\x01\x01B\x0e\n" +
+	"\ais_open\x18\x05 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x02R\x06isOpen\x88\x01\x01\x123\n" +
+	"\x06opened\x18\x06 \x01(\v2\x1b.buzz.v1.KinGroupOpenedFormR\x06openedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_capacityB\n" +
 	"\n" +
-	"\b_is_open\"R\n" +
+	"\b_is_open\"\xa6\x01\n" +
+	"\x12KinGroupOpenedForm\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\bcapacity\x18\x03 \x01(\x05H\x01R\bcapacity\x88\x01\x01\x12\x17\n" +
+	"\ais_open\x18\x04 \x01(\bR\x06isOpenB\x0e\n" +
+	"\f_descriptionB\v\n" +
+	"\t_capacity\"R\n" +
 	"$MentorshipServiceUpdateGroupResponse\x12*\n" +
 	"\x05group\x18\x01 \x01(\v2\x14.buzz.v1.KinGroupRowR\x05group\">\n" +
 	"#MentorshipServiceDeleteGroupRequest\x12\x17\n" +
@@ -2650,7 +2738,7 @@ func file_buzz_v1_mentorship_proto_rawDescGZIP() []byte {
 }
 
 var file_buzz_v1_mentorship_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_buzz_v1_mentorship_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_buzz_v1_mentorship_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_buzz_v1_mentorship_proto_goTypes = []any{
 	(MentorshipRole)(0),                                 // 0: buzz.v1.MentorshipRole
 	(MentorshipStatus)(0),                               // 1: buzz.v1.MentorshipStatus
@@ -2688,26 +2776,27 @@ var file_buzz_v1_mentorship_proto_goTypes = []any{
 	(*MentorshipServiceCarryForwardGroupsRequest)(nil),  // 33: buzz.v1.MentorshipServiceCarryForwardGroupsRequest
 	(*MentorshipServiceCarryForwardGroupsResponse)(nil), // 34: buzz.v1.MentorshipServiceCarryForwardGroupsResponse
 	(*MentorshipServiceUpdateGroupRequest)(nil),         // 35: buzz.v1.MentorshipServiceUpdateGroupRequest
-	(*MentorshipServiceUpdateGroupResponse)(nil),        // 36: buzz.v1.MentorshipServiceUpdateGroupResponse
-	(*MentorshipServiceDeleteGroupRequest)(nil),         // 37: buzz.v1.MentorshipServiceDeleteGroupRequest
-	(*MentorshipServiceDeleteGroupResponse)(nil),        // 38: buzz.v1.MentorshipServiceDeleteGroupResponse
-	(*MentorshipServiceAssignGroupRequest)(nil),         // 39: buzz.v1.MentorshipServiceAssignGroupRequest
-	(*MentorshipServiceAssignGroupResponse)(nil),        // 40: buzz.v1.MentorshipServiceAssignGroupResponse
-	(*MentorshipServiceAwardGroupPointsRequest)(nil),    // 41: buzz.v1.MentorshipServiceAwardGroupPointsRequest
-	(*MentorshipServiceAwardGroupPointsResponse)(nil),   // 42: buzz.v1.MentorshipServiceAwardGroupPointsResponse
-	(*timestamppb.Timestamp)(nil),                       // 43: google.protobuf.Timestamp
+	(*KinGroupOpenedForm)(nil),                          // 36: buzz.v1.KinGroupOpenedForm
+	(*MentorshipServiceUpdateGroupResponse)(nil),        // 37: buzz.v1.MentorshipServiceUpdateGroupResponse
+	(*MentorshipServiceDeleteGroupRequest)(nil),         // 38: buzz.v1.MentorshipServiceDeleteGroupRequest
+	(*MentorshipServiceDeleteGroupResponse)(nil),        // 39: buzz.v1.MentorshipServiceDeleteGroupResponse
+	(*MentorshipServiceAssignGroupRequest)(nil),         // 40: buzz.v1.MentorshipServiceAssignGroupRequest
+	(*MentorshipServiceAssignGroupResponse)(nil),        // 41: buzz.v1.MentorshipServiceAssignGroupResponse
+	(*MentorshipServiceAwardGroupPointsRequest)(nil),    // 42: buzz.v1.MentorshipServiceAwardGroupPointsRequest
+	(*MentorshipServiceAwardGroupPointsResponse)(nil),   // 43: buzz.v1.MentorshipServiceAwardGroupPointsResponse
+	(*timestamppb.Timestamp)(nil),                       // 44: google.protobuf.Timestamp
 }
 var file_buzz_v1_mentorship_proto_depIdxs = []int32{
 	0,  // 0: buzz.v1.MentorshipSignup.role:type_name -> buzz.v1.MentorshipRole
 	1,  // 1: buzz.v1.MentorshipSignup.status:type_name -> buzz.v1.MentorshipStatus
-	43, // 2: buzz.v1.MentorshipSignup.enrolled_at:type_name -> google.protobuf.Timestamp
-	43, // 3: buzz.v1.MentorshipSignup.created_at:type_name -> google.protobuf.Timestamp
-	43, // 4: buzz.v1.MentorshipSignup.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 2: buzz.v1.MentorshipSignup.enrolled_at:type_name -> google.protobuf.Timestamp
+	44, // 3: buzz.v1.MentorshipSignup.created_at:type_name -> google.protobuf.Timestamp
+	44, // 4: buzz.v1.MentorshipSignup.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: buzz.v1.MentorshipSeat.role:type_name -> buzz.v1.MentorshipRole
 	1,  // 6: buzz.v1.MentorshipSeat.status:type_name -> buzz.v1.MentorshipStatus
-	43, // 7: buzz.v1.MentorshipSeat.enrolled_at:type_name -> google.protobuf.Timestamp
-	43, // 8: buzz.v1.MentorshipSeat.created_at:type_name -> google.protobuf.Timestamp
-	43, // 9: buzz.v1.MentorshipSeat.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 7: buzz.v1.MentorshipSeat.enrolled_at:type_name -> google.protobuf.Timestamp
+	44, // 8: buzz.v1.MentorshipSeat.created_at:type_name -> google.protobuf.Timestamp
+	44, // 9: buzz.v1.MentorshipSeat.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 10: buzz.v1.KinGroupMember.role:type_name -> buzz.v1.MentorshipRole
 	5,  // 11: buzz.v1.KinGroup.members:type_name -> buzz.v1.KinGroupMember
 	3,  // 12: buzz.v1.MentorshipServiceMineResponse.signup:type_name -> buzz.v1.MentorshipSeat
@@ -2720,56 +2809,57 @@ var file_buzz_v1_mentorship_proto_depIdxs = []int32{
 	2,  // 19: buzz.v1.MentorshipServiceLeaveGroupResponse.signup:type_name -> buzz.v1.MentorshipSignup
 	0,  // 20: buzz.v1.MentorshipRosterRow.role:type_name -> buzz.v1.MentorshipRole
 	1,  // 21: buzz.v1.MentorshipRosterRow.status:type_name -> buzz.v1.MentorshipStatus
-	43, // 22: buzz.v1.MentorshipRosterRow.enrolled_at:type_name -> google.protobuf.Timestamp
-	43, // 23: buzz.v1.MentorshipRosterRow.created_at:type_name -> google.protobuf.Timestamp
-	43, // 24: buzz.v1.KinGroupRow.created_at:type_name -> google.protobuf.Timestamp
-	43, // 25: buzz.v1.KinGroupRow.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 22: buzz.v1.MentorshipRosterRow.enrolled_at:type_name -> google.protobuf.Timestamp
+	44, // 23: buzz.v1.MentorshipRosterRow.created_at:type_name -> google.protobuf.Timestamp
+	44, // 24: buzz.v1.KinGroupRow.created_at:type_name -> google.protobuf.Timestamp
+	44, // 25: buzz.v1.KinGroupRow.updated_at:type_name -> google.protobuf.Timestamp
 	21, // 26: buzz.v1.MentorshipServiceListResponse.rows:type_name -> buzz.v1.MentorshipRosterRow
 	1,  // 27: buzz.v1.MentorshipServiceSetStatusRequest.status:type_name -> buzz.v1.MentorshipStatus
 	2,  // 28: buzz.v1.MentorshipServiceSetStatusResponse.signup:type_name -> buzz.v1.MentorshipSignup
 	2,  // 29: buzz.v1.MentorshipServiceAwardPointsResponse.signup:type_name -> buzz.v1.MentorshipSignup
 	22, // 30: buzz.v1.MentorshipServiceCreateGroupResponse.group:type_name -> buzz.v1.KinGroupRow
-	22, // 31: buzz.v1.MentorshipServiceUpdateGroupResponse.group:type_name -> buzz.v1.KinGroupRow
-	2,  // 32: buzz.v1.MentorshipServiceAssignGroupResponse.signup:type_name -> buzz.v1.MentorshipSignup
-	7,  // 33: buzz.v1.MentorshipService.Mine:input_type -> buzz.v1.MentorshipServiceMineRequest
-	9,  // 34: buzz.v1.MentorshipService.ExpressInterest:input_type -> buzz.v1.MentorshipServiceExpressInterestRequest
-	11, // 35: buzz.v1.MentorshipService.Withdraw:input_type -> buzz.v1.MentorshipServiceWithdrawRequest
-	13, // 36: buzz.v1.MentorshipService.Groups:input_type -> buzz.v1.MentorshipServiceGroupsRequest
-	15, // 37: buzz.v1.MentorshipService.MyGroup:input_type -> buzz.v1.MentorshipServiceMyGroupRequest
-	17, // 38: buzz.v1.MentorshipService.JoinGroup:input_type -> buzz.v1.MentorshipServiceJoinGroupRequest
-	19, // 39: buzz.v1.MentorshipService.LeaveGroup:input_type -> buzz.v1.MentorshipServiceLeaveGroupRequest
-	23, // 40: buzz.v1.MentorshipService.List:input_type -> buzz.v1.MentorshipServiceListRequest
-	25, // 41: buzz.v1.MentorshipService.Semesters:input_type -> buzz.v1.MentorshipServiceSemestersRequest
-	27, // 42: buzz.v1.MentorshipService.SetStatus:input_type -> buzz.v1.MentorshipServiceSetStatusRequest
-	29, // 43: buzz.v1.MentorshipService.AwardPoints:input_type -> buzz.v1.MentorshipServiceAwardPointsRequest
-	31, // 44: buzz.v1.MentorshipService.CreateGroup:input_type -> buzz.v1.MentorshipServiceCreateGroupRequest
-	33, // 45: buzz.v1.MentorshipService.CarryForwardGroups:input_type -> buzz.v1.MentorshipServiceCarryForwardGroupsRequest
-	35, // 46: buzz.v1.MentorshipService.UpdateGroup:input_type -> buzz.v1.MentorshipServiceUpdateGroupRequest
-	37, // 47: buzz.v1.MentorshipService.DeleteGroup:input_type -> buzz.v1.MentorshipServiceDeleteGroupRequest
-	39, // 48: buzz.v1.MentorshipService.AssignGroup:input_type -> buzz.v1.MentorshipServiceAssignGroupRequest
-	41, // 49: buzz.v1.MentorshipService.AwardGroupPoints:input_type -> buzz.v1.MentorshipServiceAwardGroupPointsRequest
-	8,  // 50: buzz.v1.MentorshipService.Mine:output_type -> buzz.v1.MentorshipServiceMineResponse
-	10, // 51: buzz.v1.MentorshipService.ExpressInterest:output_type -> buzz.v1.MentorshipServiceExpressInterestResponse
-	12, // 52: buzz.v1.MentorshipService.Withdraw:output_type -> buzz.v1.MentorshipServiceWithdrawResponse
-	14, // 53: buzz.v1.MentorshipService.Groups:output_type -> buzz.v1.MentorshipServiceGroupsResponse
-	16, // 54: buzz.v1.MentorshipService.MyGroup:output_type -> buzz.v1.MentorshipServiceMyGroupResponse
-	18, // 55: buzz.v1.MentorshipService.JoinGroup:output_type -> buzz.v1.MentorshipServiceJoinGroupResponse
-	20, // 56: buzz.v1.MentorshipService.LeaveGroup:output_type -> buzz.v1.MentorshipServiceLeaveGroupResponse
-	24, // 57: buzz.v1.MentorshipService.List:output_type -> buzz.v1.MentorshipServiceListResponse
-	26, // 58: buzz.v1.MentorshipService.Semesters:output_type -> buzz.v1.MentorshipServiceSemestersResponse
-	28, // 59: buzz.v1.MentorshipService.SetStatus:output_type -> buzz.v1.MentorshipServiceSetStatusResponse
-	30, // 60: buzz.v1.MentorshipService.AwardPoints:output_type -> buzz.v1.MentorshipServiceAwardPointsResponse
-	32, // 61: buzz.v1.MentorshipService.CreateGroup:output_type -> buzz.v1.MentorshipServiceCreateGroupResponse
-	34, // 62: buzz.v1.MentorshipService.CarryForwardGroups:output_type -> buzz.v1.MentorshipServiceCarryForwardGroupsResponse
-	36, // 63: buzz.v1.MentorshipService.UpdateGroup:output_type -> buzz.v1.MentorshipServiceUpdateGroupResponse
-	38, // 64: buzz.v1.MentorshipService.DeleteGroup:output_type -> buzz.v1.MentorshipServiceDeleteGroupResponse
-	40, // 65: buzz.v1.MentorshipService.AssignGroup:output_type -> buzz.v1.MentorshipServiceAssignGroupResponse
-	42, // 66: buzz.v1.MentorshipService.AwardGroupPoints:output_type -> buzz.v1.MentorshipServiceAwardGroupPointsResponse
-	50, // [50:67] is the sub-list for method output_type
-	33, // [33:50] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	36, // 31: buzz.v1.MentorshipServiceUpdateGroupRequest.opened:type_name -> buzz.v1.KinGroupOpenedForm
+	22, // 32: buzz.v1.MentorshipServiceUpdateGroupResponse.group:type_name -> buzz.v1.KinGroupRow
+	2,  // 33: buzz.v1.MentorshipServiceAssignGroupResponse.signup:type_name -> buzz.v1.MentorshipSignup
+	7,  // 34: buzz.v1.MentorshipService.Mine:input_type -> buzz.v1.MentorshipServiceMineRequest
+	9,  // 35: buzz.v1.MentorshipService.ExpressInterest:input_type -> buzz.v1.MentorshipServiceExpressInterestRequest
+	11, // 36: buzz.v1.MentorshipService.Withdraw:input_type -> buzz.v1.MentorshipServiceWithdrawRequest
+	13, // 37: buzz.v1.MentorshipService.Groups:input_type -> buzz.v1.MentorshipServiceGroupsRequest
+	15, // 38: buzz.v1.MentorshipService.MyGroup:input_type -> buzz.v1.MentorshipServiceMyGroupRequest
+	17, // 39: buzz.v1.MentorshipService.JoinGroup:input_type -> buzz.v1.MentorshipServiceJoinGroupRequest
+	19, // 40: buzz.v1.MentorshipService.LeaveGroup:input_type -> buzz.v1.MentorshipServiceLeaveGroupRequest
+	23, // 41: buzz.v1.MentorshipService.List:input_type -> buzz.v1.MentorshipServiceListRequest
+	25, // 42: buzz.v1.MentorshipService.Semesters:input_type -> buzz.v1.MentorshipServiceSemestersRequest
+	27, // 43: buzz.v1.MentorshipService.SetStatus:input_type -> buzz.v1.MentorshipServiceSetStatusRequest
+	29, // 44: buzz.v1.MentorshipService.AwardPoints:input_type -> buzz.v1.MentorshipServiceAwardPointsRequest
+	31, // 45: buzz.v1.MentorshipService.CreateGroup:input_type -> buzz.v1.MentorshipServiceCreateGroupRequest
+	33, // 46: buzz.v1.MentorshipService.CarryForwardGroups:input_type -> buzz.v1.MentorshipServiceCarryForwardGroupsRequest
+	35, // 47: buzz.v1.MentorshipService.UpdateGroup:input_type -> buzz.v1.MentorshipServiceUpdateGroupRequest
+	38, // 48: buzz.v1.MentorshipService.DeleteGroup:input_type -> buzz.v1.MentorshipServiceDeleteGroupRequest
+	40, // 49: buzz.v1.MentorshipService.AssignGroup:input_type -> buzz.v1.MentorshipServiceAssignGroupRequest
+	42, // 50: buzz.v1.MentorshipService.AwardGroupPoints:input_type -> buzz.v1.MentorshipServiceAwardGroupPointsRequest
+	8,  // 51: buzz.v1.MentorshipService.Mine:output_type -> buzz.v1.MentorshipServiceMineResponse
+	10, // 52: buzz.v1.MentorshipService.ExpressInterest:output_type -> buzz.v1.MentorshipServiceExpressInterestResponse
+	12, // 53: buzz.v1.MentorshipService.Withdraw:output_type -> buzz.v1.MentorshipServiceWithdrawResponse
+	14, // 54: buzz.v1.MentorshipService.Groups:output_type -> buzz.v1.MentorshipServiceGroupsResponse
+	16, // 55: buzz.v1.MentorshipService.MyGroup:output_type -> buzz.v1.MentorshipServiceMyGroupResponse
+	18, // 56: buzz.v1.MentorshipService.JoinGroup:output_type -> buzz.v1.MentorshipServiceJoinGroupResponse
+	20, // 57: buzz.v1.MentorshipService.LeaveGroup:output_type -> buzz.v1.MentorshipServiceLeaveGroupResponse
+	24, // 58: buzz.v1.MentorshipService.List:output_type -> buzz.v1.MentorshipServiceListResponse
+	26, // 59: buzz.v1.MentorshipService.Semesters:output_type -> buzz.v1.MentorshipServiceSemestersResponse
+	28, // 60: buzz.v1.MentorshipService.SetStatus:output_type -> buzz.v1.MentorshipServiceSetStatusResponse
+	30, // 61: buzz.v1.MentorshipService.AwardPoints:output_type -> buzz.v1.MentorshipServiceAwardPointsResponse
+	32, // 62: buzz.v1.MentorshipService.CreateGroup:output_type -> buzz.v1.MentorshipServiceCreateGroupResponse
+	34, // 63: buzz.v1.MentorshipService.CarryForwardGroups:output_type -> buzz.v1.MentorshipServiceCarryForwardGroupsResponse
+	37, // 64: buzz.v1.MentorshipService.UpdateGroup:output_type -> buzz.v1.MentorshipServiceUpdateGroupResponse
+	39, // 65: buzz.v1.MentorshipService.DeleteGroup:output_type -> buzz.v1.MentorshipServiceDeleteGroupResponse
+	41, // 66: buzz.v1.MentorshipService.AssignGroup:output_type -> buzz.v1.MentorshipServiceAssignGroupResponse
+	43, // 67: buzz.v1.MentorshipService.AwardGroupPoints:output_type -> buzz.v1.MentorshipServiceAwardGroupPointsResponse
+	51, // [51:68] is the sub-list for method output_type
+	34, // [34:51] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_mentorship_proto_init() }
@@ -2790,14 +2880,15 @@ func file_buzz_v1_mentorship_proto_init() {
 	file_buzz_v1_mentorship_proto_msgTypes[21].OneofWrappers = []any{}
 	file_buzz_v1_mentorship_proto_msgTypes[29].OneofWrappers = []any{}
 	file_buzz_v1_mentorship_proto_msgTypes[33].OneofWrappers = []any{}
-	file_buzz_v1_mentorship_proto_msgTypes[37].OneofWrappers = []any{}
+	file_buzz_v1_mentorship_proto_msgTypes[34].OneofWrappers = []any{}
+	file_buzz_v1_mentorship_proto_msgTypes[38].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_mentorship_proto_rawDesc), len(file_buzz_v1_mentorship_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   41,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

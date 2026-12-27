@@ -81,7 +81,14 @@ export function CommitteeApplication({
         CommitteeService.method.list,
       );
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: async (error) => {
+      toast.error(errorText(error));
+      // The member may have withdrawn since this was read.
+      await invalidate(
+        CommitteeService.method.byId,
+        CommitteeService.method.list,
+      );
+    },
   });
   if (query.isPending) {
     return (
@@ -210,39 +217,51 @@ function ApplicationBody({
       <aside className={cn(panel, "grid gap-8 p-4")}>
         <div>
           <p className="text-body-sm text-navy-deep font-bold">Status</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {statuses.map((status) => {
-              const decision = status === "accepted" || status === "declined";
-              const button = (
-                <Action
-                  tone={status === row.status ? "primary" : "quiet"}
-                  disabled={statusPending || status === row.status}
-                  className={
-                    status === row.status ? "disabled:opacity-100" : undefined
-                  }
-                  onClick={decision ? undefined : () => onStatus(status)}
-                >
-                  {statusLabel[status]}
-                </Action>
-              );
-              // A decision may email the applicant, which cannot be recalled, so
-              // it asks first.
-              return decision ? (
-                <ConfirmDialog
-                  key={status}
-                  title={`Mark this application ${statusLabel[status].toLowerCase()}?`}
-                  body={`Tell ${row.name ?? row.email} the decision yourself too.`}
-                  action={`Mark ${statusLabel[status].toLowerCase()}`}
-                  danger={status === "declined"}
-                  onConfirm={() => onStatus(status)}
-                >
-                  {button}
-                </ConfirmDialog>
-              ) : (
-                <Fragment key={status}>{button}</Fragment>
-              );
-            })}
-          </div>
+          {row.status === "withdrawn" ? (
+            <p className="text-ink-muted text-body-sm mt-3">
+              This application was withdrawn.
+            </p>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {statuses.map((status) => {
+                const decision = status === "accepted" || status === "declined";
+                // Withdrawn is one way: nothing here moves it on.
+                const asks = decision || status === "withdrawn";
+                const button = (
+                  <Action
+                    tone={status === row.status ? "primary" : "quiet"}
+                    disabled={statusPending || status === row.status}
+                    className={
+                      status === row.status ? "disabled:opacity-100" : undefined
+                    }
+                    onClick={asks ? undefined : () => onStatus(status)}
+                  >
+                    {statusLabel[status]}
+                  </Action>
+                );
+                // A decision may email the applicant, which cannot be recalled, so
+                // it asks first too.
+                return asks ? (
+                  <ConfirmDialog
+                    key={status}
+                    title={`Mark this application ${statusLabel[status].toLowerCase()}?`}
+                    body={
+                      decision
+                        ? `Tell ${row.name ?? row.email} the decision yourself too.`
+                        : "You cannot change the status afterwards. They can apply again while applications are open."
+                    }
+                    action={`Mark ${statusLabel[status].toLowerCase()}`}
+                    danger={status === "declined"}
+                    onConfirm={() => onStatus(status)}
+                  >
+                    {button}
+                  </ConfirmDialog>
+                ) : (
+                  <Fragment key={status}>{button}</Fragment>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <form

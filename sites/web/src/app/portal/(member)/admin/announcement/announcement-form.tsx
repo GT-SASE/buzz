@@ -16,7 +16,7 @@ import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { HREF_MAX, LABEL_MAX, MESSAGE_MAX } from "./limits";
 import { revalidateAnnouncement } from "./revalidate-announcement";
@@ -27,6 +27,14 @@ type Banner = {
   linkLabel: string;
   linkHref: string;
 };
+
+/** A banner as Go stores it: the texts trimmed. */
+const stored = (banner: Banner): Banner => ({
+  enabled: banner.enabled,
+  message: banner.message.trim(),
+  linkLabel: banner.linkLabel.trim(),
+  linkHref: banner.linkHref.trim(),
+});
 
 export function AnnouncementForm() {
   const saved = useQuery(AnnouncementService.method.get, {});
@@ -58,7 +66,7 @@ function AnnouncementFields({
     // Typed, or `draft` and `save` would each be inferred from the other.
     onMutate: (): Banner => draft,
     onSuccess: async (_response, _request, sent) => {
-      markSaved(sent);
+      markSaved(sent, JSON.stringify(stored(sent)));
       toast.success(
         sent.enabled ? "Banner is live." : "Banner saved and switched off.",
       );
@@ -71,19 +79,31 @@ function AnnouncementFields({
       ]);
     },
     // A refused input arrives as protovalidate's violations; show the first sentence.
-    onError: (error) => toast.error(errorText(error)),
+    onError: async (error) => {
+      toast.error(errorText(error));
+      // Theirs, for the notice, or this save when only the answer was lost.
+      if (isConflict(error) || isOffline(error)) {
+        await invalidate(AnnouncementService.method.get);
+      }
+    },
   });
 
-  const { draft, setDraft, dirty, changed, markSaved, load } =
-    useServerDraft<Banner>(
-      {
-        enabled: saved.enabled,
-        message: saved.message,
-        linkLabel: saved.linkLabel,
-        linkHref: saved.linkHref,
-      },
-      save.isPending,
-    );
+  const latest: Banner = {
+    enabled: saved.enabled,
+    message: saved.message,
+    linkLabel: saved.linkLabel,
+    linkHref: saved.linkHref,
+  };
+  const {
+    draft,
+    setDraft,
+    dirty,
+    changed,
+    revision,
+    markSent,
+    markSaved,
+    load,
+  } = useServerDraft<Banner>(latest, save.isPending, JSON.stringify(latest));
   const set = <K extends keyof typeof draft>(
     key: K,
     value: (typeof draft)[K],
@@ -111,11 +131,18 @@ function AnnouncementFields({
       onSubmit={(event) => {
         event.preventDefault();
         if (message === "" || halfLink) return;
-        save.mutate({ ...draft, message });
+        markSent(draft);
+        save.mutate({
+          ...draft,
+          message,
+          opened: JSON.parse(revision) as Banner,
+        });
       }}
     >
       <div className="grid content-start gap-5">
-        {changed && <ChangedElsewhere what="the banner" onLoad={load} />}
+        {changed && (
+          <ChangedElsewhere what="the banner" refused onLoad={load} />
+        )}
         <Field
           label="Message"
           htmlFor="banner-message"

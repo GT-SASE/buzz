@@ -456,6 +456,18 @@ func (q *Queries) LockCommitteeApplication(ctx context.Context, id string) (Lock
 	return i, err
 }
 
+const lockCommitteeCycleCommittees = `-- name: LockCommitteeCycleCommittees :one
+SELECT committees FROM buzz_committee_cycle WHERE id = $1 FOR UPDATE
+`
+
+// What a change replaces, held so two changes from one copy cannot both pass.
+func (q *Queries) LockCommitteeCycleCommittees(ctx context.Context, id string) ([]string, error) {
+	row := q.db.QueryRow(ctx, lockCommitteeCycleCommittees, id)
+	var committees []string
+	err := row.Scan(&committees)
+	return committees, err
+}
+
 const rewriteCommitteeApplication = `-- name: RewriteCommitteeApplication :one
 UPDATE buzz_committee_application SET
   "discordHandle" = $1,
