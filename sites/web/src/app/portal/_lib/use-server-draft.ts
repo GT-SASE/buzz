@@ -32,8 +32,9 @@ export function useServerDraft<D>(
     base: latest,
     // The last saved value looked at, so each new one is handled once.
     seen: latest,
-    // What the last save sent, whether or not its answer came.
-    sent: undefined as D | undefined,
+    // What was sent since the last save known to have gone through. Any of them
+    // may have been saved with its answer lost.
+    sent: [] as D[],
     revision: latestRevision,
     changed: false,
   });
@@ -50,7 +51,7 @@ export function useServerDraft<D>(
     } else if (sameSave(latest, state.draft)) {
       // A save that went through with its answer lost.
       next.base = state.draft;
-    } else if (state.sent !== undefined && sameSave(latest, state.sent)) {
+    } else if (state.sent.some((text) => sameSave(latest, text))) {
       // The same, with more typed since.
       next.base = latest;
     } else next.changed = true;
@@ -72,12 +73,14 @@ export function useServerDraft<D>(
     changed: state.changed,
     revision: state.revision,
     /** Call with what is being sent, before the save goes out. */
-    markSent: (sent: D) => setState((current) => ({ ...current, sent })),
+    markSent: (sent: D) =>
+      setState((current) => ({ ...current, sent: [...current.sent, sent] })),
     /** Call with what was sent, before the saved value is read again. */
     markSaved: (sent: D, revision = "") =>
       setState((current) => ({
         ...current,
         base: sent,
+        sent: [],
         revision,
         changed: false,
       })),
@@ -86,7 +89,7 @@ export function useServerDraft<D>(
         draft: latest,
         base: latest,
         seen: latest,
-        sent: undefined,
+        sent: [],
         revision: latestRevision,
         changed: false,
       }),

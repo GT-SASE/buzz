@@ -18,8 +18,10 @@ function headedFor(request: NextRequest) {
     if (!value) continue;
     try {
       const { pathname, search } = new URL(value, request.url);
-      // The bare site is what Auth.js writes when nothing was asked for.
-      if (pathname !== "/") return safeRedirectPath(pathname + search);
+      // The bare site is what Auth.js writes when nothing was asked for, and
+      // sign-in is no place to go after signing in.
+      if (pathname === "/" || pathname.startsWith("/portal/signin")) break;
+      return safeRedirectPath(pathname + search);
     } catch {
       // Not an address: the usual landing.
     }

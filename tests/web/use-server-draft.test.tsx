@@ -66,6 +66,8 @@ describe("useServerDraft", () => {
     act(() => result.current.setDraft("mine"));
     act(() => result.current.markSent("mine"));
     act(() => result.current.setDraft("mine and more"));
+    // Sent again, and refused, before the saved text was read.
+    act(() => result.current.markSent("mine and more"));
     rerender({ latest: "mine", saving: false });
 
     expect(result.current.changed).toBe(false);

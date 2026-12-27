@@ -41,7 +41,11 @@ describe("a sign-in that did not finish", () => {
   });
 
   it("goes to plain sign-in when nothing says where it was headed", () => {
-    for (const cookie of [undefined, [SECURE, SITE]] as const) {
+    for (const cookie of [
+      undefined,
+      [SECURE, SITE],
+      [SECURE, `${SITE}${SIGN_IN_FAILED}`],
+    ] as const) {
       expect(land(cookie as [string, string] | undefined)).toEqual({
         page: `${SITE}/portal/signin`,
         from: null,
