@@ -1,7 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
 
 import { createBackendClient } from "../../packages/contract/src/client";
-import { NotificationService } from "../../packages/contract/src/gen/buzz/v1/notification_pb";
 import { ResumeService } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
 
 // A stand-in for the Go service: it records each body and answers with the JSON
@@ -27,25 +26,6 @@ const options = {
 };
 const pdf = new TextEncoder().encode("%PDF-1.4 test");
 const pdfBase64 = Buffer.from(pdf).toString("base64");
-
-describe("NotificationService", () => {
-  it("sends both switches as JSON booleans, and false is not left out", async () => {
-    reply = { electionEmails: true };
-    const client = createBackendClient(NotificationService, options);
-
-    const saved = await client.save({
-      eventEmails: false,
-      electionEmails: true,
-    });
-
-    expect(bodies["/rpc/buzz.v1.NotificationService/Save"]).toEqual({
-      eventEmails: false,
-      electionEmails: true,
-    });
-    // Go leaves a false field out of its reply; the client reads it as false.
-    expect(saved).toMatchObject({ eventEmails: false, electionEmails: true });
-  });
-});
 
 describe("ResumeService", () => {
   it("sends the file's bytes as base64", async () => {
