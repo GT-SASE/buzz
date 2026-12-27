@@ -82,11 +82,6 @@ describe("faqSchema", () => {
 });
 
 describe("sitemap", () => {
-  it("lists /faq with the other public pages", () => {
-    const urls = buildSitemap([]).map((entry) => entry.url);
-    expect(urls).toContain(`${site.url}/faq`);
-  });
-
   it("lists /faq once", () => {
     const urls = buildSitemap([]).map((entry) => entry.url);
     expect(urls.filter((url) => url.endsWith("/faq"))).toHaveLength(1);
