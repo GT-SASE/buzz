@@ -117,7 +117,7 @@ func (r repo) siteVersion(g git) string {
 	if shallow, err := g(web, "rev-parse", "--is-shallow-repository"); err != nil || shallow == "true" {
 		return fmt.Sprintf("%d.%d.0", major, minor)
 	}
-	base, err := g(web, "log", "-1", "--format=%H", versionLine, "--", "package.json")
+	base, err := g(web, "log", "-1", "--first-parent", "--format=%H", versionLine, "--", "package.json")
 	if err != nil {
 		return pkg.Version
 	}

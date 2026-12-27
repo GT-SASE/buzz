@@ -53,9 +53,12 @@ export function appBuild(
     if (git("rev-parse", "--is-shallow-repository") === "true") {
       git("fetch", "--quiet", "--unshallow", deepenFrom(env), "HEAD");
     }
+    // --first-parent: the base is the merge that brought the change into main,
+    // not the side commit, so the release that makes it ends in .0.
     const base = git(
       "log",
       "-1",
+      "--first-parent",
       "--format=%H",
       "-G^\\s*.version.:",
       "--",

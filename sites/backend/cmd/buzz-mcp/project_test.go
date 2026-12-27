@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -184,6 +185,9 @@ func TestSiteVersion(t *testing.T) {
 			case args[0] == "rev-parse":
 				return shallow, nil
 			case args[0] == "log":
+				if !slices.Contains(args, "--first-parent") {
+					t.Errorf("log args = %v, want the merge into main, not the side commit", args)
+				}
 				return "basecommit", nil
 			case args[0] == "rev-list":
 				if args[len(args)-1] != "^basecommit" {
