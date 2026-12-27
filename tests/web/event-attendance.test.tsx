@@ -27,6 +27,7 @@ import {
   EventCadence,
   EventCheckInMethod,
   EventService,
+  type EventServiceFeedbackResponseSchema,
   type EventServiceGetByIdResponseSchema,
 } from "../../packages/contract/src/gen/buzz/v1/event_pb";
 import { retryTransient } from "../../sites/web/src/rpc/query-client";
@@ -98,6 +99,8 @@ const detail = (more: Partial<Detail> = {}): Detail => ({
 });
 
 let answer: () => Detail;
+let said: MessageInitShape<typeof EventServiceFeedbackResponseSchema>;
+let queryClient: ReturnType<typeof rpcWrapper>["queryClient"];
 const getById = vi.fn();
 const manualCheckIn = vi.fn();
 const removeCheckIn = vi.fn();
@@ -117,6 +120,7 @@ beforeEach(() => {
     handler.mockReset();
   }
   answer = detail;
+  said = { count: 0 };
   manualCheckIn.mockReturnValue({ name: "Bo Diaz", email: "bo@gatech.edu" });
   removeCheckIn.mockReturnValue({ success: true });
   exportAttendance.mockReturnValue({
@@ -132,7 +136,7 @@ beforeEach(() => {
     ],
     truncated: false,
   });
-  ({ wrapper } = rpcWrapper(
+  ({ wrapper, queryClient } = rpcWrapper(
     ({ service }) => {
       service(EventService, {
         getById: () => {
@@ -140,6 +144,7 @@ beforeEach(() => {
           return answer();
         },
         presentCode: () => ({ code: "ABCD2345EFGH6789" }),
+        feedback: () => said,
         manualCheckIn: (request) => manualCheckIn(request),
         removeCheckIn: (request) => removeCheckIn(request),
         exportAttendance: (request) => exportAttendance(request),
@@ -305,6 +310,54 @@ describe("an event's attendance screen", () => {
     // back-off), so a wait this long would show it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(getById).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an event's feedback", () => {
+  const section = async () =>
+    within(await screen.findByRole("region", { name: "Feedback" }));
+
+  it("is not there while nobody has answered", async () => {
+    mount();
+
+    await screen.findByRole("heading", { name: "GBM 4" });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole("heading", { name: "Feedback" })).toBeNull();
+  });
+
+  it("shows only the count under three answers", async () => {
+    said = { count: 2 };
+    mount();
+
+    expect((await section()).getByText(/Shown after 3/).textContent).toBe(
+      "2 answers. Shown after 3 answers",
+    );
+  });
+
+  it("shows the average, the count of each rating and the comments", async () => {
+    said = {
+      count: 3,
+      average: 13 / 3,
+      ratings: [0, 0, 0, 2, 1],
+      comments: ["Loved it", "Too long"],
+    };
+    mount();
+
+    const feedback = await section();
+    const items = (name: string) =>
+      within(feedback.getByRole("list", { name }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    expect(feedback.getByText("4.3")).toBeTruthy();
+    expect(feedback.getByText("average of 3")).toBeTruthy();
+    expect(items("Answers by rating")).toEqual([
+      "1: 0",
+      "2: 0",
+      "3: 0",
+      "4: 2",
+      "5: 1",
+    ]);
+    expect(items("Comments")).toEqual(["Loved it", "Too long"]);
   });
 });
 

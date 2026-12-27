@@ -207,6 +207,63 @@ function RosterList({
   );
 }
 
+/** What members said of the event, added up, with no names. */
+function Feedback({ eventId }: { eventId: string }) {
+  const feedback = useQuery(EventService.method.feedback, { eventId });
+  if (feedback.error && !feedback.data) {
+    return <QueryError query={feedback} className="mt-8" />;
+  }
+  if (!feedback.data || feedback.data.count === 0) return null;
+  const { count, average, ratings, comments } = feedback.data;
+
+  return (
+    <section aria-labelledby="feedback-heading" className="mt-8">
+      <h2 id="feedback-heading" className={sectionTitle}>
+        Feedback
+      </h2>
+      {average === undefined ? (
+        <p className="text-ink-muted mt-2 text-sm">
+          {count} {count === 1 ? "answer" : "answers"}. Shown after 3 answers
+        </p>
+      ) : (
+        <>
+          <p className="text-ink-muted mt-2 flex items-baseline gap-2 text-[0.9375rem]">
+            <span className={cn(display, "text-3xl")}>
+              {average.toFixed(1)}
+            </span>{" "}
+            <span>average of {count}</span>
+          </p>
+          <ul
+            aria-label="Answers by rating"
+            className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums"
+          >
+            {ratings.map((answers, index) => (
+              <li key={index}>
+                <span className="text-navy-deep font-extrabold">
+                  {index + 1}
+                </span>
+                : {answers}
+              </li>
+            ))}
+          </ul>
+          {comments.length > 0 && (
+            <ul aria-label="Comments" className={cn(ruledList, "mt-3")}>
+              {comments.map((comment, index) => (
+                <li
+                  key={index}
+                  className="text-navy-deep py-3 break-words whitespace-pre-wrap"
+                >
+                  {comment}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function SkeletonRows() {
   return (
     <>
@@ -648,6 +705,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           ) : (
             <EmptyState title="No check-ins yet" />
           )}
+          <Feedback eventId={event.id} />
         </div>
       </div>
     </div>
