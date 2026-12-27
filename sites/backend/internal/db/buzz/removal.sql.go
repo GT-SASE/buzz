@@ -97,7 +97,8 @@ WITH waiting AS (DELETE FROM buzz_event_waitlist w USING buzz_event e
      resume AS (DELETE FROM buzz_resume r WHERE r."userId" = $1::text),
      notification AS (DELETE FROM buzz_notification_preference n WHERE n."userId" = $1::text),
      leaderboard AS (DELETE FROM buzz_leaderboard_preference l WHERE l."userId" = $1::text),
-     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = $1::text)
+     application AS (DELETE FROM buzz_committee_application c WHERE c."userId" = $1::text),
+     feedback AS (DELETE FROM buzz_event_feedback f WHERE f.user_id = $1::text)
 DELETE FROM buzz_kin_membership k WHERE k."userId" = $1::text
 `
 
@@ -121,6 +122,7 @@ SELECT u.id FROM buzz_user u
 WHERE u.email LIKE '%@removed.invalid' AND (
      EXISTS (SELECT 1 FROM buzz_event_rsvp x WHERE x."userId" = u.id)
   OR EXISTS (SELECT 1 FROM buzz_event_waitlist x WHERE x."userId" = u.id)
+  OR EXISTS (SELECT 1 FROM buzz_event_feedback x WHERE x.user_id = u.id)
   OR EXISTS (SELECT 1 FROM buzz_account x WHERE x."userId" = u.id)
   OR EXISTS (SELECT 1 FROM buzz_session x WHERE x."userId" = u.id)
   OR EXISTS (SELECT 1 FROM buzz_member_profile x WHERE x."userId" = u.id)

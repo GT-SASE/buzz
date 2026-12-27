@@ -220,6 +220,111 @@ func (q *Queries) EventExportRows(ctx context.Context, arg EventExportRowsParams
 	return items, nil
 }
 
+const eventFeedbackAnswers = `-- name: EventFeedbackAnswers :many
+SELECT rating, comment FROM buzz_event_feedback
+WHERE event_id = $1
+ORDER BY comment
+`
+
+type EventFeedbackAnswersRow struct {
+	Rating  int32
+	Comment pgtype.Text
+}
+
+// Every answer of an event and nothing of who gave it or when. Ordered by the
+// comment, which says nothing of the order they came in.
+func (q *Queries) EventFeedbackAnswers(ctx context.Context, eventID string) ([]EventFeedbackAnswersRow, error) {
+	rows, err := q.db.Query(ctx, eventFeedbackAnswers, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EventFeedbackAnswersRow
+	for rows.Next() {
+		var i EventFeedbackAnswersRow
+		if err := rows.Scan(&i.Rating, &i.Comment); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const eventFeedbackGate = `-- name: EventFeedbackGate :one
+SELECT e."startsAt", e."archivedAt",
+  EXISTS (SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = e.id AND c."userId" = $1) AS attended
+FROM buzz_event e
+WHERE e.id = $2
+`
+
+type EventFeedbackGateParams struct {
+	UserID  string
+	EventID string
+}
+
+type EventFeedbackGateRow struct {
+	StartsAt   time.Time
+	ArchivedAt pgtype.Timestamptz
+	Attended   bool
+}
+
+// What feedbackRefusal decides from: the event, and whether the member checked
+// in to it.
+func (q *Queries) EventFeedbackGate(ctx context.Context, arg EventFeedbackGateParams) (EventFeedbackGateRow, error) {
+	row := q.db.QueryRow(ctx, eventFeedbackGate, arg.UserID, arg.EventID)
+	var i EventFeedbackGateRow
+	err := row.Scan(&i.StartsAt, &i.ArchivedAt, &i.Attended)
+	return i, err
+}
+
+const eventFeedbackPending = `-- name: EventFeedbackPending :many
+SELECT e.id, e.title, e."startsAt"
+FROM buzz_event_check_in c
+JOIN buzz_event e ON e.id = c."eventId"
+WHERE c."userId" = $1 AND e."archivedAt" IS NULL
+  AND e."startsAt" BETWEEN $2::timestamptz AND $3::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f.event_id = e.id AND f.user_id = c."userId")
+ORDER BY e."startsAt" DESC, e.id
+`
+
+type EventFeedbackPendingParams struct {
+	UserID      string
+	StartedFrom pgtype.Timestamptz
+	StartedTo   pgtype.Timestamptz
+}
+
+type EventFeedbackPendingRow struct {
+	ID       string
+	Title    string
+	StartsAt time.Time
+}
+
+// What a member checked in to and has not rated, among the events that started
+// between the two times (feedback.go: those still taking feedback), newest
+// first. Archived events are left out.
+func (q *Queries) EventFeedbackPending(ctx context.Context, arg EventFeedbackPendingParams) ([]EventFeedbackPendingRow, error) {
+	rows, err := q.db.Query(ctx, eventFeedbackPending, arg.UserID, arg.StartedFrom, arg.StartedTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EventFeedbackPendingRow
+	for rows.Next() {
+		var i EventFeedbackPendingRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.StartsAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const eventListPage = `-- name: EventListPage :many
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",

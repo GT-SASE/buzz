@@ -187,3 +187,30 @@ WHERE w."eventId" = $1 AND w."createdAt" <= @joined_at::timestamptz
 SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt", "maxCheckIns"
 FROM buzz_event
 WHERE "checkInCode" = $1;
+
+-- name: EventFeedbackPending :many
+-- What a member checked in to and has not rated, among the events that started
+-- between the two times (feedback.go: those still taking feedback), newest
+-- first. Archived events are left out.
+SELECT e.id, e.title, e."startsAt"
+FROM buzz_event_check_in c
+JOIN buzz_event e ON e.id = c."eventId"
+WHERE c."userId" = @user_id AND e."archivedAt" IS NULL
+  AND e."startsAt" BETWEEN @started_from::timestamptz AND @started_to::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f.event_id = e.id AND f.user_id = c."userId")
+ORDER BY e."startsAt" DESC, e.id;
+
+-- name: EventFeedbackGate :one
+-- What feedbackRefusal decides from: the event, and whether the member checked
+-- in to it.
+SELECT e."startsAt", e."archivedAt",
+  EXISTS (SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = e.id AND c."userId" = @user_id) AS attended
+FROM buzz_event e
+WHERE e.id = @event_id;
+
+-- name: EventFeedbackAnswers :many
+-- Every answer of an event and nothing of who gave it or when. Ordered by the
+-- comment, which says nothing of the order they came in.
+SELECT rating, comment FROM buzz_event_feedback
+WHERE event_id = $1
+ORDER BY comment;
