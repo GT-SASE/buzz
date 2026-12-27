@@ -194,14 +194,19 @@ type FormValues = {
   repeatUntil: string;
 };
 
+const trimmed = (value: string | null) => {
+  const words = value?.trim() ?? "";
+  return words === "" ? undefined : words;
+};
+
 /** What the form was opened with, read as `readValues` reads it. */
 const openedFields = (event: AdminEvent) =>
   eventFields({
     title: event.title.trim(),
     startsAt: event.startsAt,
     pointsValue: event.pointsValue,
-    location: event.location?.trim() || undefined,
-    description: event.description?.trim() || undefined,
+    location: trimmed(event.location),
+    description: trimmed(event.description),
     maxCheckIns: event.maxCheckIns,
   });
 

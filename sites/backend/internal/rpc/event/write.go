@@ -380,6 +380,8 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			if changed.startsAt {
 				next.StartsAt, touched = f.startsAt, true
 				if current.ID != id {
+					// From where the event is, not from where the form was opened: the
+					// same save sent again must not shift the later weeks twice.
 					next.StartsAt = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt)
 				}
 			}
