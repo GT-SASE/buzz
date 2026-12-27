@@ -31,7 +31,7 @@ import {
   type ApplicationRow,
 } from "~/rpc/committee";
 import { toNotice } from "~/rpc/common";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
@@ -117,6 +117,9 @@ export function CommitteeApplication({
   );
 }
 
+/** Notes as Go stores them: trimmed (parseNotes in rpc/committee). */
+const stored = (notes: string) => notes.trim();
+
 function ApplicationBody({
   row,
   statusPending,
@@ -137,7 +140,7 @@ function ApplicationBody({
       toast.error(errorText(error));
       // Someone else's notes, for the notice, or these when only the answer
       // was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(CommitteeService.method.byId);
       }
     },
@@ -151,7 +154,7 @@ function ApplicationBody({
     markSent,
     markSaved,
     load,
-  } = useServerDraft(savedNotes, saveNotes.isPending, savedNotes);
+  } = useServerDraft(savedNotes, saveNotes.isPending, stored, savedNotes);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 

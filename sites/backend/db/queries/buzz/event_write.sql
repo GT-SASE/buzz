@@ -43,6 +43,16 @@ WHERE id = ANY(@ids::text[])
 ORDER BY "startsAt" ASC, id ASC
 FOR UPDATE;
 
+-- name: EventSavesLanded :many
+-- Which of the actor's saves with these ids have landed on this event, and how
+-- many events each wrote. The caller holds the event's row, so a send still in
+-- flight has committed. Reads buzz_audit_log_actor_at_idx.
+SELECT (after->>'saveId')::text AS save_id, action, coalesce((after->>'occurrences')::int, 1)::int AS occurrences
+FROM buzz_audit_log
+WHERE "actorId" = @actor_id AND at > now() - interval '7 days'
+  AND action IN ('event.update', 'event.update_series')
+  AND "targetId" = @event_id::text AND after->>'saveId' = ANY(@save_ids::text[]);
+
 -- name: EventLockShared :one
 -- The event of a check-in at an event with no seats, locked FOR SHARE: scans
 -- share it, so a crowd is admitted side by side, while an officer's close,

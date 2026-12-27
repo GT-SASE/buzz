@@ -590,6 +590,19 @@ message EventServiceUpdateRequest {
   // someone else has changed since is refused. Unset compares with the event as
   // it is now.
   EventOpenedForm opened = 9;
+  // Names this save. The same save sent again, after a lost answer, carries the
+  // same id, and one that has landed is answered without writing again.
+  optional string save_id = 10 [(buf.validate.field).string.uuid = true];
+  // Saves of this form that got no answer, newest last. Any of them may have
+  // landed, so opened can be out of date by what they wrote.
+  repeated EventEarlierSave earlier_saves = 11 [(buf.validate.field).repeated.max_items = 5];
+}
+
+// EventEarlierSave is one save of a form that got no answer.
+message EventEarlierSave {
+  string save_id = 1 [(buf.validate.field).string.uuid = true];
+  // The form as that save sent it.
+  EventOpenedForm sent = 2 [(buf.validate.field).required = true];
 }
 
 // EventOpenedForm is an event's fields as an editor loaded them, each written as

@@ -73,7 +73,7 @@ import {
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict } from "~/rpc/errors";
+import { errorText, isConflict, isOutOfDate, isRetryable } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
@@ -293,10 +293,56 @@ function EventForm({
     },
     onError: async (e) => {
       toast.error(errorText(e));
-      // The form stays as typed; opening it again shows the other change.
-      if (isConflict(e)) await invalidate(EventService.method.listAll);
+      // The form stays as typed; opening it again shows what is saved: the
+      // other change, or this one when only its answer was lost.
+      if (isOutOfDate(e)) {
+        await invalidate(EventService.method.listAll);
+      }
     },
   });
+
+  // Saves of this form with no answer, newest last: any of them may have landed.
+  const unanswered = useRef<
+    { saveId: string; sent: ReturnType<typeof eventFields> }[]
+  >([]);
+  // A save sent again keeps its id and list, so Go knows it.
+  const lastSave = useRef({
+    key: "",
+    id: "",
+    earlier: [] as typeof unanswered.current,
+  });
+  const save = (values: FormValues, scope: Scope) => {
+    if (!event) return;
+    const key = JSON.stringify([values, scope]);
+    if (lastSave.current.key !== key) {
+      lastSave.current = {
+        key,
+        id: crypto.randomUUID(),
+        earlier: unanswered.current.slice(-5),
+      };
+    }
+    const { id: saveId, earlier } = lastSave.current;
+    const sent = eventFields(values);
+    update.mutate(
+      {
+        ...sent,
+        opened: openedFields(event),
+        id: event.id,
+        scope: scopeEnum(scope),
+        saveId,
+        earlierSaves: earlier,
+      },
+      {
+        onError: (e) => {
+          // A refusal is an answer: that save did not land.
+          if (isConflict(e) || !isRetryable(e)) return;
+          if (unanswered.current.every((other) => other.saveId !== saveId)) {
+            unanswered.current.push({ saveId, sent });
+          }
+        },
+      },
+    );
+  };
 
   const busy = create.isPending || update.isPending;
 
@@ -306,19 +352,13 @@ function EventForm({
       onSubmit={(submitEvent) => {
         submitEvent.preventDefault();
         const read = readValues(submitEvent.currentTarget, event?.startsAt);
-        if (event?.series) {
-          setPending(read);
+        if (event) {
+          if (event.series) setPending(read);
+          else save(read, "one");
           return;
         }
         const { repeatCount, repeatUntil, ...values } = read;
-        if (event) {
-          update.mutate({
-            ...eventFields(values),
-            opened: openedFields(event),
-            id: event.id,
-            scope: scopeEnum("one"),
-          });
-        } else if (cadence === "none") {
+        if (cadence === "none") {
           create.mutate(eventFields(values));
         } else {
           create.mutate({
@@ -346,13 +386,8 @@ function EventForm({
         description={`"${event?.title ?? ""}" repeats ${cadenceLabel(event?.series?.cadence ?? "weekly")}. Apply these changes to this event only, or to it and every later one? Later events only take the fields you changed.`}
         busy={update.isPending}
         onChoose={(scope) => {
-          if (!pending || !event) return;
-          update.mutate({
-            ...eventFields(pending),
-            opened: openedFields(event),
-            id: event.id,
-            scope: scopeEnum(scope),
-          });
+          if (!pending) return;
+          save(pending, scope);
           setPending(null);
         }}
       />

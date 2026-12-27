@@ -182,20 +182,18 @@ func TestShiftLikeIsTheTypeScripts(t *testing.T) {
 	}
 }
 
-func TestShiftResentMovesOnlyWhatIsStillWhereTheFormWasOpened(t *testing.T) {
+func TestRetimeTakesANewTimeOfDayAndKeepsTheDay(t *testing.T) {
 	const (
 		tue     = "2026-12-01T23:00:00.000Z" // Tue 6 pm Atlanta
 		wed     = "2026-12-02T23:00:00.000Z" // Wed 6 pm
 		wedLate = "2026-12-03T00:00:00.000Z" // Wed 7 pm
+		friday  = "2026-12-11T23:00:00.000Z"
 	)
-	for _, c := range []struct{ name, target, opened, sent, want string }{
-		{"still on Tuesday", "2026-12-08T23:00:00.000Z", tue, wed, "2026-12-09T23:00:00.000Z"},
-		{"already moved", "2026-12-09T23:00:00.000Z", tue, wed, "2026-12-09T23:00:00.000Z"},
-		{"moved by hand to Friday, keeps its time", "2026-12-12T01:00:00.000Z", tue, wed, "2026-12-12T01:00:00.000Z"},
-		{"moved by hand to Friday, takes a new time", "2026-12-11T23:00:00.000Z", tue, wedLate, "2026-12-12T00:00:00.000Z"},
-		{"time only", "2026-12-09T23:00:00.000Z", wed, wedLate, "2026-12-10T00:00:00.000Z"},
+	for _, c := range []struct{ name, opened, sent, want string }{
+		{"day only", tue, wed, friday},
+		{"day and time", tue, wedLate, "2026-12-12T00:00:00.000Z"},
 	} {
-		if got := iso(ShiftResent(at(t, c.target), at(t, c.opened), at(t, c.sent))); got != c.want {
+		if got := iso(Retime(at(t, friday), at(t, c.opened), at(t, c.sent))); got != c.want {
 			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
 		}
 	}

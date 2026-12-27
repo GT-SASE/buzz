@@ -65,6 +65,18 @@ export function isConflict(error: unknown): boolean {
   return ConnectError.from(error).code === Code.Aborted;
 }
 
+/**
+ * What is on screen may be old after a failed save: someone else saved first, or
+ * this save went through and only its answer was lost or timed out.
+ */
+export function isOutOfDate(error: unknown): boolean {
+  return (
+    isConflict(error) ||
+    isOffline(error) ||
+    ConnectError.from(error).code === Code.DeadlineExceeded
+  );
+}
+
 /** What `error.data?.code === "NOT_FOUND"` was. */
 export function isNotFound(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound;
