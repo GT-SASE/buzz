@@ -7,11 +7,6 @@ import { CheckInQr } from "~/app/portal/_components/check-in-qr";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
-/** "ABCD2345EFGH6789" as "ABCD 2345 EFGH 6789", for reading aloud and typing. */
-function groupCode(code: string) {
-  return code.replace(/(.{4})(?=.)/g, "$1 ");
-}
-
 /**
  * Failed tries in a row before the QR says it cannot load. The query retries
  * for good, so it never settles into `isError`, and the count of the current
@@ -24,8 +19,9 @@ const FAILURES_BEFORE_NOTICE = 3;
 
 /**
  * The event's check-in QR. The code comes from the server (it is signed with a
- * secret the browser never sees) and is static: it stays the same until an
- * officer revokes it. While there is no code to show it says so, in one status
+ * secret the browser never sees) and stays the same until an officer revokes
+ * it, so it is asked for again every ten seconds (not in a hidden tab): a revoke
+ * on another device replaces the QR on the projector. While there is no code to show it says so, in one status
  * region that stays mounted from the first render, so a screen reader that
  * announces changes to a region (and not a region that arrives with its text)
  * reads the notice: a labelled placeholder to begin with, then "No connection"
@@ -34,22 +30,17 @@ const FAILURES_BEFORE_NOTICE = 3;
 export function RotatingCheckInQr({
   eventId,
   className,
-  showCode = false,
-  codeClassName,
   statusClassName,
 }: {
   eventId: string;
   className?: string;
-  /** Also print the code, for a member who cannot scan. */
-  showCode?: boolean;
-  codeClassName?: string;
   /** The size of the notice that the code could not be loaded. */
   statusClassName?: string;
 }) {
   const { data, failureCount, fetchStatus } = useQuery(
     EventService.method.presentCode,
     { id: eventId },
-    { refetchOnWindowFocus: true, retry: true },
+    { refetchInterval: 10_000, refetchOnWindowFocus: true, retry: true },
   );
 
   // A code already on screen stays while a refresh fails: it is valid until an
@@ -91,19 +82,8 @@ export function RotatingCheckInQr({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center">
       <CheckInQr code={data.code} className={className} />
-      {showCode && (
-        <p
-          className={cn(
-            "font-mono text-lg font-semibold tracking-widest tabular-nums",
-            codeClassName,
-          )}
-        >
-          <span className="sr-only">Code to type: </span>
-          {groupCode(data.code)}
-        </p>
-      )}
     </div>
   );
 }

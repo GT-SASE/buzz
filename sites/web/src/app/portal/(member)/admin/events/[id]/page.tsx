@@ -14,14 +14,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
-import { doorIsShut } from "~/rpc/events";
+import { doorIsShut, rosterInput } from "~/rpc/events";
 import { HydrateClient } from "~/rpc/hydrate";
 import { orNotFound } from "~/app/portal/_lib/missing";
 import { load } from "~/rpc/server";
 import { EventAttendance } from "./event-attendance";
 
 const eventForPage = cache((id: string) =>
-  load(EventService.method.getById, { id }),
+  load(EventService.method.getById, rosterInput(id)),
 );
 
 export async function generateMetadata({

@@ -1,5 +1,7 @@
 import { decode } from "@auth/core/jwt";
 
+import { SIGN_IN_FAILED } from "./sign-in-failed";
+
 /**
  * Production is the Google redirect proxy for localhost and for any origin
  * listed in AUTH_PROXY_ALLOWED_ORIGINS (AUTH_REDIRECT_PROXY_URL, index.ts).
@@ -32,7 +34,7 @@ import { decode } from "@auth/core/jwt";
 /** The salt Auth.js seals the state with (lib/actions/callback/oauth/checks.js). */
 const STATE_SALT = "encodedState";
 
-const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
+const ERROR_PAGE = `${SIGN_IN_FAILED}?error=OAuthCallbackError`;
 
 type Env = Record<string, string | undefined>;
 
@@ -159,7 +161,7 @@ async function requestStates(req: Request) {
 /**
  * Wraps an Auth.js route handler. A request whose state names an origin that
  * is not allowed, that cannot be read, or that is given more than once is sent
- * to the Auth.js error page and never reaches Auth.js, so no code is forwarded.
+ * back to sign-in and never reaches Auth.js, so no code is forwarded.
  * Several values are refused because Auth.js reads the last one
  * (`Object.fromEntries(url.searchParams)`), so a first value that looks harmless
  * must not hide a second. A request with no state, or a state with no origin

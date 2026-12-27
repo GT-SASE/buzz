@@ -1,6 +1,6 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -125,9 +125,73 @@ describe("the member's SASE KIN signup on Go", () => {
       member(signup({ status: MentorshipStatus.ENROLLED, points: 10 }), []),
     );
 
-    expect(await screen.findByText(/Enrolled for the year/)).toBeTruthy();
+    expect(await screen.findByText("An officer can place you.")).toBeTruthy();
     expect(screen.getByText(/Ask an officer to change your role/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign up" })).toBeNull();
+  });
+
+  const enrolledWith = (group: Record<string, unknown>) => (router: Router) =>
+    router.service(MentorshipService, {
+      mine: () => ({ signup: signup({ status: MentorshipStatus.ENROLLED }) }),
+      groups: () => ({ groups: [{ id: "g1", name: "Honeycomb", ...group }] }),
+      myGroup: () => ({}),
+    });
+
+  it("tells an enrolled member with no group to pick one that is open", async () => {
+    renderWithRpc(
+      <MentorshipSignup name="Ada" term="Spring 2027" />,
+      enrolledWith({ isOpen: true }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Pick a kin group below, or an officer can place you.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join Honeycomb" })).toBeTruthy();
+  });
+
+  it.each([
+    ["invite-only", { isOpen: false }],
+    ["full", { isOpen: true, capacity: 1, memberCount: 1 }],
+  ])("names only the officer when the group is %s", async (_, group) => {
+    renderWithRpc(
+      <MentorshipSignup name="Ada" term="Spring 2027" />,
+      enrolledWith(group),
+    );
+
+    expect(await screen.findByText("Honeycomb")).toBeTruthy();
+    expect(screen.getByText("An officer can place you.")).toBeTruthy();
+  });
+
+  it("keeps what is typed when reading the signup again fails", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const { queryClient } = renderWithRpc(
+      <MentorshipSignup name="Ada" term="Fall 2026" />,
+      (router) =>
+        router.service(MentorshipService, {
+          mine: () => {
+            if (down)
+              throw new ConnectError("Backend unavailable.", Code.Unavailable);
+            return {};
+          },
+          groups: () => ({ groups: [] }),
+          myGroup: () => ({}),
+        }),
+    );
+    const note = await screen.findByLabelText<HTMLTextAreaElement>(
+      "Notes for the board",
+    );
+    await user.type(note, "CS");
+
+    down = true;
+    await act(() => queryClient.invalidateQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>("Notes for the board").value,
+    ).toBe("CS");
   });
 });
 

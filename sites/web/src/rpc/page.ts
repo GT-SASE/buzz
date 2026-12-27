@@ -39,6 +39,7 @@ export function toPage(m: PageServiceByIdResponse) {
       title: m.draft.title,
       description: m.draft.description,
       body: m.draft.body,
+      revision: m.draft.revision,
       updatedAt: toRequiredDate(m.draft.updatedAt),
     },
   };

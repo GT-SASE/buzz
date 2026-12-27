@@ -738,6 +738,25 @@ func TestOfficerReads(t *testing.T) {
 		if got := ok(t, of(set(nil))); got.OfficerNotes != nil {
 			t.Errorf("an omitted notes field left %q", got.GetOfficerNotes())
 		}
+		from := func(notes, expected string) error {
+			_, err := r.officer().SetNotes(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetNotesRequest{Id: id, OfficerNotes: &notes, ExpectedNotes: &expected}))
+			return err
+		}
+		if err := from("theirs", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := from("mine", ""); connect.CodeOf(err) != connect.CodeAborted {
+			t.Errorf("notes edited from older ones: %v, want aborted", err)
+		}
+		if err := from("theirs", ""); err != nil {
+			t.Errorf("the same notes again: %v", err)
+		}
+		if err := from("both", "theirs"); err != nil {
+			t.Errorf("notes edited from the saved ones: %v", err)
+		}
+		if got := r.queryString(`SELECT "officerNotes" FROM buzz_committee_application WHERE id = $1`, id); got != "both" {
+			t.Errorf("notes = %q, want both", got)
+		}
 		_, err := set(ptr(strings.Repeat("n", 4001)))
 		rpctest.Refused(t, "call", err, connect.CodeInvalidArgument, "validation error: officer_notes: Too big: expected string to have <=4000 characters")
 		_, err = r.officer().SetNotes(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetNotesRequest{Id: "missing"}))

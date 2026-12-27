@@ -8,6 +8,6 @@ export default function OpengraphImage() {
   return renderShareCard({
     label: "Board",
     title: "Board",
-    subtitle: "Elected each spring.",
+    subtitle: "The executive board.",
   });
 }

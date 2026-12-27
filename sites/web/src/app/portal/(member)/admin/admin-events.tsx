@@ -4,7 +4,11 @@ import { ChapterService } from "@buzz/contract/gen/buzz/v1/chapter_pb";
 import { ElectionService } from "@buzz/contract/gen/buzz/v1/election_pb";
 import { EventService } from "@buzz/contract/gen/buzz/v1/event_pb";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
-import { useMutation, useQuery } from "@connectrpc/connect-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
 import { Plus, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
@@ -69,7 +73,7 @@ import {
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
@@ -82,6 +86,9 @@ import {
 const CALENDAR_STALE = "The public calendar may take a moment to update.";
 
 type AdminEvent = ListedEvent;
+
+/** The most Go gives in one `listAll`. */
+const PAGE = 200;
 
 /**
  * What a row asks of the list, which outlives it: a refetch can move an event
@@ -187,15 +194,36 @@ type FormValues = {
   repeatUntil: string;
 };
 
-function readValues(form: HTMLFormElement): FormValues {
+const trimmed = (value: string | null) => {
+  const words = value?.trim() ?? "";
+  return words === "" ? undefined : words;
+};
+
+/** What the form was opened with, read as `readValues` reads it. */
+const openedFields = (event: AdminEvent) =>
+  eventFields({
+    title: event.title.trim(),
+    startsAt: event.startsAt,
+    pointsValue: event.pointsValue,
+    location: trimmed(event.location),
+    description: trimmed(event.description),
+    maxCheckIns: event.maxCheckIns,
+  });
+
+function readValues(form: HTMLFormElement, openedStart?: Date): FormValues {
   const data = new FormData(form);
   const capacity = text(data.get("maxCheckIns"));
   const description = text(data.get("description"));
   const location = text(data.get("location"));
+  const startsAt = text(data.get("startsAt"));
 
   return {
     title: text(data.get("title")),
-    startsAt: fromLocalInputValue(text(data.get("startsAt"))),
+    // A time left alone keeps its seconds, so it does not read as changed.
+    startsAt:
+      openedStart && startsAt === toLocalInputValue(openedStart)
+        ? openedStart
+        : fromLocalInputValue(startsAt),
     pointsValue: Number(text(data.get("pointsValue"))),
     location: location || undefined,
     description: description || undefined,
@@ -263,7 +291,11 @@ function EventForm({
       toast[kind](message);
       await refresh();
     },
-    onError: (e) => toast.error(errorText(e)),
+    onError: async (e) => {
+      toast.error(errorText(e));
+      // The form stays as typed; opening it again shows the other change.
+      if (isConflict(e)) await invalidate(EventService.method.listAll);
+    },
   });
 
   const busy = create.isPending || update.isPending;
@@ -273,7 +305,7 @@ function EventForm({
       className="grid gap-5"
       onSubmit={(submitEvent) => {
         submitEvent.preventDefault();
-        const read = readValues(submitEvent.currentTarget);
+        const read = readValues(submitEvent.currentTarget, event?.startsAt);
         if (event?.series) {
           setPending(read);
           return;
@@ -282,6 +314,7 @@ function EventForm({
         if (event) {
           update.mutate({
             ...eventFields(values),
+            opened: openedFields(event),
             id: event.id,
             scope: scopeEnum("one"),
           });
@@ -316,6 +349,7 @@ function EventForm({
           if (!pending || !event) return;
           update.mutate({
             ...eventFields(pending),
+            opened: openedFields(event),
             id: event.id,
             scope: scopeEnum(scope),
           });
@@ -544,6 +578,8 @@ function EventDialog({
       <DialogContent
         ref={fitAboveKeyboard}
         onCloseAutoFocus={onCloseAutoFocus}
+        // A stray click outside must not throw away a half-typed event.
+        onInteractOutside={(outside) => outside.preventDefault()}
         className="portal-sheet max-h-[85vh] overflow-y-auto sm:max-w-2xl"
       >
         <DialogHeader>
@@ -651,7 +687,11 @@ function EventActions({
   const toggle = useMutation(EventService.method.setCheckInEnabled, {
     onSuccess: async (updated) => {
       toast.success(
-        updated.checkInEnabled ? "Check-in is open." : "Check-in is closed.",
+        !updated.checkInEnabled
+          ? "Check-in is closed."
+          : event.notYetOpen
+            ? `Check-in opens ${formatEventTime(event.opensAt)}.`
+            : "Check-in is open.",
       );
       actions.onToggled(event.id, updated.checkInEnabled);
       await refresh();
@@ -978,14 +1018,39 @@ export function AdminEvents({
 }) {
   const [view, setView] = useState<(typeof views)[number]["id"]>("schedule");
   const [filter, setFilter] = useState<AdminEventFilter>("Open");
-  // Cap matches the procedure max so the filter still sees the chapter.
+  // The first page is the one the server prefetches.
   const listing = useQuery(
     EventService.method.listAll,
-    { limit: 200, offset: 0 },
+    { limit: PAGE, offset: 0 },
     { select: listedEvents },
   );
+  const [showOlder, setShowOlder] = useState(false);
+  const older = useInfiniteQuery(
+    EventService.method.listAll,
+    { limit: PAGE, offset: PAGE },
+    {
+      enabled: showOlder,
+      pageParamKey: "offset",
+      getNextPageParam: (last, pages) => {
+        const next = PAGE * (pages.length + 1);
+        return next < last.total ? next : undefined;
+      },
+    },
+  );
 
-  const allEvents = listing.data?.events ?? [];
+  const olderEvents =
+    older.data?.pages.flatMap((answer) => listedEvents(answer).events) ?? [];
+  // By id: an event made between two reads shifts the pages by one.
+  const allEvents = [
+    ...new Map(
+      [...(listing.data?.events ?? []), ...olderEvents].map((event) => [
+        event.id,
+        event,
+      ]),
+    ).values(),
+  ];
+  const total = listing.data?.total ?? 0;
+  const moreToLoad = showOlder && older.data ? older.hasNextPage : total > PAGE;
 
   // `isPast` is decided server-side against the same cutoff the check-in door
   // uses, so this list never disagrees with what a member can actually enter.
@@ -1142,7 +1207,7 @@ export function AdminEvents({
             />
             <EventGroup title="Past" events={groups.past} actions={actions} />
             <p className="text-ink-muted mt-3 text-sm tabular-nums">
-              {visible.length} of {allEvents.length} on record
+              {visible.length} of {total} on record
             </p>
           </>
         ) : (
@@ -1163,6 +1228,21 @@ export function AdminEvents({
               </Button>
             )}
           </div>
+        )}
+        {older.error && <QueryError query={older} className="mt-4" />}
+        {moreToLoad && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={older.isFetching}
+            onClick={() => {
+              if (showOlder) void older.fetchNextPage();
+              else setShowOlder(true);
+            }}
+            className="mt-4 min-h-11 px-4"
+          >
+            {older.isFetching ? "Loading..." : "Show older events"}
+          </Button>
         )}
       </div>
 

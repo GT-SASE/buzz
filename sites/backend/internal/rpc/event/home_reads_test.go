@@ -39,7 +39,7 @@ func (f *fixture) counted() *testdb.QueryLog {
 // reads tell apart: past events attended (one archived, one removed from the
 // ledger), uncapped and capped events, full ones the caller holds a seat at and
 // ones they do not, a place in line behind a seat holder's inert row, a tie in
-// the line at microsecond precision, and more open events than Upcoming shows.
+// the line at microsecond precision.
 // It returns every event id, in a fixed order.
 func seedMemberReads(f *fixture) []string {
 	f.users(5) // u1..u5
@@ -121,7 +121,7 @@ func seedMemberReads(f *fixture) []string {
 
 	add(spec{id: "gone", startsAt: clock.Add(11 * day), seats: 1, archived: true})
 	f.rsvp("gone", "ada", clock)
-	// Enough more that Upcoming's 20 cut the list.
+	// Open events nobody has touched.
 	for i := range 12 {
 		add(spec{id: fmt.Sprintf("later%02d", i), startsAt: clock.Add(time.Duration(12+i) * day)})
 	}

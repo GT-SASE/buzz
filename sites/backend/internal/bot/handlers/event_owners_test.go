@@ -154,10 +154,21 @@ func TestStartingOwners(t *testing.T) {
 		requireEqual(t, len(w.ed.posts()), 0)
 	})
 
+	t.Run("still owes a ping to someone put on by a try whose post failed", func(t *testing.T) {
+		t.Parallel()
+		w := newEventWorld(t)
+		event := eventOf(w, w.addEvent(eventSeed{}))
+		assignStartingOwners(t.Context(), w.finishContext(), event, startingOwners{budget: budget})
+
+		_, started := assignStartingOwners(t.Context(), w.finishContext(), event, startingOwners{budget: budget})
+
+		requireEqual(t, started, startedOwners{{bot.DiscordBotEventStepKindBudgetSheet, budget}})
+	})
+
 	t.Run("names someone already on the step, and does not ping them again", func(t *testing.T) {
 		t.Parallel()
 		w := newEventWorld(t)
-		id := w.addEvent(eventSeed{})
+		id := w.addEvent(eventSeed{threadID: testsupport.FakeID()})
 		event := eventOf(w, id)
 		assignStartingOwners(t.Context(), w.finishContext(), event, startingOwners{budget: budget})
 

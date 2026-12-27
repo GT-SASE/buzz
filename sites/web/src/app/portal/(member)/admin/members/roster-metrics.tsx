@@ -33,7 +33,7 @@ function TierBars({ data }: { data: Metrics }) {
 
   return (
     <div className={cn(panel, "mt-10 p-4 sm:p-6")}>
-      <h2 className={sectionTitle}>Ranks by all-time points</h2>
+      <h2 className={sectionTitle}>Tiers by all-time points</h2>
       <ul role="list" className="mt-5 grid gap-4">
         {bands.map((band, index) => {
           const percent = share(band.members, data.total);

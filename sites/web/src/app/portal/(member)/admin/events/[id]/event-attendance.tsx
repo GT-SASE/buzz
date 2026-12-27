@@ -17,7 +17,7 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
-import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatCsvTime, formatEventTime } from "~/app/portal/_lib/format";
 import { formatClock } from "~/lib/event-time";
 import { PageTitle } from "~/app/portal/_components/page-title";
 import {
@@ -49,6 +49,7 @@ import {
   eventDetail,
   eventFeedback,
   exportRows,
+  rosterInput,
   type RosterRow,
 } from "~/rpc/events";
 import { errorText } from "~/rpc/errors";
@@ -360,31 +361,27 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   const transport = useTransport();
   const [email, setEmail] = useState("");
 
-  const detail = useQuery(
-    EventService.method.getById,
-    { id: eventId },
-    {
-      // Members check in on their own phones, and the portal keeps an answer
-      // fresh for two minutes, so without a poll the officer at the door would
-      // watch a roster and a count that stop at what the page loaded with.
-      // Only while the door can still fill: an archived, switched-off or past
-      // event no longer changes under the officer. React Query leaves a hidden
-      // tab alone, so a forgotten tab costs nothing.
-      // A door that opens later is asked about when it opens, so the first
-      // check-ins show within a poll of the doors opening, not every 15 s for
-      // hours before.
-      refetchInterval: ({ state: { data } }) => {
-        if (!data || doorIsShut(data)) return false;
-        if (!data.notYetOpen) return DOOR_POLL_MS;
-        const untilOpen = dateOf(data.opensAt).getTime() - Date.now();
-        return Math.min(
-          Math.max(untilOpen || 0, DOOR_POLL_MS),
-          SCHEDULED_POLL_MAX_MS,
-        );
-      },
-      select: eventDetail,
+  const detail = useQuery(EventService.method.getById, rosterInput(eventId), {
+    // Members check in on their own phones, and the portal keeps an answer
+    // fresh for two minutes, so without a poll the officer at the door would
+    // watch a roster and a count that stop at what the page loaded with.
+    // Only while the door can still fill: an archived, switched-off or past
+    // event no longer changes under the officer. React Query leaves a hidden
+    // tab alone, so a forgotten tab costs nothing.
+    // A door that opens later is asked about when it opens, so the first
+    // check-ins show within a poll of the doors opening, not every 15 s for
+    // hours before.
+    refetchInterval: ({ state: { data } }) => {
+      if (!data || doorIsShut(data)) return false;
+      if (!data.notYetOpen) return DOOR_POLL_MS;
+      const untilOpen = dateOf(data.opensAt).getTime() - Date.now();
+      return Math.min(
+        Math.max(untilOpen || 0, DOOR_POLL_MS),
+        SCHEDULED_POLL_MAX_MS,
+      );
     },
-  );
+    select: eventDetail,
+  });
 
   const refresh = async () => {
     await invalidate(
@@ -466,13 +463,13 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       const rows = exportRows(answer.rows);
       const { truncated } = answer;
       const csv = toCsv([
-        ["Name", "Email", "Method", "Points", "Checked in"],
+        ["Name", "Email", "Method", "Points", "Checked in (Atlanta time)"],
         ...rows.map((row) => [
           row.name ?? "",
           row.email,
           row.method,
           row.pointsEarned,
-          row.checkedInAt.toISOString(),
+          formatCsvTime(row.checkedInAt),
         ]),
       ]);
       downloadCsv(
@@ -558,8 +555,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         )}
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <aside className={cn(panel, "grid gap-6 p-4 lg:col-start-2")}>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr] lg:items-start">
+        <aside
+          aria-label="Check-in QR"
+          className={cn(panel, "p-4 lg:col-start-2 lg:rounded-b-none lg:pb-2")}
+        >
           <div>
             <h2 className={sectionTitle}>Check-in QR</h2>
             {state === "open" || state === "scheduled" ? (
@@ -596,36 +596,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               </ConfirmDialog>
             </div>
           </div>
-
-          <div>
-            <h2 className={sectionTitle}>RSVPs</h2>
-            <p className={cn(display, "mt-1 text-2xl")}>{rsvps.length}</p>
-            {rsvps.length > 0 && (
-              <ul className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:grid">
-                {rsvps.map((row) => (
-                  <li key={row.userId} className="break-all">
-                    {row.name ?? row.email}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {waitlist.length > 0 && (
-            <div>
-              <h2 className={sectionTitle}>Waitlist</h2>
-              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
-                {waitlist.map((row) => (
-                  <li key={row.userId} className="break-all">
-                    {row.name ?? row.email}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
         </aside>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <h2 className={sectionTitle}>Manual check-in</h2>
           <form
             className="mt-3 flex flex-wrap items-end gap-3"
@@ -688,6 +661,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           </div>
           {roster.length > 0 ? (
             <>
+              {roster.length < rosterTotal && (
+                <p className="text-ink-muted mb-2 text-sm">
+                  Showing the newest {roster.length} of {rosterTotal}.
+                </p>
+              )}
               <RosterList
                 rows={roster}
                 removing={remove.isPending}
@@ -712,6 +690,43 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           )}
           <Feedback eventId={event.id} />
         </div>
+
+        {/* After the main column, so a phone reaches manual check-in first. On a
+            laptop it closes the gap and reads as one panel with the QR. */}
+        <aside
+          aria-label="RSVPs"
+          className={cn(
+            panel,
+            "grid gap-6 p-4 lg:col-start-2 lg:row-start-2 lg:-mt-8 lg:rounded-t-none",
+          )}
+        >
+          <div>
+            <h2 className={sectionTitle}>RSVPs</h2>
+            <p className={cn(display, "mt-1 text-2xl")}>{rsvps.length}</p>
+            {rsvps.length > 0 && (
+              <ul className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:grid">
+                {rsvps.map((row) => (
+                  <li key={row.userId} className="break-all">
+                    {row.name ?? row.email}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {waitlist.length > 0 && (
+            <div>
+              <h2 className={sectionTitle}>Waitlist</h2>
+              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
+                {waitlist.map((row) => (
+                  <li key={row.userId} className="break-all">
+                    {row.name ?? row.email}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

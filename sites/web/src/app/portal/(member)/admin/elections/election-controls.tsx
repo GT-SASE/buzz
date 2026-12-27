@@ -97,8 +97,7 @@ export function ScheduleFields({
         />
         <p className="text-ink-muted text-body-sm">
           Leave blank to open and close voting by hand. A set time works by
-          itself, sometimes late, and members are emailed. Ballots always stop
-          at the closing time.
+          itself, sometimes late. Ballots always stop at the closing time.
         </p>
       </div>
       {only !== "closesAt" && (
@@ -165,6 +164,8 @@ export function ScheduleDialog({
 }) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
+  // The schedule as the dialog opened with it: a save sends only what differs.
+  const [opened, setOpened] = useState(election);
   const configure = useMutation(ElectionService.method.configure, {
     onSuccess: async () => {
       toast.success("Schedule saved.");
@@ -176,13 +177,19 @@ export function ScheduleDialog({
   const voting = election.phase === "voting";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOpened(election);
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Action tone="quiet" disabled={disabled}>
           {voting ? "Change closing time" : "Schedule and eligibility"}
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {voting ? "Closing time" : "Schedule and eligibility"}
@@ -200,22 +207,31 @@ export function ScheduleDialog({
           className="grid gap-5"
           onSubmit={(event) => {
             event.preventDefault();
-            const data = readSchedule(new FormData(event.currentTarget));
-            configure.mutate({
-              electionId: election.id,
-              ...closesAtField(data.closesAt),
-              ...(voting
-                ? {}
-                : {
-                    ...opensAtField(data.opensAt),
-                    minCheckIns: data.minCheckIns,
-                  }),
-            });
+            const form = new FormData(event.currentTarget);
+            const data = readSchedule(form);
+            const retyped = (name: string, was: Date | null) =>
+              text(form.get(name)) !== (was ? toLocalInputValue(was) : "");
+            const changes = {
+              ...(retyped("closesAt", opened.closesAt)
+                ? closesAtField(data.closesAt)
+                : {}),
+              ...(!voting && retyped("opensAt", opened.opensAt)
+                ? opensAtField(data.opensAt)
+                : {}),
+              ...(!voting && data.minCheckIns !== opened.minCheckIns
+                ? { minCheckIns: data.minCheckIns }
+                : {}),
+            };
+            if (Object.keys(changes).length === 0) {
+              setOpen(false);
+              return;
+            }
+            configure.mutate({ electionId: election.id, ...changes });
           }}
         >
           <ScheduleFields
             idPrefix={`schedule-${election.id}`}
-            defaults={election}
+            defaults={opened}
             only={voting ? "closesAt" : undefined}
           />
           <DialogFooter className="gap-2 sm:gap-2">
@@ -358,7 +374,7 @@ export function PositionsDialog({
           Edit positions
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Positions</DialogTitle>
           <DialogDescription>Locked once voting opens.</DialogDescription>

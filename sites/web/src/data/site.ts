@@ -38,7 +38,7 @@ export const site = {
     {
       id: "linkedin",
       label: "LinkedIn",
-      href: "https://www.linkedin.com/company/society-of-asian-scientists-and-engineers-sase-georgia-tech-chapter/",
+      href: "https://www.linkedin.com/company/gtsase/",
     },
     {
       id: "discord",

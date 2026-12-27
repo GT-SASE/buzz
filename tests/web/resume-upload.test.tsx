@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 import { ResumeService } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
 import { renderWithRpc } from "../helpers/rpc";
@@ -42,5 +43,30 @@ describe("the member resume form", () => {
       "textContent",
       "Choose a PDF to upload.",
     );
+  });
+
+  it("says a dropped upload could not reach the server, not the browser's words", async () => {
+    renderWithRpc(<ResumeUploadForm />, (router) => {
+      router.service(ResumeService, { mine: () => ({}) });
+    });
+    await screen.findByLabelText("PDF");
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    // The real input is hidden behind the button.
+    await userEvent
+      .setup({ pointerEventsCheck: 0 })
+      .upload(input, new File(["%PDF-"], "r.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("r.pdf")).toBeTruthy();
+    const upload = spyOn(globalThis, "fetch").mockRejectedValue(
+      new TypeError("Load failed"),
+    );
+    try {
+      fireEvent.submit(input.closest("form")!);
+      expect(await screen.findByRole("alert")).toHaveProperty(
+        "textContent",
+        "Could not reach the server. Try again.",
+      );
+    } finally {
+      upload.mockRestore();
+    }
   });
 });

@@ -18,6 +18,7 @@ import { formatDate } from "~/app/portal/_lib/format";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
+import { OFFLINE } from "~/lib/rsvp-client";
 import { cn } from "~/lib/utils";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
@@ -86,6 +87,9 @@ function ResumeFields({ row }: { row: ResumeView | null }) {
       const response = await fetch("/api/portal/resume", {
         method: "POST",
         body,
+      }).catch(() => {
+        // The browser's own words are "Load failed" or "Failed to fetch".
+        throw new Error(OFFLINE);
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as {

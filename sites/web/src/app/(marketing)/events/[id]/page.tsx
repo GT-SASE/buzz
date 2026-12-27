@@ -14,6 +14,7 @@ import { monthName, weekdayName } from "~/components/site/home-sections";
 import { JsonLd } from "~/components/site/json-ld";
 import { mainSheet, sheet } from "~/components/site/layout";
 import { RsvpControl, RsvpProvider } from "~/components/site/rsvp";
+import { notFoundMetadata } from "~/components/site/not-found-body";
 import {
   getChapterEvent,
   getChapterEvents,
@@ -67,7 +68,7 @@ function summary(event: PublicEvent) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const event = await getChapterEvent(id);
-  if (!event) return {};
+  if (!event) return notFoundMetadata;
   return pageMetadata({
     title: `${event.title} | ${site.name}`,
     description: summary(event),

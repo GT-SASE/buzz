@@ -135,9 +135,10 @@ export function Leaderboard({
   return (
     <Board heading={heading} label={label}>
       <ol aria-label={label} className={ruledList}>
-        {top.map((row) => (
+        {top.map((row, place) => (
           <Standing
-            key={row.rank}
+            // Not the rank: tied members share one.
+            key={place}
             rank={row.rank}
             name={displayName(row)}
             totalPoints={row.totalPoints}

@@ -27,6 +27,26 @@ describe("Leaderboard", () => {
     expect(screen.getByText("4 events")).toBeTruthy();
   });
 
+  it("leaves nobody from the last period behind when tied ranks change", () => {
+    const board = (...rows: [rank: number, name: string][]) => ({
+      top: rows.map(([rank, name]) => ({ ...data.top[0]!, rank, name })),
+      you: null,
+    });
+    const { rerender } = render(
+      <Leaderboard
+        data={board([1, "Ada"], [1, "Ben"], [1, "Cal"], [4, "Dee"])}
+      />,
+    );
+    rerender(
+      <Leaderboard
+        data={board([1, "Eve"], [2, "Fay"], [3, "Gus"], [4, "Hal"])}
+      />,
+    );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.queryByText("Ben")).toBeNull();
+  });
+
   it("names the tier beside all-time points", () => {
     render(<Leaderboard data={data} tiered />);
 

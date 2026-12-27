@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { PageHeader, Section } from "~/components/site";
 import { JsonLd } from "~/components/site/json-ld";
 import { Markdown } from "~/components/site/markdown";
+import { notFoundMetadata } from "~/components/site/not-found-body";
 import { getPageRedirect, getPublishedPage } from "~/data/pages";
 import { withOwnShareImage } from "~/lib/own-share-image";
 import { breadcrumbSchema, pageMetadata } from "~/lib/seo";
@@ -14,7 +15,7 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const page = await getPublishedPage(slug);
-  if (!page) return {};
+  if (!page) return notFoundMetadata;
   return withOwnShareImage(
     pageMetadata({
       title: `${page.title} | ${site.name}`,

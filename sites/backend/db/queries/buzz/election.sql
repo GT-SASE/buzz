@@ -139,8 +139,9 @@ SELECT
   )::int AS check_ins;
 
 -- name: ElectionsDue :many
--- Elections whose open or close time has passed, oldest first.
-SELECT id, phase
+-- Elections whose open or close time has passed, oldest first, and whether the
+-- closing time has.
+SELECT id, phase, COALESCE("closesAt" <= @now, false)::boolean AS "pastClosing"
 FROM buzz_election
 WHERE (phase = 'nominating' AND "opensAt" <= @now)
    OR (phase = 'voting' AND "closesAt" <= @now)
@@ -185,9 +186,12 @@ ON CONFLICT DO NOTHING;
 DELETE FROM buzz_election_roll WHERE "electionId" = $1;
 
 -- name: ElectionSetPhase :exec
+-- clear_opens_at drops an opening time that has passed, on the way back to
+-- nominations: the schedule would otherwise open voting again at once.
 UPDATE buzz_election
 SET phase = @phase,
     "rollFrozenAt" = sqlc.narg(roll_frozen_at)::timestamptz,
+    "opensAt" = CASE WHEN @clear_opens_at::boolean THEN NULL ELSE "opensAt" END,
     "updatedAt" = now()
 WHERE id = @id;
 

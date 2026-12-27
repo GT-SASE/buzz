@@ -1927,9 +1927,12 @@ func (x *CommitteeServiceSetStatusResponse) GetNotice() *Notice {
 }
 
 type CommitteeServiceSetNotesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	OfficerNotes  *string                `protobuf:"bytes,2,opt,name=officer_notes,json=officerNotes,proto3,oneof" json:"officer_notes,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OfficerNotes *string                `protobuf:"bytes,2,opt,name=officer_notes,json=officerNotes,proto3,oneof" json:"officer_notes,omitempty"`
+	// The saved notes these were edited from, empty for none. The save is refused
+	// (aborted) when other notes are saved by then. Unset saves over anything.
+	ExpectedNotes *string `protobuf:"bytes,3,opt,name=expected_notes,json=expectedNotes,proto3,oneof" json:"expected_notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1974,6 +1977,13 @@ func (x *CommitteeServiceSetNotesRequest) GetId() string {
 func (x *CommitteeServiceSetNotesRequest) GetOfficerNotes() string {
 	if x != nil && x.OfficerNotes != nil {
 		return *x.OfficerNotes
+	}
+	return ""
+}
+
+func (x *CommitteeServiceSetNotesRequest) GetExpectedNotes() string {
+	if x != nil && x.ExpectedNotes != nil {
+		return *x.ExpectedNotes
 	}
 	return ""
 }
@@ -3497,11 +3507,13 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"\f_website_whyB\x10\n" +
 	"\x0e_website_linksB\r\n" +
 	"\v_other_orgsB\v\n" +
-	"\t_comments\"v\n" +
+	"\t_comments\"\xb5\x01\n" +
 	"\x1fCommitteeServiceSetNotesRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12(\n" +
-	"\rofficer_notes\x18\x02 \x01(\tH\x00R\fofficerNotes\x88\x01\x01B\x10\n" +
-	"\x0e_officer_notes\"\xd1\b\n" +
+	"\rofficer_notes\x18\x02 \x01(\tH\x00R\fofficerNotes\x88\x01\x01\x12*\n" +
+	"\x0eexpected_notes\x18\x03 \x01(\tH\x01R\rexpectedNotes\x88\x01\x01B\x10\n" +
+	"\x0e_officer_notesB\x11\n" +
+	"\x0f_expected_notes\"\xd1\b\n" +
 	" CommitteeServiceSetNotesResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +

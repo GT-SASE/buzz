@@ -100,6 +100,8 @@ message PageDraft {
   string description = 4;
   string body = 5;
   google.protobuf.Timestamp updated_at = 6;
+  // Names this exact text, for a save to say what it was edited from.
+  string revision = 7;
 }
 
 // PageVersionState is where a version of a page stands.
@@ -181,6 +183,8 @@ message PageServiceCreateResponse {
   optional string created_by_id = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
+  // The revision of its first draft.
+  string revision = 10;
 }
 
 message PageServiceSaveDraftRequest {
@@ -189,11 +193,15 @@ message PageServiceSaveDraftRequest {
   string title = 3;
   string description = 4;
   string body = 5;
+  // The revision this text was edited from. The save is refused (aborted) when
+  // the page holds other text by then. Empty saves over whatever is there.
+  string expected_revision = 6;
 }
 
 message PageServiceSaveDraftResponse {
   // The version the text went into.
   int32 number = 1;
+  string revision = 2;
 }
 
 message PageServicePublishRequest {

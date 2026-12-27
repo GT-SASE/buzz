@@ -27,7 +27,7 @@ import {
   outcomeLabel,
   type CurrentElections,
 } from "~/rpc/elections";
-import { errorText } from "~/rpc/errors";
+import { errorText, isOffline, isUnauthenticated } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 
@@ -52,8 +52,19 @@ function useRefresh() {
   return () => invalidate(ElectionService.method.current);
 }
 
+/** A refusal can mean the election moved on while the page was open. */
+function useFailed() {
+  const refresh = useRefresh();
+  return (error: unknown) => {
+    toast.error(errorText(error));
+    // Offline, nothing was refused.
+    return isOffline(error) ? undefined : refresh();
+  };
+}
+
 function RunForPosition({ position }: { position: Position }) {
   const refresh = useRefresh();
+  const failed = useFailed();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState("");
   const nominate = useMutation(ElectionService.method.nominate, {
@@ -63,14 +74,14 @@ function RunForPosition({ position }: { position: Position }) {
       setStatement("");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
   const withdraw = useMutation(ElectionService.method.withdrawNomination, {
     onSuccess: async () => {
       toast.success("Nomination withdrawn.");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
 
   if (position.mine) {
@@ -79,7 +90,7 @@ function RunForPosition({ position }: { position: Position }) {
         <Badge variant="secondary">
           {candidacyLabel[position.mine.status]}
         </Badge>
-        <p className="text-ink-muted text-body-sm mt-2 italic">
+        <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere italic">
           {position.mine.statement}
         </p>
         <ConfirmDialog
@@ -127,6 +138,7 @@ function RunForPosition({ position }: { position: Position }) {
       <Label htmlFor={fieldId}>Why you, in a few sentences</Label>
       <Textarea
         id={fieldId}
+        autoFocus
         required
         maxLength={1000}
         rows={4}
@@ -157,12 +169,13 @@ function RunForPosition({ position }: { position: Position }) {
 
 function useCastVote() {
   const refresh = useRefresh();
+  const failed = useFailed();
   return useMutation(ElectionService.method.vote, {
     onSuccess: async () => {
       toast.success("Vote recorded.");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
 }
 
@@ -579,7 +592,8 @@ export function ElectionsView() {
       </div>
     );
   }
-  if (current.error) {
+  // A failed refetch keeps the ballot and anything typed.
+  if (current.error && !current.data) {
     return <QueryError query={current} className={page} />;
   }
 
@@ -587,6 +601,7 @@ export function ElectionsView() {
   return (
     <div className={page}>
       <PageTitle title="Elections" />
+      {isUnauthenticated(current.error) && <QueryError query={current} />}
 
       <div className="max-w-3xl">
         {elections.length === 0 ? (

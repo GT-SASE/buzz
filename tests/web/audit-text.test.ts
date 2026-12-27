@@ -13,6 +13,10 @@ import {
   sourceLabels,
   sourceNames,
 } from "../../sites/web/src/app/portal/(member)/admin/audit/audit-text";
+import { formatEventTime } from "../../sites/web/src/app/portal/_lib/format";
+
+// Read the way the column beside it is: the year shows only when it is not this one.
+const at = (iso: string) => formatEventTime(iso);
 
 describe("audit page vocabulary", () => {
   it("labels every action and every source, in the order the schema lists them", () => {
@@ -62,7 +66,7 @@ describe("describeChange", () => {
         "event.create",
         {},
         { startsAt: "2026-11-24T23:00:00.000Z", points: 10, seats: 40 },
-        "2026-11-24 23:00 UTC, 10 points, 40 seats",
+        `${at("2026-11-24T23:00:00.000Z")}, 10 points, 40 seats`,
       ],
       [
         "event.create_series",
@@ -73,7 +77,7 @@ describe("describeChange", () => {
           occurrences: 8,
           lastStartsAt: "2027-01-12T23:00:00.000Z",
         },
-        "8 weekly events from 2026-11-24 23:00 UTC to 2027-01-12 23:00 UTC",
+        `8 weekly events from ${at("2026-11-24T23:00:00.000Z")} to ${at("2027-01-12T23:00:00.000Z")}`,
       ],
       [
         "event.update",
@@ -123,7 +127,7 @@ describe("describeChange", () => {
           closesAt: null,
           minCheckIns: 2,
         },
-        "4 positions, opens 2027-03-01 14:00 UTC, closes unset, 2+ check-ins",
+        `4 positions, opens ${at("2027-03-01T14:00:00.000Z")}, closes unset, 2+ check-ins`,
       ],
       [
         "election.configure",
@@ -133,7 +137,7 @@ describe("describeChange", () => {
           closesAt: "2027-03-05T14:00:00.000Z",
           minCheckIns: 3,
         },
-        "opens unset, closes unset, 1+ check-ins to opens 2027-03-01 14:00 UTC, closes 2027-03-05 14:00 UTC, 3+ check-ins",
+        `opens unset, closes unset, 1+ check-ins to opens ${at("2027-03-01T14:00:00.000Z")}, closes ${at("2027-03-05T14:00:00.000Z")}, 3+ check-ins`,
       ],
       [
         "election.set_phase",
@@ -246,7 +250,7 @@ describe("describeChange", () => {
         },
       }),
     ).toBe(
-      "Points 5 to 10, start 2026-11-24 23:00 UTC to 2026-11-25 23:00 UTC, location none to CULC 144, seats no limit to 40, description",
+      `Points 5 to 10, start ${at("2026-11-24T23:00:00.000Z")} to ${at("2026-11-25T23:00:00.000Z")}, location none to CULC 144, seats no limit to 40, description`,
     );
     expect(
       describeChange({
@@ -258,7 +262,7 @@ describe("describeChange", () => {
           seats: "no limit",
         },
       }),
-    ).toBe("2026-11-24 23:00 UTC, 10 points, no seat limit");
+    ).toBe(`${at("2026-11-24T23:00:00.000Z")}, 10 points, no seat limit`);
   });
 
   it("does not throw on a row with no detail", () => {

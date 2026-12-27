@@ -12,12 +12,17 @@ import { useRef, useState } from "react";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { Action, Field, inputClass } from "~/app/portal/_components/controls";
+import {
+  Action,
+  Field,
+  inputClass,
+  PageButton,
+} from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { ruledList } from "~/app/portal/_components/styles";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
-import { formatDate } from "~/app/portal/_lib/format";
+import { formatCsvTime, formatDate } from "~/app/portal/_lib/format";
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -255,14 +260,23 @@ export function MembersTable() {
       downloadCsv(
         exportFilename(term),
         toCsv([
-          ["Name", "Email", "Role", "Points", "Events", "Last check-in"],
+          [
+            "Name",
+            "Email",
+            "Role",
+            "Points",
+            "Events",
+            "Last check-in (Atlanta time)",
+          ],
           ...rows.map((row) => [
             row.name ?? "",
             row.email,
             roleLabel(roleName(row.role)),
             row.totalPoints,
             row.totalEvents,
-            maybeInstant(row.lastCheckInAt)?.toISOString() ?? "",
+            row.lastCheckInAt
+              ? formatCsvTime(maybeInstant(row.lastCheckInAt)!)
+              : "",
           ]),
         ]),
       );
@@ -388,20 +402,20 @@ export function MembersTable() {
               narrower search that has not landed yet. */}
           {(total > PAGE_SIZE || offset > 0) && (
             <div className="flex items-center gap-2">
-              <Action
+              <PageButton
                 disabled={stale || offset === 0}
                 onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}
                 className="min-h-11 px-4"
               >
                 Previous
-              </Action>
-              <Action
+              </PageButton>
+              <PageButton
                 disabled={stale || offset + PAGE_SIZE >= total}
                 onClick={() => goTo(offset + PAGE_SIZE)}
                 className="min-h-11 px-4"
               >
                 Next
-              </Action>
+              </PageButton>
             </div>
           )}
         </div>

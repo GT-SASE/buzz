@@ -46,6 +46,10 @@ var forward = map[Phase]Phase{Nominating: Voting, Voting: Closed, Closed: Publis
 // it too.
 const NotReady = "Approve at least one candidate before opening voting."
 
+// PastClosing is why voting cannot open once its closing time has passed: a due
+// election stays in nominations until an officer changes the time.
+const PastClosing = "The closing time has passed. Change it before opening voting."
+
 // cronActor is who the audit log names for a flip no officer clicked.
 const cronActor = "system:cron"
 
@@ -120,7 +124,8 @@ type Result struct {
 
 // Advance moves the election one step, the officer's button and the cron alike.
 // It refuses a step that is not the next one (and the way back, which needs
-// that nobody has voted), and a voting phase with nobody approved.
+// that nobody has voted), and a voting phase with nobody approved or whose
+// closing time has passed. Going back clears an opening time that has passed.
 func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 	now := o.Now
 	if now.IsZero() {
@@ -185,6 +190,10 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 		}
 		frozenAt := e.RollFrozenAt
 		if o.To == Voting {
+			// The next read would close it with no votes, and closed cannot be undone.
+			if e.ClosesAt.Valid && !e.ClosesAt.Time.After(now) {
+				return BadRequest(PastClosing)
+			}
 			approved, err := q.ElectionApprovedCount(ctx, e.ID)
 			if err != nil {
 				return err
@@ -209,7 +218,10 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 			frozenAt = pgtype.Timestamptz{}
 		}
 
-		if err := q.ElectionSetPhase(ctx, buzz.ElectionSetPhaseParams{Phase: string(o.To), RollFrozenAt: frozenAt, ID: e.ID}); err != nil {
+		if err := q.ElectionSetPhase(ctx, buzz.ElectionSetPhaseParams{
+			Phase: string(o.To), RollFrozenAt: frozenAt, ID: e.ID,
+			ClearOpensAt: back && e.OpensAt.Valid && !e.OpensAt.Time.After(now),
+		}); err != nil {
 			return err
 		}
 		actor := o.ActorID
@@ -310,9 +322,8 @@ type ScheduledRun struct {
 
 // RunScheduledFlips is what the cron does, and what every request that reads
 // elections does first: each election whose open or close time has passed moves
-// one step, up to two (an outage can leave both times behind). An election that
-// cannot open, say with nobody approved, is skipped and tried again on the next
-// run. A flip owes its announcement, which a drain sends (Drain): a request that
+// one step. An election that cannot open, with nobody approved or its closing
+// time already past, is skipped and tried again on the next run. A flip owes its announcement, which a drain sends (Drain): a request that
 // flips tells its caller so through Queued.
 func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time) (ScheduledRun, error) {
 	var run ScheduledRun
@@ -321,8 +332,7 @@ func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time) (ScheduledR
 		return run, err
 	}
 
-	// A read-only look first: an election that cannot open (nobody approved) is
-	// passed over without a transaction, so every page load while it waits costs
+	// A read-only look first: an election that cannot open is passed over without a transaction, so every page load while it waits costs
 	// one cheap query, not a lock and a failed write.
 	var opening []string
 	for _, row := range due {
@@ -342,42 +352,42 @@ func (f *Flow) RunScheduledFlips(ctx context.Context, now time.Time) (ScheduledR
 	}
 
 	for _, row := range due {
-		if Phase(row.Phase) == Nominating && !ready[row.ID] {
-			run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: NotReady})
+		if Phase(row.Phase) == Nominating && (row.PastClosing || !ready[row.ID]) {
+			reason := NotReady
+			if row.PastClosing {
+				reason = PastClosing
+			}
+			run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: reason})
 			continue
 		}
-		for step := 0; step < 2; step++ {
-			phase, err := f.q.ElectionPhase(ctx, row.ID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				break
-			}
-			if err != nil {
-				return run, err
-			}
-			to := forward[Phase(phase)]
-			if to != Voting && to != Closed {
-				break
-			}
-			res, err := f.Advance(ctx, Options{ElectionID: row.ID, To: to, Scheduled: true, Now: now})
-			if connect.CodeOf(err) == connect.CodeInvalidArgument {
-				var ce *connect.Error
-				errors.As(err, &ce)
-				run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: ce.Message()})
-				break
-			}
-			if err != nil {
-				return run, err
-			}
-			if !res.Changed {
-				if step == 0 {
-					run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: res.Reason})
-				}
-				break
-			}
-			run.Flipped = append(run.Flipped, Flip{ID: row.ID, Phase: res.Phase})
-			if res.Pending {
-				run.Queued++
-			}
+		phase, err := f.q.ElectionPhase(ctx, row.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return run, err
+		}
+		to := forward[Phase(phase)]
+		if to != Voting && to != Closed {
+			continue
+		}
+		res, err := f.Advance(ctx, Options{ElectionID: row.ID, To: to, Scheduled: true, Now: now})
+		if connect.CodeOf(err) == connect.CodeInvalidArgument {
+			var ce *connect.Error
+			errors.As(err, &ce)
+			run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: ce.Message()})
+			continue
+		}
+		if err != nil {
+			return run, err
+		}
+		if !res.Changed {
+			run.Skipped = append(run.Skipped, Skip{ID: row.ID, Reason: res.Reason})
+			continue
+		}
+		run.Flipped = append(run.Flipped, Flip{ID: row.ID, Phase: res.Phase})
+		if res.Pending {
+			run.Queued++
 		}
 	}
 	return run, nil

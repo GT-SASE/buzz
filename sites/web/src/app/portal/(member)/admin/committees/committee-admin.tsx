@@ -29,9 +29,10 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
+import { previousSemester, semester as semesterOf } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
 import { useInvalidate } from "~/rpc/invalidate";
 import { CommitteeInbox } from "./committee-inbox";
@@ -111,7 +112,14 @@ function OpenCycle({ options }: { options: Cycles["openable"] }) {
     toLocalInputValue(new Date(Date.now() + 2 * WEEK_MS)),
   );
   const [picked, setPicked] = useState<PublicCommitteeId[]>(allCommittees);
-  const [semester, setSemester] = useState(options[0]?.id ?? "");
+  // The term the default close date falls in: late December closes in January,
+  // and applicants no longer see a fall cycle once spring starts.
+  const [semester, setSemester] = useState(() => {
+    const term = semesterOf(fromLocalInputValue(closes));
+    return (
+      (options.find((option) => option.id === term) ?? options[0])?.id ?? ""
+    );
+  });
   const label = options.find((option) => option.id === semester)?.label ?? "";
   const open = useMutation(CommitteeService.method.openCycle, {
     onSuccess: async () => {
@@ -309,7 +317,7 @@ export function CommitteeAdmin() {
   if (cycles.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
   }
-  if (cycles.error) {
+  if (cycles.data === undefined || isRefused(cycles.error)) {
     return <QueryError query={cycles} variant="card" />;
   }
 
@@ -354,7 +362,12 @@ export function CommitteeAdmin() {
           <CycleSettings
             key={`${selected.id}:${new Date(selected.closesAt).getTime()}`}
             cycle={selected}
-            readOnly={selected.id !== data.current && !selected.open}
+            // Next semester's cycle can close before it starts, and reopens.
+            readOnly={
+              !selected.open &&
+              selected.id !== data.current &&
+              previousSemester(selected.id) !== data.current
+            }
           />
         </div>
       )}

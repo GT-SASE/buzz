@@ -139,8 +139,8 @@ beforeEach(() => {
   ({ wrapper, queryClient } = rpcWrapper(
     ({ service }) => {
       service(EventService, {
-        getById: () => {
-          getById();
+        getById: (request) => {
+          getById(request);
           return answer();
         },
         presentCode: () => ({ code: "ABCD2345EFGH6789" }),
@@ -173,6 +173,16 @@ describe("an event's attendance screen", () => {
     expect(
       screen.getByRole("link", { name: "Open projector view" }),
     ).toBeTruthy();
+  });
+
+  it("asks for the longest roster the contract allows, and says when it is cut off", async () => {
+    answer = () => detail({ rosterTotal: 620 });
+    mount();
+
+    expect(
+      await screen.findByText("Showing the newest 1 of 620."),
+    ).toBeTruthy();
+    expect(getById.mock.calls[0]?.[0]).toMatchObject({ limit: 500 });
   });
 
   it("names a repeating event's cadence", async () => {
@@ -262,7 +272,7 @@ describe("an event's attendance screen", () => {
     });
   });
 
-  it("exports the roster as a CSV with ISO times, and says how many rows", async () => {
+  it("exports the roster as a CSV with Atlanta times, and says how many rows", async () => {
     const user = userEvent.setup();
     mount();
 
@@ -272,8 +282,8 @@ describe("an event's attendance screen", () => {
     const [filename, body] = downloadCsv.mock.calls[0] as [string, string];
     expect(filename).toBe("GBM-4-attendance.csv");
     expect(body.split("\r\n")).toEqual([
-      '"Name","Email","Method","Points","Checked in"',
-      '"Ada Lovelace","ada@gatech.edu","code","10","2026-10-14T18:05:00.000Z"',
+      '"Name","Email","Method","Points","Checked in (Atlanta time)"',
+      '"Ada Lovelace","ada@gatech.edu","code","10","2026-10-14 14:05"',
     ]);
     expect(toastSuccess).toHaveBeenCalledWith("Exported 1 check-in.");
     expect(exportAttendance.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });

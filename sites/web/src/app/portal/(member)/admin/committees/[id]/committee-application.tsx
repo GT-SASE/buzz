@@ -2,16 +2,18 @@
 
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { toast } from "sonner";
 
 import { QueryError } from "~/app/portal/_components/query-error";
+import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action } from "~/app/portal/_components/controls";
 import { pageTitle, panel } from "~/app/portal/_components/styles";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
+import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -29,7 +31,7 @@ import {
   type ApplicationRow,
 } from "~/rpc/committee";
 import { toNotice } from "~/rpc/common";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
@@ -47,7 +49,7 @@ function Answer({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <p className="text-body-sm text-navy-deep font-bold">{label}</p>
-      <p className="text-navy-deep text-body mt-2 whitespace-pre-wrap">
+      <p className="text-navy-deep text-body mt-2 wrap-anywhere whitespace-pre-wrap">
         {value}
       </p>
     </div>
@@ -81,14 +83,6 @@ export function CommitteeApplication({
     },
     onError: (error) => toast.error(errorText(error)),
   });
-  const setNotes = useMutation(CommitteeService.method.setNotes, {
-    onSuccess: async () => {
-      toast.success("Notes saved.");
-      await invalidate(CommitteeService.method.byId);
-    },
-    onError: (error) => toast.error(errorText(error)),
-  });
-
   if (query.isPending) {
     return (
       <div className="grid gap-3">
@@ -98,38 +92,59 @@ export function CommitteeApplication({
     );
   }
 
-  if (query.error) {
+  // Only before the first answer: a failed refetch must not drop typed notes.
+  if (!query.data) {
     return <QueryError query={query} variant="card" />;
   }
 
   const row = query.data;
   return (
     <ApplicationBody
+      key={row.id}
       row={row}
-      notesPending={setNotes.isPending}
       statusPending={setStatus.isPending}
       onStatus={(status) =>
         setStatus.mutate({ id: row.id, status: committeeStatus.value(status) })
       }
-      onNotes={(officerNotes) => setNotes.mutate({ id: row.id, officerNotes })}
     />
   );
 }
 
 function ApplicationBody({
   row,
-  notesPending,
   statusPending,
   onStatus,
-  onNotes,
 }: {
   row: Row;
-  notesPending: boolean;
   statusPending: boolean;
   onStatus: (status: Row["status"]) => void;
-  onNotes: (officerNotes: string) => void;
 }) {
-  const [notes, setNotes] = useState(row.officerNotes ?? "");
+  const invalidate = useInvalidate();
+  const saveNotes = useMutation(CommitteeService.method.setNotes, {
+    onSuccess: async (saved, { officerNotes }) => {
+      markSaved(officerNotes ?? "", saved.officerNotes);
+      toast.success("Notes saved.");
+      await invalidate(CommitteeService.method.byId);
+    },
+    onError: async (error) => {
+      toast.error(errorText(error));
+      // Someone else's notes, for the notice, or these when only the answer
+      // was lost.
+      if (isConflict(error) || isOffline(error)) {
+        await invalidate(CommitteeService.method.byId);
+      }
+    },
+  });
+  const savedNotes = row.officerNotes ?? "";
+  const {
+    draft: notes,
+    setDraft: setNotes,
+    changed,
+    revision,
+    markSent,
+    markSaved,
+    load,
+  } = useServerDraft(savedNotes, saveNotes.isPending, savedNotes);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 
@@ -210,13 +225,13 @@ function ApplicationBody({
                   {statusLabel[status]}
                 </Action>
               );
-              // A decision emails the applicant and cannot be recalled, so it
-              // asks first.
+              // A decision may email the applicant, which cannot be recalled, so
+              // it asks first.
               return decision ? (
                 <ConfirmDialog
                   key={status}
                   title={`Mark this application ${statusLabel[status].toLowerCase()}?`}
-                  body={`${row.name ?? row.email} gets an email with the decision.`}
+                  body={`Tell ${row.name ?? row.email} the decision yourself too.`}
                   action={`Mark ${statusLabel[status].toLowerCase()}`}
                   danger={status === "declined"}
                   onConfirm={() => onStatus(status)}
@@ -234,13 +249,21 @@ function ApplicationBody({
           className="grid gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            onNotes(notes);
+            markSent(notes);
+            saveNotes.mutate({
+              id: row.id,
+              officerNotes: notes,
+              expectedNotes: revision,
+            });
           }}
         >
           <Label htmlFor="officer-notes">Interview notes</Label>
           <p id="officer-notes-privacy" className="text-ink-muted text-sm">
             Members never see your notes.
           </p>
+          {changed && (
+            <ChangedElsewhere what="these notes" refused onLoad={load} />
+          )}
           <Textarea
             id="officer-notes"
             aria-describedby="officer-notes-privacy"
@@ -250,8 +273,8 @@ function ApplicationBody({
             rows={8}
             className="bg-white text-base"
           />
-          <Action type="submit" tone="primary" disabled={notesPending}>
-            {notesPending ? "Saving..." : "Save notes"}
+          <Action type="submit" tone="primary" disabled={saveNotes.isPending}>
+            {saveNotes.isPending ? "Saving..." : "Save notes"}
           </Action>
         </form>
 

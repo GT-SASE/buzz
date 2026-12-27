@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { isRefused } from "~/rpc/errors";
 import {
   checkInAction,
   emptyPanel,
@@ -44,6 +45,8 @@ function EventRow({
   }, [focused]);
 
   const { rsvp, cancel, busy } = useRsvp();
+  // The door opens two hours early, so someone can be in before the start.
+  const canRsvp = event.rsvpOpen && !event.attendedAt;
 
   return (
     <li
@@ -61,7 +64,9 @@ function EventRow({
             {event.title}
           </h2>
           {event.location && (
-            <p className="text-ink-muted text-sm">{event.location}</p>
+            <p className="text-ink-muted text-sm break-words">
+              {event.location}
+            </p>
           )}
         </div>
         {event.attendedAt ? (
@@ -81,10 +86,12 @@ function EventRow({
       </div>
 
       {event.description && (
-        <p className="text-ink-muted text-body-sm mt-2">{event.description}</p>
+        <p className="text-ink-muted text-body-sm mt-2 break-words whitespace-pre-line">
+          {event.description}
+        </p>
       )}
 
-      {event.rsvpOpen && event.seatsLeft !== null && !event.rsvpedAt && (
+      {canRsvp && event.seatsLeft !== null && !event.rsvpedAt && (
         <p className="text-ink-muted mt-2 text-sm tabular-nums">
           {event.full
             ? event.waitlistPosition !== null
@@ -109,7 +116,7 @@ function EventRow({
         {!event.rsvpOpen && !event.checkInOpen && !event.attendedAt && (
           <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
         )}
-        {event.rsvpOpen &&
+        {canRsvp &&
           (event.rsvpedAt || event.waitlistPosition !== null ? (
             <SoftButton
               type="button"
@@ -171,7 +178,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
               ))}
             </div>
           </div>
-        ) : upcoming.error ? (
+        ) : upcoming.data === undefined || isRefused(upcoming.error) ? (
           <QueryError query={upcoming} />
         ) : upcoming.data.length === 0 ? (
           <div className={emptyPanel}>
