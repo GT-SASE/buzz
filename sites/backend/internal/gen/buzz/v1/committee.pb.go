@@ -3078,9 +3078,13 @@ func (x *CommitteeServiceSetCycleClosesResponse) GetUpdatedAt() *timestamppb.Tim
 }
 
 type CommitteeServiceSetCycleCommitteesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Committees    *CommitteeIdList       `protobuf:"bytes,2,opt,name=committees,proto3" json:"committees,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Committees *CommitteeIdList       `protobuf:"bytes,2,opt,name=committees,proto3" json:"committees,omitempty"`
+	// The committees these were changed from. The save is refused (aborted) when
+	// the cycle holds by then neither those nor what is being saved. Unset saves
+	// over anything.
+	Opened        *CommitteeIdList `protobuf:"bytes,3,opt,name=opened,proto3" json:"opened,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3125,6 +3129,13 @@ func (x *CommitteeServiceSetCycleCommitteesRequest) GetId() string {
 func (x *CommitteeServiceSetCycleCommitteesRequest) GetCommittees() *CommitteeIdList {
 	if x != nil {
 		return x.Committees
+	}
+	return nil
+}
+
+func (x *CommitteeServiceSetCycleCommitteesRequest) GetOpened() *CommitteeIdList {
+	if x != nil {
+		return x.Opened
 	}
 	return nil
 }
@@ -3651,12 +3662,13 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x10\n" +
-	"\x0e_created_by_id\"\x9b\x01\n" +
+	"\x0e_created_by_id\"\xcd\x01\n" +
 	")CommitteeServiceSetCycleCommitteesRequest\x12,\n" +
 	"\x02id\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^(fall|spring)-\\d{4}$R\x02id\x12@\n" +
 	"\n" +
 	"committees\x18\x02 \x01(\v2\x18.buzz.v1.CommitteeIdListB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"committees\"\xdc\x02\n" +
+	"committees\x120\n" +
+	"\x06opened\x18\x03 \x01(\v2\x18.buzz.v1.CommitteeIdListR\x06opened\"\xdc\x02\n" +
 	"*CommitteeServiceSetCycleCommitteesResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
 	"\tcloses_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bclosesAt\x124\n" +
@@ -3802,39 +3814,40 @@ var file_buzz_v1_committee_proto_depIdxs = []int32{
 	32, // 51: buzz.v1.CommitteeServiceSetCycleClosesResponse.created_at:type_name -> google.protobuf.Timestamp
 	32, // 52: buzz.v1.CommitteeServiceSetCycleClosesResponse.updated_at:type_name -> google.protobuf.Timestamp
 	25, // 53: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.committees:type_name -> buzz.v1.CommitteeIdList
-	32, // 54: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.closes_at:type_name -> google.protobuf.Timestamp
-	0,  // 55: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.committees:type_name -> buzz.v1.CommitteeId
-	32, // 56: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 57: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 58: buzz.v1.CommitteeService.Mine:input_type -> buzz.v1.CommitteeServiceMineRequest
-	6,  // 59: buzz.v1.CommitteeService.Submit:input_type -> buzz.v1.CommitteeServiceSubmitRequest
-	8,  // 60: buzz.v1.CommitteeService.Withdraw:input_type -> buzz.v1.CommitteeServiceWithdrawRequest
-	10, // 61: buzz.v1.CommitteeService.List:input_type -> buzz.v1.CommitteeServiceListRequest
-	12, // 62: buzz.v1.CommitteeService.ById:input_type -> buzz.v1.CommitteeServiceByIdRequest
-	14, // 63: buzz.v1.CommitteeService.SetStatus:input_type -> buzz.v1.CommitteeServiceSetStatusRequest
-	16, // 64: buzz.v1.CommitteeService.SetNotes:input_type -> buzz.v1.CommitteeServiceSetNotesRequest
-	18, // 65: buzz.v1.CommitteeService.ExportCycle:input_type -> buzz.v1.CommitteeServiceExportCycleRequest
-	21, // 66: buzz.v1.CommitteeService.Cycles:input_type -> buzz.v1.CommitteeServiceCyclesRequest
-	26, // 67: buzz.v1.CommitteeService.OpenCycle:input_type -> buzz.v1.CommitteeServiceOpenCycleRequest
-	28, // 68: buzz.v1.CommitteeService.SetCycleCloses:input_type -> buzz.v1.CommitteeServiceSetCycleClosesRequest
-	30, // 69: buzz.v1.CommitteeService.SetCycleCommittees:input_type -> buzz.v1.CommitteeServiceSetCycleCommitteesRequest
-	5,  // 70: buzz.v1.CommitteeService.Mine:output_type -> buzz.v1.CommitteeServiceMineResponse
-	7,  // 71: buzz.v1.CommitteeService.Submit:output_type -> buzz.v1.CommitteeServiceSubmitResponse
-	9,  // 72: buzz.v1.CommitteeService.Withdraw:output_type -> buzz.v1.CommitteeServiceWithdrawResponse
-	11, // 73: buzz.v1.CommitteeService.List:output_type -> buzz.v1.CommitteeServiceListResponse
-	13, // 74: buzz.v1.CommitteeService.ById:output_type -> buzz.v1.CommitteeServiceByIdResponse
-	15, // 75: buzz.v1.CommitteeService.SetStatus:output_type -> buzz.v1.CommitteeServiceSetStatusResponse
-	17, // 76: buzz.v1.CommitteeService.SetNotes:output_type -> buzz.v1.CommitteeServiceSetNotesResponse
-	20, // 77: buzz.v1.CommitteeService.ExportCycle:output_type -> buzz.v1.CommitteeServiceExportCycleResponse
-	24, // 78: buzz.v1.CommitteeService.Cycles:output_type -> buzz.v1.CommitteeServiceCyclesResponse
-	27, // 79: buzz.v1.CommitteeService.OpenCycle:output_type -> buzz.v1.CommitteeServiceOpenCycleResponse
-	29, // 80: buzz.v1.CommitteeService.SetCycleCloses:output_type -> buzz.v1.CommitteeServiceSetCycleClosesResponse
-	31, // 81: buzz.v1.CommitteeService.SetCycleCommittees:output_type -> buzz.v1.CommitteeServiceSetCycleCommitteesResponse
-	70, // [70:82] is the sub-list for method output_type
-	58, // [58:70] is the sub-list for method input_type
-	58, // [58:58] is the sub-list for extension type_name
-	58, // [58:58] is the sub-list for extension extendee
-	0,  // [0:58] is the sub-list for field type_name
+	25, // 54: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.opened:type_name -> buzz.v1.CommitteeIdList
+	32, // 55: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.closes_at:type_name -> google.protobuf.Timestamp
+	0,  // 56: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.committees:type_name -> buzz.v1.CommitteeId
+	32, // 57: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 58: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 59: buzz.v1.CommitteeService.Mine:input_type -> buzz.v1.CommitteeServiceMineRequest
+	6,  // 60: buzz.v1.CommitteeService.Submit:input_type -> buzz.v1.CommitteeServiceSubmitRequest
+	8,  // 61: buzz.v1.CommitteeService.Withdraw:input_type -> buzz.v1.CommitteeServiceWithdrawRequest
+	10, // 62: buzz.v1.CommitteeService.List:input_type -> buzz.v1.CommitteeServiceListRequest
+	12, // 63: buzz.v1.CommitteeService.ById:input_type -> buzz.v1.CommitteeServiceByIdRequest
+	14, // 64: buzz.v1.CommitteeService.SetStatus:input_type -> buzz.v1.CommitteeServiceSetStatusRequest
+	16, // 65: buzz.v1.CommitteeService.SetNotes:input_type -> buzz.v1.CommitteeServiceSetNotesRequest
+	18, // 66: buzz.v1.CommitteeService.ExportCycle:input_type -> buzz.v1.CommitteeServiceExportCycleRequest
+	21, // 67: buzz.v1.CommitteeService.Cycles:input_type -> buzz.v1.CommitteeServiceCyclesRequest
+	26, // 68: buzz.v1.CommitteeService.OpenCycle:input_type -> buzz.v1.CommitteeServiceOpenCycleRequest
+	28, // 69: buzz.v1.CommitteeService.SetCycleCloses:input_type -> buzz.v1.CommitteeServiceSetCycleClosesRequest
+	30, // 70: buzz.v1.CommitteeService.SetCycleCommittees:input_type -> buzz.v1.CommitteeServiceSetCycleCommitteesRequest
+	5,  // 71: buzz.v1.CommitteeService.Mine:output_type -> buzz.v1.CommitteeServiceMineResponse
+	7,  // 72: buzz.v1.CommitteeService.Submit:output_type -> buzz.v1.CommitteeServiceSubmitResponse
+	9,  // 73: buzz.v1.CommitteeService.Withdraw:output_type -> buzz.v1.CommitteeServiceWithdrawResponse
+	11, // 74: buzz.v1.CommitteeService.List:output_type -> buzz.v1.CommitteeServiceListResponse
+	13, // 75: buzz.v1.CommitteeService.ById:output_type -> buzz.v1.CommitteeServiceByIdResponse
+	15, // 76: buzz.v1.CommitteeService.SetStatus:output_type -> buzz.v1.CommitteeServiceSetStatusResponse
+	17, // 77: buzz.v1.CommitteeService.SetNotes:output_type -> buzz.v1.CommitteeServiceSetNotesResponse
+	20, // 78: buzz.v1.CommitteeService.ExportCycle:output_type -> buzz.v1.CommitteeServiceExportCycleResponse
+	24, // 79: buzz.v1.CommitteeService.Cycles:output_type -> buzz.v1.CommitteeServiceCyclesResponse
+	27, // 80: buzz.v1.CommitteeService.OpenCycle:output_type -> buzz.v1.CommitteeServiceOpenCycleResponse
+	29, // 81: buzz.v1.CommitteeService.SetCycleCloses:output_type -> buzz.v1.CommitteeServiceSetCycleClosesResponse
+	31, // 82: buzz.v1.CommitteeService.SetCycleCommittees:output_type -> buzz.v1.CommitteeServiceSetCycleCommitteesResponse
+	71, // [71:83] is the sub-list for method output_type
+	59, // [59:71] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_committee_proto_init() }

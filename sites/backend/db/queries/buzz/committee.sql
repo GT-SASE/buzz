@@ -38,6 +38,10 @@ UPDATE buzz_committee_cycle SET "closesAt" = $2, "updatedAt" = now()
 WHERE id = $1
 RETURNING *;
 
+-- name: LockCommitteeCycleCommittees :one
+-- What a change replaces, held so two changes from one copy cannot both pass.
+SELECT committees FROM buzz_committee_cycle WHERE id = $1 FOR UPDATE;
+
 -- name: SetCommitteeCycleCommittees :one
 UPDATE buzz_committee_cycle SET committees = $2, "updatedAt" = now()
 WHERE id = $1
