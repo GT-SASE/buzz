@@ -773,18 +773,27 @@ const electionSetPhase = `-- name: ElectionSetPhase :exec
 UPDATE buzz_election
 SET phase = $1,
     "rollFrozenAt" = $2::timestamptz,
+    "opensAt" = CASE WHEN $3::boolean THEN NULL ELSE "opensAt" END,
     "updatedAt" = now()
-WHERE id = $3
+WHERE id = $4
 `
 
 type ElectionSetPhaseParams struct {
 	Phase        string
 	RollFrozenAt pgtype.Timestamptz
+	ClearOpensAt bool
 	ID           string
 }
 
+// clear_opens_at drops an opening time that has passed, on the way back to
+// nominations: the schedule would otherwise open voting again at once.
 func (q *Queries) ElectionSetPhase(ctx context.Context, arg ElectionSetPhaseParams) error {
-	_, err := q.db.Exec(ctx, electionSetPhase, arg.Phase, arg.RollFrozenAt, arg.ID)
+	_, err := q.db.Exec(ctx, electionSetPhase,
+		arg.Phase,
+		arg.RollFrozenAt,
+		arg.ClearOpensAt,
+		arg.ID,
+	)
 	return err
 }
 

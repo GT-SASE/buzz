@@ -265,6 +265,22 @@ func TestEventAssignAndUnassign(t *testing.T) {
 		requireContains(t, w.overview(ev).Content, "⬜ Budget Sheet: nobody assigned")
 	})
 
+	t.Run("takes off someone who has left the server", func(t *testing.T) {
+		t.Parallel()
+		w := workflowWorld(t)
+		ev := w.seedPosted(eventSeed{})
+		person := testsupport.FakeID()
+		w.assign(ev, "budget_sheet", person, wfOfficer())
+
+		// Discord resolves the user and sends no member for them.
+		options := []any{strOpt("event", ev.id), strOpt("step", "budget_sheet"), wfUser("user", person)}
+		left := obj{"users": obj{person: obj{"id": person, "username": "gone"}}}
+		w.run(w.router, eventCommand("unassign", options, obj{"member": wfOfficer()}, left))
+
+		requireContains(t, w.reply(), "Took <@"+person+"> off Budget Sheet")
+		requireEqual(t, w.owners(ev.id, "budget_sheet"), []string(nil))
+	})
+
 	t.Run("says so when the person is not on the step, or is already on it", func(t *testing.T) {
 		t.Parallel()
 		w := workflowWorld(t)

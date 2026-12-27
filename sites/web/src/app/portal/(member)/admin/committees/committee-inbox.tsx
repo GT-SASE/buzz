@@ -12,7 +12,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
-import { formatDate } from "~/app/portal/_lib/format";
+import { formatCsvTime, formatDate } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -120,7 +120,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
             "Comments",
             "Status",
             "Officer notes",
-            "Submitted",
+            "Submitted (Atlanta time)",
           ],
           ...exported.map((row) => [
             row.name ?? "",
@@ -138,7 +138,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
             row.comments ?? "",
             row.status,
             row.officerNotes ?? "",
-            row.submittedAt.toISOString(),
+            formatCsvTime(row.submittedAt),
           ]),
         ]),
       );
