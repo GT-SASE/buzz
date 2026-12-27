@@ -82,6 +82,27 @@ function agent() {
       await wait(700);
       return { dialog: box(all('[role="dialog"]')[0]) };
     },
+    dates: async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      const fields = all('input[type="date"], input[type="datetime-local"]');
+      if (!fields.length) throw Error("no date fields");
+      for (const el of fields) {
+        set.call(el, el.type === "date" ? "2026-12-28" : "2027-09-28T18:30");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      await wait(1200);
+      const el = all('input[type="date"], input[type="datetime-local"]')[0];
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      await wait(500);
+      return { fields: fields.length, at: box(el) };
+    },
+    dialogDates: async () => {
+      await steps.dialog();
+      const result = await steps.dates();
+      document.activeElement.blur();
+      await wait(900);
+      return result;
+    },
     turnout: () => press(named("Turnout")),
     // The longest title the form takes, in the size the page gives it.
     longTitle: async () => {
@@ -239,6 +260,10 @@ const shots = [
   ["officer", "events-more-above-bar", "/portal/admin", "moreAboveBar"],
   ["officer", "events-more-tight", "/portal/admin", "moreTight"],
   ["officer", "events-new", "/portal/admin", "dialog"],
+  ["officer", "events-new-dates", "/portal/admin", "dialogDates"],
+  ["officer", "audit-dates", "/portal/admin/audit", "dates"],
+  ["officer", "committees-dates", "/portal/admin/committees", "dates"],
+  ["officer", "elections-dates", "/portal/admin/elections", "dates"],
   ["officer", "turnout", "/portal/admin", "turnout"],
   ["officer", "menu", "/portal/admin", "menu"],
   ["officer", "attendance", `/portal/admin/events/${open}`, "top"],
