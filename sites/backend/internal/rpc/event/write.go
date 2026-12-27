@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/GT-SASE/buzz/sites/backend/internal/checkincode"
 	"github.com/GT-SASE/buzz/sites/backend/internal/db/buzz"
 	buzzv1 "github.com/GT-SASE/buzz/sites/backend/internal/gen/buzz/v1"
+	"github.com/GT-SASE/buzz/sites/backend/internal/jstext"
 	"github.com/GT-SASE/buzz/sites/backend/internal/notify"
 	"github.com/GT-SASE/buzz/sites/backend/internal/ratelimit"
 	"github.com/GT-SASE/buzz/sites/backend/internal/rpc"
@@ -242,9 +244,55 @@ func lockOccurrences(ctx context.Context, q *buzz.Queries, id string, scope buzz
 	return q.EventLockMany(ctx, ids)
 }
 
-// edited is which fields of the form an update changed, against the event it was
-// made on. A later occurrence of a series takes only these.
+// values is the fields of an event an update compares: text trimmed, with "" for
+// none, and the start in milliseconds.
+type values struct {
+	title, description, location string
+	startsAt                     int64
+	points                       int32
+	seats                        pgtype.Int4
+}
+
+func valuesOf(title string, description, location pgtype.Text, startsAt time.Time, points int32, seats pgtype.Int4) values {
+	// A browser's text box turns CRLF into LF.
+	clean := func(s string) string { return jstext.Trim(strings.ReplaceAll(s, "\r\n", "\n")) }
+	return values{clean(title), clean(description.String), clean(location.String), startsAt.UnixMilli(), points, seats}
+}
+
+// edited is which fields of the form an update changed, against the form as it
+// was opened. Every event written takes only these.
 type edited struct{ title, description, location, startsAt, points, seats bool }
+
+// changesFrom is what the form changes of base. It refuses a change to a field
+// that now, the event as it is, no longer holds at its base value, unless it
+// already holds the form's, as when an answer was lost and the form is sent
+// again.
+func changesFrom(base, sent, now values) (edited, error) {
+	changed := edited{
+		title:       sent.title != base.title,
+		description: sent.description != base.description,
+		location:    sent.location != base.location,
+		startsAt:    sent.startsAt != base.startsAt,
+		points:      sent.points != base.points,
+		seats:       sent.seats != base.seats,
+	}
+	for _, field := range []struct {
+		name     string
+		conflict bool
+	}{
+		{"title", changed.title && now.title != base.title && now.title != sent.title},
+		{"description", changed.description && now.description != base.description && now.description != sent.description},
+		{"location", changed.location && now.location != base.location && now.location != sent.location},
+		{"time", changed.startsAt && now.startsAt != base.startsAt && now.startsAt != sent.startsAt},
+		{"points", changed.points && now.points != base.points && now.points != sent.points},
+		{"seats", changed.seats && now.seats != base.seats && now.seats != sent.seats},
+	} {
+		if field.conflict {
+			return edited{}, rpc.Refuse(connect.CodeAborted, "Someone else changed the "+field.name+" after you opened this event. Close it and open it again.")
+		}
+	}
+	return changed, nil
+}
 
 // edit is one event an update wrote: what it was, what it is, and who moved off
 // the waitlist onto the seats it gained.
@@ -265,9 +313,9 @@ type editRow struct {
 	MaxCheckIns *int32    `json:"maxCheckIns"`
 }
 
-// Update edits an event, or this one and the later ones of its series. The event
-// named takes the whole form. A later one takes only what changed, so a location
-// fixed on one week and a title changed for all of them do not undo each other.
+// Update edits an event, or this one and the later ones of its series. Each takes
+// only what the officer changed since opening the form, so a location fixed on one
+// week, or by another officer, is not undone by a new title.
 func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventServiceUpdateRequest]) (*connect.Response[buzzv1.EventServiceUpdateResponse], error) {
 	caller, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -298,41 +346,41 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		}
 		target := locked[i]
 
-		changed := edited{
-			title:       f.title != target.Title,
-			description: pgText(f.description) != target.Description,
-			location:    pgText(f.location) != target.Location,
-			startsAt:    f.startsAt.UnixMilli() != target.StartsAt.UnixMilli(),
-			points:      f.points != target.PointsValue,
-			seats:       pgInt(f.seats) != target.MaxCheckIns,
+		now := valuesOf(target.Title, target.Description, target.Location, target.StartsAt, target.PointsValue, target.MaxCheckIns)
+		// A web build that sends no opened form compares with the event as it is.
+		base := now
+		if o := m.Opened; o != nil {
+			base = valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue, pgInt(o.MaxCheckIns))
+		}
+		changed, err := changesFrom(base, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
+		if err != nil {
+			return err
 		}
 		var before []buzz.BuzzEvent // what each event written was
 		var writes []editRow        // what each becomes
 		for _, current := range locked {
-			next, touched := current, false
-			if current.ID == id {
-				// The edited event takes the whole form.
-				next.Title, next.Description, next.Location = f.title, pgText(f.description), pgText(f.location)
-				next.StartsAt, next.PointsValue, next.MaxCheckIns = f.startsAt, f.points, pgInt(f.seats)
-				touched = true
-			} else {
-				if changed.title {
-					next.Title, touched = f.title, true
-				}
-				if changed.description {
-					next.Description, touched = pgText(f.description), true
-				}
-				if changed.location {
-					next.Location, touched = pgText(f.location), true
-				}
-				if changed.points {
-					next.PointsValue, touched = f.points, true
-				}
-				if changed.seats {
-					next.MaxCheckIns, touched = pgInt(f.seats), true
-				}
-				if changed.startsAt {
-					next.StartsAt, touched = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt), true
+			// The event named is written even with nothing to change: the write
+			// stamps it and recounts its seats.
+			next, touched := current, current.ID == id
+			if changed.title {
+				next.Title, touched = f.title, true
+			}
+			if changed.description {
+				next.Description, touched = pgText(f.description), true
+			}
+			if changed.location {
+				next.Location, touched = pgText(f.location), true
+			}
+			if changed.points {
+				next.PointsValue, touched = f.points, true
+			}
+			if changed.seats {
+				next.MaxCheckIns, touched = pgInt(f.seats), true
+			}
+			if changed.startsAt {
+				next.StartsAt, touched = f.startsAt, true
+				if current.ID != id {
+					next.StartsAt = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt)
 				}
 			}
 			if !touched {
@@ -392,7 +440,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			results = append(results, edit{before: was, row: rows[i], promoted: promoted[was.ID]})
 		}
 
-		return auditUpdate(ctx, q, caller.ID, results[mine], changed, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1, len(results))
+		return auditUpdate(ctx, q, caller.ID, results, mine, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1)
 	})
 	if err != nil {
 		return nil, err
@@ -454,8 +502,8 @@ func indexOf(rows []buzz.BuzzEvent, id string) int {
 }
 
 // auditUpdate writes what an edit changed of the event it was made on, nothing
-// when nothing the log names changed.
-func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, mine edit, changed edited, wholeSeries bool, occurrences int) error {
+// when nothing the log names changed there or on a later occurrence.
+func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, results []edit, at int, wholeSeries bool) error {
 	before, after := map[string]any{}, map[string]any{}
 	pair := func(key string, from, to any) { before[key], after[key] = from, to }
 	nullable := func(t pgtype.Text) any {
@@ -464,34 +512,41 @@ func auditUpdate(ctx context.Context, q *buzz.Queries, actor string, mine edit, 
 		}
 		return nil
 	}
-	if changed.title {
-		pair("title", mine.before.Title, mine.row.Title)
+	was, row := results[at].before, results[at].row
+	if was.Title != row.Title {
+		pair("title", was.Title, row.Title)
 	}
-	if changed.location {
-		pair("location", nullable(mine.before.Location), nullable(mine.row.Location))
+	if was.Location != row.Location {
+		pair("location", nullable(was.Location), nullable(row.Location))
 	}
-	if changed.startsAt {
-		pair("startsAt", iso(mine.before.StartsAt), iso(mine.row.StartsAt))
+	if was.StartsAt.UnixMilli() != row.StartsAt.UnixMilli() {
+		pair("startsAt", iso(was.StartsAt), iso(row.StartsAt))
 	}
-	if changed.points {
-		pair("points", mine.before.PointsValue, mine.row.PointsValue)
+	if was.PointsValue != row.PointsValue {
+		pair("points", was.PointsValue, row.PointsValue)
 	}
-	if changed.seats {
-		pair("seats", seatsOf(mine.before), seatsOf(mine.row))
+	if was.MaxCheckIns != row.MaxCheckIns {
+		pair("seats", seatsOf(was), seatsOf(row))
 	}
-	if changed.description {
+	if was.Description != row.Description {
 		pair("description", nil, "changed")
 	}
-	if len(before) == 0 {
+	// The event named can already hold what its later occurrences are now given.
+	later := slices.ContainsFunc(results, func(r edit) bool {
+		return r.row.ID != row.ID && (r.before.Title != r.row.Title || r.before.Description != r.row.Description ||
+			r.before.Location != r.row.Location || !r.before.StartsAt.Equal(r.row.StartsAt) ||
+			r.before.PointsValue != r.row.PointsValue || r.before.MaxCheckIns != r.row.MaxCheckIns)
+	})
+	if len(before) == 0 && !later {
 		return nil
 	}
 	action := "event.update"
 	if wholeSeries {
 		action = "event.update_series"
-		after["occurrences"] = occurrences
+		after["occurrences"] = len(results)
 	}
 	return audit.Record(ctx, q, audit.Entry{
-		ActorID: actor, Action: action, TargetType: "event", TargetID: mine.row.ID, TargetLabel: mine.row.Title,
+		ActorID: actor, Action: action, TargetType: "event", TargetID: row.ID, TargetLabel: row.Title,
 		Before: before, After: after,
 	})
 }

@@ -179,6 +179,91 @@ func editing(o occurrence, scope buzzv1.EventScope, change func(*buzzv1.EventSer
 	return r
 }
 
+// editingFrom is editing, from a form opened on o before the change.
+func editingFrom(o occurrence, scope buzzv1.EventScope, change func(*buzzv1.EventServiceUpdateRequest)) *buzzv1.EventServiceUpdateRequest {
+	r := editing(o, scope, nil)
+	r.Opened = &buzzv1.EventOpenedForm{Title: r.Title, Location: r.Location, StartsAt: r.StartsAt, PointsValue: o.Points}
+	change(r)
+	return r
+}
+
+func TestUpdateKeepsWhatAnotherOfficerChangedSinceTheFormWasOpened(t *testing.T) {
+	for name, scope := range map[string]buzzv1.EventScope{"one": one, "future": future} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			rows := f.series("s", 3)
+			b := rows[1]
+			officer := f.as("officer")
+
+			update(t, officer, editingFrom(b, scope, func(r *buzzv1.EventServiceUpdateRequest) { r.Location = ptr("Klaus 2443") }))
+			update(t, officer, editingFrom(b, scope, func(r *buzzv1.EventServiceUpdateRequest) { r.Title = "renamed" }))
+
+			got := f.occurrences(b.ID)
+			if got[1].Title != "renamed" || got[1].Location != "Klaus 2443" {
+				t.Errorf("edited event: %q at %q", got[1].Title, got[1].Location)
+			}
+			if scope == future && (got[2].Title != "renamed" || got[2].Location != "Klaus 2443") {
+				t.Errorf("later event: %q at %q", got[2].Title, got[2].Location)
+			}
+			if got[0].Title != rows[0].Title || got[0].Location != rows[0].Location {
+				t.Errorf("earlier event: %q at %q", got[0].Title, got[0].Location)
+			}
+		})
+	}
+}
+
+func TestUpdateRefusesAChangeToATimeSomeoneElseMoved(t *testing.T) {
+	f := setup(t)
+	b := f.series("s", 3)[1]
+	officer := f.as("officer")
+	move := func(by time.Duration) *buzzv1.EventServiceUpdateRequest {
+		return editingFrom(b, one, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(b.StartsAt.Add(by)) })
+	}
+
+	update(t, officer, move(time.Hour))
+	_, err := officer.Update(t.Context(), req(move(2*time.Hour)))
+	failedWith(t, "a second move", err, connect.CodeAborted, "Someone else changed the time after you opened this event.")
+	if got, want := f.startsAtOf(b.ID), b.StartsAt.Add(time.Hour); !got.Equal(want) {
+		t.Errorf("starts at %v, want the first move's %v", got, want)
+	}
+	if n := f.count(`SELECT count(*) FROM buzz_audit_log WHERE action = 'event.update'`); n != 1 {
+		t.Errorf("%d audit rows, want the first edit's", n)
+	}
+}
+
+func TestUpdateSentAgainAfterALostAnswerSucceeds(t *testing.T) {
+	f := setup(t)
+	b := f.series("s", 3)[1]
+	officer := f.as("officer")
+	edit := editingFrom(b, future, func(r *buzzv1.EventServiceUpdateRequest) {
+		r.Title, r.StartsAt = "renamed", stamp(b.StartsAt.Add(day+time.Hour))
+	})
+
+	update(t, officer, edit)
+	first := f.occurrences(b.ID)
+	update(t, officer, edit)
+	if got := f.occurrences(b.ID); !slices.EqualFunc(got, first, func(x, y occurrence) bool {
+		return x.Title == y.Title && x.StartsAt.Equal(y.StartsAt)
+	}) {
+		t.Errorf("sent again: %v, want %v", got, first)
+	}
+	if n := f.count(`SELECT count(*) FROM buzz_audit_log WHERE action = 'event.update_series'`); n != 1 {
+		t.Errorf("%d audit rows, want 1", n)
+	}
+}
+
+func TestUpdateWithoutAnOpenedFormWritesWhatItIsSent(t *testing.T) {
+	f := setup(t)
+	b := f.series("s", 2)[0]
+	officer := f.as("officer")
+
+	update(t, officer, editing(b, one, func(r *buzzv1.EventServiceUpdateRequest) { r.Location = ptr("Klaus 2443") }))
+	update(t, officer, editing(b, one, func(r *buzzv1.EventServiceUpdateRequest) { r.Title = "renamed" }))
+	if got := f.occurrences(b.ID)[0]; got.Title != "renamed" || got.Location != b.Location {
+		t.Errorf("%q at %q", got.Title, got.Location)
+	}
+}
+
 func titles(rows []occurrence) []string {
 	var out []string
 	for _, o := range rows {
