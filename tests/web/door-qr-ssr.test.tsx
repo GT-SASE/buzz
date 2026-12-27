@@ -174,11 +174,11 @@ describe("the officer's door QR in the server-rendered HTML", () => {
     );
   });
 
-  it("is in the projector's first HTML with the code printed under it", async () => {
+  it("is in the projector's first HTML, with the code nowhere in text", async () => {
     const html = await serverHtml(wallPage);
 
     expect(qrSvgIn(html)).toBe(await drawnInBrowser(CODE));
-    expect(html).toContain("ABCD 2345 EFGH 6789");
+    expect(html).not.toContain("ABCD 2345");
     expect(html).not.toContain("Loading the check-in code");
     expect(asked("EventService/PresentCode")).toEqual([{ id: "e1" }]);
   });

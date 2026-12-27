@@ -31,6 +31,10 @@ mock.module("sonner", () => ({
 mock.module("~/app/portal/(member)/admin/elections/revalidate-board", () => ({
   revalidateBoard: async () => undefined,
 }));
+mock.module(
+  "../../sites/web/src/app/portal/(member)/admin/committees/revalidate-recruiting",
+  () => ({ revalidateCommitteeRecruiting: async () => undefined }),
+);
 
 // Radix Select needs pointer capture and scrolling that happy-dom does not
 // have, so the options stand in as buttons that report the chosen value.
