@@ -322,6 +322,10 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Com
 		if err != nil {
 			return err
 		}
+		// The member took it back. Applying again is what reopens it.
+		if existing.Status == "withdrawn" && status != existing.Status {
+			return rpc.Refuse(connect.CodeFailedPrecondition, "They withdrew this application.")
+		}
 		if updated, err = q.SetCommitteeApplicationStatus(ctx, buzz.SetCommitteeApplicationStatusParams{ID: id, Status: status}); err != nil {
 			return err
 		}

@@ -576,3 +576,23 @@ describe("interview notes saved by someone else", () => {
     expect(notes.value).toBe("Old. Mine.");
   });
 });
+
+describe("a withdrawn application", () => {
+  it("offers no status to change to, and still takes notes", async () => {
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({
+          ...answer(CommitteeStatus.WITHDRAWN),
+          email: "ada@gatech.edu",
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByText("They withdrew this application."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Interviewing" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accepted" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save notes" })).toBeTruthy();
+  });
+});

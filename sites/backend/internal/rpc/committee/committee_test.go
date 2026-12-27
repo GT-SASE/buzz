@@ -1070,3 +1070,26 @@ func TestSetCycleCommitteesFromAnOpenedList(t *testing.T) {
 		t.Errorf("committees = %q", got)
 	}
 }
+
+func TestSetStatusOfAWithdrawnApplication(t *testing.T) {
+	r := newRig(t)
+	r.cycle("fall-2026", closes)
+	id := r.application("member-1", "withdrawn")
+
+	for _, status := range []buzzv1.CommitteeStatus{interviewing, accepted, declined} {
+		_, err := setStatus(r, id, status)
+		rpctest.Refused(t, "call", err, connect.CodeFailedPrecondition, "They withdrew this application.")
+	}
+	if got := r.status(id); got != "withdrawn" {
+		t.Errorf("status = %q", got)
+	}
+	if len(r.audit()) != 0 || len(r.mail.sent) != 0 {
+		t.Errorf("audit = %+v, mail = %v", r.audit(), r.mail.sent)
+	}
+	// The officer's own "withdrawn", sent again after a lost answer.
+	ok(t, of(setStatus(r, id, buzzv1.CommitteeStatus_COMMITTEE_STATUS_WITHDRAWN)))
+
+	// Applying again brings it back to the inbox, where it can be decided.
+	ok(t, of(r.member().Submit(t.Context(), connect.NewRequest(treasury()))))
+	ok(t, of(setStatus(r, id, interviewing)))
+}

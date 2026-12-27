@@ -1838,7 +1838,8 @@ export const CommitteeService: GenService<{
   },
   /**
    * SetStatus moves an application. An acceptance or a decline emails the
-   * applicant after the change commits; the Notice says how that went.
+   * applicant after the change commits; the Notice says how that went. A
+   * withdrawn application is refused (failed precondition) any other status.
    *
    * @generated from rpc buzz.v1.CommitteeService.SetStatus
    */
