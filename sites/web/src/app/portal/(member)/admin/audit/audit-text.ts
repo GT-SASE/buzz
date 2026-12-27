@@ -1,7 +1,7 @@
 import type { UserRole } from "@buzz/auth/roles";
 
 import { roleLabel } from "~/app/portal/_lib/roles";
-import { fromLocalInputValue } from "~/app/portal/_lib/format";
+import { formatEventTime, fromLocalInputValue } from "~/app/portal/_lib/format";
 import type { AuditAction, PointsSource } from "./actions";
 
 /** Rows per page, on the server prefetch and the client list alike. */
@@ -81,9 +81,7 @@ const rows = (value: unknown) => {
 };
 
 const when = (value: unknown) =>
-  typeof value === "string"
-    ? value.slice(0, 16).replace("T", " ") + " UTC"
-    : "unset";
+  typeof value === "string" ? formatEventTime(value) : "unset";
 
 const winners = (value: unknown) =>
   `${text(value)} ${value === 1 ? "winner" : "winners"}`;

@@ -379,8 +379,8 @@ describe("the roster's export", () => {
     expect(downloads[0]).toEqual({
       name: "chapter-roster.csv",
       csv: [
-        "Name|Email|Role|Points|Events|Last check-in",
-        "Ada|ada@gatech.edu|Officer|30|3|2026-11-01T16:00:00.000Z",
+        "Name|Email|Role|Points|Events|Last check-in (Atlanta time)",
+        "Ada|ada@gatech.edu|Officer|30|3|2026-11-01 11:00",
         "|bo@gatech.edu|Member|0|0|",
       ].join("\n"),
     });

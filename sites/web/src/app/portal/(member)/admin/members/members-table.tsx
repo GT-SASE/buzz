@@ -17,7 +17,7 @@ import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { ruledList } from "~/app/portal/_components/styles";
 import { downloadCsv, toCsv } from "~/app/portal/_lib/csv";
-import { formatDate } from "~/app/portal/_lib/format";
+import { formatCsvTime, formatDate } from "~/app/portal/_lib/format";
 import { roleLabel } from "~/app/portal/_lib/roles";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -255,14 +255,23 @@ export function MembersTable() {
       downloadCsv(
         exportFilename(term),
         toCsv([
-          ["Name", "Email", "Role", "Points", "Events", "Last check-in"],
+          [
+            "Name",
+            "Email",
+            "Role",
+            "Points",
+            "Events",
+            "Last check-in (Atlanta time)",
+          ],
           ...rows.map((row) => [
             row.name ?? "",
             row.email,
             roleLabel(roleName(row.role)),
             row.totalPoints,
             row.totalEvents,
-            maybeInstant(row.lastCheckInAt)?.toISOString() ?? "",
+            row.lastCheckInAt
+              ? formatCsvTime(maybeInstant(row.lastCheckInAt)!)
+              : "",
           ]),
         ]),
       );
