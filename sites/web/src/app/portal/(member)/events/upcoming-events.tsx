@@ -63,7 +63,9 @@ function EventRow({
             {event.title}
           </h2>
           {event.location && (
-            <p className="text-ink-muted text-sm">{event.location}</p>
+            <p className="text-ink-muted text-sm break-words">
+              {event.location}
+            </p>
           )}
         </div>
         {event.attendedAt ? (
@@ -83,7 +85,9 @@ function EventRow({
       </div>
 
       {event.description && (
-        <p className="text-ink-muted text-body-sm mt-2">{event.description}</p>
+        <p className="text-ink-muted text-body-sm mt-2 break-words whitespace-pre-line">
+          {event.description}
+        </p>
       )}
 
       {canRsvp && event.seatsLeft !== null && !event.rsvpedAt && (
@@ -173,7 +177,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
               ))}
             </div>
           </div>
-        ) : upcoming.error ? (
+        ) : upcoming.data === undefined ? (
           <QueryError query={upcoming} />
         ) : upcoming.data.length === 0 ? (
           <div className={emptyPanel}>

@@ -49,7 +49,7 @@ function Answer({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <p className="text-body-sm text-navy-deep font-bold">{label}</p>
-      <p className="text-navy-deep text-body mt-2 whitespace-pre-wrap">
+      <p className="text-navy-deep text-body mt-2 wrap-anywhere whitespace-pre-wrap">
         {value}
       </p>
     </div>

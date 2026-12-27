@@ -240,11 +240,11 @@ export function KinGroupManager({
   if (groups.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
   }
-  if (groups.error) {
+  if (groups.data === undefined) {
     return <QueryError query={groups} variant="card" />;
   }
 
-  const all = groups.data ?? [];
+  const all = groups.data;
 
   return (
     <section aria-labelledby="kin-groups-admin">

@@ -544,6 +544,8 @@ function EventDialog({
       <DialogContent
         ref={fitAboveKeyboard}
         onCloseAutoFocus={onCloseAutoFocus}
+        // A stray click outside must not throw away a half-typed event.
+        onInteractOutside={(outside) => outside.preventDefault()}
         className="portal-sheet max-h-[85vh] overflow-y-auto sm:max-w-2xl"
       >
         <DialogHeader>
@@ -651,7 +653,11 @@ function EventActions({
   const toggle = useMutation(EventService.method.setCheckInEnabled, {
     onSuccess: async (updated) => {
       toast.success(
-        updated.checkInEnabled ? "Check-in is open." : "Check-in is closed.",
+        !updated.checkInEnabled
+          ? "Check-in is closed."
+          : event.notYetOpen
+            ? `Check-in opens ${formatEventTime(event.opensAt)}.`
+            : "Check-in is open.",
       );
       actions.onToggled(event.id, updated.checkInEnabled);
       await refresh();

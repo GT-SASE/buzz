@@ -90,7 +90,7 @@ function RunForPosition({ position }: { position: Position }) {
         <Badge variant="secondary">
           {candidacyLabel[position.mine.status]}
         </Badge>
-        <p className="text-ink-muted text-body-sm mt-2 italic">
+        <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere italic">
           {position.mine.statement}
         </p>
         <ConfirmDialog
@@ -138,6 +138,7 @@ function RunForPosition({ position }: { position: Position }) {
       <Label htmlFor={fieldId}>Why you, in a few sentences</Label>
       <Textarea
         id={fieldId}
+        autoFocus
         required
         maxLength={1000}
         rows={4}

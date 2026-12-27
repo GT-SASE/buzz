@@ -14,7 +14,7 @@ import { MembersTable } from "./members-table";
 import { RosterMetrics } from "./roster-metrics";
 
 export const metadata: Metadata = {
-  title: "Roster",
+  title: "Members",
 };
 
 export default function AdminMembersPage() {
@@ -41,7 +41,7 @@ async function AdminMembersBody() {
   return (
     <HydrateClient>
       <div className={page}>
-        <PageTitle title="Roster" />
+        <PageTitle title="Members" />
         {/* The search and the list are the job; the figures can wait. */}
         <RosterMetrics>
           <MembersTable />

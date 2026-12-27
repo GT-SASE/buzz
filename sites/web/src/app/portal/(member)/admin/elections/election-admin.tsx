@@ -231,11 +231,13 @@ function Confirm({
 
 function ElectionPanel({
   election,
-  readOnly,
+  past,
   outlined,
 }: {
   election: Election;
-  readOnly: boolean;
+  /** An earlier year's, which members' pages no longer show: it can only be
+   *  finished or deleted. */
+  past: boolean;
   /** The one being run now: the screen's navy outline. */
   outlined: boolean;
 }) {
@@ -368,7 +370,7 @@ function ElectionPanel({
                       <p className="text-ink-muted text-body-sm mt-2 italic">
                         {candidate.statement}
                       </p>
-                      {!readOnly && election.phase === "nominating" && (
+                      {!past && election.phase === "nominating" && (
                         <div className="mt-2 flex flex-wrap gap-2">
                           {candidate.status !== "approved" && (
                             <Action
@@ -417,15 +419,17 @@ function ElectionPanel({
         </div>
       )}
 
-      {!readOnly && (next ?? election.phase === "voting") && (
+      {(next ?? election.phase === "voting") && (
         <div className="border-sand mt-5 flex flex-wrap gap-2 border-t pt-4">
-          {(election.phase === "nominating" || election.phase === "voting") && (
-            <ScheduleDialog election={election} disabled={busy} />
-          )}
-          {election.phase === "nominating" && (
+          {!past &&
+            (election.phase === "nominating" ||
+              election.phase === "voting") && (
+              <ScheduleDialog election={election} disabled={busy} />
+            )}
+          {!past && election.phase === "nominating" && (
             <PositionsDialog election={election} disabled={busy} />
           )}
-          {next && (
+          {next && !(past && next.to === "voting") && (
             <Confirm
               trigger={next.label}
               title={`${next.label}?`}
@@ -447,7 +451,7 @@ function ElectionPanel({
               }
             />
           )}
-          {election.phase === "voting" && (
+          {!past && election.phase === "voting" && (
             <Confirm
               trigger="Back to nominations"
               title="Reopen nominations?"
@@ -498,10 +502,10 @@ export function ElectionAdmin({
     { year },
     { select: adminElections },
   );
-  const readOnly = year !== currentYear;
-  const running = readOnly
-    ? undefined
-    : list.data?.find((election) => election.phase !== "published");
+  const past = year !== currentYear;
+  const running = list.data?.find((election) => election.phase !== "published");
+  // An earlier year still has an election to close or publish until it does.
+  const readOnly = past && list.data !== undefined && !running;
 
   return (
     <>
@@ -522,10 +526,10 @@ export function ElectionAdmin({
           </Select>
           {readOnly && <p className="text-ink-muted text-body-sm">Read only</p>}
         </div>
-        {!readOnly && <CreateElection />}
+        {!past && <CreateElection />}
       </div>
 
-      {!readOnly &&
+      {!past &&
         list.data?.some((election) => election.phase === "published") && (
           <p className="text-navy-deep text-body mb-5">
             Winning a seat does not give officer access.{" "}
@@ -551,11 +555,11 @@ export function ElectionAdmin({
             </div>
           ))}
         </div>
-      ) : list.error ? (
+      ) : list.data === undefined ? (
         <QueryError query={list} />
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">
-          {readOnly ? `No elections in ${year}.` : "No elections yet."}
+          {past ? `No elections in ${year}.` : "No elections yet."}
         </p>
       ) : (
         <ul className="grid gap-8">
@@ -563,13 +567,13 @@ export function ElectionAdmin({
             <ElectionPanel
               key={election.id}
               election={election}
-              readOnly={readOnly}
+              past={past}
               outlined={election.id === running?.id}
             />
           ))}
         </ul>
       )}
-      {!readOnly && <BoardPhotos />}
+      {!past && <BoardPhotos />}
     </>
   );
 }

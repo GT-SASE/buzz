@@ -81,7 +81,9 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
           {formatEventTime(event.startsAt)}
         </p>
         {event.location && (
-          <p className="text-ink-muted text-[0.9375rem]">{event.location}</p>
+          <p className="text-ink-muted text-[0.9375rem] break-words">
+            {event.location}
+          </p>
         )}
         {waitlisted ? (
           <p className="text-ink-muted text-[0.8125rem] font-bold">
@@ -122,7 +124,8 @@ export function HomeUpcoming() {
       </div>
     );
   }
-  if (upcoming.error) return <QueryError query={upcoming} className="py-4" />;
+  if (upcoming.data === undefined)
+    return <QueryError query={upcoming} className="py-4" />;
 
   const rows = upcoming.data
     .filter((event) => !event.checkInOpen)

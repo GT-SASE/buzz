@@ -7,11 +7,6 @@ import { CheckInQr } from "~/app/portal/_components/check-in-qr";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
-/** "ABCD2345EFGH6789" as "ABCD 2345 EFGH 6789", for reading aloud and typing. */
-function groupCode(code: string) {
-  return code.replace(/(.{4})(?=.)/g, "$1 ");
-}
-
 /**
  * Failed tries in a row before the QR says it cannot load. The query retries
  * for good, so it never settles into `isError`, and the count of the current
@@ -35,15 +30,10 @@ const FAILURES_BEFORE_NOTICE = 3;
 export function RotatingCheckInQr({
   eventId,
   className,
-  showCode = false,
-  codeClassName,
   statusClassName,
 }: {
   eventId: string;
   className?: string;
-  /** Also print the code, for a member who cannot scan. */
-  showCode?: boolean;
-  codeClassName?: string;
   /** The size of the notice that the code could not be loaded. */
   statusClassName?: string;
 }) {
@@ -92,19 +82,8 @@ export function RotatingCheckInQr({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center">
       <CheckInQr code={data.code} className={className} />
-      {showCode && (
-        <p
-          className={cn(
-            "font-mono text-lg font-semibold tracking-widest tabular-nums",
-            codeClassName,
-          )}
-        >
-          <span className="sr-only">Code to type: </span>
-          {groupCode(data.code)}
-        </p>
-      )}
     </div>
   );
 }

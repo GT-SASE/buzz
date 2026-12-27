@@ -25,6 +25,12 @@ export function seatsLabel(group: Group) {
   return `${group.memberCount} of ${group.capacity} seats`;
 }
 
+const isFull = (group: Group) =>
+  group.capacity !== null && group.memberCount >= group.capacity;
+
+/** Whether a member who is signed up and in no group can join this one. */
+export const openToJoin = (group: Group) => group.isOpen && !isFull(group);
+
 export function KinGroups({
   signedUp,
   term,
@@ -83,14 +89,17 @@ export function KinGroups({
     );
   }
 
-  if (groups.error || myGroup.error) {
+  if (groups.data === undefined || myGroup.data === undefined) {
     return (
-      <QueryError query={groups.error ? groups : myGroup} className="mt-10" />
+      <QueryError
+        query={groups.data === undefined ? groups : myGroup}
+        className="mt-10"
+      />
     );
   }
 
-  const mine = myGroup.data ?? null;
-  const all = groups.data ?? [];
+  const mine = myGroup.data;
+  const all = groups.data;
   const standings = [...all]
     .filter((group) => group.memberCount > 0)
     .sort((a, b) => b.points - a.points);
@@ -183,10 +192,9 @@ export function KinGroups({
         ) : (
           <ul className={cn(ruledList, "mt-4")}>
             {all.map((group) => {
-              const full =
-                group.capacity !== null && group.memberCount >= group.capacity;
+              const full = isFull(group);
               const isMine = mine?.id === group.id;
-              const canJoin = signedUp && !mine && group.isOpen && !full;
+              const canJoin = signedUp && !mine && openToJoin(group);
 
               return (
                 <li key={group.id} className="py-4">

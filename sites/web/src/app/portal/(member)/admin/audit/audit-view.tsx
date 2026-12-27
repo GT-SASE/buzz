@@ -9,7 +9,12 @@ import type { AuditAction, PointsSource } from "./actions";
 import { AuditService } from "@buzz/contract/gen/buzz/v1/audit_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { Action, Field, inputClass } from "~/app/portal/_components/controls";
+import {
+  Action,
+  Field,
+  inputClass,
+  PageButton,
+} from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { choice, ruledList } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
@@ -123,20 +128,20 @@ function Pager({
       </p>
       {paged && (
         <div className="flex items-center gap-2">
-          <Action
+          <PageButton
             disabled={stale || offset === 0}
             onClick={() => onGo(Math.max(0, offset - PAGE_SIZE))}
             className="min-h-11 px-4 text-sm font-semibold"
           >
             Previous
-          </Action>
-          <Action
+          </PageButton>
+          <PageButton
             disabled={stale || offset + PAGE_SIZE >= total}
             onClick={() => onGo(offset + PAGE_SIZE)}
             className="min-h-11 px-4 text-sm font-semibold"
           >
             Next
-          </Action>
+          </PageButton>
         </div>
       )}
     </div>

@@ -127,6 +127,33 @@ describe("the committee application form on Go", () => {
     expect(screen.getByText(/Ask an officer for any changes/)).toBeTruthy();
   });
 
+  it("keeps what is typed when reading the application again fails", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const { queryClient } = renderWithRpc(
+      <CommitteeApplyForm discordHref="" />,
+      (router) =>
+        router.service(CommitteeService, {
+          mine: () => {
+            if (down)
+              throw new ConnectError("Backend unavailable.", Code.Unavailable);
+            return mine(CommitteeStatus.SUBMITTED);
+          },
+        }),
+    );
+    const handle =
+      await screen.findByLabelText<HTMLInputElement>("Discord handle");
+    await user.type(handle, "x");
+
+    down = true;
+    await act(() => queryClient.invalidateQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Discord handle").value,
+    ).toBe("ada#0001x");
+  });
+
   it("sends the answers as they are typed, then reads the application again", async () => {
     const user = userEvent.setup();
     renderWithRpc(
