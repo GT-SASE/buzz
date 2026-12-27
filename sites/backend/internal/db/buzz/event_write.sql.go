@@ -155,6 +155,31 @@ func (q *Queries) EventEditMany(ctx context.Context, edits []byte) ([]BuzzEvent,
 	return items, nil
 }
 
+const eventFeedbackSave = `-- name: EventFeedbackSave :exec
+INSERT INTO buzz_event_feedback ("eventId", "userId", rating, comment)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT ("eventId", "userId") DO UPDATE SET
+  rating = EXCLUDED.rating, comment = EXCLUDED.comment, "updatedAt" = now()
+`
+
+type EventFeedbackSaveParams struct {
+	EventID string
+	UserID  string
+	Rating  int32
+	Comment pgtype.Text
+}
+
+// A member's answer for an event; a second one replaces the first.
+func (q *Queries) EventFeedbackSave(ctx context.Context, arg EventFeedbackSaveParams) error {
+	_, err := q.db.Exec(ctx, eventFeedbackSave,
+		arg.EventID,
+		arg.UserID,
+		arg.Rating,
+		arg.Comment,
+	)
+	return err
+}
+
 const eventIDsHeldBy = `-- name: EventIDsHeldBy :many
 SELECT "eventId" FROM buzz_event_rsvp r WHERE r."userId" = $1
 UNION

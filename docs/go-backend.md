@@ -407,6 +407,12 @@ Each event has a stored key. The code on the slide is that key plus a signature 
 
 A series is a set of ordinary event rows, made together. "The same time each week" means the same time on the clock in Atlanta, so an 8 pm meeting stays at 8 pm when the clocks change. An edit applies to one event or to it and every later one.
 
+### Feedback
+
+- A member can send or change it only for an event they checked in to that is not archived, from its start until 14 days after. `feedbackRefusal` in `internal/rpc/event/feedback.go` is the rule.
+- Officers get the count, and from the third answer the average, the count of each rating and the comments. No response says who wrote what or when, comments are in alphabetical order, and saving writes no audit row.
+- Removing an account deletes its answers. Removing a check-in does not, or the change in the totals would show which answer was theirs.
+
 ### The calendar feed
 
 - `/events.ics` is the feed people subscribe to. Vercel's cache keeps it for an hour.

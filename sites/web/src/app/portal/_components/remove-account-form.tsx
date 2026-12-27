@@ -10,8 +10,8 @@ export function RemovalTerms({ whose }: { whose: "your" | "their" }) {
   return (
     <ul className="text-ink-muted text-body-sm list-disc space-y-1 pl-5">
       <li>
-        Deleted: {whose} name, email, photo, resume, graduation year, settings
-        and sign-ins.
+        Deleted: {whose} name, email, photo, resume, graduation year, event
+        feedback, settings and sign-ins.
       </li>
       <li>
         Cancelled: RSVPs, waitlist places, SASE KIN and mentorship sign-ups,

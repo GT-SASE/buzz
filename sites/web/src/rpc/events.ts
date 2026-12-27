@@ -11,9 +11,11 @@ import {
   type EventDetail,
   type EventListed,
   type EventPeek,
+  type EventServiceFeedbackResponse,
   type EventServiceGetByIdResponse,
   type EventServiceHomeResponse,
   type EventServiceListAllResponse,
+  type EventServicePendingFeedbackResponse,
   type EventSeries,
   type EventSignup,
   type EventServiceUpcomingResponse,
@@ -230,6 +232,20 @@ export type UpcomingEvent = ReturnType<typeof upcomingEvent>;
 
 export const upcomingEvents = (answer: EventServiceUpcomingResponse) =>
   answer.events.map(upcomingEvent);
+
+/** The newest event the member can still rate, or null. */
+export function eventToRate(answer: EventServicePendingFeedbackResponse) {
+  const event = answer.events[0];
+  return event ? { id: event.id, title: event.title } : null;
+}
+
+/** An event's answers added up. `average` is null until enough have answered. */
+export const eventFeedback = (answer: EventServiceFeedbackResponse) => ({
+  count: answer.count,
+  average: orNull(answer.average),
+  ratings: answer.ratings,
+  comments: answer.comments,
+});
 
 /** What the check-in confirm screen names, or null for a code that admits to nothing. */
 export function peekedEvent(answer: { event?: EventPeek }) {
