@@ -16,7 +16,7 @@ import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
@@ -34,9 +34,17 @@ type Draft = {
   slug: string;
   description: string;
   body: string;
+  /** The saved text this was edited from. Empty before the first save. */
+  revision: string;
 };
 
-const blank: Draft = { title: "", slug: "", description: "", body: "" };
+const blank: Draft = {
+  title: "",
+  slug: "",
+  description: "",
+  body: "",
+  revision: "",
+};
 
 const STALE = "The public site may take a moment to update.";
 
@@ -66,6 +74,7 @@ function PageForm({ saved }: { saved: Page | null }) {
         slug: saved.draft.slug,
         description: saved.draft.description,
         body: saved.draft.body,
+        revision: saved.draft.revision,
       }
     : blank;
   const slugEdited = useRef(saved !== null);
@@ -153,12 +162,20 @@ function PageForm({ saved }: { saved: Page | null }) {
     try {
       let id = saved?.id ?? createdId.current;
       let published: { slug: string; revalidate: string[] } | undefined;
-      if (id) await saveDraft.mutateAsync({ id, ...fields() });
-      else {
+      let sent = draft;
+      if (id) {
+        const { revision } = await saveDraft.mutateAsync({
+          id,
+          ...fields(),
+          expectedRevision: draft.revision,
+        });
+        sent = { ...draft, revision };
+        set("revision", revision);
+      } else {
         id = (await create.mutateAsync(fields())).id;
         createdId.current = id;
       }
-      markSaved(draft);
+      markSaved(sent);
       if (andPublish) {
         published = await publish.mutateAsync({ id });
         toast.success(`Published at /${published.slug}.`);
@@ -169,6 +186,8 @@ function PageForm({ saved }: { saved: Page | null }) {
       if (!saved) router.replace(`/portal/admin/pages/${id}`);
     } catch (error) {
       fail(error);
+      // Their version, for the notice.
+      if (isConflict(error)) await invalidate(PageService.method.byId);
     }
   };
 
@@ -227,7 +246,9 @@ function PageForm({ saved }: { saved: Page | null }) {
           >
             {status}
           </p>
-          {changed && <ChangedElsewhere what="this page" onLoad={load} />}
+          {changed && (
+            <ChangedElsewhere what="this page" refused onLoad={load} />
+          )}
           <Field label="Title" htmlFor="page-title">
             <input
               id="page-title"

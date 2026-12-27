@@ -82,7 +82,8 @@ func assignStartingOwners(ctx context.Context, fc *FinishContext, event bot.Disc
 			continue
 		}
 		notes = append(notes, join(events.StepName(pick.kind), lit(": "), person, lit(".")))
-		if result != bot.AlreadyOn {
+		// With no post yet, someone put on by an earlier try has not been told.
+		if result != bot.AlreadyOn || event.ThreadStatus == bot.DiscordBotThreadStatusPending {
 			started = append(started, pick)
 		}
 	}
