@@ -222,7 +222,7 @@ func TestUpdateRefusesAChangeToATimeSomeoneElseMoved(t *testing.T) {
 
 	update(t, officer, move(time.Hour))
 	_, err := officer.Update(t.Context(), req(move(2*time.Hour)))
-	failedWith(t, "a second move", err, connect.CodeAborted, "Someone else changed the time after you opened this event.")
+	failedWith(t, "a second move", err, connect.CodeAborted, "The time changed after you opened this event.")
 	if got, want := f.startsAtOf(b.ID), b.StartsAt.Add(time.Hour); !got.Equal(want) {
 		t.Errorf("starts at %v, want the first move's %v", got, want)
 	}

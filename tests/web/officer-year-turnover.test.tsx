@@ -166,6 +166,7 @@ describe("an earlier school year's election", () => {
       {},
       { timeout: 10_000 },
     );
+    expect(dialog.textContent).toContain("Members do not see the counts.");
     await user.click(
       within(dialog).getByRole("button", { name: "Publish results" }),
     );

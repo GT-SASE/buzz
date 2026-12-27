@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { isRefused } from "~/rpc/errors";
 import { ruledList } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
@@ -124,7 +125,7 @@ export function HomeUpcoming() {
       </div>
     );
   }
-  if (upcoming.data === undefined)
+  if (upcoming.data === undefined || isRefused(upcoming.error))
     return <QueryError query={upcoming} className="py-4" />;
 
   const rows = upcoming.data

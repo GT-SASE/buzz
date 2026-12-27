@@ -41,7 +41,7 @@ import {
 import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isNotFound } from "~/rpc/errors";
+import { errorText, isNotFound, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { graduationYears, memberDetail, type HistoryRow } from "~/rpc/shapes-a";
 import { revalidateBoard } from "../../elections/revalidate-board";
@@ -363,7 +363,7 @@ export function MemberDetail({
     return <MemberSkeleton />;
   }
 
-  if (detail.data === undefined) {
+  if (detail.data === undefined || isRefused(detail.error)) {
     return isNotFound(detail.error) ? (
       <div role="status">
         <EmptyState title="Member not found" headingLevel="h2">

@@ -15,7 +15,7 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 import { toGroups, toMyGroup, type Group } from "~/rpc/mentorship";
@@ -89,10 +89,19 @@ export function KinGroups({
     );
   }
 
-  if (groups.data === undefined || myGroup.data === undefined) {
+  if (
+    groups.data === undefined ||
+    myGroup.data === undefined ||
+    isRefused(groups.error) ||
+    isRefused(myGroup.error)
+  ) {
     return (
       <QueryError
-        query={groups.data === undefined ? groups : myGroup}
+        query={
+          groups.data === undefined || isRefused(groups.error)
+            ? groups
+            : myGroup
+        }
         className="mt-10"
       />
     );

@@ -48,7 +48,7 @@ import {
 } from "~/rpc/elections";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { timestampOrUnset } from "~/rpc/events";
 import {
   ExportTally,
@@ -435,7 +435,9 @@ function ElectionPanel({
               title={`${next.label}?`}
               body={
                 <>
-                  {next.body}
+                  {past && next.to === "published"
+                    ? "Updates the public board and emails the members who could vote. Members do not see the counts."
+                    : next.body}
                   {next.to === "voting" && (
                     <WinnersToCheck positions={election.positions} />
                   )}
@@ -555,7 +557,7 @@ export function ElectionAdmin({
             </div>
           ))}
         </div>
-      ) : list.data === undefined ? (
+      ) : list.data === undefined || isRefused(list.error) ? (
         <QueryError query={list} />
       ) : list.data.length === 0 ? (
         <p className="text-ink-muted text-body">

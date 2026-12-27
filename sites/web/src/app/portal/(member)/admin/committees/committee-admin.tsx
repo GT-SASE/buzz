@@ -32,7 +32,7 @@ import { committees, type PublicCommitteeId } from "~/data/committees";
 import { previousSemester, semester as semesterOf } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
 import { useInvalidate } from "~/rpc/invalidate";
 import { CommitteeInbox } from "./committee-inbox";
@@ -317,7 +317,7 @@ export function CommitteeAdmin() {
   if (cycles.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
   }
-  if (cycles.data === undefined) {
+  if (cycles.data === undefined || isRefused(cycles.error)) {
     return <QueryError query={cycles} variant="card" />;
   }
 

@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -97,6 +97,35 @@ beforeEach(() => {
   toasts.error = [];
 });
 afterEach(cleanup);
+
+describe("reading a member again", () => {
+  it.each([
+    ["the officer lost access", Code.PermissionDenied, "Refused."],
+    ["the member was removed", Code.NotFound, "Member not found"],
+  ])("takes the details off the screen when %s", async (_, code, text) => {
+    let refused = false;
+    const { queryClient } = renderWithRpc(
+      <MemberDetail memberId="m1" canManageRoles={false} />,
+      (router) =>
+        router.service(MemberService, {
+          byId: () => {
+            if (refused) throw new ConnectError("Refused.", code);
+            return {
+              member: { id: "m1", name: "Ada", email: "ada@gatech.edu" },
+            };
+          },
+          graduationYears: () => ({ years: {} }),
+        }),
+    );
+    expect((await screen.findAllByText("ada@gatech.edu")).length).not.toBe(0);
+
+    refused = true;
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText("ada@gatech.edu")).toBeNull();
+  });
+});
 
 describe("an officer's changes to a member", () => {
   it("closes the role dialog and says why when the change is refused", async () => {

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { PageTitle } from "~/app/portal/_components/page-title";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { isRefused } from "~/rpc/errors";
 import {
   checkInAction,
   emptyPanel,
@@ -177,7 +178,7 @@ export function UpcomingEvents({ focusId }: { focusId?: string }) {
               ))}
             </div>
           </div>
-        ) : upcoming.data === undefined ? (
+        ) : upcoming.data === undefined || isRefused(upcoming.error) ? (
           <QueryError query={upcoming} />
         ) : upcoming.data.length === 0 ? (
           <div className={emptyPanel}>
