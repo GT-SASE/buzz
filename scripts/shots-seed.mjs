@@ -119,10 +119,16 @@ const events = [
   {
     id: "past1",
     title: "Study night before finals",
-    at: inTerm(0.95),
+    at: ahead(-2),
     location: "Van Leer C457",
     checkIns: [0, 1, ...range(5, 16)],
     rsvps: range(0, 9),
+  },
+  {
+    id: "past5",
+    title: "Professional development night with engineers from several companies",
+    at: ahead(-5),
+    checkIns: range(0, 6),
   },
   {
     id: "past2",
@@ -324,6 +330,11 @@ await sql.begin(async (tx) => {
     await tx`insert into buzz_page_version ("pageId", number, slug, title, description, body, "createdById", "publishedAt")
       values (${id}, 1, ${slug}, ${title}, ${description}, ${body}, ${officer.id}, ${published ? now : null})`;
   }
+
+  const said = ["Loved the officer awards.", "More vegetarian food next time, please.", null, "The room was full by six and people stood at the back for the whole meeting, so a bigger one would help.", null];
+  for (const [i, comment] of said.entries())
+    await tx`insert into buzz_event_feedback ("eventId", "userId", rating, comment)
+      values ('shots-event-open', ${people[i + 2].id}, ${5 - (i % 3)}, ${comment})`;
 
   const audit = [
     ["event.create", "event", "shots-event-full", events[1].title],

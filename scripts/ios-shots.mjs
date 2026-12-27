@@ -72,6 +72,28 @@ function agent() {
       scrollTo(0, document.documentElement.scrollHeight);
       await wait(900);
     },
+    rate: async () => {
+      const form = document.getElementById("feedback-title").closest("form");
+      await press(form.querySelector('input[value="4"]'));
+      form.scrollIntoView({ block: "center", behavior: "instant" });
+      await wait(500);
+      const sizes = all('input[name="rating"]').map((el) => box(el.parentElement));
+      return { form: box(form), last: sizes.at(-1), first: sizes[0] };
+    },
+    rateSend: async () => {
+      await steps.rate();
+      const text = document.getElementById("feedback-comment");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(text, "Good snacks.");
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(300);
+      await press(named("Send"));
+      return { next: document.querySelector("#feedback-title + p")?.textContent };
+    },
+    results: async () => {
+      document.getElementById("feedback-heading").scrollIntoView({ block: "start", behavior: "instant" });
+      scrollBy({ top: -90, behavior: "instant" });
+      await wait(600);
+    },
     homeTip: async () => {
       const tip = all("details").at(-1);
       tip.open = true;
@@ -257,6 +279,8 @@ const shots = [
   ["public", "signin", "/portal/signin", "top"],
   ["member", "home", "/portal", "top"],
   ["member", "home-end", "/portal", "bottom"],
+  ["member", "home-rate", "/portal", "rate"],
+  ["officer", "feedback", `/portal/admin/events/${open}`, "results"],
   ["member", "home-tip", "/portal", "homeTip"],
   ["member", "menu", "/portal", "menu"],
   ["member", "check-in", "/portal/check-in", "top"],
@@ -285,6 +309,7 @@ const shots = [
   ["officer", "members", "/portal/admin/members", "top"],
   ["officer", "kin", "/portal/admin/mentorship", "top"],
   ["officer", "kin-more-last", "/portal/admin/mentorship", "moreLast"],
+  ["member", "home-rate-sent", "/portal", "rateSend"],
 ];
 
 const lines = [];
