@@ -210,13 +210,13 @@ function ApplicationBody({
                   {statusLabel[status]}
                 </Action>
               );
-              // A decision emails the applicant and cannot be recalled, so it
-              // asks first.
+              // A decision may email the applicant, which cannot be recalled, so
+              // it asks first.
               return decision ? (
                 <ConfirmDialog
                   key={status}
                   title={`Mark this application ${statusLabel[status].toLowerCase()}?`}
-                  body={`${row.name ?? row.email} gets an email with the decision.`}
+                  body={`Tell ${row.name ?? row.email} the decision yourself too.`}
                   action={`Mark ${statusLabel[status].toLowerCase()}`}
                   danger={status === "declined"}
                   onConfirm={() => onStatus(status)}
