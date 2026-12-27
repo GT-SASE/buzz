@@ -45,7 +45,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const mount = () => render(<HomeFeedback />, { wrapper: rpc.wrapper });
+const mount = () =>
+  render(
+    <main id="content" tabIndex={-1}>
+      <HomeFeedback />
+    </main>,
+    { wrapper: rpc.wrapper },
+  );
 const send = () => screen.getByRole("button", { name: "Send" });
 
 describe("the home's feedback card", () => {
@@ -62,6 +68,7 @@ describe("the home's feedback card", () => {
     await user.click(send());
 
     await waitFor(() => expect(screen.queryByText("GBM 4")).toBeNull());
+    expect(document.activeElement?.id).toBe("content");
     expect(submitted.mock.calls[0]?.[0]).toMatchObject({
       eventId: "e1",
       rating: 4,

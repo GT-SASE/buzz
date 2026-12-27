@@ -14,6 +14,14 @@ import { useInvalidate } from "~/rpc/invalidate";
 
 const RATINGS = [1, 2, 3, 4, 5];
 
+/** Sending removes the form and its button, so focus goes to the page instead. */
+function keepFocus(form: HTMLFormElement) {
+  return () => {
+    if (form.contains(document.activeElement))
+      document.getElementById("content")?.focus({ preventScroll: true });
+  };
+}
+
 function FeedbackForm({ eventId, title }: { eventId: string; title: string }) {
   const invalidate = useInvalidate();
   const [rating, setRating] = useState(0);
@@ -27,6 +35,7 @@ function FeedbackForm({ eventId, title }: { eventId: string; title: string }) {
 
   return (
     <form
+      ref={keepFocus}
       aria-labelledby="feedback-title"
       className="border-sand grid gap-3 border-y py-4"
       onSubmit={(event) => {
