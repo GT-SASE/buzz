@@ -179,6 +179,57 @@ describe("CheckInForm", () => {
     expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
   });
 
+  it("says check-in has yet to open, not that it closed, for a code scanned early", async () => {
+    peek.event = {
+      title: "Fall GBM",
+      startsAt: timestampFromDate(new Date(Date.now() + 3 * 60 * 60 * 1000)),
+      pointsValue: 15,
+      checkInOpen: false,
+    };
+    mount("ABCD2345");
+    expect(
+      await screen.findByText("Check-in opens two hours before the start."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
+  });
+
+  it("tells a member who is already in so, without calling it a failure", async () => {
+    const user = userEvent.setup();
+    checkIn.mockImplementationOnce(() =>
+      Promise.reject(
+        new ConnectError(
+          "You are already checked in to this event.",
+          Code.AlreadyExists,
+        ),
+      ),
+    );
+    mount("ABCD2345");
+
+    await user.click(screen.getByRole("button", { name: "Check in" }));
+
+    expect(await screen.findByText("Already checked in")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See your card" })).toBeTruthy();
+    expect(screen.queryByText("Not checked in")).toBeNull();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("sends the same code again after the connection dropped", async () => {
+    const user = userEvent.setup();
+    checkIn.mockImplementationOnce(() =>
+      Promise.reject(new ConnectError("Load failed", Code.Unknown)),
+    );
+    mount("ABCD2345");
+
+    await user.click(screen.getByRole("button", { name: "Check in" }));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("+15")).toBeTruthy();
+    expect(checkIn.mock.calls.map(([request]) => request.code)).toEqual([
+      "ABCD2345",
+      "ABCD2345",
+    ]);
+  });
+
   it("reads a scanned #code= and clears it from the address bar once used", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/portal/check-in#code=ABCD2345");
@@ -227,6 +278,7 @@ describe("CheckInForm", () => {
       description: "Check-in is closed.",
     });
     expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   describe("keyboard and screen-reader focus", () => {

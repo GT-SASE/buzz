@@ -113,6 +113,13 @@ describe("the member's upcoming events", () => {
     expect(screen.getByRole("button", { name: "RSVP" })).toBeTruthy();
   });
 
+  it("offers no RSVP to a member who is already checked in", async () => {
+    events = [{ ...events[0], attendedAt: soon, checkInOpen: true }];
+    mount();
+    expect(await screen.findByText("Checked in")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "RSVP" })).toBeNull();
+  });
+
   it("says there is nothing yet for an empty list", async () => {
     events = [];
     mount();

@@ -52,8 +52,18 @@ function useRefresh() {
   return () => invalidate(ElectionService.method.current);
 }
 
+/** A refusal can mean the election moved on while the page was open. */
+function useFailed() {
+  const refresh = useRefresh();
+  return (error: unknown) => {
+    toast.error(errorText(error));
+    return refresh();
+  };
+}
+
 function RunForPosition({ position }: { position: Position }) {
   const refresh = useRefresh();
+  const failed = useFailed();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState("");
   const nominate = useMutation(ElectionService.method.nominate, {
@@ -63,14 +73,14 @@ function RunForPosition({ position }: { position: Position }) {
       setStatement("");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
   const withdraw = useMutation(ElectionService.method.withdrawNomination, {
     onSuccess: async () => {
       toast.success("Nomination withdrawn.");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
 
   if (position.mine) {
@@ -157,12 +167,13 @@ function RunForPosition({ position }: { position: Position }) {
 
 function useCastVote() {
   const refresh = useRefresh();
+  const failed = useFailed();
   return useMutation(ElectionService.method.vote, {
     onSuccess: async () => {
       toast.success("Vote recorded.");
       await refresh();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: failed,
   });
 }
 
