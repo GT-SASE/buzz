@@ -60,10 +60,10 @@ async function LeaderboardBody({
   const tabs: { period: Period; label: string; note?: string }[] = [
     {
       period: "semester",
-      label: "This semester",
+      label: "Semester",
       note: semesterLabel(semester(now)),
     },
-    { period: "year", label: "This school year", note: schoolYear(now) },
+    { period: "year", label: "School year", note: schoolYear(now) },
     { period: "all", label: "All time" },
   ];
   const current = tabs.find((tab) => tab.period === period)!;
