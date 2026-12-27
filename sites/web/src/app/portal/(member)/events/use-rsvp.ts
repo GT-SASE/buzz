@@ -16,7 +16,7 @@ export function useRsvp() {
     onSuccess: async (result) => {
       if (result.waitlisted) {
         toast.success(
-          `You're on the waitlist, number ${result.waitlistPosition}. We'll email you if a seat opens.`,
+          `You're on the waitlist, number ${result.waitlistPosition}. Open seats go in order.`,
         );
       } else {
         toast.success(

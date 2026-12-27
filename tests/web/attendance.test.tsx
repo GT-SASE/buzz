@@ -138,7 +138,7 @@ describe("Attendance", () => {
     ).toBe("true");
     await screen.findByRole("link", { name: /Spring Kickoff/i });
 
-    await user.click(screen.getByRole("radio", { name: "Last 30 days" }));
+    await user.click(screen.getByRole("radio", { name: "30 days" }));
     await waitFor(() => expect(period.asked).toContain("30d"));
     expect(period.current).toBe("30d");
     expect(period.asked).toEqual(["semester", "30d"]);
