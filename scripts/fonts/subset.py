@@ -197,7 +197,9 @@ def cut(face: Face, data: bytes, wanted: set[int]) -> TTFont:
     options.notdef_outline = False
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6]
     options.name_languages = [0x409]
-    options.drop_tables += ["STAT", "DSIG", "meta"]
+    # STAT stays: without it Safari draws a variable font at its thinnest,
+    # whatever weight and width the CSS asks for.
+    options.drop_tables += ["DSIG", "meta"]
     options.recalc_timestamp = False
 
     font = TTFont(io.BytesIO(data), recalcTimestamp=False, recalcBBoxes=False)
@@ -244,8 +246,9 @@ def verify(face: Face, data: bytes, expected: set[int]) -> None:
         for name in fields:
             kept, original = getattr(font[table], name), getattr(source[table], name)
             assert kept == original, f"{face.slug}: {table}.{name} is {kept}, not {original}"
-    for table in ("fpgm", "prep", "cvt ", "cvar", "hdmx", "VDMX", "LTSH", "STAT"):
+    for table in ("fpgm", "prep", "cvt ", "cvar", "hdmx", "VDMX", "LTSH"):
         assert table not in font, f"{face.slug}: {table} survived"
+    assert "fvar" not in font or "STAT" in font, f"{face.slug}: STAT is gone"
     if "glyf" in font:
         glyf = font["glyf"]
         for name in glyf.keys():
