@@ -1,5 +1,5 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -59,5 +59,27 @@ describe("saving the banner", () => {
     );
     expect(toast.success).toHaveBeenCalledWith("Banner is live.");
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("a banner saved by someone else", () => {
+  it("leaves the typed message alone and says so", async () => {
+    const user = userEvent.setup();
+    let message = "Old";
+    const { queryClient } = renderWithRpc(<AnnouncementForm />, (router) =>
+      router.service(AnnouncementService, {
+        get: () => ({ enabled: true, message }),
+      }),
+    );
+    const field = await screen.findByLabelText<HTMLTextAreaElement>("Message");
+    await user.type(field, " news");
+
+    message = "Theirs";
+    await act(() => queryClient.invalidateQueries());
+
+    expect(
+      await screen.findByText(/Someone else saved the banner\./),
+    ).toBeTruthy();
+    expect(field.value).toBe("Old news");
   });
 });

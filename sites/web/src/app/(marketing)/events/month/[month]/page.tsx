@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { eventMonthPath } from "~/app/portal/_lib/paths";
 import { EventsCalendar } from "~/components/site/month-grid";
+import { notFoundMetadata } from "~/components/site/not-found-body";
 import { getEventDays, getSchoolYearEvents } from "~/data/chapter-events";
 import { site } from "~/data/site";
 import {
@@ -38,7 +39,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { month } = await params;
-  if (!isMonthKey(month)) return {};
+  if (!isMonthKey(month)) return notFoundMetadata;
   const label = monthLabel(month);
   return {
     ...pageMetadata({

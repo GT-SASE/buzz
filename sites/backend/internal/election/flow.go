@@ -120,7 +120,9 @@ type Result struct {
 
 // Advance moves the election one step, the officer's button and the cron alike.
 // It refuses a step that is not the next one (and the way back, which needs
-// that nobody has voted), and a voting phase with nobody approved.
+// that nobody has voted), and a voting phase with nobody approved. An officer
+// cannot open voting after the closing time, and going back clears an opening
+// time that has passed.
 func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 	now := o.Now
 	if now.IsZero() {
@@ -185,6 +187,11 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 		}
 		frozenAt := e.RollFrozenAt
 		if o.To == Voting {
+			// Opened by hand now, the next read would close it with no votes, and
+			// closed cannot be undone. The schedule's catch-up does both on purpose.
+			if !o.Scheduled && e.ClosesAt.Valid && !e.ClosesAt.Time.After(now) {
+				return BadRequest("The closing time has passed. Change it before opening voting.")
+			}
 			approved, err := q.ElectionApprovedCount(ctx, e.ID)
 			if err != nil {
 				return err
@@ -209,7 +216,10 @@ func (f *Flow) Advance(ctx context.Context, o Options) (Result, error) {
 			frozenAt = pgtype.Timestamptz{}
 		}
 
-		if err := q.ElectionSetPhase(ctx, buzz.ElectionSetPhaseParams{Phase: string(o.To), RollFrozenAt: frozenAt, ID: e.ID}); err != nil {
+		if err := q.ElectionSetPhase(ctx, buzz.ElectionSetPhaseParams{
+			Phase: string(o.To), RollFrozenAt: frozenAt, ID: e.ID,
+			ClearOpensAt: back && e.OpensAt.Valid && !e.OpensAt.Time.After(now),
+		}); err != nil {
 			return err
 		}
 		actor := o.ActorID

@@ -97,8 +97,7 @@ export function ScheduleFields({
         />
         <p className="text-ink-muted text-body-sm">
           Leave blank to open and close voting by hand. A set time works by
-          itself, sometimes late, and members are emailed. Ballots always stop
-          at the closing time.
+          itself, sometimes late. Ballots always stop at the closing time.
         </p>
       </div>
       {only !== "closesAt" && (
@@ -182,7 +181,7 @@ export function ScheduleDialog({
           {voting ? "Change closing time" : "Schedule and eligibility"}
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {voting ? "Closing time" : "Schedule and eligibility"}
@@ -358,7 +357,7 @@ export function PositionsDialog({
           Edit positions
         </Action>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Positions</DialogTitle>
           <DialogDescription>Locked once voting opens.</DialogDescription>

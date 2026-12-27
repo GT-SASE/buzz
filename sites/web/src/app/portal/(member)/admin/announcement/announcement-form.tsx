@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 
 import {
@@ -9,8 +9,10 @@ import {
   type AnnouncementServiceGetResponse,
 } from "@buzz/contract/gen/buzz/v1/announcement_pb";
 
+import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
+import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
@@ -18,6 +20,13 @@ import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { HREF_MAX, LABEL_MAX, MESSAGE_MAX } from "./limits";
 import { revalidateAnnouncement } from "./revalidate-announcement";
+
+type Banner = {
+  enabled: boolean;
+  message: string;
+  linkLabel: string;
+  linkHref: string;
+};
 
 export function AnnouncementForm() {
   const saved = useQuery(AnnouncementService.method.get, {});
@@ -31,17 +40,11 @@ export function AnnouncementForm() {
       </div>
     );
   }
-  if (saved.isError) {
+  // Only before the first answer: a failed refetch must not drop what is typed.
+  if (!saved.data) {
     return <QueryError query={saved} className="text-body-sm" />;
   }
-  const { updatedAt } = saved.data;
-  return (
-    // A new version of the banner is a new form, as a new `updatedAt` was.
-    <AnnouncementFields
-      key={updatedAt ? `${updatedAt.seconds}.${updatedAt.nanos}` : "new"}
-      saved={saved.data}
-    />
-  );
+  return <AnnouncementFields saved={saved.data} />;
 }
 
 function AnnouncementFields({
@@ -50,21 +53,14 @@ function AnnouncementFields({
   saved: AnnouncementServiceGetResponse;
 }) {
   const invalidate = useInvalidate();
-  const [draft, setDraft] = useState({
-    enabled: saved.enabled,
-    message: saved.message,
-    linkLabel: saved.linkLabel,
-    linkHref: saved.linkHref,
-  });
-  const set = <K extends keyof typeof draft>(
-    key: K,
-    value: (typeof draft)[K],
-  ) => setDraft((current) => ({ ...current, [key]: value }));
-
   const save = useMutation(AnnouncementService.method.set, {
-    onSuccess: async () => {
+    // The draft as it was sent: more may be typed while the save runs.
+    // Typed, or `draft` and `save` would each be inferred from the other.
+    onMutate: (): Banner => draft,
+    onSuccess: async (_response, _request, sent) => {
+      markSaved(sent);
       toast.success(
-        draft.enabled ? "Banner is live." : "Banner saved and switched off.",
+        sent.enabled ? "Banner is live." : "Banner saved and switched off.",
       );
       await Promise.all([
         invalidate(AnnouncementService.method.get),
@@ -78,6 +74,29 @@ function AnnouncementFields({
     onError: (error) => toast.error(errorText(error)),
   });
 
+  const { draft, setDraft, dirty, changed, markSaved, load } =
+    useServerDraft<Banner>(
+      {
+        enabled: saved.enabled,
+        message: saved.message,
+        linkLabel: saved.linkLabel,
+        linkHref: saved.linkHref,
+      },
+      save.isPending,
+    );
+  const set = <K extends keyof typeof draft>(
+    key: K,
+    value: (typeof draft)[K],
+  ) => setDraft((current) => ({ ...current, [key]: value }));
+
+  // Closing or reloading the tab would drop what is typed.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const message = draft.message.trim();
   const hasLabel = draft.linkLabel.trim() !== "";
   const hasHref = draft.linkHref.trim() !== "";
@@ -85,11 +104,6 @@ function AnnouncementFields({
   // A link needs both halves; Go refuses one without the other, so say so
   // beside the fields instead of after a round trip.
   const halfLink = hasLabel !== hasHref;
-  const dirty =
-    draft.enabled !== saved.enabled ||
-    draft.message !== saved.message ||
-    draft.linkLabel !== saved.linkLabel ||
-    draft.linkHref !== saved.linkHref;
 
   return (
     <form
@@ -101,6 +115,7 @@ function AnnouncementFields({
       }}
     >
       <div className="grid content-start gap-5">
+        {changed && <ChangedElsewhere what="the banner" onLoad={load} />}
         <Field
           label="Message"
           htmlFor="banner-message"

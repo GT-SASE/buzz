@@ -29,6 +29,7 @@ import {
 } from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { committees, type PublicCommitteeId } from "~/data/committees";
+import { previousSemester } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
 import { errorText } from "~/rpc/errors";
@@ -354,7 +355,12 @@ export function CommitteeAdmin() {
           <CycleSettings
             key={`${selected.id}:${new Date(selected.closesAt).getTime()}`}
             cycle={selected}
-            readOnly={selected.id !== data.current && !selected.open}
+            // Next semester's cycle can close before it starts, and reopens.
+            readOnly={
+              !selected.open &&
+              selected.id !== data.current &&
+              previousSemester(selected.id) !== data.current
+            }
           />
         </div>
       )}

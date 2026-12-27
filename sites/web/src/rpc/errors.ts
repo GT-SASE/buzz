@@ -49,6 +49,17 @@ export function errorText(error: unknown): string {
   return failure.rawMessage;
 }
 
+/** The call may not have reached Go, so sending the same thing again is the fix. */
+export function isOffline(error: unknown): boolean {
+  const failure = ConnectError.from(error);
+  return failure.code === Code.Unavailable || unreached(failure);
+}
+
+/** The thing asked for was already done, by this member or by someone else. */
+export function isAlreadyDone(error: unknown): boolean {
+  return ConnectError.from(error).code === Code.AlreadyExists;
+}
+
 /** What `error.data?.code === "NOT_FOUND"` was. */
 export function isNotFound(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound;

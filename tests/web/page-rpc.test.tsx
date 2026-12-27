@@ -5,7 +5,7 @@ import {
   type PageServiceSaveDraftRequest,
 } from "../../packages/contract/src/gen/buzz/v1/page_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -517,5 +517,83 @@ describe("Go's answers as the page editor reads them", () => {
         latestVersion: 0,
       }),
     ).toThrow("draft");
+  });
+});
+
+describe("the page editor when the page is read again", () => {
+  const mount = (byId: () => typeof live) =>
+    renderWithRpc(<PageEditor pageId="p1" />, (router) =>
+      router.service(PageService, {
+        byId,
+        versions: () => ({
+          versions: [
+            {
+              number: 2,
+              slug: "notes",
+              title: "Notes",
+              state: PageVersionState.LIVE,
+              publishedAt: AT,
+              updatedAt: AT,
+            },
+          ],
+        }),
+      }),
+    );
+  const disabled = (name: string) =>
+    screen.getByRole("button", { name }).hasAttribute("disabled");
+
+  it("keeps the typed text when someone else saved, says so, and loads theirs on request", async () => {
+    const user = userEvent.setup();
+    let page = live;
+    const { queryClient } = mount(() => page);
+    const title = await screen.findByLabelText<HTMLInputElement>("Title");
+    await user.type(title, " draft");
+
+    page = { ...live, draft: { ...live.draft, title: "Theirs" } };
+    await act(() => queryClient.invalidateQueries());
+
+    expect(
+      await screen.findByText(/Someone else saved this page\./),
+    ).toBeTruthy();
+    expect(title.value).toBe("Notes draft");
+    await user.click(
+      screen.getByRole("button", { name: "Load their version" }),
+    );
+    expect(title.value).toBe("Theirs");
+  });
+
+  it("keeps the form when reading it again fails", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const { queryClient } = mount(() => {
+      if (down)
+        throw new ConnectError("Backend unavailable.", Code.Unavailable);
+      return live;
+    });
+    const title = await screen.findByLabelText<HTMLInputElement>("Title");
+    await user.type(title, " draft");
+
+    down = true;
+    await act(() => queryClient.invalidateQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
+      "Notes draft",
+    );
+  });
+
+  it("holds Unpublish and Restore while there are unsaved edits", async () => {
+    const user = userEvent.setup();
+    mount(() => live);
+    const title = await screen.findByLabelText("Title");
+    await screen.findByRole("button", { name: "Restore" });
+    expect(disabled("Unpublish")).toBe(false);
+
+    await user.type(title, "!");
+
+    expect(disabled("Unpublish")).toBe(true);
+    expect(disabled("Restore")).toBe(true);
+    expect(screen.getByText("Save first to unpublish.")).toBeTruthy();
+    expect(screen.getByText("Save first to restore.")).toBeTruthy();
   });
 });

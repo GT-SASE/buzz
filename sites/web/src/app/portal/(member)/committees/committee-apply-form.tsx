@@ -186,7 +186,8 @@ function CommitteeApplyFields({
 
         {locked && (
           <p className="text-ink-muted text-body-sm mt-8">
-            In review. Ask an officer for any changes.
+            {row.status === "interviewing" && "In review. "}
+            Ask an officer for any changes.
           </p>
         )}
 

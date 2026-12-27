@@ -5,12 +5,14 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
@@ -47,23 +49,18 @@ export function PageEditor({ pageId }: { pageId?: string }) {
 
   if (pageId === undefined) return <PageForm saved={null} />;
   if (existing.isPending) return <Skeleton className="h-96 w-full rounded" />;
-  if (existing.isError) {
+  // Only before the first answer: a failed refetch must not drop what is typed.
+  if (!existing.data) {
     return <QueryError query={existing} className="text-body-sm" />;
   }
-  return (
-    <PageForm
-      key={`${existing.data.draft.number}-${existing.data.draft.updatedAt.getTime()}-${existing.data.published}`}
-      saved={existing.data}
-    />
-  );
+  return <PageForm key={pageId} saved={existing.data} />;
 }
 
 function PageForm({ saved }: { saved: Page | null }) {
   const router = useRouter();
   const invalidate = useInvalidate();
-  // What the server holds as this page's draft. The form is keyed on the
-  // draft's version, so a save mounts a fresh one against the new baseline.
-  const baseline: Draft = saved
+  // What the server holds as this page's draft.
+  const latest: Draft = saved
     ? {
         title: saved.draft.title,
         slug: saved.draft.slug,
@@ -71,7 +68,6 @@ function PageForm({ saved }: { saved: Page | null }) {
         body: saved.draft.body,
       }
     : blank;
-  const [draft, setDraft] = useState<Draft>(baseline);
   const slugEdited = useRef(saved !== null);
   // The page `create` made on a new form. A retry after a failed publish saves
   // this page; it must not create a second one, which Go refuses as a taken URL.
@@ -79,16 +75,6 @@ function PageForm({ saved }: { saved: Page | null }) {
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
-
-  const problem = draft.slug === "" ? null : pageSlugProblem(draft.slug);
-  const invalid =
-    draft.title.trim() === "" || pageSlugProblem(draft.slug) !== null;
-  const dirty = (Object.keys(baseline) as (keyof Draft)[]).some(
-    (key) => draft[key] !== baseline[key],
-  );
 
   const refresh = (slugs: string[] = []) =>
     Promise.all([
@@ -127,6 +113,33 @@ function PageForm({ saved }: { saved: Page | null }) {
     onError: fail,
   });
 
+  const busy =
+    create.isPending ||
+    saveDraft.isPending ||
+    publish.isPending ||
+    unpublish.isPending;
+
+  const { draft, setDraft, dirty, changed, markSaved, load } = useServerDraft(
+    latest,
+    // An image goes in where the cursor was, so the text must not change under it.
+    busy || uploading,
+  );
+
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  const problem = draft.slug === "" ? null : pageSlugProblem(draft.slug);
+  const invalid =
+    draft.title.trim() === "" || pageSlugProblem(draft.slug) !== null;
+
+  // Closing or reloading the tab would drop what is typed.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const fields = () => ({
     slug: draft.slug,
     title: draft.title.trim(),
@@ -145,6 +158,7 @@ function PageForm({ saved }: { saved: Page | null }) {
         id = (await create.mutateAsync(fields())).id;
         createdId.current = id;
       }
+      markSaved(draft);
       if (andPublish) {
         published = await publish.mutateAsync({ id });
         toast.success(`Published at /${published.slug}.`);
@@ -157,12 +171,6 @@ function PageForm({ saved }: { saved: Page | null }) {
       fail(error);
     }
   };
-
-  const busy =
-    create.isPending ||
-    saveDraft.isPending ||
-    publish.isPending ||
-    unpublish.isPending;
 
   const upload = async (file: File) => {
     setUploading(true);
@@ -219,6 +227,7 @@ function PageForm({ saved }: { saved: Page | null }) {
           >
             {status}
           </p>
+          {changed && <ChangedElsewhere what="this page" onLoad={load} />}
           <Field label="Title" htmlFor="page-title">
             <input
               id="page-title"
@@ -352,8 +361,13 @@ function PageForm({ saved }: { saved: Page | null }) {
                   action="Take down"
                   onConfirm={() => unpublish.mutate({ id: saved.id })}
                 >
-                  <Action disabled={busy}>Unpublish</Action>
+                  <Action disabled={busy || dirty}>Unpublish</Action>
                 </ConfirmDialog>
+                {dirty && (
+                  <span className="text-ink-muted text-body-sm">
+                    Save first to unpublish.
+                  </span>
+                )}
               </>
             )}
             {saved && (
@@ -409,7 +423,7 @@ function PageForm({ saved }: { saved: Page | null }) {
         </section>
       </form>
 
-      {saved && <PageHistory pageId={saved.id} />}
+      {saved && <PageHistory pageId={saved.id} unsaved={dirty || uploading} />}
     </div>
   );
 }

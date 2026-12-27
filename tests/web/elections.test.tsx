@@ -231,6 +231,49 @@ describe("the member's elections page", () => {
     expect(screen.getByText("Choose a candidate.")).toBeTruthy();
   });
 
+  it("shows that voting closed when a vote is refused for it", async () => {
+    const user = userEvent.setup();
+    const election = (phase: ElectionPhase): Current => ({
+      year: "2026-2027",
+      checkIns: 2,
+      elections: [
+        {
+          id: "el1",
+          title: "Board election",
+          phase,
+          eligible: true,
+          positions: [
+            {
+              id: "p1",
+              title: "President",
+              candidates: [{ id: "c1", name: "Ada", statement: "Hi" }],
+            },
+          ],
+        },
+      ],
+    });
+    current = election(ElectionPhase.VOTING);
+    handlers.vote.mockImplementation(() => {
+      current = election(ElectionPhase.CLOSED);
+      throw new ConnectError(
+        "Voting is not open for this election.",
+        Code.FailedPrecondition,
+      );
+    });
+    render(<ElectionsView />, { wrapper });
+
+    await user.click(await screen.findByRole("radio"));
+    await user.click(
+      screen.getByRole("button", { name: "Cast vote for President" }),
+    );
+    await user.click(await confirmButton("Cast vote"));
+
+    expect(await screen.findByText("Counting votes")).toBeTruthy();
+    expect(toastError).toHaveBeenCalledWith(
+      "Voting is not open for this election.",
+    );
+  });
+
   it("shows the member's own candidacy by its status", async () => {
     current = {
       year: "2026-2027",
@@ -613,7 +656,11 @@ describe("the officer's elections page", () => {
     await user.click(
       await screen.findByRole("button", { name: "Edit positions" }),
     );
-    const dialog = within(await screen.findByRole("dialog"));
+    // Taller than a small screen with many positions, so it scrolls.
+    expect((await screen.findByRole("dialog")).className).toContain(
+      "overflow-y-auto",
+    );
+    const dialog = within(screen.getByRole("dialog"));
     const [existing, added] = dialog.getAllByLabelText("How many people win?");
 
     await user.clear(existing!);

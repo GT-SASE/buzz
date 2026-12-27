@@ -153,14 +153,6 @@ describe("the rotating check-in QR", () => {
     await waitFor(() => expect(src()).not.toContain("from the server"));
     expect(src()).toContain("<svg");
   });
-
-  it("does not ask again on a timer: the code is static", async () => {
-    render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
-
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(presentCode).toHaveBeenCalledTimes(1);
-  });
 });
 
 /** A call the test finishes by hand, so a state can be looked at while it lasts. */
@@ -520,6 +512,18 @@ describe("the projector's poll", () => {
       await tick(0);
       expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
     });
+  });
+
+  it("asks for the code again every ten seconds, so a revoke elsewhere replaces the QR", async () => {
+    vi.useFakeTimers();
+    render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
+    await tick(0);
+    expect(presentCode).toHaveBeenCalledTimes(1);
+
+    await tick(POLL_MS - 1);
+    expect(presentCode).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(presentCode).toHaveBeenCalledTimes(2);
   });
 
   it("keeps asking every ten seconds while the first answer has not come, so a wall that loaded while Go was down heals", async () => {

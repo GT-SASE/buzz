@@ -185,9 +185,12 @@ ON CONFLICT DO NOTHING;
 DELETE FROM buzz_election_roll WHERE "electionId" = $1;
 
 -- name: ElectionSetPhase :exec
+-- clear_opens_at drops an opening time that has passed, on the way back to
+-- nominations: the schedule would otherwise open voting again at once.
 UPDATE buzz_election
 SET phase = @phase,
     "rollFrozenAt" = sqlc.narg(roll_frozen_at)::timestamptz,
+    "opensAt" = CASE WHEN @clear_opens_at::boolean THEN NULL ELSE "opensAt" END,
     "updatedAt" = now()
 WHERE id = @id;
 

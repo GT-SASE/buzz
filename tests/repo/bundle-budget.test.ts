@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
-import { measureHtml, measureManifest } from "../../scripts/bundle-budget.mjs";
+import {
+  measureHtml,
+  measureManifest,
+  paintsWithoutScript,
+} from "../../scripts/bundle-budget.mjs";
 
 // A miniature .next folder: one prerendered page and one portal page that
 // render the same way the real ones do, with chunks of distinct content.
@@ -87,5 +91,18 @@ describe("bundle budget measure", () => {
       bytes: gz("main") + gz("layout") + gz("shared") + gz("page") + gz("site"),
       files: 5,
     });
+  });
+});
+
+describe("paintsWithoutScript", () => {
+  it("fails a page whose heading waits in a hidden boundary", () => {
+    write("server/app/shown.html", `<main><h1>About</h1></main>`);
+    write(
+      "server/app/hidden.html",
+      `<main>Loading</main><div hidden id="S:0"><h1>About</h1></div>`,
+    );
+    const root = pathToFileURL(`${dir}/`);
+    expect(paintsWithoutScript(root, "shown.html")).toBe(true);
+    expect(paintsWithoutScript(root, "hidden.html")).toBe(false);
   });
 });

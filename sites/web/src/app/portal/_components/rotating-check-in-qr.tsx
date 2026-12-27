@@ -24,8 +24,9 @@ const FAILURES_BEFORE_NOTICE = 3;
 
 /**
  * The event's check-in QR. The code comes from the server (it is signed with a
- * secret the browser never sees) and is static: it stays the same until an
- * officer revokes it. While there is no code to show it says so, in one status
+ * secret the browser never sees) and stays the same until an officer revokes
+ * it, so it is asked for again every ten seconds (not in a hidden tab): a revoke
+ * on another device replaces the QR on the projector. While there is no code to show it says so, in one status
  * region that stays mounted from the first render, so a screen reader that
  * announces changes to a region (and not a region that arrives with its text)
  * reads the notice: a labelled placeholder to begin with, then "No connection"
@@ -49,7 +50,7 @@ export function RotatingCheckInQr({
   const { data, failureCount, fetchStatus } = useQuery(
     EventService.method.presentCode,
     { id: eventId },
-    { refetchOnWindowFocus: true, retry: true },
+    { refetchInterval: 10_000, refetchOnWindowFocus: true, retry: true },
   );
 
   // A code already on screen stays while a refresh fails: it is valid until an

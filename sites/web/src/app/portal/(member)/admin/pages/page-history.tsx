@@ -22,7 +22,14 @@ const stateLabel = {
   replaced: "Replaced draft",
 } as const;
 
-export function PageHistory({ pageId }: { pageId: string }) {
+export function PageHistory({
+  pageId,
+  unsaved = false,
+}: {
+  pageId: string;
+  /** The editor holds text that a restore would replace. */
+  unsaved?: boolean;
+}) {
   const invalidate = useInvalidate();
   const versions = useQuery(
     PageService.method.versions,
@@ -46,6 +53,9 @@ export function PageHistory({ pageId }: { pageId: string }) {
   return (
     <section aria-label="Version history" className="grid gap-3">
       <h2 className={sectionTitle}>Version history</h2>
+      {unsaved && (
+        <p className="text-ink-muted text-body-sm">Save first to restore.</p>
+      )}
       {versions.isPending ? (
         <Skeleton className="h-24 w-full rounded" />
       ) : versions.isError ? (
@@ -91,7 +101,9 @@ export function PageHistory({ pageId }: { pageId: string }) {
                     restore.mutate({ id: pageId, number: version.number })
                   }
                 >
-                  <Action disabled={restore.isPending}>Restore</Action>
+                  <Action disabled={restore.isPending || unsaved}>
+                    Restore
+                  </Action>
                 </ConfirmDialog>
               )}
             </li>
