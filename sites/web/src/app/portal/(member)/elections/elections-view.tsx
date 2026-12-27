@@ -27,7 +27,7 @@ import {
   outcomeLabel,
   type CurrentElections,
 } from "~/rpc/elections";
-import { errorText, isOffline } from "~/rpc/errors";
+import { errorText, isOffline, isUnauthenticated } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 
@@ -591,7 +591,8 @@ export function ElectionsView() {
       </div>
     );
   }
-  if (current.error && !current.data) {
+  // A failed refetch keeps the ballot, unless the answer is to sign in again.
+  if (current.error && (!current.data || isUnauthenticated(current.error))) {
     return <QueryError query={current} className={page} />;
   }
 

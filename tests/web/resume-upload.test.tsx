@@ -51,10 +51,10 @@ describe("the member resume form", () => {
     });
     await screen.findByLabelText("PDF");
     const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
-    await userEvent.upload(
-      input,
-      new File(["%PDF-"], "r.pdf", { type: "application/pdf" }),
-    );
+    // The real input is hidden behind the button.
+    await userEvent
+      .setup({ pointerEventsCheck: 0 })
+      .upload(input, new File(["%PDF-"], "r.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("r.pdf")).toBeTruthy();
     const upload = spyOn(globalThis, "fetch").mockRejectedValue(
       new TypeError("Load failed"),
