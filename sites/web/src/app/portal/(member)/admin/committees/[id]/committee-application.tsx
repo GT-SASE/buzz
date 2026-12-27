@@ -117,6 +117,9 @@ export function CommitteeApplication({
   );
 }
 
+/** Notes as Go stores them: trimmed (parseNotes in rpc/committee). */
+const stored = (notes: string) => notes.trim();
+
 function ApplicationBody({
   row,
   statusPending,
@@ -151,7 +154,7 @@ function ApplicationBody({
     markSent,
     markSaved,
     load,
-  } = useServerDraft(savedNotes, saveNotes.isPending, savedNotes);
+  } = useServerDraft(savedNotes, saveNotes.isPending, stored, savedNotes);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 

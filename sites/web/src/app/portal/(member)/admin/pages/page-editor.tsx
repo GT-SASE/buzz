@@ -40,6 +40,13 @@ const blank: Draft = { title: "", slug: "", description: "", body: "" };
 
 const STALE = "The public site may take a moment to update.";
 
+/** A draft as Go stores it: parseText in rpc/page trims these two only. */
+const stored = (draft: Draft): Draft => ({
+  ...draft,
+  title: draft.title.trim(),
+  description: draft.description.trim(),
+});
+
 export function PageEditor({ pageId }: { pageId?: string }) {
   const existing = useQuery(
     PageService.method.byId,
@@ -132,6 +139,7 @@ function PageForm({ saved }: { saved: Page | null }) {
     latest,
     // An image goes in where the cursor was, so the text must not change under it.
     busy || uploading,
+    stored,
     saved?.draft.revision,
   );
 

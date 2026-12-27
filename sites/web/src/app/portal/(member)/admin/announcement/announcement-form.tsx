@@ -103,7 +103,12 @@ function AnnouncementFields({
     markSent,
     markSaved,
     load,
-  } = useServerDraft<Banner>(latest, save.isPending, JSON.stringify(latest));
+  } = useServerDraft<Banner>(
+    latest,
+    save.isPending,
+    stored,
+    JSON.stringify(latest),
+  );
   const set = <K extends keyof typeof draft>(
     key: K,
     value: (typeof draft)[K],
