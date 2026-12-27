@@ -826,3 +826,38 @@ func TestPageBuilder(t *testing.T) {
 		}
 	})
 }
+
+func TestSaveDraftKeepsTextSavedByAnotherOfficer(t *testing.T) {
+	r := newRig(t)
+	page := do(t, r.officer.Create, newPage("two-officers", "first"))
+	opened := do(t, r.officer.ById, &buzzv1.PageServiceByIdRequest{Id: page.Id}).Draft.Revision
+	if page.Revision == "" || page.Revision != opened {
+		t.Errorf("create answered revision %q, want the draft's %q", page.Revision, opened)
+	}
+	save := func(body, from string) *buzzv1.PageServiceSaveDraftRequest {
+		m := draft(page.Id, "two-officers", body)
+		m.ExpectedRevision = from
+		return m
+	}
+	body := func() string {
+		return do(t, r.officer.ById, &buzzv1.PageServiceByIdRequest{Id: page.Id}).Draft.Body
+	}
+
+	theirs := do(t, r.officer.SaveDraft, save("theirs", opened)).Revision
+	if err := fail(t, r.officer.SaveDraft, save("mine", opened)); code(err) != connect.CodeAborted {
+		t.Errorf("a save from the older text: %v, want aborted", err)
+	}
+	if got := body(); got != "theirs" {
+		t.Errorf("draft is %q, want theirs", got)
+	}
+
+	// The same save again, as after a lost answer.
+	do(t, r.officer.SaveDraft, save("theirs", opened))
+	// One officer saving again and again, with a publish between.
+	next := do(t, r.officer.SaveDraft, save("more", theirs)).Revision
+	do(t, r.officer.Publish, &buzzv1.PageServicePublishRequest{Id: page.Id})
+	do(t, r.officer.SaveDraft, save("even more", next))
+	if got := body(); got != "even more" {
+		t.Errorf("draft is %q, want even more", got)
+	}
+}

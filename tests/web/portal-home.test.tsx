@@ -246,6 +246,30 @@ describe("the member's home while a cycle is open", () => {
     expect(html).toContain('href="/portal/committees"');
   });
 
+  it.each([
+    ["COMMITTEE_STATUS_SUBMITTED", false],
+    ["COMMITTEE_STATUS_WITHDRAWN", true],
+  ])(
+    "asks a member with an application at %s to apply: %p",
+    async (status, asks) => {
+      const mine = "buzz.v1.CommitteeService/Mine";
+      const usual = answers[mine];
+      answers[mine] = {
+        application: { id: "a1", status, submittedAt: iso(-DAY) },
+        open: true,
+      };
+      try {
+        const { html, failures } = await renderHome();
+
+        expect(failures).toEqual([]);
+        expect(html.includes("Apply to Events or Marketing")).toBe(asks);
+        expect(html.includes("Your application")).toBe(!asks);
+      } finally {
+        answers[mine] = usual;
+      }
+    },
+  );
+
   it("logs nothing", async () => {
     await renderHome();
 

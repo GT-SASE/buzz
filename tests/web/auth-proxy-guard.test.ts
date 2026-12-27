@@ -29,7 +29,7 @@ import { stubEnv, unstubAllEnvs } from "../helpers/env";
 const SECRET = "s".repeat(40);
 const PRODUCTION = "https://buzz.example";
 const CODE = "4/0AVictimCode";
-const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
+const ERROR_PAGE = "/portal/signin/failed?error=OAuthCallbackError";
 
 const CALLBACK_PATH = "/api/auth/callback/google";
 const callback = (origin: string) => `${origin}${CALLBACK_PATH}`;

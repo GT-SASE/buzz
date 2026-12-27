@@ -28,7 +28,7 @@ const heavy =
 
 /**
  * Public additions that must stay server markup: the announcement banner (its
- * dismiss is an inline script, not a client component), the sponsor wall and
+ * dismiss is an inline script, run by the tiny `InlineScript`), the sponsor wall and
  * the pages that carry them. A "use client" here would ship them, and their
  * imports, to every visitor.
  */
@@ -132,5 +132,12 @@ describe("recruiting gate", () => {
     expect(specifiers("components/site/recruiting-gate.tsx")).toEqual([
       "react",
     ]);
+  });
+});
+
+/** It ships on every public page, for the announcement banner. */
+describe("inline script", () => {
+  it("imports nothing", () => {
+    expect(specifiers("components/site/inline-script.tsx")).toEqual([]);
   });
 });

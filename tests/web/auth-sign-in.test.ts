@@ -19,6 +19,13 @@ function signIn(provider: string, profile?: Record<string, unknown>) {
   } as unknown as Params);
 }
 
+it("asks Google which account to use, so signing out can switch", () => {
+  const [google] = authConfig.providers;
+  expect(google?.options?.authorization).toEqual({
+    params: { prompt: "select_account" },
+  });
+});
+
 describe("signIn callback", () => {
   it("lets a Google profile with a verified address in", () => {
     expect(

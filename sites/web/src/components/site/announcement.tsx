@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 
+import { InlineScript } from "~/components/site/inline-script";
 import {
   ANNOUNCEMENT_ELEMENT_ID,
   announcementScript,
@@ -13,7 +14,7 @@ const linkClass =
 /**
  * The officers' site-wide notice, above the nav on every public page.
  *
- * Server markup only, so it ships no JavaScript. It is in the prerendered HTML,
+ * Server markup, with one tiny client part to run the script. It is in the prerendered HTML,
  * which keeps it from shifting the page when it arrives. Dismissal is the
  * inline script below the banner: it runs before the first paint, so a visitor
  * who already dismissed this version never sees it flash and nothing moves.
@@ -36,7 +37,7 @@ export function AnnouncementBanner({
         className="bg-navy-deep text-white"
       >
         <div className="max-w-chrome mx-auto flex items-start gap-3 px-5 sm:items-center sm:px-6">
-          <p className="text-body-sm flex-1 py-3 leading-snug">
+          <p className="text-body-sm min-w-0 flex-1 py-3 leading-snug wrap-anywhere">
             {message}
             {link && (
               <>
@@ -71,7 +72,7 @@ export function AnnouncementBanner({
           </button>
         </div>
       </section>
-      <script dangerouslySetInnerHTML={{ __html: announcementScript }} />
+      <InlineScript code={announcementScript} />
     </>
   );
 }

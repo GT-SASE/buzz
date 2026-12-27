@@ -60,6 +60,11 @@ export function isAlreadyDone(error: unknown): boolean {
   return ConnectError.from(error).code === Code.AlreadyExists;
 }
 
+/** Someone else saved the thing after it was read here. */
+export function isConflict(error: unknown): boolean {
+  return ConnectError.from(error).code === Code.Aborted;
+}
+
 /** What `error.data?.code === "NOT_FOUND"` was. */
 export function isNotFound(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound;

@@ -347,6 +347,34 @@ func TestOfficerCannotOpenVotingAfterTheClosingTime(t *testing.T) {
 	}
 }
 
+func TestScheduleDoesNotOpenAnElectionPastItsClosingTime(t *testing.T) {
+	r := newRig(t)
+	runner := r.member(t, "runner", 1)
+	past := time.Now().Add(-time.Hour)
+	e := electiontest.Elect(t, r.pool, electiontest.Spec{Candidates: []string{runner}, OpensAt: &past})
+	closeAt := func(at time.Time) {
+		if _, err := r.pool.Exec(t.Context(), `UPDATE buzz_election SET "closesAt" = $2 WHERE id = $1`, e.ID, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	closeAt(time.Now().Add(-time.Minute))
+
+	run, err := r.flow.RunScheduledFlips(t.Context(), time.Now())
+	if err != nil || len(run.Flipped) != 0 || !slices.Contains(run.Skipped, election.Skip{ID: e.ID, Reason: election.PastClosing}) {
+		t.Errorf("run = %+v (%v), want it skipped for its closing time", run, err)
+	}
+	if got := r.phase(t, e.ID); got != "nominating" {
+		t.Errorf("phase = %q, want nominating", got)
+	}
+
+	// A later closing time lets the next read open it, and only open it.
+	closeAt(time.Now().Add(time.Hour))
+	run, err = r.flow.RunScheduledFlips(t.Context(), time.Now())
+	if err != nil || !slices.Equal(run.Flipped, []election.Flip{{ID: e.ID, Phase: election.Voting}}) {
+		t.Errorf("run flipped %v (%v), want it opened", run.Flipped, err)
+	}
+}
+
 // counting is a pool that counts the transactions begun on it.
 type counting struct {
 	*pgxpool.Pool

@@ -8,7 +8,7 @@ import { guardRedirectProxy } from "./proxy-guard";
 // origin on Vercel, previews included (sites/web/public-config.ts), so a preview
 // sends that redirect_uri and production should bounce back after Google returns.
 // It cannot on a preview with an AUTH_SECRET of its own: production refuses a
-// state it cannot decode, so that sign-in ends on the Auth.js error page.
+// state it cannot decode, so that sign-in ends back on the sign-in page.
 // next.config.ts puts the value in NEXT_PUBLIC_SITE_URL, which the build inlines here.
 if (process.env.NEXT_PUBLIC_SITE_URL) {
   process.env.AUTH_REDIRECT_PROXY_URL ??= `${process.env.NEXT_PUBLIC_SITE_URL}/api/auth`;

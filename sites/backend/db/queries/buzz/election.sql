@@ -139,8 +139,9 @@ SELECT
   )::int AS check_ins;
 
 -- name: ElectionsDue :many
--- Elections whose open or close time has passed, oldest first.
-SELECT id, phase
+-- Elections whose open or close time has passed, oldest first, and whether the
+-- closing time has.
+SELECT id, phase, COALESCE("closesAt" <= @now, false)::boolean AS "pastClosing"
 FROM buzz_election
 WHERE (phase = 'nominating' AND "opensAt" <= @now)
    OR (phase = 'voting' AND "closesAt" <= @now)

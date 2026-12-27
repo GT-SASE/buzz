@@ -24,18 +24,21 @@ const components: Components = {
     <h4 {...props} className={cn(heading, "text-body mt-8 mb-2 first:mt-0")} />
   ),
   p: ({ node: _node, ...props }) => (
-    <p {...props} className="text-ink text-body my-5 first:mt-0" />
+    <p
+      {...props}
+      className="text-ink text-body my-5 wrap-anywhere first:mt-0"
+    />
   ),
   ul: ({ node: _node, ...props }) => (
     <ul
       {...props}
-      className="text-ink text-body my-5 list-disc space-y-2 pl-6"
+      className="text-ink text-body my-5 list-disc space-y-2 pl-6 wrap-anywhere"
     />
   ),
   ol: ({ node: _node, ...props }) => (
     <ol
       {...props}
-      className="text-ink text-body my-5 list-decimal space-y-2 pl-6"
+      className="text-ink text-body my-5 list-decimal space-y-2 pl-6 wrap-anywhere"
     />
   ),
   blockquote: ({ node: _node, ...props }) => (

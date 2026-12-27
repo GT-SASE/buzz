@@ -16,6 +16,9 @@ package page
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"sort"
 	"time"
@@ -247,6 +250,7 @@ func (s *Service) ById(ctx context.Context, req *connect.Request[buzzv1.PageServ
 			UpdatedAt:   ts(draft.UpdatedAt),
 		}
 	}
+	d.Revision = revision(draftText{slug: d.Slug, title: d.Title, description: d.Description, body: d.Body})
 	return connect.NewResponse(&buzzv1.PageServiceByIdResponse{
 		Id:            row.ID,
 		Published:     row.Published,
@@ -360,13 +364,15 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.PageSe
 		CreatedById: optText(page.CreatedById),
 		CreatedAt:   ts(page.CreatedAt),
 		UpdatedAt:   ts(page.UpdatedAt),
+		Revision:    revision(draftText{slug: page.Slug, title: page.Title, description: page.Description, body: page.Body}),
 	}), nil
 }
 
 // SaveDraft saves the text without publishing: it edits the open draft in
 // place, or opens the next version when there is none (right after a publish or
 // a restore). It writes no audit row, because nothing public changes until
-// Publish.
+// Publish. Text someone else saved since this one was read is not replaced: an
+// overwritten draft is in no version, so it could not be brought back.
 func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[buzzv1.PageServiceSaveDraftRequest]) (*connect.Response[buzzv1.PageServiceSaveDraftResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -394,6 +400,14 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[buzzv1.Pag
 		draft, err := openDraft(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		held := draftText{slug: page.Slug, title: page.Title, description: page.Description, body: page.Body}
+		if draft != nil {
+			held = draftText{slug: draft.Slug, title: draft.Title, description: draft.Description, body: draft.Body}
+		}
+		// The same text again is a retry of a save whose answer was lost.
+		if expected := req.Msg.ExpectedRevision; expected != "" && expected != revision(held) && in != held {
+			return rpc.Refuse(connect.CodeAborted, "Someone else saved this page after you opened it. Copy your text, then load their version.")
 		}
 		at := now()
 		if draft != nil {
@@ -428,7 +442,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[buzzv1.Pag
 	if err != nil {
 		return nil, slugRace(err)
 	}
-	return connect.NewResponse(&buzzv1.PageServiceSaveDraftResponse{Number: number}), nil
+	return connect.NewResponse(&buzzv1.PageServiceSaveDraftResponse{Number: number, Revision: revision(in)}), nil
 }
 
 // Publish makes the draft the live page. If the page was live at another
@@ -689,6 +703,15 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[buzzv1.PageSe
 
 // draftText is the four fields of a page's text.
 type draftText struct{ slug, title, description, body string }
+
+// revision names a draft's exact text. Publishing does not change it, so an
+// officer who publishes can go on editing.
+func revision(t draftText) string {
+	// Strings always marshal, and JSON keeps the four apart.
+	raw, _ := json.Marshal([]string{t.slug, t.title, t.description, t.body})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
 
 // parseText checks the input as the zod `draftInput` did, and returns it as
 // the procedure used it: the title and the description are trimmed. The
