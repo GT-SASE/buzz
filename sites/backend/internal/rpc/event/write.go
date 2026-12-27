@@ -288,7 +288,7 @@ func changesFrom(base, sent, now values) (edited, error) {
 		{"seats", changed.seats && now.seats != base.seats && now.seats != sent.seats},
 	} {
 		if field.conflict {
-			return edited{}, rpc.Refuse(connect.CodeAborted, "The "+field.name+" changed after you opened this event. Copy your text, then open it again.")
+			return edited{}, rpc.Refuse(connect.CodeAborted, "The "+field.name+" changed after you opened this event. Note your changes, then open it again.")
 		}
 	}
 	return changed, nil
