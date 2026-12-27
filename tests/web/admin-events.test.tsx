@@ -606,7 +606,7 @@ describe("creating and editing an event", () => {
   it("names a save the same when it is sent again, and anew once it changes", async () => {
     const user = userEvent.setup();
     update.mockImplementation(() => {
-      throw new ConnectError("Lost.", Code.Unavailable);
+      throw new ConnectError("Timed out.", Code.DeadlineExceeded);
     });
     mount();
 

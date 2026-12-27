@@ -31,7 +31,7 @@ import {
   type ApplicationRow,
 } from "~/rpc/committee";
 import { toNotice } from "~/rpc/common";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
@@ -140,7 +140,7 @@ function ApplicationBody({
       toast.error(errorText(error));
       // Someone else's notes, for the notice, or these when only the answer
       // was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(CommitteeService.method.byId);
       }
     },

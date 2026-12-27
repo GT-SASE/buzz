@@ -16,7 +16,7 @@ import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
@@ -198,7 +198,7 @@ function PageForm({ saved }: { saved: Page | null }) {
       fail(error);
       // Someone else's version, for the notice, or this one when only the
       // answer was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(PageService.method.byId);
       }
     }
