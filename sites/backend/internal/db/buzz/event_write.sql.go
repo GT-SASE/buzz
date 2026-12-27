@@ -562,30 +562,47 @@ func (q *Queries) EventRsvpTotal(ctx context.Context, eventid string) (int32, er
 	return column_1, err
 }
 
-const eventSaveLanded = `-- name: EventSaveLanded :one
-SELECT coalesce((after->>'occurrences')::int, 1)::int AS occurrences
+const eventSavesLanded = `-- name: EventSavesLanded :many
+SELECT (after->>'saveId')::text AS save_id, action, coalesce((after->>'occurrences')::int, 1)::int AS occurrences
 FROM buzz_audit_log
 WHERE "actorId" = $1 AND at > now() - interval '7 days'
   AND action IN ('event.update', 'event.update_series')
-  AND "targetId" = $2::text AND after->>'saveId' = $3::text
-ORDER BY at DESC NULLS LAST
-LIMIT 1
+  AND "targetId" = $2::text AND after->>'saveId' = ANY($3::text[])
 `
 
-type EventSaveLandedParams struct {
+type EventSavesLandedParams struct {
 	ActorID string
 	EventID string
-	SaveID  string
+	SaveIds []string
 }
 
-// How many events the actor's save with this id wrote, no row when none has
-// landed on this event. The caller holds the event's row, so a first send still
-// in flight has committed. Reads buzz_audit_log_actor_at_idx.
-func (q *Queries) EventSaveLanded(ctx context.Context, arg EventSaveLandedParams) (int32, error) {
-	row := q.db.QueryRow(ctx, eventSaveLanded, arg.ActorID, arg.EventID, arg.SaveID)
-	var occurrences int32
-	err := row.Scan(&occurrences)
-	return occurrences, err
+type EventSavesLandedRow struct {
+	SaveID      string
+	Action      string
+	Occurrences int32
+}
+
+// Which of the actor's saves with these ids have landed on this event, and how
+// many events each wrote. The caller holds the event's row, so a send still in
+// flight has committed. Reads buzz_audit_log_actor_at_idx.
+func (q *Queries) EventSavesLanded(ctx context.Context, arg EventSavesLandedParams) ([]EventSavesLandedRow, error) {
+	rows, err := q.db.Query(ctx, eventSavesLanded, arg.ActorID, arg.EventID, arg.SaveIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EventSavesLandedRow
+	for rows.Next() {
+		var i EventSavesLandedRow
+		if err := rows.Scan(&i.SaveID, &i.Action, &i.Occurrences); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const eventSeriesAdd = `-- name: EventSeriesAdd :exec

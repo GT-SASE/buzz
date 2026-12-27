@@ -6,8 +6,10 @@
 package event
 
 import (
+	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -349,6 +351,85 @@ func TestUpdateThatChangedNothingSentAgainChangesNothing(t *testing.T) {
 	if n := f.count(`SELECT count(*) FROM buzz_audit_log WHERE action LIKE 'event.update%'`); n != 0 {
 		t.Errorf("%d audit rows", n)
 	}
+}
+
+// following is r as a save made after earlier got no answer.
+func following(r *buzzv1.EventServiceUpdateRequest, earlier ...*buzzv1.EventServiceUpdateRequest) *buzzv1.EventServiceUpdateRequest {
+	for _, e := range earlier {
+		r.EarlierSaves = append(r.EarlierSaves, &buzzv1.EventEarlierSave{SaveId: e.GetSaveId(), Sent: &buzzv1.EventOpenedForm{
+			Title: e.Title, Description: e.Description, Location: e.Location,
+			StartsAt: e.StartsAt, PointsValue: e.GetPointsValue(), MaxCheckIns: e.MaxCheckIns,
+		}})
+	}
+	return r
+}
+
+// All from one form, opened on the second week before any of the saves.
+func TestUpdateAfterAnUnansweredSaveMovesTheLaterWeeksOnce(t *testing.T) {
+	type save struct {
+		scope buzzv1.EventScope
+		days  int
+		title string // empty keeps the form's
+	}
+	for name, c := range map[string]struct {
+		saves []save
+		// Where the second and third weeks end, in days from where they began.
+		second, third int
+		titles        []string
+	}{
+		"then another field":                  {saves: []save{{future, 1, ""}, {future, 1, "renamed"}}, second: 1, third: 1, titles: []string{"renamed", "renamed"}},
+		"then the time again":                 {saves: []save{{future, 1, ""}, {future, 3, ""}}, second: 3, third: 3},
+		"one week, then all":                  {saves: []save{{one, 1, ""}, {future, 1, ""}}, second: 1, third: 1},
+		"one week, then all at another time":  {saves: []save{{one, 1, ""}, {future, 3, ""}}, second: 3, third: 3},
+		"all, one week, all":                  {saves: []save{{future, 1, ""}, {one, 2, ""}, {future, 3, ""}}, second: 3, third: 3},
+		"one title, then another for all":     {saves: []save{{one, 0, "B"}, {future, 0, "C"}}, titles: []string{"C", "C"}},
+		"one title, then the old one for all": {saves: []save{{one, 0, "B"}, {future, 0, ""}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			rows := f.series("s", 3)
+			b := rows[1]
+			officer := f.as("officer")
+
+			var sent []*buzzv1.EventServiceUpdateRequest
+			for i, s := range c.saves {
+				r := named(strconv.Itoa(i), editingFrom(b, s.scope, func(r *buzzv1.EventServiceUpdateRequest) {
+					r.StartsAt = stamp(series.AddLocalDays(b.StartsAt, s.days))
+					r.Title = cmp.Or(s.title, b.Title)
+				}))
+				update(t, officer, following(r, sent...))
+				sent = append(sent, r)
+			}
+
+			got := f.occurrences(b.ID)
+			for i, days := range []int{0, c.second, c.third} {
+				if want := series.AddLocalDays(rows[i].StartsAt, days); !got[i].StartsAt.Equal(want) {
+					t.Errorf("week %d starts %v, want %v", i, got[i].StartsAt, want)
+				}
+			}
+			want := []string{rows[0].Title, rows[1].Title, rows[2].Title}
+			copy(want[1:], c.titles)
+			if !slices.Equal(titles(got), want) {
+				t.Errorf("titles = %v, want %v", titles(got), want)
+			}
+		})
+	}
+}
+
+func TestUpdateIgnoresAnotherOfficersEarlierSave(t *testing.T) {
+	f := setup(t)
+	f.user("second", "ADMIN", "Sam Second")
+	b := f.series("s", 3)[1]
+	move := func(id string, scope buzzv1.EventScope, days int) *buzzv1.EventServiceUpdateRequest {
+		return named(id, editingFrom(b, scope, func(r *buzzv1.EventServiceUpdateRequest) {
+			r.StartsAt = stamp(series.AddLocalDays(b.StartsAt, days))
+		}))
+	}
+	first := move("first", one, 1)
+	update(t, f.as("officer"), first)
+
+	_, err := f.as("second").Update(t.Context(), req(following(move("next", future, 3), first)))
+	failedWith(t, "another officer's save", err, connect.CodeAborted, "The time changed after you opened this event.")
 }
 
 // A form opened before the event was moved by itself still says what to do with

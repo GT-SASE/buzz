@@ -263,29 +263,35 @@ func valuesOf(title string, description, location pgtype.Text, startsAt time.Tim
 // was opened. Every event written takes only these.
 type edited struct{ title, description, location, startsAt, points, seats bool }
 
-// changesFrom is what the form changes of base. It refuses a change to a field
-// that now, the event as it is, no longer holds at its base value, unless it
+// formValues is a form the web sent back: as opened, or as an earlier save.
+func formValues(o *buzzv1.EventOpenedForm) values {
+	return valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue, pgInt(o.MaxCheckIns))
+}
+
+// changesFrom is what the form changes of base, or of mine, what the newest save
+// of this form to land wrote to the event (base when none did). It refuses a
+// change to a field that now, the event as it is, holds at neither, unless it
 // already holds the form's, as when an answer was lost and the form is sent
 // again.
-func changesFrom(base, sent, now values) (edited, error) {
+func changesFrom(base, mine, sent, now values) (edited, error) {
 	changed := edited{
-		title:       sent.title != base.title,
-		description: sent.description != base.description,
-		location:    sent.location != base.location,
-		startsAt:    sent.startsAt != base.startsAt,
-		points:      sent.points != base.points,
-		seats:       sent.seats != base.seats,
+		title:       sent.title != base.title || sent.title != mine.title,
+		description: sent.description != base.description || sent.description != mine.description,
+		location:    sent.location != base.location || sent.location != mine.location,
+		startsAt:    sent.startsAt != base.startsAt || sent.startsAt != mine.startsAt,
+		points:      sent.points != base.points || sent.points != mine.points,
+		seats:       sent.seats != base.seats || sent.seats != mine.seats,
 	}
 	for _, field := range []struct {
 		name     string
 		conflict bool
 	}{
-		{"title", changed.title && now.title != base.title && now.title != sent.title},
-		{"description", changed.description && now.description != base.description && now.description != sent.description},
-		{"location", changed.location && now.location != base.location && now.location != sent.location},
-		{"time", changed.startsAt && now.startsAt != base.startsAt && now.startsAt != sent.startsAt},
-		{"points", changed.points && now.points != base.points && now.points != sent.points},
-		{"seats", changed.seats && now.seats != base.seats && now.seats != sent.seats},
+		{"title", changed.title && now.title != base.title && now.title != mine.title && now.title != sent.title},
+		{"description", changed.description && now.description != base.description && now.description != mine.description && now.description != sent.description},
+		{"location", changed.location && now.location != base.location && now.location != mine.location && now.location != sent.location},
+		{"time", changed.startsAt && now.startsAt != base.startsAt && now.startsAt != mine.startsAt && now.startsAt != sent.startsAt},
+		{"points", changed.points && now.points != base.points && now.points != mine.points && now.points != sent.points},
+		{"seats", changed.seats && now.seats != base.seats && now.seats != mine.seats && now.seats != sent.seats},
 	} {
 		if field.conflict {
 			return edited{}, rpc.Refuse(connect.CodeAborted, "The "+field.name+" changed after you opened this event. Note your changes, then open it again.")
@@ -347,27 +353,56 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			return notFound()
 		}
 		target := locked[i]
-		// Read under the lock, which a first send still in flight holds until it
-		// commits. A landed save writes, sends and records nothing again.
-		saveID := m.GetSaveId()
-		if saveID != "" {
-			n, err := q.EventSaveLanded(ctx, buzz.EventSaveLandedParams{ActorID: caller.ID, EventID: id, SaveID: saveID})
-			if err == nil {
-				landed, landedCount = target, n
-				return nil
-			}
-			if !noRows(err) {
-				return err
-			}
-		}
-
 		now := valuesOf(target.Title, target.Description, target.Location, target.StartsAt, target.PointsValue, target.MaxCheckIns)
 		// A web build that sends no opened form compares with the event as it is.
 		base := now
 		if o := m.Opened; o != nil {
-			base = valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue, pgInt(o.MaxCheckIns))
+			base = formValues(o)
 		}
-		changed, err := changesFrom(base, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
+
+		// Read under the lock, which a send still in flight holds until it commits.
+		saveID := m.GetSaveId()
+		var newest *buzzv1.EventOpenedForm // what the newest earlier save to land sent
+		if saveID != "" {
+			ids := []string{saveID}
+			for _, e := range m.EarlierSaves {
+				ids = append(ids, e.SaveId)
+			}
+			rows, err := q.EventSavesLanded(ctx, buzz.EventSavesLandedParams{ActorID: caller.ID, EventID: id, SaveIds: ids})
+			if err != nil {
+				return err
+			}
+			byID := map[string]buzz.EventSavesLandedRow{}
+			for _, row := range rows {
+				byID[row.SaveID] = row
+			}
+			// A landed save writes, sends and records nothing again.
+			if row, ok := byID[saveID]; ok {
+				landed, landedCount = target, row.Occurrences
+				return nil
+			}
+			for _, e := range slices.Backward(m.EarlierSaves) {
+				row, ok := byID[e.SaveId]
+				if !ok {
+					continue
+				}
+				if newest == nil {
+					newest = e.Sent
+				}
+				// The later weeks have had what a series save sent, so they move
+				// on from there. A save of this event alone never reached them.
+				if row.Action == "event.update_series" {
+					base = formValues(e.Sent)
+					break
+				}
+			}
+		}
+		mine := base
+		if newest != nil {
+			mine = formValues(newest)
+		}
+
+		changed, err := changesFrom(base, mine, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
 		if err != nil {
 			return err
 		}
@@ -396,17 +431,12 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				next.StartsAt, touched = f.startsAt, true
 				if current.ID != id {
 					opened := time.UnixMilli(base.startsAt)
-					switch {
-					case now.startsAt != f.startsAt.UnixMilli():
-						next.StartsAt = series.ShiftLike(current.StartsAt, target.StartsAt, f.startsAt)
-					case saveID != "":
-						// An old form: the event already holds the sent time, so only
-						// where the form was opened says what the shift is.
-						next.StartsAt = series.ShiftLike(current.StartsAt, opened, f.startsAt)
-					default:
-						// A web build with no save id may be sending a landed save
-						// again, so no later week changes day.
+					// With no save id, an event already at the sent time may be a
+					// landed save sent again, so no later week changes day.
+					if saveID == "" && now.startsAt == f.startsAt.UnixMilli() {
 						next.StartsAt = series.Retime(current.StartsAt, opened, f.startsAt)
+					} else {
+						next.StartsAt = series.ShiftLike(current.StartsAt, opened, f.startsAt)
 					}
 				}
 			}
@@ -537,7 +567,7 @@ func indexOf(rows []buzz.BuzzEvent, id string) int {
 
 // auditUpdate writes what an edit changed of the event it was made on, nothing
 // when nothing the log names changed there or on a later occurrence. The row
-// keeps the save's id, which is how EventSaveLanded knows it again.
+// keeps the save's id, which is how EventSavesLanded knows it again.
 func auditUpdate(ctx context.Context, q *buzz.Queries, actor, saveID string, results []edit, at int, wholeSeries bool) error {
 	before, after := map[string]any{}, map[string]any{}
 	pair := func(key string, from, to any) { before[key], after[key] = from, to }

@@ -625,11 +625,23 @@ describe("creating and editing an event", () => {
     await sendAgain(2);
     await user.type(title, " again");
     await sendAgain(3);
+    await sendAgain(4);
+
+    const earlier = update.mock.calls.map(([request]) => request.earlierSaves);
+    expect(earlier[0]).toEqual([]);
+    expect(earlier[1]).toEqual([]);
+    expect(earlier[2]).toHaveLength(1);
+    expect(earlier[3]).toEqual(earlier[2]);
 
     const ids = update.mock.calls.map(([request]) => request.saveId);
     expect(ids[0]).toBeTruthy();
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[3]).toBe(ids[2]);
+    expect(earlier[2][0]).toMatchObject({
+      saveId: ids[0],
+      sent: { title: "GBM 4" },
+    });
   });
 
   it("creates an event: the start as a time, the seats left unset when unlimited", async () => {

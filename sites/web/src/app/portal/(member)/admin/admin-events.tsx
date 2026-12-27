@@ -298,21 +298,45 @@ function EventForm({
     },
   });
 
-  // A save sent again after a lost answer keeps its id, so Go knows it.
-  const lastSave = useRef({ sent: "", id: "" });
+  // Saves of this form with no answer, newest last: any of them may have landed.
+  const unanswered = useRef<
+    { saveId: string; sent: ReturnType<typeof eventFields> }[]
+  >([]);
+  // A save sent again keeps its id and list, so Go knows it.
+  const lastSave = useRef({
+    key: "",
+    id: "",
+    earlier: [] as typeof unanswered.current,
+  });
   const save = (values: FormValues, scope: Scope) => {
     if (!event) return;
-    const sent = JSON.stringify([values, scope]);
-    if (lastSave.current.sent !== sent) {
-      lastSave.current = { sent, id: crypto.randomUUID() };
+    const key = JSON.stringify([values, scope]);
+    if (lastSave.current.key !== key) {
+      lastSave.current = {
+        key,
+        id: crypto.randomUUID(),
+        earlier: unanswered.current.slice(-5),
+      };
     }
-    update.mutate({
-      ...eventFields(values),
-      opened: openedFields(event),
-      id: event.id,
-      scope: scopeEnum(scope),
-      saveId: lastSave.current.id,
-    });
+    const { id: saveId, earlier } = lastSave.current;
+    const sent = eventFields(values);
+    update.mutate(
+      {
+        ...sent,
+        opened: openedFields(event),
+        id: event.id,
+        scope: scopeEnum(scope),
+        saveId,
+        earlierSaves: earlier,
+      },
+      {
+        onError: () => {
+          if (unanswered.current.every((other) => other.saveId !== saveId)) {
+            unanswered.current.push({ saveId, sent });
+          }
+        },
+      },
+    );
   };
 
   const busy = create.isPending || update.isPending;
