@@ -79,6 +79,7 @@ Anyone with a Google account can sign in and become a member. Membership is free
 
 - Each event has a point value. Checking in records that value for the member, and it never changes afterwards. Changing an event's value affects only later check-ins.
 - Officers and members earn the same.
+- A member who checked in can rate the event 1 to 5, with a comment, from its start until 14 days after. Officers see the results on the event's attendance page, without names, from the third answer.
 - An archived event counts for nothing: totals, tiers, the leaderboard, exports and voting eligibility all leave it out. Restoring it brings the points back.
 - Tiers are worked out from the total. They are in `sites/web/src/data/portal.ts`.
 - On the leaderboard, members with equal points share a place. It shows names and totals only. A member can hide their name and keep their rank.

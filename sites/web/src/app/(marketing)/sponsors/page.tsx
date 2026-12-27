@@ -103,9 +103,8 @@ export default async function SponsorsPage() {
         <div className={cn(sheet, "@container p-6 sm:p-10")}>
           <h2 className={posterHeading}>Custom packages</h2>
           <p className="text-body max-w-measure mt-4">
-            Tiers are negotiable, and you can sponsor a single event. Early
-            partners choose their event first. Fall recruiting slots are set
-            over the summer, spring slots in December.
+            Tiers are negotiable, and you can sponsor a single event. Fall
+            recruiting slots are set over the summer, spring slots in December.
           </p>
           <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
             <Button

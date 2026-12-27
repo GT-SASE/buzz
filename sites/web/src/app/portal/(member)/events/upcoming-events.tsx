@@ -89,7 +89,7 @@ function EventRow({
           {event.full
             ? event.waitlistPosition !== null
               ? "Full. You are on the waitlist."
-              : "Full. Join the waitlist and we will email you if a seat opens."
+              : "Full. Open seats go to the waitlist in order."
             : `${event.seatsLeft} ${event.seatsLeft === 1 ? "seat" : "seats"} left.`}
         </p>
       )}

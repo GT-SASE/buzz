@@ -140,7 +140,7 @@ flowchart LR
 
   subgraph pg["Postgres"]
     auth["Sign-in<br/>user, account, session, verification_token"]
-    events["Events<br/>event, event_check_in, event_rsvp"]
+    events["Events<br/>event, event_check_in, event_rsvp, event_feedback"]
     kin["SASE KIN<br/>kin_group, kin_membership,<br/>mentorship_enrollment"]
     committees["Committees<br/>committee_cycle, committee_application"]
     elections["Elections<br/>election, election_position, election_candidate,<br/>election_roll, election_voter, election_ballot,<br/>election_announcement"]

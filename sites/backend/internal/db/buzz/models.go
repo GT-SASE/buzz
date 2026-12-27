@@ -171,6 +171,15 @@ type BuzzEventCheckIn struct {
 	CheckedInAt   time.Time
 }
 
+type BuzzEventFeedback struct {
+	EventId   string
+	UserId    string
+	Rating    int32
+	Comment   pgtype.Text
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type BuzzEventRsvp struct {
 	EventId   string
 	UserId    string
