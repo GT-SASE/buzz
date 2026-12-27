@@ -106,9 +106,9 @@ JOIN buzz_user u ON u.id = a."userId"
 WHERE a.id = $1;
 
 -- name: LockCommitteeApplication :one
--- The application a status change replaces, locked so the audit row's "before"
--- is the status the change really replaced.
-SELECT a.id, a.status, a.cycle, u.email, u.name
+-- The application a change replaces, locked so the audit row's "before" is the
+-- status the change really replaced, and notes are not saved over unread ones.
+SELECT a.id, a.status, a.cycle, a."officerNotes", u.email, u.name
 FROM buzz_committee_application a
 JOIN buzz_user u ON u.id = a."userId"
 WHERE a.id = $1

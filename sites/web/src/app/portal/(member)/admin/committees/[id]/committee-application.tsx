@@ -31,7 +31,7 @@ import {
   type ApplicationRow,
 } from "~/rpc/committee";
 import { toNotice } from "~/rpc/common";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
@@ -121,20 +121,30 @@ function ApplicationBody({
 }) {
   const invalidate = useInvalidate();
   const saveNotes = useMutation(CommitteeService.method.setNotes, {
-    onSuccess: async (_response, { officerNotes }) => {
-      markSaved(officerNotes ?? "");
+    onSuccess: async (saved, { officerNotes }) => {
+      markSaved(officerNotes ?? "", saved.officerNotes);
       toast.success("Notes saved.");
       await invalidate(CommitteeService.method.byId);
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: async (error) => {
+      toast.error(errorText(error));
+      // Someone else's notes, for the notice, or these when only the answer
+      // was lost.
+      if (isConflict(error) || isOffline(error)) {
+        await invalidate(CommitteeService.method.byId);
+      }
+    },
   });
+  const savedNotes = row.officerNotes ?? "";
   const {
     draft: notes,
     setDraft: setNotes,
     changed,
+    revision,
+    markSent,
     markSaved,
     load,
-  } = useServerDraft(row.officerNotes ?? "", saveNotes.isPending);
+  } = useServerDraft(savedNotes, saveNotes.isPending, savedNotes);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 
@@ -239,14 +249,21 @@ function ApplicationBody({
           className="grid gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            saveNotes.mutate({ id: row.id, officerNotes: notes });
+            markSent(notes);
+            saveNotes.mutate({
+              id: row.id,
+              officerNotes: notes,
+              expectedNotes: revision,
+            });
           }}
         >
           <Label htmlFor="officer-notes">Interview notes</Label>
           <p id="officer-notes-privacy" className="text-ink-muted text-sm">
             Members never see your notes.
           </p>
-          {changed && <ChangedElsewhere what="these notes" onLoad={load} />}
+          {changed && (
+            <ChangedElsewhere what="these notes" refused onLoad={load} />
+          )}
           <Textarea
             id="officer-notes"
             aria-describedby="officer-notes-privacy"

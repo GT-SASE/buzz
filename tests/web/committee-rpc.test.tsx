@@ -427,4 +427,36 @@ describe("interview notes saved by someone else", () => {
     ).toBeTruthy();
     expect(notes.value).toBe("Theirs. Mine.");
   });
+
+  it("says which notes it was edited from, so theirs are not replaced", async () => {
+    const user = userEvent.setup();
+    let officerNotes = "Old.";
+    const expected: (string | undefined)[] = [];
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({
+          ...answer(CommitteeStatus.SUBMITTED),
+          email: "ada@gatech.edu",
+          officerNotes,
+        }),
+        setNotes: ({ expectedNotes }) => {
+          expected.push(expectedNotes);
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+    const notes =
+      await screen.findByLabelText<HTMLTextAreaElement>("Interview notes");
+    await user.type(notes, " Mine.");
+    officerNotes = "Theirs.";
+    await user.click(screen.getByRole("button", { name: "Save notes" }));
+
+    expect(
+      await screen.findByText(
+        /Someone else saved these notes\. Copy your text/,
+      ),
+    ).toBeTruthy();
+    expect(expected).toEqual(["Old."]);
+    expect(notes.value).toBe("Old. Mine.");
+  });
 });

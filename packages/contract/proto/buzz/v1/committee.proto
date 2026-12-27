@@ -322,6 +322,9 @@ message CommitteeServiceSetStatusResponse {
 message CommitteeServiceSetNotesRequest {
   string id = 1 [(buf.validate.field).string.min_len = 1];
   optional string officer_notes = 2;
+  // The saved notes these were edited from, empty for none. The save is refused
+  // (aborted) when other notes are saved by then. Unset saves over anything.
+  optional string expected_notes = 3;
 }
 
 // The fields of CommitteeApplication, flat.
