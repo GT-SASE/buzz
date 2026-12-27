@@ -117,8 +117,7 @@ export default async function JoinPage() {
                 Membership is free
               </h2>
               <p className="text-lead mt-4 max-w-md">
-                No application, no dues. General body meetings are the only
-                regular commitment.
+                No application, no dues.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
