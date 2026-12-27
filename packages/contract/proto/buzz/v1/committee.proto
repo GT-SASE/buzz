@@ -476,6 +476,10 @@ message CommitteeServiceSetCycleClosesResponse {
 message CommitteeServiceSetCycleCommitteesRequest {
   string id = 1 [(buf.validate.field).string.pattern = "^(fall|spring)-\\d{4}$"];
   CommitteeIdList committees = 2 [(buf.validate.field).required = true];
+  // The committees these were changed from. The save is refused (aborted) when
+  // the cycle holds by then neither those nor what is being saved. Unset saves
+  // over anything.
+  CommitteeIdList opened = 3;
 }
 
 // A row of buzz_committee_cycle, flat: a recruiting window. Its id names the

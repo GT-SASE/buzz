@@ -1023,3 +1023,50 @@ func wantViolation(t *testing.T, err error, want string) {
 		t.Errorf("violations = %q, want [%q]", got, want)
 	}
 }
+
+// A change that says what it was made from does not replace another's.
+func TestSetCycleCommitteesFromAnOpenedList(t *testing.T) {
+	const (
+		events    = buzzv1.CommitteeId_COMMITTEE_ID_EVENTS
+		marketing = buzzv1.CommitteeId_COMMITTEE_ID_MARKETING
+		website   = buzzv1.CommitteeId_COMMITTEE_ID_WEBSITE
+	)
+	list := func(ids ...buzzv1.CommitteeId) *buzzv1.CommitteeIdList { return &buzzv1.CommitteeIdList{Ids: ids} }
+	r := newRig(t)
+	r.cycle("fall-2026", closes, "events")
+	save := func(opened *buzzv1.CommitteeIdList, ids ...buzzv1.CommitteeId) error {
+		_, err := r.officer().SetCycleCommittees(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetCycleCommitteesRequest{
+			Id: "fall-2026", Committees: list(ids...), Opened: opened,
+		}))
+		return err
+	}
+	held := func() string {
+		return r.queryString(`SELECT array_to_string(committees, ',') FROM buzz_committee_cycle WHERE id = 'fall-2026'`)
+	}
+
+	if err := save(list(events), events, website); err != nil {
+		t.Fatal(err)
+	}
+	// Sent again after a lost answer.
+	if err := save(list(events), events, website); err != nil {
+		t.Fatal(err)
+	}
+	// The next change starts from the first one.
+	if err := save(list(website, events), website); err != nil {
+		t.Fatal(err)
+	}
+
+	rpctest.Refused(t, "save over a change", save(list(events), events, marketing), connect.CodeAborted,
+		"Someone else changed these committees. Check them, then choose again.")
+	if got := held(); got != "website" {
+		t.Errorf("committees = %q, want the refused save to write nothing", got)
+	}
+
+	// A web build that sends no opened list saves over anything, as before.
+	if err := save(nil, events, marketing); err != nil {
+		t.Fatal(err)
+	}
+	if got := held(); got != "events,marketing" {
+		t.Errorf("committees = %q", got)
+	}
+}

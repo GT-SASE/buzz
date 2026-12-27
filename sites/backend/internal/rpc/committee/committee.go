@@ -523,8 +523,30 @@ func (s *Service) SetCycleCloses(ctx context.Context, req *connect.Request[buzzv
 }
 
 // SetCycleCommittees is which committees this cycle takes applications for.
+// With the committees it was changed from, it does not replace a change made
+// since.
 func (s *Service) SetCycleCommittees(ctx context.Context, req *connect.Request[buzzv1.CommitteeServiceSetCycleCommitteesRequest]) (*connect.Response[buzzv1.CommitteeServiceSetCycleCommitteesResponse], error) {
-	row, err := s.q.SetCommitteeCycleCommittees(ctx, buzz.SetCommitteeCycleCommitteesParams{ID: req.Msg.Id, Committees: committeeTexts(req.Msg.Committees.Ids)})
+	params := buzz.SetCommitteeCycleCommitteesParams{ID: req.Msg.Id, Committees: committeeTexts(req.Msg.Committees.Ids)}
+	var row buzz.BuzzCommitteeCycle
+	var err error
+	if opened := req.Msg.Opened; opened == nil {
+		row, err = s.q.SetCommitteeCycleCommittees(ctx, params)
+	} else {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := s.q.WithTx(tx)
+			held, err := q.LockCommitteeCycleCommittees(ctx, req.Msg.Id)
+			if err != nil {
+				return err
+			}
+			// The same committees again are a retry of a save whose answer was lost.
+			now := committeeTexts(committeeEnumList(held))
+			if !slices.Equal(now, committeeTexts(opened.Ids)) && !slices.Equal(now, params.Committees) {
+				return rpc.Refuse(connect.CodeAborted, "Someone else changed these committees. Check them, then choose again.")
+			}
+			row, err = q.SetCommitteeCycleCommittees(ctx, params)
+			return err
+		})
+	}
 	if noRows(err) {
 		return nil, notFound("Committee cycle")
 	}

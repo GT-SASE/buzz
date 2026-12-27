@@ -438,6 +438,84 @@ describe("a next semester's cycle that has closed", () => {
   });
 });
 
+describe("changing which committees a cycle takes", () => {
+  const cycles = (committees: CommitteeId[]) => ({
+    current: "fall-2026",
+    currentLabel: "Fall 2026",
+    cycles: [
+      {
+        id: "fall-2026",
+        label: "Fall 2026",
+        closesAt: CLOSES,
+        committees,
+        open: true,
+      },
+    ],
+  });
+
+  it("says what each change was made from, its own last save included", async () => {
+    const user = userEvent.setup();
+    const opened: (CommitteeId[] | undefined)[] = [];
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        // The read lags behind what was saved.
+        cycles: () => cycles([CommitteeId.EVENTS]),
+        list: () => ({ rows: [] }),
+        setCycleCommittees: (request) => {
+          opened.push(request.opened?.ids);
+          return { committees: request.committees?.ids };
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: /Marketing/ }),
+    );
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Committees saved."),
+    );
+    const treasury = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Treasury/,
+    });
+    await waitFor(() => expect(treasury.disabled).toBe(false));
+    await user.click(treasury);
+
+    await waitFor(() =>
+      expect(opened).toEqual([
+        [CommitteeId.EVENTS],
+        [CommitteeId.EVENTS, CommitteeId.MARKETING],
+      ]),
+    );
+  });
+
+  it("reads theirs when the change is refused", async () => {
+    const user = userEvent.setup();
+    let held = [CommitteeId.EVENTS];
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        cycles: () => cycles(held),
+        list: () => ({ rows: [] }),
+        setCycleCommittees: () => {
+          held = [CommitteeId.WEBSITE];
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: /Marketing/ }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>("checkbox", { name: /Website/ })
+          .checked,
+      ).toBe(true),
+    );
+    expect(toast.error).toHaveBeenCalledWith("Refused.");
+  });
+});
+
 describe("interview notes saved by someone else", () => {
   it("keeps the unsaved notes and says they changed", async () => {
     const user = userEvent.setup();

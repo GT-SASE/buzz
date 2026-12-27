@@ -32,8 +32,13 @@ import { committees, type PublicCommitteeId } from "~/data/committees";
 import { previousSemester, semester as semesterOf } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isRefused } from "~/rpc/errors";
-import { committeeList, toCycles, type Cycles } from "~/rpc/committee";
+import { errorText, isConflict, isOffline, isRefused } from "~/rpc/errors";
+import {
+  committeeId,
+  committeeList,
+  toCycles,
+  type Cycles,
+} from "~/rpc/committee";
 import { useInvalidate } from "~/rpc/invalidate";
 import { CommitteeInbox } from "./committee-inbox";
 import { defaultCycle } from "./default-cycle";
@@ -203,14 +208,27 @@ function CycleSettings({
     },
     onError: (error) => toast.error(errorText(error)),
   });
+  // What this screen last saved, shown until the cycle reads anew. A change made
+  // while the read lags starts from it, not from the older set.
+  const read = cycle.committees.join();
+  const [saved, setSaved] = useState<{
+    read: string;
+    committees: PublicCommitteeId[];
+  }>();
+  const offered = saved?.read === read ? saved.committees : cycle.committees;
   const setCommittees = useMutation(
     CommitteeService.method.setCycleCommittees,
     {
-      onSuccess: async () => {
+      onSuccess: async ({ committees: ids }) => {
+        setSaved({ read, committees: ids.map(committeeId.name) });
         toast.success("Committees saved.");
         await refresh();
       },
-      onError: (error) => toast.error(errorText(error)),
+      onError: async (error) => {
+        toast.error(errorText(error));
+        // Theirs, or this save when only the answer was lost.
+        if (isConflict(error) || isOffline(error)) await refresh();
+      },
     },
   );
 
@@ -239,7 +257,7 @@ function CycleSettings({
       <div className="mt-4 grid">
         <CommitteePicker
           name={`committees-${cycle.id}`}
-          value={cycle.committees}
+          value={offered}
           disabled={readOnly || setCommittees.isPending}
           onChange={(next) => {
             if (next.length === 0) {
@@ -249,6 +267,7 @@ function CycleSettings({
             setCommittees.mutate({
               id: cycle.id,
               committees: committeeList(next),
+              opened: committeeList(offered),
             });
           }}
         />
