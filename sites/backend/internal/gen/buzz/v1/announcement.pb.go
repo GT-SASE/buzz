@@ -146,7 +146,11 @@ type AnnouncementServiceSetRequest struct {
 	LinkLabel string `protobuf:"bytes,3,opt,name=link_label,json=linkLabel,proto3" json:"link_label,omitempty"`
 	// At most 500 characters once trimmed: a site path or an https URL. Empty for
 	// no link. A link has both a label and an address, or neither.
-	LinkHref      string `protobuf:"bytes,4,opt,name=link_href,json=linkHref,proto3" json:"link_href,omitempty"`
+	LinkHref string `protobuf:"bytes,4,opt,name=link_href,json=linkHref,proto3" json:"link_href,omitempty"`
+	// The saved banner the form was edited from. The save is refused (aborted)
+	// when the banner is by then neither that nor what is being saved. Unset
+	// saves over anything.
+	Opened        *AnnouncementOpenedForm `protobuf:"bytes,5,opt,name=opened,proto3" json:"opened,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -209,6 +213,83 @@ func (x *AnnouncementServiceSetRequest) GetLinkHref() string {
 	return ""
 }
 
+func (x *AnnouncementServiceSetRequest) GetOpened() *AnnouncementOpenedForm {
+	if x != nil {
+		return x.Opened
+	}
+	return nil
+}
+
+// AnnouncementOpenedForm is the banner as an editor loaded it, as
+// AnnouncementServiceGetResponse gave it.
+type AnnouncementOpenedForm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	LinkLabel     string                 `protobuf:"bytes,3,opt,name=link_label,json=linkLabel,proto3" json:"link_label,omitempty"`
+	LinkHref      string                 `protobuf:"bytes,4,opt,name=link_href,json=linkHref,proto3" json:"link_href,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnnouncementOpenedForm) Reset() {
+	*x = AnnouncementOpenedForm{}
+	mi := &file_buzz_v1_announcement_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnnouncementOpenedForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnnouncementOpenedForm) ProtoMessage() {}
+
+func (x *AnnouncementOpenedForm) ProtoReflect() protoreflect.Message {
+	mi := &file_buzz_v1_announcement_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnnouncementOpenedForm.ProtoReflect.Descriptor instead.
+func (*AnnouncementOpenedForm) Descriptor() ([]byte, []int) {
+	return file_buzz_v1_announcement_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AnnouncementOpenedForm) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *AnnouncementOpenedForm) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *AnnouncementOpenedForm) GetLinkLabel() string {
+	if x != nil {
+		return x.LinkLabel
+	}
+	return ""
+}
+
+func (x *AnnouncementOpenedForm) GetLinkHref() string {
+	if x != nil {
+		return x.LinkHref
+	}
+	return ""
+}
+
 type AnnouncementServiceSetResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The version of the saved banner.
@@ -219,7 +300,7 @@ type AnnouncementServiceSetResponse struct {
 
 func (x *AnnouncementServiceSetResponse) Reset() {
 	*x = AnnouncementServiceSetResponse{}
-	mi := &file_buzz_v1_announcement_proto_msgTypes[3]
+	mi := &file_buzz_v1_announcement_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -231,7 +312,7 @@ func (x *AnnouncementServiceSetResponse) String() string {
 func (*AnnouncementServiceSetResponse) ProtoMessage() {}
 
 func (x *AnnouncementServiceSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buzz_v1_announcement_proto_msgTypes[3]
+	mi := &file_buzz_v1_announcement_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -244,7 +325,7 @@ func (x *AnnouncementServiceSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnnouncementServiceSetResponse.ProtoReflect.Descriptor instead.
 func (*AnnouncementServiceSetResponse) Descriptor() ([]byte, []int) {
-	return file_buzz_v1_announcement_proto_rawDescGZIP(), []int{3}
+	return file_buzz_v1_announcement_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AnnouncementServiceSetResponse) GetUpdatedAt() *timestamppb.Timestamp {
@@ -267,8 +348,15 @@ const file_buzz_v1_announcement_proto_rawDesc = "" +
 	"link_label\x18\x03 \x01(\tR\tlinkLabel\x12\x1b\n" +
 	"\tlink_href\x18\x04 \x01(\tR\blinkHref\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x8f\x01\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc8\x01\n" +
 	"\x1dAnnouncementServiceSetRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1d\n" +
+	"\n" +
+	"link_label\x18\x03 \x01(\tR\tlinkLabel\x12\x1b\n" +
+	"\tlink_href\x18\x04 \x01(\tR\blinkHref\x127\n" +
+	"\x06opened\x18\x05 \x01(\v2\x1f.buzz.v1.AnnouncementOpenedFormR\x06opened\"\x88\x01\n" +
+	"\x16AnnouncementOpenedForm\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1d\n" +
 	"\n" +
@@ -294,26 +382,28 @@ func file_buzz_v1_announcement_proto_rawDescGZIP() []byte {
 	return file_buzz_v1_announcement_proto_rawDescData
 }
 
-var file_buzz_v1_announcement_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_buzz_v1_announcement_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_buzz_v1_announcement_proto_goTypes = []any{
 	(*AnnouncementServiceGetRequest)(nil),  // 0: buzz.v1.AnnouncementServiceGetRequest
 	(*AnnouncementServiceGetResponse)(nil), // 1: buzz.v1.AnnouncementServiceGetResponse
 	(*AnnouncementServiceSetRequest)(nil),  // 2: buzz.v1.AnnouncementServiceSetRequest
-	(*AnnouncementServiceSetResponse)(nil), // 3: buzz.v1.AnnouncementServiceSetResponse
-	(*timestamppb.Timestamp)(nil),          // 4: google.protobuf.Timestamp
+	(*AnnouncementOpenedForm)(nil),         // 3: buzz.v1.AnnouncementOpenedForm
+	(*AnnouncementServiceSetResponse)(nil), // 4: buzz.v1.AnnouncementServiceSetResponse
+	(*timestamppb.Timestamp)(nil),          // 5: google.protobuf.Timestamp
 }
 var file_buzz_v1_announcement_proto_depIdxs = []int32{
-	4, // 0: buzz.v1.AnnouncementServiceGetResponse.updated_at:type_name -> google.protobuf.Timestamp
-	4, // 1: buzz.v1.AnnouncementServiceSetResponse.updated_at:type_name -> google.protobuf.Timestamp
-	0, // 2: buzz.v1.AnnouncementService.Get:input_type -> buzz.v1.AnnouncementServiceGetRequest
-	2, // 3: buzz.v1.AnnouncementService.Set:input_type -> buzz.v1.AnnouncementServiceSetRequest
-	1, // 4: buzz.v1.AnnouncementService.Get:output_type -> buzz.v1.AnnouncementServiceGetResponse
-	3, // 5: buzz.v1.AnnouncementService.Set:output_type -> buzz.v1.AnnouncementServiceSetResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	5, // 0: buzz.v1.AnnouncementServiceGetResponse.updated_at:type_name -> google.protobuf.Timestamp
+	3, // 1: buzz.v1.AnnouncementServiceSetRequest.opened:type_name -> buzz.v1.AnnouncementOpenedForm
+	5, // 2: buzz.v1.AnnouncementServiceSetResponse.updated_at:type_name -> google.protobuf.Timestamp
+	0, // 3: buzz.v1.AnnouncementService.Get:input_type -> buzz.v1.AnnouncementServiceGetRequest
+	2, // 4: buzz.v1.AnnouncementService.Set:input_type -> buzz.v1.AnnouncementServiceSetRequest
+	1, // 5: buzz.v1.AnnouncementService.Get:output_type -> buzz.v1.AnnouncementServiceGetResponse
+	4, // 6: buzz.v1.AnnouncementService.Set:output_type -> buzz.v1.AnnouncementServiceSetResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_announcement_proto_init() }
@@ -328,7 +418,7 @@ func file_buzz_v1_announcement_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buzz_v1_announcement_proto_rawDesc), len(file_buzz_v1_announcement_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

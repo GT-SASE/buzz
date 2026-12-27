@@ -8,6 +8,8 @@ package buzz
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getAnnouncement = `-- name: GetAnnouncement :one
@@ -48,20 +50,36 @@ ON CONFLICT (slug) DO UPDATE SET
   body = EXCLUDED.body,
   published = EXCLUDED.published,
   "updatedAt" = now()
+WHERE $7::text IS NULL
+  OR (buzz_page.title, buzz_page.description, buzz_page.body, buzz_page.published) = (
+    $7::text,
+    $8::text,
+    $9::text,
+    $10::boolean
+  )
+  OR (buzz_page.title, buzz_page.description, buzz_page.body, buzz_page.published)
+    = (EXCLUDED.title, EXCLUDED.description, EXCLUDED.body, EXCLUDED.published)
 RETURNING "updatedAt"
 `
 
 type SaveAnnouncementParams struct {
-	Slug        string
-	Title       string
-	Description string
-	Body        string
-	Published   bool
-	CreatedByID string
+	Slug              string
+	Title             string
+	Description       string
+	Body              string
+	Published         bool
+	CreatedByID       string
+	OpenedTitle       pgtype.Text
+	OpenedDescription pgtype.Text
+	OpenedBody        pgtype.Text
+	OpenedPublished   pgtype.Bool
 }
 
 // Every save, the first or a later one, moves updatedAt: it is the version a
 // visitor's dismissal is keyed on. A later save leaves createdById as it was.
+// With the banner the form opened as, a later save replaces only that one, or
+// the same one again (a retry of a save whose answer was lost). Otherwise it
+// writes nothing and returns no row.
 func (q *Queries) SaveAnnouncement(ctx context.Context, arg SaveAnnouncementParams) (time.Time, error) {
 	row := q.db.QueryRow(ctx, saveAnnouncement,
 		arg.Slug,
@@ -70,6 +88,10 @@ func (q *Queries) SaveAnnouncement(ctx context.Context, arg SaveAnnouncementPara
 		arg.Body,
 		arg.Published,
 		arg.CreatedByID,
+		arg.OpenedTitle,
+		arg.OpenedDescription,
+		arg.OpenedBody,
+		arg.OpenedPublished,
 	)
 	var updatedAt time.Time
 	err := row.Scan(&updatedAt)
