@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EventRows } from "~/app/portal/_components/event-rows";
+import { HomeScreenTip } from "~/app/portal/_components/home-screen-tip";
 import { KinBand } from "~/app/portal/_components/kin-card";
 import { semester, semesterLabel } from "~/lib/terms";
 import { CommitteeService } from "@buzz/contract/gen/buzz/v1/committee_pb";
@@ -250,6 +251,7 @@ async function DashboardBody() {
             <Toaster position="bottom-center" />
           </div>
         </HydrateClient>
+        <HomeScreenTip />
       </div>
     </div>
   );

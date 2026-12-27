@@ -11,6 +11,7 @@ import {
 
 import { choice, sectionTitle } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 import { turnout as turnoutView, type Turnout } from "~/rpc/shapes-a";
 import { Legend, RsvpBars, TurnoutChart, TurnoutTable } from "./turnout-charts";
 
@@ -19,8 +20,8 @@ type Attendance = ChapterServiceAttendanceResponse;
 type Period = "30d" | "90d" | "semester" | "all";
 
 const periods: { id: Period; label: string }[] = [
-  { id: "30d", label: "Last 30 days" },
-  { id: "90d", label: "Last 90 days" },
+  { id: "30d", label: "30 days" },
+  { id: "90d", label: "90 days" },
   { id: "semester", label: "School year" },
   { id: "all", label: "All time" },
 ];
@@ -36,7 +37,7 @@ function PeriodSwitch({
     <div
       role="radiogroup"
       aria-label="Attendance period"
-      className="flex flex-wrap gap-1"
+      className="flex gap-1"
     >
       {periods.map((period) => (
         <button
@@ -45,7 +46,8 @@ function PeriodSwitch({
           role="radio"
           aria-checked={period.id === value}
           onClick={() => onChange(period.id)}
-          className={choice}
+          // Four in one row, down to a 320px phone.
+          className={cn(choice, "max-sm:flex-auto max-sm:px-1")}
         >
           {period.label}
         </button>
