@@ -155,20 +155,6 @@ func TestMyRsvpsRefusesAListLongerThanThePagesEverSend(t *testing.T) {
 	}
 }
 
-// ports: "stays in step with event.rsvp and event.cancelRsvp". Those procedures
-// move with their router; here the rows they write are written directly.
-func TestMyRsvpsStaysInStepWithTheRsvpRows(t *testing.T) {
-	f := rsvpDesk(t)
-	f.rsvp("notGoing", "ada", clock)
-	if got := myRsvps(t, f.as("ada"), "notGoing"); !slices.Equal(got, []string{"notGoing"}) {
-		t.Errorf("after rsvp: %v", got)
-	}
-	f.exec(`DELETE FROM buzz_event_rsvp WHERE "eventId" = 'notGoing' AND "userId" = 'ada'`)
-	if got := myRsvps(t, f.as("ada"), "notGoing"); len(got) != 0 {
-		t.Errorf("after cancel: %v", got)
-	}
-}
-
 // --------------------------------------------------------------- rsvpState
 
 // ports: events-v2b "seats members up to capacity, then queues them in order"

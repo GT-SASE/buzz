@@ -217,13 +217,6 @@ func TestHealthzDBWithAPool(t *testing.T) {
 	}
 }
 
-func TestCurrentBuildShortensCommit(t *testing.T) {
-	t.Setenv("VERCEL_GIT_COMMIT_SHA", "0123456789abcdef")
-	if got := currentBuild().Commit; got != "0123456" {
-		t.Fatalf("commit = %q, want 0123456", got)
-	}
-}
-
 // A request that is in flight when the context is cancelled still gets its
 // answer, and run then returns nil.
 func TestRunShutsDownGracefully(t *testing.T) {

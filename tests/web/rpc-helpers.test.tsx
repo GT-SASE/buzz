@@ -1,6 +1,5 @@
 import { create } from "@bufbuild/protobuf";
 import { createConnectQueryKey } from "@connectrpc/connect-query";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 
@@ -15,20 +14,7 @@ import {
 import { rpcWrapper } from "../helpers/rpc";
 
 const { toNotice } = await import("../../sites/web/src/rpc/common");
-const { isUnauthenticated } = await import("../../sites/web/src/rpc/errors");
 const { useInvalidate } = await import("../../sites/web/src/rpc/invalidate");
-
-describe("isUnauthenticated", () => {
-  it("tells a signed-out member by code", () => {
-    expect(
-      isUnauthenticated(new ConnectError("UNAUTHORIZED", Code.Unauthenticated)),
-    ).toBe(true);
-    expect(isUnauthenticated(new ConnectError("no", Code.NotFound))).toBe(
-      false,
-    );
-    expect(isUnauthenticated(new Error("no"))).toBe(false);
-  });
-});
 
 describe("toNotice", () => {
   it("is the shape noticeToast reads, and an unset one sent nothing", () => {

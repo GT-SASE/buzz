@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -184,6 +185,9 @@ func TestSiteVersion(t *testing.T) {
 			case args[0] == "rev-parse":
 				return shallow, nil
 			case args[0] == "log":
+				if !slices.Contains(args, "--first-parent") {
+					t.Errorf("log args = %v, want the merge into main, not the side commit", args)
+				}
 				return "basecommit", nil
 			case args[0] == "rev-list":
 				if args[len(args)-1] != "^basecommit" {
@@ -208,6 +212,10 @@ func TestSiteVersion(t *testing.T) {
 		if got := r.siteVersion(tc.g); got != tc.want {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
+	}
+	patched := fakeRepo(t, map[string]string{"root": "4.2.5", "auth": "4.2.5", "web": "4.2.5"})
+	if got := patched.siteVersion(gitWith("false", "5", "")); got != "4.3.0" {
+		t.Errorf("counting on from 4.2.5: %q, want 4.3.0", got)
 	}
 }
 

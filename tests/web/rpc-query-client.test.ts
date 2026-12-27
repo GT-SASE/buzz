@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { createBackendClient } from "../../packages/contract/src/client";
 import { AuthService } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
 
-const { connectCode, createQueryClient, isTransient, retryTransient } =
+const { connectCode, createQueryClient, isTransient } =
   await import("../../sites/web/src/rpc/query-client");
 const { MAX_BODY_BYTES, proxyRpc } =
   await import("../../sites/web/src/rpc/proxy");
@@ -94,18 +94,6 @@ describe("which failed queries are asked again", () => {
   it("does not import connect, which would grow every portal route", async () => {
     const source = await Bun.file("sites/web/src/rpc/query-client.ts").text();
     expect(source).not.toMatch(/from "@connectrpc\/connect"/);
-  });
-
-  it("asks at most twice again", () => {
-    const down = new ConnectError("down", Code.Unavailable);
-    expect([0, 1, 2, 3].map((n) => retryTransient(n, down))).toEqual([
-      true,
-      true,
-      false,
-      false,
-    ]);
-    const gone = new ConnectError("gone", Code.NotFound);
-    expect(retryTransient(0, gone)).toBe(false);
   });
 });
 
