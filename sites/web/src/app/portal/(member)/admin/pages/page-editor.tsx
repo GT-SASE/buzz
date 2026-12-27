@@ -173,8 +173,9 @@ function PageForm({ saved }: { saved: Page | null }) {
         });
         next = answer.revision;
       } else {
-        id = (await create.mutateAsync(fields())).id;
-        createdId.current = id;
+        const created = await create.mutateAsync(fields());
+        id = createdId.current = created.id;
+        next = created.revision;
       }
       markSaved(draft, next);
       if (andPublish) {

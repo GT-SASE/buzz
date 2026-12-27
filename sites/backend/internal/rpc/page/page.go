@@ -364,6 +364,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.PageSe
 		CreatedById: optText(page.CreatedById),
 		CreatedAt:   ts(page.CreatedAt),
 		UpdatedAt:   ts(page.UpdatedAt),
+		Revision:    revision(draftText{slug: page.Slug, title: page.Title, description: page.Description, body: page.Body}),
 	}), nil
 }
 

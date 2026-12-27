@@ -831,6 +831,9 @@ func TestSaveDraftKeepsTextSavedByAnotherOfficer(t *testing.T) {
 	r := newRig(t)
 	page := do(t, r.officer.Create, newPage("two-officers", "first"))
 	opened := do(t, r.officer.ById, &buzzv1.PageServiceByIdRequest{Id: page.Id}).Draft.Revision
+	if page.Revision == "" || page.Revision != opened {
+		t.Errorf("create answered revision %q, want the draft's %q", page.Revision, opened)
+	}
 	save := func(body, from string) *buzzv1.PageServiceSaveDraftRequest {
 		m := draft(page.Id, "two-officers", body)
 		m.ExpectedRevision = from
