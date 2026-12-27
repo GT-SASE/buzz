@@ -423,7 +423,7 @@ function PageForm({ saved }: { saved: Page | null }) {
         </section>
       </form>
 
-      {saved && <PageHistory pageId={saved.id} unsaved={dirty} />}
+      {saved && <PageHistory pageId={saved.id} unsaved={dirty || uploading} />}
     </div>
   );
 }
