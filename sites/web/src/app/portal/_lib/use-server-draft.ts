@@ -17,7 +17,7 @@ const sameSave = (a: unknown, b: unknown) => same(trimmed(a), trimmed(b));
  * never resets what has been typed: a form with no edits takes the new value,
  * and one with edits keeps them and reports `changed`, for a notice.
  */
-export function useServerDraft<D>(latest: D, saving: boolean) {
+export function useServerDraft<D>(latest: D, hold: boolean) {
   const [state, setState] = useState({
     draft: latest,
     // What the draft was last in step with.
@@ -27,9 +27,9 @@ export function useServerDraft<D>(latest: D, saving: boolean) {
     changed: false,
   });
 
-  // A value read while a save is out waits for the save to settle: it is most
-  // likely that save, and if not it still has to be reported.
-  if (!saving && !same(state.seen, latest)) {
+  // `hold` is a save or an upload in progress. A value read meanwhile waits for
+  // it to settle: it is most likely that save, and if not it is still reported.
+  if (!hold && !same(state.seen, latest)) {
     const next = { ...state, seen: latest };
     next.changed = false;
     if (same(state.draft, state.base)) next.draft = next.base = latest;

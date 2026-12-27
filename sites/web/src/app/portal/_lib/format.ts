@@ -132,7 +132,8 @@ const localInput = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  hour12: false,
+  // Not `hour12: false`: some browsers then write midnight as 24.
+  hourCycle: "h23",
   timeZone: CHAPTER_ZONE,
 });
 
@@ -153,7 +154,7 @@ export function formatCsvTime(value: Date) {
 
 const zoneParts = new Intl.DateTimeFormat("en-US", {
   timeZone: CHAPTER_ZONE,
-  hour12: false,
+  hourCycle: "h23",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

@@ -49,4 +49,15 @@ describe("useServerDraft", () => {
     act(() => result.current.setDraft("old "));
     expect(result.current.dirty).toBe(true);
   });
+
+  it("does not swap the text under an upload that started on a clean form", () => {
+    const { result, rerender } = mount();
+    rerender({ latest: "theirs", saving: true });
+    expect(result.current.draft).toBe("old");
+    act(() => result.current.setDraft("old image"));
+    rerender({ latest: "theirs", saving: false });
+
+    expect(result.current.changed).toBe(true);
+    expect(result.current.draft).toBe("old image");
+  });
 });

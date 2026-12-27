@@ -121,7 +121,8 @@ function PageForm({ saved }: { saved: Page | null }) {
 
   const { draft, setDraft, dirty, changed, markSaved, load } = useServerDraft(
     latest,
-    busy,
+    // An image goes in where the cursor was, so the text must not change under it.
+    busy || uploading,
   );
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
