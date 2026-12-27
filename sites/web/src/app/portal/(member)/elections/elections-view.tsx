@@ -591,8 +591,8 @@ export function ElectionsView() {
       </div>
     );
   }
-  // A failed refetch keeps the ballot, unless the answer is to sign in again.
-  if (current.error && (!current.data || isUnauthenticated(current.error))) {
+  // A failed refetch keeps the ballot and anything typed.
+  if (current.error && !current.data) {
     return <QueryError query={current} className={page} />;
   }
 
@@ -600,6 +600,7 @@ export function ElectionsView() {
   return (
     <div className={page}>
       <PageTitle title="Elections" />
+      {isUnauthenticated(current.error) && <QueryError query={current} />}
 
       <div className="max-w-3xl">
         {elections.length === 0 ? (
