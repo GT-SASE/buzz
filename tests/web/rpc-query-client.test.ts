@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { createBackendClient } from "../../packages/contract/src/client";
 import { AuthService } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
 
-const { connectCode, createQueryClient, isTransient, retryTransient } =
+const { connectCode, createQueryClient, isTransient } =
   await import("../../sites/web/src/rpc/query-client");
 const { MAX_BODY_BYTES, proxyRpc } =
   await import("../../sites/web/src/rpc/proxy");
