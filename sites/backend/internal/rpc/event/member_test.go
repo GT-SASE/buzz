@@ -379,13 +379,26 @@ func TestUpcomingShowsSeatsLeftWhetherItIsFullAndTheMembersPlaceInLine(t *testin
 	}
 }
 
-func TestUpcomingListsAtMostTwenty(t *testing.T) {
+func TestUpcomingListsTheNextEightyAndTheCallersOwnBeyondThem(t *testing.T) {
 	f := setup(t)
-	f.exec(`INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById")
-	        SELECT 'e' || g, 'Event ' || g, $1::timestamptz + g * interval '1 hour', 'C' || g, 'officer' FROM generate_series(1, 25) g`, clock)
+	f.exec(`INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById", "maxCheckIns")
+	        SELECT 'e' || g, 'Event ' || g, $1::timestamptz + g * interval '1 hour', 'C' || g, 'officer',
+	          CASE WHEN g = 85 THEN 1 END FROM generate_series(1, 90) g`, clock)
 	list := upcoming(t, f.as("ada"))
-	if len(list) != 20 || list[0].Id != "e1" {
-		t.Errorf("%d events, first %s; want 20, e1", len(list), list[0].Id)
+	if len(list) != 80 || list[0].Id != "e1" || list[79].Id != "e80" {
+		t.Fatalf("%d events, first %s; want 80, e1 to e80", len(list), list[0].Id)
+	}
+
+	f.rsvp("e88", "ada", clock)
+	f.rsvp("e85", "bob", clock)
+	f.wait("e85", "ada", clock)
+	f.rsvp("e90", "bob", clock) // another member's, so not ada's to see
+	list = upcoming(t, f.as("ada"))
+	if len(list) != 82 || list[80].Id != "e85" || list[81].Id != "e88" {
+		t.Fatalf("%d events, last %s; want 82 ending e85, e88", len(list), list[len(list)-1].Id)
+	}
+	if list[80].GetWaitlistPosition() != 1 || list[81].RsvpedAt == nil {
+		t.Errorf("e85 = %v, e88 = %v", list[80], list[81])
 	}
 }
 

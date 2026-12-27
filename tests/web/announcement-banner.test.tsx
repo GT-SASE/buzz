@@ -1,6 +1,14 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 
 mock.module("next/link", () => ({
   default: ({
@@ -91,6 +99,30 @@ describe("AnnouncementBanner", () => {
     runScript();
     expect(button?.hidden).toBe(false);
     expect(button?.getAttribute("aria-label")).toBe("Dismiss announcement");
+  });
+
+  it("runs its script when a page change inside the app brings it in", () => {
+    const append = spyOn(document.head, "append");
+    try {
+      render(<AnnouncementBanner announcement={announcement} />);
+      expect(
+        append.mock.calls.map(([node]) => (node as HTMLScriptElement).text),
+      ).toEqual([announcementScript]);
+    } finally {
+      append.mockRestore();
+    }
+  });
+
+  it("does nothing on a second run over the same banner", () => {
+    const { container } = render(
+      <AnnouncementBanner announcement={announcement} />,
+    );
+    runScript();
+    const button = container.querySelector<HTMLElement>("[data-dismiss]");
+    if (!button) throw new Error("no dismiss button");
+    const listen = spyOn(button, "addEventListener");
+    runScript();
+    expect(listen).not.toHaveBeenCalled();
   });
 
   it("hides on dismiss and remembers the version", () => {

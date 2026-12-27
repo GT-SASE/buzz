@@ -424,7 +424,7 @@ func (q *Queries) ListCommitteeCycles(ctx context.Context) ([]BuzzCommitteeCycle
 }
 
 const lockCommitteeApplication = `-- name: LockCommitteeApplication :one
-SELECT a.id, a.status, a.cycle, u.email, u.name
+SELECT a.id, a.status, a.cycle, a."officerNotes", u.email, u.name
 FROM buzz_committee_application a
 JOIN buzz_user u ON u.id = a."userId"
 WHERE a.id = $1
@@ -432,15 +432,16 @@ FOR UPDATE OF a
 `
 
 type LockCommitteeApplicationRow struct {
-	ID     string
-	Status string
-	Cycle  string
-	Email  string
-	Name   pgtype.Text
+	ID           string
+	Status       string
+	Cycle        string
+	OfficerNotes pgtype.Text
+	Email        string
+	Name         pgtype.Text
 }
 
-// The application a status change replaces, locked so the audit row's "before"
-// is the status the change really replaced.
+// The application a change replaces, locked so the audit row's "before" is the
+// status the change really replaced, and notes are not saved over unread ones.
 func (q *Queries) LockCommitteeApplication(ctx context.Context, id string) (LockCommitteeApplicationRow, error) {
 	row := q.db.QueryRow(ctx, lockCommitteeApplication, id)
 	var i LockCommitteeApplicationRow
@@ -448,6 +449,7 @@ func (q *Queries) LockCommitteeApplication(ctx context.Context, id string) (Lock
 		&i.ID,
 		&i.Status,
 		&i.Cycle,
+		&i.OfficerNotes,
 		&i.Email,
 		&i.Name,
 	)

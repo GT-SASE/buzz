@@ -268,8 +268,16 @@ func (s *Service) List(ctx context.Context, req *connect.Request[buzzv1.Election
 	decide(shown)
 	// Its opening time has passed but it cannot open: say why.
 	for _, e := range res.Elections {
-		if e.Phase == buzzv1.ElectionPhase_ELECTION_PHASE_NOMINATING && e.OpensAt != nil && !e.OpensAt.AsTime().After(at) && !approved[e.Id] {
-			stuck := flow.NotReady
+		if e.Phase != buzzv1.ElectionPhase_ELECTION_PHASE_NOMINATING || e.OpensAt == nil || e.OpensAt.AsTime().After(at) {
+			continue
+		}
+		stuck := ""
+		if e.ClosesAt != nil && !e.ClosesAt.AsTime().After(at) {
+			stuck = flow.PastClosing
+		} else if !approved[e.Id] {
+			stuck = flow.NotReady
+		}
+		if stuck != "" {
 			e.Stuck = &stuck
 		}
 	}

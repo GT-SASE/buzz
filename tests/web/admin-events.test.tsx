@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   cleanup,
   fireEvent,
@@ -138,8 +139,7 @@ beforeEach(() => {
   ({ wrapper, queryClient } = rpcWrapper(({ service }) => {
     service(EventService, {
       listAll: (request) => {
-        listAll(request);
-        return { events, total: events.length };
+        return listAll(request) ?? { events, total: events.length };
       },
       create: (request) => create(request),
       update: (request) => update(request),
@@ -455,6 +455,41 @@ describe("the officer's event list", () => {
   });
 });
 
+describe("more events than one read gives", () => {
+  it("counts them all and loads the older ones when asked", async () => {
+    const user = userEvent.setup();
+    listAll.mockImplementation((request: { offset?: number }) => ({
+      events: request.offset
+        ? [
+            {
+              id: "old",
+              title: "First ever GBM",
+              startsAt: at(-900),
+              isPast: true,
+            },
+          ]
+        : events,
+      total: 201,
+    }));
+    mount();
+    await screen.findAllByText("GBM 4");
+
+    expect(document.body.textContent).toContain("of 201 on record");
+    await user.click(screen.getByRole("button", { name: "Past" }));
+    expect(screen.queryByText("First ever GBM")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show older events" }));
+
+    expect(await screen.findByText("First ever GBM")).toBeTruthy();
+    expect(listAll.mock.calls.at(-1)?.[0]).toMatchObject({
+      limit: 200,
+      offset: 200,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Show older events" }),
+    ).toBeNull();
+  });
+});
+
 describe("an event that changes group", () => {
   const change = (id: string, to: Partial<Listed>) => {
     events = events.map((event) =>
@@ -535,6 +570,39 @@ describe("an event that changes group", () => {
 });
 
 describe("creating and editing an event", () => {
+  it("keeps the typed text and reads the list again when someone else saved first", async () => {
+    const user = userEvent.setup();
+    update.mockImplementation(() => {
+      throw new ConnectError("Someone else changed the title.", Code.Aborted);
+    });
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: "More for GBM 4" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit GBM 4" }));
+    const title = await screen.findByLabelText("Event title");
+    await user.clear(title);
+    await user.type(title, "GBM 5");
+    const reads = listAll.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Someone else changed the title.",
+      ),
+    );
+    await waitFor(() =>
+      expect(listAll.mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(update.mock.calls[0]?.[0].opened).toMatchObject({
+      title: "GBM 4",
+      location: "Klaus 1443",
+      maxCheckIns: 5,
+    });
+    expect((title as HTMLInputElement).value).toBe("GBM 5");
+  });
+
   it("creates an event: the start as a time, the seats left unset when unlimited", async () => {
     const user = userEvent.setup();
     mount();
@@ -609,7 +677,11 @@ describe("creating and editing an event", () => {
       id: "e4",
       title: "Weekly sync, new room",
       scope: EventScope.FUTURE,
+      opened: { title: "Weekly sync", pointsValue: 2 },
     });
+    // A time left alone is sent as it was read.
+    const sent = update.mock.calls[0]?.[0];
+    expect(sent.startsAt).toEqual(sent.opened.startsAt);
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Changes saved on 3 events."),
     );

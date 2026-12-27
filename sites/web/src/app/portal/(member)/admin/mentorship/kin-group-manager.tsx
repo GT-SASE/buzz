@@ -29,7 +29,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "~/lib/terms";
 import { cn } from "~/lib/utils";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, type Group } from "~/rpc/mentorship";
 
@@ -240,11 +240,11 @@ export function KinGroupManager({
   if (groups.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
   }
-  if (groups.error) {
+  if (groups.data === undefined || isRefused(groups.error)) {
     return <QueryError query={groups} variant="card" />;
   }
 
-  const all = groups.data ?? [];
+  const all = groups.data;
 
   return (
     <section aria-labelledby="kin-groups-admin">

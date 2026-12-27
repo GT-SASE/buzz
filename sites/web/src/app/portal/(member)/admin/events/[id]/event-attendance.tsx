@@ -555,8 +555,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
         )}
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <aside className={cn(panel, "grid gap-6 p-4 lg:col-start-2")}>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr] lg:items-start">
+        <aside
+          aria-label="Check-in QR"
+          className={cn(panel, "p-4 lg:col-start-2 lg:rounded-b-none lg:pb-2")}
+        >
           <div>
             <h2 className={sectionTitle}>Check-in QR</h2>
             {state === "open" || state === "scheduled" ? (
@@ -593,36 +596,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               </ConfirmDialog>
             </div>
           </div>
-
-          <div>
-            <h2 className={sectionTitle}>RSVPs</h2>
-            <p className={cn(display, "mt-1 text-2xl")}>{rsvps.length}</p>
-            {rsvps.length > 0 && (
-              <ul className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:grid">
-                {rsvps.map((row) => (
-                  <li key={row.userId} className="break-all">
-                    {row.name ?? row.email}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {waitlist.length > 0 && (
-            <div>
-              <h2 className={sectionTitle}>Waitlist</h2>
-              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
-                {waitlist.map((row) => (
-                  <li key={row.userId} className="break-all">
-                    {row.name ?? row.email}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
         </aside>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <h2 className={sectionTitle}>Manual check-in</h2>
           <form
             className="mt-3 flex flex-wrap items-end gap-3"
@@ -714,6 +690,43 @@ export function EventAttendance({ eventId }: { eventId: string }) {
           )}
           <Feedback eventId={event.id} />
         </div>
+
+        {/* After the main column, so a phone reaches manual check-in first. On a
+            laptop it closes the gap and reads as one panel with the QR. */}
+        <aside
+          aria-label="RSVPs"
+          className={cn(
+            panel,
+            "grid gap-6 p-4 lg:col-start-2 lg:row-start-2 lg:-mt-8 lg:rounded-t-none",
+          )}
+        >
+          <div>
+            <h2 className={sectionTitle}>RSVPs</h2>
+            <p className={cn(display, "mt-1 text-2xl")}>{rsvps.length}</p>
+            {rsvps.length > 0 && (
+              <ul className="text-ink-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:grid">
+                {rsvps.map((row) => (
+                  <li key={row.userId} className="break-all">
+                    {row.name ?? row.email}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {waitlist.length > 0 && (
+            <div>
+              <h2 className={sectionTitle}>Waitlist</h2>
+              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
+                {waitlist.map((row) => (
+                  <li key={row.userId} className="break-all">
+                    {row.name ?? row.email}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

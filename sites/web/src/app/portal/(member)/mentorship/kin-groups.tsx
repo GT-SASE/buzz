@@ -15,7 +15,7 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 import { toGroups, toMyGroup, type Group } from "~/rpc/mentorship";
@@ -24,6 +24,12 @@ export function seatsLabel(group: Group) {
   if (group.capacity === null) return `${group.memberCount} in group`;
   return `${group.memberCount} of ${group.capacity} seats`;
 }
+
+const isFull = (group: Group) =>
+  group.capacity !== null && group.memberCount >= group.capacity;
+
+/** Whether a member who is signed up and in no group can join this one. */
+export const openToJoin = (group: Group) => group.isOpen && !isFull(group);
 
 export function KinGroups({
   signedUp,
@@ -83,14 +89,26 @@ export function KinGroups({
     );
   }
 
-  if (groups.error || myGroup.error) {
+  if (
+    groups.data === undefined ||
+    myGroup.data === undefined ||
+    isRefused(groups.error) ||
+    isRefused(myGroup.error)
+  ) {
     return (
-      <QueryError query={groups.error ? groups : myGroup} className="mt-10" />
+      <QueryError
+        query={
+          groups.data === undefined || isRefused(groups.error)
+            ? groups
+            : myGroup
+        }
+        className="mt-10"
+      />
     );
   }
 
-  const mine = myGroup.data ?? null;
-  const all = groups.data ?? [];
+  const mine = myGroup.data;
+  const all = groups.data;
   const standings = [...all]
     .filter((group) => group.memberCount > 0)
     .sort((a, b) => b.points - a.points);
@@ -183,10 +201,9 @@ export function KinGroups({
         ) : (
           <ul className={cn(ruledList, "mt-4")}>
             {all.map((group) => {
-              const full =
-                group.capacity !== null && group.memberCount >= group.capacity;
+              const full = isFull(group);
               const isMine = mine?.id === group.id;
-              const canJoin = signedUp && !mine && group.isOpen && !full;
+              const canJoin = signedUp && !mine && openToJoin(group);
 
               return (
                 <li key={group.id} className="py-4">

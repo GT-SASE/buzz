@@ -59,7 +59,8 @@ service EventService {
   }
 
   // Upcoming is what is still open, marked with whether the caller went or
-  // RSVPed, at most 20.
+  // RSVPed: the next 80, and any later one the caller has an RSVP or a
+  // waitlist place on.
   rpc Upcoming(EventServiceUpcomingRequest) returns (EventServiceUpcomingResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
@@ -479,7 +480,7 @@ message EventServiceHomeResponse {
 
   // Newest check-in first, at most 100.
   repeated EventAttended attended = 1;
-  // Soonest first, at most 20.
+  // Soonest first, the events Upcoming lists.
   repeated EventHomeUpcoming upcoming = 2;
   Stats stats = 3;
 }
@@ -585,6 +586,21 @@ message EventServiceUpdateRequest {
   }];
   // Unset is one.
   EventScope scope = 8 [(buf.validate.field).enum.defined_only = true];
+  // The form as it was loaded. Only what differs from it is written, and a field
+  // someone else has changed since is refused. Unset compares with the event as
+  // it is now.
+  EventOpenedForm opened = 9;
+}
+
+// EventOpenedForm is an event's fields as an editor loaded them, each written as
+// EventServiceUpdateRequest writes it.
+message EventOpenedForm {
+  string title = 1;
+  optional string description = 2;
+  optional string location = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  int32 points_value = 5;
+  optional int32 max_check_ins = 6;
 }
 
 // EventServiceUpdateResponse is the event as the table holds it now, but for its

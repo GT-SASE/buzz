@@ -7,6 +7,7 @@ import GoogleProvider from "next-auth/providers/google";
 
 import { db } from "./db";
 import type { UserRole } from "./roles";
+import { SIGN_IN_FAILED } from "./sign-in-failed";
 import { accounts, sessions, users, verificationTokens } from "./tables";
 
 declare module "next-auth" {
@@ -66,8 +67,8 @@ const isRemoved = (email: string) => email.endsWith("@removed.invalid");
  * `userId`. So the check lives here: a user who already has an account from this provider refuses a
  * second one. Without it, a stolen session cookie signs in with the thief's own
  * Google account and keeps access after the session rows are revoked. Auth.js
- * wraps adapter errors, so the visitor lands on its generic
- * `/api/auth/error?error=Configuration` page and the log says AdapterError; no
+ * wraps adapter errors, so the visitor lands back on sign-in with
+ * `error=Configuration` and the log says AdapterError; no
  * session is created and the existing one is left as it was.
  */
 const linkAccount: NonNullable<Adapter["linkAccount"]> = async (account) => {
@@ -106,6 +107,7 @@ const getSessionAndUser: NonNullable<Adapter["getSessionAndUser"]> = async (
 };
 
 export const authConfig = {
+  pages: { signIn: SIGN_IN_FAILED, error: SIGN_IN_FAILED },
   // Vercel (and any reverse proxy) sets the host header; Auth.js needs to
   // trust it or every callback URL is built against localhost.
   trustHost: true,
@@ -120,7 +122,14 @@ export const authConfig = {
   // attach a Google account to a user who already has one. So linking by email
   // only ever lands on a user with no Google identity yet, and a session cannot
   // pick up a second one.
-  providers: [GoogleProvider({ allowDangerousEmailAccountLinking: true })],
+  providers: [
+    GoogleProvider({
+      allowDangerousEmailAccountLinking: true,
+      // Without this, Google signs a browser with one account straight back in
+      // to it, so signing out could not switch accounts.
+      authorization: { params: { prompt: "select_account" } },
+    }),
+  ],
   adapter: { ...baseAdapter, linkAccount, getSessionAndUser },
   session: {
     strategy: "database",

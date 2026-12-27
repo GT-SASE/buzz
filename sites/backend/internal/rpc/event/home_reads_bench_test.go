@@ -49,7 +49,7 @@ func (c *delayConn) Read(p []byte) (int, error) {
 // m0, who has attended 60 events, holds the seats of 2 open capped events, goes
 // to 2 open events with no limit and stands in line, behind 12 others, at 10
 // more. Two thirds of the open events have 30 seats, and the capped ones among
-// the first 20, which Home shows, have 30 RSVPs: full.
+// the first 20 have 30 RSVPs: full.
 func seedChapter(b testing.TB, pool *pgxpool.Pool) {
 	b.Helper()
 	// The pool's statements stop at 10 s, which a busy machine can pass on the
@@ -149,7 +149,7 @@ func BenchmarkMemberReads(b *testing.B) {
 	svc.clock = func() time.Time { return clock }
 	ctx := rpc.WithCaller(b.Context(), &rpc.Caller{ID: "m0", Email: "m0@gatech.edu", Role: "MEMBER"})
 
-	// The page asks about the events it lists: the first 20 open ones.
+	// The state of the first 20 open events.
 	var ids []string
 	for e := 420; e < 440; e++ {
 		ids = append(ids, fmt.Sprintf("e%d", e))

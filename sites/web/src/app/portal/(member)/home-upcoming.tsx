@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { isRefused } from "~/rpc/errors";
 import { ruledList } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
@@ -81,7 +82,9 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
           {formatEventTime(event.startsAt)}
         </p>
         {event.location && (
-          <p className="text-ink-muted text-[0.9375rem]">{event.location}</p>
+          <p className="text-ink-muted text-[0.9375rem] break-words">
+            {event.location}
+          </p>
         )}
         {waitlisted ? (
           <p className="text-ink-muted text-[0.8125rem] font-bold">
@@ -122,7 +125,8 @@ export function HomeUpcoming() {
       </div>
     );
   }
-  if (upcoming.error) return <QueryError query={upcoming} className="py-4" />;
+  if (upcoming.data === undefined || isRefused(upcoming.error))
+    return <QueryError query={upcoming} className="py-4" />;
 
   const rows = upcoming.data
     .filter((event) => !event.checkInOpen)

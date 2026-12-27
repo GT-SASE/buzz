@@ -19,6 +19,8 @@ const actionTones = {
     "border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive border-2 bg-white",
 } as const;
 
+const actionBase = "h-auto min-h-11 px-5 py-2.5 transition duration-200";
+
 export function Action({
   children,
   tone = "quiet",
@@ -35,7 +37,8 @@ export function Action({
       type={type}
       variant="ghost"
       className={cn(
-        "h-auto min-h-11 px-5 py-2.5 transition duration-200 disabled:cursor-not-allowed disabled:opacity-45",
+        actionBase,
+        "disabled:cursor-not-allowed disabled:opacity-45",
         actionTones[tone],
         className,
       )}
@@ -71,6 +74,29 @@ export function SoftButton({
       }}
       className={cn(
         "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Next and Previous: the quiet `Action` look on a `SoftButton`, so the button
+ * keeps focus while a page loads and at either end of the list.
+ */
+export function PageButton({
+  className,
+  ...props
+}: React.ComponentProps<typeof SoftButton>) {
+  return (
+    <SoftButton
+      type="button"
+      variant="ghost"
+      {...props}
+      className={cn(
+        actionBase,
+        actionTones.quiet,
+        "aria-disabled:opacity-45",
         className,
       )}
     />

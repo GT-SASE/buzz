@@ -20,7 +20,7 @@ import { stubEnv, unsetEnv, unstubAllEnvs } from "../helpers/env";
 const SECRET = "k".repeat(40);
 const SITE = "https://chapter.example.edu";
 const CODE = "4/0AVictimCode";
-const ERROR_PAGE = "/api/auth/error?error=AccessDenied";
+const ERROR_PAGE = "/portal/signin/failed?error=OAuthCallbackError";
 
 unsetEnv("AUTH_SECRET");
 unsetEnv("NEXTAUTH_SECRET");
@@ -126,7 +126,7 @@ it("sends a code on to localhost", async () => {
 it("lets the build's own site URL on to Auth.js, which does not forward it", async () => {
   const res = await get(SITE);
   const location = res.headers.get("Location") ?? "";
-  expect(location).not.toBe(ERROR_PAGE);
-  expect(location).toContain("/api/auth/error");
+  // Auth.js's own answer is a full address; the guard's is a path.
+  expect(location).toStartWith(`${SITE}/portal/signin/failed?error=`);
   expect(location).not.toContain(CODE);
 });

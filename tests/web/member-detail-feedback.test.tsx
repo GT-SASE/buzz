@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -97,6 +97,35 @@ beforeEach(() => {
   toasts.error = [];
 });
 afterEach(cleanup);
+
+describe("reading a member again", () => {
+  it.each([
+    ["the officer lost access", Code.PermissionDenied, "Refused."],
+    ["the member was removed", Code.NotFound, "Member not found"],
+  ])("takes the details off the screen when %s", async (_, code, text) => {
+    let refused = false;
+    const { queryClient } = renderWithRpc(
+      <MemberDetail memberId="m1" canManageRoles={false} />,
+      (router) =>
+        router.service(MemberService, {
+          byId: () => {
+            if (refused) throw new ConnectError("Refused.", code);
+            return {
+              member: { id: "m1", name: "Ada", email: "ada@gatech.edu" },
+            };
+          },
+          graduationYears: () => ({ years: {} }),
+        }),
+    );
+    expect((await screen.findAllByText("ada@gatech.edu")).length).not.toBe(0);
+
+    refused = true;
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText("ada@gatech.edu")).toBeNull();
+  });
+});
 
 describe("an officer's changes to a member", () => {
   it("closes the role dialog and says why when the change is refused", async () => {
@@ -203,7 +232,7 @@ describe("an officer's changes to a member", () => {
 
     const revoke = async () => {
       await user.click(
-        await screen.findByRole("button", { name: "Revoke all sessions" }),
+        await screen.findByRole("button", { name: "Sign out everywhere" }),
       );
       // The confirm's content is a lazy chunk the first time it opens.
       const dialog = await screen.findByRole(
@@ -212,7 +241,7 @@ describe("an officer's changes to a member", () => {
         { timeout: 10_000 },
       );
       await user.click(
-        within(dialog).getByRole("button", { name: "Revoke sessions" }),
+        within(dialog).getByRole("button", { name: "Sign out everywhere" }),
       );
     };
 
@@ -235,7 +264,7 @@ describe("an officer's changes to a member", () => {
     await waitFor(() => expect(toasts.error).toEqual(["Too many requests."]));
     // The button is still the same plain action, ready for another try.
     expect(
-      screen.getByRole("button", { name: "Revoke all sessions" }),
+      await screen.findByRole("button", { name: "Sign out everywhere" }),
     ).toBeTruthy();
   });
 

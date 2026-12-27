@@ -9,7 +9,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { notifyManager, onlineManager } from "@tanstack/react-query";
+import {
+  notifyManager,
+  onlineManager,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   afterAll,
   afterEach,
@@ -53,6 +57,17 @@ const { PresentScreen } =
 const at = (iso: string) => timestampFromDate(new Date(iso));
 
 const codeAnswer = () => ({ code: "ABCD2345EFGH6789" });
+
+const QR = "Check-in QR code";
+// Draws the code's QR ahead of time, as a server render does, so the picture
+// says which code it is and needs no `qrcode` import to appear.
+const seedQr = (client: QueryClient) =>
+  client.setQueryData(
+    checkInQrKey(checkInQrUrl(site.url, codeAnswer().code)),
+    `<svg>${codeAnswer().code}</svg>`,
+  );
+const drawn = () =>
+  decodeURIComponent(screen.getByAltText(QR).getAttribute("src") ?? "");
 
 const presentCode = vi.fn((request: { id: string }) => {
   void request;
@@ -98,7 +113,7 @@ beforeEach(() => {
   getById.mockClear();
   detail = open();
   detailDown = false;
-  ({ wrapper } = rpcWrapper(({ service }) => {
+  const served = rpcWrapper(({ service }) => {
     service(EventService, {
       getById: (request) => {
         getById(request);
@@ -109,15 +124,18 @@ beforeEach(() => {
       },
       presentCode: (request) => presentCode(request),
     });
-  }));
+  });
+  seedQr(served.queryClient);
+  wrapper = served.wrapper;
 });
 afterEach(cleanup);
 
 describe("the rotating check-in QR", () => {
-  it("asks Go for the event's code, and prints it in groups for a member who cannot scan", async () => {
-    render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
+  it("asks Go for the event's code and draws its QR", async () => {
+    render(<RotatingCheckInQr eventId="e1" />, { wrapper });
 
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
+    expect(drawn()).toContain("ABCD2345EFGH6789");
     expect(presentCode).toHaveBeenCalledTimes(1);
     expect(presentCode.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });
   });
@@ -132,16 +150,10 @@ describe("the rotating check-in QR", () => {
       checkInQrKey(checkInQrUrl(site.url, current)),
       "<svg>from the server</svg>",
     );
-    render(<RotatingCheckInQr eventId="e1" showCode />, {
-      wrapper: served.wrapper,
-    });
-    const src = () =>
-      decodeURIComponent(
-        screen.getByAltText("Check-in QR code").getAttribute("src") ?? "",
-      );
+    render(<RotatingCheckInQr eventId="e1" />, { wrapper: served.wrapper });
 
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
-    expect(src()).toContain("from the server");
+    expect(await screen.findByAltText(QR)).toBeTruthy();
+    expect(drawn()).toContain("from the server");
 
     // The revoke handler's refresh: ask for the code again.
     current = "WXYZ6789ABCD2345";
@@ -149,9 +161,8 @@ describe("the rotating check-in QR", () => {
       void served.queryClient.invalidateQueries();
     });
 
-    expect(await screen.findByText("WXYZ 6789 ABCD 2345")).toBeTruthy();
-    await waitFor(() => expect(src()).not.toContain("from the server"));
-    expect(src()).toContain("<svg");
+    await waitFor(() => expect(drawn()).not.toContain("from the server"));
+    expect(drawn()).toContain("<svg");
   });
 });
 
@@ -174,9 +185,8 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     const served = rpcWrapper(({ service }) => {
       service(EventService, { presentCode: () => answer(++calls) });
     });
-    render(<RotatingCheckInQr eventId="e1" showCode />, {
-      wrapper: served.wrapper,
-    });
+    seedQr(served.queryClient);
+    render(<RotatingCheckInQr eventId="e1" />, { wrapper: served.wrapper });
     return { calls: () => calls, queryClient: served.queryClient };
   };
 
@@ -193,7 +203,7 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     expect(placeholder.getAttribute("data-slot")).toBe("skeleton");
 
     slow.release();
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -216,13 +226,12 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     expect(
       within(region).queryByLabelText("Loading the check-in code"),
     ).toBeNull();
-    expect(screen.queryByText("ABCD 2345 EFGH 6789")).toBeNull();
+    expect(screen.queryByAltText(QR)).toBeNull();
 
     slow.release();
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
     expect(view.calls()).toBe(4);
     expect(screen.queryByRole("status")).toBeNull();
-    expect(await screen.findByAltText("Check-in QR code")).toBeTruthy();
   });
 
   it("does not raise the alarm for one or two dropped tries", async () => {
@@ -243,7 +252,7 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     expect(document.body.textContent).not.toContain("Could not load");
 
     slow.release();
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
   });
 
   describe("with the browser offline", () => {
@@ -265,14 +274,14 @@ describe("a check-in code that is slow or cannot be loaded", () => {
       act(() => {
         onlineManager.setOnline(true);
       });
-      expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+      expect(await screen.findByAltText(QR)).toBeTruthy();
       expect(view.calls()).toBe(1);
       expect(screen.queryByRole("status")).toBeNull();
     });
 
     it("keeps the code on screen when the connection drops after it loaded", async () => {
       const view = mountWith(async () => codeAnswer());
-      expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+      expect(await screen.findByAltText(QR)).toBeTruthy();
 
       onlineManager.setOnline(false);
       act(() => {
@@ -280,7 +289,7 @@ describe("a check-in code that is slow or cannot be loaded", () => {
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(screen.getByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+      expect(screen.getByAltText(QR)).toBeTruthy();
       expect(screen.queryByText("No connection. Retrying…")).toBeNull();
       expect(screen.queryByRole("status")).toBeNull();
     });
@@ -296,7 +305,7 @@ describe("a check-in code that is slow or cannot be loaded", () => {
       await slow.released;
       return codeAnswer();
     });
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
 
     // The refresh the page asks for on focus, or after a revoke: three tries
     // fail, and the fourth is still out when the screen is looked at.
@@ -307,7 +316,7 @@ describe("a check-in code that is slow or cannot be loaded", () => {
     await waitFor(() => expect(refreshCalls).toBe(4));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(screen.getByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(screen.getByAltText(QR)).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
     slow.release();
   });
@@ -319,7 +328,7 @@ describe("the projector view", () => {
 
     expect(await screen.findByText("Fall GBM")).toBeTruthy();
     expect(screen.getByText("2 checked in")).toBeTruthy();
-    expect(await screen.findByText("ABCD 2345 EFGH 6789")).toBeTruthy();
+    expect(await screen.findByAltText(QR)).toBeTruthy();
     expect(screen.getByText("Scan to check in")).toBeTruthy();
     expect(screen.queryByText("Check-in is closed")).toBeNull();
   });
@@ -490,7 +499,7 @@ describe("the projector's poll", () => {
       expect(getById).toHaveBeenCalledTimes(2);
       await tick(0);
       expect(document.body.textContent).not.toContain("Check-in is closed");
-      expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
+      expect(screen.getByAltText(QR)).toBeTruthy();
 
       await tick(POLL_MS);
       expect(getById).toHaveBeenCalledTimes(3);
@@ -510,13 +519,13 @@ describe("the projector's poll", () => {
       await tick(POLL_MS);
       expect(getById).toHaveBeenCalledTimes(2);
       await tick(0);
-      expect(document.body.textContent).toContain("ABCD 2345 EFGH 6789");
+      expect(screen.getByAltText(QR)).toBeTruthy();
     });
   });
 
   it("asks for the code again every ten seconds, so a revoke elsewhere replaces the QR", async () => {
     vi.useFakeTimers();
-    render(<RotatingCheckInQr eventId="e1" showCode />, { wrapper });
+    render(<RotatingCheckInQr eventId="e1" />, { wrapper });
     await tick(0);
     expect(presentCode).toHaveBeenCalledTimes(1);
 

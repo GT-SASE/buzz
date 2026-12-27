@@ -16,7 +16,7 @@ import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText } from "~/rpc/errors";
+import { errorText, isConflict, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
@@ -119,10 +119,20 @@ function PageForm({ saved }: { saved: Page | null }) {
     publish.isPending ||
     unpublish.isPending;
 
-  const { draft, setDraft, dirty, changed, markSaved, load } = useServerDraft(
+  const {
+    draft,
+    setDraft,
+    dirty,
+    changed,
+    revision,
+    markSent,
+    markSaved,
+    load,
+  } = useServerDraft(
     latest,
     // An image goes in where the cursor was, so the text must not change under it.
     busy || uploading,
+    saved?.draft.revision,
   );
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -153,12 +163,21 @@ function PageForm({ saved }: { saved: Page | null }) {
     try {
       let id = saved?.id ?? createdId.current;
       let published: { slug: string; revalidate: string[] } | undefined;
-      if (id) await saveDraft.mutateAsync({ id, ...fields() });
-      else {
-        id = (await create.mutateAsync(fields())).id;
-        createdId.current = id;
+      let next = "";
+      markSent(draft);
+      if (id) {
+        const answer = await saveDraft.mutateAsync({
+          id,
+          ...fields(),
+          expectedRevision: revision,
+        });
+        next = answer.revision;
+      } else {
+        const created = await create.mutateAsync(fields());
+        id = createdId.current = created.id;
+        next = created.revision;
       }
-      markSaved(draft);
+      markSaved(draft, next);
       if (andPublish) {
         published = await publish.mutateAsync({ id });
         toast.success(`Published at /${published.slug}.`);
@@ -169,6 +188,11 @@ function PageForm({ saved }: { saved: Page | null }) {
       if (!saved) router.replace(`/portal/admin/pages/${id}`);
     } catch (error) {
       fail(error);
+      // Someone else's version, for the notice, or this one when only the
+      // answer was lost.
+      if (isConflict(error) || isOffline(error)) {
+        await invalidate(PageService.method.byId);
+      }
     }
   };
 
@@ -227,7 +251,9 @@ function PageForm({ saved }: { saved: Page | null }) {
           >
             {status}
           </p>
-          {changed && <ChangedElsewhere what="this page" onLoad={load} />}
+          {changed && (
+            <ChangedElsewhere what="this page" refused onLoad={load} />
+          )}
           <Field label="Title" htmlFor="page-title">
             <input
               id="page-title"
@@ -307,7 +333,7 @@ function PageForm({ saved }: { saved: Page | null }) {
               maxLength={100_000}
               value={draft.body}
               onChange={(event) => set("body", event.target.value)}
-              className={cn(inputClass, "font-mono text-sm")}
+              className={cn(inputClass, "font-mono text-base lg:text-sm")}
             />
           </Field>
           <div className="flex flex-wrap items-center gap-3">

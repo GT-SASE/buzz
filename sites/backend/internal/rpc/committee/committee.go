@@ -354,15 +354,31 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Com
 	return connect.NewResponse(res), nil
 }
 
+// SetNotes saves the interview notes. Notes someone else saved since these were
+// read are not replaced: there is no copy to bring them back from.
 func (s *Service) SetNotes(ctx context.Context, req *connect.Request[buzzv1.CommitteeServiceSetNotesRequest]) (*connect.Response[buzzv1.CommitteeServiceSetNotesResponse], error) {
 	notes, err := parseNotes(req.Msg.OfficerNotes)
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.q.SetCommitteeApplicationNotes(ctx, buzz.SetCommitteeApplicationNotesParams{ID: req.Msg.Id, OfficerNotes: pgText(notes)})
-	if noRows(err) {
-		return nil, notFound("Application")
-	}
+	var row buzz.BuzzCommitteeApplication
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		existing, err := q.LockCommitteeApplication(ctx, req.Msg.Id)
+		if noRows(err) {
+			return notFound("Application")
+		}
+		if err != nil {
+			return err
+		}
+		// The same notes again are a retry of a save whose answer was lost.
+		held := existing.OfficerNotes.String
+		if e := req.Msg.ExpectedNotes; e != nil && *e != held && pgText(notes).String != held {
+			return rpc.Refuse(connect.CodeAborted, "Someone else saved these notes after you opened them. Copy your text, then load their version.")
+		}
+		row, err = q.SetCommitteeApplicationNotes(ctx, buzz.SetCommitteeApplicationNotesParams{ID: req.Msg.Id, OfficerNotes: pgText(notes)})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

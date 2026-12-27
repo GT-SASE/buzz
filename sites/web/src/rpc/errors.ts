@@ -60,6 +60,11 @@ export function isAlreadyDone(error: unknown): boolean {
   return ConnectError.from(error).code === Code.AlreadyExists;
 }
 
+/** Someone else saved the thing after it was read here. */
+export function isConflict(error: unknown): boolean {
+  return ConnectError.from(error).code === Code.Aborted;
+}
+
 /** What `error.data?.code === "NOT_FOUND"` was. */
 export function isNotFound(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound;
@@ -68,6 +73,19 @@ export function isNotFound(error: unknown): boolean {
 /** A call refused for want of a session: the sign-in is gone or never was. */
 export function isUnauthenticated(error: unknown): boolean {
   return ConnectError.from(error).code === Code.Unauthenticated;
+}
+
+/**
+ * Go refused the read: the session is gone, the role was taken away, or the
+ * thing no longer exists. What an earlier answer left on screen must go too.
+ */
+export function isRefused(error: unknown): boolean {
+  const { code } = ConnectError.from(error);
+  return (
+    code === Code.Unauthenticated ||
+    code === Code.PermissionDenied ||
+    code === Code.NotFound
+  );
 }
 
 /**

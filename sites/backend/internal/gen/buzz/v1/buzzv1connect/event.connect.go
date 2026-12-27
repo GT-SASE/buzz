@@ -116,7 +116,8 @@ type EventServiceClient interface {
 	// their place in line), and which are full.
 	RsvpState(context.Context, *connect.Request[v1.EventServiceRsvpStateRequest]) (*connect.Response[v1.EventServiceRsvpStateResponse], error)
 	// Upcoming is what is still open, marked with whether the caller went or
-	// RSVPed, at most 20.
+	// RSVPed: the next 80, and any later one the caller has an RSVP or a
+	// waitlist place on.
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10
@@ -513,7 +514,8 @@ type EventServiceHandler interface {
 	// their place in line), and which are full.
 	RsvpState(context.Context, *connect.Request[v1.EventServiceRsvpStateRequest]) (*connect.Response[v1.EventServiceRsvpStateResponse], error)
 	// Upcoming is what is still open, marked with whether the caller went or
-	// RSVPed, at most 20.
+	// RSVPed: the next 80, and any later one the caller has an RSVP or a
+	// waitlist place on.
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10

@@ -127,6 +127,44 @@ describe("the committee application form on Go", () => {
     expect(screen.getByText(/Ask an officer for any changes/)).toBeTruthy();
   });
 
+  it("keeps what is typed when reading the application again fails", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    let code = Code.Unavailable;
+    const { queryClient } = renderWithRpc(
+      <CommitteeApplyForm discordHref="" />,
+      (router) =>
+        router.service(CommitteeService, {
+          mine: () => {
+            if (down) throw new ConnectError("Refused.", code);
+            return mine(CommitteeStatus.SUBMITTED);
+          },
+        }),
+    );
+    const handle =
+      await screen.findByLabelText<HTMLInputElement>("Discord handle");
+    await user.type(handle, "x");
+
+    down = true;
+    await act(() => queryClient.invalidateQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Discord handle").value,
+    ).toBe("ada#0001x");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // Signed out: it says so, and the text can still be copied.
+    code = Code.Unauthenticated;
+    await act(() => queryClient.invalidateQueries());
+    expect(
+      await screen.findByText("Your sign-in expired. Sign in again."),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Discord handle").value,
+    ).toBe("ada#0001x");
+  });
+
   it("sends the answers as they are typed, then reads the application again", async () => {
     const user = userEvent.setup();
     renderWithRpc(
@@ -426,5 +464,37 @@ describe("interview notes saved by someone else", () => {
       await screen.findByText(/Someone else saved these notes\./),
     ).toBeTruthy();
     expect(notes.value).toBe("Theirs. Mine.");
+  });
+
+  it("says which notes it was edited from, so theirs are not replaced", async () => {
+    const user = userEvent.setup();
+    let officerNotes = "Old.";
+    const expected: (string | undefined)[] = [];
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({
+          ...answer(CommitteeStatus.SUBMITTED),
+          email: "ada@gatech.edu",
+          officerNotes,
+        }),
+        setNotes: ({ expectedNotes }) => {
+          expected.push(expectedNotes);
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+    const notes =
+      await screen.findByLabelText<HTMLTextAreaElement>("Interview notes");
+    await user.type(notes, " Mine.");
+    officerNotes = "Theirs.";
+    await user.click(screen.getByRole("button", { name: "Save notes" }));
+
+    expect(
+      await screen.findByText(
+        /Someone else saved these notes\. Copy your text/,
+      ),
+    ).toBeTruthy();
+    expect(expected).toEqual(["Old."]);
+    expect(notes.value).toBe("Old. Mine.");
   });
 });
