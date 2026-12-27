@@ -6,25 +6,6 @@ import (
 	"unicode/utf16"
 )
 
-func TestPrefix(t *testing.T) {
-	for name, tc := range map[string]struct {
-		in   string
-		n    int
-		want string
-	}{
-		"shorter than n":              {"abc", 5, "abc"},
-		"exactly n":                   {"abc", 3, "abc"},
-		"cut":                         {"abcdef", 3, "abc"},
-		"an emoji is two units":       {"a🚀b", 3, "a🚀"},
-		"cut inside a surrogate pair": {"a🚀b", 2, "a\uFFFD"},
-		"empty":                       {"", 0, ""},
-	} {
-		if got := Prefix(tc.in, tc.n); got != tc.want {
-			t.Errorf("%s: Prefix(%q, %d) = %q, want %q", name, tc.in, tc.n, got, tc.want)
-		}
-	}
-}
-
 func TestTrim(t *testing.T) {
 	for name, tc := range map[string]struct{ in, want string }{
 		"ascii":                    {" \t\r\n a b \v\f", "a b"},

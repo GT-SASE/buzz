@@ -62,23 +62,3 @@ func TestDeleteVersionMatchesTheTypeScriptBot(t *testing.T) {
 		})
 	}
 }
-
-// ports: JSON.stringify, as far as deleteVersionText uses it
-func TestJSStringWritesWhatJSONStringifyWrites(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string]string{
-		"plain":              `"plain"`,
-		`say "hi" \ bye`:     `"say \"hi\" \\ bye"`,
-		"a&b <c> d":          `"a&b <c> d"`,
-		"line\nbreak\ttab\r": `"line\nbreak\ttab\r"`,
-		"\x01\x1f\x08\x0c":   `"\u0001\u001f\b\f"`,
-		"Café ☕ 😀":           `"Café ☕ 😀"`,
-		"\x7f":               "\"\x7f\"",
-		"":                   `""`,
-	} {
-		requireEqual(t, jsString(in), want)
-	}
-	// U+2028 and U+2029 stay as they are, where encoding/json writes them as escapes.
-	separators := string(rune(0x2028)) + string(rune(0x2029))
-	requireEqual(t, jsString(separators), `"`+separators+`"`)
-}

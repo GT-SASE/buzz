@@ -623,20 +623,3 @@ func TestDefaultCeilingIsUnderTheServersWriteTimeout(t *testing.T) {
 		t.Errorf("DefaultCeiling %v is not under the server's WriteTimeout %v", DefaultCeiling, limit)
 	}
 }
-
-// BenchmarkEventChangeFanOut is one edit that emails 50 members, each send taking
-// 100 to 800 ms (seeded), as a mail server under load does. Run it with
-// -benchtime=3x; one iteration is several seconds.
-func BenchmarkEventChangeFanOut(b *testing.B) {
-	pool, _ := testdb.New(b)
-	q := buzz.New(pool)
-	lat := seeded(50, 100*time.Millisecond, 800*time.Millisecond)
-	r := rigWith(&slowMail{latency: byMember(lat)})
-	b.Logf("waves of %d: %v, a pool of %d: %v", sendBatch, lockstep(lat), sendBatch, pooled(lat))
-	b.ResetTimer()
-	for range b.N {
-		if got := r.n.EventChange(context.Background(), q, Moved, one(fallGBM, members(50)), nil, false); got.Sent != 50 {
-			b.Fatalf("notice = %+v", got)
-		}
-	}
-}
