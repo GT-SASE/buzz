@@ -40,10 +40,7 @@ export default async function BoardPage() {
         />
       </PageHeader>
 
-      <Section
-        title="Executive board"
-        lead="Elected each spring. Any member can run."
-      >
+      <Section title="Executive board">
         {openSeats > 0 && (
           <div
             role="note"
