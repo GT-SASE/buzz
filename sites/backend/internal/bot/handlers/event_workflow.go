@@ -69,6 +69,21 @@ func eventAllows(fc *FinishContext, action lib.Action, event bot.DiscordBotEvent
 	return lib.Authorize(action, fc.Actor, authConfig(fc.Config), resource).Allowed()
 }
 
+// resolvedUser is who a user option names, member or not, and whether the command had
+// the option. It is for taking someone off a step, who may have left the server.
+func resolvedUser(payload discord.GuildInteraction, name string) (picked checked[string], named bool) {
+	raw := discord.CommandOptionValue(payload.Raw(), name, discord.OptionUser)
+	if raw == nil {
+		return checked[string]{}, false
+	}
+	id, _ := raw.(string)
+	person, found := discord.ResolvedPersonOf(payload.Raw(), id)
+	if !found || !lib.IsSnowflake(id) {
+		return refused[string](notAMember), true
+	}
+	return passed(person.ID), true
+}
+
 // pickedPerson is who a user option names, and whether the command had the option. The
 // person comes from `resolved`, never from anything the actor typed. An ID that is not a
 // Discord ID is no member, so a mention built from the result cannot fail.
@@ -279,7 +294,7 @@ func unassignStep(ctx context.Context, fc *FinishContext, event bot.DiscordBotEv
 	if !ok {
 		return reply(pickStep), nil
 	}
-	who, named := pickedPerson(fc.Payload, "user")
+	who, named := resolvedUser(fc.Payload, "user")
 	switch {
 	case !named:
 		return reply(chooseWhoToUnassign), nil
