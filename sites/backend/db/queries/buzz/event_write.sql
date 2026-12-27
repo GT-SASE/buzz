@@ -242,7 +242,7 @@ SELECT "eventId" FROM buzz_event_waitlist w WHERE w."userId" = @user_id;
 
 -- name: EventFeedbackSave :exec
 -- A member's answer for an event; a second one replaces the first.
-INSERT INTO buzz_event_feedback (event_id, user_id, rating, comment)
+INSERT INTO buzz_event_feedback ("eventId", "userId", rating, comment)
 VALUES (@event_id, @user_id, @rating, sqlc.narg(comment))
-ON CONFLICT (event_id, user_id) DO UPDATE SET
-  rating = EXCLUDED.rating, comment = EXCLUDED.comment, updated_at = now();
+ON CONFLICT ("eventId", "userId") DO UPDATE SET
+  rating = EXCLUDED.rating, comment = EXCLUDED.comment, "updatedAt" = now();

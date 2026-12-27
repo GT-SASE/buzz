@@ -249,7 +249,7 @@ func TestRemoval(t *testing.T) {
 	r.event(t, "past", at("2025-09-01T18:00:00Z"), false)
 	r.checkIn(t, "gone", "past", 10, at("2025-09-01T18:05:00Z"))
 	r.ledger(t, "gone", "past", "check_in", 10, at("2025-09-01T18:05:00Z"))
-	r.exec(t, `INSERT INTO buzz_event_feedback (event_id, user_id, rating, comment) VALUES ('past', 'gone', 4, 'mine'), ('past', 'member', 5, NULL)`)
+	r.exec(t, `INSERT INTO buzz_event_feedback ("eventId", "userId", rating, comment) VALUES ('past', 'gone', 4, 'mine'), ('past', 'member', 5, NULL)`)
 	r.event(t, "full", soon, false)
 	r.event(t, "later", soon.Add(time.Hour), false)
 	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id IN ('full', 'later')`)
@@ -283,8 +283,8 @@ func TestRemoval(t *testing.T) {
 		`SELECT count(*) FROM buzz_kin_membership WHERE "userId" = 'gone'`:          0,
 		`SELECT count(*) FROM buzz_event_rsvp WHERE "userId" = 'gone'`:              0,
 		`SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'gone'`:          0,
-		`SELECT count(*) FROM buzz_event_feedback WHERE user_id = 'gone'`:           0,
-		`SELECT count(*) FROM buzz_event_feedback WHERE user_id = 'member'`:         1,
+		`SELECT count(*) FROM buzz_event_feedback WHERE "userId" = 'gone'`:          0,
+		`SELECT count(*) FROM buzz_event_feedback WHERE "userId" = 'member'`:        1,
 		// The freed seat went to the one waiting, and the full event they queued for is as it was.
 		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`: 1,
 		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'later' AND "userId" = 'member'`: 1,
@@ -625,7 +625,7 @@ func TestSweepClearsWhatLandedLate(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone')`,
 		`INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting')`,
-		`INSERT INTO buzz_event_feedback (event_id, user_id, rating) VALUES ('full', 'gone', 3)`,
+		`INSERT INTO buzz_event_feedback ("eventId", "userId", rating) VALUES ('full', 'gone', 3)`,
 		`INSERT INTO buzz_committee_cycle (id, "closesAt") VALUES ('fall-2031', now())`,
 		`INSERT INTO buzz_committee_application ("userId", cycle, "wantsEvents", "discordHandle") VALUES ('gone', 'fall-2031', true, 'gina')`,
 		`INSERT INTO buzz_mentorship_enrollment ("userId", role, year, note) VALUES ('gone', 'mentee', '2031-2032', 'call me')`,

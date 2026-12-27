@@ -222,7 +222,7 @@ func (q *Queries) EventExportRows(ctx context.Context, arg EventExportRowsParams
 
 const eventFeedbackAnswers = `-- name: EventFeedbackAnswers :many
 SELECT rating, comment FROM buzz_event_feedback
-WHERE event_id = $1
+WHERE "eventId" = $1
 ORDER BY comment
 `
 
@@ -286,7 +286,7 @@ FROM buzz_event_check_in c
 JOIN buzz_event e ON e.id = c."eventId"
 WHERE c."userId" = $1 AND e."archivedAt" IS NULL
   AND e."startsAt" BETWEEN $2::timestamptz AND $3::timestamptz
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f.event_id = e.id AND f.user_id = c."userId")
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f."eventId" = e.id AND f."userId" = c."userId")
 ORDER BY e."startsAt" DESC, e.id
 `
 

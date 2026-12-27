@@ -172,8 +172,8 @@ type BuzzEventCheckIn struct {
 }
 
 type BuzzEventFeedback struct {
-	EventID   string
-	UserID    string
+	EventId   string
+	UserId    string
 	Rating    int32
 	Comment   pgtype.Text
 	CreatedAt time.Time

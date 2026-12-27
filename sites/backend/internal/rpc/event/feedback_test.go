@@ -118,7 +118,7 @@ func TestSubmitFeedbackAgainReplacesTheAnswer(t *testing.T) {
 	f.attendedBy(spec{id: "gbm", startsAt: clock.Add(-hour)}, "ada")
 	ada := f.as("ada")
 	stored := func() (rating int32, comment *string) {
-		f.scan(`SELECT rating, comment FROM buzz_event_feedback WHERE event_id = 'gbm' AND user_id = 'ada'`, nil, &rating, &comment)
+		f.scan(`SELECT rating, comment FROM buzz_event_feedback WHERE "eventId" = 'gbm' AND "userId" = 'ada'`, nil, &rating, &comment)
 		return rating, comment
 	}
 

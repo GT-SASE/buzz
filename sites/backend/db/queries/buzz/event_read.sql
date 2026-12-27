@@ -197,7 +197,7 @@ FROM buzz_event_check_in c
 JOIN buzz_event e ON e.id = c."eventId"
 WHERE c."userId" = @user_id AND e."archivedAt" IS NULL
   AND e."startsAt" BETWEEN @started_from::timestamptz AND @started_to::timestamptz
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f.event_id = e.id AND f.user_id = c."userId")
+  AND NOT EXISTS (SELECT 1 FROM buzz_event_feedback f WHERE f."eventId" = e.id AND f."userId" = c."userId")
 ORDER BY e."startsAt" DESC, e.id;
 
 -- name: EventFeedbackGate :one
@@ -212,5 +212,5 @@ WHERE e.id = @event_id;
 -- Every answer of an event and nothing of who gave it or when. Ordered by the
 -- comment, which says nothing of the order they came in.
 SELECT rating, comment FROM buzz_event_feedback
-WHERE event_id = $1
+WHERE "eventId" = @event_id
 ORDER BY comment;
