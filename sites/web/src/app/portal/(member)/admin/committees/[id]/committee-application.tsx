@@ -219,7 +219,7 @@ function ApplicationBody({
           <p className="text-body-sm text-navy-deep font-bold">Status</p>
           {row.status === "withdrawn" ? (
             <p className="text-ink-muted text-body-sm mt-3">
-              They withdrew this application.
+              This application was withdrawn.
             </p>
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">

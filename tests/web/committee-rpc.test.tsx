@@ -589,7 +589,7 @@ describe("a withdrawn application", () => {
     );
 
     expect(
-      await screen.findByText("They withdrew this application."),
+      await screen.findByText("This application was withdrawn."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Interviewing" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Accepted" })).toBeNull();

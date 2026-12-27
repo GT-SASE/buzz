@@ -1078,7 +1078,7 @@ func TestSetStatusOfAWithdrawnApplication(t *testing.T) {
 
 	for _, status := range []buzzv1.CommitteeStatus{interviewing, accepted, declined} {
 		_, err := setStatus(r, id, status)
-		rpctest.Refused(t, "call", err, connect.CodeFailedPrecondition, "They withdrew this application.")
+		rpctest.Refused(t, "call", err, connect.CodeFailedPrecondition, "This application was withdrawn.")
 	}
 	if got := r.status(id); got != "withdrawn" {
 		t.Errorf("status = %q", got)
