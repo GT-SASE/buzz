@@ -397,12 +397,12 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				}
 			}
 		}
-		mine := base
+		wrote := base
 		if newest != nil {
-			mine = formValues(newest)
+			wrote = formValues(newest)
 		}
 
-		changed, err := changesFrom(base, mine, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
+		changed, err := changesFrom(base, wrote, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
 		if err != nil {
 			return err
 		}

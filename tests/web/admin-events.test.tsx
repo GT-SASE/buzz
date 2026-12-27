@@ -642,6 +642,20 @@ describe("creating and editing an event", () => {
       saveId: ids[0],
       sent: { title: "GBM 4" },
     });
+
+    // A refused save did not land, so later ones do not name it.
+    update.mockImplementation(() => {
+      throw new ConnectError("Someone changed the title.", Code.Aborted);
+    });
+    await user.type(title, "!");
+    await sendAgain(5);
+    await user.type(title, "!");
+    await sendAgain(6);
+    expect(
+      update.mock.calls[5]?.[0].earlierSaves.map(
+        ({ saveId }: { saveId: string }) => saveId,
+      ),
+    ).toEqual([ids[0], ids[2]]);
   });
 
   it("creates an event: the start as a time, the seats left unset when unlimited", async () => {

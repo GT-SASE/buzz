@@ -73,7 +73,7 @@ import {
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict } from "~/rpc/errors";
+import { errorText, isConflict, isRetryable } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
@@ -330,7 +330,9 @@ function EventForm({
         earlierSaves: earlier,
       },
       {
-        onError: () => {
+        onError: (e) => {
+          // A refusal is an answer: that save did not land.
+          if (isConflict(e) || !isRetryable(e)) return;
           if (unanswered.current.every((other) => other.saveId !== saveId)) {
             unanswered.current.push({ saveId, sent });
           }
