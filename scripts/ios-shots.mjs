@@ -38,6 +38,16 @@ function agent() {
       ["top", "bottom", "left", "right"].map((k) => [k, Math.round(r[k])]),
     );
   };
+  const calls = [];
+  const realFetch = window.fetch;
+  window.fetch = async (...args) => {
+    const url = String(args[0]?.url ?? args[0]);
+    const sent = Math.round(performance.now());
+    const answer = await realFetch(...args);
+    if (url.includes("Feedback"))
+      calls.push([url.split("/").at(-1), answer.status, sent, Math.round(performance.now()), (await answer.clone().text()).slice(0, 400)]);
+    return answer;
+  };
   const mores = () => all('button[aria-label^="More for"]');
   const press = async (el) => {
     if (!el) throw Error("nothing to press");
@@ -90,9 +100,18 @@ function agent() {
       return { next: document.querySelector("#feedback-title + p")?.textContent };
     },
     results: async () => {
+      const until = Date.now() + 12000;
+      while (!document.getElementById("feedback-heading") && Date.now() < until)
+        await wait(200);
+      if (!document.getElementById("feedback-heading")) {
+        scrollTo(0, document.documentElement.scrollHeight);
+        await wait(600);
+        return { calls, waited: true, end: document.getElementById("content").innerText.slice(-300) };
+      }
       document.getElementById("feedback-heading").scrollIntoView({ block: "start", behavior: "instant" });
       scrollBy({ top: -90, behavior: "instant" });
       await wait(600);
+      return { calls, after: Math.round(performance.now()) };
     },
     homeTip: async () => {
       const tip = all("details").at(-1);
@@ -352,7 +371,7 @@ for (const [phone, udid] of [
     await photo(udid, `${phone}-stuck`);
     continue;
   }
-  for (const [who, name, path, step] of shots) {
+  for (const [who, name, path, step] of shots.filter(([, n]) => /rate|feedback/.test(n))) {
     const label = `${phone}-${who}-${name}`;
     const report =
       (await visit(udid, who, path, step, 30)) ??
