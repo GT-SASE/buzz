@@ -179,7 +179,7 @@ describe("CheckInForm", () => {
     expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
   });
 
-  it("says check-in has yet to open, not that it closed, for a code scanned early", async () => {
+  it("does not say check-in closed for a code scanned early", async () => {
     peek.event = {
       title: "Fall GBM",
       startsAt: timestampFromDate(new Date(Date.now() + 3 * 60 * 60 * 1000)),
@@ -188,7 +188,7 @@ describe("CheckInForm", () => {
     };
     mount("ABCD2345");
     expect(
-      await screen.findByText("Check-in opens two hours before the start."),
+      await screen.findByText("Check-in for this event is not open."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
   });

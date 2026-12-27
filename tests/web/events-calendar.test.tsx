@@ -453,7 +453,9 @@ describe("Past school year page", () => {
     // 2024-2025 is a gap, 2026-2027 has only an event still to come.
     for (const year of ["2024-2025", "2026-2027", "2025-2027", "2025", "x"]) {
       await expect(EventsArchivePage(archive(year))).rejects.toThrow(NOT_FOUND);
-      expect(await archiveMetadata(archive(year))).toEqual({});
+      expect((await archiveMetadata(archive(year))).title).toBe(
+        "Page not found",
+      );
     }
   });
 });

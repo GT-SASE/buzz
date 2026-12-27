@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 import { ResumeService } from "../../packages/contract/src/gen/buzz/v1/resume_pb";
@@ -48,12 +49,13 @@ describe("the member resume form", () => {
     renderWithRpc(<ResumeUploadForm />, (router) => {
       router.service(ResumeService, { mine: () => ({}) });
     });
-    const input = await screen.findByLabelText("PDF");
-    fireEvent.change(input, {
-      target: {
-        files: [new File(["%PDF-"], "r.pdf", { type: "application/pdf" })],
-      },
-    });
+    await screen.findByLabelText("PDF");
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    await userEvent.upload(
+      input,
+      new File(["%PDF-"], "r.pdf", { type: "application/pdf" }),
+    );
+    expect(await screen.findByText("r.pdf")).toBeTruthy();
     const upload = spyOn(globalThis, "fetch").mockRejectedValue(
       new TypeError("Load failed"),
     );

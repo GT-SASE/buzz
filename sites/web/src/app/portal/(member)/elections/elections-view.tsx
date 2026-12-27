@@ -27,7 +27,7 @@ import {
   outcomeLabel,
   type CurrentElections,
 } from "~/rpc/elections";
-import { errorText } from "~/rpc/errors";
+import { errorText, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { cn } from "~/lib/utils";
 
@@ -57,7 +57,8 @@ function useFailed() {
   const refresh = useRefresh();
   return (error: unknown) => {
     toast.error(errorText(error));
-    return refresh();
+    // Offline, nothing was refused.
+    return isOffline(error) ? undefined : refresh();
   };
 }
 
@@ -590,7 +591,7 @@ export function ElectionsView() {
       </div>
     );
   }
-  if (current.error) {
+  if (current.error && !current.data) {
     return <QueryError query={current} className={page} />;
   }
 

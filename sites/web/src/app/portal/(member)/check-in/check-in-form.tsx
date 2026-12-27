@@ -279,7 +279,8 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
   if (confirm) {
     const event = peek.data;
     const closed = event?.checkInOpen === false;
-    // As of when Go answered, which is when it judged the window too.
+    // As of when Go answered, which is when it judged the window too. Check-in
+    // may also be switched off, so this promises no opening time.
     const early =
       closed && event.startsAt.getTime() - peek.dataUpdatedAt > OPENS_BEFORE_MS;
     return (
@@ -306,7 +307,7 @@ export function CheckInForm({ initialCode }: { initialCode: string }) {
           {closed ? (
             <p className="text-destructive text-body-sm font-medium">
               {early
-                ? "Check-in opens two hours before the start."
+                ? "Check-in for this event is not open."
                 : "Check-in for this event is closed."}
             </p>
           ) : (

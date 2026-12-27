@@ -266,6 +266,7 @@ describe("the member's elections page", () => {
     await user.click(
       screen.getByRole("button", { name: "Cast vote for President" }),
     );
+    await user.click(await confirmButton("Cast vote"));
 
     expect(await screen.findByText("Counting votes")).toBeTruthy();
     expect(toastError).toHaveBeenCalledWith(
