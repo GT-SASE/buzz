@@ -60,4 +60,16 @@ describe("useServerDraft", () => {
     expect(result.current.changed).toBe(true);
     expect(result.current.draft).toBe("old image");
   });
+
+  it("knows its own save when the answer was lost and more was typed", () => {
+    const { result, rerender } = mount();
+    act(() => result.current.setDraft("mine"));
+    act(() => result.current.markSent("mine"));
+    act(() => result.current.setDraft("mine and more"));
+    rerender({ latest: "mine", saving: false });
+
+    expect(result.current.changed).toBe(false);
+    expect(result.current.draft).toBe("mine and more");
+    expect(result.current.dirty).toBe(true);
+  });
 });

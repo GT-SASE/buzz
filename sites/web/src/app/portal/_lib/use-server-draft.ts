@@ -16,14 +16,25 @@ const sameSave = (a: unknown, b: unknown) => same(trimmed(a), trimmed(b));
  * Text being edited over a saved value that can change underneath. A refetch
  * never resets what has been typed: a form with no edits takes the new value,
  * and one with edits keeps them and reports `changed`, for a notice.
+ *
+ * `latestRevision` names `latest` to the server. `revision` is that of the
+ * saved text the draft was edited from, for a save that must not replace
+ * another.
  */
-export function useServerDraft<D>(latest: D, hold: boolean) {
+export function useServerDraft<D>(
+  latest: D,
+  hold: boolean,
+  latestRevision = "",
+) {
   const [state, setState] = useState({
     draft: latest,
     // What the draft was last in step with.
     base: latest,
     // The last saved value looked at, so each new one is handled once.
     seen: latest,
+    // What the last save sent, whether or not its answer came.
+    sent: undefined as D | undefined,
+    revision: latestRevision,
     changed: false,
   });
 
@@ -39,7 +50,11 @@ export function useServerDraft<D>(latest: D, hold: boolean) {
     } else if (sameSave(latest, state.draft)) {
       // A save that went through with its answer lost.
       next.base = state.draft;
+    } else if (state.sent !== undefined && sameSave(latest, state.sent)) {
+      // The same, with more typed since.
+      next.base = latest;
     } else next.changed = true;
+    if (!next.changed) next.revision = latestRevision;
     setState(next);
   }
 
@@ -55,14 +70,24 @@ export function useServerDraft<D>(latest: D, hold: boolean) {
       })),
     dirty: !same(state.draft, state.base),
     changed: state.changed,
+    revision: state.revision,
+    /** Call with what is being sent, before the save goes out. */
+    markSent: (sent: D) => setState((current) => ({ ...current, sent })),
     /** Call with what was sent, before the saved value is read again. */
-    markSaved: (sent: D) =>
-      setState((current) => ({ ...current, base: sent, changed: false })),
+    markSaved: (sent: D, revision = "") =>
+      setState((current) => ({
+        ...current,
+        base: sent,
+        revision,
+        changed: false,
+      })),
     load: () =>
       setState({
         draft: latest,
         base: latest,
         seen: latest,
+        sent: undefined,
+        revision: latestRevision,
         changed: false,
       }),
   };

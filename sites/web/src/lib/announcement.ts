@@ -45,6 +45,7 @@ export const ANNOUNCEMENT_DISMISS_KEY = "sase-announcement-dismissed";
  * a visitor who dismissed this version never sees it flash, and nothing below
  * it moves. It also reveals the dismiss button, which stays hidden without
  * script because it would do nothing. Storage can throw (private windows,
- * blocked site data), and then the banner simply stays up.
+ * blocked site data), and then the banner simply stays up. `data-ready` makes a
+ * second run over the same banner do nothing.
  */
-export const announcementScript = `(function(){var e=document.getElementById(${JSON.stringify(ANNOUNCEMENT_ELEMENT_ID)});if(!e)return;var k=${JSON.stringify(ANNOUNCEMENT_DISMISS_KEY)},v=e.getAttribute("data-version");try{if(localStorage.getItem(k)===v){e.hidden=true;return}}catch(_){}var b=e.querySelector("[data-dismiss]");if(!b)return;b.hidden=false;b.addEventListener("click",function(){e.hidden=true;try{localStorage.setItem(k,v)}catch(_){}})})()`;
+export const announcementScript = `(function(){var e=document.getElementById(${JSON.stringify(ANNOUNCEMENT_ELEMENT_ID)});if(!e||e.hasAttribute("data-ready"))return;e.setAttribute("data-ready","");var k=${JSON.stringify(ANNOUNCEMENT_DISMISS_KEY)},v=e.getAttribute("data-version");try{if(localStorage.getItem(k)===v){e.hidden=true;return}}catch(_){}var b=e.querySelector("[data-dismiss]");if(!b)return;b.hidden=false;b.addEventListener("click",function(){e.hidden=true;try{localStorage.setItem(k,v)}catch(_){}})})()`;

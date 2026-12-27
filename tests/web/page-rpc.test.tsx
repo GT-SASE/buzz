@@ -612,6 +612,39 @@ describe("the page editor when the page is read again", () => {
     expect(page.draft.title).toBe("Theirs");
   });
 
+  it("goes on saving after a save whose answer was lost", async () => {
+    const user = userEvent.setup();
+    let page = { ...live, draft: { ...live.draft, revision: "r0" } };
+    const expected: string[] = [];
+    renderWithRpc(<PageEditor pageId="p1" />, (router) =>
+      router.service(PageService, {
+        byId: () => page,
+        versions: () => ({ versions: [] }),
+        list: () => ({ pages: [] }),
+        saveDraft: ({ title, expectedRevision }) => {
+          expected.push(expectedRevision);
+          const revision = `r${expected.length}`;
+          page = { ...page, draft: { ...page.draft, title, revision } };
+          if (expected.length === 1)
+            throw new ConnectError("Lost.", Code.Unavailable);
+          return { number: 3, revision };
+        },
+      }),
+    );
+    const title = await screen.findByLabelText<HTMLInputElement>("Title");
+    const save = () => screen.getByRole("button", { name: "Save draft" });
+    await user.type(title, " a");
+    await user.click(save());
+    await user.type(title, "b");
+    await waitFor(() => expect(save().hasAttribute("disabled")).toBe(false));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.queryByText(/Someone else saved/)).toBeNull();
+    await user.click(save());
+    await waitFor(() => expect(expected).toEqual(["r0", "r1"]));
+    expect(title.value).toBe("Notes ab");
+  });
+
   it("keeps the form when reading it again fails", async () => {
     const user = userEvent.setup();
     let down = false;

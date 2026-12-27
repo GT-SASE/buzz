@@ -12,6 +12,7 @@ import { sectionTitle } from "~/app/portal/_components/styles";
 import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
+import { dropCache } from "~/rpc/drop-cache";
 import { useInvalidate } from "~/rpc/invalidate";
 import { refreshBoard } from "./refresh-board";
 import {
@@ -66,7 +67,10 @@ export function HeadshotSettings({ name }: { name: string }) {
       toast.success(method === "POST" ? "Photo saved." : "Photo removed.");
       setFile(null);
       await Promise.all([
-        refreshBoard(),
+        dropCache(
+          refreshBoard,
+          "The public board may take a moment to update.",
+        ),
         invalidate(HeadshotService.method.mine),
       ]);
     } catch {

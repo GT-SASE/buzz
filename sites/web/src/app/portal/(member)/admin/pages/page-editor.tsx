@@ -16,7 +16,7 @@ import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict } from "~/rpc/errors";
+import { errorText, isConflict, isOffline } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
@@ -34,17 +34,9 @@ type Draft = {
   slug: string;
   description: string;
   body: string;
-  /** The saved text this was edited from. Empty before the first save. */
-  revision: string;
 };
 
-const blank: Draft = {
-  title: "",
-  slug: "",
-  description: "",
-  body: "",
-  revision: "",
-};
+const blank: Draft = { title: "", slug: "", description: "", body: "" };
 
 const STALE = "The public site may take a moment to update.";
 
@@ -74,7 +66,6 @@ function PageForm({ saved }: { saved: Page | null }) {
         slug: saved.draft.slug,
         description: saved.draft.description,
         body: saved.draft.body,
-        revision: saved.draft.revision,
       }
     : blank;
   const slugEdited = useRef(saved !== null);
@@ -128,10 +119,20 @@ function PageForm({ saved }: { saved: Page | null }) {
     publish.isPending ||
     unpublish.isPending;
 
-  const { draft, setDraft, dirty, changed, markSaved, load } = useServerDraft(
+  const {
+    draft,
+    setDraft,
+    dirty,
+    changed,
+    revision,
+    markSent,
+    markSaved,
+    load,
+  } = useServerDraft(
     latest,
     // An image goes in where the cursor was, so the text must not change under it.
     busy || uploading,
+    saved?.draft.revision,
   );
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -162,20 +163,20 @@ function PageForm({ saved }: { saved: Page | null }) {
     try {
       let id = saved?.id ?? createdId.current;
       let published: { slug: string; revalidate: string[] } | undefined;
-      let sent = draft;
+      let next = "";
+      markSent(draft);
       if (id) {
-        const { revision } = await saveDraft.mutateAsync({
+        const answer = await saveDraft.mutateAsync({
           id,
           ...fields(),
-          expectedRevision: draft.revision,
+          expectedRevision: revision,
         });
-        sent = { ...draft, revision };
-        set("revision", revision);
+        next = answer.revision;
       } else {
         id = (await create.mutateAsync(fields())).id;
         createdId.current = id;
       }
-      markSaved(sent);
+      markSaved(draft, next);
       if (andPublish) {
         published = await publish.mutateAsync({ id });
         toast.success(`Published at /${published.slug}.`);
@@ -186,8 +187,11 @@ function PageForm({ saved }: { saved: Page | null }) {
       if (!saved) router.replace(`/portal/admin/pages/${id}`);
     } catch (error) {
       fail(error);
-      // Their version, for the notice.
-      if (isConflict(error)) await invalidate(PageService.method.byId);
+      // Someone else's version, for the notice, or this one when only the
+      // answer was lost.
+      if (isConflict(error) || isOffline(error)) {
+        await invalidate(PageService.method.byId);
+      }
     }
   };
 
