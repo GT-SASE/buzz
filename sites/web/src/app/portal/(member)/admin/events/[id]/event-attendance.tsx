@@ -523,9 +523,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             </span>{" "}
             <span>checked in</span>{" "}
             {event.maxCheckIns !== null && (
-              <span className="tabular-nums">
-                of {event.maxCheckIns} seats filled
-              </span>
+              <span className="tabular-nums">of {event.maxCheckIns} seats</span>
             )}
           </h2>
           {overCapacity && (
