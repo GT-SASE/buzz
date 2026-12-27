@@ -16,8 +16,14 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { errorText } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
-import { mentorshipRole, toMine, toMyGroup, type Seat } from "~/rpc/mentorship";
-import { KinGroups } from "./kin-groups";
+import {
+  mentorshipRole,
+  toGroups,
+  toMine,
+  toMyGroup,
+  type Seat,
+} from "~/rpc/mentorship";
+import { KinGroups, openToJoin } from "./kin-groups";
 
 const roles = [
   {
@@ -54,7 +60,7 @@ export function MentorshipSignup({
     );
   }
 
-  if (mine.error) {
+  if (mine.data === undefined) {
     return <QueryError query={mine} className={page} />;
   }
 
@@ -76,6 +82,13 @@ function MentorshipSignupForm({
     {},
     { select: toMyGroup },
   );
+  const groups = useQuery(
+    MentorshipService.method.groups,
+    {},
+    { select: toGroups },
+  );
+  // `KinGroups` below offers a Join button for each of these.
+  const canPick = myGroup.data === null && groups.data?.some(openToJoin);
   const [role, setRole] = useState<"mentor" | "mentee">(row?.role ?? "mentee");
   const [note, setNote] = useState(row?.note ?? "");
 
@@ -111,7 +124,9 @@ function MentorshipSignupForm({
               <p className="text-ink-muted text-body-sm mt-3">
                 {row.status === "interested"
                   ? "Signed up."
-                  : "Enrolled for the year. An officer can place you."}
+                  : canPick
+                    ? "Pick a kin group below, or an officer can place you."
+                    : "An officer can place you."}
               </p>
             )}
           </div>

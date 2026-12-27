@@ -333,7 +333,7 @@ function PageForm({ saved }: { saved: Page | null }) {
               maxLength={100_000}
               value={draft.body}
               onChange={(event) => set("body", event.target.value)}
-              className={cn(inputClass, "font-mono text-sm")}
+              className={cn(inputClass, "font-mono text-base lg:text-sm")}
             />
           </Field>
           <div className="flex flex-wrap items-center gap-3">

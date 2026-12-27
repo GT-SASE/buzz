@@ -49,7 +49,7 @@ export function CommitteeApplyForm({ discordHref }: { discordHref: string }) {
     );
   }
 
-  if (mine.error) {
+  if (mine.data === undefined) {
     return <QueryError query={mine} className={page} />;
   }
 

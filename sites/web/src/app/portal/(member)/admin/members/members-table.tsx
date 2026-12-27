@@ -12,7 +12,12 @@ import { useRef, useState } from "react";
 import { MemberService } from "@buzz/contract/gen/buzz/v1/member_pb";
 
 import { QueryError } from "~/app/portal/_components/query-error";
-import { Action, Field, inputClass } from "~/app/portal/_components/controls";
+import {
+  Action,
+  Field,
+  inputClass,
+  PageButton,
+} from "~/app/portal/_components/controls";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
 import { RoleBadge } from "~/app/portal/_components/role-badge";
 import { ruledList } from "~/app/portal/_components/styles";
@@ -397,20 +402,20 @@ export function MembersTable() {
               narrower search that has not landed yet. */}
           {(total > PAGE_SIZE || offset > 0) && (
             <div className="flex items-center gap-2">
-              <Action
+              <PageButton
                 disabled={stale || offset === 0}
                 onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}
                 className="min-h-11 px-4"
               >
                 Previous
-              </Action>
-              <Action
+              </PageButton>
+              <PageButton
                 disabled={stale || offset + PAGE_SIZE >= total}
                 onClick={() => goTo(offset + PAGE_SIZE)}
                 className="min-h-11 px-4"
               >
                 Next
-              </Action>
+              </PageButton>
             </div>
           )}
         </div>

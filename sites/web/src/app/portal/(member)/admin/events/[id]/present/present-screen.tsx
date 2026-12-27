@@ -150,12 +150,10 @@ export function PresentScreen({ eventId }: { eventId: string }) {
             <div className="flex min-h-0 w-full flex-1 items-center justify-center portrait:[container-type:size] landscape:w-auto landscape:flex-none landscape:self-stretch">
               <RotatingCheckInQr
                 eventId={event.id}
-                showCode
-                codeClassName="text-[clamp(1rem,2vw,1.75rem)] text-white"
                 statusClassName="text-[clamp(1.125rem,2.2vw,2.25rem)]"
-                // Upright, it takes the room the title and text leave, less the
-                // typed code: Safari gives `h-full` no limit in this column.
-                className="aspect-square rounded bg-white p-5 sm:p-8 portrait:w-[min(100cqw,100cqh-3.5rem,40rem)] landscape:h-full landscape:max-h-[min(66vh,40rem)] landscape:w-auto landscape:max-w-full"
+                // Upright, it takes the room the title and text leave: Safari
+                // gives `h-full` no limit in this column.
+                className="aspect-square rounded bg-white p-5 sm:p-8 portrait:w-[min(100cqw,100cqh,40rem)] landscape:h-full landscape:max-h-[min(66vh,40rem)] landscape:w-auto landscape:max-w-full"
               />
             </div>
             <div className="shrink-0 text-center landscape:max-w-[30vw] landscape:text-left">

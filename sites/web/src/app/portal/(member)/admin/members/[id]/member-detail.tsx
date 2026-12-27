@@ -363,12 +363,12 @@ export function MemberDetail({
     return <MemberSkeleton />;
   }
 
-  if (detail.error) {
+  if (detail.data === undefined) {
     return isNotFound(detail.error) ? (
       <div role="status">
         <EmptyState title="Member not found" headingLevel="h2">
           <Button asChild className="min-h-11">
-            <Link href="/portal/admin/members">Back to the roster</Link>
+            <Link href="/portal/admin/members">Back to members</Link>
           </Button>
         </EmptyState>
       </div>
@@ -493,7 +493,7 @@ export function MemberDetail({
               <ConfirmDialog
                 title={`Sign ${displayName} out everywhere?`}
                 body="Every device is signed out. They can sign back in."
-                action="Revoke sessions"
+                action="Sign out everywhere"
                 danger
                 onConfirm={() => revoke.mutate({ userId: member.id })}
               >
@@ -503,9 +503,7 @@ export function MemberDetail({
                   disabled={revoke.isPending}
                   className="min-h-11 w-full sm:w-auto"
                 >
-                  {revoke.isPending
-                    ? "Revoking sessions..."
-                    : "Revoke all sessions"}
+                  {revoke.isPending ? "Signing out..." : "Sign out everywhere"}
                 </Button>
               </ConfirmDialog>
             )}

@@ -203,7 +203,7 @@ describe("an officer's changes to a member", () => {
 
     const revoke = async () => {
       await user.click(
-        await screen.findByRole("button", { name: "Revoke all sessions" }),
+        await screen.findByRole("button", { name: "Sign out everywhere" }),
       );
       // The confirm's content is a lazy chunk the first time it opens.
       const dialog = await screen.findByRole(
@@ -212,7 +212,7 @@ describe("an officer's changes to a member", () => {
         { timeout: 10_000 },
       );
       await user.click(
-        within(dialog).getByRole("button", { name: "Revoke sessions" }),
+        within(dialog).getByRole("button", { name: "Sign out everywhere" }),
       );
     };
 
@@ -235,7 +235,7 @@ describe("an officer's changes to a member", () => {
     await waitFor(() => expect(toasts.error).toEqual(["Too many requests."]));
     // The button is still the same plain action, ready for another try.
     expect(
-      screen.getByRole("button", { name: "Revoke all sessions" }),
+      await screen.findByRole("button", { name: "Sign out everywhere" }),
     ).toBeTruthy();
   });
 
