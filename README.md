@@ -112,7 +112,7 @@ Members use `/portal/elections` and officers use `/portal/admin/elections`. An o
 3. **Closed:** officers see the counts.
 4. **Published:** members see the counts, and the board page shows the winners.
 
-Where several people win one position, voters rank up to that many people and each choice is worth points. With 3 winners, a first choice is worth 3 points, a second 2 and a third 1. [docs/officer-handover.md](docs/officer-handover.md#positions-more-than-one-person-wins) explains ties and what the board still has to confirm.
+Where several people win one position, voters rank up to that many people and each choice is worth points. With 3 winners, a first choice is worth 3 points, a second 2 and a third 1. [docs/officer-handover.md](docs/officer-handover.md#positions-more-than-one-person-wins) explains ties.
 
 Ballots are secret. Nothing in the site returns who voted for whom.
 

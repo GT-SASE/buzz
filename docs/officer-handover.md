@@ -22,7 +22,7 @@ Winning an election does **not** give officer access. Do step 3 next.
 Add **Events Director** once, not three times: while nominations are open, open **Edit positions** and set **How many people win?** to 3. Everyone running for it is then on one ballot. The number cannot change once voting opens, and the **Open voting** step lists every position with more than one winner, so check it there. A scheduled opening does not ask: set the winners before you set a time.
 
 - Each voter ranks up to 3 people, and 1st choice gets 3 points, 2nd 2 and 3rd 1. The 3 highest totals win.
-- **Not confirmed by the board yet (December 2026).** Ask the board to agree to this before nominations open for the first ranked election, then replace this line with the date they agreed. Tell them two things. Someone most people rank 2nd can beat someone a few people rank 1st: four 2nd choices are 8 points, two 1st choices are 6. A voter may also rank only one or two people, and the points they leave out go to nobody. If the board wants another method, the code has to change before voting opens.
+- The board agreed to these points in December 2026. Someone most people rank 2nd can beat someone a few people rank 1st: four 2nd choices are 8 points, two 1st choices are 6. A voter may also rank only one or two people, and the points they leave out go to nobody. If a later board wants another method, the code has to change before voting opens.
 - With only one or two voters, the results can show how they ranked.
 - **Tied for the last seat** means the site does not pick: settle who holds it, then give that person access. Give the clear winners access before you publish a runoff.
 - To fill one of the seats later, run a special election with the same position title.
