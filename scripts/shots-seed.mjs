@@ -79,6 +79,9 @@ const events = [
     location: "Klaus Advanced Computing, room 1456",
     description: "Year in review, officer shout-outs and food.",
     checkIns: range(2, 14),
+    capacity: 14,
+    rsvps: range(0, 14),
+    waitlist: range(14, 17),
   },
   {
     id: "full",

@@ -121,6 +121,12 @@ function agent() {
       await wait(900);
       return { tip: box(tip), bar: box(document.querySelector(".portal-tabs")) };
     },
+    rsvps: async () => {
+      const aside = document.querySelector('aside[aria-label="RSVPs"]');
+      aside.scrollIntoView({ block: "center", behavior: "instant" });
+      await wait(600);
+      return { order: all('aside[aria-label], h2').map((el) => [el.tagName, el.getAttribute("aria-label") ?? el.textContent, Math.round(el.getBoundingClientRect().top + scrollY)]) };
+    },
     menu: () => press(all(".portal-tabs button")[0]),
     moreLast: () => openMore(mores().at(-1), 84),
     moreAboveBar: () => openMore(mores().at(-2) ?? mores()[0], 130),
@@ -323,6 +329,7 @@ const shots = [
   ["officer", "turnout", "/portal/admin", "turnout"],
   ["officer", "menu", "/portal/admin", "menu"],
   ["officer", "attendance", `/portal/admin/events/${open}`, "top"],
+  ["officer", "attendance-rsvps", `/portal/admin/events/${open}`, "rsvps"],
   ["officer", "present", `/portal/admin/events/${open}/present`, "top"],
   ["officer", "present-long", `/portal/admin/events/${open}/present`, "longTitle"],
   ["officer", "members", "/portal/admin/members", "top"],
@@ -353,6 +360,23 @@ async function visit(udid, who, path, step, seconds) {
 const photo = (udid, name) =>
   $`xcrun simctl io ${udid} screenshot shots/${name}.png`.quiet().nothrow();
 
+// The same pages at laptop width, in the runner's own Chrome.
+const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+for (const [name, path, size] of [
+  ["attendance", `/portal/admin/events/${open}`, "1366,1700"],
+  ["present", `/portal/admin/events/${open}/present`, "1366,768"],
+]) {
+  job = { id: 0, step: "top" };
+  const shot = Bun.spawn(
+    [chrome, "--headless=new", "--no-first-run", `--user-data-dir=${process.env.RUNNER_TEMP}/chrome-${name}`, "--hide-scrollbars", `--window-size=${size}`, "--virtual-time-budget=12000", `--screenshot=shots/laptop-officer-${name}.png`, `http://localhost:${ports.officer}${path}`],
+    { stdout: "ignore", stderr: "ignore" },
+  );
+  const late = setTimeout(() => shot.kill(), 60_000);
+  await shot.exited;
+  clearTimeout(late);
+  say(`## laptop-officer-${name} saved=${await Bun.file(`shots/laptop-officer-${name}.png`).exists()}`);
+}
+
 for (const [phone, udid] of [
   ["iphone17", process.env.IPHONE_17],
   ["iphonese", process.env.IPHONE_SE],
@@ -371,7 +395,7 @@ for (const [phone, udid] of [
     await photo(udid, `${phone}-stuck`);
     continue;
   }
-  for (const [who, name, path, step] of shots.filter(([, n]) => /rate|feedback/.test(n))) {
+  for (const [who, name, path, step] of shots.filter(([, n]) => /^attendance|^present$/.test(n))) {
     const label = `${phone}-${who}-${name}`;
     const report =
       (await visit(udid, who, path, step, 30)) ??
