@@ -29,12 +29,20 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "~/lib/terms";
 import { cn } from "~/lib/utils";
-import { errorText, isRefused } from "~/rpc/errors";
+import { errorText, isConflict, isOffline, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, type Group } from "~/rpc/mentorship";
 
 const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value.trim() : "";
+
+/** A group as the edit form loads it and saves it. */
+const formOf = (group: Group) => ({
+  name: group.name,
+  description: group.description ?? undefined,
+  capacity: group.capacity ?? undefined,
+  isOpen: group.isOpen,
+});
 
 function useRefresh() {
   const invalidate = useInvalidate();
@@ -44,6 +52,11 @@ function useRefresh() {
 
 function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
   const refresh = useRefresh();
+  // The group as the form opened. The inputs keep it when a refetch brings
+  // another officer's change.
+  const [opened] = useState(group);
+  // What was sent from here: any of it may be saved with the answer lost.
+  const [sent, setSent] = useState<ReturnType<typeof formOf>[]>([]);
   const create = useMutation(MentorshipService.method.createGroup, {
     onSuccess: async () => {
       toast.success("Group created.");
@@ -58,7 +71,12 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
       await refresh();
       onDone();
     },
-    onError: (error) => toast.error(errorText(error)),
+    onError: async (error) => {
+      toast.error(errorText(error));
+      // Theirs, for opening it again, or this save when only the answer was
+      // lost.
+      if (isConflict(error) || isOffline(error)) await refresh();
+    },
   });
   const pending = create.isPending || update.isPending;
 
@@ -75,8 +93,19 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
           capacity: capacity ? Number(capacity) : undefined,
           isOpen: data.get("isOpen") === "on",
         };
-        if (group) update.mutate({ ...values, id: group.id });
-        else create.mutate(values);
+        if (!group || !opened) {
+          create.mutate(values);
+          return;
+        }
+        // An earlier send that the group now holds is where this one starts.
+        const held = JSON.stringify(formOf(group));
+        const landed = sent.find((one) => JSON.stringify(one) === held);
+        setSent([...sent, values]);
+        update.mutate({
+          ...values,
+          id: group.id,
+          opened: landed ?? formOf(opened),
+        });
       }}
     >
       <div className="grid gap-2">
@@ -86,7 +115,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
           name="name"
           required
           maxLength={80}
-          defaultValue={group?.name ?? ""}
+          defaultValue={opened?.name ?? ""}
           className="text-base"
         />
       </div>
@@ -97,7 +126,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
           name="description"
           rows={3}
           maxLength={600}
-          defaultValue={group?.description ?? ""}
+          defaultValue={opened?.description ?? ""}
           placeholder="Who it's for, when it meets"
           className="text-base"
         />
@@ -110,7 +139,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
           type="number"
           min={1}
           max={100}
-          defaultValue={group?.capacity ?? ""}
+          defaultValue={opened?.capacity ?? ""}
           className="text-base tabular-nums"
         />
       </div>
@@ -118,7 +147,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
         <input
           type="checkbox"
           name="isOpen"
-          defaultChecked={group?.isOpen ?? true}
+          defaultChecked={opened?.isOpen ?? true}
           className="accent-navy size-4"
         />
         <span className="text-body-sm">

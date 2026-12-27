@@ -11,6 +11,8 @@ import {
   vi,
 } from "bun:test";
 
+import { Code, ConnectError } from "@connectrpc/connect";
+
 import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/announcement_pb";
 import { renderWithRpc } from "../helpers/rpc";
 
@@ -81,5 +83,48 @@ describe("a banner saved by someone else", () => {
       await screen.findByText(/Someone else saved the banner\./),
     ).toBeTruthy();
     expect(field.value).toBe("Old news");
+  });
+});
+
+describe("what a banner save was edited from", () => {
+  it("is the last save from here, then what a refused save leaves to load", async () => {
+    const user = userEvent.setup();
+    let message = "Old";
+    const opened: (string | undefined)[] = [];
+    let refuse = false;
+    renderWithRpc(<AnnouncementForm />, (router) =>
+      router.service(AnnouncementService, {
+        get: () => ({ message }),
+        set: (request) => {
+          opened.push(request.opened?.message);
+          if (refuse) {
+            message = "Theirs";
+            throw new ConnectError("Refused.", Code.Aborted);
+          }
+          message = request.message;
+          return {};
+        },
+      }),
+    );
+    const field = await screen.findByLabelText<HTMLTextAreaElement>("Message");
+    const save = async () =>
+      user.click(await screen.findByRole("button", { name: "Save banner" }));
+
+    await user.type(field, " one");
+    await save();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await user.type(field, " two");
+    await save();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+
+    refuse = true;
+    await user.type(field, " three");
+    await save();
+
+    expect(
+      await screen.findByText(/Someone else saved the banner\. Copy your text/),
+    ).toBeTruthy();
+    expect(field.value).toBe("Old one two three");
+    expect(opened).toEqual(["Old", "Old one", "Old one two"]);
   });
 });

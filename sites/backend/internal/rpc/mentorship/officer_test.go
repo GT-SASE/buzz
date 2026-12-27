@@ -1119,3 +1119,44 @@ func (g groupRow) GetCapacity() int32 {
 	}
 	return *g.Capacity
 }
+
+// A save that says what it was opened from does not replace another's.
+func TestUpdateKinGroupFromAnOpenedForm(t *testing.T) {
+	r := newRig(t)
+	boss := r.officer(t, "officer")
+	group, err := createGroup(t, boss, "Honeycomb", str("Mondays"), i32(4), true)
+	check(t, err)
+	opened := func(description string) *buzzv1.KinGroupOpenedForm {
+		return &buzzv1.KinGroupOpenedForm{Name: "Honeycomb", Description: str(description), Capacity: i32(4), IsOpen: true}
+	}
+	save := func(description string, from *buzzv1.KinGroupOpenedForm) error {
+		t.Helper()
+		_, err := call(t, boss.UpdateGroup, &buzzv1.MentorshipServiceUpdateGroupRequest{
+			Id: group.Id, Name: "Honeycomb", Description: str(description), Capacity: i32(4), IsOpen: proto.Bool(true), Opened: from,
+		})
+		return err
+	}
+	held := func() string {
+		t.Helper()
+		row := r.groupRows(t, r.term)[0]
+		return row.GetDescription()
+	}
+
+	check(t, save("Tuesdays", opened("Mondays")))
+	// Sent again after a lost answer.
+	check(t, save("Tuesdays", opened("Mondays")))
+	// The next save starts from the first one.
+	check(t, save("Fridays", opened("Tuesdays")))
+
+	rpctest.Refused(t, "save over a change", save("Sundays", opened("Mondays")), connect.CodeAborted,
+		"Someone else changed this group. Copy your text, then open it again.")
+	if got := held(); got != "Fridays" {
+		t.Errorf("description = %q, want the refused save to write nothing", got)
+	}
+
+	// A web build that sends no opened form saves over anything, as before.
+	check(t, save("Sundays", nil))
+	if got := held(); got != "Sundays" {
+		t.Errorf("description = %q", got)
+	}
+}

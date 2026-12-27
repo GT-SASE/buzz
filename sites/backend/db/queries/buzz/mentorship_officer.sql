@@ -90,6 +90,10 @@ SELECT
   (SELECT count(*) FROM source)::int AS sources,
   (SELECT count(*) FROM made)::int AS created;
 
+-- name: LockKinGroupForEdit :one
+-- The group an edit replaces, held so two saves from one copy cannot both pass.
+SELECT * FROM buzz_kin_group WHERE id = $1 FOR NO KEY UPDATE;
+
 -- name: UpdateKinGroup :one
 UPDATE buzz_kin_group
 SET name = sqlc.arg(name)::text,

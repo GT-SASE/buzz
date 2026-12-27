@@ -4,7 +4,8 @@
 // wall-clock time in Atlanta, not a fixed 7 x 24 hours: an 8 pm meeting stays at
 // 8 pm across the clocks changing.
 //
-// The results are the TypeScript's to the second. Every date it derives goes
+// The results are the TypeScript's to the second, but for ShiftLike keeping a
+// time of day the edit left alone. Every date it derives goes
 // through a wall-clock reading that has no milliseconds, so a derived date has
 // none either, and a time that does not exist (the hour the clocks skip) or
 // exists twice lands where its two passes settle. series_test.go holds a table
@@ -102,13 +103,37 @@ func Starts(first time.Time, c Cadence, limit Limit) []time.Time {
 
 // ShiftLike applies the edit that turned before into after to another
 // occurrence: the same shift in calendar days, and the new time of day if it
-// changed.
+// changed. The TypeScript wrote the new time of day even when it had not.
 func ShiftLike(target, before, after time.Time) time.Time {
 	a, b := ToLocal(before), ToLocal(after)
 	midnight := func(l Local) int64 { return Local{l.Year, l.Month, l.Day, 0, 0, 0}.asUTC() }
 	// Both are UTC midnights, so the difference is whole days.
 	dayShift := int((midnight(b) - midnight(a)) / dayMS)
 	l := ToLocal(AddLocalDays(target, dayShift))
+	if !sameTimeOfDay(a, b) {
+		l.Hour, l.Minute, l.Second = b.Hour, b.Minute, b.Second
+	}
+	return fromLocal(l)
+}
+
+func sameTimeOfDay(a, b Local) bool {
+	return a.Hour == b.Hour && a.Minute == b.Minute && a.Second == b.Second
+}
+
+// ShiftResent is ShiftLike for a later occurrence when the edited one already
+// starts at sent, so only opened, where the form was opened, says what changed.
+// That is either an old form or the same save sent again, so the occurrence
+// changes day only if it is still on the weekday the edit moves away from.
+func ShiftResent(target, opened, sent time.Time) time.Time {
+	weekday := func(t time.Time) time.Weekday { return t.In(terms.Atlanta()).Weekday() }
+	if weekday(opened) != weekday(sent) && weekday(target) == weekday(opened) {
+		return ShiftLike(target, opened, sent)
+	}
+	b := ToLocal(sent)
+	if sameTimeOfDay(ToLocal(opened), b) {
+		return target
+	}
+	l := ToLocal(target)
 	l.Hour, l.Minute, l.Second = b.Hour, b.Minute, b.Second
 	return fromLocal(l)
 }

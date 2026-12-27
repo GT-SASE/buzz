@@ -252,6 +252,56 @@ func TestUpdateSentAgainAfterALostAnswerSucceeds(t *testing.T) {
 	}
 }
 
+// A form opened before the event was moved by itself still says what to do with
+// the later weeks, though the event already holds the time it sends.
+func TestUpdateFromAStaleFormMovesTheLaterWeeks(t *testing.T) {
+	for name, c := range map[string]struct {
+		days int
+		by   time.Duration
+	}{"day": {days: 1}, "time": {by: hour}, "day and time": {days: 1, by: hour}} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			rows := f.series("stale", 5)
+			b, byHand := rows[1], rows[4]
+			officer := f.as("officer")
+			// The last week was moved two days on by hand.
+			hand := series.AddLocalDays(byHand.StartsAt, 2)
+			update(t, officer, editingFrom(byHand, one, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(hand) }))
+			moved := func(at time.Time) time.Time { return series.AddLocalDays(at, c.days).Add(c.by) }
+			change := func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(moved(b.StartsAt)) }
+			update(t, officer, editingFrom(b, one, change))
+
+			want := []time.Time{rows[0].StartsAt, moved(b.StartsAt), moved(rows[2].StartsAt), moved(rows[3].StartsAt), hand.Add(c.by)}
+			// Sent, then sent again after a lost answer.
+			for send := range 2 {
+				update(t, officer, editingFrom(b, future, change))
+				for i, o := range f.occurrences(b.ID) {
+					if !o.StartsAt.Equal(want[i]) {
+						t.Errorf("send %d: week %d starts %v, want %v", send, i, o.StartsAt, want[i])
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestUpdateThatMovesOnlyTheDayKeepsATimeChangedByHand(t *testing.T) {
+	f := setup(t)
+	rows := f.series("day", 3)
+	b, c := rows[1], rows[2]
+	officer := f.as("officer")
+	later := c.StartsAt.Add(hour)
+	update(t, officer, editingFrom(c, one, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(later) }))
+
+	update(t, officer, editingFrom(b, future, func(r *buzzv1.EventServiceUpdateRequest) {
+		r.StartsAt = stamp(series.AddLocalDays(b.StartsAt, 1))
+	}))
+
+	if got, want := f.startsAtOf(c.ID), series.AddLocalDays(later, 1); !got.Equal(want) {
+		t.Errorf("the later week starts %v, want %v", got, want)
+	}
+}
+
 func TestUpdateWithoutAnOpenedFormWritesWhatItIsSent(t *testing.T) {
 	f := setup(t)
 	b := f.series("s", 2)[0]
