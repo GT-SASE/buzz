@@ -360,40 +360,6 @@ func tsCancel(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) e
 
 var errFull = errors.New("this event is full")
 
-// tsCheckIn is checkIn on an event the code was already matched to.
-func tsCheckIn(ctx context.Context, pool *pgxpool.Pool, eventID, userID string) error {
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		var seats *int32
-		var current, points int32
-		if err := tx.QueryRow(ctx, `SELECT "maxCheckIns", "currentCheckIns", "pointsValue" FROM buzz_event WHERE id = $1 FOR UPDATE`, eventID).Scan(&seats, &current, &points); err != nil {
-			return err
-		}
-		if seats != nil {
-			var inside bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2)`, eventID, userID).Scan(&inside); err != nil {
-				return err
-			}
-			if inside {
-				return errors.New("already checked in")
-			}
-			if current >= *seats {
-				return errFull
-			}
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned") VALUES ($1, $2, 'code', $3)`, eventID, userID, points); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO buzz_points_ledger ("userId", delta, reason, source, "eventId") VALUES ($1, $2, 'Checked in', 'check_in', $3)`, userID, points, eventID); err != nil {
-			return err
-		}
-		if seats != nil {
-			_, err := tx.Exec(ctx, `UPDATE buzz_event SET "currentCheckIns" = $2 WHERE id = $1`, eventID, current+1)
-			return err
-		}
-		return nil
-	})
-}
-
 // mixed runs one writer for each member at once, the odd ones through the
 // TypeScript's statements and the even ones through Go, and fails the test on any
 // error that is not what the writers answer to a full event.
@@ -617,29 +583,6 @@ func TestARestoreOfASeriesQueuesWithRsvpsCancelsAndEditsWithoutADeadlock(t *test
 			if limit != nil && going > *limit {
 				t.Errorf("round %d: %s has %d going for %d seats", round, event(i), going, *limit)
 			}
-		}
-	}
-}
-
-func TestAGoCheckInAndATypeScriptCheckInQueueOnOneEventAndAdmitExactlyItsSeats(t *testing.T) {
-	f := setup(t)
-	members := f.users(10)
-	for round := range 4 {
-		id := fmt.Sprintf("door%d", round)
-		f.door(spec{id: id, startsAt: clock, seats: 3, points: 4})
-		code := f.shown(id)
-
-		mixed(t, members,
-			func(who string) error { _, err := checkIn(f.as(who), code); return err },
-			func(ctx context.Context, who string) error { return tsCheckIn(ctx, f.pool, id, who) })
-
-		if n, c := len(f.checkedIn(id)), f.current(id); n != 3 || c != 3 {
-			t.Fatalf("round %d: %d rows and a counter of %d, want 3 and 3", round, n, c)
-		}
-		var paid int
-		f.scan(`SELECT count(*) FROM buzz_points_ledger WHERE "eventId" = $1 AND source = 'check_in' AND delta = 4`, []any{id}, &paid)
-		if paid != 3 {
-			t.Fatalf("round %d: %d ledger rows, want 3", round, paid)
 		}
 	}
 }

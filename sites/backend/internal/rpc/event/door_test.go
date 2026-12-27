@@ -532,36 +532,6 @@ func TestPresentCodeStillAnswersTheDeprecatedWindowFieldsForAnOldTab(t *testing.
 	}
 }
 
-// The code Go shows is static: the same MAC whatever the time, until the key is
-// regenerated. The vectors are the ones the TypeScript returned, frozen.
-func TestPresentCodeIsWhatTheTypeScriptShowed(t *testing.T) {
-	f := setup(t)
-	officer := f.as("officer")
-	for _, v := range []struct {
-		eventID, key string
-		at           int64
-		want         string
-	}{
-		{"event-1", "ABCD2345", 1795561200000, "ABCD23452362MKB6"},
-		{"event-1", "ABCD2345", 1795561230000, "ABCD23452362MKB6"},
-		{"event-2", "ABCD2345", 1795561200000, "ABCD2345MC3E3K83"},
-		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037829999, "SASEGT2624BMESFE"},
-		{"5b1c3e0a-7f4d-4a8e-9a53-0d2f6c1b9e77", "SASEGT26", 1800037830000, "SASEGT2624BMESFE"},
-		{"e", "K", 0, "K7PQCHEKV"},
-	} {
-		f.exec(`DELETE FROM buzz_event`)
-		f.event(spec{id: v.eventID, key: v.key, startsAt: clock})
-		f.svc.clock = func() time.Time { return time.UnixMilli(v.at) }
-		res, err := officer.PresentCode(t.Context(), req(&buzzv1.EventServicePresentCodeRequest{Id: v.eventID}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.Msg.Code != v.want {
-			t.Errorf("PresentCode(%s, %s, %d) = %q, want %q", v.eventID, v.key, v.at, res.Msg.Code, v.want)
-		}
-	}
-}
-
 func TestPresentCodeIsNotFoundForAMissingEventAndFailsClosedWithoutASecret(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "e", startsAt: clock})

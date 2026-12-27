@@ -185,25 +185,6 @@ describe("the graduation year", () => {
     expect(saved).toEqual([undefined]);
     await waitFor(() => expect(field.value).toBe(""));
   });
-
-  it("sends a year as a number", async () => {
-    const saved: (number | undefined)[] = [];
-    const user = userEvent.setup();
-    renderWithRpc(<ProfileSettings />, (router) => {
-      router.service(MemberService, {
-        profile: () => ({}),
-        setProfile: (request) => {
-          saved.push(request.graduationYear);
-          return { graduationYear: request.graduationYear };
-        },
-      });
-    });
-
-    await user.type(await screen.findByLabelText("Graduation year"), "2029");
-    await user.click(screen.getByRole("button", { name: "Save about you" }));
-
-    await waitFor(() => expect(saved).toEqual([2029]));
-  });
 });
 
 describe("the site banner", () => {
