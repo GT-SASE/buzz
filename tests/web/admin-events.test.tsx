@@ -621,7 +621,12 @@ describe("creating and editing an event", () => {
       );
       await waitFor(() => expect(update).toHaveBeenCalledTimes(times));
     };
+    const reads = listAll.mock.calls.length;
     await sendAgain(1);
+    // The save may have landed, so the list is read again, under the open form.
+    await waitFor(() =>
+      expect(listAll.mock.calls.length).toBeGreaterThan(reads),
+    );
     await sendAgain(2);
     await user.type(title, " again");
     await sendAgain(3);

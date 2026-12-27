@@ -4747,7 +4747,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\voccurrences\x18\x0e \x01(\x05R\voccurrencesB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
-	"\x0e_max_check_ins\"\xe2\x04\n" +
+	"\x0e_max_check_ins\"\xe3\x04\n" +
 	"\x19EventServiceUpdateRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4758,18 +4758,18 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\rmax_check_ins\x18\a \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x123\n" +
 	"\x05scope\x18\b \x01(\x0e2\x13.buzz.v1.EventScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x120\n" +
-	"\x06opened\x18\t \x01(\v2\x18.buzz.v1.EventOpenedFormR\x06opened\x12%\n" +
+	"\x06opened\x18\t \x01(\v2\x18.buzz.v1.EventOpenedFormR\x06opened\x12&\n" +
 	"\asave_id\x18\n" +
-	" \x01(\tB\a\xbaH\x04r\x02\x18@H\x04R\x06saveId\x88\x01\x01\x12H\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x04R\x06saveId\x88\x01\x01\x12H\n" +
 	"\rearlier_saves\x18\v \x03(\v2\x19.buzz.v1.EventEarlierSaveB\b\xbaH\x05\x92\x01\x02\x10\x05R\fearlierSavesB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x0f\n" +
 	"\r_points_valueB\x10\n" +
 	"\x0e_max_check_insB\n" +
 	"\n" +
-	"\b_save_id\"l\n" +
-	"\x10EventEarlierSave\x12\"\n" +
-	"\asave_id\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x06saveId\x124\n" +
+	"\b_save_id\"k\n" +
+	"\x10EventEarlierSave\x12!\n" +
+	"\asave_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06saveId\x124\n" +
 	"\x04sent\x18\x02 \x01(\v2\x18.buzz.v1.EventOpenedFormB\x06\xbaH\x03\xc8\x01\x01R\x04sent\"\xa3\x02\n" +
 	"\x0fEventOpenedForm\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +

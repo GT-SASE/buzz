@@ -268,33 +268,52 @@ func formValues(o *buzzv1.EventOpenedForm) values {
 	return valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue, pgInt(o.MaxCheckIns))
 }
 
-// changesFrom is what the form changes of base, or of mine, what the newest save
-// of this form to land wrote to the event (base when none did). It refuses a
-// change to a field that now, the event as it is, holds at neither, unless it
-// already holds the form's, as when an answer was lost and the form is sent
-// again.
-func changesFrom(base, mine, sent, now values) (edited, error) {
+// differs is which fields of a are not b's.
+func differs(a, b values) edited {
+	return edited{
+		title:       a.title != b.title,
+		description: a.description != b.description,
+		location:    a.location != b.location,
+		startsAt:    a.startsAt != b.startsAt,
+		points:      a.points != b.points,
+		seats:       a.seats != b.seats,
+	}
+}
+
+// changedSince refuses a save over a change made to field since the form was
+// opened.
+func changedSince(field string) error {
+	return rpc.Refuse(connect.CodeAborted, "The "+field+" changed after you opened this event. Note your changes, then open it again.")
+}
+
+// changesFrom is what the form changes of the event it was made on: what differs
+// from base, or from lastSent, what the newest save of this form to land sent (base
+// when none did). It refuses a change to a field that now, the event as it is,
+// holds at neither lastSent nor the form's: the form's is there when an answer was
+// lost and the form is sent again.
+func changesFrom(base, lastSent, sent, now values) (edited, error) {
+	onBase, onLast := differs(sent, base), differs(sent, lastSent)
 	changed := edited{
-		title:       sent.title != base.title || sent.title != mine.title,
-		description: sent.description != base.description || sent.description != mine.description,
-		location:    sent.location != base.location || sent.location != mine.location,
-		startsAt:    sent.startsAt != base.startsAt || sent.startsAt != mine.startsAt,
-		points:      sent.points != base.points || sent.points != mine.points,
-		seats:       sent.seats != base.seats || sent.seats != mine.seats,
+		title:       onBase.title || onLast.title,
+		description: onBase.description || onLast.description,
+		location:    onBase.location || onLast.location,
+		startsAt:    onBase.startsAt || onLast.startsAt,
+		points:      onBase.points || onLast.points,
+		seats:       onBase.seats || onLast.seats,
 	}
 	for _, field := range []struct {
 		name     string
 		conflict bool
 	}{
-		{"title", changed.title && now.title != base.title && now.title != mine.title && now.title != sent.title},
-		{"description", changed.description && now.description != base.description && now.description != mine.description && now.description != sent.description},
-		{"location", changed.location && now.location != base.location && now.location != mine.location && now.location != sent.location},
-		{"time", changed.startsAt && now.startsAt != base.startsAt && now.startsAt != mine.startsAt && now.startsAt != sent.startsAt},
-		{"points", changed.points && now.points != base.points && now.points != mine.points && now.points != sent.points},
-		{"seats", changed.seats && now.seats != base.seats && now.seats != mine.seats && now.seats != sent.seats},
+		{"title", changed.title && now.title != lastSent.title && now.title != sent.title},
+		{"description", changed.description && now.description != lastSent.description && now.description != sent.description},
+		{"location", changed.location && now.location != lastSent.location && now.location != sent.location},
+		{"time", changed.startsAt && now.startsAt != lastSent.startsAt && now.startsAt != sent.startsAt},
+		{"points", changed.points && now.points != lastSent.points && now.points != sent.points},
+		{"seats", changed.seats && now.seats != lastSent.seats && now.seats != sent.seats},
 	} {
 		if field.conflict {
-			return edited{}, rpc.Refuse(connect.CodeAborted, "The "+field.name+" changed after you opened this event. Note your changes, then open it again.")
+			return edited{}, changedSince(field.name)
 		}
 	}
 	return changed, nil
@@ -397,37 +416,51 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 				}
 			}
 		}
-		wrote := base
+		lastSent := base
 		if newest != nil {
-			wrote = formValues(newest)
+			lastSent = formValues(newest)
 		}
 
-		changed, err := changesFrom(base, wrote, valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats)), now)
+		sent := valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats))
+		changed, err := changesFrom(base, lastSent, sent, now)
 		if err != nil {
 			return err
 		}
+		// Later weeks move only from where the form, or a save it names, left
+		// this event. Found anywhere else, even at the sent time, another save
+		// may have moved the series already.
+		if saveID != "" && changed.startsAt && len(locked) > 1 && now.startsAt != base.startsAt && now.startsAt != lastSent.startsAt {
+			return changedSince("time")
+		}
+		// Later weeks take only what the form moved off base: a value put back on
+		// this event alone was never theirs.
+		later := differs(sent, base)
 		var before []buzz.BuzzEvent // what each event written was
 		var writes []editRow        // what each becomes
 		for _, current := range locked {
 			// The event named is written even with nothing to change: the write
 			// stamps it and recounts its seats.
 			next, touched := current, current.ID == id
-			if changed.title {
+			fields := later
+			if current.ID == id {
+				fields = changed
+			}
+			if fields.title {
 				next.Title, touched = f.title, true
 			}
-			if changed.description {
+			if fields.description {
 				next.Description, touched = pgText(f.description), true
 			}
-			if changed.location {
+			if fields.location {
 				next.Location, touched = pgText(f.location), true
 			}
-			if changed.points {
+			if fields.points {
 				next.PointsValue, touched = f.points, true
 			}
-			if changed.seats {
+			if fields.seats {
 				next.MaxCheckIns, touched = pgInt(f.seats), true
 			}
-			if changed.startsAt {
+			if fields.startsAt {
 				next.StartsAt, touched = f.startsAt, true
 				if current.ID != id {
 					opened := time.UnixMilli(base.startsAt)

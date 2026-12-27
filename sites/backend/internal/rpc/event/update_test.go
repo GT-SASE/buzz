@@ -8,6 +8,7 @@ package event
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -234,8 +235,14 @@ func TestUpdateRefusesAChangeToATimeSomeoneElseMoved(t *testing.T) {
 	}
 }
 
-// named is r as the save called id.
-func named(id string, r *buzzv1.EventServiceUpdateRequest) *buzzv1.EventServiceUpdateRequest {
+// uuidFor is the save id the tests call name, of at most six bytes.
+func uuidFor(name string) string {
+	return fmt.Sprintf("00000000-0000-4000-8000-%012x", name)
+}
+
+// named is r as the save called name.
+func named(name string, r *buzzv1.EventServiceUpdateRequest) *buzzv1.EventServiceUpdateRequest {
+	id := uuidFor(name)
 	r.SaveId = &id
 	return r
 }
@@ -278,7 +285,7 @@ func TestUpdateSentAgainAfterALostAnswerWritesNothing(t *testing.T) {
 			if got := len(f.mail.messages()); got != sent {
 				t.Errorf("%d messages after sending again, want %d", got, sent)
 			}
-			if got := f.audit("event.update_series", b.ID); len(got) != 1 || got[0].After["saveId"] != "save" {
+			if got := f.audit("event.update_series", b.ID); len(got) != 1 || got[0].After["saveId"] != uuidFor("save") {
 				t.Errorf("audit rows = %+v", got)
 			}
 		})
@@ -432,6 +439,68 @@ func TestUpdateIgnoresAnotherOfficersEarlierSave(t *testing.T) {
 	failedWith(t, "another officer's save", err, connect.CodeAborted, "The time changed after you opened this event.")
 }
 
+// The series has moved, and a form that does not know it makes the same move.
+func TestUpdateFromAnOldFormDoesNotMoveASeriesTwice(t *testing.T) {
+	for name, who := range map[string]string{"opened again from an old list": "officer", "another officer": "second"} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			f.user("second", "ADMIN", "Sam Second")
+			rows := f.series("s", 3)
+			b, c := rows[1], rows[2]
+			move := func(id string) *buzzv1.EventServiceUpdateRequest {
+				return named(id, editingFrom(b, future, func(r *buzzv1.EventServiceUpdateRequest) {
+					r.StartsAt = stamp(series.AddLocalDays(b.StartsAt, 1))
+				}))
+			}
+			update(t, f.as("officer"), move("first"))
+
+			_, err := f.as(who).Update(t.Context(), req(move("next")))
+			failedWith(t, "the same move", err, connect.CodeAborted, "The time changed after you opened this event.")
+			if got, want := f.startsAtOf(c.ID), series.AddLocalDays(c.StartsAt, 1); !got.Equal(want) {
+				t.Errorf("the later week starts %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestUpdatePuttingAValueBackKeepsALaterWeeksOwn(t *testing.T) {
+	f := setup(t)
+	rows := f.series("s", 3)
+	b, c := rows[1], rows[2]
+	officer := f.as("officer")
+	update(t, officer, editingFrom(c, one, func(r *buzzv1.EventServiceUpdateRequest) { r.Location = ptr("Library") }))
+	first := named("first", editingFrom(b, one, func(r *buzzv1.EventServiceUpdateRequest) { r.Location = ptr("Room A") }))
+	update(t, officer, first)
+
+	update(t, officer, following(named("next", editingFrom(b, future, func(*buzzv1.EventServiceUpdateRequest) {})), first))
+
+	got := f.occurrences(b.ID)
+	if got[1].Location != b.Location || got[2].Location != "Library" {
+		t.Errorf("places = %q and %q, want %q and %q", got[1].Location, got[2].Location, b.Location, "Library")
+	}
+}
+
+func TestUpdateRefusesToOverwriteAnotherOfficersRevert(t *testing.T) {
+	f := setup(t)
+	f.user("second", "ADMIN", "Sam Second")
+	b := f.series("s", 3)[1]
+	officer := f.as("officer")
+	rename := func(r *buzzv1.EventServiceUpdateRequest) { r.Title = "renamed" }
+	first := named("first", editingFrom(b, one, rename))
+	update(t, officer, first)
+	update(t, f.as("second"), editingFrom(f.occurrences(b.ID)[1], one, func(r *buzzv1.EventServiceUpdateRequest) { r.Title = b.Title }))
+
+	next := named("next", editingFrom(b, one, func(r *buzzv1.EventServiceUpdateRequest) {
+		rename(r)
+		r.Location = ptr("Klaus 2443")
+	}))
+	_, err := officer.Update(t.Context(), req(following(next, first)))
+	failedWith(t, "over a revert", err, connect.CodeAborted, "The title changed after you opened this event.")
+	if got := f.occurrences(b.ID)[1]; got.Title != b.Title || got.Location != b.Location {
+		t.Errorf("%q at %q, want it as the other officer left it", got.Title, got.Location)
+	}
+}
+
 // A form opened before the event was moved by itself still says what to do with
 // the later weeks, though the event already holds the time it sends.
 func TestUpdateFromAStaleFormMovesTheLaterWeeks(t *testing.T) {
@@ -449,13 +518,21 @@ func TestUpdateFromAStaleFormMovesTheLaterWeeks(t *testing.T) {
 			update(t, officer, editingFrom(byHand, one, func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(hand) }))
 			moved := func(at time.Time) time.Time { return series.AddLocalDays(at, c.days).Add(c.by) }
 			change := func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(moved(b.StartsAt)) }
-			update(t, officer, named("one", editingFrom(b, one, change)))
+			first := named("one", editingFrom(b, one, change))
+			update(t, officer, first)
+
+			// A form that does not name that save cannot tell it from another's.
+			_, err := officer.Update(t.Context(), req(named("other", editingFrom(b, future, change))))
+			failedWith(t, "an unnamed save", err, connect.CodeAborted, "The time changed after you opened this event.")
+			if got := f.startsAtOf(rows[2].ID); !got.Equal(rows[2].StartsAt) {
+				t.Errorf("a refused save moved the later week to %v", got)
+			}
 
 			// By position: a week's move can put one week on another's old time.
 			want := []time.Time{rows[0].StartsAt, moved(b.StartsAt), moved(rows[2].StartsAt), moved(rows[3].StartsAt), moved(hand)}
 			// Sent, then sent again after a lost answer.
 			for send := range 2 {
-				update(t, officer, named("future", editingFrom(b, future, change)))
+				update(t, officer, following(named("future", editingFrom(b, future, change)), first))
 				for i, o := range f.occurrences(b.ID) {
 					if !o.StartsAt.Equal(want[i]) {
 						t.Errorf("send %d: week %d starts %v, want %v", send, i, o.StartsAt, want[i])

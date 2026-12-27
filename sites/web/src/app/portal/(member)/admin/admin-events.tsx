@@ -73,7 +73,7 @@ import {
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isRetryable } from "~/rpc/errors";
+import { errorText, isConflict, isOffline, isRetryable } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
@@ -293,8 +293,11 @@ function EventForm({
     },
     onError: async (e) => {
       toast.error(errorText(e));
-      // The form stays as typed; opening it again shows the other change.
-      if (isConflict(e)) await invalidate(EventService.method.listAll);
+      // The form stays as typed; opening it again shows what is saved: the
+      // other change, or this one when only its answer was lost.
+      if (isConflict(e) || isOffline(e)) {
+        await invalidate(EventService.method.listAll);
+      }
     },
   });
 
