@@ -541,6 +541,18 @@ describe("an open door's roster", () => {
     expect(screen.getAllByText("Grace Hopper").length).toBeGreaterThan(0);
   });
 
+  it("takes the roster off the screen when a poll is refused", async () => {
+    await mountOnClock();
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+
+    answer = () => {
+      throw new ConnectError("Officers only.", Code.PermissionDenied);
+    };
+    await tick(DOOR_POLL_MS);
+
+    expect(screen.queryByText("Ada Lovelace")).toBeNull();
+  });
+
   it("says the roster is stale when a poll fails, and clears it on the next good one", async () => {
     await mountOnClock();
     expect(screen.queryByRole("status")).toBeNull();

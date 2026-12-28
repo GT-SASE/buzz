@@ -54,7 +54,7 @@ import {
   rosterInput,
   type RosterRow,
 } from "~/rpc/events";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type DoorState = "open" | "scheduled" | "closed" | "archived";
@@ -218,7 +218,7 @@ function Feedback({ eventId }: { eventId: string }) {
     { eventId },
     { select: eventFeedback },
   );
-  if (feedback.error && !feedback.data) {
+  if (feedback.error && (!feedback.data || isRefused(feedback.error))) {
     return <QueryError query={feedback} className="mt-8" />;
   }
   if (!feedback.data || feedback.data.count === 0) return null;
@@ -438,9 +438,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   if (detail.isPending) {
     return <EventSkeleton />;
   }
-  // Only before the first answer: a poll that fails keeps the last roster on
-  // screen, and the next one fills it in again.
-  if (detail.error && !detail.data) {
+  // A poll that fails keeps the last roster on screen, and the next one fills it
+  // in again. One that is refused does not.
+  if (detail.error && (!detail.data || isRefused(detail.error))) {
     return <QueryError query={detail} variant="card" />;
   }
 
