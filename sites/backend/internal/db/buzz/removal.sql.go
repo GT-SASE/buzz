@@ -35,8 +35,8 @@ type LockUsersForRemovalRow struct {
 // leaves those rows out, and SessionUser refuses them.
 // The caller's row and the target's, in id order as LockUsersForRoleChange
 // takes them, so a removal and a role change queue behind each other. NO KEY
-// UPDATE leaves free the foreign-key lock of an RSVP or a check-in: those lock
-// the event first and then this row, the other way round from here.
+// UPDATE leaves free the foreign-key lock of an RSVP or a check-in, so neither
+// waits on a removal.
 func (q *Queries) LockUsersForRemoval(ctx context.Context, ids []string) ([]LockUsersForRemovalRow, error) {
 	rows, err := q.db.Query(ctx, lockUsersForRemoval, ids)
 	if err != nil {
@@ -89,8 +89,8 @@ func (q *Queries) RemovalAnonymise(ctx context.Context, userID string) error {
 }
 
 const removalDelete = `-- name: RemovalDelete :exec
-WITH waiting AS (DELETE FROM buzz_event_waitlist w USING buzz_event e
-       WHERE e.id = w."eventId" AND e."maxCheckIns" IS NULL AND w."userId" = $1::text),
+WITH rsvp AS (DELETE FROM buzz_event_rsvp r WHERE r."userId" = $1::text),
+     waiting AS (DELETE FROM buzz_event_waitlist w WHERE w."userId" = $1::text),
      account AS (DELETE FROM buzz_account a WHERE a."userId" = $1::text),
      token AS (DELETE FROM buzz_verification_token t WHERE lower(t.identifier) = lower($2::text)),
      profile AS (DELETE FROM buzz_member_profile p WHERE p."userId" = $1::text),
@@ -108,10 +108,8 @@ type RemovalDeleteParams struct {
 }
 
 // Everything else that is the member's alone. Sessions are DeleteSessionsOf and
-// the headshot is DeleteBoardPhoto. RSVPs and the waitlist have been given up as
-// a cancel gives them up. One made while that ran stays for the daily sweep,
-// which gives the seat on; deleting it here would not. The one row a cancel
-// never reaches is a place in line left on an event with no cap.
+// the headshot is DeleteBoardPhoto. The buzz_user row stays, so no cascade takes
+// the RSVPs, or the waitlist rows left from when events had seats.
 func (q *Queries) RemovalDelete(ctx context.Context, arg RemovalDeleteParams) error {
 	_, err := q.db.Exec(ctx, removalDelete, arg.UserID, arg.Email)
 	return err

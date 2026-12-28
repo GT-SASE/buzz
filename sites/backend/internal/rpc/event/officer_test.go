@@ -2,7 +2,7 @@
 // "event.getById check-in state"), tests/integration/round-trips.integration.test.ts
 // (the two event.getById cases), tests/integration/check-in.integration.test.ts
 // ("adminProcedure"), tests/integration/events-v2b.integration.test.ts (the
-// series on the officer list, the waitlist on the detail), and
+// series on the officer list), and
 // tests/api/admin-actions.test.ts ("event.exportAttendance") with
 // tests/integration/audit-log.integration.test.ts (the export's audit row).
 package event
@@ -72,11 +72,14 @@ func TestListAllCountsAttendeesAndPages(t *testing.T) {
 	if a.Attendees != 0 || b.Attendees != 2 || c.Attendees != 0 {
 		t.Errorf("attendees = %d, %d, %d; want 0, 2, 0 (an event nobody attended is 0, not 1)", a.Attendees, b.Attendees, c.Attendees)
 	}
-	if a.GetDescription() != "About it" || a.GetLocation() != "Klaus 1456" || a.GetMaxCheckIns() != 40 || a.ArchivedAt != nil {
+	if a.GetDescription() != "About it" || a.GetLocation() != "Klaus 1456" || a.ArchivedAt != nil {
 		t.Errorf("event a = %v", a)
 	}
-	if b.Description != nil || b.Location != nil || b.MaxCheckIns != nil {
-		t.Errorf("event b has NULL text and capacity, got %v", b)
+	if a.MaxCheckIns != nil { //nolint:staticcheck // no longer set, whatever is stored
+		t.Errorf("event a shows its stored limit: %v", a)
+	}
+	if b.Description != nil || b.Location != nil {
+		t.Errorf("event b has NULL text, got %v", b)
 	}
 	if c.ArchivedAt == nil {
 		t.Error("an archived event is still listed, with its archive time")
@@ -161,8 +164,8 @@ func TestGetByIdReturnsTheEventWithItsRosterInOneCall(t *testing.T) {
 	if d.Event.Id != "past" || d.Event.Title != "Event past" || d.Event.GetDescription() != "A talk" || d.Event.CreatedById != "officer" {
 		t.Errorf("event = %v", d.Event)
 	}
-	if d.RosterTotal != 2 || len(d.Roster) != 2 || len(d.Rsvps) != 0 || len(d.Waitlist) != 0 {
-		t.Fatalf("rosterTotal %d, roster %d, rsvps %d, waitlist %d", d.RosterTotal, len(d.Roster), len(d.Rsvps), len(d.Waitlist))
+	if d.RosterTotal != 2 || len(d.Roster) != 2 || len(d.Rsvps) != 0 {
+		t.Fatalf("rosterTotal %d, roster %d, rsvps %d", d.RosterTotal, len(d.Roster), len(d.Rsvps))
 	}
 	// Newest check-in first, with the member, method and points.
 	bob, ada := d.Roster[0], d.Roster[1]
@@ -194,37 +197,18 @@ func TestGetByIdReadsClosedForAPastEventWhoseStoredFlagIsStillTrue(t *testing.T)
 	}
 }
 
-func TestGetByIdListsRsvpsOldestFirstAndTheWaitlistInLineOrder(t *testing.T) {
+func TestGetByIdListsRsvpsOldestFirst(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "e", startsAt: clock.Add(day)})
 	f.rsvp("e", "bob", clock.Add(-3*hour))
 	f.rsvp("e", "ada", clock.Add(-2*hour))
-	// Two joined in the same instant: the user id breaks the tie.
-	f.user("ada2", "MEMBER", "Ada Two")
-	f.user("bea", "MEMBER", "Bea")
-	f.wait("e", "cy", clock.Add(-hour))
-	f.wait("e", "ada2", clock.Add(-2*hour))
-	f.wait("e", "bea", clock.Add(-hour))
 
 	d := getByID(t, f.as("officer"), "e")
 	if got, want := idsOf(d.Rsvps, (*buzzv1.EventSignup).GetUserId), []string{"bob", "ada"}; !slices.Equal(got, want) {
 		t.Errorf("rsvps = %v, want %v", got, want)
 	}
-	if got, want := idsOf(d.Waitlist, (*buzzv1.EventSignup).GetUserId), []string{"ada2", "bea", "cy"}; !slices.Equal(got, want) {
-		t.Errorf("waitlist = %v, want %v", got, want)
-	}
 	if d.Rsvps[0].Name != nil || d.Rsvps[1].GetName() != "Ada Lovelace" || d.Rsvps[1].Email != "ada@gatech.edu" {
 		t.Errorf("rsvps = %v", d.Rsvps)
-	}
-}
-
-// A preview runs this build before its migration: the door list must still load.
-func TestGetByIdLoadsWithoutTheWaitlistTable(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "e", startsAt: clock.Add(day)})
-	f.exec(`DROP TABLE buzz_event_waitlist`)
-	if d := getByID(t, f.as("officer"), "e"); len(d.Waitlist) != 0 {
-		t.Errorf("waitlist = %v", d.Waitlist)
 	}
 }
 

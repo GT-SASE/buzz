@@ -251,7 +251,9 @@ type EventListed struct {
 	PointsValue int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
 	// The effective state: a past event is always closed, whatever was stored.
 	CheckInEnabled bool `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	// Unset means uncapped.
+	// Never set: there is no seat limit.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	MaxCheckIns *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
 	ArchivedAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	Attendees   int32                  `protobuf:"varint,10,opt,name=attendees,proto3" json:"attendees,omitempty"`
@@ -346,6 +348,7 @@ func (x *EventListed) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventListed) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -406,8 +409,12 @@ type EventDetail struct {
 	StartsAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	PointsValue int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
 	// The effective state, as in EventListed.
-	CheckInEnabled  bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	MaxCheckIns     *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	CheckInEnabled bool `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	// Never set, like current_check_ins: there is no seat limit.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns *int32 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	CurrentCheckIns int32                  `protobuf:"varint,9,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
 	ArchivedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	CreatedById     string                 `protobuf:"bytes,11,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
@@ -496,6 +503,7 @@ func (x *EventDetail) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventDetail) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -503,6 +511,7 @@ func (x *EventDetail) GetMaxCheckIns() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventDetail) GetCurrentCheckIns() int32 {
 	if x != nil {
 		return x.CurrentCheckIns
@@ -623,8 +632,7 @@ func (x *EventCheckInRow) GetCheckedInAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// EventSignup is a member on an event's RSVP list or waitlist, with when they
-// joined it.
+// EventSignup is a member on an event's RSVP list, with when they joined it.
 type EventSignup struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -797,16 +805,20 @@ type EventUpcoming struct {
 	StartsAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	PointsValue    int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
 	CheckInEnabled bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	MaxCheckIns    *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Never set, like seats_left, waitlist_position and full: there is no seat
+	// limit.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns *int32 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
 	// When the caller checked in. Unset if they have not.
 	AttendedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=attended_at,json=attendedAt,proto3" json:"attended_at,omitempty"`
 	// When the caller RSVPed. Unset if they have not.
 	RsvpedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=rsvped_at,json=rsvpedAt,proto3" json:"rsvped_at,omitempty"`
-	// Unset for an uncapped event.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	SeatsLeft *int32 `protobuf:"varint,11,opt,name=seats_left,json=seatsLeft,proto3,oneof" json:"seats_left,omitempty"`
-	// The caller's place in line (1 is next). Unset when they are not waiting.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	WaitlistPosition *int32 `protobuf:"varint,12,opt,name=waitlist_position,json=waitlistPosition,proto3,oneof" json:"waitlist_position,omitempty"`
-	// Capped, full, and the caller is not going.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Full bool `protobuf:"varint,13,opt,name=full,proto3" json:"full,omitempty"`
 	// Whether a new RSVP is taken: not from the start time on, though the list
 	// keeps the event a day more, and never for a reminder.
@@ -899,6 +911,7 @@ func (x *EventUpcoming) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventUpcoming) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -920,6 +933,7 @@ func (x *EventUpcoming) GetRsvpedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventUpcoming) GetSeatsLeft() int32 {
 	if x != nil && x.SeatsLeft != nil {
 		return *x.SeatsLeft
@@ -927,6 +941,7 @@ func (x *EventUpcoming) GetSeatsLeft() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventUpcoming) GetWaitlistPosition() int32 {
 	if x != nil && x.WaitlistPosition != nil {
 		return *x.WaitlistPosition
@@ -934,6 +949,7 @@ func (x *EventUpcoming) GetWaitlistPosition() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventUpcoming) GetFull() bool {
 	if x != nil {
 		return x.Full
@@ -965,23 +981,29 @@ func (x *EventUpcoming) GetReminder() bool {
 // EventHomeUpcoming is an event of the home screen's list: EventUpcoming
 // without rsvp_open, which the home screen never read.
 type EventHomeUpcoming struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title            string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description      *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location         *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartsAt         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	PointsValue      int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
-	CheckInEnabled   bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	MaxCheckIns      *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
-	AttendedAt       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=attended_at,json=attendedAt,proto3" json:"attended_at,omitempty"`
-	RsvpedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=rsvped_at,json=rsvpedAt,proto3" json:"rsvped_at,omitempty"`
-	SeatsLeft        *int32                 `protobuf:"varint,11,opt,name=seats_left,json=seatsLeft,proto3,oneof" json:"seats_left,omitempty"`
-	WaitlistPosition *int32                 `protobuf:"varint,12,opt,name=waitlist_position,json=waitlistPosition,proto3,oneof" json:"waitlist_position,omitempty"`
-	Full             bool                   `protobuf:"varint,13,opt,name=full,proto3" json:"full,omitempty"`
-	CheckInOpen      bool                   `protobuf:"varint,14,opt,name=check_in_open,json=checkInOpen,proto3" json:"check_in_open,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description    *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location       *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue    int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	CheckInEnabled bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	// Never set, like seats_left, waitlist_position and full.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	AttendedAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=attended_at,json=attendedAt,proto3" json:"attended_at,omitempty"`
+	RsvpedAt    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=rsvped_at,json=rsvpedAt,proto3" json:"rsvped_at,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	SeatsLeft *int32 `protobuf:"varint,11,opt,name=seats_left,json=seatsLeft,proto3,oneof" json:"seats_left,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	WaitlistPosition *int32 `protobuf:"varint,12,opt,name=waitlist_position,json=waitlistPosition,proto3,oneof" json:"waitlist_position,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	Full          bool `protobuf:"varint,13,opt,name=full,proto3" json:"full,omitempty"`
+	CheckInOpen   bool `protobuf:"varint,14,opt,name=check_in_open,json=checkInOpen,proto3" json:"check_in_open,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EventHomeUpcoming) Reset() {
@@ -1063,6 +1085,7 @@ func (x *EventHomeUpcoming) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventHomeUpcoming) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -1084,6 +1107,7 @@ func (x *EventHomeUpcoming) GetRsvpedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventHomeUpcoming) GetSeatsLeft() int32 {
 	if x != nil && x.SeatsLeft != nil {
 		return *x.SeatsLeft
@@ -1091,6 +1115,7 @@ func (x *EventHomeUpcoming) GetSeatsLeft() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventHomeUpcoming) GetWaitlistPosition() int32 {
 	if x != nil && x.WaitlistPosition != nil {
 		return *x.WaitlistPosition
@@ -1098,6 +1123,7 @@ func (x *EventHomeUpcoming) GetWaitlistPosition() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventHomeUpcoming) GetFull() bool {
 	if x != nil {
 		return x.Full
@@ -1286,7 +1312,9 @@ type EventServiceGetByIdResponse struct {
 	Event *EventDetail           `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	// Unset for an event that is in no series.
 	Series *EventSeries `protobuf:"bytes,2,opt,name=series,proto3" json:"series,omitempty"`
-	// In line order.
+	// Never set.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Waitlist []*EventSignup `protobuf:"bytes,3,rep,name=waitlist,proto3" json:"waitlist,omitempty"`
 	// Newest check-in first, one page.
 	Roster []*EventCheckInRow `protobuf:"bytes,4,rep,name=roster,proto3" json:"roster,omitempty"`
@@ -1345,6 +1373,7 @@ func (x *EventServiceGetByIdResponse) GetSeries() *EventSeries {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceGetByIdResponse) GetWaitlist() []*EventSignup {
 	if x != nil {
 		return x.Waitlist
@@ -1803,10 +1832,13 @@ func (x *EventServiceRsvpStateRequest) GetEventIds() []string {
 
 type EventServiceRsvpStateResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Events the caller has a seat at.
-	Going      []string                                 `protobuf:"bytes,1,rep,name=going,proto3" json:"going,omitempty"`
+	// Events the caller has RSVPed to.
+	Going []string `protobuf:"bytes,1,rep,name=going,proto3" json:"going,omitempty"`
+	// Both never set.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Waitlisted []*EventServiceRsvpStateResponse_Waiting `protobuf:"bytes,2,rep,name=waitlisted,proto3" json:"waitlisted,omitempty"`
-	// Events that are capped, full, and not the caller's.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Full          []string `protobuf:"bytes,3,rep,name=full,proto3" json:"full,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1849,6 +1881,7 @@ func (x *EventServiceRsvpStateResponse) GetGoing() []string {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceRsvpStateResponse) GetWaitlisted() []*EventServiceRsvpStateResponse_Waiting {
 	if x != nil {
 		return x.Waitlisted
@@ -1856,6 +1889,7 @@ func (x *EventServiceRsvpStateResponse) GetWaitlisted() []*EventServiceRsvpState
 	return nil
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceRsvpStateResponse) GetFull() []string {
 	if x != nil {
 		return x.Full
@@ -2292,7 +2326,9 @@ type EventServiceCreateRequest struct {
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	// What attending is worth, 0 to 100.
 	PointsValue *int32 `protobuf:"varint,5,opt,name=points_value,json=pointsValue,proto3,oneof" json:"points_value,omitempty"`
-	// Seats, 1 to 10000. Unset is uncapped.
+	// Not read: there is no seat limit. A form from before may still send one.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	MaxCheckIns *int32 `protobuf:"varint,6,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
 	// Unset makes one event.
 	Repeat        *EventRepeat `protobuf:"bytes,7,opt,name=repeat,proto3" json:"repeat,omitempty"`
@@ -2365,6 +2401,7 @@ func (x *EventServiceCreateRequest) GetPointsValue() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceCreateRequest) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -2382,15 +2419,19 @@ func (x *EventServiceCreateRequest) GetRepeat() *EventRepeat {
 // EventServiceCreateResponse is the first event as the table holds it, but for
 // its check-in key, and how many were made.
 type EventServiceCreateResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description     *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location        *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	PointsValue     int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
-	CheckInEnabled  bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	MaxCheckIns     *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description    *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location       *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue    int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	CheckInEnabled bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	// Never set, like current_check_ins.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns *int32 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	CurrentCheckIns int32                  `protobuf:"varint,9,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
 	ArchivedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	CreatedById     string                 `protobuf:"bytes,11,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
@@ -2481,6 +2522,7 @@ func (x *EventServiceCreateResponse) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceCreateResponse) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -2488,6 +2530,7 @@ func (x *EventServiceCreateResponse) GetMaxCheckIns() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceCreateResponse) GetCurrentCheckIns() int32 {
 	if x != nil {
 		return x.CurrentCheckIns
@@ -2543,7 +2586,9 @@ type EventServiceUpdateRequest struct {
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	// What attending is worth, 0 to 100.
 	PointsValue *int32 `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3,oneof" json:"points_value,omitempty"`
-	// Seats, 1 to 10000. Unset is uncapped, and clears a limit.
+	// Not read, as in EventServiceCreateRequest.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	MaxCheckIns *int32 `protobuf:"varint,7,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
 	// Unset is one.
 	Scope EventScope `protobuf:"varint,8,opt,name=scope,proto3,enum=buzz.v1.EventScope" json:"scope,omitempty"`
@@ -2633,6 +2678,7 @@ func (x *EventServiceUpdateRequest) GetPointsValue() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceUpdateRequest) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -2725,13 +2771,16 @@ func (x *EventEarlierSave) GetSent() *EventOpenedForm {
 // EventOpenedForm is an event's fields as an editor loaded them, each written as
 // EventServiceUpdateRequest writes it.
 type EventOpenedForm struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Description   *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location      *string                `protobuf:"bytes,3,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartsAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	PointsValue   int32                  `protobuf:"varint,5,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
-	MaxCheckIns   *int32                 `protobuf:"varint,6,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Title       string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Description *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location    *string                `protobuf:"bytes,3,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue int32                  `protobuf:"varint,5,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	// Not read.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns   *int32 `protobuf:"varint,6,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2801,6 +2850,7 @@ func (x *EventOpenedForm) GetPointsValue() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventOpenedForm) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -2811,15 +2861,19 @@ func (x *EventOpenedForm) GetMaxCheckIns() int32 {
 // EventServiceUpdateResponse is the event as the table holds it now, but for its
 // check-in key, with what the edit did.
 type EventServiceUpdateResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description     *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location        *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	PointsValue     int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
-	CheckInEnabled  bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
-	MaxCheckIns     *int32                 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description    *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location       *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartsAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	PointsValue    int32                  `protobuf:"varint,6,opt,name=points_value,json=pointsValue,proto3" json:"points_value,omitempty"`
+	CheckInEnabled bool                   `protobuf:"varint,7,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
+	// Never set, like current_check_ins and promoted.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
+	MaxCheckIns *int32 `protobuf:"varint,8,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	CurrentCheckIns int32                  `protobuf:"varint,9,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
 	ArchivedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	CreatedById     string                 `protobuf:"bytes,11,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
@@ -2830,7 +2884,7 @@ type EventServiceUpdateResponse struct {
 	Invites *Notice `protobuf:"bytes,14,opt,name=invites,proto3" json:"invites,omitempty"`
 	// How many events the edit wrote.
 	Occurrences int32 `protobuf:"varint,15,opt,name=occurrences,proto3" json:"occurrences,omitempty"`
-	// How many members moved off the waitlist onto a seat the edit made.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Promoted      int32 `protobuf:"varint,16,opt,name=promoted,proto3" json:"promoted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2915,6 +2969,7 @@ func (x *EventServiceUpdateResponse) GetCheckInEnabled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceUpdateResponse) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -2922,6 +2977,7 @@ func (x *EventServiceUpdateResponse) GetMaxCheckIns() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceUpdateResponse) GetCurrentCheckIns() int32 {
 	if x != nil {
 		return x.CurrentCheckIns
@@ -2971,6 +3027,7 @@ func (x *EventServiceUpdateResponse) GetOccurrences() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceUpdateResponse) GetPromoted() int32 {
 	if x != nil {
 		return x.Promoted
@@ -3802,11 +3859,13 @@ func (x *EventServiceRsvpRequest) GetEventId() string {
 type EventServiceRsvpResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	// The caller has a seat.
+	// Always true: the RSVP is in.
 	Rsvped bool `protobuf:"varint,2,opt,name=rsvped,proto3" json:"rsvped,omitempty"`
-	// The caller is in line for one.
+	// Both never set.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	Waitlisted bool `protobuf:"varint,3,opt,name=waitlisted,proto3" json:"waitlisted,omitempty"`
-	// Their place in line (1 is next). Unset when they are not waiting.
+	// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 	WaitlistPosition *int32 `protobuf:"varint,4,opt,name=waitlist_position,json=waitlistPosition,proto3,oneof" json:"waitlist_position,omitempty"`
 	// A calendar entry was sent to the caller's email.
 	Invited       bool `protobuf:"varint,5,opt,name=invited,proto3" json:"invited,omitempty"`
@@ -3858,6 +3917,7 @@ func (x *EventServiceRsvpResponse) GetRsvped() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceRsvpResponse) GetWaitlisted() bool {
 	if x != nil {
 		return x.Waitlisted
@@ -3865,6 +3925,7 @@ func (x *EventServiceRsvpResponse) GetWaitlisted() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 func (x *EventServiceRsvpResponse) GetWaitlistPosition() int32 {
 	if x != nil && x.WaitlistPosition != nil {
 		return *x.WaitlistPosition
@@ -3926,7 +3987,7 @@ func (x *EventServiceCancelRsvpRequest) GetEventId() string {
 type EventServiceCancelRsvpResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	// Always false: the caller has no seat now.
+	// Always false: the caller has no RSVP now.
 	Rsvped bool `protobuf:"varint,2,opt,name=rsvped,proto3" json:"rsvped,omitempty"`
 	// A cancellation was sent to the caller's email.
 	Uninvited     bool `protobuf:"varint,3,opt,name=uninvited,proto3" json:"uninvited,omitempty"`
@@ -4279,7 +4340,9 @@ func (x *EventServiceFeedbackResponse) GetComments() []string {
 	return nil
 }
 
-// An event the caller is waiting on, and their place in line (1 is next).
+// Never sent.
+//
+// Deprecated: Marked as deprecated in buzz/v1/event.proto.
 type EventServiceRsvpStateResponse_Waiting struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -4522,7 +4585,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\vEventSeries\x12\x1b\n" +
 	"\tseries_id\x18\x01 \x01(\tR\bseriesId\x12/\n" +
 	"\acadence\x18\x02 \x01(\x0e2\x15.buzz.v1.EventCadenceR\acadence\x12\x1a\n" +
-	"\bposition\x18\x03 \x01(\x05R\bposition\"\xd4\x04\n" +
+	"\bposition\x18\x03 \x01(\x05R\bposition\"\xd8\x04\n" +
 	"\vEventListed\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4530,8 +4593,8 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
 	"\varchived_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\x1c\n" +
 	"\tattendees\x18\n" +
@@ -4543,7 +4606,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\bopens_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\aopensAtB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
-	"\x0e_max_check_ins\"\xdc\x04\n" +
+	"\x0e_max_check_ins\"\xe4\x04\n" +
 	"\vEventDetail\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4551,9 +4614,9 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12*\n" +
-	"\x11current_check_ins\x18\t \x01(\x05R\x0fcurrentCheckIns\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12.\n" +
+	"\x11current_check_ins\x18\t \x01(\x05B\x02\x18\x01R\x0fcurrentCheckIns\x12;\n" +
 	"\varchived_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\"\n" +
@@ -4588,7 +4651,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\rpoints_earned\x18\x05 \x01(\x05R\fpointsEarned\x123\n" +
 	"\x06method\x18\x06 \x01(\x0e2\x1b.buzz.v1.EventCheckInMethodR\x06method\x12>\n" +
 	"\rchecked_in_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcheckedInAtB\v\n" +
-	"\t_location\"\xbd\x05\n" +
+	"\t_location\"\xcd\x05\n" +
 	"\rEventUpcoming\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4596,16 +4659,16 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
 	"\vattended_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"attendedAt\x127\n" +
 	"\trsvped_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\brsvpedAt\x12\"\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\brsvpedAt\x12&\n" +
 	"\n" +
-	"seats_left\x18\v \x01(\x05H\x03R\tseatsLeft\x88\x01\x01\x120\n" +
-	"\x11waitlist_position\x18\f \x01(\x05H\x04R\x10waitlistPosition\x88\x01\x01\x12\x12\n" +
-	"\x04full\x18\r \x01(\bR\x04full\x12\x1b\n" +
+	"seats_left\x18\v \x01(\x05B\x02\x18\x01H\x03R\tseatsLeft\x88\x01\x01\x124\n" +
+	"\x11waitlist_position\x18\f \x01(\x05B\x02\x18\x01H\x04R\x10waitlistPosition\x88\x01\x01\x12\x16\n" +
+	"\x04full\x18\r \x01(\bB\x02\x18\x01R\x04full\x12\x1b\n" +
 	"\trsvp_open\x18\x0e \x01(\bR\brsvpOpen\x12\"\n" +
 	"\rcheck_in_open\x18\x0f \x01(\bR\vcheckInOpen\x12\x1a\n" +
 	"\breminder\x18\x10 \x01(\bR\breminderB\x0e\n" +
@@ -4613,7 +4676,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\t_locationB\x10\n" +
 	"\x0e_max_check_insB\r\n" +
 	"\v_seats_leftB\x14\n" +
-	"\x12_waitlist_position\"\x88\x05\n" +
+	"\x12_waitlist_position\"\x98\x05\n" +
 	"\x11EventHomeUpcoming\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4621,16 +4684,16 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12;\n" +
 	"\vattended_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"attendedAt\x127\n" +
 	"\trsvped_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\brsvpedAt\x12\"\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\brsvpedAt\x12&\n" +
 	"\n" +
-	"seats_left\x18\v \x01(\x05H\x03R\tseatsLeft\x88\x01\x01\x120\n" +
-	"\x11waitlist_position\x18\f \x01(\x05H\x04R\x10waitlistPosition\x88\x01\x01\x12\x12\n" +
-	"\x04full\x18\r \x01(\bR\x04full\x12\"\n" +
+	"seats_left\x18\v \x01(\x05B\x02\x18\x01H\x03R\tseatsLeft\x88\x01\x01\x124\n" +
+	"\x11waitlist_position\x18\f \x01(\x05B\x02\x18\x01H\x04R\x10waitlistPosition\x88\x01\x01\x12\x16\n" +
+	"\x04full\x18\r \x01(\bB\x02\x18\x01R\x04full\x12\"\n" +
 	"\rcheck_in_open\x18\x0e \x01(\bR\vcheckInOpenB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
@@ -4652,11 +4715,11 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\xbaH\a\x1a\x05\x18\xf4\x03(\x01H\x00R\x05limit\x88\x01\x01\x12$\n" +
 	"\x06offset\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x01R\x06offset\x88\x01\x01B\b\n" +
 	"\x06_limitB\t\n" +
-	"\a_offset\"\x9c\x03\n" +
+	"\a_offset\"\xa0\x03\n" +
 	"\x1bEventServiceGetByIdResponse\x12*\n" +
 	"\x05event\x18\x01 \x01(\v2\x14.buzz.v1.EventDetailR\x05event\x12,\n" +
-	"\x06series\x18\x02 \x01(\v2\x14.buzz.v1.EventSeriesR\x06series\x120\n" +
-	"\bwaitlist\x18\x03 \x03(\v2\x14.buzz.v1.EventSignupR\bwaitlist\x120\n" +
+	"\x06series\x18\x02 \x01(\v2\x14.buzz.v1.EventSeriesR\x06series\x124\n" +
+	"\bwaitlist\x18\x03 \x03(\v2\x14.buzz.v1.EventSignupB\x02\x18\x01R\bwaitlist\x120\n" +
 	"\x06roster\x18\x04 \x03(\v2\x18.buzz.v1.EventCheckInRowR\x06roster\x12!\n" +
 	"\froster_total\x18\x05 \x01(\x05R\vrosterTotal\x12\x17\n" +
 	"\ais_past\x18\x06 \x01(\bR\x06isPast\x12 \n" +
@@ -4682,16 +4745,16 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\x1bEventServiceMyRsvpsResponse\x12\x1b\n" +
 	"\tevent_ids\x18\x01 \x03(\tR\beventIds\"N\n" +
 	"\x1cEventServiceRsvpStateRequest\x12.\n" +
-	"\tevent_ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\xff\x01R\beventIds\"\xdb\x01\n" +
+	"\tevent_ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\xff\x01R\beventIds\"\xe7\x01\n" +
 	"\x1dEventServiceRsvpStateResponse\x12\x14\n" +
-	"\x05going\x18\x01 \x03(\tR\x05going\x12N\n" +
+	"\x05going\x18\x01 \x03(\tR\x05going\x12R\n" +
 	"\n" +
-	"waitlisted\x18\x02 \x03(\v2..buzz.v1.EventServiceRsvpStateResponse.WaitingR\n" +
-	"waitlisted\x12\x12\n" +
-	"\x04full\x18\x03 \x03(\tR\x04full\x1a@\n" +
+	"waitlisted\x18\x02 \x03(\v2..buzz.v1.EventServiceRsvpStateResponse.WaitingB\x02\x18\x01R\n" +
+	"waitlisted\x12\x16\n" +
+	"\x04full\x18\x03 \x03(\tB\x02\x18\x01R\x04full\x1aD\n" +
 	"\aWaiting\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1a\n" +
-	"\bposition\x18\x02 \x01(\x05R\bposition\"\x1d\n" +
+	"\bposition\x18\x02 \x01(\x05R\bposition:\x02\x18\x01\"\x1d\n" +
 	"\x1bEventServiceUpcomingRequest\"N\n" +
 	"\x1cEventServiceUpcomingResponse\x12.\n" +
 	"\x06events\x18\x01 \x03(\v2\x16.buzz.v1.EventUpcomingR\x06events\"-\n" +
@@ -4724,20 +4787,19 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\acadence\x12$\n" +
 	"\x05count\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\x1a(\x02H\x00R\x05count\x88\x01\x01\x120\n" +
 	"\x05until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05untilB\b\n" +
-	"\x06_count\"\x93\x03\n" +
+	"\x06_count\"\x8b\x03\n" +
 	"\x19EventServiceCreateRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +
 	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
 	"\blocation\x18\x03 \x01(\tH\x01R\blocation\x88\x01\x01\x12?\n" +
 	"\tstarts_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bstartsAt\x124\n" +
-	"\fpoints_value\x18\x05 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x123\n" +
-	"\rmax_check_ins\x18\x06 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x12,\n" +
+	"\fpoints_value\x18\x05 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x12+\n" +
+	"\rmax_check_ins\x18\x06 \x01(\x05B\x02\x18\x01H\x03R\vmaxCheckIns\x88\x01\x01\x12,\n" +
 	"\x06repeat\x18\a \x01(\v2\x14.buzz.v1.EventRepeatR\x06repeatB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x0f\n" +
 	"\r_points_valueB\x10\n" +
-	"\x0e_max_check_ins\"\x8d\x05\n" +
+	"\x0e_max_check_ins\"\x95\x05\n" +
 	"\x1aEventServiceCreateResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4745,9 +4807,9 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12*\n" +
-	"\x11current_check_ins\x18\t \x01(\x05R\x0fcurrentCheckIns\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12.\n" +
+	"\x11current_check_ins\x18\t \x01(\x05B\x02\x18\x01R\x0fcurrentCheckIns\x12;\n" +
 	"\varchived_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\"\n" +
@@ -4759,16 +4821,15 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\voccurrences\x18\x0e \x01(\x05R\voccurrencesB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
-	"\x0e_max_check_ins\"\xe3\x04\n" +
+	"\x0e_max_check_ins\"\xdb\x04\n" +
 	"\x19EventServiceUpdateRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x12?\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bstartsAt\x124\n" +
-	"\fpoints_value\x18\x06 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x123\n" +
-	"\rmax_check_ins\x18\a \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x03R\vmaxCheckIns\x88\x01\x01\x123\n" +
+	"\fpoints_value\x18\x06 \x01(\x05B\f\xbaH\t\xc8\x01\x01\x1a\x04\x18d(\x00H\x02R\vpointsValue\x88\x01\x01\x12+\n" +
+	"\rmax_check_ins\x18\a \x01(\x05B\x02\x18\x01H\x03R\vmaxCheckIns\x88\x01\x01\x123\n" +
 	"\x05scope\x18\b \x01(\x0e2\x13.buzz.v1.EventScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x120\n" +
 	"\x06opened\x18\t \x01(\v2\x18.buzz.v1.EventOpenedFormR\x06opened\x12&\n" +
 	"\asave_id\x18\n" +
@@ -4782,17 +4843,17 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\b_save_id\"k\n" +
 	"\x10EventEarlierSave\x12!\n" +
 	"\asave_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06saveId\x124\n" +
-	"\x04sent\x18\x02 \x01(\v2\x18.buzz.v1.EventOpenedFormB\x06\xbaH\x03\xc8\x01\x01R\x04sent\"\xa3\x02\n" +
+	"\x04sent\x18\x02 \x01(\v2\x18.buzz.v1.EventOpenedFormB\x06\xbaH\x03\xc8\x01\x01R\x04sent\"\xa7\x02\n" +
 	"\x0fEventOpenedForm\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +
 	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1f\n" +
 	"\blocation\x18\x03 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
-	"\fpoints_value\x18\x05 \x01(\x05R\vpointsValue\x12'\n" +
-	"\rmax_check_ins\x18\x06 \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01B\x0e\n" +
+	"\fpoints_value\x18\x05 \x01(\x05R\vpointsValue\x12+\n" +
+	"\rmax_check_ins\x18\x06 \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
-	"\x0e_max_check_ins\"\xd4\x05\n" +
+	"\x0e_max_check_ins\"\xe0\x05\n" +
 	"\x1aEventServiceUpdateResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4800,9 +4861,9 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\blocation\x18\x04 \x01(\tH\x01R\blocation\x88\x01\x01\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12!\n" +
 	"\fpoints_value\x18\x06 \x01(\x05R\vpointsValue\x12(\n" +
-	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12'\n" +
-	"\rmax_check_ins\x18\b \x01(\x05H\x02R\vmaxCheckIns\x88\x01\x01\x12*\n" +
-	"\x11current_check_ins\x18\t \x01(\x05R\x0fcurrentCheckIns\x12;\n" +
+	"\x10check_in_enabled\x18\a \x01(\bR\x0echeckInEnabled\x12+\n" +
+	"\rmax_check_ins\x18\b \x01(\x05B\x02\x18\x01H\x02R\vmaxCheckIns\x88\x01\x01\x12.\n" +
+	"\x11current_check_ins\x18\t \x01(\x05B\x02\x18\x01R\x0fcurrentCheckIns\x12;\n" +
 	"\varchived_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\"\n" +
@@ -4812,8 +4873,8 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12)\n" +
 	"\ainvites\x18\x0e \x01(\v2\x0f.buzz.v1.NoticeR\ainvites\x12 \n" +
-	"\voccurrences\x18\x0f \x01(\x05R\voccurrences\x12\x1a\n" +
-	"\bpromoted\x18\x10 \x01(\x05R\bpromotedB\x0e\n" +
+	"\voccurrences\x18\x0f \x01(\x05R\voccurrences\x12\x1e\n" +
+	"\bpromoted\x18\x10 \x01(\x05B\x02\x18\x01R\bpromotedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
 	"\x0e_max_check_ins\"r\n" +
@@ -4869,14 +4930,14 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\ftotal_points\x18\x03 \x01(\x05R\vtotalPoints\x12!\n" +
 	"\ftotal_events\x18\x04 \x01(\x05R\vtotalEvents\"=\n" +
 	"\x17EventServiceRsvpRequest\x12\"\n" +
-	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\"\xcf\x01\n" +
+	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\"\xd7\x01\n" +
 	"\x18EventServiceRsvpResponse\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x16\n" +
-	"\x06rsvped\x18\x02 \x01(\bR\x06rsvped\x12\x1e\n" +
+	"\x06rsvped\x18\x02 \x01(\bR\x06rsvped\x12\"\n" +
 	"\n" +
-	"waitlisted\x18\x03 \x01(\bR\n" +
-	"waitlisted\x120\n" +
-	"\x11waitlist_position\x18\x04 \x01(\x05H\x00R\x10waitlistPosition\x88\x01\x01\x12\x18\n" +
+	"waitlisted\x18\x03 \x01(\bB\x02\x18\x01R\n" +
+	"waitlisted\x124\n" +
+	"\x11waitlist_position\x18\x04 \x01(\x05B\x02\x18\x01H\x00R\x10waitlistPosition\x88\x01\x01\x12\x18\n" +
 	"\ainvited\x18\x05 \x01(\bR\ainvitedB\x14\n" +
 	"\x12_waitlist_position\"C\n" +
 	"\x1dEventServiceCancelRsvpRequest\x12\"\n" +

@@ -243,18 +243,17 @@ func TestRemoval(t *testing.T) {
 		r.exec(t, q)
 	}
 
-	// A past check-in, and two full events ahead: one whose seat they hold, one
-	// whose line they are in.
+	// A past check-in, and two events ahead: one they RSVPed to, and one they have
+	// a row on in the waitlist table, which nothing reads but a removal clears.
 	soon := time.Now().Add(48 * time.Hour)
 	r.event(t, "past", at("2025-09-01T18:00:00Z"), false)
 	r.checkIn(t, "gone", "past", 10, at("2025-09-01T18:05:00Z"))
 	r.ledger(t, "gone", "past", "check_in", 10, at("2025-09-01T18:05:00Z"))
 	r.exec(t, `INSERT INTO buzz_event_feedback ("eventId", "userId", rating, comment) VALUES ('past', 'gone', 4, 'mine'), ('past', 'member', 5, NULL)`)
-	r.event(t, "full", soon, false)
+	r.event(t, "ahead", soon, false)
 	r.event(t, "later", soon.Add(time.Hour), false)
-	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id IN ('full', 'later')`)
-	r.exec(t, `INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone'), ('later', 'member')`)
-	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting'), ('later', 'gone')`)
+	r.exec(t, `INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('ahead', 'gone'), ('later', 'member')`)
+	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('ahead', 'waiting'), ('later', 'gone')`)
 
 	r.election(t, "done", "2030-2031", "published", "President", map[string]int{"gone": 2, "member": 1})
 	r.exec(t, `INSERT INTO buzz_election_roll ("electionId", "userId") VALUES ('done', 'gone'), ('done', 'member')`)
@@ -285,8 +284,8 @@ func TestRemoval(t *testing.T) {
 		`SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'gone'`:          0,
 		`SELECT count(*) FROM buzz_event_feedback WHERE "userId" = 'gone'`:          0,
 		`SELECT count(*) FROM buzz_event_feedback WHERE "userId" = 'member'`:        1,
-		// The freed seat went to the one waiting, and the full event they queued for is as it was.
-		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`: 1,
+		// Other members' rows are as they were.
+		`SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'waiting'`:                    1,
 		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'later' AND "userId" = 'member'`: 1,
 		// What counts stays.
 		`SELECT count(*) FROM buzz_event_check_in WHERE "userId" = 'gone'`:                                 1,
@@ -518,8 +517,8 @@ func TestRemovalScrubsReviewsAndSearches(t *testing.T) {
 	}
 }
 
-// during runs statements inside the next removal, after the seats are given up
-// and before the last delete, as a request that committed just then would have.
+// during runs statements inside the next removal, before the last delete, as a
+// request that committed just then would have.
 func (r rig) during(t *testing.T, statements string) {
 	t.Helper()
 	r.exec(t, `CREATE FUNCTION during() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN `+statements+`; RETURN NULL; END $$`)
@@ -529,39 +528,6 @@ func (r rig) during(t *testing.T, statements string) {
 func (r rig) done(t *testing.T) {
 	t.Helper()
 	r.exec(t, `DROP TRIGGER during ON buzz_session`)
-}
-
-// A seat taken while the removal runs is not deleted with the rest, which would
-// leave the line where it is: the sweep gives it up as a cancel does.
-func TestRemovalLeavesALateSeatToTheSweep(t *testing.T) {
-	r := newRig(t)
-	r.people(t)
-	r.user(t, "gone", ptr("Gina Gone"), "MEMBER")
-	r.user(t, "waiting", ptr("Wes Waiting"), "MEMBER")
-	r.event(t, "full", time.Now().Add(48*time.Hour), false)
-	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id = 'full'`)
-	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting')`)
-	// A place in line at an event with no cap, which no cancel reaches.
-	r.event(t, "uncapped", time.Now().Add(-48*time.Hour), false)
-	r.exec(t, `INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('uncapped', 'gone')`)
-	r.during(t, `INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone')`)
-
-	if err := remove(t, r.super(), "gone"); err != nil {
-		t.Fatal(err)
-	}
-	r.done(t)
-	if n := r.count(t, `SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'gone'`); n != 0 {
-		t.Errorf("%d places in line left at an event with no cap", n)
-	}
-	if err := r.svc.Sweep(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if n := r.count(t, `SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`); n != 1 {
-		t.Error("the member waiting did not get the seat")
-	}
-	if n := r.count(t, `SELECT count(*) FROM buzz_event_rsvp WHERE "userId" = 'gone'`); n != 0 {
-		t.Error("the removed account still holds the seat")
-	}
 }
 
 // An officer's action under way during a removal can log the name or address
@@ -605,7 +571,7 @@ func TestLateAuditRowsAreScrubbed(t *testing.T) {
 }
 
 // A request that was past its sign-in check can still write after the account
-// has gone. The daily sweep takes that off again, and a seat goes to the line.
+// has gone. The daily sweep takes that off again.
 func TestSweepClearsWhatLandedLate(t *testing.T) {
 	r := newRig(t)
 	r.people(t)
@@ -618,14 +584,13 @@ func TestSweepClearsWhatLandedLate(t *testing.T) {
 		t.Fatalf("a sweep with nothing to do: %v", err)
 	}
 
-	r.event(t, "full", time.Now().Add(48*time.Hour), false)
-	r.exec(t, `UPDATE buzz_event SET "maxCheckIns" = 1 WHERE id = 'full'`)
+	r.event(t, "ahead", time.Now().Add(48*time.Hour), false)
 	r.election(t, "open", "2031-2032", "nominating", "President", map[string]int{"gone": 0})
 	r.election(t, "done", "2030-2031", "published", "President", map[string]int{"gone": 1})
 	for _, q := range []string{
-		`INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('full', 'gone')`,
-		`INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('full', 'waiting')`,
-		`INSERT INTO buzz_event_feedback ("eventId", "userId", rating) VALUES ('full', 'gone', 3)`,
+		`INSERT INTO buzz_event_rsvp ("eventId", "userId") VALUES ('ahead', 'gone')`,
+		`INSERT INTO buzz_event_waitlist ("eventId", "userId") VALUES ('ahead', 'gone'), ('ahead', 'waiting')`,
+		`INSERT INTO buzz_event_feedback ("eventId", "userId", rating) VALUES ('ahead', 'gone', 3)`,
 		`INSERT INTO buzz_committee_cycle (id, "closesAt") VALUES ('fall-2031', now())`,
 		`INSERT INTO buzz_committee_application ("userId", cycle, "wantsEvents", "discordHandle") VALUES ('gone', 'fall-2031', true, 'gina')`,
 		`INSERT INTO buzz_mentorship_enrollment ("userId", role, year, note) VALUES ('gone', 'mentee', '2031-2032', 'call me')`,
@@ -639,7 +604,8 @@ func TestSweepClearsWhatLandedLate(t *testing.T) {
 	}
 	for query, want := range map[string]int{
 		`SELECT count(*) FROM buzz_event_rsvp WHERE "userId" = 'gone'`:                             0,
-		`SELECT count(*) FROM buzz_event_rsvp WHERE "eventId" = 'full' AND "userId" = 'waiting'`:   1,
+		`SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'gone'`:                         0,
+		`SELECT count(*) FROM buzz_event_waitlist WHERE "userId" = 'waiting'`:                      1,
 		`SELECT count(*) FROM buzz_committee_application`:                                          0,
 		`SELECT count(*) FROM buzz_mentorship_enrollment`:                                          0,
 		`SELECT count(*) FROM buzz_member_profile WHERE "userId" = 'gone'`:                         0,

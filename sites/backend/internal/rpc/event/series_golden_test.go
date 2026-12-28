@@ -20,30 +20,26 @@ import (
 var updateSeriesGolden = flag.Bool("update-series", false, "rewrite testdata/series-update.golden.json and testdata/series-archive.golden.json")
 
 // What an edit of a series answers and leaves in the database, for one seed with
-// every kind of occurrence an edit meets: seats full and free, no seats, a line
-// that is longer than the seats gained, a member in line who holds a seat, an
-// archived event, and one that had started. The golden is the answer of the
-// statements as they were sent one occurrence at a time; a change to how Update
-// asks the database must leave it as it is.
+// every kind of occurrence an edit meets: with RSVPs and check-ins, an archived
+// event, and one that had started. The golden is the answer of the statements as
+// they were sent one occurrence at a time; a change to how Update asks the
+// database must leave it as it is.
 //
 // Regenerate with: go test ./internal/rpc/event -run 'TestUpdateOfASeriesAnswers|TestSetArchivedOfASeriesAnswers' -update-series
 
-// goldenSeat is a member at an event and when they joined.
-type goldenSeat struct {
+// goldenRsvp is a member at an event and when they RSVPed.
+type goldenRsvp struct {
 	User string `json:"user"`
 	At   string `json:"at"`
 }
 
 type goldenEvent struct {
-	ID              string       `json:"id"`
-	Title           string       `json:"title"`
-	StartsAt        string       `json:"startsAt"`
-	Seats           *int32       `json:"seats"`
-	CurrentCheckIns int32        `json:"currentCheckIns"`
-	Archived        bool         `json:"archived"`
-	CheckIns        int          `json:"checkIns"`
-	Going           []goldenSeat `json:"going"`
-	Waiting         []goldenSeat `json:"waiting"`
+	ID       string       `json:"id"`
+	Title    string       `json:"title"`
+	StartsAt string       `json:"startsAt"`
+	Archived bool         `json:"archived"`
+	CheckIns int          `json:"checkIns"`
+	Going    []goldenRsvp `json:"going"`
 }
 
 type goldenAudit struct {
@@ -69,12 +65,12 @@ func seedGoldenSeries(f *fixture) {
 	f.users(5)
 	at := func(minutes int) time.Time { return clock.Add(-day + time.Duration(minutes)*time.Minute) }
 	events := []spec{
-		{id: "g0", startsAt: clock.Add(day), seats: 2},
-		{id: "g1", startsAt: clock.Add(2 * day), seats: 2},
+		{id: "g0", startsAt: clock.Add(day)},
+		{id: "g1", startsAt: clock.Add(2 * day)},
 		{id: "g2", startsAt: clock.Add(3 * day)},
-		{id: "g3", startsAt: clock.Add(4 * day), seats: 3},
-		{id: "g4", startsAt: clock.Add(5 * day), seats: 2, archived: true},
-		{id: "g5", startsAt: clock.Add(-hour), seats: 2},
+		{id: "g3", startsAt: clock.Add(4 * day)},
+		{id: "g4", startsAt: clock.Add(5 * day), archived: true},
+		{id: "g5", startsAt: clock.Add(-hour)},
 	}
 	for i, e := range events {
 		f.event(e)
@@ -85,34 +81,16 @@ func seedGoldenSeries(f *fixture) {
 			f.rsvp(event, u, at(i))
 		}
 	}
-	wait := func(event string, users ...string) {
-		for i, u := range users {
-			f.wait(event, u, at(10+i))
-		}
-	}
 	rsvp("g0", "u1", "u2")
-	wait("g0", "u3")
 	rsvp("g1", "u1", "u2")
-	f.wait("g1", "u1", at(5)) // in line and holding a seat: inert, never promoted
-	wait("g1", "u3")
-	// Two joined in the same instant, and only one seat is left for them once
-	// the seats go up: the line breaks the tie by member id.
-	f.wait("g1", "u5", at(20))
-	f.wait("g1", "u4", at(20))
 	f.checkIn("g1", "u1", 10, at(30))
 	rsvp("g2", "u1", "u2", "u3")
-	wait("g2", "u4", "u5")
 	for i, u := range []string{"u1", "u2", "u3"} {
 		f.checkIn("g2", u, 10, at(30+i))
 	}
 	rsvp("g3", "u1", "u2")
-	wait("g3", "u4")
 	rsvp("g4", "u1")
-	wait("g4", "u3")
 	rsvp("g5", "u1")
-	wait("g5", "u2")
-	// The counters are stale on purpose: an edit that gives a capacity recounts.
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 7 WHERE id IN ('g1', 'g2', 'g3')`)
 }
 
 func goldenStateOf(f *fixture, res proto.Message) goldenState {
@@ -129,15 +107,15 @@ func goldenStateOf(f *fixture, res proto.Message) goldenState {
 	delete(state.Answer, "createdAt")
 	delete(state.Answer, "updatedAt")
 
-	seats := func(sql, event string) []goldenSeat {
+	rsvps := func(sql, event string) []goldenRsvp {
 		rows, err := f.pool.Query(f.t.Context(), sql, event)
 		if err != nil {
 			f.t.Fatal(err)
 		}
 		defer rows.Close()
-		var out []goldenSeat
+		var out []goldenRsvp
 		for rows.Next() {
-			var s goldenSeat
+			var s goldenRsvp
 			var at time.Time
 			if err := rows.Scan(&s.User, &at); err != nil {
 				f.t.Fatal(err)
@@ -153,12 +131,11 @@ func goldenStateOf(f *fixture, res proto.Message) goldenState {
 	for _, id := range []string{"g0", "g1", "g2", "g3", "g4", "g5"} {
 		e := goldenEvent{ID: id}
 		var startsAt time.Time
-		f.scan(`SELECT title, "startsAt", "maxCheckIns", "currentCheckIns", "archivedAt" IS NOT NULL FROM buzz_event WHERE id = $1`,
-			[]any{id}, &e.Title, &startsAt, &e.Seats, &e.CurrentCheckIns, &e.Archived)
+		f.scan(`SELECT title, "startsAt", "archivedAt" IS NOT NULL FROM buzz_event WHERE id = $1`,
+			[]any{id}, &e.Title, &startsAt, &e.Archived)
 		e.StartsAt = iso(startsAt)
 		e.CheckIns = f.count(`SELECT count(*)::int FROM buzz_event_check_in WHERE "eventId" = $1`, id)
-		e.Going = seats(`SELECT "userId", "createdAt" FROM buzz_event_rsvp WHERE "eventId" = $1 ORDER BY "createdAt", "userId"`, id)
-		e.Waiting = seats(`SELECT "userId", "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 ORDER BY "createdAt", "userId"`, id)
+		e.Going = rsvps(`SELECT "userId", "createdAt" FROM buzz_event_rsvp WHERE "eventId" = $1 ORDER BY "createdAt", "userId"`, id)
 		state.Events = append(state.Events, e)
 	}
 
@@ -194,11 +171,10 @@ func TestUpdateOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T) {
 		name   string
 		change func(*buzzv1.EventServiceUpdateRequest)
 	}{
-		{"seats added", func(r *buzzv1.EventServiceUpdateRequest) { r.MaxCheckIns = ptr(int32(4)) }},
-		{"limit lifted and moved", func(r *buzzv1.EventServiceUpdateRequest) {
+		{"moved", func(r *buzzv1.EventServiceUpdateRequest) {
 			r.Title, r.StartsAt = "Moved", stamp(g1.StartsAt.Add(2*hour))
 		}},
-		{"title only", func(r *buzzv1.EventServiceUpdateRequest) { r.Title, r.MaxCheckIns = "Renamed", ptr(int32(2)) }},
+		{"title only", func(r *buzzv1.EventServiceUpdateRequest) { r.Title = "Renamed" }},
 	}
 	got := map[string]goldenState{}
 	var mu sync.Mutex
@@ -250,29 +226,26 @@ func checkGolden(t *testing.T, path string, got map[string]goldenState, cases in
 }
 
 // What archiving or restoring a series answers and leaves, for the seed of the
-// edits above. A restore gives the seats freed while the occurrences were
-// archived to the members in line, and the golden is the answer of the statements
-// as they were sent one occurrence at a time: a change to how SetArchived asks
-// the database must leave it as it is.
+// edits above. The golden is the answer of the statements as they were sent one
+// occurrence at a time: a change to how SetArchived asks the database must leave
+// it as it is.
 func TestSetArchivedOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T) {
-	// Seats freed while the series was archived. g1's line is longer than the two
-	// seats and holds a member who had a seat, g3 has a seat left over, g2 has no
-	// limit, g4 was archived from the start, and g5 has started so gives none away.
-	free := func(f *fixture) {
+	// RSVPs cancelled while the series was archived.
+	cancel := func(f *fixture) {
 		f.exec(`DELETE FROM buzz_event_rsvp WHERE ("eventId" = 'g1' AND "userId" IN ('u1', 'u2')) OR ("eventId" = 'g3' AND "userId" = 'u1')`)
 	}
 	cases := []struct {
-		name    string
-		archive bool // the call under test
-		freed   bool
-		scope   buzzv1.EventScope
-		target  string
+		name      string
+		archive   bool // the call under test
+		cancelled bool
+		scope     buzzv1.EventScope
+		target    string
 	}{
 		{"archive the series", true, false, future, "g1"},
 		{"archive one", true, false, one, "g3"},
-		{"restore the series after seats were freed", false, true, future, "g1"},
-		{"restore one after seats were freed", false, true, one, "g3"},
-		{"restore the series with nothing freed", false, false, future, "g1"},
+		{"restore the series after RSVPs were cancelled", false, true, future, "g1"},
+		{"restore one after an RSVP was cancelled", false, true, one, "g3"},
+		{"restore the series", false, false, future, "g1"},
 	}
 	got := map[string]goldenState{}
 	var mu sync.Mutex
@@ -284,8 +257,8 @@ func TestSetArchivedOfASeriesAnswersAndLeavesTheRowsAsTheGoldenSays(t *testing.T
 				officer := f.as("officer")
 				if !c.archive {
 					setArchived(t, officer, "g1", true, future)
-					if c.freed {
-						free(f)
+					if c.cancelled {
+						cancel(f)
 					}
 					f.mail.reset()
 				}

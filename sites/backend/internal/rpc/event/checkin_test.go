@@ -36,13 +36,6 @@ func removeCheckIn(c buzzv1connect.EventServiceClient, eventID, userID string) (
 	return res.Msg, nil
 }
 
-// current is the check-in counter of an event.
-func (f *fixture) current(id string) (n int) {
-	f.t.Helper()
-	f.scan(`SELECT "currentCheckIns" FROM buzz_event WHERE id = $1`, []any{id}, &n)
-	return n
-}
-
 // checkedIn is who is on the door list of an event, by id.
 func (f *fixture) checkedIn(id string) []string {
 	return f.ids(`SELECT "userId" FROM buzz_event_check_in WHERE "eventId" = $1 ORDER BY "userId"`, id)
@@ -131,7 +124,7 @@ func TestManualCheckInFindsAMemberStoredWithCapitals(t *testing.T) {
 
 func TestManualCheckInRefusesADuplicateAndLeavesNoSecondRowOfAnyKind(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "twice", startsAt: clock, seats: 5})
+	f.event(spec{id: "twice", startsAt: clock})
 	officer := f.as("officer")
 	if _, err := manualCheckIn(officer, "twice", "ada@gatech.edu"); err != nil {
 		t.Fatal(err)
@@ -151,10 +144,6 @@ func TestManualCheckInRefusesADuplicateAndLeavesNoSecondRowOfAnyKind(t *testing.
 	}
 	if got := len(f.audit("event.manual_check_in", "ada")); got != 1 {
 		t.Errorf("%d audit rows for ada", got)
-	}
-	// The counter counts the two people, not the four calls.
-	if got := f.current("twice"); got != 2 {
-		t.Errorf("counter = %d, want 2", got)
 	}
 }
 
@@ -193,26 +182,17 @@ func TestManualCheckInRefusesAnOfficerCheckingThemselvesIn(t *testing.T) {
 	}
 }
 
-func TestManualCheckInKeepsTheCounterOfAnEventWithSeatsEvenPastThemAndSkipsOneWithout(t *testing.T) {
+// An event may still have a seat limit stored. An officer is not held to it.
+func TestManualCheckInAdmitsPastAStoredSeatLimit(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "capped", startsAt: clock, seats: 1})
-	f.event(spec{id: "open", startsAt: clock})
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 1 WHERE id = 'capped'`)
-	officer := f.as("officer")
-
-	// Officers may exceed capacity, and the counter still tracks every body in the room.
-	if _, err := manualCheckIn(officer, "capped", "ada@gatech.edu"); err != nil {
-		t.Fatal(err)
+	f.event(spec{id: "gbm", startsAt: clock, seats: 1})
+	for _, email := range []string{"ada@gatech.edu", "bob@gatech.edu"} {
+		if _, err := manualCheckIn(f.as("officer"), "gbm", email); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := f.current("capped"); got != 2 {
-		t.Errorf("counter of the capped event = %d, want 2", got)
-	}
-	// An uncapped event has no counter to keep: the code path skips it, so this does too.
-	if _, err := manualCheckIn(officer, "open", "ada@gatech.edu"); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.current("open"); got != 0 {
-		t.Errorf("counter of the event without seats = %d, want 0", got)
+	if got := f.checkedIn("gbm"); !slices.Equal(got, []string{"ada", "bob"}) {
+		t.Errorf("checked in = %v", got)
 	}
 }
 
@@ -253,7 +233,7 @@ func TestManualCheckInTakesTheOfficersTokensUnderTheTypeScriptsKey(t *testing.T)
 // does not happen"
 func TestManualCheckInDoesNotHappenWhenTheLedgerOrTheLogRowCannotBeWritten(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 5})
+	f.event(spec{id: "gbm", startsAt: clock})
 	for _, c := range []struct{ table, cond string }{
 		{"buzz_points_ledger", `source = 'manual_check_in'`},
 		{"buzz_audit_log", `action = 'event.manual_check_in'`},
@@ -269,9 +249,6 @@ func TestManualCheckInDoesNotHappenWhenTheLedgerOrTheLogRowCannotBeWritten(t *te
 		if n := len(f.ledgerOf("ada")) + len(f.audit("event.manual_check_in", "")); n != 0 {
 			t.Errorf("%s: %d rows left behind", c.table, n)
 		}
-		if got := f.current("gbm"); got != 0 {
-			t.Errorf("%s: the counter moved to %d", c.table, got)
-		}
 	}
 }
 
@@ -279,7 +256,7 @@ func TestManualCheckInDoesNotHappenWhenTheLedgerOrTheLogRowCannotBeWritten(t *te
 // them the duplicate, and the member is checked in, paid and counted once.
 func TestManualCheckInByTwoOfficersAtOnceChecksTheMemberInOnce(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 5})
+	f.event(spec{id: "gbm", startsAt: clock})
 	f.user("officer2", "ADMIN", "Second")
 
 	errs := make([]error, 2)
@@ -301,17 +278,13 @@ func TestManualCheckInByTwoOfficersAtOnceChecksTheMemberInOnce(t *testing.T) {
 	if got := len(f.ledgerOf("ada")); got != 1 {
 		t.Errorf("%d ledger rows", got)
 	}
-	if got := f.current("gbm"); got != 1 {
-		t.Errorf("counter = %d, want 1", got)
-	}
 }
 
-// ports: admin-actions "event.removeCheckIn" > "removes the row and gives the seat back"
-func TestRemoveCheckInRemovesTheRowAndGivesTheSeatBack(t *testing.T) {
+// ports: admin-actions "event.removeCheckIn" > "removes the row"
+func TestRemoveCheckInRemovesTheRow(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 10})
+	f.event(spec{id: "gbm", startsAt: clock})
 	f.checkIn("gbm", "ada", 10, clock)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 4 WHERE id = 'gbm'`)
 
 	res, err := removeCheckIn(f.as("officer"), "gbm", "ada")
 	if err != nil || !res.Success {
@@ -319,9 +292,6 @@ func TestRemoveCheckInRemovesTheRowAndGivesTheSeatBack(t *testing.T) {
 	}
 	if got := f.checkedIn("gbm"); len(got) != 0 {
 		t.Errorf("checked in = %v", got)
-	}
-	if got := f.current("gbm"); got != 3 {
-		t.Errorf("counter = %d, want 3", got)
 	}
 }
 
@@ -367,10 +337,9 @@ func TestRemoveCheckInTakesThePointsBackInTheLedgerAndLogsWhatWasRemoved(t *test
 // Removing what is not there is not an error, and it leaves no row of any kind.
 func TestRemoveCheckInOfAMemberWhoIsNotCheckedInChangesNothingAndCanBeRepeated(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 10, points: 9})
+	f.event(spec{id: "gbm", startsAt: clock, points: 9})
 	f.checkIn("gbm", "ada", 9, clock)
 	f.ledger("ada", "gbm", "check_in", 9)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 4 WHERE id = 'gbm'`)
 	officer := f.as("officer")
 
 	if res, err := removeCheckIn(officer, "gbm", "never-came"); err != nil || !res.Success {
@@ -391,32 +360,6 @@ func TestRemoveCheckInOfAMemberWhoIsNotCheckedInChangesNothingAndCanBeRepeated(t
 	if got := len(f.audit("event.remove_check_in", "")); got != 1 {
 		t.Errorf("%d audit rows, want one", got)
 	}
-	if got := f.current("gbm"); got != 3 {
-		t.Errorf("counter = %d, want 3: one seat given back, once", got)
-	}
-}
-
-func TestRemoveCheckInLeavesTheCounterOfAnEventWithoutSeatsAloneAndFloorsOtherwiseAtZero(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "open", startsAt: clock})
-	f.event(spec{id: "capped", startsAt: clock, seats: 10})
-	f.checkIn("open", "ada", 10, clock)
-	f.checkIn("capped", "ada", 10, clock)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 7 WHERE id = 'open'`)
-	officer := f.as("officer")
-
-	for _, id := range []string{"open", "capped"} {
-		if _, err := removeCheckIn(officer, id, "ada"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := f.current("open"); got != 7 {
-		t.Errorf("counter of the event without seats = %d, want it left at 7", got)
-	}
-	// The counter was 0 already: it does not go negative.
-	if got := f.current("capped"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
-	}
 }
 
 func TestRemoveCheckInIsNotFoundForAnEventThatDoesNotExist(t *testing.T) {
@@ -431,9 +374,8 @@ func TestRemoveCheckInIsNotFoundForAnEventThatDoesNotExist(t *testing.T) {
 
 func TestRemoveCheckInDoesNotHappenWhenTheLedgerOrTheLogRowCannotBeWritten(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 5})
+	f.event(spec{id: "gbm", startsAt: clock})
 	f.checkIn("gbm", "ada", 10, clock)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 1 WHERE id = 'gbm'`)
 	for _, c := range []struct{ table, cond string }{
 		{"buzz_points_ledger", `source = 'check_in_removed'`},
 		{"buzz_audit_log", `action = 'event.remove_check_in'`},
@@ -446,19 +388,15 @@ func TestRemoveCheckInDoesNotHappenWhenTheLedgerOrTheLogRowCannotBeWritten(t *te
 		if got := f.checkedIn("gbm"); !slices.Equal(got, []string{"ada"}) {
 			t.Errorf("%s: checked in = %v, want the check-in kept", c.table, got)
 		}
-		if got := f.current("gbm"); got != 1 {
-			t.Errorf("%s: the counter moved to %d", c.table, got)
-		}
 	}
 }
 
 // Two officers undo the same mis-scan at once: the member is paid back once.
 func TestRemoveCheckInByTwoOfficersAtOnceTakesThePointsBackOnce(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "gbm", startsAt: clock, seats: 5})
+	f.event(spec{id: "gbm", startsAt: clock})
 	f.checkIn("gbm", "ada", 10, clock)
 	f.ledger("ada", "gbm", "check_in", 10)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 1 WHERE id = 'gbm'`)
 	f.user("officer2", "ADMIN", "Second")
 
 	var wg sync.WaitGroup
@@ -473,9 +411,6 @@ func TestRemoveCheckInByTwoOfficersAtOnceTakesThePointsBackOnce(t *testing.T) {
 
 	if got := len(f.ledgerOf("ada")); got != 2 {
 		t.Errorf("%d ledger rows, want the grant and one removal", got)
-	}
-	if got := f.current("gbm"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
 	}
 }
 

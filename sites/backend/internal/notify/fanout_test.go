@@ -31,13 +31,11 @@ type slowMail struct {
 	started int
 	live    int
 	mostIn  int
-	order   []string // who each send was for, in the order they started
 }
 
 func (s *slowMail) Send(ctx context.Context, m mail.Message) error {
 	s.mu.Lock()
 	s.started++
-	s.order = append(s.order, m.To)
 	s.live++
 	s.mostIn = max(s.mostIn, s.live)
 	s.mu.Unlock()
@@ -135,7 +133,7 @@ func TestEventChangeOneSlowSendDoesNotStallTheRest(t *testing.T) {
 	r := rigWith(mailer)
 
 	start := time.Now()
-	got := r.n.EventChange(t.Context(), q, Moved, one(fallGBM, members(50)), nil, false)
+	got := r.n.EventChange(t.Context(), q, Moved, one(fallGBM, members(50)), false)
 	wall := time.Since(start)
 
 	if got != (Notice{Sent: 50, Channel: ChannelOff}) {
@@ -174,7 +172,7 @@ func TestEventChangeSpreadsAnEditsOccurrencesOverOnePoolAndLooksUpOptOutsOnce(t 
 	r := rigWith(mailer)
 
 	start := time.Now()
-	got := r.n.EventChange(t.Context(), q, Moved, series, nil, false)
+	got := r.n.EventChange(t.Context(), q, Moved, series, false)
 	wall := time.Since(start)
 
 	// m1 opted out: two sent and one skipped in each occurrence.
@@ -236,7 +234,7 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 		defer cancel()
 
 		start := time.Now()
-		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), nil, true)
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), true)
 
 		if wall := time.Since(start); wall > 2*time.Second {
 			t.Errorf("took %v for a deadline of 200ms", wall)
@@ -260,7 +258,7 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
 
-		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), nil, false)
+		got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(50)), false)
 
 		// Rounds of five go out until the deadline cuts the rest off. How many rounds
 		// fit depends on the machine, so this asks only for some sent and the rest
@@ -271,90 +269,10 @@ func TestEventChangeEndsWithItsDeadlineAndCountsWhatWasNotSentAsFailed(t *testin
 	})
 }
 
-// gated is a transport that holds one recipient's message until the others' have
-// gone out, as a slow promotion does while the rest of an edit waits behind it.
-type gated struct {
-	slow    string
-	others  int // how many other messages free the slow one
-	mu      sync.Mutex
-	freed   chan struct{}
-	done    int
-	slowEnd bool
-}
-
-func (g *gated) Send(ctx context.Context, m mail.Message) error {
-	if m.To == g.slow {
-		select {
-		case <-g.freed:
-			g.mu.Lock()
-			g.slowEnd = true
-			g.mu.Unlock()
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.done++; g.done == g.others {
-		close(g.freed)
-	}
-	return nil
-}
-
-// An edit's promotions and its invites are one queue for one set of senders. A
-// promotion that is slow holds one sender; the invites go out through the others,
-// and the promotion is not waited for before they start.
-func TestEventChangeSendsTheInvitesWhileAPromotionIsStillGoing(t *testing.T) {
-	pool, _ := testdb.New(t)
-	q := buzz.New(pool)
-	g := &gated{slow: "slow@example.com", others: 20, freed: make(chan struct{})}
-	r := rigWith(g)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	seated := []Promotion{{Event: fallGBM, Members: []Recipient{{ID: "slow", Email: "slow@example.com"}}}}
-
-	got := r.n.EventChange(ctx, q, Moved, one(fallGBM, members(20)), seated, false)
-
-	// The invites are counted; the promotion is not, and it went out too.
-	if got != (Notice{Sent: 20, Channel: ChannelOff}) {
-		t.Errorf("notice = %+v, want the 20 invites sent", got)
-	}
-	if !g.slowEnd {
-		t.Error("the promotion was not sent")
-	}
-}
-
 // hangs is a lookup that never answers: it ends only with the context it is given.
 func hangs(ctx context.Context) ([]Recipient, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
-}
-
-// The members an edit moved onto a seat do not depend on any lookup: they are queued
-// and sent before one, and while one hangs. A lookup that runs to the deadline of the
-// messages must not leave them unsent, for nothing tells them later.
-func TestEventChangeTellsThePromotedMembersWhileALookupHangsUntilTheDeadline(t *testing.T) {
-	pool, _ := testdb.New(t)
-	q := buzz.New(pool)
-	r := newRig()
-	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
-	defer cancel()
-	seated := []Promotion{{Event: fallGBM, Members: []Recipient{{ID: "p0", Email: "p0@example.com"}, {ID: "p1", Email: "p1@example.com"}, {ID: "p2", Email: "p2@example.com"}}}}
-
-	start := time.Now()
-	got := r.n.EventChange(ctx, q, Moved, one(fallGBM, hangs), seated, false)
-
-	if wall := time.Since(start); wall > 2*time.Second {
-		t.Errorf("took %v for a deadline of 400ms", wall)
-	}
-	// The lookup failed, which counts as one, and the three promotions went out.
-	if got != (Notice{Failed: 1, Channel: ChannelOff}) {
-		t.Errorf("notice = %+v", got)
-	}
-	if sent := tos(r.m.sent); !slices.Equal(sent, []string{"p0@example.com", "p1@example.com", "p2@example.com"}) {
-		t.Errorf("sent to %v, want the three promoted members", sent)
-	}
 }
 
 // A lookup has its own time, well under the deadline of the messages. The one that
@@ -372,7 +290,7 @@ func TestEventChangeLooksUpTheOccurrencesAfterOneThatHangs(t *testing.T) {
 	occurrences := []Occurrence{{Event: fallGBM, Recipients: hangs}, {Event: later, Recipients: members(3)}}
 
 	start := time.Now()
-	got := r.n.EventChange(ctx, q, Moved, occurrences, nil, false)
+	got := r.n.EventChange(ctx, q, Moved, occurrences, false)
 
 	if wall := time.Since(start); wall > 3*time.Second {
 		t.Errorf("took %v: the lookup that hangs should end at its own 100ms", wall)
@@ -419,7 +337,7 @@ func TestEventChangeSendsAnOccurrencesInvitesAsSoonAsItsLookupReturns(t *testing
 	defer cancel()
 
 	start := time.Now()
-	got := r.n.EventChange(ctx, q, Moved, series, nil, false)
+	got := r.n.EventChange(ctx, q, Moved, series, false)
 
 	if wall := time.Since(start); wall > 3*time.Second {
 		t.Errorf("took %v for a deadline of 1 s", wall)
@@ -450,52 +368,10 @@ func TestEventChangeStopsReadingWhenHalfOfItsTimeIsGone(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 
-	got := r.n.EventChange(ctx, q, Moved, series, nil, false)
+	got := r.n.EventChange(ctx, q, Moved, series, false)
 
 	if got.Sent < 3 || got.Sent > 6 || got.Failed < 3 {
 		t.Errorf("notice = %+v, want the first two occurrences' invites sent and the rest failed unread", got)
-	}
-}
-
-// A member's own message and the promotions share one set of senders: never more
-// than sendBatch on the wire, and the member's own is among the first to start, not
-// behind a line of promotions.
-func TestMemberChangeKeepsToSendBatchOnTheWireAndSendsTheMembersOwnFirst(t *testing.T) {
-	mailer := &slowMail{latency: func(string) time.Duration { return 100 * time.Millisecond }}
-	r := rigWith(mailer)
-	var line []Recipient
-	for i := range 12 {
-		line = append(line, Recipient{ID: fmt.Sprintf("p%d", i), Email: fmt.Sprintf("p%d@example.com", i)})
-	}
-	var ownSent bool
-	own := func(ctx context.Context) bool {
-		ownSent = r.n.PromotionInvite(ctx, fallGBM, "own@example.com")
-		return ownSent
-	}
-
-	got := r.n.MemberChange(t.Context(), fallGBM, own, line)
-
-	if !ownSent || got != (Notice{Sent: 12, Channel: ChannelOff}) {
-		t.Errorf("own sent %v, notice = %+v, want the 12 promotions sent and own too", ownSent, got)
-	}
-	if mailer.mostIn != sendBatch {
-		t.Errorf("%d sends on the wire at once, want %d: the member's own message is one of them", mailer.mostIn, sendBatch)
-	}
-	if i := slices.Index(mailer.order, "own@example.com"); i < 0 || i >= sendBatch {
-		t.Errorf("own message started %dth, want among the first %d: %v", i+1, sendBatch, mailer.order)
-	}
-}
-
-func TestMemberChangePromotionsEndWithTheCeiling(t *testing.T) {
-	r := rigWith(&slowMail{latency: func(string) time.Duration { return time.Hour }})
-	r.n.Ceiling = 100 * time.Millisecond
-	promoted := []Recipient{{ID: "a", Email: "a@example.com"}, {ID: "b", Email: "b@example.com"}}
-
-	start := time.Now()
-	got := r.n.MemberChange(t.Context(), fallGBM, nil, promoted)
-
-	if got != (Notice{Failed: 2, Channel: ChannelOff}) || time.Since(start) > 2*time.Second {
-		t.Errorf("notice = %+v after %v", got, time.Since(start))
 	}
 }
 

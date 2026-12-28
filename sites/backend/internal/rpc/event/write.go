@@ -41,9 +41,8 @@ const oldTabWindow = 30 * time.Second
 
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 
-// count is a number of events or members as the contract's int32. Every list it
-// counts is bounded, by 26 events of a series or by the 1000 members a promotion
-// moves, far below what an int32 holds.
+// count is a number of events as the contract's int32. Every list it counts is
+// bounded by the 26 events of a series, far below what an int32 holds.
 func count(n int) int32 { return int32(n) } //nolint:gosec // G115: see above.
 
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
@@ -57,26 +56,11 @@ func uniqueViolation(err error) bool {
 // iso is toISOString: "2026-10-20T22:00:00.000Z".
 func iso(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
-// seatsOf is what an audit row says of an event's seats.
-func seatsOf(row buzz.BuzzEvent) any {
-	if row.MaxCheckIns.Valid {
-		return row.MaxCheckIns.Int32
-	}
-	return "no limit"
-}
-
 func pgText(s *string) pgtype.Text {
 	if s == nil {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: *s, Valid: true}
-}
-
-func pgInt(n *int32) pgtype.Int4 {
-	if n == nil {
-		return pgtype.Int4{}
-	}
-	return pgtype.Int4{Int32: *n, Valid: true}
 }
 
 // inviteEvent is what a message about an event needs of it.
@@ -85,15 +69,12 @@ func inviteEvent(row buzz.BuzzEvent) notify.InviteEvent {
 }
 
 // toldOf is the occurrences an edit tells the members who RSVPed about, one for each
-// of rows, with the members that edit moved off its waitlist (promoted[i] for
-// rows[i]). Those are not in the occurrence's recipients: they are told by the
-// notice of their seat, and the one calendar entry of an event is not sent them
-// twice. Who RSVPed to all of them is read in one statement, by whichever occurrence
-// is asked first, and the others take their share, so an edit of a series reads once
-// however many occurrences it has. Only a read that succeeded is kept: one that
-// failed or hung costs the occurrence that asked, and the next asks again, under its
-// own time.
-func (s *Service) toldOf(rows []buzz.BuzzEvent, promoted [][]notify.Recipient) []notify.Occurrence {
+// of rows. Who RSVPed to all of them is read in one statement, by whichever
+// occurrence is asked first, and the others take their share, so an edit of a series
+// reads once however many occurrences it has. Only a read that succeeded is kept:
+// one that failed or hung costs the occurrence that asked, and the next asks again,
+// under its own time.
+func (s *Service) toldOf(rows []buzz.BuzzEvent) []notify.Occurrence {
 	ids := make([]string, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
@@ -124,9 +105,7 @@ func (s *Service) toldOf(rows []buzz.BuzzEvent, promoted [][]notify.Recipient) [
 			if err != nil {
 				return nil, err
 			}
-			return slices.DeleteFunc(slices.Clone(byEvent[row.ID]), func(m notify.Recipient) bool {
-				return slices.ContainsFunc(promoted[i], func(p notify.Recipient) bool { return p.ID == m.ID })
-			}), nil
+			return byEvent[row.ID], nil
 		}}
 	}
 	return out
@@ -147,7 +126,6 @@ func (s *Service) insertEvent(ctx context.Context, q *buzz.Queries, f form, star
 			StartsAt:    startsAt,
 			PointsValue: f.points,
 			CheckInCode: key,
-			MaxCheckIns: pgInt(f.seats),
 			CreatedById: createdBy,
 		})
 		if noRows(err) {
@@ -166,7 +144,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	m := req.Msg
-	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue())
 	rep, repeatProblems := parseRepeat(m.Repeat)
 	if problems = append(problems, repeatProblems...); len(problems) > 0 {
 		return nil, rpc.Invalid(problems...)
@@ -191,7 +169,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventS
 		}
 		first, last := created[0], created[len(created)-1]
 		action := "event.create"
-		after := map[string]any{"startsAt": iso(first.StartsAt), "points": first.PointsValue, "seats": seatsOf(first)}
+		after := map[string]any{"startsAt": iso(first.StartsAt), "points": first.PointsValue}
 		if rep != nil {
 			seriesID, err := q.NewSeriesID(ctx)
 			if err != nil {
@@ -218,7 +196,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[buzzv1.EventS
 	return connect.NewResponse(&buzzv1.EventServiceCreateResponse{
 		Id: first.ID, Title: first.Title, Description: textOf(first.Description), Location: textOf(first.Location),
 		StartsAt: ts(first.StartsAt), PointsValue: first.PointsValue, CheckInEnabled: first.CheckInEnabled,
-		MaxCheckIns: intOf(first.MaxCheckIns), CurrentCheckIns: first.CurrentCheckIns, ArchivedAt: tsOf(first.ArchivedAt),
+		ArchivedAt:  tsOf(first.ArchivedAt),
 		CreatedById: first.CreatedById, CreatedAt: ts(first.CreatedAt), UpdatedAt: tsOf(first.UpdatedAt),
 		Occurrences: count(len(created)),
 	}), nil
@@ -250,22 +228,21 @@ type values struct {
 	title, description, location string
 	startsAt                     int64
 	points                       int32
-	seats                        pgtype.Int4
 }
 
-func valuesOf(title string, description, location pgtype.Text, startsAt time.Time, points int32, seats pgtype.Int4) values {
+func valuesOf(title string, description, location pgtype.Text, startsAt time.Time, points int32) values {
 	// A browser's text box turns CRLF into LF.
 	clean := func(s string) string { return jstext.Trim(strings.ReplaceAll(s, "\r\n", "\n")) }
-	return values{clean(title), clean(description.String), clean(location.String), startsAt.UnixMilli(), points, seats}
+	return values{clean(title), clean(description.String), clean(location.String), startsAt.UnixMilli(), points}
 }
 
 // edited is which fields of the form an update changed, against the form as it
 // was opened. Every event written takes only these.
-type edited struct{ title, description, location, startsAt, points, seats bool }
+type edited struct{ title, description, location, startsAt, points bool }
 
 // formValues is a form the web sent back: as opened, or as an earlier save.
 func formValues(o *buzzv1.EventOpenedForm) values {
-	return valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue, pgInt(o.MaxCheckIns))
+	return valuesOf(o.Title, pgText(o.Description), pgText(o.Location), o.StartsAt.AsTime(), o.PointsValue)
 }
 
 // differs is which fields of a are not b's.
@@ -276,7 +253,6 @@ func differs(a, b values) edited {
 		location:    a.location != b.location,
 		startsAt:    a.startsAt != b.startsAt,
 		points:      a.points != b.points,
-		seats:       a.seats != b.seats,
 	}
 }
 
@@ -299,7 +275,6 @@ func changesFrom(base, lastSent, sent, now values) (edited, error) {
 		location:    onBase.location || onLast.location,
 		startsAt:    onBase.startsAt || onLast.startsAt,
 		points:      onBase.points || onLast.points,
-		seats:       onBase.seats || onLast.seats,
 	}
 	for _, field := range []struct {
 		name     string
@@ -310,7 +285,6 @@ func changesFrom(base, lastSent, sent, now values) (edited, error) {
 		{"location", changed.location && now.location != lastSent.location && now.location != sent.location},
 		{"time", changed.startsAt && now.startsAt != lastSent.startsAt && now.startsAt != sent.startsAt},
 		{"points", changed.points && now.points != lastSent.points && now.points != sent.points},
-		{"seats", changed.seats && now.seats != lastSent.seats && now.seats != sent.seats},
 	} {
 		if field.conflict {
 			return edited{}, changedSince(field.name)
@@ -319,12 +293,8 @@ func changesFrom(base, lastSent, sent, now values) (edited, error) {
 	return changed, nil
 }
 
-// edit is one event an update wrote: what it was, what it is, and who moved off
-// the waitlist onto the seats it gained.
-type edit struct {
-	before, row buzz.BuzzEvent
-	promoted    []notify.Recipient
-}
+// edit is one event an update wrote: what it was and what it is.
+type edit struct{ before, row buzz.BuzzEvent }
 
 // editRow is an event as an update writes it, one element of what EventEditMany
 // reads: its keys are the names that query gives its columns.
@@ -335,7 +305,6 @@ type editRow struct {
 	Location    *string   `json:"location"`
 	StartsAt    time.Time `json:"startsAt"`
 	PointsValue int32     `json:"pointsValue"`
-	MaxCheckIns *int32    `json:"maxCheckIns"`
 }
 
 // Update edits an event, or this one and the later ones of its series. Each takes
@@ -347,16 +316,14 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	m := req.Msg
-	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue(), m.MaxCheckIns)
+	f, problems := parseForm(s.now(), m.Title, m.Description, m.Location, m.StartsAt, m.GetPointsValue())
 	if len(problems) > 0 {
 		return nil, rpc.Invalid(problems...)
 	}
 	id, scope := m.Id, scopeOf(m.Scope)
 
 	// Everything below runs in one transaction with every affected event locked,
-	// so a check-in between the recount and the write cannot leave the counter
-	// low, and a cancel racing a capacity change cannot leave a seat empty with
-	// someone waiting.
+	// so two edits of the same events cannot cross.
 	var results []edit
 	mine := -1 // where the event named is in results
 	var landed buzz.BuzzEvent
@@ -372,7 +339,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			return notFound()
 		}
 		target := locked[i]
-		now := valuesOf(target.Title, target.Description, target.Location, target.StartsAt, target.PointsValue, target.MaxCheckIns)
+		now := valuesOf(target.Title, target.Description, target.Location, target.StartsAt, target.PointsValue)
 		// A web build that sends no opened form compares with the event as it is.
 		base := now
 		if o := m.Opened; o != nil {
@@ -421,7 +388,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			lastSent = formValues(newest)
 		}
 
-		sent := valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points, pgInt(f.seats))
+		sent := valuesOf(f.title, pgText(f.description), pgText(f.location), f.startsAt, f.points)
 		changed, err := changesFrom(base, lastSent, sent, now)
 		if err != nil {
 			return err
@@ -439,7 +406,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		var writes []editRow        // what each becomes
 		for _, current := range locked {
 			// The event named is written even with nothing to change: the write
-			// stamps it and recounts its seats.
+			// stamps it.
 			next, touched := current, current.ID == id
 			fields := later
 			if current.ID == id {
@@ -456,9 +423,6 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			}
 			if fields.points {
 				next.PointsValue, touched = f.points, true
-			}
-			if fields.seats {
-				next.MaxCheckIns, touched = pgInt(f.seats), true
 			}
 			if fields.startsAt {
 				next.StartsAt, touched = f.startsAt, true
@@ -479,20 +443,13 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			before = append(before, current)
 			writes = append(writes, editRow{
 				ID: next.ID, Title: next.Title, Description: textOf(next.Description), Location: textOf(next.Location),
-				StartsAt: next.StartsAt, PointsValue: next.PointsValue, MaxCheckIns: intOf(next.MaxCheckIns),
+				StartsAt: next.StartsAt, PointsValue: next.PointsValue,
 			})
 		}
 
 		// The rows stay locked until the commit, so what happens from here to it is
 		// the time every scan, RSVP and officer at these events waits. Each step is
 		// one statement for all the occurrences, not a few for each of them.
-		//
-		// Uncapped check-ins skip the counter entirely, because a shared counter is a
-		// row every scanner has to serialise on. So the moment a capacity is added
-		// the counter may be stale, and the gate it feeds would admit past the limit.
-		// Recomputing it from the rows that actually exist, under the row lock (the
-		// write does it for every event that has seats), is what makes the fast path
-		// safe to turn back off.
 		payload, err := json.Marshal(writes)
 		if err != nil {
 			return err
@@ -514,20 +471,11 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 			rows[i] = row
 		}
 
-		// Whoever has been waiting longest gets the free seats now: seats added or the
-		// limit lifted, an event that had started moved to a time that has not, or
-		// seats freed while it could not give them away. Nothing moves for an event
-		// that is over or archived, or when no seat is free or nobody waits, so every
-		// edit may ask.
-		promoted, err := s.promoteManyInSavepoint(ctx, tx, rows, s.now())
-		if err != nil {
-			return err
-		}
 		for i, was := range before {
 			if was.ID == id {
 				mine = i
 			}
-			results = append(results, edit{before: was, row: rows[i], promoted: promoted[was.ID]})
+			results = append(results, edit{before: was, row: rows[i]})
 		}
 
 		return auditUpdate(ctx, q, caller.ID, saveID, results, mine, scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(results) > 1)
@@ -536,7 +484,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	if landedCount > 0 {
-		return updated(landed, notify.NoNotice.Proto(), landedCount, 0), nil
+		return updated(landed, notify.NoNotice.Proto(), landedCount), nil
 	}
 
 	// Members who RSVPed have the old time or place on their calendar. Past
@@ -548,44 +496,35 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[buzzv1.EventS
 	// wait and the commit, as the TypeScript's Date.now() is.
 	now := s.now()
 	var movedRows []buzz.BuzzEvent
-	var movedPromoted [][]notify.Recipient
 	for _, r := range results {
 		shifted := r.before.StartsAt.UnixMilli() != r.row.StartsAt.UnixMilli() || r.before.Location != r.row.Location
 		if !shifted || r.row.ArchivedAt.Valid || r.row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		movedRows, movedPromoted = append(movedRows, r.row), append(movedPromoted, r.promoted)
+		movedRows = append(movedRows, r.row)
 	}
-	moved := s.toldOf(movedRows, movedPromoted)
-	// Every member the edit moved is told, however long the mail server takes: the
+	moved := s.toldOf(movedRows)
+	// Every member who RSVPed is told, however long the mail server takes: the
 	// handler keeps sending past the web's 15 s abort. One ceiling, under the
-	// server's WriteTimeout, ends a server that hung. The members who got a seat are
-	// told first, and with the rest through one set of senders, so a slow promotion
-	// of one occurrence does not hold up the others.
+	// server's WriteTimeout, ends a server that hung.
 	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
-	var promoted int32
-	var seated []notify.Promotion
-	for _, r := range results {
-		promoted += count(len(r.promoted))
-		seated = append(seated, notify.Promotion{Event: inviteEvent(r.row), Members: r.promoted})
-	}
 	invites := notify.NoNotice
-	if len(moved) > 0 || promoted > 0 {
-		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, seated, true)
+	if len(moved) > 0 {
+		invites = s.notify.EventChange(ctx, s.q, notify.Moved, moved, true)
 	}
 
-	return updated(results[mine].row, invites.Proto(), count(len(results)), promoted), nil
+	return updated(results[mine].row, invites.Proto(), count(len(results))), nil
 }
 
 // updated is Update's answer: the event named, and what the edit did.
-func updated(row buzz.BuzzEvent, invites *buzzv1.Notice, occurrences, promoted int32) *connect.Response[buzzv1.EventServiceUpdateResponse] {
+func updated(row buzz.BuzzEvent, invites *buzzv1.Notice, occurrences int32) *connect.Response[buzzv1.EventServiceUpdateResponse] {
 	return connect.NewResponse(&buzzv1.EventServiceUpdateResponse{
 		Id: row.ID, Title: row.Title, Description: textOf(row.Description), Location: textOf(row.Location),
 		StartsAt: ts(row.StartsAt), PointsValue: row.PointsValue, CheckInEnabled: row.CheckInEnabled,
-		MaxCheckIns: intOf(row.MaxCheckIns), CurrentCheckIns: row.CurrentCheckIns, ArchivedAt: tsOf(row.ArchivedAt),
+		ArchivedAt:  tsOf(row.ArchivedAt),
 		CreatedById: row.CreatedById, CreatedAt: ts(row.CreatedAt), UpdatedAt: tsOf(row.UpdatedAt),
-		Invites: invites, Occurrences: occurrences, Promoted: promoted,
+		Invites: invites, Occurrences: occurrences,
 	})
 }
 
@@ -623,9 +562,6 @@ func auditUpdate(ctx context.Context, q *buzz.Queries, actor, saveID string, res
 	if was.PointsValue != row.PointsValue {
 		pair("points", was.PointsValue, row.PointsValue)
 	}
-	if was.MaxCheckIns != row.MaxCheckIns {
-		pair("seats", seatsOf(was), seatsOf(row))
-	}
 	if was.Description != row.Description {
 		pair("description", nil, "changed")
 	}
@@ -633,7 +569,7 @@ func auditUpdate(ctx context.Context, q *buzz.Queries, actor, saveID string, res
 	later := slices.ContainsFunc(results, func(r edit) bool {
 		return r.row.ID != row.ID && (r.before.Title != r.row.Title || r.before.Description != r.row.Description ||
 			r.before.Location != r.row.Location || !r.before.StartsAt.Equal(r.row.StartsAt) ||
-			r.before.PointsValue != r.row.PointsValue || r.before.MaxCheckIns != r.row.MaxCheckIns)
+			r.before.PointsValue != r.row.PointsValue)
 	})
 	if len(before) == 0 && !later {
 		return nil
@@ -706,7 +642,6 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 
 	var shown buzz.BuzzEvent
 	var changes []buzz.BuzzEvent
-	var promoted [][]notify.Recipient // who a restore moved onto seats, for each of changes
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := lockOccurrences(ctx, q, id, scope)
@@ -737,21 +672,6 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 			changes = append(changes, row)
 		}
 
-		// A cancel while it was archived freed seats it could not give away, so a
-		// restore gives them to whoever has waited longest. The rows stay locked
-		// until the commit, so as in Update the line of every occurrence is moved by
-		// one statement in one savepoint, once all of them are written.
-		promoted = make([][]notify.Recipient, len(changes))
-		if !archive && len(changes) > 0 {
-			moved, err := s.promoteManyInSavepoint(ctx, tx, changes, s.now())
-			if err != nil {
-				return err
-			}
-			for i, row := range changes {
-				promoted[i] = moved[row.ID]
-			}
-		}
-
 		if len(changes) > 0 {
 			action, after := "event.archive", map[string]any{"archived": archive}
 			if scope == buzzv1.EventScope_EVENT_SCOPE_FUTURE && len(changes) > 1 {
@@ -779,25 +699,19 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[buzzv1.E
 		change = notify.Cancelled
 	}
 	var toldRows []buzz.BuzzEvent
-	var toldPromoted [][]notify.Recipient
-	for i, row := range changes {
+	for _, row := range changes {
 		if row.StartsAt.UnixMilli() <= now.UnixMilli() {
 			continue
 		}
-		toldRows, toldPromoted = append(toldRows, row), append(toldPromoted, promoted[i])
+		toldRows = append(toldRows, row)
 	}
-	told := s.toldOf(toldRows, toldPromoted)
-	// Every member is told, as in Update: one ceiling, and the promotions first and
-	// through the same senders.
+	told := s.toldOf(toldRows)
+	// Every member is told, as in Update, under one ceiling.
 	ctx, cancel := s.notify.WithCeiling(ctx)
 	defer cancel()
-	var seated []notify.Promotion
-	for i, row := range changes {
-		seated = append(seated, notify.Promotion{Event: inviteEvent(row), Members: promoted[i]})
-	}
 	invites := notify.NoNotice
-	if len(told) > 0 || slices.ContainsFunc(promoted, func(m []notify.Recipient) bool { return len(m) > 0 }) {
-		invites = s.notify.EventChange(ctx, s.q, change, told, seated, true)
+	if len(told) > 0 {
+		invites = s.notify.EventChange(ctx, s.q, change, told, true)
 	}
 	return connect.NewResponse(&buzzv1.EventServiceSetArchivedResponse{
 		Id: shown.ID, ArchivedAt: tsOf(shown.ArchivedAt), Occurrences: count(len(changes)), Invites: invites.Proto(),

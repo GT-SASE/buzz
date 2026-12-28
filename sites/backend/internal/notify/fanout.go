@@ -22,8 +22,8 @@ const sendBatch = 5
 // and the answer come out of the same 15 s.
 const DefaultBudget = 8 * time.Second
 
-// DefaultCeiling is the longest the messages that must not be lost keep sending: an
-// officer's edit, and the members an RSVP or cancel moved onto a seat. It sits under
+// DefaultCeiling is the longest the messages that must not be lost keep sending,
+// those of an officer's edit. It sits under
 // the 60 s WriteTimeout of the server (cmd/server/main.go, which
 // TestDefaultCeilingIsUnderTheServersWriteTimeout reads), so a mail server that has
 // hung cannot hold the handler past it. It is not a budget to answer in: an edit can
@@ -44,9 +44,7 @@ const answerSlack = time.Second
 // change has committed: it ends after the notifier's Budget (DefaultBudget when
 // zero), or a second before the request's own deadline when that comes first, so
 // the member gets an answer inside the web's 15 s. The request's cancellation does
-// not reach it, because the change has committed and must still be announced. A
-// message not sent when it ends counts as failed in the Notice. The members it
-// moved onto a seat are not under it: see WithCeiling.
+// not reach it, because the change has committed and must still be announced.
 func (n *Notifier) WithBudget(ctx context.Context) (context.Context, context.CancelFunc) {
 	end := time.Now().Add(cmp.Or(n.Budget, DefaultBudget))
 	if d, ok := ctx.Deadline(); ok && d.Add(-answerSlack).Before(end) {
@@ -56,8 +54,7 @@ func (n *Notifier) WithBudget(ctx context.Context) (context.Context, context.Can
 }
 
 // WithCeiling is ctx for every message that must not be lost after a change has
-// committed: an officer's edit, and the members an RSVP or cancel moved onto a seat.
-// It ends after the notifier's Ceiling (DefaultCeiling when zero). The request's
+// committed: an officer's edit. It ends after the notifier's Ceiling (DefaultCeiling when zero). The request's
 // cancellation and its own deadline, the web's 15 s, do not reach it: the change has
 // committed, and every member it moved must still be told. A message not sent when
 // it ends counts as failed in the Notice.
@@ -78,9 +75,7 @@ func detach(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithDeadline(ctx, d)
 }
 
-// job is one message and the context it goes out under. Messages that answer to
-// different deadlines (a member's own, and the promotions that must not be lost)
-// can share one set of senders.
+// job is one message and the context it goes out under.
 type job struct {
 	ctx  context.Context
 	send func(context.Context) bool

@@ -560,9 +560,12 @@ type ChapterServiceOverviewResponse_NextEvent struct {
 	Location        *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
 	CheckInEnabled  bool                   `protobuf:"varint,5,opt,name=check_in_enabled,json=checkInEnabled,proto3" json:"check_in_enabled,omitempty"`
 	CurrentCheckIns int32                  `protobuf:"varint,6,opt,name=current_check_ins,json=currentCheckIns,proto3" json:"current_check_ins,omitempty"`
-	MaxCheckIns     *int32                 `protobuf:"varint,7,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Never set: there is no seat limit.
+	//
+	// Deprecated: Marked as deprecated in buzz/v1/chapter.proto.
+	MaxCheckIns   *int32 `protobuf:"varint,7,opt,name=max_check_ins,json=maxCheckIns,proto3,oneof" json:"max_check_ins,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChapterServiceOverviewResponse_NextEvent) Reset() {
@@ -637,6 +640,7 @@ func (x *ChapterServiceOverviewResponse_NextEvent) GetCurrentCheckIns() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in buzz/v1/chapter.proto.
 func (x *ChapterServiceOverviewResponse_NextEvent) GetMaxCheckIns() int32 {
 	if x != nil && x.MaxCheckIns != nil {
 		return *x.MaxCheckIns
@@ -870,7 +874,7 @@ var File_buzz_v1_chapter_proto protoreflect.FileDescriptor
 const file_buzz_v1_chapter_proto_rawDesc = "" +
 	"\n" +
 	"\x15buzz/v1/chapter.proto\x12\abuzz.v1\x1a\x1bbuf/validate/validate.proto\x1a\x15buzz/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1f\n" +
-	"\x1dChapterServiceOverviewRequest\"\x8a\a\n" +
+	"\x1dChapterServiceOverviewRequest\"\x8e\a\n" +
 	"\x1eChapterServiceOverviewResponse\x12I\n" +
 	"\amembers\x18\x01 \x01(\v2/.buzz.v1.ChapterServiceOverviewResponse.MembersR\amembers\x12M\n" +
 	"\tcheck_ins\x18\x02 \x01(\v20.buzz.v1.ChapterServiceOverviewResponse.CheckInsR\bcheckIns\x12F\n" +
@@ -888,15 +892,15 @@ const file_buzz_v1_chapter_proto_rawDesc = "" +
 	"\x05total\x18\x01 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04past\x18\x02 \x01(\x05R\x04past\x12\x1a\n" +
 	"\bupcoming\x18\x03 \x01(\x05R\bupcoming\x12-\n" +
-	"\x12average_attendance\x18\x04 \x01(\x01R\x11averageAttendance\x1a\xa9\x02\n" +
+	"\x12average_attendance\x18\x04 \x01(\x01R\x11averageAttendance\x1a\xad\x02\n" +
 	"\tNextEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x127\n" +
 	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1f\n" +
 	"\blocation\x18\x04 \x01(\tH\x00R\blocation\x88\x01\x01\x12(\n" +
 	"\x10check_in_enabled\x18\x05 \x01(\bR\x0echeckInEnabled\x12*\n" +
-	"\x11current_check_ins\x18\x06 \x01(\x05R\x0fcurrentCheckIns\x12'\n" +
-	"\rmax_check_ins\x18\a \x01(\x05H\x01R\vmaxCheckIns\x88\x01\x01B\v\n" +
+	"\x11current_check_ins\x18\x06 \x01(\x05R\x0fcurrentCheckIns\x12+\n" +
+	"\rmax_check_ins\x18\a \x01(\x05B\x02\x18\x01H\x01R\vmaxCheckIns\x88\x01\x01B\v\n" +
 	"\t_locationB\x10\n" +
 	"\x0e_max_check_ins\"i\n" +
 	"\x1fChapterServiceAttendanceRequest\x12;\n" +

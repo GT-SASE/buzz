@@ -21,7 +21,7 @@ import (
 func stamp(t time.Time) *timestamppb.Timestamp { return timestamppb.New(t) }
 
 // newEvent is a create request that is valid: an event of 10 points a day from
-// now, with no seats limit.
+// now.
 func newEvent(title string) *buzzv1.EventServiceCreateRequest {
 	return &buzzv1.EventServiceCreateRequest{Title: title, StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10))}
 }
@@ -252,14 +252,9 @@ func (f *fixture) startsAtOf(id string) (at time.Time) {
 	return at
 }
 
-// going is who has a seat at an event, by id.
+// going is who has RSVPed to an event, by id.
 func (f *fixture) going(id string) []string {
 	return f.ids(`SELECT "userId" FROM buzz_event_rsvp WHERE "eventId" = $1 ORDER BY "userId"`, id)
-}
-
-// waiting is who is on the waitlist of an event, in line order.
-func (f *fixture) waiting(id string) []string {
-	return f.ids(`SELECT "userId" FROM buzz_event_waitlist WHERE "eventId" = $1 ORDER BY "createdAt", "userId"`, id)
 }
 
 func (f *fixture) ids(sql string, args ...any) []string {

@@ -22,8 +22,8 @@ service EventService {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
 
-  // GetById is one event with its door list, RSVPs and waitlist. It answers
-  // NotFound for an event that does not exist.
+  // GetById is one event with its door list and RSVPs. It answers NotFound for
+  // an event that does not exist.
   rpc GetById(EventServiceGetByIdRequest) returns (EventServiceGetByIdResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -52,15 +52,13 @@ service EventService {
   }
 
   // RsvpState is what the public pages need to draw an RSVP button for each of
-  // the given events: which the caller is going to, which they wait on (and
-  // their place in line), and which are full.
+  // the given events: which the caller is going to.
   rpc RsvpState(EventServiceRsvpStateRequest) returns (EventServiceRsvpStateResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
 
   // Upcoming is what is still open, marked with whether the caller went or
-  // RSVPed: the next 80, and any later one the caller has an RSVP or a
-  // waitlist place on.
+  // RSVPed: the next 80, and any later one the caller has an RSVP on.
   rpc Upcoming(EventServiceUpcomingRequest) returns (EventServiceUpcomingResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
@@ -89,8 +87,7 @@ service EventService {
   // Update edits an event, or this one and the later ones of its series. The
   // event named takes the whole form; a later one takes only what changed. A
   // changed time or place of an event that has not started sends the members who
-  // RSVPed an updated calendar entry, after the commit. More seats move the
-  // waitlist up.
+  // RSVPed an updated calendar entry, after the commit.
   rpc Update(EventServiceUpdateRequest) returns (EventServiceUpdateResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -142,16 +139,13 @@ service EventService {
   }
 
   // Rsvp says the caller plans to come, before the event starts. A repeat is a
-  // no-op. An event with seats takes RSVPs until they are gone and then a
-  // waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
-  // CancelRsvp shares.
+  // no-op. It holds no seat: check-in is never limited. It takes one of the
+  // caller's 20 RSVP tokens a minute, which CancelRsvp shares.
   rpc Rsvp(EventServiceRsvpRequest) returns (EventServiceRsvpResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
 
-  // CancelRsvp gives up the caller's seat, or their place in line. A freed seat
-  // goes to the first member on the waitlist in the same transaction, who is
-  // told after it commits.
+  // CancelRsvp takes the caller's RSVP back.
   rpc CancelRsvp(EventServiceCancelRsvpRequest) returns (EventServiceCancelRsvpResponse) {
     option (buzz.v1.access) = ACCESS_MEMBER;
   }
@@ -211,8 +205,8 @@ message EventListed {
   int32 points_value = 6;
   // The effective state: a past event is always closed, whatever was stored.
   bool check_in_enabled = 7;
-  // Unset means uncapped.
-  optional int32 max_check_ins = 8;
+  // Never set: there is no seat limit.
+  optional int32 max_check_ins = 8 [deprecated = true];
   google.protobuf.Timestamp archived_at = 9;
   int32 attendees = 10;
   // Unset for an event that is in no series.
@@ -236,8 +230,9 @@ message EventDetail {
   int32 points_value = 6;
   // The effective state, as in EventListed.
   bool check_in_enabled = 7;
-  optional int32 max_check_ins = 8;
-  int32 current_check_ins = 9;
+  // Never set, like current_check_ins: there is no seat limit.
+  optional int32 max_check_ins = 8 [deprecated = true];
+  int32 current_check_ins = 9 [deprecated = true];
   google.protobuf.Timestamp archived_at = 10;
   string created_by_id = 11;
   google.protobuf.Timestamp created_at = 12;
@@ -254,8 +249,7 @@ message EventCheckInRow {
   google.protobuf.Timestamp checked_in_at = 6;
 }
 
-// EventSignup is a member on an event's RSVP list or waitlist, with when they
-// joined it.
+// EventSignup is a member on an event's RSVP list, with when they joined it.
 message EventSignup {
   string user_id = 1;
   optional string name = 2;
@@ -284,17 +278,16 @@ message EventUpcoming {
   google.protobuf.Timestamp starts_at = 5;
   int32 points_value = 6;
   bool check_in_enabled = 7;
-  optional int32 max_check_ins = 8;
+  // Never set, like seats_left, waitlist_position and full: there is no seat
+  // limit.
+  optional int32 max_check_ins = 8 [deprecated = true];
   // When the caller checked in. Unset if they have not.
   google.protobuf.Timestamp attended_at = 9;
   // When the caller RSVPed. Unset if they have not.
   google.protobuf.Timestamp rsvped_at = 10;
-  // Unset for an uncapped event.
-  optional int32 seats_left = 11;
-  // The caller's place in line (1 is next). Unset when they are not waiting.
-  optional int32 waitlist_position = 12;
-  // Capped, full, and the caller is not going.
-  bool full = 13;
+  optional int32 seats_left = 11 [deprecated = true];
+  optional int32 waitlist_position = 12 [deprecated = true];
+  bool full = 13 [deprecated = true];
   // Whether a new RSVP is taken: not from the start time on, though the list
   // keeps the event a day more, and never for a reminder.
   bool rsvp_open = 14;
@@ -315,12 +308,13 @@ message EventHomeUpcoming {
   google.protobuf.Timestamp starts_at = 5;
   int32 points_value = 6;
   bool check_in_enabled = 7;
-  optional int32 max_check_ins = 8;
+  // Never set, like seats_left, waitlist_position and full.
+  optional int32 max_check_ins = 8 [deprecated = true];
   google.protobuf.Timestamp attended_at = 9;
   google.protobuf.Timestamp rsvped_at = 10;
-  optional int32 seats_left = 11;
-  optional int32 waitlist_position = 12;
-  bool full = 13;
+  optional int32 seats_left = 11 [deprecated = true];
+  optional int32 waitlist_position = 12 [deprecated = true];
+  bool full = 13 [deprecated = true];
   bool check_in_open = 14;
 }
 
@@ -355,8 +349,8 @@ message EventServiceGetByIdResponse {
   EventDetail event = 1;
   // Unset for an event that is in no series.
   EventSeries series = 2;
-  // In line order.
-  repeated EventSignup waitlist = 3;
+  // Never set.
+  repeated EventSignup waitlist = 3 [deprecated = true];
   // Newest check-in first, one page.
   repeated EventCheckInRow roster = 4;
   // Every check-in, not only this page.
@@ -423,17 +417,18 @@ message EventServiceRsvpStateRequest {
 }
 
 message EventServiceRsvpStateResponse {
-  // An event the caller is waiting on, and their place in line (1 is next).
+  // Never sent.
   message Waiting {
+    option deprecated = true;
     string event_id = 1;
     int32 position = 2;
   }
 
-  // Events the caller has a seat at.
+  // Events the caller has RSVPed to.
   repeated string going = 1;
-  repeated Waiting waitlisted = 2;
-  // Events that are capped, full, and not the caller's.
-  repeated string full = 3;
+  // Both never set.
+  repeated Waiting waitlisted = 2 [deprecated = true];
+  repeated string full = 3 [deprecated = true];
 }
 
 message EventServiceUpcomingRequest {}
@@ -536,11 +531,8 @@ message EventServiceCreateRequest {
       lte: 100
     }
   ];
-  // Seats, 1 to 10000. Unset is uncapped.
-  optional int32 max_check_ins = 6 [(buf.validate.field).int32 = {
-    gte: 1
-    lte: 10000
-  }];
+  // Not read: there is no seat limit. A form from before may still send one.
+  optional int32 max_check_ins = 6 [deprecated = true];
   // Unset makes one event.
   EventRepeat repeat = 7;
 }
@@ -555,8 +547,9 @@ message EventServiceCreateResponse {
   google.protobuf.Timestamp starts_at = 5;
   int32 points_value = 6;
   bool check_in_enabled = 7;
-  optional int32 max_check_ins = 8;
-  int32 current_check_ins = 9;
+  // Never set, like current_check_ins.
+  optional int32 max_check_ins = 8 [deprecated = true];
+  int32 current_check_ins = 9 [deprecated = true];
   google.protobuf.Timestamp archived_at = 10;
   string created_by_id = 11;
   google.protobuf.Timestamp created_at = 12;
@@ -583,11 +576,8 @@ message EventServiceUpdateRequest {
       lte: 100
     }
   ];
-  // Seats, 1 to 10000. Unset is uncapped, and clears a limit.
-  optional int32 max_check_ins = 7 [(buf.validate.field).int32 = {
-    gte: 1
-    lte: 10000
-  }];
+  // Not read, as in EventServiceCreateRequest.
+  optional int32 max_check_ins = 7 [deprecated = true];
   // Unset is one.
   EventScope scope = 8 [(buf.validate.field).enum.defined_only = true];
   // The form as it was loaded. Only what differs from it is written, and a field
@@ -617,7 +607,8 @@ message EventOpenedForm {
   optional string location = 3;
   google.protobuf.Timestamp starts_at = 4;
   int32 points_value = 5;
-  optional int32 max_check_ins = 6;
+  // Not read.
+  optional int32 max_check_ins = 6 [deprecated = true];
 }
 
 // EventServiceUpdateResponse is the event as the table holds it now, but for its
@@ -630,8 +621,9 @@ message EventServiceUpdateResponse {
   google.protobuf.Timestamp starts_at = 5;
   int32 points_value = 6;
   bool check_in_enabled = 7;
-  optional int32 max_check_ins = 8;
-  int32 current_check_ins = 9;
+  // Never set, like current_check_ins and promoted.
+  optional int32 max_check_ins = 8 [deprecated = true];
+  int32 current_check_ins = 9 [deprecated = true];
   google.protobuf.Timestamp archived_at = 10;
   string created_by_id = 11;
   google.protobuf.Timestamp created_at = 12;
@@ -641,8 +633,7 @@ message EventServiceUpdateResponse {
   Notice invites = 14;
   // How many events the edit wrote.
   int32 occurrences = 15;
-  // How many members moved off the waitlist onto a seat the edit made.
-  int32 promoted = 16;
+  int32 promoted = 16 [deprecated = true];
 }
 
 message EventServiceSetCheckInEnabledRequest {
@@ -747,12 +738,11 @@ message EventServiceRsvpRequest {
 
 message EventServiceRsvpResponse {
   string event_id = 1;
-  // The caller has a seat.
+  // Always true: the RSVP is in.
   bool rsvped = 2;
-  // The caller is in line for one.
-  bool waitlisted = 3;
-  // Their place in line (1 is next). Unset when they are not waiting.
-  optional int32 waitlist_position = 4;
+  // Both never set.
+  bool waitlisted = 3 [deprecated = true];
+  optional int32 waitlist_position = 4 [deprecated = true];
   // A calendar entry was sent to the caller's email.
   bool invited = 5;
 }
@@ -763,7 +753,7 @@ message EventServiceCancelRsvpRequest {
 
 message EventServiceCancelRsvpResponse {
   string event_id = 1;
-  // Always false: the caller has no seat now.
+  // Always false: the caller has no RSVP now.
   bool rsvped = 2;
   // A cancellation was sent to the caller's email.
   bool uninvited = 3;

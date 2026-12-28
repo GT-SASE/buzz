@@ -143,7 +143,7 @@ func TestElectionsCronAnnouncesWhatItOpens(t *testing.T) {
 	n := &notify.Notifier{Mail: &mail.Mailer{User: "chapter" + "@example.com", Transport: out}}
 	secret := strings.Repeat("c", 40)
 	engine := newEngine(build{}, nil)
-	mountCron(engine, cronFlow(pool, n), cronSweep(pool, n), secret)
+	mountCron(engine, cronFlow(pool, n), cronSweep(pool), secret)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, electionsPath, http.NoBody)
 	req.Header.Set("Authorization", "Bearer "+secret)

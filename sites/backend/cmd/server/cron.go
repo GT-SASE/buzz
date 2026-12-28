@@ -59,13 +59,12 @@ func mountCron(engine *gin.Engine, flows *flow.Flow, sweep func(context.Context)
 	})))
 }
 
-// cronSweep is the sweep the cron runs, with the live notifier for the seats it
-// gives away. It is nil with no database.
-func cronSweep(pool *pgxpool.Pool, n *notify.Notifier) func(context.Context) error {
+// cronSweep is the sweep the cron runs. It is nil with no database.
+func cronSweep(pool *pgxpool.Pool) func(context.Context) error {
 	if pool == nil {
 		return nil
 	}
-	return member.New(pool, newEvent(pool, n)).Sweep
+	return member.New(pool).Sweep
 }
 
 // cronFlow is the flow the cron and the drain route run: on the live pool, and
