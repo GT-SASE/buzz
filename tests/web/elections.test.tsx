@@ -656,6 +656,8 @@ describe("the officer's elections page", () => {
       name: "Approve Ada for President",
     });
 
+    expect(approve.hasAttribute("aria-haspopup")).toBe(false);
+
     setSystemTime(new Date("2099-11-06T00:00:00Z"));
     try {
       await user.click(approve);

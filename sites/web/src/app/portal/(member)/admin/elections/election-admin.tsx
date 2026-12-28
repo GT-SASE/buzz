@@ -275,6 +275,12 @@ function Approve({
         tone="primary"
         disabled={disabled}
         aria-label={`Approve ${name} for ${position}`}
+        // The trigger announces a dialog; an ordinary approval opens none.
+        {...(!opensOnApproval(election) && {
+          "aria-haspopup": undefined,
+          "aria-expanded": undefined,
+          "aria-controls": undefined,
+        })}
         onClick={(event) => {
           if (opensOnApproval(election)) return;
           // Keeps the dialog shut.
