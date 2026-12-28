@@ -409,7 +409,7 @@ function ElectionPanel({
                             {candidate.email}
                           </p>
                         </div>
-                        {showCounts ? (
+                        {showCounts && candidate.status === "approved" ? (
                           <span className="text-navy-deep font-bold tabular-nums">
                             {candidate.votes} {unit}
                           </span>

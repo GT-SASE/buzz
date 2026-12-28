@@ -629,6 +629,36 @@ describe("the officer's elections page", () => {
     });
   });
 
+  it("counts votes only for who was on the ballot", async () => {
+    const nominee = (name: string, status: CandidateStatus, votes: number) => ({
+      id: name,
+      name,
+      email: `${name}@gatech.edu`,
+      statement: "Hi",
+      status,
+      votes,
+    });
+    listed = election(ElectionPhase.CLOSED, {
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            nominee("Ada", CandidateStatus.APPROVED, 3),
+            nominee("Bo", CandidateStatus.REJECTED, 0),
+            nominee("Cy", CandidateStatus.PENDING, 0),
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    expect(await screen.findByText("3 votes")).toBeTruthy();
+    expect(screen.queryByText("0 votes")).toBeNull();
+    expect(screen.getByText("rejected")).toBeTruthy();
+    expect(screen.getByText("pending")).toBeTruthy();
+  });
+
   it("names the nominee on each review button, and says what the review did", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING, {
