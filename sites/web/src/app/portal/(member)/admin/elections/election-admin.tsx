@@ -243,31 +243,23 @@ function opensOnApproval({ phase, opensAt, closesAt, positions }: Election) {
   );
 }
 
-/** Approve, asking first when that would open voting. */
+/**
+ * Approve, asking first when that would open voting. Decided on the click: the
+ * opening time can pass while the page is open.
+ */
 function Approve({
   name,
   position,
-  asks,
+  election,
   disabled,
   onApprove,
 }: {
   name: string;
   position: string;
-  asks: boolean;
+  election: Election;
   disabled: boolean;
   onApprove: () => void;
 }) {
-  const button = (
-    <Action
-      tone="primary"
-      disabled={disabled}
-      aria-label={`Approve ${name} for ${position}`}
-      onClick={asks ? undefined : onApprove}
-    >
-      Approve
-    </Action>
-  );
-  if (!asks) return button;
   return (
     <ConfirmDialog
       title={`Approve ${name} and open voting?`}
@@ -275,7 +267,19 @@ function Approve({
       action="Approve and open voting"
       onConfirm={onApprove}
     >
-      {button}
+      <Action
+        tone="primary"
+        disabled={disabled}
+        aria-label={`Approve ${name} for ${position}`}
+        onClick={(event) => {
+          if (opensOnApproval(election)) return;
+          // Keeps the dialog shut.
+          event.preventDefault();
+          onApprove();
+        }}
+      >
+        Approve
+      </Action>
     </ConfirmDialog>
   );
 }
@@ -428,7 +432,7 @@ function ElectionPanel({
                             <Approve
                               name={candidate.name ?? candidate.email}
                               position={position.title}
-                              asks={approvalOpens}
+                              election={election}
                               disabled={busy}
                               onApprove={() =>
                                 review.mutate({

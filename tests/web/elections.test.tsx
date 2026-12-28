@@ -17,6 +17,7 @@ import {
   expect,
   it,
   mock,
+  setSystemTime,
   vi,
 } from "bun:test";
 
@@ -627,6 +628,41 @@ describe("the officer's elections page", () => {
       candidateId: "c1",
       status: CandidateStatus.APPROVED,
     });
+  });
+
+  it("asks when the opening time passed while the page was open", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      opensAt: at("2099-11-05T19:00:00Z"),
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            {
+              id: "c1",
+              name: "Ada",
+              email: "ada@gatech.edu",
+              statement: "Hi",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+    const approve = await screen.findByRole("button", {
+      name: "Approve Ada for President",
+    });
+
+    setSystemTime(new Date("2099-11-06T00:00:00Z"));
+    try {
+      await user.click(approve);
+      await confirmButton("Approve and open voting");
+      expect(handlers.setCandidateStatus).not.toHaveBeenCalled();
+    } finally {
+      setSystemTime();
+    }
   });
 
   it("counts votes only for who was on the ballot", async () => {

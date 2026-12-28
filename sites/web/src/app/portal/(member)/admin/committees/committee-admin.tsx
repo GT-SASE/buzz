@@ -327,6 +327,8 @@ function CycleSettings({
   );
 }
 
+const thisSemester = () => semesterOf(new Date());
+
 export function CommitteeAdmin() {
   const cycles = useQuery(
     CommitteeService.method.cycles,
@@ -334,7 +336,6 @@ export function CommitteeAdmin() {
     { select: toCycles },
   );
   const [picked, setPicked] = useState<string | null>(null);
-  const [thisSemester] = useState(() => semesterOf(new Date()));
 
   if (cycles.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
@@ -390,7 +391,7 @@ export function CommitteeAdmin() {
               !selected.open &&
               selected.id !== data.current &&
               previousSemester(selected.id) !== data.current &&
-              (anyOpen || selected.id !== thisSemester)
+              (anyOpen || selected.id !== thisSemester())
             }
           />
         </div>
