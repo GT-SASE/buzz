@@ -1,9 +1,8 @@
 // ports: tests/integration/rsvp-status.integration.test.ts (event.myRsvps),
-// tests/integration/events-v2b.integration.test.ts (the seats and the waitlist
-// as a member reads them), tests/integration/check-in.integration.test.ts
-// ("member-facing output", the stamped points and memberSince of myStats and
-// myEvents), tests/integration/points-rules.integration.test.ts (what an
-// archived event does to myStats, myEvents and home) and
+// tests/integration/check-in.integration.test.ts ("member-facing output", the
+// stamped points and memberSince of myStats and myEvents),
+// tests/integration/points-rules.integration.test.ts (what an archived event does
+// to myStats, myEvents and home) and
 // tests/integration/rsvp.integration.test.ts (upcoming and home after an RSVP).
 package event
 
@@ -157,69 +156,26 @@ func TestMyRsvpsRefusesAListLongerThanThePagesEverSend(t *testing.T) {
 
 // --------------------------------------------------------------- rsvpState
 
-// ports: events-v2b "seats members up to capacity, then queues them in order"
-// (what rsvpState says of each member once the line has formed).
-func TestRsvpStateSaysWhoIsGoingWhoIsWaitingAndWhatIsFull(t *testing.T) {
+func TestRsvpStateListsOnlyWhatTheCallerIsGoingTo(t *testing.T) {
 	f := setup(t)
-	f.users(2)
-	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 2})
-	f.rsvp("e", "ada", clock.Add(-4*hour))
-	f.rsvp("e", "bob", clock.Add(-3*hour))
-	f.wait("e", "cy", clock.Add(-2*hour))
-	f.wait("e", "u1", clock.Add(-hour))
-
-	if got := rsvpState(t, f.as("cy"), "e"); len(got.Going) != 0 || len(got.Full) != 0 ||
-		len(got.Waitlisted) != 1 || got.Waitlisted[0].EventId != "e" || got.Waitlisted[0].Position != 1 {
-		t.Errorf("cy: %v", got)
-	}
-	if got := rsvpState(t, f.as("u1"), "e"); len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != 2 {
-		t.Errorf("u1 is second in line: %v", got)
-	}
-	if got := rsvpState(t, f.as("u2"), "e"); !slices.Equal(got.Full, []string{"e"}) || len(got.Going) != 0 || len(got.Waitlisted) != 0 {
-		t.Errorf("u2 has no seat and the event is full: %v", got)
-	}
-	if got := rsvpState(t, f.as("ada"), "e"); !slices.Equal(got.Going, []string{"e"}) || len(got.Waitlisted) != 0 || len(got.Full) != 0 {
-		t.Errorf("ada is going, so it is not full to her: %v", got)
-	}
-}
-
-func TestRsvpStateIsNotFullWhileASeatIsFreeOrWhenUncapped(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "free", startsAt: clock.Add(day), seats: 3})
+	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
 	f.event(spec{id: "open", startsAt: clock.Add(day)})
-	f.rsvp("free", "ada", clock)
-	f.rsvp("open", "ada", clock)
+	f.rsvp("e", "ada", clock)
 	f.rsvp("open", "bob", clock)
-	got := rsvpState(t, f.as("cy"), "free", "open", "no-such-event")
-	if len(got.Going)+len(got.Waitlisted)+len(got.Full) != 0 {
-		t.Errorf("got %v", got)
+	if got := rsvpState(t, f.as("ada"), "e", "open", "no-such-event"); !slices.Equal(got.Going, []string{"e"}) {
+		t.Errorf("ada: %v", got)
+	}
+	// A stored seat limit makes no event full to anyone.
+	got := rsvpState(t, f.as("cy"), "e", "open")
+	if len(got.Going) != 0 || len(got.Full) != 0 || len(got.Waitlisted) != 0 { //nolint:staticcheck // an older web build reads them
+		t.Errorf("cy: %v", got)
 	}
 }
 
 func TestRsvpStateIsEmptyForNoIds(t *testing.T) {
 	f := setup(t)
-	if got := rsvpState(t, f.as("ada")); len(got.Going)+len(got.Waitlisted)+len(got.Full) != 0 {
+	if got := rsvpState(t, f.as("ada")); len(got.Going) != 0 {
 		t.Errorf("got %v", got)
-	}
-}
-
-// A place is how many joined at or before you, counting yourself, and at least
-// 1; two who joined in the same instant are both counted for each other.
-func TestRsvpStateNumbersTheLineByWhoJoinedAtOrBefore(t *testing.T) {
-	f := setup(t)
-	f.users(3)
-	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 1})
-	f.rsvp("e", "ada", clock)
-	base := clock.Add(-hour)
-	f.wait("e", "bob", base.Add(100*time.Millisecond))
-	f.wait("e", "cy", base.Add(200*time.Millisecond))
-	f.wait("e", "u1", base.Add(200*time.Millisecond)) // the same instant as cy
-	f.wait("e", "u2", base.Add(300*time.Millisecond+400*time.Microsecond))
-	for id, want := range map[string]int32{"bob": 1, "cy": 3, "u1": 3, "u2": 4} {
-		got := rsvpState(t, f.as(id), "e")
-		if len(got.Waitlisted) != 1 || got.Waitlisted[0].Position != want {
-			t.Errorf("%s: %v, want position %d", id, got.Waitlisted, want)
-		}
 	}
 }
 
@@ -228,7 +184,7 @@ func TestRsvpStateNumbersTheLineByWhoJoinedAtOrBefore(t *testing.T) {
 func upcomingDesk(t *testing.T) *fixture {
 	t.Helper()
 	f := setup(t)
-	f.event(spec{id: "far", startsAt: clock.Add(10 * day), seats: 2, description: "Dinner", location: "Tech Green", points: 5})
+	f.event(spec{id: "far", startsAt: clock.Add(10 * day), description: "Dinner", location: "Tech Green", points: 5})
 	f.event(spec{id: "soon", startsAt: clock.Add(day)})
 	f.event(spec{id: "today", startsAt: clock.Add(-hour)})
 	f.event(spec{id: "yesterday", startsAt: clock.Add(-23 * hour)})
@@ -263,11 +219,11 @@ func TestUpcomingListsWhatIsStillOpenSoonestFirst(t *testing.T) {
 	}
 	far := by["far"]
 	if far.Title != "Event far" || far.GetDescription() != "Dinner" || far.GetLocation() != "Tech Green" ||
-		far.PointsValue != 5 || !far.CheckInEnabled || far.GetMaxCheckIns() != 2 || !far.StartsAt.AsTime().Equal(clock.Add(10*day)) {
+		far.PointsValue != 5 || !far.CheckInEnabled || !far.StartsAt.AsTime().Equal(clock.Add(10*day)) {
 		t.Errorf("far = %v", far)
 	}
-	if soon := by["soon"]; soon.Description != nil || soon.Location != nil || soon.MaxCheckIns != nil || soon.SeatsLeft != nil {
-		t.Errorf("soon is uncapped, with no text: %v", soon)
+	if soon := by["soon"]; soon.Description != nil || soon.Location != nil {
+		t.Errorf("soon has no text: %v", soon)
 	}
 }
 
@@ -349,55 +305,24 @@ func TestUpcomingMarksOnlyTheCallersOwnAttendanceAndRsvp(t *testing.T) {
 	}
 }
 
-// ports: events-v2b: a full event as a waiting member sees it.
-func TestUpcomingShowsSeatsLeftWhetherItIsFullAndTheMembersPlaceInLine(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "wl", startsAt: clock.Add(day), seats: 2})
-	f.event(spec{id: "roomy", startsAt: clock.Add(2 * day), seats: 5})
-	f.rsvp("wl", "ada", clock.Add(-3*hour))
-	f.rsvp("wl", "bob", clock.Add(-2*hour))
-	f.rsvp("roomy", "ada", clock.Add(-hour))
-	f.wait("wl", "cy", clock.Add(-hour))
-
-	cy := map[string]*buzzv1.EventUpcoming{}
-	for _, e := range upcoming(t, f.as("cy")) {
-		cy[e.Id] = e
-	}
-	if e := cy["wl"]; e.GetSeatsLeft() != 0 || e.SeatsLeft == nil || !e.Full || e.GetWaitlistPosition() != 1 {
-		t.Errorf("wl as cy: seatsLeft %v, full %v, waitlistPosition %v", e.SeatsLeft, e.Full, e.WaitlistPosition)
-	}
-	if e := cy["roomy"]; e.GetSeatsLeft() != 4 || e.Full || e.WaitlistPosition != nil {
-		t.Errorf("roomy as cy: seatsLeft %v, full %v, waitlistPosition %v", e.SeatsLeft, e.Full, e.WaitlistPosition)
-	}
-	// A member with a seat is going, so the event is not full to them.
-	ada := map[string]*buzzv1.EventUpcoming{}
-	for _, e := range upcoming(t, f.as("ada")) {
-		ada[e.Id] = e
-	}
-	if e := ada["wl"]; e.GetSeatsLeft() != 0 || e.Full || e.WaitlistPosition != nil || e.RsvpedAt == nil {
-		t.Errorf("wl as ada: seatsLeft %v, full %v, waitlistPosition %v", e.SeatsLeft, e.Full, e.WaitlistPosition)
-	}
-}
-
 func TestUpcomingListsTheNextEightyAndTheCallersOwnBeyondThem(t *testing.T) {
 	f := setup(t)
-	f.exec(`INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById", "maxCheckIns")
-	        SELECT 'e' || g, 'Event ' || g, $1::timestamptz + g * interval '1 hour', 'C' || g, 'officer',
-	          CASE WHEN g = 85 THEN 1 END FROM generate_series(1, 90) g`, clock)
+	f.exec(`INSERT INTO buzz_event (id, title, "startsAt", "checkInCode", "createdById")
+	        SELECT 'e' || g, 'Event ' || g, $1::timestamptz + g * interval '1 hour', 'C' || g, 'officer'
+	        FROM generate_series(1, 90) g`, clock)
 	list := upcoming(t, f.as("ada"))
 	if len(list) != 80 || list[0].Id != "e1" || list[79].Id != "e80" {
 		t.Fatalf("%d events, first %s; want 80, e1 to e80", len(list), list[0].Id)
 	}
 
 	f.rsvp("e88", "ada", clock)
-	f.rsvp("e85", "bob", clock)
-	f.wait("e85", "ada", clock)
+	f.rsvp("e85", "ada", clock)
 	f.rsvp("e90", "bob", clock) // another member's, so not ada's to see
 	list = upcoming(t, f.as("ada"))
 	if len(list) != 82 || list[80].Id != "e85" || list[81].Id != "e88" {
 		t.Fatalf("%d events, last %s; want 82 ending e85, e88", len(list), list[len(list)-1].Id)
 	}
-	if list[80].GetWaitlistPosition() != 1 || list[81].RsvpedAt == nil {
+	if list[80].RsvpedAt == nil || list[81].RsvpedAt == nil {
 		t.Errorf("e85 = %v, e88 = %v", list[80], list[81])
 	}
 }
@@ -513,11 +438,10 @@ func TestHomeIsTheAttendedUpcomingAndTheTotals(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "a", startsAt: clock.Add(-10 * day)})
 	f.event(spec{id: "b", startsAt: clock.Add(-3 * day)})
-	f.event(spec{id: "next", startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "next", startsAt: clock.Add(day)})
 	f.checkIn("a", "ada", 10, clock.Add(-10*day))
 	f.checkIn("b", "ada", 7, clock.Add(-3*day))
-	f.rsvp("next", "bob", clock.Add(-hour)) // the seat is bob's: ada waits
-	f.wait("next", "ada", clock)
+	f.rsvp("next", "bob", clock.Add(-hour)) // bob's RSVP, not ada's
 
 	h := home(t, f.as("ada"))
 	if ids := idsOf(h.Attended, (*buzzv1.EventAttended).GetId); !slices.Equal(ids, []string{"b", "a"}) {
@@ -526,7 +450,7 @@ func TestHomeIsTheAttendedUpcomingAndTheTotals(t *testing.T) {
 	if len(h.Upcoming) != 1 {
 		t.Fatalf("upcoming = %v", h.Upcoming)
 	}
-	if u := h.Upcoming[0]; u.Id != "next" || u.GetSeatsLeft() != 0 || u.SeatsLeft == nil || !u.Full || u.GetWaitlistPosition() != 1 || u.RsvpedAt != nil {
+	if u := h.Upcoming[0]; u.Id != "next" || u.RsvpedAt != nil {
 		t.Errorf("next = %v", u)
 	}
 	if h.Stats.TotalEvents != 2 || h.Stats.TotalPoints != 17 || !h.Stats.MemberSince.AsTime().Equal(clock.Add(-10*day)) {
@@ -619,19 +543,18 @@ func TestAnArchivedEventLeavesTheMembersReadsAndComesBackWhenRestored(t *testing
 // member, and a read of another member's rows comes back empty.
 func TestMembersSeeOnlyTheirOwnRsvpsCheckInsAndTotals(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "shared", startsAt: clock.Add(-hour), seats: 1})
-	f.event(spec{id: "next", startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "shared", startsAt: clock.Add(-hour)})
+	f.event(spec{id: "next", startsAt: clock.Add(day)})
 	f.checkIn("shared", "ada", 10, clock.Add(-30*time.Minute))
 	f.ledger("ada", "shared", "check_in", 10)
 	f.rsvp("next", "ada", clock)
-	f.wait("next", "bob", clock)
 
 	// bob has nothing of ada's.
 	bob := f.as("bob")
 	if got := myRsvps(t, bob, "shared", "next"); len(got) != 0 {
 		t.Errorf("bob's myRsvps = %v", got)
 	}
-	if got := rsvpState(t, bob, "shared", "next"); len(got.Going) != 0 || len(got.Waitlisted) != 1 || got.Waitlisted[0].EventId != "next" {
+	if got := rsvpState(t, bob, "shared", "next"); len(got.Going) != 0 {
 		t.Errorf("bob's rsvpState = %v", got)
 	}
 	if got := myEvents(t, bob); len(got) != 0 {

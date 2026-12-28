@@ -4,7 +4,7 @@
 // Then the officer's writes (create, update, the door and its code, and the
 // check-ins an officer makes and undoes), which every OFFICER method of this
 // service is. Last the member's writes: the door (CheckIn, selfcheckin.go) and
-// the seats (Rsvp and CancelRsvp, rsvp.go), each for the caller alone.
+// RSVPs (Rsvp and CancelRsvp, rsvp.go), each for the caller alone.
 //
 // Two rules hold for every method. The stored check-in key (buzz_event.checkInCode)
 // is a bearer credential, so no response has a field for it, and only the queries
@@ -45,8 +45,8 @@ const (
 	checkInGrace = 2 * time.Hour
 	// codeLength is the length of an event's stored key.
 	codeLength = checkincode.KeyLength
-	// exportCap bounds a CSV export, so an event with no cap cannot exhaust
-	// the handler.
+	// exportCap bounds a CSV export, so a crowded event cannot exhaust the
+	// handler.
 	exportCap = 5000
 
 	defaultListLimit   = 50
@@ -131,13 +131,6 @@ func textOf(t pgtype.Text) *string {
 		return nil
 	}
 	return &t.String
-}
-
-func intOf(i pgtype.Int4) *int32 {
-	if !i.Valid {
-		return nil
-	}
-	return &i.Int32
 }
 
 func cadenceOf(s string) (buzzv1.EventCadence, error) {
@@ -229,7 +222,6 @@ func (s *Service) ListAll(ctx context.Context, req *connect.Request[buzzv1.Event
 			StartsAt:       ts(r.StartsAt),
 			PointsValue:    r.PointsValue,
 			CheckInEnabled: r.CheckInEnabled && !past,
-			MaxCheckIns:    intOf(r.MaxCheckIns),
 			ArchivedAt:     tsOf(r.ArchivedAt),
 			Attendees:      r.Attendees,
 			Series:         series[r.ID],
@@ -256,8 +248,8 @@ func checkInRow(userID string, name pgtype.Text, email, method string, points in
 	}, nil
 }
 
-// GetById is one event with its door list, RSVPs and waitlist. The check-in key
-// is not among what it returns: an officer's QR comes from the presenter.
+// GetById is one event with its door list and RSVPs. The check-in key is not
+// among what it returns: an officer's QR comes from the presenter.
 func (s *Service) GetById(ctx context.Context, req *connect.Request[buzzv1.EventServiceGetByIdRequest]) (*connect.Response[buzzv1.EventServiceGetByIdResponse], error) {
 	id := req.Msg.Id
 	limit, offset := int32(defaultRosterLimit), int32(0)
@@ -287,13 +279,6 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[buzzv1.Event
 	if err != nil {
 		return nil, err
 	}
-	waiting, err := s.q.EventWaitlistList(ctx, id)
-	if db.IsUndefinedTable(err) {
-		waiting, err = nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
 	series, err := s.seriesOf(ctx, []string{id})
 	if err != nil {
 		return nil, err
@@ -306,19 +291,17 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[buzzv1.Event
 	past := checkInClosed(ev.StartsAt, now)
 	res := &buzzv1.EventServiceGetByIdResponse{
 		Event: &buzzv1.EventDetail{
-			Id:              ev.ID,
-			Title:           ev.Title,
-			Description:     textOf(ev.Description),
-			Location:        textOf(ev.Location),
-			StartsAt:        ts(ev.StartsAt),
-			PointsValue:     ev.PointsValue,
-			CheckInEnabled:  ev.CheckInEnabled && !past,
-			MaxCheckIns:     intOf(ev.MaxCheckIns),
-			CurrentCheckIns: ev.CurrentCheckIns,
-			ArchivedAt:      tsOf(ev.ArchivedAt),
-			CreatedById:     ev.CreatedById,
-			CreatedAt:       ts(ev.CreatedAt),
-			UpdatedAt:       tsOf(ev.UpdatedAt),
+			Id:             ev.ID,
+			Title:          ev.Title,
+			Description:    textOf(ev.Description),
+			Location:       textOf(ev.Location),
+			StartsAt:       ts(ev.StartsAt),
+			PointsValue:    ev.PointsValue,
+			CheckInEnabled: ev.CheckInEnabled && !past,
+			ArchivedAt:     tsOf(ev.ArchivedAt),
+			CreatedById:    ev.CreatedById,
+			CreatedAt:      ts(ev.CreatedAt),
+			UpdatedAt:      tsOf(ev.UpdatedAt),
 		},
 		Series:      series[id],
 		RosterTotal: rosterTotal,
@@ -326,9 +309,6 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[buzzv1.Event
 		// Same for the other end: an officer can turn check-in on hours early.
 		NotYetOpen: checkInNotYetOpen(ev.StartsAt, now),
 		OpensAt:    ts(ev.StartsAt.Add(-checkInGrace)),
-	}
-	for _, r := range waiting {
-		res.Waitlist = append(res.Waitlist, signup(r.UserId, r.Name, r.Email, r.CreatedAt))
 	}
 	for _, r := range roster {
 		row, err := checkInRow(r.UserId, r.Name, r.Email, r.Method, r.PointsEarned, r.CheckedInAt)

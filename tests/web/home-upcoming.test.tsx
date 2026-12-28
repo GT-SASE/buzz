@@ -70,7 +70,6 @@ beforeEach(() => {
       },
       cancelRsvp: ({ eventId }) => {
         cancelled(eventId);
-        events = [row(eventId)];
         return { eventId };
       },
       home: () => ({}),
@@ -90,44 +89,32 @@ describe("the home's upcoming list", () => {
     events = [
       row("open"),
       row("going", { rsvpedAt: at }),
-      row("full", { full: true }),
-      row("queued", { full: true, waitlistPosition: 2 }),
-      row("closed", { full: true, rsvpOpen: false }),
+      row("closed", { rsvpOpen: false }),
     ];
     mount();
 
-    const [open, going, full, queued, closed] = await rows();
+    const [open, going, closed] = await rows();
     const label = (item: typeof open) =>
       item!.getByRole("button").getAttribute("aria-label");
     expect(label(open)).toBe("RSVP to Event open");
-    // A label, so no one tap on the home gives up a seat.
+    // A label, so no one tap on the home takes an RSVP back.
     expect(going!.getByText("Going")).toBeTruthy();
     expect(going!.queryByRole("button")).toBeNull();
-    expect(label(full)).toBe("Join waitlist for Event full");
-    expect(label(queued)).toBe("Leave waitlist for Event queued");
-    expect(queued!.getByText("Waitlist #2")).toBeTruthy();
     expect(closed!.queryByRole("button")).toBeNull();
-    expect(closed!.getByText("Full")).toBeTruthy();
   });
 
-  it("gives a listing a date, no RSVP, and lets its waitlist be left", async () => {
+  it("gives a listing a date and no RSVP", async () => {
     const listing = {
       startsAt: timestampFromDate(new Date("2030-12-04T15:00:00.000Z")),
       reminder: true,
       rsvpOpen: false,
     };
-    events = [
-      row("fair", listing),
-      row("queued", { ...listing, full: true, waitlistPosition: 2 }),
-    ];
+    events = [row("fair", listing)];
     mount();
 
-    const [fair, queued] = await rows();
+    const [fair] = await rows();
     expect(fair!.getByText("Wed, Dec 4, 2030")).toBeTruthy();
     expect(fair!.queryByRole("button")).toBeNull();
-    expect(queued!.getByRole("button").getAttribute("aria-label")).toBe(
-      "Leave waitlist for Event queued",
-    );
   });
 
   it("shows five at most, leaves out what is open, and links to the rest", async () => {
@@ -166,21 +153,5 @@ describe("the home's upcoming list", () => {
       screen.getByRole("link", { name: /Add to Google Calendar/ }),
     ).toBeTruthy();
     expect(cancelled).not.toHaveBeenCalled();
-  });
-
-  it("leaves the waitlist from its own button", async () => {
-    events = [row("e1", { full: true, waitlistPosition: 2 })];
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(
-      await screen.findByRole("button", {
-        name: "Leave waitlist for Event e1",
-      }),
-    );
-    expect(
-      await screen.findByRole("button", { name: "RSVP to Event e1" }),
-    ).toBeTruthy();
-    expect(cancelled).toHaveBeenCalledWith("e1");
   });
 });

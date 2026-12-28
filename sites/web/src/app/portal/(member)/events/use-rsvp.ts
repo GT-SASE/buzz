@@ -14,17 +14,11 @@ export function useRsvp() {
     invalidate(EventService.method.upcoming, EventService.method.home);
   const rsvp = useMutation(EventService.method.rsvp, {
     onSuccess: async (result) => {
-      if (result.waitlisted) {
-        toast.success(
-          `You're on the waitlist, number ${result.waitlistPosition}. Open seats go in order.`,
-        );
-      } else {
-        toast.success(
-          result.invited
-            ? "RSVP saved. Calendar invite sent."
-            : "RSVP saved. Add it to your calendar below.",
-        );
-      }
+      toast.success(
+        result.invited
+          ? "RSVP saved. Calendar invite sent."
+          : "RSVP saved. Add it to your calendar below.",
+      );
       await refresh();
     },
     onError: (error) => toast.error(errorText(error)),

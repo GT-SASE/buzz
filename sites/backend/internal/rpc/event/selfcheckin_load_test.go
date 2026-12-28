@@ -9,8 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"connectrpc.com/connect"
 )
 
 const room = 30
@@ -28,29 +26,24 @@ func (f *fixture) scanAll(members []string, code string) (errs []error, elapsed 
 	return errs, time.Since(start)
 }
 
-func TestARoomOfThirtyScanningAtOnceIsAdmittedOnceEachOnAnEventWithNoLimit(t *testing.T) {
+func TestARoomOfThirtyScanningAtOnceIsAdmittedOnceEachWhateverLimitIsStored(t *testing.T) {
 	f := setup(t)
 	members := f.users(room)
-	f.door(spec{id: "uncapped", startsAt: clock.Add(time.Hour), points: 7})
+	f.door(spec{id: "gbm", startsAt: clock.Add(time.Hour), points: 7, seats: 5})
 	// The door opens two hours ahead of the start, so an event an hour out is open.
 
-	errs, elapsed := f.scanAll(members, f.shown("uncapped"))
+	errs, elapsed := f.scanAll(members, f.shown("gbm"))
 	for i, err := range errs {
-		// Every scan must succeed: the event has no limit and each member is
+		// Every scan must succeed: no event has a limit and each member is
 		// distinct, so there is no reason to turn anyone away.
 		if err != nil {
 			t.Errorf("%s: %v", members[i], err)
 		}
 	}
-	if got := len(f.checkedIn("uncapped")); got != room {
+	if got := len(f.checkedIn("gbm")); got != room {
 		t.Errorf("%d rows, want %d", got, room)
 	}
-	// The counter is deliberately not kept on an event with no limit: a shared
-	// counter would bring back the queue this path removes.
-	if got := f.current("uncapped"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
-	}
-	if got := f.count(`SELECT count(*) FROM buzz_points_ledger WHERE "eventId" = 'uncapped' AND source = 'check_in' AND delta = 7`); got != room {
+	if got := f.count(`SELECT count(*) FROM buzz_points_ledger WHERE "eventId" = 'gbm' AND source = 'check_in' AND delta = 7`); got != room {
 		t.Errorf("%d ledger rows, want %d", got, room)
 	}
 
@@ -60,33 +53,6 @@ func TestARoomOfThirtyScanningAtOnceIsAdmittedOnceEachOnAnEventWithNoLimit(t *te
 	t.Logf("%d scans in %v, %v each", room, elapsed, elapsed/room)
 	if elapsed > 30*time.Second {
 		t.Errorf("the room took %v", elapsed)
-	}
-}
-
-func TestARushNeverOversellsACappedEvent(t *testing.T) {
-	f := setup(t)
-	members := f.users(room)
-	const seats = 5
-	f.door(spec{id: "capped", startsAt: clock.Add(time.Hour), seats: seats})
-
-	errs, _ := f.scanAll(members, f.shown("capped"))
-	var ok int
-	for _, err := range errs {
-		switch {
-		case err == nil:
-			ok++
-		case connect.CodeOf(err) != connect.CodeInvalidArgument:
-			t.Errorf("a scan failed with %v, not with a full event", err)
-		}
-	}
-	if ok != seats {
-		t.Errorf("%d scans succeeded, want %d", ok, seats)
-	}
-	if got := len(f.checkedIn("capped")); got != seats {
-		t.Errorf("%d rows, want %d", got, seats)
-	}
-	if got := f.current("capped"); got != seats {
-		t.Errorf("counter = %d, want %d", got, seats)
 	}
 }
 

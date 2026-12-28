@@ -62,16 +62,10 @@ describe("what an officer's form sends", () => {
       pointsValue: 10,
       location: undefined,
       description: "Pizza",
-      maxCheckIns: null,
     });
     expect(request.startsAt?.seconds).toBe(1_792_000_800n);
-    expect(request.maxCheckIns).toBeUndefined();
     expect(request.location).toBeUndefined();
     expect(request.description).toBe("Pizza");
-    expect(
-      eventFields({ ...request, startsAt: new Date(), maxCheckIns: 40 })
-        .maxCheckIns,
-    ).toBe(40);
   });
 
   it("names the series' cadence and the edit's reach as Go's enums", () => {
@@ -125,7 +119,6 @@ describe("an event as the screens read it", () => {
         startsAt: at("2026-10-14T18:00:00Z"),
         pointsValue: 10,
         checkInEnabled: true,
-        currentCheckIns: 1,
       },
       series: { seriesId: "s", cadence: EventCadence.BIWEEKLY, position: 2 },
       roster: [
@@ -142,7 +135,6 @@ describe("an event as the screens read it", () => {
     });
     const detail = eventDetail(answer);
     expect(detail.event.archivedAt).toBeNull();
-    expect(detail.event.maxCheckIns).toBeNull();
     expect(detail.event.location).toBeNull();
     expect(detail.series?.cadence).toBe("biweekly");
     expect(detail.roster[0]).toMatchObject({
@@ -161,7 +153,7 @@ describe("an event as the screens read it", () => {
     ).toThrow("no event");
   });
 
-  it("gives the member's list a null for a place in line or a seat count that is unset", () => {
+  it("gives the member's list a null for a time that is unset", () => {
     const [event] = upcomingEvents(
       create(EventServiceUpcomingResponseSchema, {
         events: [
@@ -175,13 +167,7 @@ describe("an event as the screens read it", () => {
         ],
       }),
     );
-    expect(event).toMatchObject({
-      attendedAt: null,
-      seatsLeft: null,
-      waitlistPosition: null,
-      full: false,
-      rsvpOpen: true,
-    });
+    expect(event).toMatchObject({ attendedAt: null, rsvpOpen: true });
     expect(event?.rsvpedAt?.toISOString()).toBe("2026-10-01T18:00:00.000Z");
   });
 

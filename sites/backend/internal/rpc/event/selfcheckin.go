@@ -2,7 +2,6 @@ package event
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -53,9 +52,8 @@ func assertCheckInWindow(startsAt, now time.Time) error {
 
 // CheckIn is the door. The guards run in the TypeScript's order, and every one
 // that can change is read again once the event row is locked: the code was found
-// without a lock, and an officer can close the door, archive the event or add a
-// capacity between that lookup and the lock. The caller is the only member it
-// writes for.
+// without a lock, and an officer can close the door or archive the event between
+// that lookup and the lock. The caller is the only member it writes for.
 func (s *Service) CheckIn(ctx context.Context, req *connect.Request[buzzv1.EventServiceCheckInRequest]) (*connect.Response[buzzv1.EventServiceCheckInResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -77,15 +75,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[buzzv1.Event
 		return nil, rpc.Refuse(connect.CodeNotFound, codeRefused)
 	}
 
-	// An event with no seats is locked FOR SHARE, so a crowd at the door is admitted
-	// side by side. One with seats is locked FOR UPDATE: its counter is read, tested
-	// and written, so one scan at a time. The row found above was read without a
-	// lock, so it only picks the lock: an officer may add seats before the lock is
-	// taken, and then the scan starts again with the exclusive one.
-	title, points, err := s.admit(ctx, found.ID, c.ID, !found.MaxCheckIns.Valid)
-	if errors.Is(err, errSeatsAdded) {
-		title, points, err = s.admit(ctx, found.ID, c.ID, false)
-	}
+	title, points, err := s.admit(ctx, found.ID, c.ID)
 	// The unique key is the arbiter of a double tap, not a read that came before it,
 	// and the loser reads as the same conflict a sequential retry gets.
 	if uniqueViolation(err) {
@@ -106,54 +96,25 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[buzzv1.Event
 	}), nil
 }
 
-// errSeatsAdded is a scan that took the shared lock and found, under it, an event
-// that has seats now.
-var errSeatsAdded = errors.New("event: seats were added before the lock")
-
-// admit writes one member's check-in, the ledger row and, at an event with seats,
-// the counter, in one transaction, and returns the event's title and points. The
-// guards that can change are read off the locked row: an officer can close the
-// door, archive the event or re-price it between the code's lookup and the lock.
-// shared says which lock this scan takes (see CheckIn).
-func (s *Service) admit(ctx context.Context, eventID, userID string, shared bool) (title string, points int32, err error) {
+// admit writes one member's check-in and the ledger row in one transaction, and
+// returns the event's title and points. The event row is locked FOR SHARE, so a
+// crowd at the door is admitted side by side. The guards that can change are read
+// off the locked row: an officer can close the door, archive the event or
+// re-price it between the code's lookup and the lock.
+func (s *Service) admit(ctx context.Context, eventID, userID string) (title string, points int32, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		lock := lockedEvent
-		if shared {
-			lock = sharedEvent
-		}
-		locked, there, err := lock(ctx, q, eventID)
+		locked, there, err := sharedEvent(ctx, q, eventID)
 		if err != nil {
 			return err
 		}
 		if !there || locked.ArchivedAt.Valid || !locked.CheckInEnabled {
 			return badRequest("Check-in is closed for this event.")
 		}
-		if shared && locked.MaxCheckIns.Valid {
-			return errSeatsAdded
-		}
 		if err := assertCheckInWindow(locked.StartsAt, s.now()); err != nil {
 			return err
 		}
 		title, points = locked.Title, locked.PointsValue
-
-		// currentCheckIns is capacity bookkeeping. An uncapped event never reads or
-		// writes it: no counter row for every scanner to update.
-		if locked.MaxCheckIns.Valid {
-			// Tested before capacity on purpose: somebody already inside is a
-			// duplicate, not an extra body, so a member re-tapping at a full event is
-			// told they are already in rather than that it is full.
-			inside, err := q.EventCheckInExists(ctx, buzz.EventCheckInExistsParams{EventId: locked.ID, UserId: userID})
-			if err != nil {
-				return err
-			}
-			if inside {
-				return alreadyCheckedIn()
-			}
-			if locked.CurrentCheckIns >= locked.MaxCheckIns.Int32 {
-				return badRequest("This event is full.")
-			}
-		}
 
 		// The points are the event's now and are never recomputed, so re-pricing it
 		// later moves nobody's total.
@@ -162,15 +123,9 @@ func (s *Service) admit(ctx context.Context, eventID, userID string, shared bool
 		}
 		// The same transaction, so the ledger and the attendance row cannot disagree
 		// about whether this scan happened.
-		if err := audit.RecordPoints(ctx, q, audit.PointsEntry{
+		return audit.RecordPoints(ctx, q, audit.PointsEntry{
 			Delta: points, Reason: "Checked in: " + locked.Title, Source: "check_in", EventID: locked.ID,
-		}, userID); err != nil {
-			return err
-		}
-		if locked.MaxCheckIns.Valid {
-			return q.EventSetCurrent(ctx, buzz.EventSetCurrentParams{ID: locked.ID, CurrentCheckIns: locked.CurrentCheckIns + 1})
-		}
-		return nil
+		}, userID)
 	})
 	return title, points, err
 }

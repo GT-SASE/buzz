@@ -9,8 +9,8 @@
 -- name: LockUsersForRemoval :many
 -- The caller's row and the target's, in id order as LockUsersForRoleChange
 -- takes them, so a removal and a role change queue behind each other. NO KEY
--- UPDATE leaves free the foreign-key lock of an RSVP or a check-in: those lock
--- the event first and then this row, the other way round from here.
+-- UPDATE leaves free the foreign-key lock of an RSVP or a check-in, so neither
+-- waits on a removal.
 SELECT id, role, email, name FROM buzz_user
 WHERE id = ANY(@ids::text[])
 ORDER BY id
@@ -62,12 +62,10 @@ DELETE FROM buzz_mentorship_enrollment WHERE "userId" = @user_id;
 
 -- name: RemovalDelete :exec
 -- Everything else that is the member's alone. Sessions are DeleteSessionsOf and
--- the headshot is DeleteBoardPhoto. RSVPs and the waitlist have been given up as
--- a cancel gives them up. One made while that ran stays for the daily sweep,
--- which gives the seat on; deleting it here would not. The one row a cancel
--- never reaches is a place in line left on an event with no cap.
-WITH waiting AS (DELETE FROM buzz_event_waitlist w USING buzz_event e
-       WHERE e.id = w."eventId" AND e."maxCheckIns" IS NULL AND w."userId" = @user_id::text),
+-- the headshot is DeleteBoardPhoto. The buzz_user row stays, so no cascade takes
+-- the RSVPs, or the waitlist rows left from when events had seats.
+WITH rsvp AS (DELETE FROM buzz_event_rsvp r WHERE r."userId" = @user_id::text),
+     waiting AS (DELETE FROM buzz_event_waitlist w WHERE w."userId" = @user_id::text),
      account AS (DELETE FROM buzz_account a WHERE a."userId" = @user_id::text),
      token AS (DELETE FROM buzz_verification_token t WHERE lower(t.identifier) = lower(@email::text)),
      profile AS (DELETE FROM buzz_member_profile p WHERE p."userId" = @user_id::text),

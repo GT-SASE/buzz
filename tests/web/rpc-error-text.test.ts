@@ -157,7 +157,7 @@ describe("what a member still reads as Go wrote it", () => {
   it.each([
     [403, "permission_denied", "Officer access required."],
     [404, "not_found", "Application not found."],
-    [400, "invalid_argument", "This event is full."],
+    [400, "invalid_argument", "This event has already started."],
     [503, "unavailable", "Image uploads are not ready yet."],
     [500, "internal", "Could not create that event."],
   ])("is the sentence of a %i %s refusal", async (status, code, message) => {

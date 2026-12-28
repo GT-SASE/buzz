@@ -68,9 +68,9 @@ async function seed() {
   // The outbox of election announcements stays empty: only Go may name it
   // (tests/repo/go-only-tables.test.ts), and it holds a few rows at most.
   // Ids are md5 uuids (random, like production's). Counts: 3k users, 500 events
-  // (485 past), 30k check-ins and as many ledger rows, 3k RSVPs, 500 waitlist
-  // rows, 20k audit rows, 5 elections of 400 roll rows, 8 positions and 240
-  // voters a position, 5k rate-limit rows. Attendance is uniform over members.
+  // (485 past), 30k check-ins and as many ledger rows, 3k RSVPs, 20k audit
+  // rows, 5 elections of 400 roll rows, 8 positions and 240 voters a position,
+  // 5k rate-limit rows. Attendance is uniform over members.
   const steps = [
     `insert into buzz_user (id, name, email, "emailVerified", role)
      select ${ID("u")}, 'Member ' || i, 'member' || i || '@gatech.edu', now(),
@@ -80,9 +80,9 @@ async function seed() {
      select ${ID("u")}, 'oidc', 'google', 'g' || i from generate_series(0, 2999) i`,
     `insert into buzz_session ("sessionToken", "userId", expires)
      select md5('s' || i), ${ID("u")}, now() + (i % 40 - 10) * interval '1 day' from generate_series(0, 1999) i`,
-    `insert into buzz_event (id, title, "startsAt", "checkInCode", "maxCheckIns", "archivedAt", "createdById")
+    `insert into buzz_event (id, title, "startsAt", "checkInCode", "archivedAt", "createdById")
      select ${ID("e")}, 'Event ' || i, now() + interval '60 days' - (499 - i) * interval '3.7 days',
-            substr(md5('c' || i), 1, 12), case when i % 5 = 0 or i >= 480 then 60 end,
+            substr(md5('c' || i), 1, 12),
             case when i % 25 = 0 then now() end, md5('u' || (i % 12))::uuid::text
      from generate_series(0, 499) i`,
     `insert into buzz_event_check_in ("eventId", "userId", method, "pointsEarned", "actedByUserId", "checkedInAt")
@@ -103,10 +103,6 @@ async function seed() {
     `insert into buzz_event_rsvp ("eventId", "userId")
      select md5('e' || (470 + i % 30))::uuid::text, md5('u' || ((i / 30 * 61 + i % 30 * 7) % 3000))::uuid::text
      from generate_series(0, 2999) i`,
-    `insert into buzz_event_waitlist ("eventId", "userId", "createdAt")
-     select md5('e' || (490 + i % 10))::uuid::text, md5('u' || ((i / 10 * 53 + i % 10 * 17 + 1500) % 3000))::uuid::text,
-            now() - (500 - i) * interval '1 minute'
-     from generate_series(0, 499) i`,
     `insert into buzz_event_series_member ("eventId", "seriesId", cadence, position)
      select ${ID("e")}, 'series' || i / 10, 'weekly', i % 10 from generate_series(0, 99) i`,
     `insert into buzz_audit_log ("actorId", action, "targetType", "targetId", "targetLabel", before, after, at)

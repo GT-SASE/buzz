@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -37,12 +36,10 @@ func (f *fixture) counted() *testdb.QueryLog {
 
 // seedMemberReads is a chapter at the fixed clock with every shape the member
 // reads tell apart: past events attended (one archived, one removed from the
-// ledger), uncapped and capped events, full ones the caller holds a seat at and
-// ones they do not, a place in line behind a seat holder's inert row, a tie in
-// the line at microsecond precision.
+// ledger) and open ones, with and without an RSVP of the caller's.
 // It returns every event id, in a fixed order.
 func seedMemberReads(f *fixture) []string {
-	f.users(5) // u1..u5
+	f.users(2) // u1, u2
 	ids := []string{}
 	add := func(s spec) string { ids = append(ids, f.event(s)); return s.id }
 
@@ -68,58 +65,20 @@ func seedMemberReads(f *fixture) []string {
 	f.ledger("ada", "p4", "check_in_removed", -5)
 
 	// Open: started within the day, or still to come.
-	add(spec{id: "cur", startsAt: clock.Add(-2 * hour), seats: 4, description: "In progress"})
+	add(spec{id: "cur", startsAt: clock.Add(-2 * hour), description: "In progress"})
 	f.checkIn("cur", "ada", 10, clock.Add(-hour))
 	f.rsvp("cur", "ada", clock.Add(-5*day))
 	add(spec{id: "open1", startsAt: clock.Add(day)})
 	f.rsvp("open1", "ada", clock.Add(-day))
 	add(spec{id: "open2", startsAt: clock.Add(2 * day), location: "Online"})
-	// A waitlist row left behind when the cap was lifted: no seats, so no line.
-	f.wait("open2", "ada", clock.Add(-2*hour))
-	add(spec{id: "free", startsAt: clock.Add(3 * day), seats: 5})
+	add(spec{id: "free", startsAt: clock.Add(3 * day)})
 	f.rsvp("free", "u1", clock.Add(-hour))
 	f.rsvp("free", "u2", clock.Add(-hour))
-	add(spec{id: "mine", startsAt: clock.Add(4 * day), seats: 3})
+	add(spec{id: "mine", startsAt: clock.Add(4 * day)})
 	for _, u := range []string{"ada", "u1", "u2"} {
 		f.rsvp("mine", u, clock.Add(-2*hour))
 	}
-	add(spec{id: "full", startsAt: clock.Add(5 * day), seats: 2})
-	f.rsvp("full", "u1", clock.Add(-hour))
-	f.rsvp("full", "u2", clock.Add(-hour))
-
-	// A line: ada third, cy fifth, bob there too on another.
-	add(spec{id: "wait1", startsAt: clock.Add(6 * day), seats: 2})
-	f.rsvp("wait1", "u1", clock.Add(-6*hour))
-	f.rsvp("wait1", "u2", clock.Add(-6*hour))
-	for i, u := range []string{"u3", "u4", "ada", "u5", "cy"} {
-		f.wait("wait1", u, clock.Add(-time.Duration(5-i)*hour))
-	}
-	add(spec{id: "wait2", startsAt: clock.Add(7 * day), seats: 1})
-	f.rsvp("wait2", "u1", clock.Add(-3*hour))
-	f.wait("wait2", "ada", clock.Add(-hour))
-	f.wait("wait2", "bob", clock.Add(-30*time.Minute))
-
-	// ada holds a seat and a stale waitlist row: she is going, not waiting.
-	add(spec{id: "stale", startsAt: clock.Add(8 * day), seats: 1})
-	f.rsvp("stale", "ada", clock.Add(-2*hour))
-	f.wait("stale", "ada", clock.Add(-3*hour))
-	f.wait("stale", "u1", clock.Add(-2*hour))
-
-	// u3's row ahead of ada's is inert, since u3 holds a seat: ada is 2nd.
-	add(spec{id: "inert", startsAt: clock.Add(9 * day), seats: 1})
-	f.rsvp("inert", "u3", clock.Add(-6*hour))
-	f.wait("inert", "u3", clock.Add(-5*hour))
-	f.wait("inert", "u4", clock.Add(-4*hour))
-	f.wait("inert", "ada", clock.Add(-3*hour))
-
-	// Two joined in the same instant, to the microsecond: each counts the other.
-	add(spec{id: "tie", startsAt: clock.Add(10 * day), seats: 1})
-	f.rsvp("tie", "u1", clock.Add(-3*hour))
-	at := clock.Add(-hour).Add(123456 * time.Microsecond)
-	f.wait("tie", "u4", at)
-	f.wait("tie", "ada", at)
-
-	add(spec{id: "gone", startsAt: clock.Add(11 * day), seats: 1, archived: true})
+	add(spec{id: "gone", startsAt: clock.Add(11 * day), archived: true})
 	f.rsvp("gone", "ada", clock)
 	// Open events nobody has touched.
 	for i := range 12 {
@@ -130,9 +89,7 @@ func seedMemberReads(f *fixture) []string {
 
 // roundTrips is what each read sends the server for each member: Home,
 // Upcoming and RsvpState, in that order. It is the same for every member, however
-// many lines they stand in. Before the seats were counted in the queries that
-// list the events, it was 7 + N, 4 + N and 4 + N for the N events a member waits
-// on (ada: 11, 8, 8).
+// many events they have RSVPed to.
 var roundTrips = map[string][3]int{
 	"ada": {3, 1, 1},
 	"bob": {3, 1, 1},
@@ -151,10 +108,6 @@ func inIdOrder(t *testing.T, answered string) string {
 		t.Fatal(err)
 	}
 	slices.Sort(m.Going)
-	slices.Sort(m.Full)
-	slices.SortFunc(m.Waitlisted, func(a, b *buzzv1.EventServiceRsvpStateResponse_Waiting) int {
-		return strings.Compare(a.EventId, b.EventId)
-	})
 	return answer(t, &m)
 }
 
@@ -184,9 +137,9 @@ func TestMemberReadsRoundTripsAndAnswers(t *testing.T) {
 	// RsvpState gets every id, five of them twice, and one that does not exist.
 	asked := append(append(append([]string{}, ids...), "no-such-event"), ids[:5]...)
 
-	// The members whose pages differ: ada (a line to stand in, a seat, an
-	// archived check-in), bob (nothing attended, one line), cy (fifth in a line)
-	// u1 (a seat at a full event, one line) and u2 (seats, no line).
+	// The members whose pages differ: ada (attendance, RSVPs, an archived
+	// check-in), bob and cy (nothing attended or RSVPed), u1 (attendance and
+	// RSVPs) and u2 (RSVPs alone).
 	got := map[string]map[string]string{}
 	for who, want := range roundTrips {
 		c := f.as(who)

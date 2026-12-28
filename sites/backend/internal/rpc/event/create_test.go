@@ -28,7 +28,7 @@ func TestCreateExpandsAWeeklySeriesIntoRealEventsWithOneAuditRow(t *testing.T) {
 	f := setup(t)
 	first := clock.Add(3 * day)
 	r := newEvent("weekly")
-	r.StartsAt, r.MaxCheckIns, r.Repeat = stamp(first), ptr(int32(25)), weekly(4)
+	r.StartsAt, r.Repeat = stamp(first), weekly(4)
 	created := create(t, f.as("officer"), r)
 
 	if created.Occurrences != 4 {
@@ -48,8 +48,8 @@ func TestCreateExpandsAWeeklySeriesIntoRealEventsWithOneAuditRow(t *testing.T) {
 				t.Errorf("occurrence %d is %v from a week after the one before", i, gap)
 			}
 		}
-		if o.Seats != 25 {
-			t.Errorf("occurrence %d has %d seats, want 25", i, o.Seats)
+		if o.Seats != -1 {
+			t.Errorf("occurrence %d has a limit of %d stored, want none", i, o.Seats)
 		}
 	}
 	if !rows[0].StartsAt.Equal(first) {
@@ -76,7 +76,7 @@ func TestCreateExpandsAWeeklySeriesIntoRealEventsWithOneAuditRow(t *testing.T) {
 	if a.Actor != "officer" || a.TargetType != "event" || a.Label != "weekly" {
 		t.Errorf("audit row = %+v", a)
 	}
-	if a.After["cadence"] != "weekly" || a.After["occurrences"] != float64(4) || a.After["seats"] != float64(25) || a.After["points"] != float64(10) {
+	if a.After["cadence"] != "weekly" || a.After["occurrences"] != float64(4) || a.After["points"] != float64(10) {
 		t.Errorf("after = %v", a.After)
 	}
 	if a.After["startsAt"] != iso(first) || a.After["lastStartsAt"] != iso(rows[3].StartsAt) {
@@ -173,8 +173,8 @@ func TestCreateAOneOffIsOneEventAndOneAuditRow(t *testing.T) {
 	created := create(t, f.as("officer"), r)
 
 	if created.Occurrences != 1 || created.Title != "Dinner" || created.PointsValue != 10 || !created.CheckInEnabled ||
-		created.MaxCheckIns != nil || created.Description != nil || created.Location != nil || created.ArchivedAt != nil ||
-		created.CurrentCheckIns != 0 || created.CreatedById != "officer" || created.UpdatedAt == nil || created.CreatedAt == nil {
+		created.Description != nil || created.Location != nil || created.ArchivedAt != nil ||
+		created.CreatedById != "officer" || created.UpdatedAt == nil || created.CreatedAt == nil {
 		t.Errorf("created = %v", created)
 	}
 	if got := len(f.occurrences(created.Id)); got != 1 {
@@ -187,7 +187,7 @@ func TestCreateAOneOffIsOneEventAndOneAuditRow(t *testing.T) {
 		t.Errorf("stored = %q", stored)
 	}
 	logged := f.audit("event.create", created.Id)
-	if len(logged) != 1 || logged[0].After["seats"] != "no limit" || logged[0].After["points"] != float64(10) ||
+	if len(logged) != 1 || logged[0].After["points"] != float64(10) ||
 		logged[0].After["startsAt"] != iso(clock.Add(day)) || logged[0].Before != nil || logged[0].Label != "Dinner" {
 		t.Errorf("audit rows = %+v", logged)
 	}
@@ -292,19 +292,12 @@ func TestCreateReadsTheFormAsEventInputDoes(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 	})
-	t.Run("rejects a negative or zero capacity", func(t *testing.T) {
-		refused("-1", with(func(r *buzzv1.EventServiceCreateRequest) { r.MaxCheckIns = ptr(int32(-1)) }), "")
-		// Zero is not "uncapped", it is an event nobody can enter; unset is.
-		refused("0", with(func(r *buzzv1.EventServiceCreateRequest) { r.MaxCheckIns = ptr(int32(0)) }), "")
-		refused("10001", with(func(r *buzzv1.EventServiceCreateRequest) { r.MaxCheckIns = ptr(int32(10001)) }), "")
-		if got := create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) { r.MaxCheckIns = ptr(int32(10000)) })).MaxCheckIns; got == nil || *got != 10000 {
-			t.Errorf("capacity = %v", got)
-		}
-	})
-	t.Run("treats an omitted capacity as uncapped", func(t *testing.T) {
-		got := create(t, officer, newEvent("uncapped"))
-		if got.MaxCheckIns != nil {
-			t.Errorf("capacity = %v, want none", got.MaxCheckIns)
+	t.Run("takes a seat limit from an older form and stores none", func(t *testing.T) {
+		got := create(t, officer, with(func(r *buzzv1.EventServiceCreateRequest) {
+			r.MaxCheckIns = ptr(int32(0)) //nolint:staticcheck // an older form sends it, and no rule checks it
+		}))
+		if got.MaxCheckIns != nil { //nolint:staticcheck // no longer set
+			t.Errorf("answer = %v, want no limit in it", got)
 		}
 		var isNull bool
 		f.scan(`SELECT "maxCheckIns" IS NULL FROM buzz_event WHERE id = $1`, []any{got.Id}, &isNull)

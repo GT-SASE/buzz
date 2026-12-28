@@ -268,7 +268,7 @@ func TestOverviewAverage(t *testing.T) {
 				addEvent(t, r.pool, ev{id: fmt.Sprint("p", i+1), at: now.Add(-days(i + 1))})
 			}
 			checkIn(t, r.pool, "p1", now.Add(-days(1)), tc.attended...)
-			// The check-in rows are what count, never the column that caps them.
+			// The check-in rows are what count, never the column beside them.
 			mustExec(t, r.pool, `UPDATE buzz_event SET "currentCheckIns" = 99`)
 			eq(t, "average", r.overview(t).Events.AverageAttendance, tc.want)
 		})
@@ -330,15 +330,17 @@ func TestOverviewNextEventIsTheSoonest(t *testing.T) {
 	eq(t, "id and title", row(next.Id, next.Title), "soon title soon")
 	eq(t, "starts at", next.StartsAt.AsTime(), now.Add(days(2)))
 	eq(t, "location", next.GetLocation(), "Klaus Atrium")
-	eq(t, "max check-ins", next.GetMaxCheckIns(), 40)
+	if next.MaxCheckIns != nil { //nolint:staticcheck // no longer set, whatever is stored
+		t.Error("a stored seat limit was answered")
+	}
 	eq(t, "check-in enabled", next.CheckInEnabled, true)
 	eq(t, "current check-ins, from the rows", next.CurrentCheckIns, 2)
 
 	r2 := newRig(t)
 	addEvent(t, r2.pool, ev{id: "bare", at: now.Add(days(1)), closed: true})
 	next = r2.overview(t).NextEvent
-	if next.Location != nil || next.MaxCheckIns != nil || next.CheckInEnabled || next.CurrentCheckIns != 0 {
-		t.Errorf("an event with no place, no cap and no check-ins: %v", next)
+	if next.Location != nil || next.CheckInEnabled || next.CurrentCheckIns != 0 {
+		t.Errorf("an event with no place and no check-ins: %v", next)
 	}
 }
 
@@ -519,15 +521,15 @@ func TestTurnout(t *testing.T) {
 }
 
 // ports: "still counts the event in chapter.turnout"
-func TestTurnoutCountsUncappedZeroPointEvents(t *testing.T) {
+func TestTurnoutCountsZeroPointEventsPeopleCameTo(t *testing.T) {
 	r := newRig(t, "u1")
-	// Check-in was turned off after people came. Uncapped events never bump
-	// currentCheckIns, so only the check-in rows say the event happened.
-	addEvent(t, r.pool, ev{id: "uncapped", at: now.Add(-days(1)), campus: true})
-	checkIn(t, r.pool, "uncapped", now.Add(-days(1)), "u1")
+	// Check-in was turned off after people came: only the check-in rows say the
+	// event happened.
+	addEvent(t, r.pool, ev{id: "open", at: now.Add(-days(1)), campus: true})
+	checkIn(t, r.pool, "open", now.Add(-days(1)), "u1")
 	addEvent(t, r.pool, ev{id: "nobody", at: now.Add(-days(2)), campus: true})
 	res := r.turnout(t, all())
-	eq(t, "events", turnoutIDs(res), []string{"uncapped"})
+	eq(t, "events", turnoutIDs(res), []string{"open"})
 	eq(t, "check-ins", res.Events[0].CheckIns, 1)
 }
 

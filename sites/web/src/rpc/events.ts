@@ -94,7 +94,6 @@ export function listedEvent(event: EventListed) {
     startsAt: dateOf(event.startsAt),
     pointsValue: event.pointsValue,
     checkInEnabled: event.checkInEnabled,
-    maxCheckIns: orNull(event.maxCheckIns),
     archivedAt: dateOrNull(event.archivedAt),
     attendees: event.attendees,
     series: series(event.series),
@@ -115,8 +114,6 @@ const detail = (event: EventDetail | undefined) => {
     startsAt: dateOf(event.startsAt),
     pointsValue: event.pointsValue,
     checkInEnabled: event.checkInEnabled,
-    maxCheckIns: orNull(event.maxCheckIns),
-    currentCheckIns: event.currentCheckIns,
     archivedAt: dateOrNull(event.archivedAt),
   };
 };
@@ -138,12 +135,11 @@ const signup = (row: EventSignup) => ({
   createdAt: dateOf(row.createdAt),
 });
 
-/** An event with its door list, RSVPs and waitlist, as an officer's screen reads it. */
+/** An event with its door list and RSVPs, as an officer's screen reads it. */
 export function eventDetail(answer: EventServiceGetByIdResponse) {
   return {
     event: detail(answer.event),
     series: series(answer.series),
-    waitlist: answer.waitlist.map(signup),
     roster: answer.roster.map(rosterRow),
     rosterTotal: answer.rosterTotal,
     isPast: answer.isPast,
@@ -200,7 +196,6 @@ export type EventFields = {
   pointsValue: number;
   location: string | undefined;
   description: string | undefined;
-  maxCheckIns: number | null;
 };
 
 export const eventFields = (fields: EventFields) => ({
@@ -209,7 +204,6 @@ export const eventFields = (fields: EventFields) => ({
   pointsValue: fields.pointsValue,
   location: fields.location,
   description: fields.description,
-  maxCheckIns: fields.maxCheckIns ?? undefined,
 });
 
 /** The attendance export, newest check-in first. */
@@ -225,12 +219,8 @@ export function upcomingEvent(event: EventUpcoming) {
     startsAt: dateOf(event.startsAt),
     pointsValue: event.pointsValue,
     checkInEnabled: event.checkInEnabled,
-    maxCheckIns: orNull(event.maxCheckIns),
     attendedAt: dateOrNull(event.attendedAt),
     rsvpedAt: dateOrNull(event.rsvpedAt),
-    seatsLeft: orNull(event.seatsLeft),
-    waitlistPosition: orNull(event.waitlistPosition),
-    full: event.full,
     rsvpOpen: event.rsvpOpen,
     checkInOpen: event.checkInOpen,
     reminder: event.reminder,

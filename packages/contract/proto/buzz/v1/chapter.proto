@@ -57,7 +57,8 @@ message ChapterServiceOverviewResponse {
     optional string location = 4;
     bool check_in_enabled = 5;
     int32 current_check_ins = 6;
-    optional int32 max_check_ins = 7;
+    // Never set: there is no seat limit.
+    optional int32 max_check_ins = 7 [deprecated = true];
   }
   Members members = 1;
   CheckIns check_ins = 2;

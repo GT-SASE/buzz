@@ -68,17 +68,14 @@ type fakeMail struct {
 	// the call under test.
 	delay time.Duration
 	hang  bool
-	// live is how many sends are under way, mostIn the most there were at once, and
-	// started who each was for, in the order they began.
+	// live is how many sends are under way, and mostIn the most there were at once.
 	live, mostIn int
-	started      []string
 }
 
 func (f *fakeMail) Send(ctx context.Context, m mail.Message) error {
 	f.mu.Lock()
 	f.live++
 	f.mostIn = max(f.mostIn, f.live)
-	f.started = append(f.started, m.To)
 	f.mu.Unlock()
 	defer func() {
 		f.mu.Lock()
@@ -208,7 +205,7 @@ type spec struct {
 	startsAt              time.Time
 	points                int // 10 when 0
 	disabled              bool
-	seats                 int // 0 is uncapped
+	seats                 int // a stored limit, which nothing reads; 0 is none
 	archived              bool
 	description, location string
 }
@@ -248,11 +245,6 @@ func (f *fixture) checkInBy(eventID, userID, method string, points int, at time.
 func (f *fixture) rsvp(eventID, userID string, at time.Time) {
 	f.t.Helper()
 	f.exec(`INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt") VALUES ($1, $2, $3)`, eventID, userID, at)
-}
-
-func (f *fixture) wait(eventID, userID string, at time.Time) {
-	f.t.Helper()
-	f.exec(`INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt") VALUES ($1, $2, $3)`, eventID, userID, at)
 }
 
 // ledger adds a points ledger row for an event, the source the leaderboard

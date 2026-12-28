@@ -1,6 +1,6 @@
 // ports: tests/api/event-router.test.ts ("event.update"), tests/integration/
-// events-v2b.integration.test.ts (the edits of a series, and the waitlist when an
-// officer raises the seats), tests/integration/notifications.integration.test.ts
+// events-v2b.integration.test.ts (the edits of a series),
+// tests/integration/notifications.integration.test.ts
 // ("event changes"), and the "event.update" and "event.update_series" rows of
 // tests/integration/audit-log.integration.test.ts.
 package event
@@ -47,28 +47,22 @@ func (f *fixture) startsAtProbe(id string) func() any {
 	}
 }
 
-func (f *fixture) createdAt(eventID, userID string) (at time.Time) {
-	f.t.Helper()
-	f.scan(`SELECT "createdAt" FROM buzz_event_rsvp WHERE "eventId" = $1 AND "userId" = $2`, []any{eventID, userID}, &at)
-	return at
-}
-
 func TestUpdateWritesAnExplicitNullForEveryOmittedNullableColumn(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "e", startsAt: clock.Add(day), description: "About it", location: "Klaus 1456", seats: 5})
+	f.event(spec{id: "e", startsAt: clock.Add(day), description: "About it", location: "Klaus 1456"})
 
 	// The regression: an update that leaves a field out must clear the column,
 	// not keep the old text that members still read.
 	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{
 		Id: "e", Title: "Event e", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)),
 	})
-	if res.Description != nil || res.Location != nil || res.MaxCheckIns != nil {
+	if res.Description != nil || res.Location != nil {
 		t.Errorf("answer = %v", res)
 	}
-	var d, l, m bool
-	f.scan(`SELECT description IS NULL, location IS NULL, "maxCheckIns" IS NULL FROM buzz_event WHERE id = 'e'`, nil, &d, &l, &m)
-	if !d || !l || !m {
-		t.Errorf("NULL: description %v, location %v, seats %v; want all", d, l, m)
+	var d, l bool
+	f.scan(`SELECT description IS NULL, location IS NULL FROM buzz_event WHERE id = 'e'`, nil, &d, &l)
+	if !d || !l {
+		t.Errorf("NULL: description %v, location %v; want both", d, l)
 	}
 }
 
@@ -77,13 +71,13 @@ func TestUpdatePassesSuppliedValuesThrough(t *testing.T) {
 	f.event(spec{id: "e", startsAt: clock.Add(day)})
 	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{
 		Id: "e", Title: "  New title ", Description: ptr("Boba and resumes"), Location: ptr("Klaus 1443"),
-		StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(25)), MaxCheckIns: ptr(int32(60)),
+		StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(25)),
 	})
 	if res.Title != "New title" || res.GetDescription() != "Boba and resumes" || res.GetLocation() != "Klaus 1443" ||
-		res.PointsValue != 25 || res.GetMaxCheckIns() != 60 || !res.StartsAt.AsTime().Equal(clock.Add(2*day)) {
+		res.PointsValue != 25 || !res.StartsAt.AsTime().Equal(clock.Add(2*day)) {
 		t.Errorf("answer = %v", res)
 	}
-	if res.Id != "e" || res.CreatedById != "officer" || res.UpdatedAt == nil || res.Occurrences != 1 || res.Promoted != 0 {
+	if res.Id != "e" || res.CreatedById != "officer" || res.UpdatedAt == nil || res.Occurrences != 1 {
 		t.Errorf("answer = %v", res)
 	}
 	// The key is the officer's to read from the projector, never from here.
@@ -92,27 +86,22 @@ func TestUpdatePassesSuppliedValuesThrough(t *testing.T) {
 	}
 }
 
-// The uncapped check-in path leaves currentCheckIns untouched, so the moment a
-// capacity is added the counter may be stale and the gate it feeds would admit
-// past the limit. Adding a capacity has to recount.
-func TestUpdateRecountsCheckInsWhenACapacityIsSet(t *testing.T) {
+// An event may still have a seat limit stored. An edit neither shows it nor
+// touches it, and a form from before the removal that still sends one is taken.
+func TestUpdateOfAnEventWithAStoredSeatLimitNeitherFailsNorShowsIt(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "e", startsAt: clock.Add(day)})
-	f.checkIn("e", "ada", 10, clock)
-	f.checkIn("e", "bob", 10, clock)
-	f.checkIn("e", "cy", 10, clock)
-	f.exec(`UPDATE buzz_event SET "currentCheckIns" = 7`)
-	officer := f.as("officer")
-	edit := func(seats *int32) *buzzv1.EventServiceUpdateResponse {
-		return update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "e", Title: "Event e", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: seats})
+	f.event(spec{id: "e", startsAt: clock.Add(day), seats: 5})
+	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{
+		Id: "e", Title: "Renamed", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)),
+		MaxCheckIns: ptr(int32(0)), //nolint:staticcheck // an older form sends it, and no rule checks it
+	})
+	if res.Title != "Renamed" || res.MaxCheckIns != nil || res.CurrentCheckIns != 0 { //nolint:staticcheck // no longer set
+		t.Errorf("answer = %v", res)
 	}
-
-	if got := edit(nil).CurrentCheckIns; got != 7 {
-		t.Errorf("an event that stays uncapped has its counter changed to %d", got)
-	}
-	// Recounted under the row lock, from the rows that exist.
-	if got := edit(ptr(int32(60))).CurrentCheckIns; got != 3 {
-		t.Errorf("the counter is %d after a capacity is set, want the 3 check-ins", got)
+	var stored int
+	f.scan(`SELECT "maxCheckIns" FROM buzz_event WHERE id = 'e'`, nil, &stored)
+	if stored != 5 {
+		t.Errorf("the stored limit is %d, want it left at 5", stored)
 	}
 }
 
@@ -135,7 +124,6 @@ func TestUpdateReadsTheFormAsEventInputDoes(t *testing.T) {
 		"a start too far":  func(r *buzzv1.EventServiceUpdateRequest) { r.StartsAt = stamp(clock.Add(3 * 365 * day)) },
 		"no id":            func(r *buzzv1.EventServiceUpdateRequest) { r.Id = "" },
 		"negative points":  func(r *buzzv1.EventServiceUpdateRequest) { r.PointsValue = ptr(int32(-1)) },
-		"zero seats":       func(r *buzzv1.EventServiceUpdateRequest) { r.MaxCheckIns = ptr(int32(0)) },
 		"an unknown scope": func(r *buzzv1.EventServiceUpdateRequest) { r.Scope = 9 },
 	} {
 		r := &buzzv1.EventServiceUpdateRequest{Id: "e", Title: "Event e", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10))}
@@ -276,8 +264,8 @@ func TestUpdateSentAgainAfterALostAnswerWritesNothing(t *testing.T) {
 			sent := len(f.mail.messages())
 
 			res := update(t, officer, edit)
-			if res.Occurrences != 3 || res.Promoted != 0 || res.Title != "renamed" {
-				t.Errorf("answer = %d occurrences, %d promoted, %q", res.Occurrences, res.Promoted, res.Title)
+			if res.Occurrences != 3 || res.Title != "renamed" {
+				t.Errorf("answer = %d occurrences, %q", res.Occurrences, res.Title)
 			}
 			if got := f.occurrences(b.ID); !sameEvents(got, want) {
 				t.Errorf("sent again: %v, want %v", got, want)
@@ -365,7 +353,7 @@ func following(r *buzzv1.EventServiceUpdateRequest, earlier ...*buzzv1.EventServ
 	for _, e := range earlier {
 		r.EarlierSaves = append(r.EarlierSaves, &buzzv1.EventEarlierSave{SaveId: e.GetSaveId(), Sent: &buzzv1.EventOpenedForm{
 			Title: e.Title, Description: e.Description, Location: e.Location,
-			StartsAt: e.StartsAt, PointsValue: e.GetPointsValue(), MaxCheckIns: e.MaxCheckIns,
+			StartsAt: e.StartsAt, PointsValue: e.GetPointsValue(),
 		}})
 	}
 	return r
@@ -702,85 +690,14 @@ func TestUpdateWithTheWholeSeriesOnAnEventInNoSeriesIsJustThatEvent(t *testing.T
 	}
 }
 
-// ports: events-v2b "promotes from the waitlist when an officer raises the seats,
-// and when the limit is lifted"
-func TestUpdatePromotesTheWaitlistWhenSeatsAreAddedOrTheLimitIsLifted(t *testing.T) {
-	f := setup(t)
-	u := f.users(4)
-	f.event(spec{id: "grow", startsAt: clock.Add(day), seats: 1})
-	f.rsvp("grow", u[0], clock.Add(-4*hour))
-	f.wait("grow", u[1], clock.Add(-3*hour))
-	f.wait("grow", u[2], clock.Add(-2*hour))
-	f.wait("grow", u[3], clock.Add(-hour))
-	officer := f.as("officer")
-	edit := func(seats *int32) *buzzv1.EventServiceUpdateResponse {
-		return update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "grow", Title: "Event grow", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: seats})
-	}
-
-	// Lowering, or keeping, evicts and moves nobody.
-	if got := edit(ptr(int32(1))).Promoted; got != 0 {
-		t.Errorf("promoted %d with the seats as they were", got)
-	}
-	if raised := edit(ptr(int32(2))); raised.Promoted != 1 {
-		t.Errorf("promoted %d when a seat was added, want 1", raised.Promoted)
-	}
-	if got, want := f.going("grow"), []string{u[0], u[1]}; !slices.Equal(got, want) {
-		t.Errorf("going = %v, want %v", got, want)
-	}
-	if got, want := f.waiting("grow"), []string{u[2], u[3]}; !slices.Equal(got, want) {
-		t.Errorf("waiting = %v, want %v", got, want)
-	}
-
-	if lifted := edit(nil); lifted.Promoted != 2 || lifted.MaxCheckIns != nil {
-		t.Errorf("lifting the limit promoted %d, seats %v, want 2 and none", lifted.Promoted, lifted.MaxCheckIns)
-	}
-	if got := f.going("grow"); !slices.Equal(got, u) {
-		t.Errorf("going = %v, want everyone %v", got, u)
-	}
-	if got := f.waiting("grow"); len(got) != 0 {
-		t.Errorf("waiting = %v, want nobody", got)
-	}
-
-	// The audit rows are the two edits that changed the seats.
-	var seats []any
-	for _, r := range f.audit("event.update", "grow") {
-		seats = append(seats, r.After["seats"])
-	}
-	if !slices.Equal(seats, []any{float64(2), "no limit"}) {
-		t.Errorf("seats logged = %v, want 2, then no limit", seats)
-	}
-}
-
-// A promoted member joins the RSVPs at the millisecond a JavaScript Date holds. A
-// row with microseconds counts one short in a TypeScript waitlist place.
-func TestUpdateSeatsAPromotedMemberAtAWholeMillisecond(t *testing.T) {
-	f := setup(t)
-	u := f.users(2)
-	f.svc.clock = func() time.Time { return clock.Add(123456 * time.Nanosecond) } // 0.123456 ms past the second
-	f.event(spec{id: "ms", startsAt: clock.Add(day), seats: 1})
-	f.rsvp("ms", u[0], clock)
-	f.wait("ms", u[1], clock)
-
-	update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "ms", Title: "Event ms", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(2))})
-
-	var whole bool
-	f.scan(`SELECT "createdAt" = date_trunc('milliseconds', "createdAt") FROM buzz_event_rsvp WHERE "eventId" = 'ms' AND "userId" = $1`, []any{u[1]}, &whole)
-	if !whole {
-		t.Errorf("the seat was written at %v, which has microseconds", f.createdAt("ms", u[1]))
-	}
-}
-
 // Whether an event has started is read when the edit has the row, not when it
 // arrived: an event that starts while the edit waits for another officer's lock is
-// over by the time the seats are made, and the TypeScript's Date.now() says so.
+// over by the time it is written, and the TypeScript's Date.now() says so.
 func TestUpdateReadsTheClockAfterTheLockWaitAndAfterTheCommit(t *testing.T) {
 	f := setup(t)
-	u := f.users(3)
 	start := clock.Add(10 * time.Minute)
-	f.event(spec{id: "late", startsAt: start, seats: 1})
-	f.rsvp("late", u[0], clock.Add(-hour))
-	f.rsvp("late", u[2], clock.Add(-hour))
-	f.wait("late", u[1], clock.Add(-hour))
+	f.event(spec{id: "late", startsAt: start})
+	f.rsvp("late", "ada", clock.Add(-hour))
 	f.svc.notify.Webhook = webhook
 
 	var res *buzzv1.EventServiceUpdateResponse
@@ -788,7 +705,7 @@ func TestUpdateReadsTheClockAfterTheLockWaitAndAfterTheCommit(t *testing.T) {
 		// The form is read at the call's own time, when the event had 10 minutes to
 		// go and the new place was a fair one to announce.
 		got, err := f.as("officer").Update(t.Context(), req(&buzzv1.EventServiceUpdateRequest{
-			Id: "late", Title: "Event late", Location: ptr("Elsewhere"), StartsAt: stamp(start), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(3)),
+			Id: "late", Title: "Event late", Location: ptr("Elsewhere"), StartsAt: stamp(start), PointsValue: ptr(int32(10)),
 		}))
 		if err != nil {
 			t.Error(err)
@@ -799,68 +716,8 @@ func TestUpdateReadsTheClockAfterTheLockWaitAndAfterTheCommit(t *testing.T) {
 	if res == nil {
 		t.FailNow()
 	}
-	if res.Promoted != 0 || !slices.Equal(f.waiting("late"), []string{u[1]}) {
-		t.Errorf("promoted %d, waiting %v: a seat was given for an event that had started by the time the edit had the row", res.Promoted, f.waiting("late"))
-	}
 	if res.Invites.Sent != 0 || res.Invites.Failed != 0 || len(f.web.posts) != 0 {
 		t.Errorf("invites %v, posts %q: a place changed on an event that is already over", res.Invites, f.web.posts)
-	}
-}
-
-func TestUpdateMovesNobodyOntoASeatOfAnEventThatIsOverOrArchived(t *testing.T) {
-	f := setup(t)
-	u := f.users(2)
-	f.event(spec{id: "started", startsAt: clock.Add(-hour), seats: 1})
-	f.event(spec{id: "archived", startsAt: clock.Add(day), seats: 1, archived: true})
-	// The seats grow in both; the one that has started keeps its start.
-	for id, startsAt := range map[string]time.Time{"started": clock.Add(-hour), "archived": clock.Add(day)} {
-		f.rsvp(id, u[0], clock.Add(-day))
-		f.wait(id, u[1], clock.Add(-day))
-		res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: id, Title: "Event " + id, StartsAt: stamp(startsAt), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(5))})
-		if res.Promoted != 0 {
-			t.Errorf("%s: promoted %d", id, res.Promoted)
-		}
-		if got := f.waiting(id); !slices.Equal(got, []string{u[1]}) {
-			t.Errorf("%s: waiting = %v, want the member left where they were", id, got)
-		}
-	}
-}
-
-// ports: events-v2b "a preview running ahead of migration 0018", for the officer's
-// edit: a missing table must not abort the edit that reaches for it.
-func TestUpdateKeepsWorkingWhenTheWaitlistTableIsAbsent(t *testing.T) {
-	f := setup(t)
-	f.event(spec{id: "ahead", startsAt: clock.Add(day), seats: 1})
-	f.exec(`DROP TABLE buzz_event_waitlist`)
-	res := update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "ahead", Title: "Event ahead", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(3))})
-	if res.Promoted != 0 || res.GetMaxCheckIns() != 3 {
-		t.Errorf("answer = %v", res)
-	}
-	if len(f.audit("event.update", "ahead")) != 1 {
-		t.Error("the edit was not logged")
-	}
-}
-
-// ports: events-v2b "promotes the first waiter when a seat is freed, and tells
-// them even if event emails are off", for the seats an edit makes.
-func TestUpdateTellsAPromotedMemberEvenIfTheyTurnedEventEmailsOff(t *testing.T) {
-	f := setup(t)
-	u := f.users(3)
-	f.event(spec{id: "seat", startsAt: clock.Add(day), seats: 1})
-	f.rsvp("seat", u[0], clock.Add(-3*hour))
-	f.wait("seat", u[1], clock.Add(-2*hour))
-	f.wait("seat", u[2], clock.Add(-hour))
-	f.optOut(u[1])
-
-	update(t, f.as("officer"), &buzzv1.EventServiceUpdateRequest{Id: "seat", Title: "Event seat", StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(2))})
-
-	sent := f.mail.messages()
-	if len(sent) != 1 || sent[0].To != u[1]+"@gatech.edu" || sent[0].Invite == nil || sent[0].Invite.Method != "REQUEST" || !strings.Contains(sent[0].Subject, "A seat opened") {
-		t.Fatalf("sent %+v, want one invitation to the member who moved up", sent)
-	}
-	// Nobody else is mailed a promotion, and the chapter's channel hears nothing.
-	if len(f.web.posts) != 0 {
-		t.Errorf("posted %v", f.web.posts)
 	}
 }
 

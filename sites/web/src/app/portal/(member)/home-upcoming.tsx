@@ -24,49 +24,27 @@ const outlined = "border-navy text-navy";
 const still = "text-navy shrink-0 text-[0.9375rem] font-extrabold";
 
 function UpcomingRow({ event }: { event: UpcomingEvent }) {
-  const { rsvp, cancel, busy } = useRsvp();
+  const { rsvp, busy } = useRsvp();
   const going = !!event.rsvpedAt;
-  const waitlisted = event.waitlistPosition !== null;
 
   let action: React.ReactNode = null;
   if (event.attendedAt) {
     action = <p className={still}>Checked in</p>;
   } else if (going) {
     // A label here: cancelling an RSVP is the Events page's button, so no
-    // single tap on the home gives up a seat.
+    // single tap on the home takes one back.
     action = <p className={still}>Going</p>;
-  } else if (waitlisted && (event.rsvpOpen || event.reminder)) {
-    action = (
-      <SoftButton
-        type="button"
-        variant="outline"
-        disabled={busy}
-        aria-label={
-          cancel.isPending ? undefined : `Leave waitlist for ${event.title}`
-        }
-        onClick={() => cancel.mutate({ eventId: event.id })}
-        className={cn(rowButton, outlined)}
-      >
-        {cancel.isPending ? "Cancelling..." : "Leave waitlist"}
-      </SoftButton>
-    );
   } else if (event.rsvpOpen) {
     action = (
       <SoftButton
         type="button"
         variant="outline"
         disabled={busy}
-        aria-label={
-          rsvp.isPending
-            ? undefined
-            : event.full
-              ? `Join waitlist for ${event.title}`
-              : `RSVP to ${event.title}`
-        }
+        aria-label={rsvp.isPending ? undefined : `RSVP to ${event.title}`}
         onClick={() => rsvp.mutate({ eventId: event.id })}
         className={cn(rowButton, outlined)}
       >
-        {rsvp.isPending ? "Saving..." : event.full ? "Join waitlist" : "RSVP"}
+        {rsvp.isPending ? "Saving..." : "RSVP"}
       </SoftButton>
     );
   }
@@ -86,16 +64,6 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
           <p className="text-ink-muted text-[0.9375rem] break-words">
             {event.location}
           </p>
-        )}
-        {waitlisted ? (
-          <p className="text-ink-muted text-[0.8125rem] font-bold">
-            Waitlist #{event.waitlistPosition}
-          </p>
-        ) : (
-          event.full &&
-          !going && (
-            <p className="text-ink-muted text-[0.8125rem] font-bold">Full</p>
-          )
         )}
       </div>
       {action}

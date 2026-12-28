@@ -15,8 +15,8 @@ type Call = { url: string; method: string; body: string | null };
 const SERVICE = "/api/rpc/buzz.v1.EventService";
 
 /**
- * Connect's JSON leaves a field out when it holds the zero value: an empty list,
- * `false`, an unset place in line. A stand-in for Go has to do the same, or the
+ * Connect's JSON leaves a field out when it holds the zero value: an empty list
+ * or `false`. A stand-in for Go has to do the same, or the
  * client is only tested against answers it would never get.
  */
 function wire(value: Record<string, unknown>) {
@@ -35,11 +35,6 @@ function wire(value: Record<string, unknown>) {
 function server(options: {
   signedIn: boolean;
   going?: string[];
-  /** Events with no seat left, and events this member waits on (place in line). */
-  full?: string[];
-  waitlisted?: Record<string, number>;
-  /** What event.rsvp answers: a seat, or a place in the line. */
-  rsvpAnswer?: { waitlisted: boolean; waitlistPosition: number | null };
   /** Status code and Connect error for the next RSVP or cancel. */
   failWith?: { status: number; message: string; code?: string };
   statusLookupFails?: boolean;
@@ -74,24 +69,15 @@ function server(options: {
         };
         return ok({
           going: eventIds.filter((id) => options.going?.includes(id)),
-          waitlisted: eventIds
-            .filter((id) => options.waitlisted?.[id])
-            .map((id) => ({ eventId: id, position: options.waitlisted![id]! })),
-          full: eventIds.filter((id) => options.full?.includes(id)),
         });
       }
       if (options.failWith) {
         const { status, message, code } = options.failWith;
         return json({ code: code ?? "invalid_argument", message }, status);
       }
-      if (url === `${SERVICE}/Rsvp`)
-        return ok({
-          rsvped: !(options.rsvpAnswer?.waitlisted ?? false),
-          invited: !options.rsvpAnswer?.waitlisted,
-          waitlisted: false,
-          waitlistPosition: null,
-          ...options.rsvpAnswer,
-        });
+      if (url === `${SERVICE}/Rsvp`) {
+        return ok({ rsvped: true, invited: true });
+      }
       if (url === `${SERVICE}/CancelRsvp`) {
         return ok({ rsvped: false, uninvited: true });
       }
@@ -174,49 +160,6 @@ describe("signed out", () => {
     render(page({ startsAt: started() }));
     expect(await screen.findByText("RSVPs are closed.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sign in to RSVP" })).toBeNull();
-  });
-});
-
-describe("an event with no seat left", () => {
-  it("offers the waitlist instead of an RSVP, and shows the place in line after joining", async () => {
-    const api = server({
-      signedIn: true,
-      full: ["e1"],
-      rsvpAnswer: { waitlisted: true, waitlistPosition: 3 },
-    });
-    render(page({ title: "GBM 4" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Join waitlist for GBM 4" }),
-    );
-    expect(await screen.findByText("Waitlist, number 3")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Leave waitlist for GBM 4" }),
-    ).toBeTruthy();
-    expect(screen.queryByText("You’re going")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain(
-      "You're on the waitlist, number 3.",
-    );
-    expect(api.posts()[0]!.url).toBe(`${SERVICE}/Rsvp`);
-  });
-
-  it("shows a member already waiting their place and lets them leave", async () => {
-    const api = server({ signedIn: true, waitlisted: { e1: 2 } });
-    render(page({ title: "GBM 4" }));
-    expect(await screen.findByText("Waitlist, number 2")).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Leave waitlist for GBM 4" }),
-    );
-    await waitFor(() =>
-      expect(api.posts()[0]!.url).toBe(`${SERVICE}/CancelRsvp`),
-    );
-    expect(screen.queryByText("Waitlist, number 2")).toBeNull();
-  });
-
-  it("does not mistake a member who is going for a full event", async () => {
-    server({ signedIn: true, going: ["e1"], full: ["e1"] });
-    render(page({ title: "GBM 4" }));
-    expect(await screen.findByText("You’re going")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Join waitlist/ })).toBeNull();
   });
 });
 
@@ -336,7 +279,6 @@ describe("closed", () => {
 describe("what the server says no to", () => {
   it.each([
     ["already started", 400, "This event has already started."],
-    ["full", 400, "This event is full."],
     ["rate limited", 429, "Too many RSVPs. Try again in a minute."],
   ])(
     "shows the %s message and lets the visitor try again",
@@ -383,7 +325,7 @@ describe("what the server says no to", () => {
   it("clears the error when the next try works", async () => {
     server({
       signedIn: true,
-      failWith: { status: 400, message: "This event is full." },
+      failWith: { status: 400, message: "This event has already started." },
     });
     render(page({}));
     const user = userEvent.setup();
@@ -745,7 +687,7 @@ describe("keyboard focus", () => {
     expect(document.activeElement).toBe(cancel);
   });
 
-  it("moves focus to the RSVP button after a cancel, and to Leave waitlist after joining one", async () => {
+  it("moves focus to the RSVP button after a cancel", async () => {
     server({ signedIn: true, going: ["e1"] });
     render(page({ title: "GBM 4" }));
     const user = userEvent.setup();
@@ -754,21 +696,6 @@ describe("keyboard focus", () => {
     );
     const rsvp = await screen.findByRole("button", { name: "RSVP for GBM 4" });
     expect(document.activeElement).toBe(rsvp);
-    cleanup();
-
-    server({
-      signedIn: true,
-      full: ["e1"],
-      rsvpAnswer: { waitlisted: true, waitlistPosition: 3 },
-    });
-    render(page({ title: "GBM 4" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Join waitlist for GBM 4" }),
-    );
-    const leave = await screen.findByRole("button", {
-      name: "Leave waitlist for GBM 4",
-    });
-    expect(document.activeElement).toBe(leave);
   });
 
   it("keeps focus on the pressed button while the request is out, and a second press sends nothing", async () => {
@@ -817,7 +744,7 @@ describe("keyboard focus", () => {
   it("keeps focus on the RSVP button when the server says no", async () => {
     server({
       signedIn: true,
-      failWith: { status: 400, message: "This event is full." },
+      failWith: { status: 400, message: "This event has already started." },
     });
     render(page({ title: "GBM 4" }));
     const user = userEvent.setup();

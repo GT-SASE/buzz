@@ -94,9 +94,6 @@ func (s *Service) Overview(ctx context.Context, _ *connect.Request[buzzv1.Chapte
 		if next.Location.Valid {
 			res.NextEvent.Location = &next.Location.String
 		}
-		if next.MaxCheckIns.Valid {
-			res.NextEvent.MaxCheckIns = &next.MaxCheckIns.Int32
-		}
 	}
 	return connect.NewResponse(res), nil
 }

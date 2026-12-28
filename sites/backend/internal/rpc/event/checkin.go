@@ -16,12 +16,12 @@ import (
 
 // The check-ins an officer makes and undoes. A check-in is a row of the door
 // list, a row of the points ledger and a row of the audit log, which stand or fall
-// together, and the counter of an event that has seats.
+// together.
 
-// lockEvent is the event row, locked FOR UPDATE: the lock the capacity path takes,
-// so a concurrent archive or re-price cannot race the insert, and in the order
-// every check-in writer takes them, the event row first and then the attendance
-// row. Taking them the other way deadlocks under load.
+// lockEvent is the event row, locked FOR UPDATE, so a concurrent archive or
+// re-price cannot race the insert, and in the order every check-in writer takes
+// them, the event row first and then the attendance row. Taking them the other way
+// deadlocks under load.
 func lockEvent(ctx context.Context, q *buzz.Queries, id string) (buzz.BuzzEvent, error) {
 	e, ok, err := lockedEvent(ctx, q, id)
 	if err == nil && !ok {
@@ -41,8 +41,8 @@ func lockedEvent(ctx context.Context, q *buzz.Queries, id string) (e buzz.BuzzEv
 	return rows[0], true, nil
 }
 
-// sharedEvent is lockedEvent for a check-in at an event with no seats: the row,
-// locked FOR SHARE, so scans do not queue behind each other (see EventLockShared).
+// sharedEvent is lockedEvent for a check-in by code: the row, locked FOR SHARE,
+// so scans do not queue behind each other (see EventLockShared).
 func sharedEvent(ctx context.Context, q *buzz.Queries, id string) (e buzz.BuzzEvent, ok bool, err error) {
 	e, err = q.EventLockShared(ctx, id)
 	if noRows(err) {
@@ -80,8 +80,8 @@ func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[buzzv1
 
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		// Re-read under the same lock the capacity path uses so a concurrent
-		// archive or re-price cannot race the insert.
+		// Re-read under the row's lock so a concurrent archive or re-price cannot
+		// race the insert.
 		locked, err := lockEvent(ctx, q, req.Msg.EventId)
 		if err != nil {
 			return err
@@ -101,19 +101,10 @@ func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[buzzv1
 		}, member.ID); err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, q, audit.Entry{
+		return audit.Record(ctx, q, audit.Entry{
 			ActorID: caller.ID, Action: "event.manual_check_in", TargetType: "member", TargetID: member.ID, TargetLabel: member.Email,
 			After: map[string]any{"eventId": locked.ID, "event": locked.Title, "points": locked.PointsValue},
-		}); err != nil {
-			return err
-		}
-		// Officers may exceed capacity, and a capped event's counter still tracks
-		// every body in the room. An uncapped event has no counter to keep: the
-		// code path skips it, so this one does too.
-		if locked.MaxCheckIns.Valid {
-			return q.EventSetCurrent(ctx, buzz.EventSetCurrentParams{ID: locked.ID, CurrentCheckIns: locked.CurrentCheckIns + 1})
-		}
-		return nil
+		})
 	})
 	if uniqueViolation(err) {
 		who := member.Email
@@ -162,18 +153,10 @@ func (s *Service) RemoveCheckIn(ctx context.Context, req *connect.Request[buzzv1
 		}, userID); err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, q, audit.Entry{
+		return audit.Record(ctx, q, audit.Entry{
 			ActorID: caller.ID, Action: "event.remove_check_in", TargetType: "member", TargetID: userID, TargetLabel: email,
 			Before: map[string]any{"eventId": locked.ID, "event": locked.Title, "method": gone.Method, "points": gone.PointsEarned},
-		}); err != nil {
-			return err
-		}
-
-		// Only a capped event keeps a counter (see ManualCheckIn).
-		if !locked.MaxCheckIns.Valid {
-			return nil
-		}
-		return q.EventSetCurrent(ctx, buzz.EventSetCurrentParams{ID: locked.ID, CurrentCheckIns: max(locked.CurrentCheckIns-1, 0)})
+		})
 	})
 	if err != nil {
 		return nil, err

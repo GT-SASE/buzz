@@ -229,7 +229,7 @@ func main() {
 	defer stopBot()
 	notifier := notify.FromEnv(os.Getenv)
 	announcer := cronFlow(live.pool, notifier)
-	mountCron(engine, announcer, cronSweep(live.pool, notifier), os.Getenv("CRON_SECRET"))
+	mountCron(engine, announcer, cronSweep(live.pool), os.Getenv("CRON_SECRET"))
 	mountDrain(engine, announcer, secret)
 	mountBotCron(engine, botStore, os.Getenv("CRON_SECRET"), nil)
 	mountImages(engine, live.pool, pub)

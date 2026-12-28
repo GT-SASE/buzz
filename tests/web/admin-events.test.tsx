@@ -97,7 +97,6 @@ beforeEach(() => {
       startsAt: at(2),
       pointsValue: 10,
       checkInEnabled: true,
-      maxCheckIns: 5,
       attendees: 5,
       opensAt: at(2),
     },
@@ -351,11 +350,10 @@ describe("the officer's event list", () => {
     );
   });
 
-  it("marks an event at capacity, and a series by its cadence", async () => {
+  it("marks a series by its cadence", async () => {
     mount();
     await screen.findAllByText("GBM 4");
 
-    expect(screen.getAllByText("At capacity").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Repeats every week").length).toBeGreaterThan(0);
   });
 
@@ -598,7 +596,6 @@ describe("creating and editing an event", () => {
     expect(update.mock.calls[0]?.[0].opened).toMatchObject({
       title: "GBM 4",
       location: "Klaus 1443",
-      maxCheckIns: 5,
     });
     expect((title as HTMLInputElement).value).toBe("GBM 5");
   });
@@ -663,7 +660,7 @@ describe("creating and editing an event", () => {
     ).toEqual([ids[0], ids[2]]);
   });
 
-  it("creates an event: the start as a time, the seats left unset when unlimited", async () => {
+  it("creates an event: the start as a time", async () => {
     const user = userEvent.setup();
     mount();
 
@@ -681,7 +678,6 @@ describe("creating and editing an event", () => {
     expect(request.startsAt.seconds).toBe(
       BigInt(Date.parse("2026-11-20T23:00:00Z") / 1000),
     );
-    expect(request.maxCheckIns).toBeUndefined();
     expect(request.repeat).toBeUndefined();
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Event created."),
