@@ -229,6 +229,57 @@ function Confirm({
   );
 }
 
+/** Voting is overdue with nobody approved, so the first approval opens it. */
+function opensOnApproval({ phase, opensAt, closesAt, positions }: Election) {
+  const now = new Date();
+  return (
+    phase === "nominating" &&
+    opensAt !== null &&
+    opensAt <= now &&
+    !(closesAt && closesAt <= now) &&
+    !positions.some((position) =>
+      position.candidates.some((candidate) => candidate.status === "approved"),
+    )
+  );
+}
+
+/** Approve, asking first when that would open voting. */
+function Approve({
+  name,
+  position,
+  asks,
+  disabled,
+  onApprove,
+}: {
+  name: string;
+  position: string;
+  asks: boolean;
+  disabled: boolean;
+  onApprove: () => void;
+}) {
+  const button = (
+    <Action
+      tone="primary"
+      disabled={disabled}
+      aria-label={`Approve ${name} for ${position}`}
+      onClick={asks ? undefined : onApprove}
+    >
+      Approve
+    </Action>
+  );
+  if (!asks) return button;
+  return (
+    <ConfirmDialog
+      title={`Approve ${name} and open voting?`}
+      body="The ballot locks with approved candidates only. To review everyone first, move the opening time."
+      action="Approve and open voting"
+      onConfirm={onApprove}
+    >
+      {button}
+    </ConfirmDialog>
+  );
+}
+
 function ElectionPanel({
   election,
   past,
@@ -286,6 +337,7 @@ function ElectionPanel({
   const next = advance[election.phase];
   const showCounts =
     election.phase === "closed" || election.phase === "published";
+  const approvalOpens = !past && opensOnApproval(election);
 
   return (
     <li
@@ -299,7 +351,7 @@ function ElectionPanel({
         <div>
           <h2 className={sectionTitle}>{election.title}</h2>
           <p className="text-ink-muted text-body-sm">{election.year}</p>
-          <Schedule election={election} />
+          <Schedule election={election} approvalOpens={approvalOpens} />
         </div>
         <Badge variant="secondary">{phaseLabel[election.phase]}</Badge>
       </div>
@@ -373,19 +425,18 @@ function ElectionPanel({
                       {!past && election.phase === "nominating" && (
                         <div className="mt-2 flex flex-wrap gap-2">
                           {candidate.status !== "approved" && (
-                            <Action
-                              tone="primary"
+                            <Approve
+                              name={candidate.name ?? candidate.email}
+                              position={position.title}
+                              asks={approvalOpens}
                               disabled={busy}
-                              aria-label={`Approve ${candidate.name ?? candidate.email} for ${position.title}`}
-                              onClick={() =>
+                              onApprove={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
                                   status: statusEnum("approved"),
                                 })
                               }
-                            >
-                              Approve
-                            </Action>
+                            />
                           )}
                           {candidate.status !== "rejected" && (
                             <Action

@@ -470,15 +470,25 @@ export function ExportTally({ election }: { election: Election }) {
   );
 }
 
-export function Schedule({ election }: { election: Election }) {
+export function Schedule({
+  election,
+  approvalOpens,
+}: {
+  election: Election;
+  /** Voting is overdue and the next approval opens it. */
+  approvalOpens: boolean;
+}) {
   const { opensAt, closesAt, minCheckIns, rollSize } = election;
+  const late = approvalOpens
+    ? "Approving anyone opens voting now. To review everyone first, move the opening time."
+    : election.stuck;
   return (
     <ul className="text-ink-muted text-body-sm mt-2 grid gap-0.5">
       <li>Voting opens: {opensAt ? formatDeadline(opensAt) : "by hand"}</li>
       <li>Voting closes: {closesAt ? formatDeadline(closesAt) : "by hand"}</li>
-      {election.stuck && (
+      {late && (
         <li className="text-destructive font-semibold" role="status">
-          Voting should have opened already. {election.stuck}
+          Voting should have opened already. {late}
         </li>
       )}
       <li>

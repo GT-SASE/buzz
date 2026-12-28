@@ -586,6 +586,49 @@ describe("the officer's elections page", () => {
     );
   });
 
+  it("asks before an approval that would open voting at once", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      stuck: "Approve at least one candidate before opening voting.",
+      opensAt: at("2026-11-05T19:00:00Z"),
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            {
+              id: "c1",
+              name: "Ada",
+              email: "ada@gatech.edu",
+              statement: "Hi",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        "Voting should have opened already. Approving anyone opens voting now. To review everyone first, move the opening time.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "Approve Ada for President" }),
+    );
+    const confirm = await confirmButton("Approve and open voting");
+    expect(handlers.setCandidateStatus).not.toHaveBeenCalled();
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(handlers.setCandidateStatus).toHaveBeenCalledTimes(1),
+    );
+    expect(handlers.setCandidateStatus.mock.calls[0]?.[0]).toMatchObject({
+      candidateId: "c1",
+      status: CandidateStatus.APPROVED,
+    });
+  });
+
   it("names the nominee on each review button, and says what the review did", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING, {
