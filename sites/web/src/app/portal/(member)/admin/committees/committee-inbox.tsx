@@ -26,7 +26,7 @@ import {
 } from "~/components/ui/table";
 import { committees, selectedCommitteeIds } from "~/data/committees";
 import { cn } from "~/lib/utils";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import {
   toApplicationRows,
   toExport,
@@ -87,7 +87,7 @@ export function CommitteeInbox({ cycle }: { cycle: string }) {
     );
   }
 
-  if (listing.error) {
+  if (listing.data === undefined || isRefused(listing.error)) {
     return <QueryError query={listing} variant="card" />;
   }
 

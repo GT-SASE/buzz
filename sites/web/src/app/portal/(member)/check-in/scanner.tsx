@@ -397,7 +397,7 @@ export function Scanner({
         className={live ? "sr-only" : "text-ink-muted text-body-sm mt-3"}
       >
         {live
-          ? "Camera is scanning the check-in code. Pinch to zoom."
+          ? "Camera is scanning the check-in code."
           : "Starting the camera..."}
       </p>
       {live && (

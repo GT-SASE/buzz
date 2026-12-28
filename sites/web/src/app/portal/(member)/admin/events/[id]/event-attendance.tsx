@@ -362,6 +362,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   const invalidate = useInvalidate();
   const transport = useTransport();
   const [email, setEmail] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const detail = useQuery(EventService.method.getById, rosterInput(eventId), {
     // Members check in on their own phones, and the portal keeps an answer
@@ -469,6 +470,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     event.maxCheckIns != null && event.currentCheckIns > event.maxCheckIns;
 
   const exportAttendance = async () => {
+    setExporting(true);
     try {
       const answer = await callUnaryMethod(
         transport,
@@ -498,6 +500,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       );
     } catch (error) {
       toast.error(errorText(error));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -665,10 +669,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             {rosterTotal > 0 && (
               <Button
                 variant="outline"
+                disabled={exporting}
                 onClick={() => void exportAttendance()}
                 className="border-navy text-navy min-h-11 px-4"
               >
-                Export CSV
+                {exporting ? "Exporting..." : "Export CSV"}
               </Button>
             )}
           </div>

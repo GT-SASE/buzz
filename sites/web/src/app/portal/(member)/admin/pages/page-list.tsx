@@ -11,6 +11,7 @@ import { ruledList } from "~/app/portal/_components/styles";
 import { formatDate } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
+import { isRefused } from "~/rpc/errors";
 import { toPageList } from "~/rpc/page";
 
 export function PageList() {
@@ -27,7 +28,7 @@ export function PageList() {
       </div>
     );
   }
-  if (pages.isError) {
+  if (pages.data === undefined || isRefused(pages.error)) {
     return <QueryError query={pages} className="text-body-sm" />;
   }
 

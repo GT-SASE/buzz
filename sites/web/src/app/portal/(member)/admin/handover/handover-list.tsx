@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
+import { isRefused } from "~/rpc/errors";
 import { handover, type HandoverRow } from "~/rpc/shapes-a";
 
 /** Advice only: nothing here changes a role by itself. */
@@ -126,7 +127,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
       </div>
     );
   }
-  if (query.error) {
+  if (query.data === undefined || isRefused(query.error)) {
     return (
       <QueryError
         query={query}
@@ -149,10 +150,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         <Alert variant="destructive" className="border-2" role="alert">
           <AlertTitle>There is only one super admin</AlertTitle>
           <AlertDescription>
-            <p>
-              Only a super admin can change roles. Add a second, so the chapter
-              is not locked out when one leaves.
-            </p>
+            <p>Add a second super admin.</p>
           </AlertDescription>
         </Alert>
       )}

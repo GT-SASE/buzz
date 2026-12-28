@@ -13,6 +13,7 @@ import { InitialDisc } from "~/components/site/brand";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Skeleton } from "~/components/ui/skeleton";
 import { dropCache } from "~/rpc/drop-cache";
+import { isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { refreshBoard } from "./refresh-board";
 import {
@@ -44,10 +45,10 @@ export function HeadshotSettings({ name }: { name: string }) {
       </div>
     );
   }
-  if (mine.error) {
+  if (mine.data === undefined || isRefused(mine.error)) {
     return <QueryError query={mine} />;
   }
-  if (!mine.data || mine.data.roles.length === 0) return null;
+  if (mine.data.roles.length === 0) return null;
   const { photo } = mine.data;
 
   async function send(method: "POST" | "DELETE", body?: FormData) {

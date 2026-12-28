@@ -28,7 +28,7 @@ import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { tierFor } from "~/data/portal";
 import { cn } from "~/lib/utils";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import {
   graduationYears,
   maybeInstant,
@@ -206,6 +206,11 @@ export function MembersTable() {
   ).data;
   const total = listing.data?.total ?? 0;
   const stale = listing.isPlaceholderData;
+  // A failed refetch keeps the rows it already has. A new search, sort or page
+  // that fails has none: the previous page's placeholder goes with the error.
+  const failed =
+    !listing.isPending &&
+    (listing.data === undefined || isRefused(listing.error));
 
   // Clamped: `offset` moves in the click's commit while the placeholder rows
   // are still the previous page, so the unclamped end can read past the total —
@@ -338,7 +343,7 @@ export function MembersTable() {
       </div>
 
       <div className="@container mt-6" aria-busy={stale}>
-        {listing.error ? (
+        {failed ? (
           <QueryError
             query={listing}
             variant="card"
@@ -385,7 +390,7 @@ export function MembersTable() {
         )}
       </div>
 
-      {!listing.error && (
+      {!failed && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           {/* The only thing that tells a screen reader the page moved, and the
               one region the export reports into rather than opening a second. */}

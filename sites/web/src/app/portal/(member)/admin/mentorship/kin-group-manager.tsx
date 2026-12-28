@@ -181,7 +181,11 @@ function GroupDialog({ group }: { group?: Group }) {
           <Action tone="primary">New kin group</Action>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed group.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>
             {group ? `Edit ${group.name}` : "New group"}

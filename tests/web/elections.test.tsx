@@ -2,6 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -795,6 +796,28 @@ describe("the officer's elections page", () => {
       seats: 2,
     });
   });
+
+  it.each(["New election", "Edit positions", "Schedule and eligibility"])(
+    "keeps the %s dialog open through a press outside it",
+    async (name) => {
+      const user = userEvent.setup();
+      listed = election(ElectionPhase.NOMINATING);
+      render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+      await user.click(await screen.findByRole("button", { name }));
+      await screen.findByRole("dialog");
+      // The dialog starts listening for outside presses a tick after it opens,
+      // and acts on one when its click lands.
+      const tick = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      await tick();
+
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body);
+      await tick();
+
+      expect(screen.queryByRole("dialog")).not.toBeNull();
+    },
+  );
 
   it("lists who wins more than one seat before voting opens", async () => {
     const user = userEvent.setup();

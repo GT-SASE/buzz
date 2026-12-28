@@ -191,7 +191,7 @@ export function KinGroups({
           </p>
         )}
         <p className="text-ink-muted text-body-sm mt-1">
-          Groups change every semester; signups and points last the school year.
+          New groups each semester. Points last the school year.
         </p>
 
         {all.length === 0 ? (
@@ -208,7 +208,7 @@ export function KinGroups({
               return (
                 <li key={group.id} className="py-4">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-navy-deep text-lg font-extrabold">
+                    <p className="text-navy-deep min-w-0 text-lg font-extrabold break-words">
                       {group.name}
                     </p>
                     <Badge
@@ -245,7 +245,7 @@ export function KinGroups({
                       type="button"
                       disabled={busy}
                       onClick={() => join.mutate({ groupId: group.id })}
-                      className="mt-3 min-h-11"
+                      className="mt-3 h-auto min-h-11 max-w-full py-2 whitespace-normal"
                     >
                       Join {group.name}
                     </SoftButton>
