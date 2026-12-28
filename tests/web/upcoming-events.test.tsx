@@ -235,7 +235,7 @@ describe("the member's upcoming events", () => {
     );
   });
 
-  it("reads a date-only listing (no points, no check-in) as a whole day for Google", async () => {
+  it("reads a date-only listing as a whole day for Google", async () => {
     events = [
       {
         id: "fair",
@@ -245,6 +245,7 @@ describe("the member's upcoming events", () => {
         rsvpOpen: true,
         pointsValue: 0,
         checkInEnabled: false,
+        reminder: true,
       },
       {
         id: "gbm",

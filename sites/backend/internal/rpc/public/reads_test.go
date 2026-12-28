@@ -185,14 +185,16 @@ func TestCalendarSettlesAfterADayAndSkipsArchivedEvents(t *testing.T) {
 		('settled',  'Day-old plus',   $4, 'ZQXKEY04', 'officer', null,  10, true,  $4, null),
 		('archived', 'Archived',       $2, 'ZQXKEY05', 'officer', now(), 10, true,  $2, null),
 		('old',      'Old reminder',   $6, 'ZQXKEY06', 'officer', null,  0,  false, $6, null),
-		('free',     'Free but check-in', $7, 'ZQXKEY07', 'officer', null, 0, true, $7, null)`,
-		noon.Add(72*hour), noon.Add(3*hour), noon.Add(-23*hour), noon.Add(-25*hour), noon.Add(-time.Minute), noon.Add(-30*24*hour), noon.Add(-31*24*hour))
+		('free',     'Free but check-in', $7, 'ZQXKEY07', 'officer', null, 0, true, $7, null),
+		('came',     'Closed since',   $8, 'ZQXKEY08', 'officer', null,  0,  false, $8, null)`,
+		noon.Add(72*hour), noon.Add(3*hour), noon.Add(-23*hour), noon.Add(-25*hour), noon.Add(-time.Minute), noon.Add(-30*24*hour), noon.Add(-31*24*hour), noon.Add(-32*24*hour))
+	exec(t, pool, `INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned") VALUES ('came', 'officer', 'manual', 0)`)
 
 	got := call(t, s.Calendar, &buzzv1.PublicServiceCalendarRequest{})
 	if want := []string{"settling", "soon", "later"}; !slices.Equal(eventsOf(got.Upcoming), want) {
 		t.Errorf("upcoming = %v, want %v, soonest first, an event a day old and less still here", eventsOf(got.Upcoming), want)
 	}
-	if want := []string{"settled", "old", "free"}; !slices.Equal(eventsOf(got.Past), want) {
+	if want := []string{"settled", "old", "free", "came"}; !slices.Equal(eventsOf(got.Past), want) {
 		t.Errorf("past = %v, want %v, latest first and no archived event", eventsOf(got.Past), want)
 	}
 
@@ -208,6 +210,9 @@ func TestCalendarSettlesAfterADayAndSkipsArchivedEvents(t *testing.T) {
 	}
 	if byID["free"].GetReminder() {
 		t.Error("an event with no points but a check-in is not a reminder")
+	}
+	if byID["came"].GetReminder() {
+		t.Error("an event somebody checked in to is not a reminder")
 	}
 	// The row's last write, or its creation when nobody has edited it.
 	if want := noon.Add(-time.Minute); !byID["soon"].ModifiedAt.AsTime().Equal(want) {

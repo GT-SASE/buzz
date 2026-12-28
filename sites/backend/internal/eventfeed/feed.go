@@ -92,7 +92,7 @@ func fromRow(r buzz.EventFeedRow) Event {
 		ID: r.ID, Title: r.Title, Description: r.Description.String, Location: r.Location.String,
 		// An instant in whole milliseconds, as a JavaScript Date holds it.
 		StartsAt: jstime.Millis(r.StartsAt), ModifiedAt: jstime.Millis(modified),
-		Reminder: r.PointsValue == 0 && !r.CheckInEnabled,
+		Reminder: r.Reminder,
 	}
 }
 

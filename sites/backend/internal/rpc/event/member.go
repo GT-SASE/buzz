@@ -172,6 +172,7 @@ func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventS
 			SeatsLeft: u.left, WaitlistPosition: u.place, Full: u.full,
 			RsvpOpen:    r.StartsAt.UnixMilli() > now.UnixMilli(),
 			CheckInOpen: checkInOpen(r.CheckInEnabled, r.StartsAt, now),
+			Reminder:    r.Reminder,
 		})
 	}
 	return connect.NewResponse(res), nil

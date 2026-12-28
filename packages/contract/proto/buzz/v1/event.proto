@@ -299,6 +299,9 @@ message EventUpcoming {
   bool rsvp_open = 14;
   // What CheckIn would accept right now.
   bool check_in_open = 15;
+  // A campus-wide listing SASE did not host, as PublicEvent.reminder: its time
+  // means nothing.
+  bool reminder = 16;
 }
 
 // EventHomeUpcoming is an event of the home screen's list: EventUpcoming

@@ -271,6 +271,20 @@ func TestUpcomingListsWhatIsStillOpenSoonestFirst(t *testing.T) {
 	}
 }
 
+func TestUpcomingMarksACampusListingUntilSomebodyHasCheckedIn(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "fair", startsAt: clock.Add(day), disabled: true})
+	f.exec(`UPDATE buzz_event SET "pointsValue" = 0 WHERE id = 'fair'`)
+	ada := f.as("ada")
+	if !upcomingBy(t, ada, "fair").Reminder {
+		t.Error("no points, check-in closed and nobody there is a listing")
+	}
+	f.checkInBy("fair", "bob", "manual", 0, clock)
+	if upcomingBy(t, ada, "fair").Reminder {
+		t.Error("an event somebody checked in to is not a listing")
+	}
+}
+
 func TestUpcomingKeepsAnEventExactlyADayOldAndDropsOneMillisecondOlder(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "edge", startsAt: clock.Add(-day)})

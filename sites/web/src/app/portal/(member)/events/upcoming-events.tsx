@@ -24,7 +24,6 @@ import { SoftButton } from "~/app/portal/_components/controls";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { isReminder } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 import { useRsvp } from "./use-rsvp";
@@ -145,9 +144,7 @@ function EventRow({
                   : "RSVP"}
             </SoftButton>
           ))}
-        {event.rsvpedAt && (
-          <AddToCalendar event={{ ...event, reminder: isReminder(event) }} />
-        )}
+        {event.rsvpedAt && <AddToCalendar event={event} />}
       </div>
     </li>
   );

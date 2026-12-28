@@ -57,7 +57,9 @@ const dateOnly = new Intl.DateTimeFormat("en-US", {
 // checkInCode is deliberately absent. It is a bearer credential, and these are
 // the only queries whose output reaches an unauthenticated page.
 const COLUMNS = `id, title, description, location, "startsAt", "pointsValue",
-  "checkInEnabled", "createdAt", "updatedAt"`;
+  "checkInEnabled", "createdAt", "updatedAt",
+  exists (select 1 from buzz_event_check_in c
+          where c."eventId" = buzz_event.id) as attended`;
 
 type EventRow = {
   id: string;
@@ -67,6 +69,7 @@ type EventRow = {
   startsAt: Date;
   pointsValue: number;
   checkInEnabled: boolean;
+  attended: boolean;
   createdAt: Date;
   updatedAt: Date | null;
 };

@@ -811,7 +811,10 @@ type EventUpcoming struct {
 	// RSVPs close at the start time, though the list keeps the event a day more.
 	RsvpOpen bool `protobuf:"varint,14,opt,name=rsvp_open,json=rsvpOpen,proto3" json:"rsvp_open,omitempty"`
 	// What CheckIn would accept right now.
-	CheckInOpen   bool `protobuf:"varint,15,opt,name=check_in_open,json=checkInOpen,proto3" json:"check_in_open,omitempty"`
+	CheckInOpen bool `protobuf:"varint,15,opt,name=check_in_open,json=checkInOpen,proto3" json:"check_in_open,omitempty"`
+	// A campus-wide listing SASE did not host, as PublicEvent.reminder: its time
+	// means nothing.
+	Reminder      bool `protobuf:"varint,16,opt,name=reminder,proto3" json:"reminder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -947,6 +950,13 @@ func (x *EventUpcoming) GetRsvpOpen() bool {
 func (x *EventUpcoming) GetCheckInOpen() bool {
 	if x != nil {
 		return x.CheckInOpen
+	}
+	return false
+}
+
+func (x *EventUpcoming) GetReminder() bool {
+	if x != nil {
+		return x.Reminder
 	}
 	return false
 }
@@ -4577,7 +4587,7 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\rpoints_earned\x18\x05 \x01(\x05R\fpointsEarned\x123\n" +
 	"\x06method\x18\x06 \x01(\x0e2\x1b.buzz.v1.EventCheckInMethodR\x06method\x12>\n" +
 	"\rchecked_in_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcheckedInAtB\v\n" +
-	"\t_location\"\xa1\x05\n" +
+	"\t_location\"\xbd\x05\n" +
 	"\rEventUpcoming\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12%\n" +
@@ -4596,7 +4606,8 @@ const file_buzz_v1_event_proto_rawDesc = "" +
 	"\x11waitlist_position\x18\f \x01(\x05H\x04R\x10waitlistPosition\x88\x01\x01\x12\x12\n" +
 	"\x04full\x18\r \x01(\bR\x04full\x12\x1b\n" +
 	"\trsvp_open\x18\x0e \x01(\bR\brsvpOpen\x12\"\n" +
-	"\rcheck_in_open\x18\x0f \x01(\bR\vcheckInOpenB\x0e\n" +
+	"\rcheck_in_open\x18\x0f \x01(\bR\vcheckInOpen\x12\x1a\n" +
+	"\breminder\x18\x10 \x01(\bR\breminderB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x10\n" +
 	"\x0e_max_check_insB\r\n" +

@@ -12,7 +12,6 @@ import { ruledList } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Skeleton } from "~/components/ui/skeleton";
-import { isReminder } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 import { useRsvp } from "./events/use-rsvp";
@@ -101,7 +100,7 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
       {/* What the toast points at when no invite was sent. */}
       {going && rsvp.data && !rsvp.data.invited && (
         <div className="flex basis-full flex-wrap gap-x-4">
-          <AddToCalendar event={{ ...event, reminder: isReminder(event) }} />
+          <AddToCalendar event={event} />
         </div>
       )}
     </li>

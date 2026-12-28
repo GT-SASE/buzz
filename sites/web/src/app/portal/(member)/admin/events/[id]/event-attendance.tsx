@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { revalidatePublicCalendar } from "~/app/portal/(member)/admin/revalidate-calendar";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
@@ -43,6 +44,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
+import { dropCache } from "~/rpc/drop-cache";
 import {
   dateOf,
   doorIsShut,
@@ -395,17 +397,30 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     );
   };
 
+  // The first and last check-in of a 0-point event with check-in closed decide
+  // whether the public pages call it a campus listing.
+  const refreshRoster = async () => {
+    const shown = detail.data?.event;
+    if (shown?.pointsValue === 0 && !shown.checkInEnabled) {
+      await dropCache(
+        revalidatePublicCalendar,
+        "The public calendar may take a moment to update.",
+      );
+    }
+    await refresh();
+  };
+
   const manual = useMutation(EventService.method.manualCheckIn, {
     onSuccess: async (member) => {
       setEmail("");
       toast.success(`${member.name ?? member.email} added to the roster.`);
-      await refresh();
+      await refreshRoster();
     },
   });
   const remove = useMutation(EventService.method.removeCheckIn, {
     onSuccess: async () => {
       toast.success("Check-in removed.");
-      await refresh();
+      await refreshRoster();
     },
     onError: (error) => toast.error(errorText(error)),
   });
