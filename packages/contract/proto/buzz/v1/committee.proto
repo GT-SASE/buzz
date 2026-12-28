@@ -42,7 +42,8 @@ service CommitteeService {
 
   // SetStatus moves an application. An acceptance or a decline emails the
   // applicant after the change commits; the Notice says how that went. A
-  // withdrawn application is refused (failed precondition) any other status.
+  // withdrawn application is refused (failed precondition) any other status,
+  // and a change made from a status since replaced is refused (aborted).
   rpc SetStatus(CommitteeServiceSetStatusRequest) returns (CommitteeServiceSetStatusResponse) {
     option (buzz.v1.access) = ACCESS_OFFICER;
   }
@@ -288,6 +289,12 @@ message CommitteeServiceByIdResponse {
 message CommitteeServiceSetStatusRequest {
   string id = 1 [(buf.validate.field).string.min_len = 1];
   CommitteeStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // The status the change was made from. It is refused (aborted) when the
+  // application holds neither this nor status by then. Unset replaces any.
+  optional CommitteeStatus expected_status = 3 [(buf.validate.field).enum = {
     defined_only: true
     not_in: [0]
   }];

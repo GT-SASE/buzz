@@ -460,6 +460,29 @@ const (
 
 // ports: tests/api/committee-router.test.ts "committee.setStatus"
 func TestSetStatus(t *testing.T) {
+	t.Run("refuses a change made from a status someone else has replaced", func(t *testing.T) {
+		r := newRig(t)
+		id := r.application("member-1", "submitted")
+		from := func(to, expected buzzv1.CommitteeStatus) error {
+			_, err := r.officer().SetStatus(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetStatusRequest{Id: id, Status: to, ExpectedStatus: &expected}))
+			return err
+		}
+		const submitted = buzzv1.CommitteeStatus_COMMITTEE_STATUS_SUBMITTED
+		if err := from(accepted, submitted); err != nil {
+			t.Fatal(err)
+		}
+		rpctest.Refused(t, "call", from(declined, submitted), connect.CodeAborted, "Someone else changed the status after you opened this application. Check it, then choose again.")
+		if got := r.status(id); got != "accepted" {
+			t.Errorf("status = %q", got)
+		}
+		if err := from(accepted, submitted); err != nil {
+			t.Errorf("the same status again: %v", err)
+		}
+		if err := from(declined, accepted); err != nil {
+			t.Errorf("a change from the status held: %v", err)
+		}
+	})
+
 	t.Run("lets an officer move a row to interviewing", func(t *testing.T) {
 		r := newRig(t)
 		id := r.application("member-1", "submitted")

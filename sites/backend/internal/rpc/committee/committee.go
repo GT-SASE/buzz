@@ -327,6 +327,10 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Com
 		if existing.Status == "withdrawn" && status != existing.Status {
 			return rpc.Refuse(connect.CodeFailedPrecondition, "This application was withdrawn.")
 		}
+		// The same status again is a retry of a change whose answer was lost.
+		if e := req.Msg.ExpectedStatus; e != nil && existing.Status != statusText(*e) && existing.Status != status {
+			return rpc.Refuse(connect.CodeAborted, "Someone else changed the status after you opened this application. Check it, then choose again.")
+		}
 		if updated, err = q.SetCommitteeApplicationStatus(ctx, buzz.SetCommitteeApplicationStatusParams{ID: id, Status: status}); err != nil {
 			return err
 		}

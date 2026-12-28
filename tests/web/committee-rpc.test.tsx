@@ -623,6 +623,35 @@ describe("interview notes saved by someone else", () => {
   });
 });
 
+describe("a status someone else has changed", () => {
+  it("says which status it was changed from, and reads theirs when refused", async () => {
+    const user = userEvent.setup();
+    let status = CommitteeStatus.SUBMITTED;
+    const expected: (CommitteeStatus | undefined)[] = [];
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({ ...answer(status), email: "ada@gatech.edu" }),
+        setStatus: ({ expectedStatus }) => {
+          expected.push(expectedStatus);
+          status = CommitteeStatus.DECLINED;
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Interviewing" }),
+    );
+
+    // The badge and the button.
+    await waitFor(() =>
+      expect(screen.getAllByText("Declined")).toHaveLength(2),
+    );
+    expect(expected).toEqual([CommitteeStatus.SUBMITTED]);
+    expect(toast.error).toHaveBeenCalledWith("Refused.");
+  });
+});
+
 describe("a withdrawn application", () => {
   it("offers no status to change to, and still takes notes", async () => {
     renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
