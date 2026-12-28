@@ -1,3 +1,4 @@
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -338,5 +339,28 @@ describe("an officer's changes to a member", () => {
     const problem = await screen.findByRole("alert");
     expect(problem.textContent).toBe("Enter a year from 2000 to 2100.");
     expect(field.getAttribute("aria-describedby")).toBe(problem.id);
+  });
+});
+
+describe("a member's resume", () => {
+  it("breaks a long file name anywhere, so it stays on the screen", async () => {
+    renderWithRpc(
+      <MemberDetail memberId="m1" canManageRoles={false} />,
+      (router) =>
+        router.service(MemberService, {
+          byId: () => ({
+            member: { id: "m1", name: "Ada", email: "ada@gatech.edu" },
+            resume: {
+              fileName: "ada_lovelace_resume_final_final.pdf",
+              byteSize: 1024,
+              uploadedAt: timestampFromDate(new Date("2026-11-20T15:00:00Z")),
+            },
+          }),
+          graduationYears: () => ({ years: {} }),
+        }),
+    );
+
+    const line = await screen.findByText(/Resume on file/);
+    expect(line.classList.contains("wrap-anywhere")).toBe(true);
   });
 });
