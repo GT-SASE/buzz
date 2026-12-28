@@ -130,22 +130,22 @@ function CommitteeApplyFields({
   });
 
   const canEdit = data.open && !locked;
+  // An answer for a committee not picked is not kept, and what is kept is trimmed.
   const written = [
     [discordHandle, row?.discordHandle],
-    [eventsWhy, row?.eventsWhy],
-    [eventsCollabs, row?.eventsCollabs],
-    [marketingWhy, row?.marketingWhy],
-    [marketingConnections, row?.marketingConnections],
-    [treasuryWhy, row?.treasuryWhy],
-    [websiteWhy, row?.websiteWhy],
-    [websiteLinks, row?.websiteLinks],
+    [wantsEvents && eventsWhy, row?.eventsWhy],
+    [wantsEvents && eventsCollabs, row?.eventsCollabs],
+    [wantsMarketing && marketingWhy, row?.marketingWhy],
+    [wantsMarketing && marketingConnections, row?.marketingConnections],
+    [wantsTreasury && treasuryWhy, row?.treasuryWhy],
+    [wantsWebsite && websiteWhy, row?.websiteWhy],
+    [wantsWebsite && websiteLinks, row?.websiteLinks],
     [otherOrgs, row?.otherOrgs],
     [comments, row?.comments],
-  ];
-  // Trimmed, as the saved text is.
+  ] as const;
   useWarnBeforeLeaving(
     canEdit &&
-      written.some(([typed, kept]) => typed?.trim() !== (kept ?? "").trim()),
+      written.some(([typed, kept]) => (typed || "").trim() !== (kept ?? "")),
   );
   const saved: Record<PublicCommitteeId, boolean | undefined> = {
     events: row?.wantsEvents,
