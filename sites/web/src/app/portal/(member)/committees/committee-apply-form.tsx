@@ -186,8 +186,8 @@ function CommitteeApplyFields({
               {statusLabel[row.status]}
             </Badge>
             <p className="text-ink-muted text-body-sm mt-3">
-              Saved {formatDate(row.submittedAt)}. Name and email come from your
-              Google account.
+              Submitted {formatDate(row.submittedAt)}. Name and email come from
+              your Google account.
             </p>
           </div>
         )}

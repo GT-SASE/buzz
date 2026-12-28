@@ -118,7 +118,7 @@ describe("the committee application form on Go", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Your application" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Saved Nov 30, 2026/)).toBeTruthy();
+    expect(screen.getByText(/Submitted Nov 30, 2026/)).toBeTruthy();
     expect(screen.getByText(/Closes .*2099/)).toBeTruthy();
     const handle = screen.getByLabelText<HTMLInputElement>("Discord handle");
     expect(handle.value).toBe("ada#0001");
