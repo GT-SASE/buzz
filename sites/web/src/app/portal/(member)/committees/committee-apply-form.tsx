@@ -25,6 +25,7 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate, formatDeadline } from "~/app/portal/_lib/format";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { cn } from "~/lib/utils";
 import { errorText, isUnauthenticated, violations } from "~/rpc/errors";
 import { toMine } from "~/rpc/committee";
@@ -129,6 +130,23 @@ function CommitteeApplyFields({
   });
 
   const canEdit = data.open && !locked;
+  const written = [
+    [discordHandle, row?.discordHandle],
+    [eventsWhy, row?.eventsWhy],
+    [eventsCollabs, row?.eventsCollabs],
+    [marketingWhy, row?.marketingWhy],
+    [marketingConnections, row?.marketingConnections],
+    [treasuryWhy, row?.treasuryWhy],
+    [websiteWhy, row?.websiteWhy],
+    [websiteLinks, row?.websiteLinks],
+    [otherOrgs, row?.otherOrgs],
+    [comments, row?.comments],
+  ];
+  // Trimmed, as the saved text is.
+  useWarnBeforeLeaving(
+    canEdit &&
+      written.some(([typed, kept]) => typed?.trim() !== (kept ?? "").trim()),
+  );
   const saved: Record<PublicCommitteeId, boolean | undefined> = {
     events: row?.wantsEvents,
     marketing: row?.wantsMarketing,

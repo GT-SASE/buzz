@@ -14,6 +14,7 @@ import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -153,6 +154,7 @@ function ApplicationBody({
   const savedNotes = row.officerNotes ?? "";
   const {
     draft: notes,
+    dirty,
     setDraft: setNotes,
     changed,
     revision,
@@ -160,6 +162,7 @@ function ApplicationBody({
     markSaved,
     load,
   } = useServerDraft(savedNotes, saveNotes.isPending, stored, savedNotes);
+  useWarnBeforeLeaving(dirty);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 
