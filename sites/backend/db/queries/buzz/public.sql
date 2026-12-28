@@ -33,10 +33,11 @@ LIMIT 1;
 
 -- name: PublicUpcomingEvents :many
 -- Not archived, from the cutoff on, soonest first. A reminder is a campus-wide
--- listing that earns no points and has no check-in.
+-- listing: it earns no points, check-in is closed and nobody checked in.
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" >= sqlc.arg(cutoff)
@@ -47,7 +48,8 @@ LIMIT sqlc.arg(row_limit);
 -- Not archived, before the cutoff, latest first.
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" < sqlc.arg(cutoff)
@@ -57,10 +59,11 @@ LIMIT sqlc.arg(row_limit);
 -- name: PublicEvent :one
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
-WHERE id = $1 AND "archivedAt" IS NULL
+WHERE buzz_event.id = $1 AND "archivedAt" IS NULL
 LIMIT 1;
 
 -- name: PublicRecentCommitteeCycles :many

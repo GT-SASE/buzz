@@ -379,6 +379,11 @@ func TestLoadMarksADateOnlyListingAsAReminderAndKeepsTheLastWrite(t *testing.T) 
 	insertEvent(t, pool, "campus", now.Add(24*time.Hour), false, 0, false)
 	insertEvent(t, pool, "hosted", now.Add(24*time.Hour), false, 0, true)
 	insertEvent(t, pool, "points", now.Add(24*time.Hour), false, 5, false)
+	// Somebody came, so it was SASE's own, closed since.
+	insertEvent(t, pool, "came", now.Add(-time.Hour), false, 0, false)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO buzz_event_check_in ("eventId", "userId", method, "pointsEarned") VALUES ('came', 'officer', 'manual', 0)`); err != nil {
+		t.Fatal(err)
+	}
 	edited := time.Date(2026, 11, 20, 8, 30, 15, 999_999_000, time.UTC)
 	if _, err := pool.Exec(t.Context(), `UPDATE buzz_event SET "updatedAt" = $1 WHERE id = 'campus'`, edited); err != nil {
 		t.Fatal(err)
@@ -395,8 +400,9 @@ func TestLoadMarksADateOnlyListingAsAReminderAndKeepsTheLastWrite(t *testing.T) 
 	for _, e := range got {
 		byID[e.ID] = e
 	}
-	if !byID["campus"].Reminder || byID["hosted"].Reminder || byID["points"].Reminder {
-		t.Errorf("reminders = campus %v, hosted %v, points %v; want true, false, false", byID["campus"].Reminder, byID["hosted"].Reminder, byID["points"].Reminder)
+	if !byID["campus"].Reminder || byID["hosted"].Reminder || byID["points"].Reminder || byID["came"].Reminder {
+		t.Errorf("reminders = campus %v, hosted %v, points %v, came %v; want true, false, false, false",
+			byID["campus"].Reminder, byID["hosted"].Reminder, byID["points"].Reminder, byID["came"].Reminder)
 	}
 	// An instant is whole milliseconds, as a JavaScript Date has it.
 	if want := time.Date(2026, 11, 20, 8, 30, 15, 999_000_000, time.UTC); !byID["campus"].ModifiedAt.Equal(want) {

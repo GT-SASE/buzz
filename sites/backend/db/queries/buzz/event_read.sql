@@ -115,10 +115,13 @@ WHERE "userId" = $1 AND "eventId" = ANY(@event_ids::text[]);
 -- for next, or 0 when they are not waiting: an event without seats has no line,
 -- and a row left behind by a seat the member holds is not a place in line. The
 -- line ahead is EventWaitlistAhead's count. The list is the next 80, and any
--- later one the member has an RSVP or a waitlist place on.
+-- later one the member has an RSVP or a waitlist place on. A reminder is a
+-- campus listing, as public.sql has it.
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
   e."checkInEnabled", e."maxCheckIns",
+  (e."pointsValue" = 0 AND NOT e."checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in x WHERE x."eventId" = e.id))::boolean AS reminder,
   c."checkedInAt" AS attended_at,
   r."createdAt" AS rsvped_at,
   CASE WHEN e."maxCheckIns" IS NOT NULL

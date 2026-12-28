@@ -283,9 +283,9 @@ export type PublicEvent = Message<"buzz.v1.PublicEvent"> & {
   startsAt?: Timestamp | undefined;
 
   /**
-   * A campus-wide listing SASE did not host: it earns no points and has no
-   * check-in. It is on the calendar, but never "next up", and its time means
-   * nothing.
+   * A campus-wide listing SASE did not host: it earns no points, check-in is
+   * closed and nobody checked in. It is on the calendar, but never "next up",
+   * and its time means nothing.
    *
    * @generated from field: bool reminder = 6;
    */

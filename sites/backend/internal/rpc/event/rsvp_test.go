@@ -240,6 +240,33 @@ func TestRsvpAndCancelOnAServiceWithNoNotifierSendNothing(t *testing.T) {
 	}
 }
 
+func TestRsvpRefusesACampusListingButKeepsAndCancelsOneAlreadyMade(t *testing.T) {
+	f := setup(t)
+	f.event(spec{id: "fair", startsAt: clock.Add(48 * hour), disabled: true})
+	f.exec(`UPDATE buzz_event SET "pointsValue" = 0 WHERE id = 'fair'`)
+	f.rsvp("fair", "bob", clock.Add(-hour))
+	ada, bob := f.as("ada"), f.as("bob")
+
+	if e := upcomingBy(t, ada, "fair"); e.RsvpOpen {
+		t.Error("a listing is open to RSVPs")
+	}
+	_, err := rsvp(ada, "fair")
+	rpctest.Refused(t, "listing", err, connect.CodeInvalidArgument, "This event takes no RSVPs.")
+	// A repeat is still a no-op, and the seat can still be given up.
+	mustRsvp(t, bob, "fair")
+	if e := upcomingBy(t, bob, "fair"); e.RsvpedAt == nil {
+		t.Error("an RSVP made before is not shown")
+	}
+	mustCancel(t, bob, "fair")
+	if got := f.going("fair"); len(got) != 0 {
+		t.Errorf("going = %v", got)
+	}
+
+	// Somebody came, so it was SASE's own event.
+	f.checkInBy("fair", "cy", "manual", 0, clock)
+	mustRsvp(t, ada, "fair")
+}
+
 func TestRsvpRefusesAnEventThatHasStartedIsArchivedOrIsNotThereAndASignedOutCaller(t *testing.T) {
 	f := setup(t)
 	f.event(spec{id: "future", startsAt: clock.Add(48 * hour)})

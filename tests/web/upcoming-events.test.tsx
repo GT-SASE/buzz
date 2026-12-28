@@ -120,6 +120,22 @@ describe("the member's upcoming events", () => {
     expect(screen.queryByRole("button", { name: "RSVP" })).toBeNull();
   });
 
+  it("gives a listing a date, no RSVP, and a cancel for one made before", async () => {
+    const startsAt = timestampFromDate(new Date("2030-12-04T15:00:00.000Z"));
+    const listing = { startsAt, reminder: true, rsvpOpen: false };
+    events = [
+      { id: "fair", title: "Career Fair", ...listing },
+      { id: "expo", title: "Expo", ...listing, rsvpedAt: soon },
+    ];
+    mount();
+
+    expect(await screen.findAllByText("Wed, Dec 4, 2030")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "RSVP" })).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Cancel RSVP" })).toBeTruthy();
+    expect(screen.queryByText("Check-in is closed.")).toBeNull();
+  });
+
   it("says there is nothing yet for an empty list", async () => {
     events = [];
     mount();
@@ -235,7 +251,7 @@ describe("the member's upcoming events", () => {
     );
   });
 
-  it("reads a date-only listing (no points, no check-in) as a whole day for Google", async () => {
+  it("reads a date-only listing as a whole day for Google", async () => {
     events = [
       {
         id: "fair",
@@ -245,6 +261,7 @@ describe("the member's upcoming events", () => {
         rsvpOpen: true,
         pointsValue: 0,
         checkInEnabled: false,
+        reminder: true,
       },
       {
         id: "gbm",
