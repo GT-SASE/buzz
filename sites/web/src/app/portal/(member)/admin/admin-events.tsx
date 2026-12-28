@@ -73,7 +73,13 @@ import {
 } from "~/rpc/events";
 import { toNotice } from "~/rpc/common";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isOutOfDate, isRetryable } from "~/rpc/errors";
+import {
+  errorText,
+  isConflict,
+  isOutOfDate,
+  isRefused,
+  isRetryable,
+} from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { revalidatePublicCalendar } from "./revalidate-calendar";
 import {
@@ -1222,7 +1228,7 @@ export function AdminEvents({
               ))}
             </div>
           </>
-        ) : listing.error ? (
+        ) : listing.data === undefined || isRefused(listing.error) ? (
           <QueryError
             query={listing}
             variant="card"

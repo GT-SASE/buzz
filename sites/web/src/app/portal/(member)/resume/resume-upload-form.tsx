@@ -20,7 +20,7 @@ import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { OFFLINE } from "~/lib/rsvp-client";
 import { cn } from "~/lib/utils";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { resumeView, type ResumeView } from "~/rpc/shapes-a";
 
@@ -50,7 +50,7 @@ export function ResumeUploadForm() {
     );
   }
 
-  if (mine.error) {
+  if (mine.data === undefined || isRefused(mine.error)) {
     return <QueryError query={mine} className={page} />;
   }
 
