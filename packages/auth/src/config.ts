@@ -3,7 +3,7 @@ import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { and, eq } from "drizzle-orm";
 import { type DefaultSession, type NextAuthConfig } from "next-auth";
 import type { Adapter } from "next-auth/adapters";
-import GoogleProvider from "next-auth/providers/google";
+import GoogleProvider, { type GoogleProfile } from "next-auth/providers/google";
 
 import { db } from "./db";
 import type { UserRole } from "./roles";
@@ -128,6 +128,25 @@ export const authConfig = {
       // Without this, Google signs a browser with one account straight back in
       // to it, so signing out could not switch accounts.
       authorization: { params: { prompt: "select_account" } },
+      // Auth.js's default profile, less the picture: it would go in `image`, a
+      // varchar(255) that no page shows, and a longer URL fails the insert, so
+      // that person could never sign up. `id` becomes the provider account id,
+      // so it must stay `sub`.
+      profile: (claims: GoogleProfile) => {
+        const named: {
+          name?: string;
+          nickname?: string;
+          preferred_username?: string;
+        } = claims;
+        const name = named.name ?? named.nickname ?? named.preferred_username;
+        return {
+          id: claims.sub,
+          // Cut by code point, which is how Postgres counts a varchar.
+          name: name && Array.from(name).slice(0, 255).join(""),
+          email: claims.email,
+          image: null,
+        };
+      },
     }),
   ],
   adapter: { ...baseAdapter, linkAccount, getSessionAndUser },
