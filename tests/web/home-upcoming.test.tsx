@@ -110,6 +110,26 @@ describe("the home's upcoming list", () => {
     expect(closed!.getByText("Full")).toBeTruthy();
   });
 
+  it("gives a listing a date, no RSVP, and lets its waitlist be left", async () => {
+    const listing = {
+      startsAt: timestampFromDate(new Date("2030-12-04T15:00:00.000Z")),
+      reminder: true,
+      rsvpOpen: false,
+    };
+    events = [
+      row("fair", listing),
+      row("queued", { ...listing, full: true, waitlistPosition: 2 }),
+    ];
+    mount();
+
+    const [fair, queued] = await rows();
+    expect(fair!.getByText("Wed, Dec 4, 2030")).toBeTruthy();
+    expect(fair!.queryByRole("button")).toBeNull();
+    expect(queued!.getByRole("button").getAttribute("aria-label")).toBe(
+      "Leave waitlist for Event queued",
+    );
+  });
+
   it("shows five at most, leaves out what is open, and links to the rest", async () => {
     events = [
       row("now", { checkInOpen: true }),

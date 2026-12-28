@@ -9,7 +9,7 @@ import { SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { isRefused } from "~/rpc/errors";
 import { ruledList } from "~/app/portal/_components/styles";
-import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatDay, formatEventTime } from "~/app/portal/_lib/format";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
@@ -35,7 +35,7 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
     // A label here: cancelling an RSVP is the Events page's button, so no
     // single tap on the home gives up a seat.
     action = <p className={still}>Going</p>;
-  } else if (event.rsvpOpen && waitlisted) {
+  } else if (waitlisted && (event.rsvpOpen || event.reminder)) {
     action = (
       <SoftButton
         type="button"
@@ -78,7 +78,9 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
           {event.title}
         </h3>
         <p className="text-ink-muted mt-0.5 text-[0.9375rem]">
-          {formatEventTime(event.startsAt)}
+          {event.reminder
+            ? formatDay(event.startsAt)
+            : formatEventTime(event.startsAt)}
         </p>
         {event.location && (
           <p className="text-ink-muted text-[0.9375rem] break-words">

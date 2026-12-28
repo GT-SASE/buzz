@@ -437,7 +437,8 @@ export type EventUpcoming = Message<"buzz.v1.EventUpcoming"> & {
   full: boolean;
 
   /**
-   * RSVPs close at the start time, though the list keeps the event a day more.
+   * Whether a new RSVP is taken: not from the start time on, though the list
+   * keeps the event a day more, and never for a reminder.
    *
    * @generated from field: bool rsvp_open = 14;
    */

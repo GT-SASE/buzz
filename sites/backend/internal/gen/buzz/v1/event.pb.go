@@ -808,7 +808,8 @@ type EventUpcoming struct {
 	WaitlistPosition *int32 `protobuf:"varint,12,opt,name=waitlist_position,json=waitlistPosition,proto3,oneof" json:"waitlist_position,omitempty"`
 	// Capped, full, and the caller is not going.
 	Full bool `protobuf:"varint,13,opt,name=full,proto3" json:"full,omitempty"`
-	// RSVPs close at the start time, though the list keeps the event a day more.
+	// Whether a new RSVP is taken: not from the start time on, though the list
+	// keeps the event a day more, and never for a reminder.
 	RsvpOpen bool `protobuf:"varint,14,opt,name=rsvp_open,json=rsvpOpen,proto3" json:"rsvp_open,omitempty"`
 	// What CheckIn would accept right now.
 	CheckInOpen bool `protobuf:"varint,15,opt,name=check_in_open,json=checkInOpen,proto3" json:"check_in_open,omitempty"`

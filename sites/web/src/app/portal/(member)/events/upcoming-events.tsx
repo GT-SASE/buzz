@@ -17,7 +17,7 @@ import {
   ruledList,
   sectionTitle,
 } from "~/app/portal/_components/styles";
-import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatDay, formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
@@ -44,8 +44,11 @@ function EventRow({
   }, [focused]);
 
   const { rsvp, cancel, busy } = useRsvp();
-  // The door opens two hours early, so someone can be in before the start.
-  const canRsvp = event.rsvpOpen && !event.attendedAt;
+  const held = !!event.rsvpedAt || event.waitlistPosition !== null;
+  // The door opens two hours early, so someone can be in before the start. A
+  // listing takes no new RSVP, but one made before can still be cancelled.
+  const canRsvp =
+    !event.attendedAt && (event.rsvpOpen || (event.reminder && held));
 
   return (
     <li
@@ -57,7 +60,9 @@ function EventRow({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <p className="text-navy-deep text-sm font-extrabold">
-            {formatEventTime(event.startsAt)}
+            {event.reminder
+              ? formatDay(event.startsAt)
+              : formatEventTime(event.startsAt)}
           </p>
           <h2 className="text-navy-deep mt-0.5 text-xl font-extrabold break-words">
             {event.title}
@@ -112,11 +117,14 @@ function EventRow({
             <Link href="/portal/check-in">Check in</Link>
           </Button>
         )}
-        {!event.rsvpOpen && !event.checkInOpen && !event.attendedAt && (
-          <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
-        )}
+        {!event.reminder &&
+          !event.rsvpOpen &&
+          !event.checkInOpen &&
+          !event.attendedAt && (
+            <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
+          )}
         {canRsvp &&
-          (event.rsvpedAt || event.waitlistPosition !== null ? (
+          (held ? (
             <SoftButton
               type="button"
               variant="outline"

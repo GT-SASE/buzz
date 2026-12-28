@@ -295,7 +295,8 @@ message EventUpcoming {
   optional int32 waitlist_position = 12;
   // Capped, full, and the caller is not going.
   bool full = 13;
-  // RSVPs close at the start time, though the list keeps the event a day more.
+  // Whether a new RSVP is taken: not from the start time on, though the list
+  // keeps the event a day more, and never for a reminder.
   bool rsvp_open = 14;
   // What CheckIn would accept right now.
   bool check_in_open = 15;

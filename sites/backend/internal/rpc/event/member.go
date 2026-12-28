@@ -151,7 +151,8 @@ func (s *Service) upcomingFor(ctx context.Context, userID string, now time.Time)
 }
 
 // Upcoming is what is still open, marked with whether the caller has been or
-// RSVPed. RSVPs close at the start time; the list keeps an event a day longer.
+// RSVPed. RSVPs close at the start time, and a campus listing takes none; the
+// list keeps an event a day longer.
 func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventServiceUpcomingRequest]) (*connect.Response[buzzv1.EventServiceUpcomingResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -170,7 +171,7 @@ func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventS
 			StartsAt: ts(r.StartsAt), PointsValue: r.PointsValue, CheckInEnabled: r.CheckInEnabled,
 			MaxCheckIns: intOf(r.MaxCheckIns), AttendedAt: tsOf(r.AttendedAt), RsvpedAt: tsOf(r.RsvpedAt),
 			SeatsLeft: u.left, WaitlistPosition: u.place, Full: u.full,
-			RsvpOpen:    r.StartsAt.UnixMilli() > now.UnixMilli(),
+			RsvpOpen:    !r.Reminder && r.StartsAt.UnixMilli() > now.UnixMilli(),
 			CheckInOpen: checkInOpen(r.CheckInEnabled, r.StartsAt, now),
 			Reminder:    r.Reminder,
 		})
