@@ -289,6 +289,30 @@ describe("an event's attendance screen", () => {
     expect(exportAttendance.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });
   });
 
+  it("takes one press while an export is out, then offers it again", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    exportAttendance.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ rows: [] });
+        }),
+    );
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Export CSV" }));
+    const busy = await screen.findByRole("button", { name: "Exporting..." });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    await user.click(busy);
+    await waitFor(() => expect(exportAttendance).toHaveBeenCalledTimes(1));
+
+    finish();
+    expect(
+      await screen.findByRole("button", { name: "Export CSV" }),
+    ).toBeTruthy();
+    expect(exportAttendance).toHaveBeenCalledTimes(1);
+  });
+
   it("says why an export failed, in the server's words", async () => {
     const user = userEvent.setup();
     exportAttendance.mockImplementation(() => {
