@@ -76,10 +76,11 @@ func uniqueViolation(err error) bool {
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
 // findCurrent is the cycle members see now (see CurrentCycle), found by date
-// window rather than by Semester(now). Only cycles still open plus the one named
-// for this semester can win, so that is all the query reads.
+// window rather than by Semester(now). Only cycles still open plus those named
+// for this semester and the next can win, so that is all the query reads.
 func (s *Service) findCurrent(ctx context.Context, now time.Time) (*buzz.BuzzCommitteeCycle, error) {
-	rows, err := s.q.CommitteeCyclesInPlay(ctx, buzz.CommitteeCyclesInPlayParams{Now: now, Semester: terms.Semester(now)})
+	current := terms.Semester(now)
+	rows, err := s.q.CommitteeCyclesInPlay(ctx, buzz.CommitteeCyclesInPlayParams{Now: now, Semester: current, NextSemester: terms.NextSemester(current)})
 	if db.IsUndefinedTable(err) {
 		return nil, nil // the migration has not run: no cycle has been opened
 	}

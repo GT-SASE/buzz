@@ -906,6 +906,14 @@ func TestCommitteeCycleOpenedInDecember(t *testing.T) {
 			t.Errorf("openable = %v, want [fall-2095]", ids)
 		}
 	})
+
+	t.Run("still shows it once it closes before its semester starts", func(t *testing.T) {
+		// 23:30 on December 31 in Atlanta: closed, and still fall.
+		r.now = at("2096-01-01T04:30:00Z")
+		if got := mine(); got.GetCycle() != "spring-2096" || got.Open {
+			t.Errorf("mine = %v", got)
+		}
+	})
 }
 
 func TestOpenCycleCommittees(t *testing.T) {

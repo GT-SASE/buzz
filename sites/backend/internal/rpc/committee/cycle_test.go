@@ -60,6 +60,14 @@ func TestCurrentCommitteeCycle(t *testing.T) {
 		}
 	})
 
+	t.Run("keeps a next semester's cycle that closed before the semester started", func(t *testing.T) {
+		early := spring
+		early.ClosesAt = at("2026-12-28T05:00:00Z")
+		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{fall, early}, at("2026-12-29T17:00:00Z"))); got != "spring-2027" {
+			t.Errorf("got %s, want spring-2027", got)
+		}
+	})
+
 	t.Run("a cycle not yet created is not open", func(t *testing.T) {
 		if got := id(CurrentCycle([]buzz.BuzzCommitteeCycle{spring}, at("2026-12-19T17:00:00Z"))); got != "none" {
 			t.Errorf("got %s, want none", got)

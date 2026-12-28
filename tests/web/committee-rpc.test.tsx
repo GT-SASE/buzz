@@ -17,6 +17,7 @@ import {
   expect,
   it,
   mock,
+  setSystemTime,
   vi,
 } from "bun:test";
 
@@ -410,6 +411,36 @@ describe("a next semester's cycle that has closed", () => {
             {
               id: "spring-2027",
               label: "Spring 2027",
+              closesAt: SEEN,
+              open: false,
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Save date" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Past cycle, read only")).toBeNull();
+  });
+});
+
+describe("this semester's cycle once a next semester's is current", () => {
+  afterEach(() => setSystemTime());
+
+  it("still takes a new close date while nothing is open", async () => {
+    setSystemTime(new Date("2026-12-29T17:00:00Z"));
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        // Only fall is listed, so the page selects it.
+        cycles: () => ({
+          current: "spring-2027",
+          currentLabel: "Spring 2027",
+          cycles: [
+            {
+              id: "fall-2026",
+              label: "Fall 2026",
               closesAt: SEEN,
               open: false,
             },

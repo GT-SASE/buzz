@@ -1,4 +1,4 @@
-/** The current cycle (open now, else this semester's) if it exists, else the newest. */
+/** Go's current cycle (see `currentCommitteeCycle`) if it exists, else the newest. */
 export function defaultCycle(data: {
   current: string;
   cycles: readonly { id: string }[];

@@ -334,6 +334,7 @@ export function CommitteeAdmin() {
     { select: toCycles },
   );
   const [picked, setPicked] = useState<string | null>(null);
+  const [thisSemester] = useState(() => semesterOf(new Date()));
 
   if (cycles.isPending) {
     return <Skeleton className="h-24 w-full rounded" />;
@@ -383,11 +384,13 @@ export function CommitteeAdmin() {
           <CycleSettings
             key={`${selected.id}:${new Date(selected.closesAt).getTime()}`}
             cycle={selected}
-            // Next semester's cycle can close before it starts, and reopens.
+            // Next semester's cycle can close before it starts, and reopens. It
+            // is then current, and with nothing open this semester's reopens too.
             readOnly={
               !selected.open &&
               selected.id !== data.current &&
-              previousSemester(selected.id) !== data.current
+              previousSemester(selected.id) !== data.current &&
+              (anyOpen || selected.id !== thisSemester)
             }
           />
         </div>
