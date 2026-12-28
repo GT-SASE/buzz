@@ -124,7 +124,11 @@ function CreateElection() {
       <DialogTrigger asChild>
         <Action tone="primary">New election</Action>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed election.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>New election</DialogTitle>
           <DialogDescription>
@@ -229,6 +233,67 @@ function Confirm({
   );
 }
 
+/** Voting is overdue with nobody approved, so the first approval opens it. */
+function opensOnApproval({ phase, opensAt, closesAt, positions }: Election) {
+  const now = new Date();
+  return (
+    phase === "nominating" &&
+    opensAt !== null &&
+    opensAt <= now &&
+    !(closesAt && closesAt <= now) &&
+    !positions.some((position) =>
+      position.candidates.some((candidate) => candidate.status === "approved"),
+    )
+  );
+}
+
+/**
+ * Approve, asking first when that would open voting. Decided on the click: the
+ * opening time can pass while the page is open.
+ */
+function Approve({
+  name,
+  position,
+  election,
+  disabled,
+  onApprove,
+}: {
+  name: string;
+  position: string;
+  election: Election;
+  disabled: boolean;
+  onApprove: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title={`Approve ${name} and open voting?`}
+      body="The ballot locks with approved candidates only. To review everyone first, move the opening time."
+      action="Approve and open voting"
+      onConfirm={onApprove}
+    >
+      <Action
+        tone="primary"
+        disabled={disabled}
+        aria-label={`Approve ${name} for ${position}`}
+        // The trigger announces a dialog; an ordinary approval opens none.
+        {...(!opensOnApproval(election) && {
+          "aria-haspopup": undefined,
+          "aria-expanded": undefined,
+          "aria-controls": undefined,
+        })}
+        onClick={(event) => {
+          if (opensOnApproval(election)) return;
+          // Keeps the dialog shut.
+          event.preventDefault();
+          onApprove();
+        }}
+      >
+        Approve
+      </Action>
+    </ConfirmDialog>
+  );
+}
+
 function ElectionPanel({
   election,
   past,
@@ -286,6 +351,7 @@ function ElectionPanel({
   const next = advance[election.phase];
   const showCounts =
     election.phase === "closed" || election.phase === "published";
+  const approvalOpens = !past && opensOnApproval(election);
 
   return (
     <li
@@ -299,7 +365,7 @@ function ElectionPanel({
         <div>
           <h2 className={sectionTitle}>{election.title}</h2>
           <p className="text-ink-muted text-body-sm">{election.year}</p>
-          <Schedule election={election} />
+          <Schedule election={election} approvalOpens={approvalOpens} />
         </div>
         <Badge variant="secondary">{phaseLabel[election.phase]}</Badge>
       </div>
@@ -357,7 +423,7 @@ function ElectionPanel({
                             {candidate.email}
                           </p>
                         </div>
-                        {showCounts ? (
+                        {showCounts && candidate.status === "approved" ? (
                           <span className="text-navy-deep font-bold tabular-nums">
                             {candidate.votes} {unit}
                           </span>
@@ -373,19 +439,18 @@ function ElectionPanel({
                       {!past && election.phase === "nominating" && (
                         <div className="mt-2 flex flex-wrap gap-2">
                           {candidate.status !== "approved" && (
-                            <Action
-                              tone="primary"
+                            <Approve
+                              name={candidate.name ?? candidate.email}
+                              position={position.title}
+                              election={election}
                               disabled={busy}
-                              aria-label={`Approve ${candidate.name ?? candidate.email} for ${position.title}`}
-                              onClick={() =>
+                              onApprove={() =>
                                 review.mutate({
                                   candidateId: candidate.id,
                                   status: statusEnum("approved"),
                                 })
                               }
-                            >
-                              Approve
-                            </Action>
+                            />
                           )}
                           {candidate.status !== "rejected" && (
                             <Action

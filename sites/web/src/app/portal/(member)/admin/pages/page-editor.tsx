@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
@@ -13,6 +13,7 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
@@ -150,13 +151,7 @@ function PageForm({ saved }: { saved: Page | null }) {
   const invalid =
     draft.title.trim() === "" || pageSlugProblem(draft.slug) !== null;
 
-  // Closing or reloading the tab would drop what is typed.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeLeaving(dirty);
 
   const fields = () => ({
     slug: draft.slug,

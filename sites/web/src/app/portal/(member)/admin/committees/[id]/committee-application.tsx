@@ -14,6 +14,7 @@ import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -83,7 +84,8 @@ export function CommitteeApplication({
     },
     onError: async (error) => {
       toast.error(errorText(error));
-      // The member may have withdrawn since this was read.
+      // The member may have withdrawn, or another officer decided, since this
+      // was read.
       await invalidate(
         CommitteeService.method.byId,
         CommitteeService.method.list,
@@ -111,7 +113,11 @@ export function CommitteeApplication({
       row={row}
       statusPending={setStatus.isPending}
       onStatus={(status) =>
-        setStatus.mutate({ id: row.id, status: committeeStatus.value(status) })
+        setStatus.mutate({
+          id: row.id,
+          status: committeeStatus.value(status),
+          expectedStatus: committeeStatus.value(row.status),
+        })
       }
     />
   );
@@ -148,6 +154,7 @@ function ApplicationBody({
   const savedNotes = row.officerNotes ?? "";
   const {
     draft: notes,
+    dirty,
     setDraft: setNotes,
     changed,
     revision,
@@ -155,6 +162,7 @@ function ApplicationBody({
     markSaved,
     load,
   } = useServerDraft(savedNotes, saveNotes.isPending, stored, savedNotes);
+  useWarnBeforeLeaving(dirty);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 

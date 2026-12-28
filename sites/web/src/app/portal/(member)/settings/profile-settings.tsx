@@ -12,7 +12,7 @@ import { sectionTitle } from "~/app/portal/_components/styles";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 /** `""` means unset; anything else is a year the router range-checks. */
@@ -32,7 +32,7 @@ export function ProfileSettings() {
       </div>
     );
   }
-  if (mine.error) {
+  if (mine.data === undefined || isRefused(mine.error)) {
     return <QueryError query={mine} />;
   }
   return <ProfileFields saved={mine.data.graduationYear ?? null} />;

@@ -89,9 +89,10 @@ func (s *Service) lineFor(ctx context.Context, tx pgx.Tx, e buzz.BuzzEvent, user
 }
 
 // Rsvp says the caller plans to come, before the event starts. Repeats are
-// no-ops. An event with seats takes RSVPs until they are gone and then a
-// waitlist, and the count, the insert and the choice between the two happen under
-// the event row's lock, so two members taking the last seat cannot both get it.
+// no-ops, and a campus listing (public.sql) takes no new RSVP. An event with
+// seats takes RSVPs until they are gone and then a waitlist, and the count, the
+// insert and the choice between the two happen under the event row's lock, so
+// two members taking the last seat cannot both get it.
 func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventServiceRsvpRequest]) (*connect.Response[buzzv1.EventServiceRsvpResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -128,6 +129,15 @@ func (s *Service) Rsvp(ctx context.Context, req *connect.Request[buzzv1.EventSer
 		going, err := q.EventRsvpExists(ctx, buzz.EventRsvpExistsParams{EventId: event.ID, UserId: c.ID})
 		if err != nil || going {
 			return err
+		}
+		if event.PointsValue == 0 && !event.CheckInEnabled {
+			checkIns, err := q.EventRosterCount(ctx, event.ID)
+			if err != nil {
+				return err
+			}
+			if checkIns == 0 {
+				return badRequest("This event takes no RSVPs.")
+			}
 		}
 
 		if event.MaxCheckIns.Valid {

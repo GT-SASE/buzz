@@ -83,7 +83,8 @@ type CommitteeServiceClient interface {
 	ById(context.Context, *connect.Request[v1.CommitteeServiceByIdRequest]) (*connect.Response[v1.CommitteeServiceByIdResponse], error)
 	// SetStatus moves an application. An acceptance or a decline emails the
 	// applicant after the change commits; the Notice says how that went. A
-	// withdrawn application is refused (failed precondition) any other status.
+	// withdrawn application is refused (failed precondition) any other status,
+	// and a change made from a status since replaced is refused (aborted).
 	SetStatus(context.Context, *connect.Request[v1.CommitteeServiceSetStatusRequest]) (*connect.Response[v1.CommitteeServiceSetStatusResponse], error)
 	// SetNotes replaces the officer notes. An empty text clears them.
 	SetNotes(context.Context, *connect.Request[v1.CommitteeServiceSetNotesRequest]) (*connect.Response[v1.CommitteeServiceSetNotesResponse], error)
@@ -280,7 +281,8 @@ type CommitteeServiceHandler interface {
 	ById(context.Context, *connect.Request[v1.CommitteeServiceByIdRequest]) (*connect.Response[v1.CommitteeServiceByIdResponse], error)
 	// SetStatus moves an application. An acceptance or a decline emails the
 	// applicant after the change commits; the Notice says how that went. A
-	// withdrawn application is refused (failed precondition) any other status.
+	// withdrawn application is refused (failed precondition) any other status,
+	// and a change made from a status since replaced is refused (aborted).
 	SetStatus(context.Context, *connect.Request[v1.CommitteeServiceSetStatusRequest]) (*connect.Response[v1.CommitteeServiceSetStatusResponse], error)
 	// SetNotes replaces the officer notes. An empty text clears them.
 	SetNotes(context.Context, *connect.Request[v1.CommitteeServiceSetNotesRequest]) (*connect.Response[v1.CommitteeServiceSetNotesResponse], error)

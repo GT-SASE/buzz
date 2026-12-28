@@ -123,9 +123,9 @@ message PublicEvent {
   optional string description = 3;
   optional string location = 4;
   google.protobuf.Timestamp starts_at = 5;
-  // A campus-wide listing SASE did not host: it earns no points and has no
-  // check-in. It is on the calendar, but never "next up", and its time means
-  // nothing.
+  // A campus-wide listing SASE did not host: it earns no points, check-in is
+  // closed and nobody checked in. It is on the calendar, but never "next up",
+  // and its time means nothing.
   bool reminder = 6;
   // When an officer last wrote the row. Stable between edits.
   google.protobuf.Timestamp modified_at = 7;

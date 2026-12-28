@@ -10,7 +10,7 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { SaveButton } from "~/app/portal/_components/controls";
 import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 export function LeaderboardSettings() {
@@ -24,7 +24,7 @@ export function LeaderboardSettings() {
       </div>
     );
   }
-  if (mine.error) {
+  if (mine.data === undefined || isRefused(mine.error)) {
     return <QueryError query={mine} />;
   }
   return <LeaderboardFields saved={mine.data.hideName} />;

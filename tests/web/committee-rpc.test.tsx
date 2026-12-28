@@ -17,6 +17,7 @@ import {
   expect,
   it,
   mock,
+  setSystemTime,
   vi,
 } from "bun:test";
 
@@ -117,7 +118,7 @@ describe("the committee application form on Go", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Your application" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Saved Nov 30, 2026/)).toBeTruthy();
+    expect(screen.getByText(/Submitted Nov 30, 2026/)).toBeTruthy();
     expect(screen.getByText(/Closes .*2099/)).toBeTruthy();
     const handle = screen.getByLabelText<HTMLInputElement>("Discord handle");
     expect(handle.value).toBe("ada#0001");
@@ -425,6 +426,36 @@ describe("a next semester's cycle that has closed", () => {
   });
 });
 
+describe("this semester's cycle once a next semester's is current", () => {
+  afterEach(() => setSystemTime());
+
+  it("still takes a new close date while nothing is open", async () => {
+    setSystemTime(new Date("2026-12-29T17:00:00Z"));
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        // Only fall is listed, so the page selects it.
+        cycles: () => ({
+          current: "spring-2027",
+          currentLabel: "Spring 2027",
+          cycles: [
+            {
+              id: "fall-2026",
+              label: "Fall 2026",
+              closesAt: SEEN,
+              open: false,
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Save date" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Past cycle, read only")).toBeNull();
+  });
+});
+
 describe("changing which committees a cycle takes", () => {
   const cycles = (committees: CommitteeId[]) => ({
     current: "fall-2026",
@@ -589,6 +620,35 @@ describe("interview notes saved by someone else", () => {
     ).toBeTruthy();
     expect(expected).toEqual(["Old."]);
     expect(notes.value).toBe("Old. Mine.");
+  });
+});
+
+describe("a status someone else has changed", () => {
+  it("says which status it was changed from, and reads theirs when refused", async () => {
+    const user = userEvent.setup();
+    let status = CommitteeStatus.SUBMITTED;
+    const expected: (CommitteeStatus | undefined)[] = [];
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({ ...answer(status), email: "ada@gatech.edu" }),
+        setStatus: ({ expectedStatus }) => {
+          expected.push(expectedStatus);
+          status = CommitteeStatus.DECLINED;
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Interviewing" }),
+    );
+
+    // The badge and the button.
+    await waitFor(() =>
+      expect(screen.getAllByText("Declined")).toHaveLength(2),
+    );
+    expect(expected).toEqual([CommitteeStatus.SUBMITTED]);
+    expect(toast.error).toHaveBeenCalledWith("Refused.");
   });
 });
 

@@ -313,6 +313,30 @@ describe("the QueryClient's default", () => {
     expect(calls()).toBe(1);
   });
 
+  it("drops what was loaded once Go refuses the role, and only then", async () => {
+    server(false);
+    const client = createQueryClient();
+    const queryKey = ["roster"];
+    const fails = (code: Code) =>
+      client
+        .fetchQuery({
+          queryKey,
+          queryFn: () => Promise.reject(new ConnectError("no", code)),
+          retry: false,
+          staleTime: 0,
+        })
+        .catch(() => undefined);
+
+    client.setQueryData(queryKey, ["Ada"]);
+    await fails(Code.Unavailable);
+    await fails(Code.Unauthenticated);
+    expect(client.getQueryData<string[]>(queryKey)).toEqual(["Ada"]);
+
+    await fails(Code.PermissionDenied);
+    await fails(Code.Unavailable);
+    expect(client.getQueryData<string[]>(queryKey)).toBeUndefined();
+  });
+
   it("leaves mutations at none", () => {
     expect(createQueryClient().getDefaultOptions().mutations?.retry).toBe(
       undefined,

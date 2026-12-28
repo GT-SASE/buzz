@@ -8,10 +8,10 @@
 -- never left out of a query by hand.
 
 -- name: CommitteeCyclesInPlay :many
--- The cycles that can be current at $1: those still open, plus the one named
--- for this semester. currentCommitteeCycle picks among them.
+-- The cycles that can be current at $1: those still open, plus the ones named
+-- for this semester and the next. currentCommitteeCycle picks among them.
 SELECT * FROM buzz_committee_cycle
-WHERE "closesAt" > sqlc.arg(now) OR id = sqlc.arg(semester);
+WHERE "closesAt" > sqlc.arg(now) OR id = sqlc.arg(semester) OR id = sqlc.arg(next_semester);
 
 -- name: LatestCommitteeCycleID :one
 SELECT id FROM buzz_committee_cycle ORDER BY "closesAt" DESC LIMIT 1;

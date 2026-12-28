@@ -1,6 +1,7 @@
 import {
   defaultShouldDehydrateQuery,
   environmentManager,
+  QueryCache,
   QueryClient,
 } from "@tanstack/react-query";
 import SuperJSON from "superjson";
@@ -62,6 +63,14 @@ export function retryTransient(failureCount: number, error: unknown): boolean {
 
 export const createQueryClient = () =>
   new QueryClient({
+    queryCache: new QueryCache({
+      // A role taken away takes what it had loaded with it. Screens keep data
+      // through a failed refetch and look only at the latest error, so a dropped
+      // connection after the refusal would bring the rows back.
+      onError: (error, query) => {
+        if (connectCode(error) === 7) query.setState({ data: undefined }); // Code.PermissionDenied
+      },
+    }),
     defaultOptions: {
       queries: {
         // Not on the server, where React Query's own default is none: a render

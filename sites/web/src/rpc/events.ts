@@ -233,6 +233,7 @@ export function upcomingEvent(event: EventUpcoming) {
     full: event.full,
     rsvpOpen: event.rsvpOpen,
     checkInOpen: event.checkInOpen,
+    reminder: event.reminder,
   };
 }
 export type UpcomingEvent = ReturnType<typeof upcomingEvent>;

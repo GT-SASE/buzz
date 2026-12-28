@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { revalidatePublicCalendar } from "~/app/portal/(member)/admin/revalidate-calendar";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { RotatingCheckInQr } from "~/app/portal/_components/rotating-check-in-qr";
 import { EmptyState } from "~/app/portal/_components/portal-ui";
@@ -43,6 +44,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
+import { dropCache } from "~/rpc/drop-cache";
 import {
   dateOf,
   doorIsShut,
@@ -52,7 +54,7 @@ import {
   rosterInput,
   type RosterRow,
 } from "~/rpc/events";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type DoorState = "open" | "scheduled" | "closed" | "archived";
@@ -216,7 +218,7 @@ function Feedback({ eventId }: { eventId: string }) {
     { eventId },
     { select: eventFeedback },
   );
-  if (feedback.error && !feedback.data) {
+  if (feedback.error && (!feedback.data || isRefused(feedback.error))) {
     return <QueryError query={feedback} className="mt-8" />;
   }
   if (!feedback.data || feedback.data.count === 0) return null;
@@ -360,6 +362,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   const invalidate = useInvalidate();
   const transport = useTransport();
   const [email, setEmail] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const detail = useQuery(EventService.method.getById, rosterInput(eventId), {
     // Members check in on their own phones, and the portal keeps an answer
@@ -395,17 +398,30 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     );
   };
 
+  // The first and last check-in of a 0-point event with check-in closed decide
+  // whether the public pages call it a campus listing.
+  const refreshRoster = async () => {
+    const shown = detail.data?.event;
+    if (shown?.pointsValue === 0 && !shown.checkInEnabled) {
+      await dropCache(
+        revalidatePublicCalendar,
+        "The public calendar may take a moment to update.",
+      );
+    }
+    await refresh();
+  };
+
   const manual = useMutation(EventService.method.manualCheckIn, {
     onSuccess: async (member) => {
       setEmail("");
       toast.success(`${member.name ?? member.email} added to the roster.`);
-      await refresh();
+      await refreshRoster();
     },
   });
   const remove = useMutation(EventService.method.removeCheckIn, {
     onSuccess: async () => {
       toast.success("Check-in removed.");
-      await refresh();
+      await refreshRoster();
     },
     onError: (error) => toast.error(errorText(error)),
   });
@@ -422,9 +438,9 @@ export function EventAttendance({ eventId }: { eventId: string }) {
   if (detail.isPending) {
     return <EventSkeleton />;
   }
-  // Only before the first answer: a poll that fails keeps the last roster on
-  // screen, and the next one fills it in again.
-  if (detail.error && !detail.data) {
+  // A poll that fails keeps the last roster on screen, and the next one fills it
+  // in again. One that is refused does not.
+  if (detail.error && (!detail.data || isRefused(detail.error))) {
     return <QueryError query={detail} variant="card" />;
   }
 
@@ -454,6 +470,7 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     event.maxCheckIns != null && event.currentCheckIns > event.maxCheckIns;
 
   const exportAttendance = async () => {
+    setExporting(true);
     try {
       const answer = await callUnaryMethod(
         transport,
@@ -483,6 +500,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       );
     } catch (error) {
       toast.error(errorText(error));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -650,10 +669,11 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             {rosterTotal > 0 && (
               <Button
                 variant="outline"
+                disabled={exporting}
                 onClick={() => void exportAttendance()}
                 className="border-navy text-navy min-h-11 px-4"
               >
-                Export CSV
+                {exporting ? "Exporting..." : "Export CSV"}
               </Button>
             )}
           </div>

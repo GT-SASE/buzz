@@ -343,6 +343,16 @@ describe.skipIf(!enabled)("the public loaders on a real database", () => {
     });
     expect(live?.startsAt).toBeInstanceOf(Date);
     expect(past.find((event) => event.id === eventIds[2])?.reminder).toBe(true);
+    // Somebody came, so it was SASE's own event and not a listing.
+    await pool.query(
+      `insert into buzz_event_check_in ("eventId", "userId", method, "pointsEarned")
+       values ($1, $2, 'manual', 0)`,
+      [eventIds[2], users[0]],
+    );
+    expect((await getChapterEvent(eventIds[2]!))?.reminder).toBe(false);
+    await pool.query(`delete from buzz_event_check_in where "eventId" = $1`, [
+      eventIds[2],
+    ]);
     for (const event of [...upcoming, ...past]) {
       expect(JSON.stringify(event)).not.toContain("SECRETCODE");
       expect(Object.keys(event)).not.toContain("checkInCode");

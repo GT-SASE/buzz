@@ -14,7 +14,9 @@ import (
 
 const eventFeed = `-- name: EventFeed :many
 (SELECT
-  id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
+  id, title, description, location, "startsAt",
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   "createdAt", "updatedAt"
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" >= $1::timestamptz
@@ -22,7 +24,9 @@ ORDER BY "startsAt" ASC
 LIMIT 80)
 UNION ALL
 (SELECT
-  id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
+  id, title, description, location, "startsAt",
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   "createdAt", "updatedAt"
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" < $1::timestamptz
@@ -31,20 +35,20 @@ LIMIT 200)
 `
 
 type EventFeedRow struct {
-	ID             string
-	Title          string
-	Description    pgtype.Text
-	Location       pgtype.Text
-	StartsAt       time.Time
-	PointsValue    int32
-	CheckInEnabled bool
-	CreatedAt      time.Time
-	UpdatedAt      pgtype.Timestamptz
+	ID          string
+	Title       string
+	Description pgtype.Text
+	Location    pgtype.Text
+	StartsAt    time.Time
+	Reminder    bool
+	CreatedAt   time.Time
+	UpdatedAt   pgtype.Timestamptz
 }
 
 // The public calendar, for the .ics feed: what has not settled yet (the next 80
 // from the cutoff, soonest first) and what has (the last 200 before it), both
 // without the archived. checkInCode, the bearer credential, is not a column here.
+// A reminder is a campus listing, as public.sql has it.
 func (q *Queries) EventFeed(ctx context.Context, cutoff pgtype.Timestamptz) ([]EventFeedRow, error) {
 	rows, err := q.db.Query(ctx, eventFeed, cutoff)
 	if err != nil {
@@ -60,8 +64,7 @@ func (q *Queries) EventFeed(ctx context.Context, cutoff pgtype.Timestamptz) ([]E
 			&i.Description,
 			&i.Location,
 			&i.StartsAt,
-			&i.PointsValue,
-			&i.CheckInEnabled,
+			&i.Reminder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -77,22 +80,23 @@ func (q *Queries) EventFeed(ctx context.Context, cutoff pgtype.Timestamptz) ([]E
 
 const eventFeedByID = `-- name: EventFeedByID :one
 SELECT
-  id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
+  id, title, description, location, "startsAt",
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   "createdAt", "updatedAt"
 FROM buzz_event
-WHERE id = $1 AND "archivedAt" IS NULL
+WHERE buzz_event.id = $1 AND "archivedAt" IS NULL
 `
 
 type EventFeedByIDRow struct {
-	ID             string
-	Title          string
-	Description    pgtype.Text
-	Location       pgtype.Text
-	StartsAt       time.Time
-	PointsValue    int32
-	CheckInEnabled bool
-	CreatedAt      time.Time
-	UpdatedAt      pgtype.Timestamptz
+	ID          string
+	Title       string
+	Description pgtype.Text
+	Location    pgtype.Text
+	StartsAt    time.Time
+	Reminder    bool
+	CreatedAt   time.Time
+	UpdatedAt   pgtype.Timestamptz
 }
 
 // One event of the public calendar, for its own .ics download: the columns of
@@ -107,8 +111,7 @@ func (q *Queries) EventFeedByID(ctx context.Context, id string) (EventFeedByIDRo
 		&i.Description,
 		&i.Location,
 		&i.StartsAt,
-		&i.PointsValue,
-		&i.CheckInEnabled,
+		&i.Reminder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
