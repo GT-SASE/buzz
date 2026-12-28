@@ -124,7 +124,11 @@ function CreateElection() {
       <DialogTrigger asChild>
         <Action tone="primary">New election</Action>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed election.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>New election</DialogTitle>
           <DialogDescription>
