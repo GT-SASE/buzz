@@ -145,44 +145,11 @@ describe("the member's upcoming events", () => {
     ).toBe("/portal/check-in");
   });
 
-  it("shows the badge for a seat, a place in line and a full event, from fields Go leaves unset", async () => {
-    events = [
-      {
-        id: "going",
-        title: "Seat held",
-        startsAt: soon,
-        rsvpedAt: soon,
-        rsvpOpen: true,
-        seatsLeft: 1,
-        maxCheckIns: 5,
-      },
-      {
-        id: "line",
-        title: "Waiting",
-        startsAt: soon,
-        waitlistPosition: 2,
-        full: true,
-        rsvpOpen: true,
-        seatsLeft: 0,
-        maxCheckIns: 5,
-      },
-      {
-        id: "full",
-        title: "Sold out",
-        startsAt: soon,
-        full: true,
-        rsvpOpen: true,
-      },
-    ];
+  it("shows Going and a cancel for an event the member RSVPed to", async () => {
+    events = [{ ...events[0]!, rsvpedAt: soon }];
     mount();
-    expect(await screen.findByText("Seat held")).toBeTruthy();
-    expect(screen.getByText("Going")).toBeTruthy();
-    expect(screen.getByText("Waitlist #2")).toBeTruthy();
-    expect(screen.getByText("Full")).toBeTruthy();
-    expect(screen.getByText("Full. You are on the waitlist.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Leave waitlist" })).toBeTruthy();
+    expect(await screen.findByText("Going")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel RSVP" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Join waitlist" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "RSVP" })).toBeNull();
   });
 
@@ -230,20 +197,8 @@ describe("the member's upcoming events", () => {
     );
   });
 
-  it("offers no calendar links to a member who has not RSVPed or is on the waitlist", async () => {
-    events = [
-      { id: "open", title: "Open", startsAt: soon, rsvpOpen: true },
-      {
-        id: "line",
-        title: "Waiting",
-        startsAt: soon,
-        full: true,
-        rsvpOpen: true,
-        waitlistPosition: 2,
-        seatsLeft: 0,
-        maxCheckIns: 5,
-      },
-    ];
+  it("offers no calendar links to a member who has not RSVPed", async () => {
+    events = [{ id: "open", title: "Open", startsAt: soon, rsvpOpen: true }];
     mount();
     await screen.findByText("Open");
     expect(screen.queryAllByRole("link", { name: /calendar|\.ics/i })).toEqual(
@@ -307,36 +262,6 @@ describe("the member's upcoming events", () => {
     release();
     const cancel = await screen.findByRole("button", { name: "Cancel RSVP" });
     expect(document.activeElement).toBe(cancel);
-  });
-
-  it("tells a member who landed on the waitlist their number", async () => {
-    const user = userEvent.setup();
-    events = [
-      {
-        id: "e1",
-        title: "GBM 4",
-        startsAt: soon,
-        full: true,
-        rsvpOpen: true,
-        seatsLeft: 0,
-        maxCheckIns: 5,
-      },
-    ];
-    rsvp.mockReturnValueOnce({
-      eventId: "e1",
-      waitlisted: true,
-      waitlistPosition: 3,
-    });
-    mount();
-    await user.click(
-      await screen.findByRole("button", { name: "Join waitlist" }),
-    );
-
-    await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith(
-        "You're on the waitlist, number 3. Open seats go in order.",
-      ),
-    );
   });
 
   it("cancels, and says the entry came off the calendar", async () => {

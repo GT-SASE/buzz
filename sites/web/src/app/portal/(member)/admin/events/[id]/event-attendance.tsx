@@ -452,7 +452,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
     notYetOpen,
     opensAt,
     rsvps,
-    waitlist,
     series,
   } = detail.data;
 
@@ -465,9 +464,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
       : notYetOpen
         ? "scheduled"
         : "open";
-
-  const overCapacity =
-    event.maxCheckIns != null && event.currentCheckIns > event.maxCheckIns;
 
   const exportAttendance = async () => {
     setExporting(true);
@@ -540,16 +536,8 @@ export function EventAttendance({ eventId }: { eventId: string }) {
             <span className={cn(display, "text-5xl leading-none")}>
               {rosterTotal}
             </span>{" "}
-            <span>checked in</span>{" "}
-            {event.maxCheckIns !== null && (
-              <span className="tabular-nums">of {event.maxCheckIns} seats</span>
-            )}
+            <span>checked in</span>
           </h2>
-          {overCapacity && (
-            <p className="text-destructive mt-1 text-sm font-bold">
-              Over capacity limit
-            </p>
-          )}
           {/* The last roster stays up when a poll fails, so say how old it is:
               an expired session or a lost connection would otherwise freeze the
               list with no sign. Gone with the next good answer. */}
@@ -731,19 +719,6 @@ export function EventAttendance({ eventId }: { eventId: string }) {
               </ul>
             )}
           </div>
-
-          {waitlist.length > 0 && (
-            <div>
-              <h2 className={sectionTitle}>Waitlist</h2>
-              <ol className="text-ink-muted mt-2 grid list-inside list-decimal gap-1 text-sm">
-                {waitlist.map((row) => (
-                  <li key={row.userId} className="break-all">
-                    {row.name ?? row.email}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
         </aside>
       </div>
     </div>

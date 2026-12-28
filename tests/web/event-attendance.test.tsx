@@ -83,8 +83,6 @@ const detail = (more: Partial<Detail> = {}): Detail => ({
     startsAt: at("2026-10-14T18:00:00Z"),
     pointsValue: 10,
     checkInEnabled: true,
-    maxCheckIns: 5,
-    currentCheckIns: 1,
   },
   roster: [
     {
@@ -98,7 +96,6 @@ const detail = (more: Partial<Detail> = {}): Detail => ({
   ],
   rosterTotal: 1,
   rsvps: [{ userId: "u2", email: "bo@gatech.edu" }],
-  waitlist: [{ userId: "u3", name: "Cy", email: "cy@gatech.edu" }],
   ...more,
 });
 
@@ -164,15 +161,13 @@ afterEach(cleanup);
 const mount = () => render(<EventAttendance eventId="e1" />, { wrapper });
 
 describe("an event's attendance screen", () => {
-  it("shows the door, the seats, the RSVPs, the waitlist and the roster", async () => {
+  it("shows the door, the count, the RSVPs and the roster", async () => {
     mount();
 
     expect(await screen.findByRole("heading", { name: "GBM 4" })).toBeTruthy();
     expect(screen.getByText("Check-in open")).toBeTruthy();
-    expect(document.body.textContent).toContain("of 5 seats");
+    expect(screen.getByRole("heading", { name: "1 checked in" })).toBeTruthy();
     expect(screen.getByText("bo@gatech.edu")).toBeTruthy();
-    expect(screen.getByText("Waitlist")).toBeTruthy();
-    expect(screen.getByText("Cy")).toBeTruthy();
     expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Manual").length).toBeGreaterThan(0);
     expect(

@@ -195,7 +195,6 @@ type FormValues = {
   pointsValue: number;
   location: string | undefined;
   description: string | undefined;
-  maxCheckIns: number | null;
   repeatCount: number | undefined;
   repeatUntil: string;
 };
@@ -213,12 +212,10 @@ const openedFields = (event: AdminEvent) =>
     pointsValue: event.pointsValue,
     location: trimmed(event.location),
     description: trimmed(event.description),
-    maxCheckIns: event.maxCheckIns,
   });
 
 function readValues(form: HTMLFormElement, openedStart?: Date): FormValues {
   const data = new FormData(form);
-  const capacity = text(data.get("maxCheckIns"));
   const description = text(data.get("description"));
   const location = text(data.get("location"));
   const startsAt = text(data.get("startsAt"));
@@ -233,7 +230,6 @@ function readValues(form: HTMLFormElement, openedStart?: Date): FormValues {
     pointsValue: Number(text(data.get("pointsValue"))),
     location: location || undefined,
     description: description || undefined,
-    maxCheckIns: capacity ? Number(capacity) : null,
     repeatCount: Number(text(data.get("repeatCount"))) || undefined,
     repeatUntil: text(data.get("repeatUntil")),
   };
@@ -247,7 +243,6 @@ function EventForm({
   onDone: () => void;
 }) {
   const invalidate = useInvalidate();
-  const [limited, setLimited] = useState(event?.maxCheckIns != null);
   const [cadence, setCadence] = useState<Cadence | "none">("none");
   const [endMode, setEndMode] = useState<"count" | "until">("count");
   // The form values waiting on a "this event or all later ones" answer.
@@ -281,15 +276,12 @@ function EventForm({
     onError: (e) => toast.error(errorText(e)),
   });
   const update = useMutation(EventService.method.update, {
-    onSuccess: async ({ invites, occurrences, promoted }) => {
+    onSuccess: async ({ invites, occurrences }) => {
       const { kind, message } = noticeToast(toNotice(invites), {
         done:
-          (occurrences > 1
+          occurrences > 1
             ? `Changes saved on ${occurrences} events.`
-            : "Changes saved.") +
-          (promoted > 0
-            ? ` ${promoted} ${promoted === 1 ? "person" : "people"} moved off the waitlist.`
-            : ""),
+            : "Changes saved.",
         unit: "calendar update",
         audience: "RSVPs",
         followUp: "Tell those members the new time or place.",
@@ -438,45 +430,6 @@ function EventForm({
               className="text-base tabular-nums"
             />
           </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="capacityMode">Capacity</Label>
-            <Select
-              value={limited ? "limited" : "unlimited"}
-              onValueChange={(value) => setLimited(value === "limited")}
-            >
-              <SelectTrigger
-                id="capacityMode"
-                className="h-auto min-h-11 w-full text-base"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="unlimited">No limit</SelectItem>
-                <SelectItem value="limited">Limited</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {limited && (
-            <div className="grid gap-2">
-              <Label htmlFor="maxCheckIns">Seats</Label>
-              <Input
-                id="maxCheckIns"
-                name="maxCheckIns"
-                type="number"
-                min={1}
-                required
-                defaultValue={event?.maxCheckIns ?? ""}
-                aria-describedby="seats-help"
-                className="text-base tabular-nums"
-              />
-              <p id="seats-help" className="text-ink-muted text-body-sm">
-                Extra RSVPs go on a waitlist. Raising this moves people off it
-                in order.
-              </p>
-            </div>
-          )}
         </div>
 
         {!event && (
@@ -645,11 +598,9 @@ const pointsLabel = (points: number) =>
 /** What an event says beyond its date, title and count. */
 function Marks({ event }: { event: AdminEvent }) {
   const archived = event.archivedAt !== null;
-  const full =
-    event.maxCheckIns !== null && event.attendees >= event.maxCheckIns;
   const waiting = !archived && event.checkInEnabled && event.notYetOpen;
 
-  if (!archived && !waiting && !full && !event.series) return null;
+  if (!archived && !waiting && !event.series) return null;
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       {archived && (
@@ -661,7 +612,6 @@ function Marks({ event }: { event: AdminEvent }) {
       {waiting && (
         <Badge variant="outline">Opens {formatEventTime(event.opensAt)}</Badge>
       )}
-      {full && <Badge variant="destructive">At capacity</Badge>}
       {event.series && (
         <Badge variant="outline">
           Repeats {cadenceLabel(event.series.cadence)}
@@ -945,10 +895,7 @@ function OpenEvent({
         >
           {event.attendees}
         </span>{" "}
-        <span>
-          checked in
-          {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
-        </span>
+        <span>checked in</span>
       </p>
 
       <EventActions event={event} actions={actions} block />
@@ -1008,7 +955,6 @@ function EventRow({
         <span className={cn(display, past ? "text-lg" : "text-2xl")}>
           {event.attendees}
         </span>
-        {event.maxCheckIns !== null ? ` of ${event.maxCheckIns}` : ""}
         <span className="@2xl:sr-only"> checked in</span>
       </p>
 
