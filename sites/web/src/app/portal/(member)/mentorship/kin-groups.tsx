@@ -191,7 +191,7 @@ export function KinGroups({
           </p>
         )}
         <p className="text-ink-muted text-body-sm mt-1">
-          Groups change every semester; signups and points last the school year.
+          New groups each semester. Points last the school year.
         </p>
 
         {all.length === 0 ? (

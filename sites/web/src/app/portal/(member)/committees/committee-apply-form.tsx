@@ -162,7 +162,7 @@ function CommitteeApplyFields({
       <div className="max-w-xl">
         <p className="text-ink-muted text-body-sm mt-2">
           {data.open
-            ? `Closes ${formatDeadline(data.closesAt)}. We will reach out to schedule a call.`
+            ? `Closes ${formatDeadline(data.closesAt)}.`
             : `Closed ${formatDate(data.closesAt)}.`}
         </p>
 

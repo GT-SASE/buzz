@@ -96,8 +96,7 @@ export function ScheduleFields({
           className="text-base"
         />
         <p className="text-ink-muted text-body-sm">
-          Leave blank to open and close voting by hand. A set time works by
-          itself, sometimes late. Ballots always stop at the closing time.
+          Leave blank to open and close by hand.
         </p>
       </div>
       {only !== "closesAt" && (

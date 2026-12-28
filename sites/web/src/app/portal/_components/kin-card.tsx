@@ -94,8 +94,7 @@ export function KinCard({
             aria-label="Progress to the next KIN rank"
           />
           <p className="text-ink-muted mt-2 text-sm">
-            {tier.pointsToNext} more KIN points to {tier.next}. GBMs do not
-            count.
+            {tier.pointsToNext} KIN points to {tier.next}. GBMs do not count.
           </p>
         </div>
       )}

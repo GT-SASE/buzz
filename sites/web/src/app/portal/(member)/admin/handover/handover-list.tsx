@@ -150,10 +150,7 @@ export function HandoverList({ viewerId }: { viewerId: string }) {
         <Alert variant="destructive" className="border-2" role="alert">
           <AlertTitle>There is only one super admin</AlertTitle>
           <AlertDescription>
-            <p>
-              Only a super admin can change roles. Add a second, so the chapter
-              is not locked out when one leaves.
-            </p>
+            <p>Add a second super admin.</p>
           </AlertDescription>
         </Alert>
       )}
