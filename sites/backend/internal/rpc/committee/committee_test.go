@@ -939,6 +939,27 @@ func TestCommitteeCycleOpenedInDecember(t *testing.T) {
 	})
 }
 
+func TestNextCycleClosedKeepsThisSemestersApplication(t *testing.T) {
+	r := newRig(t)
+	r.now = at("2026-12-28T17:00:00Z")
+	r.cycle("fall-2026", at("2026-09-15T04:00:00Z"))
+	r.cycle("spring-2027", at("2026-12-20T05:00:00Z"))
+	id := r.application("member-1", "submitted")
+
+	got := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
+	if got.GetCycle() != "fall-2026" || got.Label != "Fall 2026" || got.Open || got.Application.GetId() != id {
+		t.Errorf("mine = %v", got)
+	}
+	got = ok(t, of(r.member2().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
+	if got.GetCycle() != "spring-2027" || got.Application != nil {
+		t.Errorf("mine without an application = %v", got)
+	}
+	ok(t, of(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{}))))
+	if s := r.status(id); s != "withdrawn" {
+		t.Errorf("status = %q", s)
+	}
+}
+
 func TestOpenCycleCommittees(t *testing.T) {
 	r := newRig(t)
 	r.now = at("2091-02-01T17:00:00Z")
