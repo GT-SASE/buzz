@@ -403,7 +403,7 @@ export function MemberDetail({
             </p>
           )}
           {resume && (
-            <p className="text-ink-muted text-body-sm mt-2">
+            <p className="text-ink-muted text-body-sm mt-2 wrap-anywhere">
               Resume on file: {resume.fileName}
             </p>
           )}

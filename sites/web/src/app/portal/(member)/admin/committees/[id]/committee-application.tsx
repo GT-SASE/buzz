@@ -14,6 +14,7 @@ import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate } from "~/app/portal/_lib/format";
 import { noticeToast } from "~/app/portal/_lib/notice";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -31,7 +32,7 @@ import {
   type ApplicationRow,
 } from "~/rpc/committee";
 import { toNotice } from "~/rpc/common";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 
 type Row = ApplicationRow;
@@ -83,7 +84,8 @@ export function CommitteeApplication({
     },
     onError: async (error) => {
       toast.error(errorText(error));
-      // The member may have withdrawn since this was read.
+      // The member may have withdrawn, or another officer decided, since this
+      // was read.
       await invalidate(
         CommitteeService.method.byId,
         CommitteeService.method.list,
@@ -111,11 +113,18 @@ export function CommitteeApplication({
       row={row}
       statusPending={setStatus.isPending}
       onStatus={(status) =>
-        setStatus.mutate({ id: row.id, status: committeeStatus.value(status) })
+        setStatus.mutate({
+          id: row.id,
+          status: committeeStatus.value(status),
+          expectedStatus: committeeStatus.value(row.status),
+        })
       }
     />
   );
 }
+
+/** Notes as Go stores them: trimmed (parseNotes in rpc/committee). */
+const stored = (notes: string) => notes.trim();
 
 function ApplicationBody({
   row,
@@ -137,7 +146,7 @@ function ApplicationBody({
       toast.error(errorText(error));
       // Someone else's notes, for the notice, or these when only the answer
       // was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(CommitteeService.method.byId);
       }
     },
@@ -145,13 +154,15 @@ function ApplicationBody({
   const savedNotes = row.officerNotes ?? "";
   const {
     draft: notes,
+    dirty,
     setDraft: setNotes,
     changed,
     revision,
     markSent,
     markSaved,
     load,
-  } = useServerDraft(savedNotes, saveNotes.isPending, savedNotes);
+  } = useServerDraft(savedNotes, saveNotes.isPending, stored, savedNotes);
+  useWarnBeforeLeaving(dirty);
   const picked = selectedCommitteeIds(row);
   const script = interviewScript(picked);
 

@@ -9,10 +9,9 @@ import { SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { isRefused } from "~/rpc/errors";
 import { ruledList } from "~/app/portal/_components/styles";
-import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatDay, formatEventTime } from "~/app/portal/_lib/format";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Skeleton } from "~/components/ui/skeleton";
-import { isReminder } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 import { useRsvp } from "./events/use-rsvp";
@@ -25,49 +24,27 @@ const outlined = "border-navy text-navy";
 const still = "text-navy shrink-0 text-[0.9375rem] font-extrabold";
 
 function UpcomingRow({ event }: { event: UpcomingEvent }) {
-  const { rsvp, cancel, busy } = useRsvp();
+  const { rsvp, busy } = useRsvp();
   const going = !!event.rsvpedAt;
-  const waitlisted = event.waitlistPosition !== null;
 
   let action: React.ReactNode = null;
   if (event.attendedAt) {
     action = <p className={still}>Checked in</p>;
   } else if (going) {
     // A label here: cancelling an RSVP is the Events page's button, so no
-    // single tap on the home gives up a seat.
+    // single tap on the home takes one back.
     action = <p className={still}>Going</p>;
-  } else if (event.rsvpOpen && waitlisted) {
-    action = (
-      <SoftButton
-        type="button"
-        variant="outline"
-        disabled={busy}
-        aria-label={
-          cancel.isPending ? undefined : `Leave waitlist for ${event.title}`
-        }
-        onClick={() => cancel.mutate({ eventId: event.id })}
-        className={cn(rowButton, outlined)}
-      >
-        {cancel.isPending ? "Cancelling..." : "Leave waitlist"}
-      </SoftButton>
-    );
   } else if (event.rsvpOpen) {
     action = (
       <SoftButton
         type="button"
         variant="outline"
         disabled={busy}
-        aria-label={
-          rsvp.isPending
-            ? undefined
-            : event.full
-              ? `Join waitlist for ${event.title}`
-              : `RSVP to ${event.title}`
-        }
+        aria-label={rsvp.isPending ? undefined : `RSVP to ${event.title}`}
         onClick={() => rsvp.mutate({ eventId: event.id })}
         className={cn(rowButton, outlined)}
       >
-        {rsvp.isPending ? "Saving..." : event.full ? "Join waitlist" : "RSVP"}
+        {rsvp.isPending ? "Saving..." : "RSVP"}
       </SoftButton>
     );
   }
@@ -79,29 +56,21 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
           {event.title}
         </h3>
         <p className="text-ink-muted mt-0.5 text-[0.9375rem]">
-          {formatEventTime(event.startsAt)}
+          {event.reminder
+            ? formatDay(event.startsAt)
+            : formatEventTime(event.startsAt)}
         </p>
         {event.location && (
           <p className="text-ink-muted text-[0.9375rem] break-words">
             {event.location}
           </p>
         )}
-        {waitlisted ? (
-          <p className="text-ink-muted text-[0.8125rem] font-bold">
-            Waitlist #{event.waitlistPosition}
-          </p>
-        ) : (
-          event.full &&
-          !going && (
-            <p className="text-ink-muted text-[0.8125rem] font-bold">Full</p>
-          )
-        )}
       </div>
       {action}
       {/* What the toast points at when no invite was sent. */}
       {going && rsvp.data && !rsvp.data.invited && (
         <div className="flex basis-full flex-wrap gap-x-4">
-          <AddToCalendar event={{ ...event, reminder: isReminder(event) }} />
+          <AddToCalendar event={event} />
         </div>
       )}
     </li>

@@ -97,8 +97,8 @@ type EventServiceClient interface {
 	// ListAll is every event with its attendance count, newest start first, a
 	// page at a time.
 	ListAll(context.Context, *connect.Request[v1.EventServiceListAllRequest]) (*connect.Response[v1.EventServiceListAllResponse], error)
-	// GetById is one event with its door list, RSVPs and waitlist. It answers
-	// NotFound for an event that does not exist.
+	// GetById is one event with its door list and RSVPs. It answers NotFound for
+	// an event that does not exist.
 	GetById(context.Context, *connect.Request[v1.EventServiceGetByIdRequest]) (*connect.Response[v1.EventServiceGetByIdResponse], error)
 	// ExportAttendance is every check-in of an event, at most 5000, for the CSV
 	// the officer downloads. It takes one of the officer's 5 exports a minute and
@@ -112,12 +112,10 @@ type EventServiceClient interface {
 	// MyRsvps is which of the given events the caller has RSVPed to.
 	MyRsvps(context.Context, *connect.Request[v1.EventServiceMyRsvpsRequest]) (*connect.Response[v1.EventServiceMyRsvpsResponse], error)
 	// RsvpState is what the public pages need to draw an RSVP button for each of
-	// the given events: which the caller is going to, which they wait on (and
-	// their place in line), and which are full.
+	// the given events: which the caller is going to.
 	RsvpState(context.Context, *connect.Request[v1.EventServiceRsvpStateRequest]) (*connect.Response[v1.EventServiceRsvpStateResponse], error)
 	// Upcoming is what is still open, marked with whether the caller went or
-	// RSVPed: the next 80, and any later one the caller has an RSVP or a
-	// waitlist place on.
+	// RSVPed: the next 80, and any later one the caller has an RSVP on.
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10
@@ -134,8 +132,7 @@ type EventServiceClient interface {
 	// Update edits an event, or this one and the later ones of its series. The
 	// event named takes the whole form; a later one takes only what changed. A
 	// changed time or place of an event that has not started sends the members who
-	// RSVPed an updated calendar entry, after the commit. More seats move the
-	// waitlist up.
+	// RSVPed an updated calendar entry, after the commit.
 	Update(context.Context, *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error)
 	// SetCheckInEnabled opens or closes the door. It refuses to open one whose
 	// event ended more than a day ago.
@@ -163,13 +160,10 @@ type EventServiceClient interface {
 	// takes one of the caller's 10 check-in tokens a minute.
 	CheckIn(context.Context, *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error)
 	// Rsvp says the caller plans to come, before the event starts. A repeat is a
-	// no-op. An event with seats takes RSVPs until they are gone and then a
-	// waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
-	// CancelRsvp shares.
+	// no-op. It holds no seat: check-in is never limited. It takes one of the
+	// caller's 20 RSVP tokens a minute, which CancelRsvp shares.
 	Rsvp(context.Context, *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error)
-	// CancelRsvp gives up the caller's seat, or their place in line. A freed seat
-	// goes to the first member on the waitlist in the same transaction, who is
-	// told after it commits.
+	// CancelRsvp takes the caller's RSVP back.
 	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
 	// PendingFeedback is what the caller checked in to and has not rated, among
 	// the events taking feedback: from their start until 14 days after it.
@@ -495,8 +489,8 @@ type EventServiceHandler interface {
 	// ListAll is every event with its attendance count, newest start first, a
 	// page at a time.
 	ListAll(context.Context, *connect.Request[v1.EventServiceListAllRequest]) (*connect.Response[v1.EventServiceListAllResponse], error)
-	// GetById is one event with its door list, RSVPs and waitlist. It answers
-	// NotFound for an event that does not exist.
+	// GetById is one event with its door list and RSVPs. It answers NotFound for
+	// an event that does not exist.
 	GetById(context.Context, *connect.Request[v1.EventServiceGetByIdRequest]) (*connect.Response[v1.EventServiceGetByIdResponse], error)
 	// ExportAttendance is every check-in of an event, at most 5000, for the CSV
 	// the officer downloads. It takes one of the officer's 5 exports a minute and
@@ -510,12 +504,10 @@ type EventServiceHandler interface {
 	// MyRsvps is which of the given events the caller has RSVPed to.
 	MyRsvps(context.Context, *connect.Request[v1.EventServiceMyRsvpsRequest]) (*connect.Response[v1.EventServiceMyRsvpsResponse], error)
 	// RsvpState is what the public pages need to draw an RSVP button for each of
-	// the given events: which the caller is going to, which they wait on (and
-	// their place in line), and which are full.
+	// the given events: which the caller is going to.
 	RsvpState(context.Context, *connect.Request[v1.EventServiceRsvpStateRequest]) (*connect.Response[v1.EventServiceRsvpStateResponse], error)
 	// Upcoming is what is still open, marked with whether the caller went or
-	// RSVPed: the next 80, and any later one the caller has an RSVP or a
-	// waitlist place on.
+	// RSVPed: the next 80, and any later one the caller has an RSVP on.
 	Upcoming(context.Context, *connect.Request[v1.EventServiceUpcomingRequest]) (*connect.Response[v1.EventServiceUpcomingResponse], error)
 	// Peek is a look at the event a scanned code belongs to, so the confirm
 	// screen can name it before anyone commits. It takes one of the caller's 10
@@ -532,8 +524,7 @@ type EventServiceHandler interface {
 	// Update edits an event, or this one and the later ones of its series. The
 	// event named takes the whole form; a later one takes only what changed. A
 	// changed time or place of an event that has not started sends the members who
-	// RSVPed an updated calendar entry, after the commit. More seats move the
-	// waitlist up.
+	// RSVPed an updated calendar entry, after the commit.
 	Update(context.Context, *connect.Request[v1.EventServiceUpdateRequest]) (*connect.Response[v1.EventServiceUpdateResponse], error)
 	// SetCheckInEnabled opens or closes the door. It refuses to open one whose
 	// event ended more than a day ago.
@@ -561,13 +552,10 @@ type EventServiceHandler interface {
 	// takes one of the caller's 10 check-in tokens a minute.
 	CheckIn(context.Context, *connect.Request[v1.EventServiceCheckInRequest]) (*connect.Response[v1.EventServiceCheckInResponse], error)
 	// Rsvp says the caller plans to come, before the event starts. A repeat is a
-	// no-op. An event with seats takes RSVPs until they are gone and then a
-	// waitlist. It takes one of the caller's 20 RSVP tokens a minute, which
-	// CancelRsvp shares.
+	// no-op. It holds no seat: check-in is never limited. It takes one of the
+	// caller's 20 RSVP tokens a minute, which CancelRsvp shares.
 	Rsvp(context.Context, *connect.Request[v1.EventServiceRsvpRequest]) (*connect.Response[v1.EventServiceRsvpResponse], error)
-	// CancelRsvp gives up the caller's seat, or their place in line. A freed seat
-	// goes to the first member on the waitlist in the same transaction, who is
-	// told after it commits.
+	// CancelRsvp takes the caller's RSVP back.
 	CancelRsvp(context.Context, *connect.Request[v1.EventServiceCancelRsvpRequest]) (*connect.Response[v1.EventServiceCancelRsvpResponse], error)
 	// PendingFeedback is what the caller checked in to and has not rated, among
 	// the events taking feedback: from their start until 14 days after it.

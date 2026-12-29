@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
 import {
@@ -173,5 +180,44 @@ describe("the roster search", () => {
     expect((searchBox() as HTMLInputElement).value).toBe("");
     expect(screen.queryByText('No members match "zzz".')).toBeNull();
     expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+  });
+});
+
+describe("a roster read that fails", () => {
+  it("keeps the rows of the same search, and shows none under a new one", async () => {
+    let down = false;
+    const { queryClient } = renderWithRpc(<MembersTable />, (router) => {
+      router.service(MemberService, {
+        list: () => {
+          if (down) throw new ConnectError("Down.", Code.Unavailable);
+          return {
+            total: 1,
+            members: [
+              {
+                id: "m1",
+                name: "Ada Lovelace",
+                email: "ada@gatech.edu",
+                role: Role.MEMBER,
+              },
+            ],
+          };
+        },
+        graduationYears: () => ({ years: {} }),
+      });
+    });
+    await screen.findAllByText("Ada Lovelace");
+
+    down = true;
+    await act(() => queryClient.invalidateQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Showing 1-1 of 1 member/)).toBeTruthy();
+
+    fireEvent.change(searchBox(), { target: { value: "bo" } });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Ada Lovelace")).toBeNull();
+    expect(screen.queryByText(/Showing/)).toBeNull();
   });
 });

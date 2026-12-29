@@ -217,7 +217,7 @@ func sessionServer(t *testing.T) (rig, func(token string) buzzv1connect.MemberSe
 	t.Helper()
 	testdb.Parallel(t)
 	pool, _ := testdb.New(t)
-	svc := New(pool, nil)
+	svc := New(pool)
 	svc.limit = rpctest.Limiter(pool)
 	m := rpc.NewMux(rpc.Config{
 		Log:          &bytes.Buffer{},

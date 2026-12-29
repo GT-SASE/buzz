@@ -256,7 +256,7 @@ Two calls that lock the same rows in a different order can block each other. Pos
 | Roles | The two member rows, by id | `internal/rpc/member/admin_test.go` |
 | The bot | See the comment at the top of `internal/db/bot/store.go` | `internal/db/bot/concurrency_test.go` |
 
-One exception is on purpose. Checking in to an event **without** a seat limit takes a shared lock, so a crowd at the door does not queue. The cost is that an officer who edits the event during a rush waits for the rush to pass.
+One exception is on purpose. Checking in by code takes a shared lock, so a crowd at the door does not queue. The cost is that an officer who edits the event during a rush waits for the rush to pass.
 
 ## Services
 
@@ -393,15 +393,11 @@ Each event has a stored key. The code on the slide is that key plus a signature 
 - Go looks the event up first, then locks it and checks everything again, because an officer may have closed it in between.
 - The unique key in the database decides a double tap, not an earlier read.
 - The points the event is worth at that moment are saved with the check-in. A row in the points ledger is written in the same transaction.
-- An officer can add someone by hand, past the seat limit. Removing a check-in writes a second ledger row that cancels the first.
+- An officer can add someone by hand. Removing a check-in writes a second ledger row that cancels the first.
 
-### RSVPs and the waitlist
+### RSVPs
 
-- When an event is full, a member joins a waitlist. A freed seat goes to the first person in line, in the same transaction.
-- Every action that can free a seat also moves the line up: a cancel, an edit, a restore and a new RSVP.
-- Nobody is moved onto a seat of an event that has started or is archived.
-- Lowering the seat limit removes nobody.
-- Waitlist times are stored in whole milliseconds. A finer time would show a member one place too low.
+An RSVP puts the event on the member's calendar. It holds no seat, and check-in is not limited.
 
 ### Recurring events
 
@@ -485,7 +481,6 @@ Only Go reads or writes this table. The code is `internal/election/outbox.go`, a
 | Message | Sent when |
 | --- | --- |
 | Calendar invite or cancellation | A member RSVPs or cancels, or an officer moves, archives or restores an event |
-| "A seat opened" | A member moves off a waitlist. They get this even with event emails switched off, because the seat is already theirs |
 | Committee decision | An officer decides on an application |
 | Election announcement | See [The outbox](#the-outbox) |
 | Post in the Discord channel | An event moves, is archived or is restored, or an election is announced |
@@ -519,7 +514,7 @@ Switch when few upcoming events have RSVPs. Invites already sent name the Gmail 
 
 These are the limits as last checked. Look at the provider's site before you rely on them. An election announcement to every member can pass the Free plan's daily limit. A refused email is not tried again later.
 
-**A member can cause at most 8 calendar emails an hour:** 4 for their own RSVPs and cancels, and 4 for seats that opened for them. Without a limit, one account that RSVPs and cancels in a loop could use up the day's quota for everyone. The two counts are separate, so a member's own clicks can never silence the news that a seat is theirs.
+**A member can cause at most 4 calendar emails an hour,** for their own RSVPs and cancels. Without a limit, one account that RSVPs and cancels in a loop could use up the day's quota for everyone.
 
 When the count is used up, the RSVP still works and only the email is skipped. The log says `invite email withheld`. If you see that often, many accounts may be doing it together: lower the numbers in `internal/ratelimit`, or move to a paid Resend plan.
 

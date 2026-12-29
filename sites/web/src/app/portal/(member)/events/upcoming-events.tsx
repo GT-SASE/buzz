@@ -17,14 +17,13 @@ import {
   ruledList,
   sectionTitle,
 } from "~/app/portal/_components/styles";
-import { formatEventTime } from "~/app/portal/_lib/format";
+import { formatDay, formatEventTime } from "~/app/portal/_lib/format";
 import { eventRowId } from "~/app/portal/_lib/paths";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { AddToCalendar } from "~/components/site/add-to-calendar";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { isReminder } from "~/lib/event-time";
 import { cn } from "~/lib/utils";
 import { upcomingEvents, type UpcomingEvent } from "~/rpc/events";
 import { useRsvp } from "./use-rsvp";
@@ -45,8 +44,11 @@ function EventRow({
   }, [focused]);
 
   const { rsvp, cancel, busy } = useRsvp();
-  // The door opens two hours early, so someone can be in before the start.
-  const canRsvp = event.rsvpOpen && !event.attendedAt;
+  const going = !!event.rsvpedAt;
+  // The door opens two hours early, so someone can be in before the start. A
+  // listing takes no new RSVP, but one made before can still be cancelled.
+  const canRsvp =
+    !event.attendedAt && (event.rsvpOpen || (event.reminder && going));
 
   return (
     <li
@@ -58,7 +60,9 @@ function EventRow({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <p className="text-navy-deep text-sm font-extrabold">
-            {formatEventTime(event.startsAt)}
+            {event.reminder
+              ? formatDay(event.startsAt)
+              : formatEventTime(event.startsAt)}
           </p>
           <h2 className="text-navy-deep mt-0.5 text-xl font-extrabold break-words">
             {event.title}
@@ -76,28 +80,14 @@ function EventRow({
             <span aria-hidden="true" className={openSquare} />
             Check-in open
           </p>
-        ) : event.rsvpedAt ? (
+        ) : going ? (
           <Badge className={livePill}>Going</Badge>
-        ) : event.waitlistPosition !== null ? (
-          <Badge variant="secondary">Waitlist #{event.waitlistPosition}</Badge>
-        ) : event.full ? (
-          <Badge variant="secondary">Full</Badge>
         ) : null}
       </div>
 
       {event.description && (
         <p className="text-ink-muted text-body-sm mt-2 break-words whitespace-pre-line">
           {event.description}
-        </p>
-      )}
-
-      {canRsvp && event.seatsLeft !== null && !event.rsvpedAt && (
-        <p className="text-ink-muted mt-2 text-sm tabular-nums">
-          {event.full
-            ? event.waitlistPosition !== null
-              ? "Full. You are on the waitlist."
-              : "Full. Open seats go to the waitlist in order."
-            : `${event.seatsLeft} ${event.seatsLeft === 1 ? "seat" : "seats"} left.`}
         </p>
       )}
 
@@ -113,11 +103,14 @@ function EventRow({
             <Link href="/portal/check-in">Check in</Link>
           </Button>
         )}
-        {!event.rsvpOpen && !event.checkInOpen && !event.attendedAt && (
-          <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
-        )}
+        {!event.reminder &&
+          !event.rsvpOpen &&
+          !event.checkInOpen &&
+          !event.attendedAt && (
+            <p className="text-ink-muted text-body-sm">Check-in is closed.</p>
+          )}
         {canRsvp &&
-          (event.rsvpedAt || event.waitlistPosition !== null ? (
+          (going ? (
             <SoftButton
               type="button"
               variant="outline"
@@ -125,11 +118,7 @@ function EventRow({
               onClick={() => cancel.mutate({ eventId: event.id })}
               className="border-navy text-navy min-h-11 w-full sm:w-auto"
             >
-              {cancel.isPending
-                ? "Cancelling..."
-                : event.waitlistPosition !== null
-                  ? "Leave waitlist"
-                  : "Cancel RSVP"}
+              {cancel.isPending ? "Cancelling..." : "Cancel RSVP"}
             </SoftButton>
           ) : (
             <SoftButton
@@ -138,16 +127,10 @@ function EventRow({
               onClick={() => rsvp.mutate({ eventId: event.id })}
               className="min-h-11 w-full sm:w-auto"
             >
-              {rsvp.isPending
-                ? "Saving..."
-                : event.full
-                  ? "Join waitlist"
-                  : "RSVP"}
+              {rsvp.isPending ? "Saving..." : "RSVP"}
             </SoftButton>
           ))}
-        {event.rsvpedAt && (
-          <AddToCalendar event={{ ...event, reminder: isReminder(event) }} />
-        )}
+        {going && <AddToCalendar event={event} />}
       </div>
     </li>
   );

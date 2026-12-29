@@ -32,7 +32,7 @@ import { committees, type PublicCommitteeId } from "~/data/committees";
 import { previousSemester, semester as semesterOf } from "~/lib/terms";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isOffline, isRefused } from "~/rpc/errors";
+import { errorText, isOutOfDate, isRefused } from "~/rpc/errors";
 import {
   committeeId,
   committeeList,
@@ -229,7 +229,7 @@ function CycleSettings({
       onError: async (error) => {
         toast.error(errorText(error));
         // Theirs, or this save when only the answer was lost.
-        if (isConflict(error) || isOffline(error)) await refresh();
+        if (isOutOfDate(error)) await refresh();
       },
     },
   );
@@ -327,6 +327,8 @@ function CycleSettings({
   );
 }
 
+const thisSemester = () => semesterOf(new Date());
+
 export function CommitteeAdmin() {
   const cycles = useQuery(
     CommitteeService.method.cycles,
@@ -383,11 +385,13 @@ export function CommitteeAdmin() {
           <CycleSettings
             key={`${selected.id}:${new Date(selected.closesAt).getTime()}`}
             cycle={selected}
-            // Next semester's cycle can close before it starts, and reopens.
+            // Next semester's cycle can close before it starts, and reopens. It
+            // is then current, and with nothing open this semester's reopens too.
             readOnly={
               !selected.open &&
               selected.id !== data.current &&
-              previousSemester(selected.id) !== data.current
+              previousSemester(selected.id) !== data.current &&
+              (anyOpen || selected.id !== thisSemester())
             }
           />
         </div>

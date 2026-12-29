@@ -65,8 +65,8 @@ describe("describeChange", () => {
       [
         "event.create",
         {},
-        { startsAt: "2026-11-24T23:00:00.000Z", points: 10, seats: 40 },
-        `${at("2026-11-24T23:00:00.000Z")}, 10 points, 40 seats`,
+        { startsAt: "2026-11-24T23:00:00.000Z", points: 10 },
+        `${at("2026-11-24T23:00:00.000Z")}, 10 points`,
       ],
       [
         "event.create_series",
@@ -262,7 +262,8 @@ describe("describeChange", () => {
           seats: "no limit",
         },
       }),
-    ).toBe(`${at("2026-11-24T23:00:00.000Z")}, 10 points, no seat limit`);
+      // Older rows carry seats, which the line no longer says.
+    ).toBe(`${at("2026-11-24T23:00:00.000Z")}, 10 points`);
   });
 
   it("does not throw on a row with no detail", () => {

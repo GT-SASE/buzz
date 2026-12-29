@@ -1,9 +1,7 @@
-import { fromJson } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { createBackendClient } from "../../packages/contract/src/client";
-import { ViolationsSchema } from "../../packages/contract/src/gen/buf/validate/validate_pb";
 import { AuthService } from "../../packages/contract/src/gen/buzz/v1/auth_pb";
 
 const { errorText } = await import("../../sites/web/src/rpc/errors");
@@ -159,32 +157,12 @@ describe("what a member still reads as Go wrote it", () => {
   it.each([
     [403, "permission_denied", "Officer access required."],
     [404, "not_found", "Application not found."],
-    [400, "invalid_argument", "This event is full."],
+    [400, "invalid_argument", "This event has already started."],
     [503, "unavailable", "Image uploads are not ready yet."],
     [500, "internal", "Could not create that event."],
   ])("is the sentence of a %i %s refusal", async (status, code, message) => {
     expect(errorText(await failedWith(connect(status, code, message)))).toBe(
       message,
     );
-  });
-
-  it("is the first violation Go listed", () => {
-    const refused = new ConnectError(
-      "validation error",
-      Code.InvalidArgument,
-      undefined,
-      [
-        {
-          desc: ViolationsSchema,
-          value: fromJson(ViolationsSchema, {
-            violations: [
-              { message: "Enter a message." },
-              { message: "Enter a subject." },
-            ],
-          }),
-        },
-      ],
-    );
-    expect(errorText(refused)).toBe("Enter a message.");
   });
 });

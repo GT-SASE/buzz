@@ -2,6 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,7 @@ import {
   expect,
   it,
   mock,
+  setSystemTime,
   vi,
 } from "bun:test";
 
@@ -586,6 +588,116 @@ describe("the officer's elections page", () => {
     );
   });
 
+  it("asks before an approval that would open voting at once", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      stuck: "Approve at least one candidate before opening voting.",
+      opensAt: at("2026-11-05T19:00:00Z"),
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            {
+              id: "c1",
+              name: "Ada",
+              email: "ada@gatech.edu",
+              statement: "Hi",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        "Voting should have opened already. Approving anyone opens voting now. To review everyone first, move the opening time.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "Approve Ada for President" }),
+    );
+    const confirm = await confirmButton("Approve and open voting");
+    expect(handlers.setCandidateStatus).not.toHaveBeenCalled();
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(handlers.setCandidateStatus).toHaveBeenCalledTimes(1),
+    );
+    expect(handlers.setCandidateStatus.mock.calls[0]?.[0]).toMatchObject({
+      candidateId: "c1",
+      status: CandidateStatus.APPROVED,
+    });
+  });
+
+  it("asks when the opening time passed while the page was open", async () => {
+    const user = userEvent.setup();
+    listed = election(ElectionPhase.NOMINATING, {
+      opensAt: at("2099-11-05T19:00:00Z"),
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            {
+              id: "c1",
+              name: "Ada",
+              email: "ada@gatech.edu",
+              statement: "Hi",
+              status: CandidateStatus.PENDING,
+            },
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+    const approve = await screen.findByRole("button", {
+      name: "Approve Ada for President",
+    });
+
+    expect(approve.hasAttribute("aria-haspopup")).toBe(false);
+
+    setSystemTime(new Date("2099-11-06T00:00:00Z"));
+    try {
+      await user.click(approve);
+      await confirmButton("Approve and open voting");
+      expect(handlers.setCandidateStatus).not.toHaveBeenCalled();
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  it("counts votes only for who was on the ballot", async () => {
+    const nominee = (name: string, status: CandidateStatus, votes: number) => ({
+      id: name,
+      name,
+      email: `${name}@gatech.edu`,
+      statement: "Hi",
+      status,
+      votes,
+    });
+    listed = election(ElectionPhase.CLOSED, {
+      positions: [
+        {
+          id: "p1",
+          title: "President",
+          candidates: [
+            nominee("Ada", CandidateStatus.APPROVED, 3),
+            nominee("Bo", CandidateStatus.REJECTED, 0),
+            nominee("Cy", CandidateStatus.PENDING, 0),
+          ],
+        },
+      ],
+    });
+    render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+
+    expect(await screen.findByText("3 votes")).toBeTruthy();
+    expect(screen.queryByText("0 votes")).toBeNull();
+    expect(screen.getByText("rejected")).toBeTruthy();
+    expect(screen.getByText("pending")).toBeTruthy();
+  });
+
   it("names the nominee on each review button, and says what the review did", async () => {
     const user = userEvent.setup();
     listed = election(ElectionPhase.NOMINATING, {
@@ -686,6 +798,28 @@ describe("the officer's elections page", () => {
       seats: 2,
     });
   });
+
+  it.each(["New election", "Edit positions", "Schedule and eligibility"])(
+    "keeps the %s dialog open through a press outside it",
+    async (name) => {
+      const user = userEvent.setup();
+      listed = election(ElectionPhase.NOMINATING);
+      render(<ElectionAdmin currentYear="2026-2027" />, { wrapper });
+      await user.click(await screen.findByRole("button", { name }));
+      await screen.findByRole("dialog");
+      // The dialog starts listening for outside presses a tick after it opens,
+      // and acts on one when its click lands.
+      const tick = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      await tick();
+
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body);
+      await tick();
+
+      expect(screen.queryByRole("dialog")).not.toBeNull();
+    },
+  );
 
   it("lists who wins more than one seat before voting opens", async () => {
     const user = userEvent.setup();

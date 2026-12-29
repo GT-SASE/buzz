@@ -21,7 +21,7 @@ import (
 func stamp(t time.Time) *timestamppb.Timestamp { return timestamppb.New(t) }
 
 // newEvent is a create request that is valid: an event of 10 points a day from
-// now, with no seats limit.
+// now.
 func newEvent(title string) *buzzv1.EventServiceCreateRequest {
 	return &buzzv1.EventServiceCreateRequest{Title: title, StartsAt: stamp(clock.Add(day)), PointsValue: ptr(int32(10))}
 }
@@ -196,6 +196,13 @@ func (f *fixture) allow(table string) {
 // read after the wait, and so is this.
 func (f *fixture) whileLocked(id string, later time.Time, call func()) {
 	f.t.Helper()
+	f.whileLockedUntil(1, id, later, call)
+}
+
+// whileLockedUntil is whileLocked for a call that sends several requests: the
+// row is released once that many of them are waiting.
+func (f *fixture) whileLockedUntil(waiters int, id string, later time.Time, call func()) {
+	f.t.Helper()
 	ctx := f.t.Context()
 	tx, err := f.pool.Begin(ctx)
 	if err != nil {
@@ -213,13 +220,13 @@ func (f *fixture) whileLocked(id string, later time.Time, call func()) {
 		defer close(done)
 		call()
 	}()
-	// Wait for a backend to be waiting on a lock: the call, at the row.
+	// Wait for the backends to be waiting on a lock: the call, at the row.
 	for range 200 {
 		var waiting int
 		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`).Scan(&waiting); err != nil {
 			f.t.Fatal(err)
 		}
-		if waiting > 0 {
+		if waiting >= waiters {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -245,14 +252,9 @@ func (f *fixture) startsAtOf(id string) (at time.Time) {
 	return at
 }
 
-// going is who has a seat at an event, by id.
+// going is who has RSVPed to an event, by id.
 func (f *fixture) going(id string) []string {
 	return f.ids(`SELECT "userId" FROM buzz_event_rsvp WHERE "eventId" = $1 ORDER BY "userId"`, id)
-}
-
-// waiting is who is on the waitlist of an event, in line order.
-func (f *fixture) waiting(id string) []string {
-	return f.ids(`SELECT "userId" FROM buzz_event_waitlist WHERE "eventId" = $1 ORDER BY "createdAt", "userId"`, id)
 }
 
 func (f *fixture) ids(sql string, args ...any) []string {

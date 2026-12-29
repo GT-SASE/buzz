@@ -1,8 +1,8 @@
 // Package notify is every message the chapter sends on its own: an email to an
 // applicant, a calendar invite to the members who RSVPed, a post to the Discord
-// channel. It ports the committee decision, the event change, the waitlist
-// promotion, the election announcement and the channel post of
-// packages/api/src/notify.ts, and calendar-invite.ts.
+// channel. It ports the committee decision, the event change, the election
+// announcement and the channel post of packages/api/src/notify.ts, and
+// calendar-invite.ts.
 //
 // Rules every caller relies on, as in the TypeScript:
 //   - Nothing here fails. A failed send is logged and counted in the Notice the
@@ -65,10 +65,9 @@ type Notifier struct {
 	HTTP    *http.Client // nil uses a client that does not follow redirects
 	Log     *slog.Logger // nil uses slog.Default
 	// Budget is how long a member's own message of an RSVP or cancel gets (see
-	// WithBudget); zero is DefaultBudget. Ceiling is how long an officer's edit, and
-	// the members an RSVP or cancel moved onto a seat, get (see WithCeiling); zero is
-	// DefaultCeiling. Lookup is how long one read of who to tell gets; zero is
-	// DefaultLookup.
+	// WithBudget); zero is DefaultBudget. Ceiling is how long an officer's edit gets
+	// (see WithCeiling); zero is DefaultCeiling. Lookup is how long one read of who to
+	// tell gets; zero is DefaultLookup.
 	Budget, Ceiling, Lookup time.Duration
 }
 

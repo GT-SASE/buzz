@@ -460,6 +460,29 @@ const (
 
 // ports: tests/api/committee-router.test.ts "committee.setStatus"
 func TestSetStatus(t *testing.T) {
+	t.Run("refuses a change made from a status someone else has replaced", func(t *testing.T) {
+		r := newRig(t)
+		id := r.application("member-1", "submitted")
+		from := func(to, expected buzzv1.CommitteeStatus) error {
+			_, err := r.officer().SetStatus(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceSetStatusRequest{Id: id, Status: to, ExpectedStatus: &expected}))
+			return err
+		}
+		const submitted = buzzv1.CommitteeStatus_COMMITTEE_STATUS_SUBMITTED
+		if err := from(accepted, submitted); err != nil {
+			t.Fatal(err)
+		}
+		rpctest.Refused(t, "call", from(declined, submitted), connect.CodeAborted, "Someone else changed the status after you opened this application. Check it, then choose again.")
+		if got := r.status(id); got != "accepted" {
+			t.Errorf("status = %q", got)
+		}
+		if err := from(accepted, submitted); err != nil {
+			t.Errorf("the same status again: %v", err)
+		}
+		if err := from(declined, accepted); err != nil {
+			t.Errorf("a change from the status held: %v", err)
+		}
+	})
+
 	t.Run("lets an officer move a row to interviewing", func(t *testing.T) {
 		r := newRig(t)
 		id := r.application("member-1", "submitted")
@@ -906,6 +929,35 @@ func TestCommitteeCycleOpenedInDecember(t *testing.T) {
 			t.Errorf("openable = %v, want [fall-2095]", ids)
 		}
 	})
+
+	t.Run("still shows it once it closes before its semester starts", func(t *testing.T) {
+		// 23:30 on December 31 in Atlanta: closed, and still fall.
+		r.now = at("2096-01-01T04:30:00Z")
+		if got := mine(); got.GetCycle() != "spring-2096" || got.Open {
+			t.Errorf("mine = %v", got)
+		}
+	})
+}
+
+func TestNextCycleClosedKeepsThisSemestersApplication(t *testing.T) {
+	r := newRig(t)
+	r.now = at("2026-12-28T17:00:00Z")
+	r.cycle("fall-2026", at("2026-09-15T04:00:00Z"))
+	r.cycle("spring-2027", at("2026-12-20T05:00:00Z"))
+	id := r.application("member-1", "submitted")
+
+	got := ok(t, of(r.member().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
+	if got.GetCycle() != "fall-2026" || got.Label != "Fall 2026" || got.Open || got.Application.GetId() != id {
+		t.Errorf("mine = %v", got)
+	}
+	got = ok(t, of(r.member2().Mine(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceMineRequest{}))))
+	if got.GetCycle() != "spring-2027" || got.Application != nil {
+		t.Errorf("mine without an application = %v", got)
+	}
+	ok(t, of(r.member().Withdraw(t.Context(), connect.NewRequest(&buzzv1.CommitteeServiceWithdrawRequest{}))))
+	if s := r.status(id); s != "withdrawn" {
+		t.Errorf("status = %q", s)
+	}
 }
 
 func TestOpenCycleCommittees(t *testing.T) {

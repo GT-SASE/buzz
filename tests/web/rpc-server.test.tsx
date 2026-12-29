@@ -10,9 +10,7 @@ import {
 import * as React from "react";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { useQuery } from "@connectrpc/connect-query";
 import { dehydrate } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
 import { stubEnv, unstubAllEnvs } from "../helpers/env";
 
 // React's `cache` memoizes for the length of one server render and is a
@@ -41,7 +39,6 @@ mock.module("next/server", () => ({
 
 const { AnnouncementService } =
   await import("../../packages/contract/src/gen/buzz/v1/announcement_pb");
-const { HydrateClient } = await import("../../sites/web/src/rpc/hydrate");
 const { getQueryClient, load, prefetch } =
   await import("../../sites/web/src/rpc/server");
 
@@ -90,7 +87,6 @@ beforeEach(() => {
   }) as unknown as typeof fetch);
 });
 afterEach(() => {
-  cleanup();
   unstubAllEnvs();
   spyOn(console, "warn").mockRestore();
   spyOn(globalThis, "fetch").mockRestore();
@@ -204,13 +200,6 @@ describe("the server's Connect client", () => {
   });
 });
 
-function Banner() {
-  const { data } = useQuery(get, {});
-  return (
-    <p>{data ? `${data.message} at ${data.updatedAt?.seconds}` : "loading"}</p>
-  );
-}
-
 describe("a page that prefetches over the private binding", () => {
   it("dehydrates to JSON that survives the wire, with its 64-bit seconds", async () => {
     await prefetch(get, {});
@@ -218,23 +207,5 @@ describe("a page that prefetches over the private binding", () => {
     const wire = JSON.stringify(dehydrate(getQueryClient()));
     expect(wire).toContain("Welcome back");
     expect(wire).toContain("1796040000");
-  });
-
-  it("is read by the client component's hook from the hydrated query, with no request of its own", async () => {
-    await prefetch(get, {});
-    expect(calls.map(({ url }) => url)).toEqual([
-      "http://backend.internal:8080/rpc/buzz.v1.AnnouncementService/Get",
-    ]);
-
-    const { container } = render(
-      <HydrateClient>
-        <Banner />
-      </HydrateClient>,
-    );
-
-    expect(container.textContent).toBe("Welcome back at 1796040000");
-    // The hook's own transport reaches `/api/rpc`; it was not asked.
-    await Promise.resolve();
-    expect(calls).toHaveLength(1);
   });
 });

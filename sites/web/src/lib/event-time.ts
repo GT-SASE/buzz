@@ -18,15 +18,17 @@ export const CHAPTER_ZONE = "America/New_York";
 export const EVENT_SETTLE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * A campus-wide listing SASE did not host: no points and no check-in. It has a
- * date and no real time, so a calendar gets a whole day for it. The Go feed
- * (`eventfeed.fromRow`) holds the same rule.
+ * A campus-wide listing SASE did not host: no points, check-in closed and nobody
+ * checked in. It has a date and no real time, so a calendar gets a whole day for
+ * it. The Go queries that answer `reminder` (event_feed.sql, event_read.sql,
+ * public.sql) hold the same rule.
  */
 export function isReminder(event: {
   pointsValue: number;
   checkInEnabled: boolean;
+  attended: boolean;
 }) {
-  return event.pointsValue === 0 && !event.checkInEnabled;
+  return event.pointsValue === 0 && !event.checkInEnabled && !event.attended;
 }
 
 /** True once an event is a day old: where /events moves it to the archive. */

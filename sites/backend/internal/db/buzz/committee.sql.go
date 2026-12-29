@@ -100,12 +100,13 @@ func (q *Queries) CommitteeApplicationOf(ctx context.Context, arg CommitteeAppli
 const committeeCyclesInPlay = `-- name: CommitteeCyclesInPlay :many
 
 SELECT id, "closesAt", "createdById", "createdAt", "updatedAt", committees FROM buzz_committee_cycle
-WHERE "closesAt" > $1 OR id = $2
+WHERE "closesAt" > $1 OR id = $2 OR id = $3
 `
 
 type CommitteeCyclesInPlayParams struct {
-	Now      time.Time
-	Semester string
+	Now          time.Time
+	Semester     string
+	NextSemester string
 }
 
 // Committee recruiting: packages/api/src/routers/committee.ts. Every UPDATE
@@ -116,10 +117,10 @@ type CommitteeCyclesInPlayParams struct {
 // The application queries return whole rows, officerNotes included. The
 // member-facing handlers convert them without it (convert.go), so a column is
 // never left out of a query by hand.
-// The cycles that can be current at $1: those still open, plus the one named
-// for this semester. currentCommitteeCycle picks among them.
+// The cycles that can be current at $1: those still open, plus the ones named
+// for this semester and the next. currentCommitteeCycle picks among them.
 func (q *Queries) CommitteeCyclesInPlay(ctx context.Context, arg CommitteeCyclesInPlayParams) ([]BuzzCommitteeCycle, error) {
-	rows, err := q.db.Query(ctx, committeeCyclesInPlay, arg.Now, arg.Semester)
+	rows, err := q.db.Query(ctx, committeeCyclesInPlay, arg.Now, arg.Semester, arg.NextSemester)
 	if err != nil {
 		return nil, err
 	}

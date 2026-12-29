@@ -53,22 +53,6 @@ func (q *Queries) EventAddManualCheckIn(ctx context.Context, arg EventAddManualC
 	return err
 }
 
-const eventCheckInExists = `-- name: EventCheckInExists :one
-SELECT EXISTS (SELECT 1 FROM buzz_event_check_in WHERE "eventId" = $1 AND "userId" = $2)
-`
-
-type EventCheckInExistsParams struct {
-	EventId string
-	UserId  string
-}
-
-func (q *Queries) EventCheckInExists(ctx context.Context, arg EventCheckInExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, eventCheckInExists, arg.EventId, arg.UserId)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const eventDropCheckIn = `-- name: EventDropCheckIn :one
 DELETE FROM buzz_event_check_in
 WHERE "eventId" = $1 AND "userId" = $2
@@ -101,13 +85,10 @@ UPDATE buzz_event e SET
   location = v.location,
   "startsAt" = v."startsAt",
   "pointsValue" = v."pointsValue",
-  "maxCheckIns" = v."maxCheckIns",
-  "currentCheckIns" = CASE WHEN v."maxCheckIns" IS NULL THEN e."currentCheckIns"
-    ELSE (SELECT count(*)::int FROM buzz_event_check_in c WHERE c."eventId" = e.id) END,
   "updatedAt" = now()
 FROM jsonb_to_recordset($1::jsonb) AS v(
   id text, title text, description text, location text,
-  "startsAt" timestamptz, "pointsValue" int, "maxCheckIns" int
+  "startsAt" timestamptz, "pointsValue" int
 )
 WHERE e.id = v.id
 RETURNING e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue", e."checkInCode", e."checkInEnabled", e."maxCheckIns", e."currentCheckIns", e."archivedAt", e."createdById", e."createdAt", e."updatedAt"
@@ -115,11 +96,9 @@ RETURNING e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue
 
 // The form of every event an edit wrote, in one statement. @edits is a JSON array
 // with one object for each event, as it should be: id, title, description,
-// location, startsAt, pointsValue and maxCheckIns, null where there is none. A
-// later occurrence is written with its own values for what the edit did not
-// change. An event with seats has its counter recounted from the check-ins that
-// exist (the caller holds its row, so none arrive meanwhile), and one without
-// keeps it. Answers the rows as they are now, in no order.
+// location, startsAt and pointsValue, null where there is none. A later
+// occurrence is written with its own values for what the edit did not change.
+// Answers the rows as they are now, in no order.
 func (q *Queries) EventEditMany(ctx context.Context, edits []byte) ([]BuzzEvent, error) {
 	rows, err := q.db.Query(ctx, eventEditMany, edits)
 	if err != nil {
@@ -180,37 +159,10 @@ func (q *Queries) EventFeedbackSave(ctx context.Context, arg EventFeedbackSavePa
 	return err
 }
 
-const eventIDsHeldBy = `-- name: EventIDsHeldBy :many
-SELECT "eventId" FROM buzz_event_rsvp r WHERE r."userId" = $1
-UNION
-SELECT "eventId" FROM buzz_event_waitlist w WHERE w."userId" = $1
-`
-
-// Every event a member has a seat or a place in line for.
-func (q *Queries) EventIDsHeldBy(ctx context.Context, userID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, eventIDsHeldBy, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var eventId string
-		if err := rows.Scan(&eventId); err != nil {
-			return nil, err
-		}
-		items = append(items, eventId)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const eventInsert = `-- name: EventInsert :one
 
-INSERT INTO buzz_event (title, description, location, "startsAt", "pointsValue", "checkInCode", "maxCheckIns", "createdById", "updatedAt")
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+INSERT INTO buzz_event (title, description, location, "startsAt", "pointsValue", "checkInCode", "createdById", "updatedAt")
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT DO NOTHING
 RETURNING id, title, description, location, "startsAt", "pointsValue", "checkInCode", "checkInEnabled", "maxCheckIns", "currentCheckIns", "archivedAt", "createdById", "createdAt", "updatedAt"
 `
@@ -222,19 +174,16 @@ type EventInsertParams struct {
 	StartsAt    time.Time
 	PointsValue int32
 	CheckInCode string
-	MaxCheckIns pgtype.Int4
 	CreatedById string
 }
 
-// The officer's writes of packages/api/src/routers/event.ts, and the waitlist
-// promotion of waitlist.ts that an edit can cause. Every UPDATE sets
+// The officer's writes of packages/api/src/routers/event.ts. Every UPDATE sets
 // "updatedAt", as Drizzle's $onUpdate did.
 //
 // The member's writes (checkIn, rsvp and cancelRsvp, the last queries below) take
-// the event row first (EventLockMany, FOR UPDATE), as waitlist.ts's lockEvent and
-// checkIn do, and only then the rows that hang off it, so a TypeScript writer and
-// a Go one queue on the same row in the same order. The one exception is a
-// check-in at an event with no seats, which takes it FOR SHARE (EventLockShared).
+// the event row first (EventLockMany, FOR UPDATE), and only then the rows that
+// hang off it, so every writer queues on the same row in the same order. The one
+// exception is a check-in by code, which takes it FOR SHARE (EventLockShared).
 //
 // The check-in key (checkInCode) is a bearer credential. The queries that write
 // or return it are named in security_test.go: EventInsert, EventLockMany and
@@ -250,7 +199,6 @@ func (q *Queries) EventInsert(ctx context.Context, arg EventInsertParams) (BuzzE
 		arg.StartsAt,
 		arg.PointsValue,
 		arg.CheckInCode,
-		arg.MaxCheckIns,
 		arg.CreatedById,
 	)
 	var i BuzzEvent
@@ -323,13 +271,12 @@ WHERE id = $1
 FOR SHARE
 `
 
-// The event of a check-in at an event with no seats, locked FOR SHARE: scans
-// share it, so a crowd is admitted side by side, while an officer's close,
-// archive or re-price (an UPDATE) still waits and the next scan reads the
-// result. Postgres lets a new FOR SHARE ahead of a waiting UPDATE, so during a
-// rush that wait lasts until the rush drains (about a second for 150 scans),
-// not just until the scans in flight end. An event with seats takes EventLockMany instead:
-// its counter is read and then written, so only one scan may hold it.
+// The event of a check-in by code, locked FOR SHARE: scans share it, so a crowd
+// is admitted side by side, while an officer's close, archive or re-price (an
+// UPDATE) still waits and the next scan reads the result. Postgres lets a new FOR
+// SHARE ahead of a waiting UPDATE, so during a rush that wait lasts until the
+// rush drains (about a second for 150 scans), not just until the scans in flight
+// end.
 func (q *Queries) EventLockShared(ctx context.Context, id string) (BuzzEvent, error) {
 	row := q.db.QueryRow(ctx, eventLockShared, id)
 	var i BuzzEvent
@@ -370,70 +317,6 @@ func (q *Queries) EventPresentKey(ctx context.Context, id string) (EventPresentK
 	return i, err
 }
 
-const eventPromoteWaitlists = `-- name: EventPromoteWaitlists :many
-WITH picked AS (
-  SELECT e.id AS event_id, w."userId" AS user_id, w."createdAt" AS created_at, w.email
-  FROM buzz_event e
-  CROSS JOIN LATERAL (
-    SELECT q."userId", q."createdAt", u.email
-    FROM buzz_event_waitlist q
-    JOIN buzz_user u ON u.id = q."userId"
-    WHERE q."eventId" = e.id
-      AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = q."eventId" AND r."userId" = q."userId")
-    ORDER BY q."createdAt" ASC, q."userId" ASC
-    LIMIT CASE WHEN e."maxCheckIns" IS NULL THEN $1::int
-      ELSE least($1::int, greatest(e."maxCheckIns" - (SELECT count(*)::int FROM buzz_event_rsvp t WHERE t."eventId" = e.id), 0)) END
-  ) w
-  WHERE e.id = ANY($2::text[])
-), dropped AS (
-  DELETE FROM buzz_event_waitlist d USING picked p
-  WHERE d."eventId" = p.event_id AND d."userId" = p.user_id
-), added AS (
-  INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
-  SELECT event_id, user_id, $3::timestamptz FROM picked
-  ON CONFLICT DO NOTHING
-)
-SELECT event_id, user_id AS id, email FROM picked ORDER BY event_id, created_at, user_id
-`
-
-type EventPromoteWaitlistsParams struct {
-	MaxRows  int32
-	EventIds []string
-	At       pgtype.Timestamptz
-}
-
-type EventPromoteWaitlistsRow struct {
-	EventID string
-	ID      string
-	Email   string
-}
-
-// EventRsvpTotal, EventWaitlistHead, EventWaitlistDrop and EventRsvpAdd for many
-// events at once: each event's line is moved up onto its free seats, first in
-// line first, as many as the seats the event has left (all of them for an
-// event with no limit), never more than @max_rows. Answers who moved, by event
-// and in line order. The caller asks only for events that are neither archived
-// nor started.
-func (q *Queries) EventPromoteWaitlists(ctx context.Context, arg EventPromoteWaitlistsParams) ([]EventPromoteWaitlistsRow, error) {
-	rows, err := q.db.Query(ctx, eventPromoteWaitlists, arg.MaxRows, arg.EventIds, arg.At)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EventPromoteWaitlistsRow
-	for rows.Next() {
-		var i EventPromoteWaitlistsRow
-		if err := rows.Scan(&i.EventID, &i.ID, &i.Email); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const eventRekey = `-- name: EventRekey :one
 UPDATE buzz_event SET "checkInCode" = $1, "updatedAt" = now()
 WHERE id = $2
@@ -461,22 +344,19 @@ func (q *Queries) EventRekey(ctx context.Context, arg EventRekeyParams) (EventRe
 
 const eventRsvpAdd = `-- name: EventRsvpAdd :execrows
 INSERT INTO buzz_event_rsvp ("eventId", "userId", "createdAt")
-SELECT $1::text, u, $2::timestamptz FROM unnest($3::text[]) AS u
+VALUES ($1, $2, $3)
 ON CONFLICT DO NOTHING
 `
 
 type EventRsvpAddParams struct {
 	EventID string
-	At      pgtype.Timestamptz
-	UserIds []string
+	UserID  string
+	At      time.Time
 }
 
-// Seats for members, all joined at one moment: the ones moved off the waitlist,
-// and the member who RSVPs, who is the one the count says was added. The caller
-// cuts the moment to the millisecond, as a JavaScript Date is, so the waitlist
-// place of a TypeScript row counts it the same.
+// The member's RSVP, at the caller's clock. A repeat adds nothing.
 func (q *Queries) EventRsvpAdd(ctx context.Context, arg EventRsvpAddParams) (int64, error) {
-	result, err := q.db.Exec(ctx, eventRsvpAdd, arg.EventID, arg.At, arg.UserIds)
+	result, err := q.db.Exec(ctx, eventRsvpAdd, arg.EventID, arg.UserID, arg.At)
 	if err != nil {
 		return 0, err
 	}
@@ -551,15 +431,47 @@ func (q *Queries) EventRsvpRecipientsOf(ctx context.Context, eventIds []string) 
 	return items, nil
 }
 
-const eventRsvpTotal = `-- name: EventRsvpTotal :one
-SELECT count(*)::int FROM buzz_event_rsvp WHERE "eventId" = $1
+const eventSavesLanded = `-- name: EventSavesLanded :many
+SELECT (after->>'saveId')::text AS save_id, action, coalesce((after->>'occurrences')::int, 1)::int AS occurrences
+FROM buzz_audit_log
+WHERE "actorId" = $1 AND at > now() - interval '7 days'
+  AND action IN ('event.update', 'event.update_series')
+  AND "targetId" = $2::text AND after->>'saveId' = ANY($3::text[])
 `
 
-func (q *Queries) EventRsvpTotal(ctx context.Context, eventid string) (int32, error) {
-	row := q.db.QueryRow(ctx, eventRsvpTotal, eventid)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+type EventSavesLandedParams struct {
+	ActorID string
+	EventID string
+	SaveIds []string
+}
+
+type EventSavesLandedRow struct {
+	SaveID      string
+	Action      string
+	Occurrences int32
+}
+
+// Which of the actor's saves with these ids have landed on this event, and how
+// many events each wrote. The caller holds the event's row, so a send still in
+// flight has committed. Reads buzz_audit_log_actor_at_idx.
+func (q *Queries) EventSavesLanded(ctx context.Context, arg EventSavesLandedParams) ([]EventSavesLandedRow, error) {
+	rows, err := q.db.Query(ctx, eventSavesLanded, arg.ActorID, arg.EventID, arg.SaveIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EventSavesLandedRow
+	for rows.Next() {
+		var i EventSavesLandedRow
+		if err := rows.Scan(&i.SaveID, &i.Action, &i.Occurrences); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const eventSeriesAdd = `-- name: EventSeriesAdd :exec
@@ -669,22 +581,6 @@ func (q *Queries) EventSetCheckIn(ctx context.Context, arg EventSetCheckInParams
 	return i, err
 }
 
-const eventSetCurrent = `-- name: EventSetCurrent :exec
-UPDATE buzz_event SET "currentCheckIns" = $1, "updatedAt" = now()
-WHERE id = $2
-`
-
-type EventSetCurrentParams struct {
-	CurrentCheckIns int32
-	ID              string
-}
-
-// The counter of an event with seats.
-func (q *Queries) EventSetCurrent(ctx context.Context, arg EventSetCurrentParams) error {
-	_, err := q.db.Exec(ctx, eventSetCurrent, arg.CurrentCheckIns, arg.ID)
-	return err
-}
-
 const eventStartsAt = `-- name: EventStartsAt :one
 SELECT "startsAt" FROM buzz_event WHERE id = $1
 `
@@ -725,134 +621,6 @@ func (q *Queries) EventUserEmail(ctx context.Context, id string) (string, error)
 	var email string
 	err := row.Scan(&email)
 	return email, err
-}
-
-const eventWaitlistDrop = `-- name: EventWaitlistDrop :exec
-DELETE FROM buzz_event_waitlist
-WHERE "eventId" = $1 AND "userId" = ANY($2::text[])
-`
-
-type EventWaitlistDropParams struct {
-	EventID string
-	UserIds []string
-}
-
-func (q *Queries) EventWaitlistDrop(ctx context.Context, arg EventWaitlistDropParams) error {
-	_, err := q.db.Exec(ctx, eventWaitlistDrop, arg.EventID, arg.UserIds)
-	return err
-}
-
-const eventWaitlistHead = `-- name: EventWaitlistHead :many
-SELECT w."userId" AS id, u.email
-FROM buzz_event_waitlist w
-JOIN buzz_user u ON u.id = w."userId"
-WHERE w."eventId" = $1
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
-ORDER BY w."createdAt" ASC, w."userId" ASC
-LIMIT $2
-`
-
-type EventWaitlistHeadParams struct {
-	EventID string
-	MaxRows int32
-}
-
-type EventWaitlistHeadRow struct {
-	ID    string
-	Email string
-}
-
-// Who is next in line, first in line first. Missing before the waitlist
-// migration. A row of a member who holds a seat already is inert: an RSVP once
-// left the place in line behind, and such a row is neither counted nor promoted.
-func (q *Queries) EventWaitlistHead(ctx context.Context, arg EventWaitlistHeadParams) ([]EventWaitlistHeadRow, error) {
-	rows, err := q.db.Query(ctx, eventWaitlistHead, arg.EventID, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EventWaitlistHeadRow
-	for rows.Next() {
-		var i EventWaitlistHeadRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const eventWaitlistJoin = `-- name: EventWaitlistJoin :exec
-INSERT INTO buzz_event_waitlist ("eventId", "userId", "createdAt")
-VALUES ($1, $2, $3)
-ON CONFLICT DO NOTHING
-`
-
-type EventWaitlistJoinParams struct {
-	EventID string
-	UserID  string
-	At      time.Time
-}
-
-// The place in line, at the millisecond a JavaScript Date holds, so the place the
-// TypeScript counts for this row is the one Go counts.
-func (q *Queries) EventWaitlistJoin(ctx context.Context, arg EventWaitlistJoinParams) error {
-	_, err := q.db.Exec(ctx, eventWaitlistJoin, arg.EventID, arg.UserID, arg.At)
-	return err
-}
-
-const eventWaitlistJoinedAt = `-- name: EventWaitlistJoinedAt :one
-SELECT "createdAt" FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2
-`
-
-type EventWaitlistJoinedAtParams struct {
-	EventId string
-	UserId  string
-}
-
-func (q *Queries) EventWaitlistJoinedAt(ctx context.Context, arg EventWaitlistJoinedAtParams) (time.Time, error) {
-	row := q.db.QueryRow(ctx, eventWaitlistJoinedAt, arg.EventId, arg.UserId)
-	var createdAt time.Time
-	err := row.Scan(&createdAt)
-	return createdAt, err
-}
-
-const eventWaitlistLeave = `-- name: EventWaitlistLeave :exec
-DELETE FROM buzz_event_waitlist WHERE "eventId" = $1 AND "userId" = $2
-`
-
-type EventWaitlistLeaveParams struct {
-	EventId string
-	UserId  string
-}
-
-func (q *Queries) EventWaitlistLeave(ctx context.Context, arg EventWaitlistLeaveParams) error {
-	_, err := q.db.Exec(ctx, eventWaitlistLeave, arg.EventId, arg.UserId)
-	return err
-}
-
-const eventWaitlistOthers = `-- name: EventWaitlistOthers :one
-SELECT count(*)::int FROM buzz_event_waitlist w
-WHERE w."eventId" = $1 AND w."userId" <> $2
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
-`
-
-type EventWaitlistOthersParams struct {
-	EventId string
-	UserId  string
-}
-
-// How many members besides this one are waiting for a seat: a newcomer does not
-// take a free seat ahead of them. Missing before the waitlist migration. A row of
-// a member who holds a seat already is not waiting (see EventWaitlistHead).
-func (q *Queries) EventWaitlistOthers(ctx context.Context, arg EventWaitlistOthersParams) (int32, error) {
-	row := q.db.QueryRow(ctx, eventWaitlistOthers, arg.EventId, arg.UserId)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const newSeriesID = `-- name: NewSeriesID :one

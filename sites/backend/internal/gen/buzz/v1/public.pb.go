@@ -445,9 +445,9 @@ type PublicEvent struct {
 	Description *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
 	Location    *string                `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
 	StartsAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	// A campus-wide listing SASE did not host: it earns no points and has no
-	// check-in. It is on the calendar, but never "next up", and its time means
-	// nothing.
+	// A campus-wide listing SASE did not host: it earns no points, check-in is
+	// closed and nobody checked in. It is on the calendar, but never "next up",
+	// and its time means nothing.
 	Reminder bool `protobuf:"varint,6,opt,name=reminder,proto3" json:"reminder,omitempty"`
 	// When an officer last wrote the row. Stable between edits.
 	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`

@@ -15,10 +15,11 @@ import (
 const publicEvent = `-- name: PublicEvent :one
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
-WHERE id = $1 AND "archivedAt" IS NULL
+WHERE buzz_event.id = $1 AND "archivedAt" IS NULL
 LIMIT 1
 `
 
@@ -139,7 +140,8 @@ func (q *Queries) PublicPageRedirect(ctx context.Context, fromslug string) (stri
 const publicPastEvents = `-- name: PublicPastEvents :many
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" < $1
@@ -235,7 +237,8 @@ func (q *Queries) PublicRecentCommitteeCycles(ctx context.Context, rowLimit int3
 const publicUpcomingEvents = `-- name: PublicUpcomingEvents :many
 SELECT
   id, title, description, location, "startsAt",
-  ("pointsValue" = 0 AND NOT "checkInEnabled")::boolean AS reminder,
+  ("pointsValue" = 0 AND NOT "checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in c WHERE c."eventId" = buzz_event.id))::boolean AS reminder,
   COALESCE("updatedAt", "createdAt") AS modified_at
 FROM buzz_event
 WHERE "archivedAt" IS NULL AND "startsAt" >= $1
@@ -259,7 +262,7 @@ type PublicUpcomingEventsRow struct {
 }
 
 // Not archived, from the cutoff on, soonest first. A reminder is a campus-wide
-// listing that earns no points and has no check-in.
+// listing: it earns no points, check-in is closed and nobody checked in.
 func (q *Queries) PublicUpcomingEvents(ctx context.Context, arg PublicUpcomingEventsParams) ([]PublicUpcomingEventsRow, error) {
 	rows, err := q.db.Query(ctx, publicUpcomingEvents, arg.Cutoff, arg.RowLimit)
 	if err != nil {

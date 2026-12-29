@@ -25,6 +25,7 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { statusLabel } from "~/app/portal/_lib/committee-status";
 import { formatDate, formatDeadline } from "~/app/portal/_lib/format";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { cn } from "~/lib/utils";
 import { errorText, isUnauthenticated, violations } from "~/rpc/errors";
 import { toMine } from "~/rpc/committee";
@@ -129,6 +130,23 @@ function CommitteeApplyFields({
   });
 
   const canEdit = data.open && !locked;
+  // An answer for a committee not picked is not kept, and what is kept is trimmed.
+  const written = [
+    [discordHandle, row?.discordHandle],
+    [wantsEvents && eventsWhy, row?.eventsWhy],
+    [wantsEvents && eventsCollabs, row?.eventsCollabs],
+    [wantsMarketing && marketingWhy, row?.marketingWhy],
+    [wantsMarketing && marketingConnections, row?.marketingConnections],
+    [wantsTreasury && treasuryWhy, row?.treasuryWhy],
+    [wantsWebsite && websiteWhy, row?.websiteWhy],
+    [wantsWebsite && websiteLinks, row?.websiteLinks],
+    [otherOrgs, row?.otherOrgs],
+    [comments, row?.comments],
+  ] as const;
+  useWarnBeforeLeaving(
+    canEdit &&
+      written.some(([typed, kept]) => (typed || "").trim() !== (kept ?? "")),
+  );
   const saved: Record<PublicCommitteeId, boolean | undefined> = {
     events: row?.wantsEvents,
     marketing: row?.wantsMarketing,
@@ -162,7 +180,7 @@ function CommitteeApplyFields({
       <div className="max-w-xl">
         <p className="text-ink-muted text-body-sm mt-2">
           {data.open
-            ? `Closes ${formatDeadline(data.closesAt)}. We will reach out to schedule a call.`
+            ? `Closes ${formatDeadline(data.closesAt)}.`
             : `Closed ${formatDate(data.closesAt)}.`}
         </p>
 
@@ -186,8 +204,8 @@ function CommitteeApplyFields({
               {statusLabel[row.status]}
             </Badge>
             <p className="text-ink-muted text-body-sm mt-3">
-              Saved {formatDate(row.submittedAt)}. Name and email come from your
-              Google account.
+              Submitted {formatDate(row.submittedAt)}. Name and email come from
+              your Google account.
             </p>
           </div>
         )}

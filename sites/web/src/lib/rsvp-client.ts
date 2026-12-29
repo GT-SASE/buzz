@@ -9,7 +9,7 @@
  * portal's data layer into every public page. The wire format is Connect's unary
  * JSON: a POST of the request message, and the response message back, whose
  * fields are camelCase and are left out when they hold the zero value (an empty
- * list, `false`, no place in line). An error is `{ code, message }` with a
+ * list, `false`). An error is `{ code, message }` with a
  * non-2xx status. Every value here is a plain string, boolean, number or array of
  * those, so no library is needed to read it. tests/web/public-bundle.test.ts
  * keeps this file's imports empty.
@@ -70,36 +70,17 @@ export async function fetchSignedIn() {
   }
 }
 
-/**
- * Of the events asked about: the ones this member has RSVPed to, the ones they
- * are waiting on (with their place in line) and the ones with no seat left.
- */
-export type RsvpState = {
-  going: string[];
-  waitlisted: { eventId: string; position: number }[];
-  full: string[];
-};
+/** Of the events asked about, the ones this member has RSVPed to. */
+export type RsvpState = { going: string[] };
 
 export async function fetchRsvpState(eventIds: string[]): Promise<RsvpState> {
   const answer = await call<Partial<RsvpState>>("RsvpState", { eventIds });
-  return {
-    going: answer.going ?? [],
-    waitlisted: answer.waitlisted ?? [],
-    full: answer.full ?? [],
-  };
+  return { going: answer.going ?? [] };
 }
 
 export async function sendRsvp(eventId: string) {
-  const answer = await call<{
-    invited?: boolean;
-    waitlisted?: boolean;
-    waitlistPosition?: number;
-  }>("Rsvp", { eventId });
-  return {
-    invited: answer.invited ?? false,
-    waitlisted: answer.waitlisted ?? false,
-    waitlistPosition: answer.waitlistPosition ?? null,
-  };
+  const answer = await call<{ invited?: boolean }>("Rsvp", { eventId });
+  return { invited: answer.invited ?? false };
 }
 
 export async function sendCancel(eventId: string) {

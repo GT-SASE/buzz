@@ -29,7 +29,7 @@ import {
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
 import { semesterLabel } from "~/lib/terms";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import {
   mentorshipStatus,
@@ -180,7 +180,7 @@ export function MentorshipRoster({
     );
   }
 
-  if (listing.error) {
+  if (listing.data === undefined || isRefused(listing.error)) {
     return <QueryError query={listing} variant="card" />;
   }
 

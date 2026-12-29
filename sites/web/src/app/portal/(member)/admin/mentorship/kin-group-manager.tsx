@@ -29,7 +29,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { previousSemester, semesterLabel } from "~/lib/terms";
 import { cn } from "~/lib/utils";
-import { errorText, isConflict, isOffline, isRefused } from "~/rpc/errors";
+import { errorText, isOutOfDate, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toGroups, type Group } from "~/rpc/mentorship";
 
@@ -75,7 +75,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
       toast.error(errorText(error));
       // Theirs, for opening it again, or this save when only the answer was
       // lost.
-      if (isConflict(error) || isOffline(error)) await refresh();
+      if (isOutOfDate(error)) await refresh();
     },
   });
   const pending = create.isPending || update.isPending;
@@ -181,7 +181,11 @@ function GroupDialog({ group }: { group?: Group }) {
           <Action tone="primary">New kin group</Action>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed group.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>
             {group ? `Edit ${group.name}` : "New group"}

@@ -60,6 +60,10 @@ mock.module("next/link", () => ({
 mock.module("~/app/portal/_components/portal-ui", () => ({
   EmptyState: ({ title }: { title: string }) => <p>{title}</p>,
 }));
+const revalidatePublicCalendar = vi.fn(async () => undefined);
+mock.module("~/app/portal/(member)/admin/revalidate-calendar", () => ({
+  revalidatePublicCalendar,
+}));
 const downloadCsv = vi.fn();
 const csv = await import("~/app/portal/_lib/csv");
 mock.module("~/app/portal/_lib/csv", () => ({ ...csv, downloadCsv }));
@@ -79,8 +83,6 @@ const detail = (more: Partial<Detail> = {}): Detail => ({
     startsAt: at("2026-10-14T18:00:00Z"),
     pointsValue: 10,
     checkInEnabled: true,
-    maxCheckIns: 5,
-    currentCheckIns: 1,
   },
   roster: [
     {
@@ -94,7 +96,6 @@ const detail = (more: Partial<Detail> = {}): Detail => ({
   ],
   rosterTotal: 1,
   rsvps: [{ userId: "u2", email: "bo@gatech.edu" }],
-  waitlist: [{ userId: "u3", name: "Cy", email: "cy@gatech.edu" }],
   ...more,
 });
 
@@ -111,6 +112,7 @@ beforeEach(() => {
   toastSuccess.mockReset();
   toastError.mockReset();
   downloadCsv.mockReset();
+  revalidatePublicCalendar.mockClear();
   for (const handler of [
     getById,
     manualCheckIn,
@@ -159,15 +161,13 @@ afterEach(cleanup);
 const mount = () => render(<EventAttendance eventId="e1" />, { wrapper });
 
 describe("an event's attendance screen", () => {
-  it("shows the door, the seats, the RSVPs, the waitlist and the roster", async () => {
+  it("shows the door, the count, the RSVPs and the roster", async () => {
     mount();
 
     expect(await screen.findByRole("heading", { name: "GBM 4" })).toBeTruthy();
     expect(screen.getByText("Check-in open")).toBeTruthy();
-    expect(document.body.textContent).toContain("of 5 seats");
+    expect(screen.getByRole("heading", { name: "1 checked in" })).toBeTruthy();
     expect(screen.getByText("bo@gatech.edu")).toBeTruthy();
-    expect(screen.getByText("Waitlist")).toBeTruthy();
-    expect(screen.getByText("Cy")).toBeTruthy();
     expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Manual").length).toBeGreaterThan(0);
     expect(
@@ -232,6 +232,26 @@ describe("an event's attendance screen", () => {
       email: "bo@gatech.edu",
     });
     await waitFor(() => expect(getById).toHaveBeenCalledTimes(2));
+    expect(revalidatePublicCalendar).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the public calendar when a check-in can end a campus listing", async () => {
+    const user = userEvent.setup();
+    answer = () =>
+      detail({
+        event: { ...detail().event!, pointsValue: 0, checkInEnabled: false },
+      });
+    mount();
+
+    await user.type(
+      await screen.findByLabelText("Member email"),
+      "bo@gatech.edu",
+    );
+    await user.click(screen.getByRole("button", { name: "Add to roster" }));
+
+    await waitFor(() =>
+      expect(revalidatePublicCalendar).toHaveBeenCalledTimes(1),
+    );
   });
 
   it("shows why a manual check-in was refused, in the server's words", async () => {
@@ -287,6 +307,30 @@ describe("an event's attendance screen", () => {
     ]);
     expect(toastSuccess).toHaveBeenCalledWith("Exported 1 check-in.");
     expect(exportAttendance.mock.calls[0]?.[0]).toMatchObject({ id: "e1" });
+  });
+
+  it("takes one press while an export is out, then offers it again", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    exportAttendance.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ rows: [] });
+        }),
+    );
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Export CSV" }));
+    const busy = await screen.findByRole("button", { name: "Exporting..." });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    await user.click(busy);
+    await waitFor(() => expect(exportAttendance).toHaveBeenCalledTimes(1));
+
+    finish();
+    expect(
+      await screen.findByRole("button", { name: "Export CSV" }),
+    ).toBeTruthy();
+    expect(exportAttendance).toHaveBeenCalledTimes(1);
   });
 
   it("says why an export failed, in the server's words", async () => {
@@ -490,6 +534,18 @@ describe("an open door's roster", () => {
     answer = withGrace;
     await tick(DOOR_POLL_MS);
     expect(screen.getAllByText("Grace Hopper").length).toBeGreaterThan(0);
+  });
+
+  it("takes the roster off the screen when a poll is refused", async () => {
+    await mountOnClock();
+    expect(screen.getAllByText("Ada Lovelace").length).toBeGreaterThan(0);
+
+    answer = () => {
+      throw new ConnectError("Officers only.", Code.PermissionDenied);
+    };
+    await tick(DOOR_POLL_MS);
+
+    expect(screen.queryByText("Ada Lovelace")).toBeNull();
   });
 
   it("says the roster is stale when a poll fails, and clears it on the next good one", async () => {

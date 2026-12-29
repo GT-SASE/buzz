@@ -26,13 +26,6 @@ const removedDomain = "@removed.invalid"
 
 func isRemoved(email string) bool { return strings.HasSuffix(email, removedDomain) }
 
-// Seats gives up the seats and places in line a member holds, inside the
-// transaction that removes them, and returns what to do once it has committed.
-// event.Service is one.
-type Seats interface {
-	Release(ctx context.Context, tx pgx.Tx, userID string) (func(context.Context), error)
-}
-
 // RemoveSelf removes the caller's own account.
 func (s *Service) RemoveSelf(ctx context.Context, _ *connect.Request[buzzv1.MemberServiceRemoveSelfRequest]) (*connect.Response[buzzv1.MemberServiceRemoveSelfResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
@@ -63,8 +56,7 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[buzzv1.Member
 // again, so a role change or a demotion that lands first is seen.
 func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 	self := c.ID == id
-	var after func(context.Context)
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		locked, err := q.LockUsersForRemoval(ctx, []string{c.ID, id})
 		if err != nil {
@@ -111,7 +103,7 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 			return rpc.Refuse(connect.CodeFailedPrecondition, "Voting is open. Try again after it closes.")
 		}
 
-		if after, err = s.clear(ctx, tx, id, target.Email); err != nil {
+		if err := s.clear(ctx, tx, id, target.Email); err != nil {
 			return err
 		}
 		// After clear, which waits for a review in progress, so that its row is
@@ -131,45 +123,33 @@ func (s *Service) remove(ctx context.Context, c rpc.Caller, id string) error {
 			ActorID: c.ID, Action: "member.remove", TargetType: "member", TargetID: id,
 		})
 	})
-	if err != nil {
-		return err
-	}
-	after(ctx)
-	return nil
 }
 
-// clear gives up and deletes what the account holds, inside tx, with its
-// elections locked. It is safe to run again on an account already cleared. The
-// function it returns is Seats.Release's.
-func (s *Service) clear(ctx context.Context, tx pgx.Tx, id, email string) (func(context.Context), error) {
+// clear deletes what the account holds, inside tx, with its elections locked. It
+// is safe to run again on an account already cleared.
+func (s *Service) clear(ctx context.Context, tx pgx.Tx, id, email string) error {
 	q := s.q.WithTx(tx)
-	// The seats first: the event rows are what the RSVPs, cancels and officer
-	// edits queue on.
-	after, err := s.seats.Release(ctx, tx, id)
-	if err != nil {
-		return nil, err
-	}
 	if err := q.RemovalNominations(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.RemovalStatements(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := q.DeleteSessionsOf(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := q.DeleteBoardPhoto(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.RemovalSignups(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
-	return after, q.RemovalDelete(ctx, buzz.RemovalDeleteParams{UserID: id, Email: email})
+	return q.RemovalDelete(ctx, buzz.RemovalDeleteParams{UserID: id, Email: email})
 }
 
 // Sweep clears what was written to removed accounts after they were removed, by
-// requests already past their sign-in check: a seat taken then goes to the line.
-// The daily cron runs it. One account's failure does not stop the others.
+// requests already past their sign-in check. The daily cron runs it. One account's
+// failure does not stop the others.
 func (s *Service) Sweep(ctx context.Context) error {
 	ids, err := s.q.RemovalLeftovers(ctx)
 	if err != nil {
@@ -177,7 +157,6 @@ func (s *Service) Sweep(ctx context.Context) error {
 	}
 	var failed []error
 	for _, id := range ids {
-		var after func(context.Context)
 		err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 			q := s.q.WithTx(tx)
 			locked, err := q.LockUsersForRemoval(ctx, []string{id})
@@ -188,17 +167,14 @@ func (s *Service) Sweep(ctx context.Context) error {
 				return err
 			}
 			email := locked[0].Email
-			if after, err = s.clear(ctx, tx, id, email); err != nil {
+			if err := s.clear(ctx, tx, id, email); err != nil {
 				return err
 			}
 			// Rows logged late, by account: the name and address are long gone.
 			return q.RemovalScrubAudit(ctx, buzz.RemovalScrubAuditParams{UserID: id, Email: email, Name: email})
 		})
-		switch {
-		case err != nil:
+		if err != nil {
 			failed = append(failed, fmt.Errorf("sweeping removed account %s: %w", id, err))
-		case after != nil:
-			after(ctx)
 		}
 	}
 	return errors.Join(failed...)

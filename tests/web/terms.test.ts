@@ -143,6 +143,13 @@ describe("currentCommitteeCycle", () => {
     ).toBe(spring);
   });
 
+  it("keeps a next semester's cycle that closed before the semester started", () => {
+    const early = { ...spring, closesAt: new Date("2026-12-28T05:00:00Z") };
+    expect(
+      currentCommitteeCycle([fall, early], new Date("2026-12-29T17:00:00Z")),
+    ).toBe(early);
+  });
+
   it("falls back to this semester's closed cycle, then to none", () => {
     expect(
       currentCommitteeCycle([fall, spring], new Date("2026-10-01T12:00:00Z")),

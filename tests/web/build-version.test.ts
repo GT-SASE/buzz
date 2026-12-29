@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
 import { appBuild } from "../../sites/web/build-version";
@@ -25,10 +29,64 @@ describe("appBuild", () => {
     });
   });
 
+  it("counts on from the patch in package.json", () => {
+    expect(appBuild("2.5.5", fakeGit("0").git).version).toBe("2.5.5");
+    expect(appBuild("2.5.5", fakeGit("5").git).version).toBe("2.6.0");
+  });
+
   it("rolls into minor at 10 patches", () => {
     expect(appBuild("2.5.0", fakeGit("9").git).version).toBe("2.5.9");
     expect(appBuild("2.5.0", fakeGit("10").git).version).toBe("2.6.0");
     expect(appBuild("2.5.0", fakeGit("25").git).version).toBe("2.7.5");
+  });
+
+  it("shows the new version on the merge that brings a new version into main", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "buzz-version-"));
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=test",
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          "core.hooksPath=/dev/null",
+          ...args,
+        ],
+        { cwd: dir, stdio: ["ignore", "pipe", "pipe"] },
+      )
+        .toString()
+        .trim();
+    const setVersion = (version: string) => {
+      writeFileSync(
+        path.join(dir, "package.json"),
+        `{\n  "version": "${version}"\n}\n`,
+      );
+      git("add", "package.json");
+      git("commit", "--quiet", "-m", version);
+    };
+    const release = () => {
+      git("checkout", "--quiet", "main");
+      git("merge", "--quiet", "--no-ff", "-m", "release", "dev");
+    };
+    try {
+      git("init", "--quiet", "--initial-branch=main");
+      setVersion("2.4.0");
+      git("checkout", "--quiet", "-b", "dev");
+      setVersion("2.5.0");
+      release();
+      expect(appBuild("2.5.0", git).version).toBe("2.5.0");
+
+      git("checkout", "--quiet", "dev");
+      git("commit", "--quiet", "--allow-empty", "-m", "more");
+      release();
+      expect(appBuild("2.5.0", git).version).toBe("2.5.1");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("deepens a shallow clone before counting", () => {

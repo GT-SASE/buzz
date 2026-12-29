@@ -75,7 +75,6 @@ const (
 	Moved     Change = "moved"
 	Cancelled Change = "cancelled"
 	Restored  Change = "restored"
-	Promoted  Change = "promoted"
 )
 
 // changeCopy is what the message of an event change says.
@@ -85,8 +84,6 @@ func changeCopy(c Change, title string) (subject, text string) {
 		return "Updated: " + title, "The time or place of " + title + " changed. Your calendar entry is updated."
 	case Cancelled:
 		return "Cancelled: " + title, title + " is cancelled. It is off your calendar."
-	case Promoted:
-		return "A seat opened: you're going to " + title, "A spot opened up and you moved off the waitlist for " + title + ". You're going, and it's on your calendar. If you can't make it any more, cancel your RSVP so the next person gets the seat."
 	default: // Restored
 		return "Back on: " + title, title + " is back on after being cancelled. It is on your calendar again."
 	}

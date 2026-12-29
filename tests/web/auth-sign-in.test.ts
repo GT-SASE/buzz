@@ -26,6 +26,41 @@ it("asks Google which account to use, so signing out can switch", () => {
   });
 });
 
+describe("Google profile", () => {
+  function userFrom(claims: Record<string, unknown>) {
+    const [google] = authConfig.providers;
+    return google?.options?.profile?.(
+      {
+        sub: "google-sub",
+        email: "a@example.test",
+        picture: `https://lh3.example.test/${"a".repeat(300)}`,
+        ...claims,
+      } as never,
+      {},
+    );
+  }
+
+  it("keeps sub as the account id and leaves the picture out", async () => {
+    expect(await userFrom({ name: "Ada Lovelace" })).toEqual({
+      id: "google-sub",
+      name: "Ada Lovelace",
+      email: "a@example.test",
+      image: null,
+    });
+  });
+
+  it("cuts a long name to what the column holds, never inside a character", async () => {
+    const user = await userFrom({ name: "\u{1F600}".repeat(300) });
+    expect(user?.name).toBe("\u{1F600}".repeat(255));
+  });
+
+  it("falls back to the other name claims, as Auth.js does", async () => {
+    expect((await userFrom({ nickname: "Ada" }))?.name).toBe("Ada");
+    expect((await userFrom({ preferred_username: "ada" }))?.name).toBe("ada");
+    expect((await userFrom({}))?.name).toBeUndefined();
+  });
+});
+
 describe("signIn callback", () => {
   it("lets a Google profile with a verified address in", () => {
     expect(

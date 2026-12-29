@@ -17,6 +17,7 @@ import {
   expect,
   it,
   mock,
+  setSystemTime,
   vi,
 } from "bun:test";
 
@@ -36,8 +37,6 @@ const { CommitteeAdmin } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/committee-admin");
 const { CommitteeApplication } =
   await import("../../sites/web/src/app/portal/(member)/admin/committees/[id]/committee-application");
-const { errorText, violations } =
-  await import("../../sites/web/src/rpc/errors");
 const { committeeId, committeeStatus, toCycles, toMine } =
   await import("../../sites/web/src/rpc/committee");
 
@@ -119,7 +118,7 @@ describe("the committee application form on Go", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Your application" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Saved Nov 30, 2026/)).toBeTruthy();
+    expect(screen.getByText(/Submitted Nov 30, 2026/)).toBeTruthy();
     expect(screen.getByText(/Closes .*2099/)).toBeTruthy();
     const handle = screen.getByLabelText<HTMLInputElement>("Discord handle");
     expect(handle.value).toBe("ada#0001");
@@ -347,17 +346,6 @@ describe("the officer's committee page when the cache action throws", () => {
   });
 });
 
-describe("what a failed call says", () => {
-  it("is the rules the input broke, else Go's own sentence", () => {
-    const two = broken(["a_b", "First."], ["c", "Second."]);
-    expect(violations(two)).toEqual(["First.", "Second."]);
-    expect(errorText(two)).toBe("First.");
-    expect(
-      errorText(new ConnectError("Application not found.", Code.NotFound)),
-    ).toBe("Application not found.");
-  });
-});
-
 describe("Go's answers as the committee pages read them", () => {
   it("names each committee and status the way the data does, both ways", () => {
     expect(committeeId.name(CommitteeId.WEBSITE)).toBe("website");
@@ -423,6 +411,36 @@ describe("a next semester's cycle that has closed", () => {
             {
               id: "spring-2027",
               label: "Spring 2027",
+              closesAt: SEEN,
+              open: false,
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Save date" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Past cycle, read only")).toBeNull();
+  });
+});
+
+describe("this semester's cycle once a next semester's is current", () => {
+  afterEach(() => setSystemTime());
+
+  it("still takes a new close date while nothing is open", async () => {
+    setSystemTime(new Date("2026-12-29T17:00:00Z"));
+    renderWithRpc(<CommitteeAdmin />, (router) =>
+      router.service(CommitteeService, {
+        // Only fall is listed, so the page selects it.
+        cycles: () => ({
+          current: "spring-2027",
+          currentLabel: "Spring 2027",
+          cycles: [
+            {
+              id: "fall-2026",
+              label: "Fall 2026",
               closesAt: SEEN,
               open: false,
             },
@@ -602,6 +620,35 @@ describe("interview notes saved by someone else", () => {
     ).toBeTruthy();
     expect(expected).toEqual(["Old."]);
     expect(notes.value).toBe("Old. Mine.");
+  });
+});
+
+describe("a status someone else has changed", () => {
+  it("says which status it was changed from, and reads theirs when refused", async () => {
+    const user = userEvent.setup();
+    let status = CommitteeStatus.SUBMITTED;
+    const expected: (CommitteeStatus | undefined)[] = [];
+    renderWithRpc(<CommitteeApplication applicationId="a1" />, (router) =>
+      router.service(CommitteeService, {
+        byId: () => ({ ...answer(status), email: "ada@gatech.edu" }),
+        setStatus: ({ expectedStatus }) => {
+          expected.push(expectedStatus);
+          status = CommitteeStatus.DECLINED;
+          throw new ConnectError("Refused.", Code.Aborted);
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Interviewing" }),
+    );
+
+    // The badge and the button.
+    await waitFor(() =>
+      expect(screen.getAllByText("Declined")).toHaveLength(2),
+    );
+    expect(expected).toEqual([CommitteeStatus.SUBMITTED]);
+    expect(toast.error).toHaveBeenCalledWith("Refused.");
   });
 });
 

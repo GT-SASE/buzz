@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { useEffect } from "react";
 import { toast } from "sonner";
 
 import {
@@ -13,10 +12,11 @@ import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
 import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { HREF_MAX, LABEL_MAX, MESSAGE_MAX } from "./limits";
 import { revalidateAnnouncement } from "./revalidate-announcement";
@@ -82,7 +82,7 @@ function AnnouncementFields({
     onError: async (error) => {
       toast.error(errorText(error));
       // Theirs, for the notice, or this save when only the answer was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(AnnouncementService.method.get);
       }
     },
@@ -103,19 +103,18 @@ function AnnouncementFields({
     markSent,
     markSaved,
     load,
-  } = useServerDraft<Banner>(latest, save.isPending, JSON.stringify(latest));
+  } = useServerDraft<Banner>(
+    latest,
+    save.isPending,
+    stored,
+    JSON.stringify(latest),
+  );
   const set = <K extends keyof typeof draft>(
     key: K,
     value: (typeof draft)[K],
   ) => setDraft((current) => ({ ...current, [key]: value }));
 
-  // Closing or reloading the tab would drop what is typed.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeLeaving(dirty);
 
   const message = draft.message.trim();
   const hasLabel = draft.linkLabel.trim() !== "";

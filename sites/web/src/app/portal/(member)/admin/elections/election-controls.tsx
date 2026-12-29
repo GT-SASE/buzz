@@ -96,8 +96,7 @@ export function ScheduleFields({
           className="text-base"
         />
         <p className="text-ink-muted text-body-sm">
-          Leave blank to open and close voting by hand. A set time works by
-          itself, sometimes late. Ballots always stop at the closing time.
+          Leave blank to open and close by hand.
         </p>
       </div>
       {only !== "closesAt" && (
@@ -189,7 +188,11 @@ export function ScheduleDialog({
           {voting ? "Change closing time" : "Schedule and eligibility"}
         </Action>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed schedule.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>
             {voting ? "Closing time" : "Schedule and eligibility"}
@@ -374,7 +377,11 @@ export function PositionsDialog({
           Edit positions
         </Action>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent
+        // A stray click outside must not throw away a half-typed position.
+        onInteractOutside={(outside) => outside.preventDefault()}
+        className="max-h-[85dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>Positions</DialogTitle>
           <DialogDescription>Locked once voting opens.</DialogDescription>
@@ -470,15 +477,25 @@ export function ExportTally({ election }: { election: Election }) {
   );
 }
 
-export function Schedule({ election }: { election: Election }) {
+export function Schedule({
+  election,
+  approvalOpens,
+}: {
+  election: Election;
+  /** Voting is overdue and the next approval opens it. */
+  approvalOpens: boolean;
+}) {
   const { opensAt, closesAt, minCheckIns, rollSize } = election;
+  const late = approvalOpens
+    ? "Approving anyone opens voting now. To review everyone first, move the opening time."
+    : election.stuck;
   return (
     <ul className="text-ink-muted text-body-sm mt-2 grid gap-0.5">
       <li>Voting opens: {opensAt ? formatDeadline(opensAt) : "by hand"}</li>
       <li>Voting closes: {closesAt ? formatDeadline(closesAt) : "by hand"}</li>
-      {election.stuck && (
+      {late && (
         <li className="text-destructive font-semibold" role="status">
-          Voting should have opened already. {election.stuck}
+          Voting should have opened already. {late}
         </li>
       )}
       <li>

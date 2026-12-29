@@ -1661,11 +1661,14 @@ func (x *CommitteeServiceByIdResponse) GetEmail() string {
 }
 
 type CommitteeServiceSetStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status        CommitteeStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=buzz.v1.CommitteeStatus" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status CommitteeStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=buzz.v1.CommitteeStatus" json:"status,omitempty"`
+	// The status the change was made from. It is refused (aborted) when the
+	// application holds neither this nor status by then. Unset replaces any.
+	ExpectedStatus *CommitteeStatus `protobuf:"varint,3,opt,name=expected_status,json=expectedStatus,proto3,enum=buzz.v1.CommitteeStatus,oneof" json:"expected_status,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CommitteeServiceSetStatusRequest) Reset() {
@@ -1708,6 +1711,13 @@ func (x *CommitteeServiceSetStatusRequest) GetId() string {
 func (x *CommitteeServiceSetStatusRequest) GetStatus() CommitteeStatus {
 	if x != nil {
 		return x.Status
+	}
+	return CommitteeStatus_COMMITTEE_STATUS_UNSPECIFIED
+}
+
+func (x *CommitteeServiceSetStatusRequest) GetExpectedStatus() CommitteeStatus {
+	if x != nil && x.ExpectedStatus != nil {
+		return *x.ExpectedStatus
 	}
 	return CommitteeStatus_COMMITTEE_STATUS_UNSPECIFIED
 }
@@ -3476,11 +3486,14 @@ const file_buzz_v1_committee_proto_rawDesc = "" +
 	"\v_other_orgsB\v\n" +
 	"\t_commentsB\x10\n" +
 	"\x0e_officer_notesB\a\n" +
-	"\x05_name\"y\n" +
+	"\x05_name\"\xe1\x01\n" +
 	" CommitteeServiceSetStatusRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12<\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x18.buzz.v1.CommitteeStatusB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x06status\"\xbf\b\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x06status\x12R\n" +
+	"\x0fexpected_status\x18\x03 \x01(\x0e2\x18.buzz.v1.CommitteeStatusB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00H\x00R\x0eexpectedStatus\x88\x01\x01B\x12\n" +
+	"\x10_expected_status\"\xbf\b\n" +
 	"!CommitteeServiceSetStatusResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
@@ -3785,69 +3798,70 @@ var file_buzz_v1_committee_proto_depIdxs = []int32{
 	32, // 22: buzz.v1.CommitteeServiceByIdResponse.created_at:type_name -> google.protobuf.Timestamp
 	32, // 23: buzz.v1.CommitteeServiceByIdResponse.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 24: buzz.v1.CommitteeServiceSetStatusRequest.status:type_name -> buzz.v1.CommitteeStatus
-	1,  // 25: buzz.v1.CommitteeServiceSetStatusResponse.status:type_name -> buzz.v1.CommitteeStatus
-	32, // 26: buzz.v1.CommitteeServiceSetStatusResponse.submitted_at:type_name -> google.protobuf.Timestamp
-	32, // 27: buzz.v1.CommitteeServiceSetStatusResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 28: buzz.v1.CommitteeServiceSetStatusResponse.updated_at:type_name -> google.protobuf.Timestamp
-	33, // 29: buzz.v1.CommitteeServiceSetStatusResponse.notice:type_name -> buzz.v1.Notice
-	1,  // 30: buzz.v1.CommitteeServiceSetNotesResponse.status:type_name -> buzz.v1.CommitteeStatus
-	32, // 31: buzz.v1.CommitteeServiceSetNotesResponse.submitted_at:type_name -> google.protobuf.Timestamp
-	32, // 32: buzz.v1.CommitteeServiceSetNotesResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 33: buzz.v1.CommitteeServiceSetNotesResponse.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 34: buzz.v1.CommitteeExportRow.status:type_name -> buzz.v1.CommitteeStatus
-	32, // 35: buzz.v1.CommitteeExportRow.submitted_at:type_name -> google.protobuf.Timestamp
-	19, // 36: buzz.v1.CommitteeServiceExportCycleResponse.rows:type_name -> buzz.v1.CommitteeExportRow
-	32, // 37: buzz.v1.CommitteeCycleSummary.closes_at:type_name -> google.protobuf.Timestamp
-	0,  // 38: buzz.v1.CommitteeCycleSummary.committees:type_name -> buzz.v1.CommitteeId
-	23, // 39: buzz.v1.CommitteeServiceCyclesResponse.openable:type_name -> buzz.v1.CommitteeOpenableSemester
-	22, // 40: buzz.v1.CommitteeServiceCyclesResponse.cycles:type_name -> buzz.v1.CommitteeCycleSummary
-	0,  // 41: buzz.v1.CommitteeIdList.ids:type_name -> buzz.v1.CommitteeId
-	32, // 42: buzz.v1.CommitteeServiceOpenCycleRequest.closes_at:type_name -> google.protobuf.Timestamp
-	25, // 43: buzz.v1.CommitteeServiceOpenCycleRequest.committees:type_name -> buzz.v1.CommitteeIdList
-	32, // 44: buzz.v1.CommitteeServiceOpenCycleResponse.closes_at:type_name -> google.protobuf.Timestamp
-	0,  // 45: buzz.v1.CommitteeServiceOpenCycleResponse.committees:type_name -> buzz.v1.CommitteeId
-	32, // 46: buzz.v1.CommitteeServiceOpenCycleResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 47: buzz.v1.CommitteeServiceOpenCycleResponse.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 48: buzz.v1.CommitteeServiceSetCycleClosesRequest.closes_at:type_name -> google.protobuf.Timestamp
-	32, // 49: buzz.v1.CommitteeServiceSetCycleClosesResponse.closes_at:type_name -> google.protobuf.Timestamp
-	0,  // 50: buzz.v1.CommitteeServiceSetCycleClosesResponse.committees:type_name -> buzz.v1.CommitteeId
-	32, // 51: buzz.v1.CommitteeServiceSetCycleClosesResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 52: buzz.v1.CommitteeServiceSetCycleClosesResponse.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 53: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.committees:type_name -> buzz.v1.CommitteeIdList
-	25, // 54: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.opened:type_name -> buzz.v1.CommitteeIdList
-	32, // 55: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.closes_at:type_name -> google.protobuf.Timestamp
-	0,  // 56: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.committees:type_name -> buzz.v1.CommitteeId
-	32, // 57: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.created_at:type_name -> google.protobuf.Timestamp
-	32, // 58: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 59: buzz.v1.CommitteeService.Mine:input_type -> buzz.v1.CommitteeServiceMineRequest
-	6,  // 60: buzz.v1.CommitteeService.Submit:input_type -> buzz.v1.CommitteeServiceSubmitRequest
-	8,  // 61: buzz.v1.CommitteeService.Withdraw:input_type -> buzz.v1.CommitteeServiceWithdrawRequest
-	10, // 62: buzz.v1.CommitteeService.List:input_type -> buzz.v1.CommitteeServiceListRequest
-	12, // 63: buzz.v1.CommitteeService.ById:input_type -> buzz.v1.CommitteeServiceByIdRequest
-	14, // 64: buzz.v1.CommitteeService.SetStatus:input_type -> buzz.v1.CommitteeServiceSetStatusRequest
-	16, // 65: buzz.v1.CommitteeService.SetNotes:input_type -> buzz.v1.CommitteeServiceSetNotesRequest
-	18, // 66: buzz.v1.CommitteeService.ExportCycle:input_type -> buzz.v1.CommitteeServiceExportCycleRequest
-	21, // 67: buzz.v1.CommitteeService.Cycles:input_type -> buzz.v1.CommitteeServiceCyclesRequest
-	26, // 68: buzz.v1.CommitteeService.OpenCycle:input_type -> buzz.v1.CommitteeServiceOpenCycleRequest
-	28, // 69: buzz.v1.CommitteeService.SetCycleCloses:input_type -> buzz.v1.CommitteeServiceSetCycleClosesRequest
-	30, // 70: buzz.v1.CommitteeService.SetCycleCommittees:input_type -> buzz.v1.CommitteeServiceSetCycleCommitteesRequest
-	5,  // 71: buzz.v1.CommitteeService.Mine:output_type -> buzz.v1.CommitteeServiceMineResponse
-	7,  // 72: buzz.v1.CommitteeService.Submit:output_type -> buzz.v1.CommitteeServiceSubmitResponse
-	9,  // 73: buzz.v1.CommitteeService.Withdraw:output_type -> buzz.v1.CommitteeServiceWithdrawResponse
-	11, // 74: buzz.v1.CommitteeService.List:output_type -> buzz.v1.CommitteeServiceListResponse
-	13, // 75: buzz.v1.CommitteeService.ById:output_type -> buzz.v1.CommitteeServiceByIdResponse
-	15, // 76: buzz.v1.CommitteeService.SetStatus:output_type -> buzz.v1.CommitteeServiceSetStatusResponse
-	17, // 77: buzz.v1.CommitteeService.SetNotes:output_type -> buzz.v1.CommitteeServiceSetNotesResponse
-	20, // 78: buzz.v1.CommitteeService.ExportCycle:output_type -> buzz.v1.CommitteeServiceExportCycleResponse
-	24, // 79: buzz.v1.CommitteeService.Cycles:output_type -> buzz.v1.CommitteeServiceCyclesResponse
-	27, // 80: buzz.v1.CommitteeService.OpenCycle:output_type -> buzz.v1.CommitteeServiceOpenCycleResponse
-	29, // 81: buzz.v1.CommitteeService.SetCycleCloses:output_type -> buzz.v1.CommitteeServiceSetCycleClosesResponse
-	31, // 82: buzz.v1.CommitteeService.SetCycleCommittees:output_type -> buzz.v1.CommitteeServiceSetCycleCommitteesResponse
-	71, // [71:83] is the sub-list for method output_type
-	59, // [59:71] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	1,  // 25: buzz.v1.CommitteeServiceSetStatusRequest.expected_status:type_name -> buzz.v1.CommitteeStatus
+	1,  // 26: buzz.v1.CommitteeServiceSetStatusResponse.status:type_name -> buzz.v1.CommitteeStatus
+	32, // 27: buzz.v1.CommitteeServiceSetStatusResponse.submitted_at:type_name -> google.protobuf.Timestamp
+	32, // 28: buzz.v1.CommitteeServiceSetStatusResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 29: buzz.v1.CommitteeServiceSetStatusResponse.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 30: buzz.v1.CommitteeServiceSetStatusResponse.notice:type_name -> buzz.v1.Notice
+	1,  // 31: buzz.v1.CommitteeServiceSetNotesResponse.status:type_name -> buzz.v1.CommitteeStatus
+	32, // 32: buzz.v1.CommitteeServiceSetNotesResponse.submitted_at:type_name -> google.protobuf.Timestamp
+	32, // 33: buzz.v1.CommitteeServiceSetNotesResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 34: buzz.v1.CommitteeServiceSetNotesResponse.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 35: buzz.v1.CommitteeExportRow.status:type_name -> buzz.v1.CommitteeStatus
+	32, // 36: buzz.v1.CommitteeExportRow.submitted_at:type_name -> google.protobuf.Timestamp
+	19, // 37: buzz.v1.CommitteeServiceExportCycleResponse.rows:type_name -> buzz.v1.CommitteeExportRow
+	32, // 38: buzz.v1.CommitteeCycleSummary.closes_at:type_name -> google.protobuf.Timestamp
+	0,  // 39: buzz.v1.CommitteeCycleSummary.committees:type_name -> buzz.v1.CommitteeId
+	23, // 40: buzz.v1.CommitteeServiceCyclesResponse.openable:type_name -> buzz.v1.CommitteeOpenableSemester
+	22, // 41: buzz.v1.CommitteeServiceCyclesResponse.cycles:type_name -> buzz.v1.CommitteeCycleSummary
+	0,  // 42: buzz.v1.CommitteeIdList.ids:type_name -> buzz.v1.CommitteeId
+	32, // 43: buzz.v1.CommitteeServiceOpenCycleRequest.closes_at:type_name -> google.protobuf.Timestamp
+	25, // 44: buzz.v1.CommitteeServiceOpenCycleRequest.committees:type_name -> buzz.v1.CommitteeIdList
+	32, // 45: buzz.v1.CommitteeServiceOpenCycleResponse.closes_at:type_name -> google.protobuf.Timestamp
+	0,  // 46: buzz.v1.CommitteeServiceOpenCycleResponse.committees:type_name -> buzz.v1.CommitteeId
+	32, // 47: buzz.v1.CommitteeServiceOpenCycleResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 48: buzz.v1.CommitteeServiceOpenCycleResponse.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 49: buzz.v1.CommitteeServiceSetCycleClosesRequest.closes_at:type_name -> google.protobuf.Timestamp
+	32, // 50: buzz.v1.CommitteeServiceSetCycleClosesResponse.closes_at:type_name -> google.protobuf.Timestamp
+	0,  // 51: buzz.v1.CommitteeServiceSetCycleClosesResponse.committees:type_name -> buzz.v1.CommitteeId
+	32, // 52: buzz.v1.CommitteeServiceSetCycleClosesResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 53: buzz.v1.CommitteeServiceSetCycleClosesResponse.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 54: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.committees:type_name -> buzz.v1.CommitteeIdList
+	25, // 55: buzz.v1.CommitteeServiceSetCycleCommitteesRequest.opened:type_name -> buzz.v1.CommitteeIdList
+	32, // 56: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.closes_at:type_name -> google.protobuf.Timestamp
+	0,  // 57: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.committees:type_name -> buzz.v1.CommitteeId
+	32, // 58: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.created_at:type_name -> google.protobuf.Timestamp
+	32, // 59: buzz.v1.CommitteeServiceSetCycleCommitteesResponse.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 60: buzz.v1.CommitteeService.Mine:input_type -> buzz.v1.CommitteeServiceMineRequest
+	6,  // 61: buzz.v1.CommitteeService.Submit:input_type -> buzz.v1.CommitteeServiceSubmitRequest
+	8,  // 62: buzz.v1.CommitteeService.Withdraw:input_type -> buzz.v1.CommitteeServiceWithdrawRequest
+	10, // 63: buzz.v1.CommitteeService.List:input_type -> buzz.v1.CommitteeServiceListRequest
+	12, // 64: buzz.v1.CommitteeService.ById:input_type -> buzz.v1.CommitteeServiceByIdRequest
+	14, // 65: buzz.v1.CommitteeService.SetStatus:input_type -> buzz.v1.CommitteeServiceSetStatusRequest
+	16, // 66: buzz.v1.CommitteeService.SetNotes:input_type -> buzz.v1.CommitteeServiceSetNotesRequest
+	18, // 67: buzz.v1.CommitteeService.ExportCycle:input_type -> buzz.v1.CommitteeServiceExportCycleRequest
+	21, // 68: buzz.v1.CommitteeService.Cycles:input_type -> buzz.v1.CommitteeServiceCyclesRequest
+	26, // 69: buzz.v1.CommitteeService.OpenCycle:input_type -> buzz.v1.CommitteeServiceOpenCycleRequest
+	28, // 70: buzz.v1.CommitteeService.SetCycleCloses:input_type -> buzz.v1.CommitteeServiceSetCycleClosesRequest
+	30, // 71: buzz.v1.CommitteeService.SetCycleCommittees:input_type -> buzz.v1.CommitteeServiceSetCycleCommitteesRequest
+	5,  // 72: buzz.v1.CommitteeService.Mine:output_type -> buzz.v1.CommitteeServiceMineResponse
+	7,  // 73: buzz.v1.CommitteeService.Submit:output_type -> buzz.v1.CommitteeServiceSubmitResponse
+	9,  // 74: buzz.v1.CommitteeService.Withdraw:output_type -> buzz.v1.CommitteeServiceWithdrawResponse
+	11, // 75: buzz.v1.CommitteeService.List:output_type -> buzz.v1.CommitteeServiceListResponse
+	13, // 76: buzz.v1.CommitteeService.ById:output_type -> buzz.v1.CommitteeServiceByIdResponse
+	15, // 77: buzz.v1.CommitteeService.SetStatus:output_type -> buzz.v1.CommitteeServiceSetStatusResponse
+	17, // 78: buzz.v1.CommitteeService.SetNotes:output_type -> buzz.v1.CommitteeServiceSetNotesResponse
+	20, // 79: buzz.v1.CommitteeService.ExportCycle:output_type -> buzz.v1.CommitteeServiceExportCycleResponse
+	24, // 80: buzz.v1.CommitteeService.Cycles:output_type -> buzz.v1.CommitteeServiceCyclesResponse
+	27, // 81: buzz.v1.CommitteeService.OpenCycle:output_type -> buzz.v1.CommitteeServiceOpenCycleResponse
+	29, // 82: buzz.v1.CommitteeService.SetCycleCloses:output_type -> buzz.v1.CommitteeServiceSetCycleClosesResponse
+	31, // 83: buzz.v1.CommitteeService.SetCycleCommittees:output_type -> buzz.v1.CommitteeServiceSetCycleCommitteesResponse
+	72, // [72:84] is the sub-list for method output_type
+	60, // [60:72] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_buzz_v1_committee_proto_init() }
@@ -3865,6 +3879,7 @@ func file_buzz_v1_committee_proto_init() {
 	file_buzz_v1_committee_proto_msgTypes[7].OneofWrappers = []any{}
 	file_buzz_v1_committee_proto_msgTypes[8].OneofWrappers = []any{}
 	file_buzz_v1_committee_proto_msgTypes[11].OneofWrappers = []any{}
+	file_buzz_v1_committee_proto_msgTypes[12].OneofWrappers = []any{}
 	file_buzz_v1_committee_proto_msgTypes[13].OneofWrappers = []any{}
 	file_buzz_v1_committee_proto_msgTypes[14].OneofWrappers = []any{}
 	file_buzz_v1_committee_proto_msgTypes[15].OneofWrappers = []any{}

@@ -75,18 +75,54 @@ func uniqueViolation(err error) bool {
 
 func noRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
-// findCurrent is the cycle members see now (see CurrentCycle), found by date
-// window rather than by Semester(now). Only cycles still open plus the one named
-// for this semester can win, so that is all the query reads.
-func (s *Service) findCurrent(ctx context.Context, now time.Time) (*buzz.BuzzCommitteeCycle, error) {
-	rows, err := s.q.CommitteeCyclesInPlay(ctx, buzz.CommitteeCyclesInPlayParams{Now: now, Semester: terms.Semester(now)})
+// cyclesInPlay are the cycles that can be the one members see now, found by date
+// window rather than by Semester(now): those still open plus those named for
+// this semester and the next.
+func (s *Service) cyclesInPlay(ctx context.Context, now time.Time) ([]buzz.BuzzCommitteeCycle, error) {
+	current := terms.Semester(now)
+	rows, err := s.q.CommitteeCyclesInPlay(ctx, buzz.CommitteeCyclesInPlayParams{Now: now, Semester: current, NextSemester: terms.NextSemester(current)})
 	if db.IsUndefinedTable(err) {
 		return nil, nil // the migration has not run: no cycle has been opened
 	}
+	return rows, err
+}
+
+// findCurrent is the cycle members see now (see CurrentCycle).
+func (s *Service) findCurrent(ctx context.Context, now time.Time) (*buzz.BuzzCommitteeCycle, error) {
+	rows, err := s.cyclesInPlay(ctx, now)
 	if err != nil {
 		return nil, err
 	}
 	return CurrentCycle(rows, now), nil
+}
+
+// findMine is the current cycle and the caller's application to it, or
+// pgx.ErrNoRows with the cycle when they have none. When next semester's cycle
+// has already closed, somebody who applied only to this semester's keeps theirs.
+func (s *Service) findMine(ctx context.Context, now time.Time, userID string) (*buzz.BuzzCommitteeCycle, buzz.BuzzCommitteeApplication, error) {
+	rows, err := s.cyclesInPlay(ctx, now)
+	if err != nil {
+		return nil, buzz.BuzzCommitteeApplication{}, err
+	}
+	// The application is keyed by user and cycle id, not by the cycle row.
+	semester := terms.Semester(now)
+	cycle, id := CurrentCycle(rows, now), semester
+	if cycle != nil {
+		id = cycle.ID
+	}
+	row, err := s.q.CommitteeApplicationOf(ctx, buzz.CommitteeApplicationOfParams{UserId: userID, Cycle: id})
+	if !noRows(err) || id == semester || isCycleOpen(cycle.ClosesAt, now) {
+		return cycle, row, err
+	}
+	i := slices.IndexFunc(rows, func(c buzz.BuzzCommitteeCycle) bool { return c.ID == semester })
+	if i < 0 {
+		return cycle, row, err
+	}
+	own, ownErr := s.q.CommitteeApplicationOf(ctx, buzz.CommitteeApplicationOfParams{UserId: userID, Cycle: semester})
+	if noRows(ownErr) {
+		return cycle, row, err
+	}
+	return &rows[i], own, ownErr
 }
 
 // defaultCycleID is the cycle an officer screen shows when none is picked: the
@@ -112,17 +148,8 @@ func (s *Service) Mine(ctx context.Context, _ *connect.Request[buzzv1.CommitteeS
 		return nil, err
 	}
 	now := s.now()
-	cycle, err := s.findCurrent(ctx, now)
-	if err != nil {
-		return nil, err
-	}
-	// The application is keyed by user and cycle id, not by the cycle row.
-	cycleID := terms.Semester(now)
-	if cycle != nil {
-		cycleID = cycle.ID
-	}
-	res := &buzzv1.CommitteeServiceMineResponse{Label: terms.SemesterLabel(cycleID)}
-	row, err := s.q.CommitteeApplicationOf(ctx, buzz.CommitteeApplicationOfParams{UserId: caller.ID, Cycle: cycleID})
+	cycle, row, err := s.findMine(ctx, now, caller.ID)
+	res := &buzzv1.CommitteeServiceMineResponse{Label: terms.SemesterLabel(terms.Semester(now))}
 	switch {
 	case err == nil:
 		res.Application = application(row)
@@ -130,6 +157,7 @@ func (s *Service) Mine(ctx context.Context, _ *connect.Request[buzzv1.CommitteeS
 		return nil, err
 	}
 	if cycle != nil {
+		res.Label = terms.SemesterLabel(cycle.ID)
 		res.Cycle = &cycle.ID
 		res.ClosesAt = timestamppb.New(cycle.ClosesAt)
 		res.Committees = committeeEnumList(cycle.Committees)
@@ -236,16 +264,7 @@ func (s *Service) Withdraw(ctx context.Context, _ *connect.Request[buzzv1.Commit
 	if err := s.limits.Assert(ctx, "committee-apply:"+caller.ID, applyLimit); err != nil {
 		return nil, err
 	}
-	now := s.now()
-	cycle, err := s.findCurrent(ctx, now)
-	if err != nil {
-		return nil, err
-	}
-	cycleID := terms.Semester(now)
-	if cycle != nil {
-		cycleID = cycle.ID
-	}
-	existing, err := s.q.CommitteeApplicationOf(ctx, buzz.CommitteeApplicationOfParams{UserId: caller.ID, Cycle: cycleID})
+	_, existing, err := s.findMine(ctx, s.now(), caller.ID)
 	if noRows(err) {
 		return nil, notFound("Application")
 	}
@@ -325,6 +344,10 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[buzzv1.Com
 		// Only the member applying again reopens it.
 		if existing.Status == "withdrawn" && status != existing.Status {
 			return rpc.Refuse(connect.CodeFailedPrecondition, "This application was withdrawn.")
+		}
+		// The same status again is a retry of a change whose answer was lost.
+		if e := req.Msg.ExpectedStatus; e != nil && existing.Status != statusText(*e) && existing.Status != status {
+			return rpc.Refuse(connect.CodeAborted, "Someone else changed the status after you opened this application. Check it, then choose again.")
 		}
 		if updated, err = q.SetCommitteeApplicationStatus(ctx, buzz.SetCommitteeApplicationStatusParams{ID: id, Status: status}); err != nil {
 			return err

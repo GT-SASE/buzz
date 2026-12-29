@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ChangedElsewhere } from "~/app/portal/_components/changed-elsewhere";
@@ -13,10 +13,11 @@ import { QueryError } from "~/app/portal/_components/query-error";
 import { Action, Field, inputClass } from "~/app/portal/_components/controls";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { useServerDraft } from "~/app/portal/_lib/use-server-draft";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { dropCache } from "~/rpc/drop-cache";
-import { errorText, isConflict, isOffline } from "~/rpc/errors";
+import { errorText, isOutOfDate } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toPage, type Page } from "~/rpc/page";
 import { pageSlugProblem, slugFromTitle } from "~/lib/page-slug";
@@ -39,6 +40,13 @@ type Draft = {
 const blank: Draft = { title: "", slug: "", description: "", body: "" };
 
 const STALE = "The public site may take a moment to update.";
+
+/** A draft as Go stores it: parseText in rpc/page trims these two only. */
+const stored = (draft: Draft): Draft => ({
+  ...draft,
+  title: draft.title.trim(),
+  description: draft.description.trim(),
+});
 
 export function PageEditor({ pageId }: { pageId?: string }) {
   const existing = useQuery(
@@ -132,6 +140,7 @@ function PageForm({ saved }: { saved: Page | null }) {
     latest,
     // An image goes in where the cursor was, so the text must not change under it.
     busy || uploading,
+    stored,
     saved?.draft.revision,
   );
 
@@ -142,13 +151,7 @@ function PageForm({ saved }: { saved: Page | null }) {
   const invalid =
     draft.title.trim() === "" || pageSlugProblem(draft.slug) !== null;
 
-  // Closing or reloading the tab would drop what is typed.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeLeaving(dirty);
 
   const fields = () => ({
     slug: draft.slug,
@@ -190,7 +193,7 @@ function PageForm({ saved }: { saved: Page | null }) {
       fail(error);
       // Someone else's version, for the notice, or this one when only the
       // answer was lost.
-      if (isConflict(error) || isOffline(error)) {
+      if (isOutOfDate(error)) {
         await invalidate(PageService.method.byId);
       }
     }

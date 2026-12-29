@@ -3,13 +3,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
 
 import {
@@ -21,6 +15,7 @@ import {
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
 import { Action, SoftButton } from "~/app/portal/_components/controls";
 import { QueryError } from "~/app/portal/_components/query-error";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Skeleton } from "~/components/ui/skeleton";
 import type { SiteSection, SiteSections } from "~/lib/site-content";
 import { dropCache } from "~/rpc/drop-cache";
@@ -144,13 +139,7 @@ function SectionForm<K extends SiteSection, D>({
   const dirty = JSON.stringify(draft) !== JSON.stringify(start.draft);
   const problems = save.error ? violations(save.error) : [];
 
-  // Closing or reloading the tab would drop what is typed.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeLeaving(dirty);
 
   return (
     <form

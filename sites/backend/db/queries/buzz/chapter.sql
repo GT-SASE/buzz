@@ -4,8 +4,8 @@
 --
 -- "Countable past" is what attendance and turnout share: live events that
 -- started in the window, minus campus listings (0 points, check-in never
--- opened, nobody came). An uncapped event never bumps currentCheckIns, so the
--- check-in rows themselves say it happened.
+-- opened, nobody came). currentCheckIns is not kept, so the check-in rows
+-- themselves say it happened.
 --
 -- count(c.id), never count(*): the LEFT JOIN gives an event nobody attended
 -- one row, and count(*) would score it as one attendee.
@@ -35,7 +35,7 @@ WHERE e."archivedAt" IS NULL;
 -- not read from the column of that name, for the one event that is returned
 -- (a LEFT JOIN with GROUP BY counted every upcoming event's before the LIMIT).
 SELECT e.id, e.title, e."startsAt", e.location, e."checkInEnabled",
-  n.current_check_ins, e."maxCheckIns"
+  n.current_check_ins
 FROM buzz_event e
 CROSS JOIN LATERAL (
   SELECT count(*)::int AS current_check_ins FROM buzz_event_check_in c WHERE c."eventId" = e.id

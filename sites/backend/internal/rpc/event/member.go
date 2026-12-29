@@ -95,8 +95,7 @@ func (s *Service) MyRsvps(ctx context.Context, req *connect.Request[buzzv1.Event
 }
 
 // RsvpState is what the public pages need to draw an RSVP button for each
-// event: which the caller is going to, which they are waiting on (and their
-// place in line), and which are full.
+// event: which the caller is going to.
 func (s *Service) RsvpState(ctx context.Context, req *connect.Request[buzzv1.EventServiceRsvpStateRequest]) (*connect.Response[buzzv1.EventServiceRsvpStateResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -106,52 +105,25 @@ func (s *Service) RsvpState(ctx context.Context, req *connect.Request[buzzv1.Eve
 	if len(req.Msg.EventIds) == 0 {
 		return connect.NewResponse(res), nil
 	}
-	rows, err := s.q.EventSeatStates(ctx, buzz.EventSeatStatesParams{UserId: c.ID, EventIds: req.Msg.EventIds})
+	going, err := s.q.EventRsvpedAmong(ctx, buzz.EventRsvpedAmongParams{UserId: c.ID, EventIds: req.Msg.EventIds})
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range rows {
-		_, position, full := seatView(r.MaxCheckIns, r.Taken, r.WaitlistPlace, r.Going)
-		switch {
-		case position != nil:
-			res.Waitlisted = append(res.Waitlisted, &buzzv1.EventServiceRsvpStateResponse_Waiting{EventId: r.ID, Position: *position})
-		case full:
-			res.Full = append(res.Full, r.ID)
-		}
-		if r.Going {
-			res.Going = append(res.Going, r.ID)
-		}
-	}
+	res.Going = going
 	return connect.NewResponse(res), nil
 }
 
-// upcomingEvent is an event still open to the caller, marked with whether they went
-// or RSVPed, and where they stand at its seats.
-type upcomingEvent struct {
-	row   buzz.EventUpcomingForRow
-	left  *int32
-	place *int32
-	full  bool
-}
-
-func (s *Service) upcomingFor(ctx context.Context, userID string, now time.Time) ([]upcomingEvent, error) {
-	rows, err := s.q.EventUpcomingFor(ctx, buzz.EventUpcomingForParams{
+// upcomingFor is the events still open to the member, marked with whether they
+// went or RSVPed.
+func (s *Service) upcomingFor(ctx context.Context, userID string, now time.Time) ([]buzz.EventUpcomingForRow, error) {
+	return s.q.EventUpcomingFor(ctx, buzz.EventUpcomingForParams{
 		UserId: userID, Cutoff: pgtype.Timestamptz{Time: now.Add(-checkInWindow), Valid: true},
 	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]upcomingEvent, len(rows))
-	for i, r := range rows {
-		u := upcomingEvent{row: r}
-		u.left, u.place, u.full = seatView(r.MaxCheckIns, r.Taken, r.WaitlistPlace, r.RsvpedAt.Valid)
-		out[i] = u
-	}
-	return out, nil
 }
 
 // Upcoming is what is still open, marked with whether the caller has been or
-// RSVPed. RSVPs close at the start time; the list keeps an event a day longer.
+// RSVPed. RSVPs close at the start time, and a campus listing takes none; the
+// list keeps an event a day longer.
 func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventServiceUpcomingRequest]) (*connect.Response[buzzv1.EventServiceUpcomingResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -163,15 +135,14 @@ func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventS
 		return nil, err
 	}
 	res := &buzzv1.EventServiceUpcomingResponse{Events: make([]*buzzv1.EventUpcoming, 0, len(list))}
-	for _, u := range list {
-		r := u.row
+	for _, r := range list {
 		res.Events = append(res.Events, &buzzv1.EventUpcoming{
 			Id: r.ID, Title: r.Title, Description: textOf(r.Description), Location: textOf(r.Location),
 			StartsAt: ts(r.StartsAt), PointsValue: r.PointsValue, CheckInEnabled: r.CheckInEnabled,
-			MaxCheckIns: intOf(r.MaxCheckIns), AttendedAt: tsOf(r.AttendedAt), RsvpedAt: tsOf(r.RsvpedAt),
-			SeatsLeft: u.left, WaitlistPosition: u.place, Full: u.full,
-			RsvpOpen:    r.StartsAt.UnixMilli() > now.UnixMilli(),
+			AttendedAt: tsOf(r.AttendedAt), RsvpedAt: tsOf(r.RsvpedAt),
+			RsvpOpen:    !r.Reminder && r.StartsAt.UnixMilli() > now.UnixMilli(),
 			CheckInOpen: checkInOpen(r.CheckInEnabled, r.StartsAt, now),
+			Reminder:    r.Reminder,
 		})
 	}
 	return connect.NewResponse(res), nil
@@ -179,9 +150,9 @@ func (s *Service) Upcoming(ctx context.Context, _ *connect.Request[buzzv1.EventS
 
 // Home is the member home screen. The reads share one call, so the page makes
 // one round trip rather than three, and the call makes three queries: the
-// check-ins with their totals, the semester, and the open events with their
-// seats. The semester totals come from the points ledger, the definition the
-// leaderboard uses, so the card and the board agree.
+// check-ins with their totals, the semester, and the open events. The semester
+// totals come from the points ledger, the definition the leaderboard uses, so the
+// card and the board agree.
 func (s *Service) Home(ctx context.Context, _ *connect.Request[buzzv1.EventServiceHomeRequest]) (*connect.Response[buzzv1.EventServiceHomeResponse], error) {
 	c, err := rpc.CallerFrom(ctx)
 	if err != nil {
@@ -216,13 +187,11 @@ func (s *Service) Home(ctx context.Context, _ *connect.Request[buzzv1.EventServi
 		t := rows[0]
 		res.Stats.TotalEvents, res.Stats.TotalPoints, res.Stats.MemberSince = t.TotalEvents, t.TotalPoints, memberSince(t.MemberSince)
 	}
-	for _, u := range list {
-		r := u.row
+	for _, r := range list {
 		res.Upcoming = append(res.Upcoming, &buzzv1.EventHomeUpcoming{
 			Id: r.ID, Title: r.Title, Description: textOf(r.Description), Location: textOf(r.Location),
 			StartsAt: ts(r.StartsAt), PointsValue: r.PointsValue, CheckInEnabled: r.CheckInEnabled,
-			MaxCheckIns: intOf(r.MaxCheckIns), AttendedAt: tsOf(r.AttendedAt), RsvpedAt: tsOf(r.RsvpedAt),
-			SeatsLeft: u.left, WaitlistPosition: u.place, Full: u.full,
+			AttendedAt: tsOf(r.AttendedAt), RsvpedAt: tsOf(r.RsvpedAt),
 			// What CheckIn will accept right now: an officer can turn check-in on
 			// hours before the window opens.
 			CheckInOpen: checkInOpen(r.CheckInEnabled, r.StartsAt, now),

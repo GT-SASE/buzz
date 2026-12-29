@@ -74,7 +74,7 @@ func (q *Queries) EventAttendedBy(ctx context.Context, userid string) ([]EventAt
 }
 
 const eventByCheckInKey = `-- name: EventByCheckInKey :one
-SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt", "maxCheckIns"
+SELECT id, title, "startsAt", location, "pointsValue", "checkInCode", "checkInEnabled", "archivedAt"
 FROM buzz_event
 WHERE "checkInCode" = $1
 `
@@ -88,11 +88,9 @@ type EventByCheckInKeyRow struct {
 	CheckInCode    string
 	CheckInEnabled bool
 	ArchivedAt     pgtype.Timestamptz
-	MaxCheckIns    pgtype.Int4
 }
 
 // The event a code's key belongs to. Every column the door needs, never sent on.
-// maxCheckIns is read without a lock, so it only picks the lock CheckIn takes.
 func (q *Queries) EventByCheckInKey(ctx context.Context, checkincode string) (EventByCheckInKeyRow, error) {
 	row := q.db.QueryRow(ctx, eventByCheckInKey, checkincode)
 	var i EventByCheckInKeyRow
@@ -105,7 +103,6 @@ func (q *Queries) EventByCheckInKey(ctx context.Context, checkincode string) (Ev
 		&i.CheckInCode,
 		&i.CheckInEnabled,
 		&i.ArchivedAt,
-		&i.MaxCheckIns,
 	)
 	return i, err
 }
@@ -124,25 +121,23 @@ func (q *Queries) EventCount(ctx context.Context) (int32, error) {
 const eventDetailByID = `-- name: EventDetailByID :one
 SELECT
   id, title, description, location, "startsAt", "pointsValue", "checkInEnabled",
-  "maxCheckIns", "currentCheckIns", "archivedAt", "createdById", "createdAt", "updatedAt"
+  "archivedAt", "createdById", "createdAt", "updatedAt"
 FROM buzz_event
 WHERE id = $1
 `
 
 type EventDetailByIDRow struct {
-	ID              string
-	Title           string
-	Description     pgtype.Text
-	Location        pgtype.Text
-	StartsAt        time.Time
-	PointsValue     int32
-	CheckInEnabled  bool
-	MaxCheckIns     pgtype.Int4
-	CurrentCheckIns int32
-	ArchivedAt      pgtype.Timestamptz
-	CreatedById     string
-	CreatedAt       time.Time
-	UpdatedAt       pgtype.Timestamptz
+	ID             string
+	Title          string
+	Description    pgtype.Text
+	Location       pgtype.Text
+	StartsAt       time.Time
+	PointsValue    int32
+	CheckInEnabled bool
+	ArchivedAt     pgtype.Timestamptz
+	CreatedById    string
+	CreatedAt      time.Time
+	UpdatedAt      pgtype.Timestamptz
 }
 
 // Every column of the event but checkInCode, the bearer credential.
@@ -157,8 +152,6 @@ func (q *Queries) EventDetailByID(ctx context.Context, id string) (EventDetailBy
 		&i.StartsAt,
 		&i.PointsValue,
 		&i.CheckInEnabled,
-		&i.MaxCheckIns,
-		&i.CurrentCheckIns,
 		&i.ArchivedAt,
 		&i.CreatedById,
 		&i.CreatedAt,
@@ -328,7 +321,7 @@ func (q *Queries) EventFeedbackPending(ctx context.Context, arg EventFeedbackPen
 const eventListPage = `-- name: EventListPage :many
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
-  e."checkInEnabled", e."maxCheckIns", e."archivedAt",
+  e."checkInEnabled", e."archivedAt",
   n.attendees
 FROM buzz_event e
 CROSS JOIN LATERAL (
@@ -351,7 +344,6 @@ type EventListPageRow struct {
 	StartsAt       time.Time
 	PointsValue    int32
 	CheckInEnabled bool
-	MaxCheckIns    pgtype.Int4
 	ArchivedAt     pgtype.Timestamptz
 	Attendees      int32
 }
@@ -377,7 +369,6 @@ func (q *Queries) EventListPage(ctx context.Context, arg EventListPageParams) ([
 			&i.StartsAt,
 			&i.PointsValue,
 			&i.CheckInEnabled,
-			&i.MaxCheckIns,
 			&i.ArchivedAt,
 			&i.Attendees,
 		); err != nil {
@@ -499,6 +490,7 @@ func (q *Queries) EventRsvpList(ctx context.Context, eventid string) ([]EventRsv
 const eventRsvpedAmong = `-- name: EventRsvpedAmong :many
 SELECT "eventId" FROM buzz_event_rsvp
 WHERE "userId" = $1 AND "eventId" = ANY($2::text[])
+ORDER BY "eventId"
 `
 
 type EventRsvpedAmongParams struct {
@@ -520,68 +512,6 @@ func (q *Queries) EventRsvpedAmong(ctx context.Context, arg EventRsvpedAmongPara
 			return nil, err
 		}
 		items = append(items, eventId)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const eventSeatStates = `-- name: EventSeatStates :many
-SELECT
-  e.id, e."maxCheckIns",
-  (r."userId" IS NOT NULL)::bool AS going,
-  CASE WHEN e."maxCheckIns" IS NOT NULL
-    THEN (SELECT count(*) FROM buzz_event_rsvp t WHERE t."eventId" = e.id)
-    ELSE 0 END::int AS taken,
-  CASE WHEN w."userId" IS NOT NULL
-    THEN (SELECT greatest(count(*), 1) FROM buzz_event_waitlist a
-          WHERE a."eventId" = e.id AND a."createdAt" <= w."createdAt"
-            AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp s WHERE s."eventId" = a."eventId" AND s."userId" = a."userId"))
-    ELSE 0 END::int AS waitlist_place
-FROM buzz_event e
-LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
-LEFT JOIN buzz_event_waitlist w ON w."eventId" = e.id AND w."userId" = $1
-  AND e."maxCheckIns" IS NOT NULL AND r."userId" IS NULL
-WHERE e.id = ANY($2::text[])
-ORDER BY e.id
-`
-
-type EventSeatStatesParams struct {
-	UserId   string
-	EventIds []string
-}
-
-type EventSeatStatesRow struct {
-	ID            string
-	MaxCheckIns   pgtype.Int4
-	Going         bool
-	Taken         int32
-	WaitlistPlace int32
-}
-
-// Where the member stands at each of the given events that exist: the seats, the
-// seat they hold (going), and taken and waitlist_place as EventUpcomingFor has
-// them. Not a place left behind by a seat the member holds.
-func (q *Queries) EventSeatStates(ctx context.Context, arg EventSeatStatesParams) ([]EventSeatStatesRow, error) {
-	rows, err := q.db.Query(ctx, eventSeatStates, arg.UserId, arg.EventIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EventSeatStatesRow
-	for rows.Next() {
-		var i EventSeatStatesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.MaxCheckIns,
-			&i.Going,
-			&i.Taken,
-			&i.WaitlistPlace,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -699,24 +629,16 @@ func (q *Queries) EventTotalsFor(ctx context.Context, userid string) (EventTotal
 const eventUpcomingFor = `-- name: EventUpcomingFor :many
 SELECT
   e.id, e.title, e.description, e.location, e."startsAt", e."pointsValue",
-  e."checkInEnabled", e."maxCheckIns",
+  e."checkInEnabled",
+  (e."pointsValue" = 0 AND NOT e."checkInEnabled" AND NOT EXISTS (
+    SELECT 1 FROM buzz_event_check_in x WHERE x."eventId" = e.id))::boolean AS reminder,
   c."checkedInAt" AS attended_at,
-  r."createdAt" AS rsvped_at,
-  CASE WHEN e."maxCheckIns" IS NOT NULL
-    THEN (SELECT count(*) FROM buzz_event_rsvp t WHERE t."eventId" = e.id)
-    ELSE 0 END::int AS taken,
-  CASE WHEN w."userId" IS NOT NULL
-    THEN (SELECT greatest(count(*), 1) FROM buzz_event_waitlist a
-          WHERE a."eventId" = e.id AND a."createdAt" <= w."createdAt"
-            AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp s WHERE s."eventId" = a."eventId" AND s."userId" = a."userId"))
-    ELSE 0 END::int AS waitlist_place
+  r."createdAt" AS rsvped_at
 FROM buzz_event e
 LEFT JOIN buzz_event_check_in c ON c."eventId" = e.id AND c."userId" = $1
 LEFT JOIN buzz_event_rsvp r ON r."eventId" = e.id AND r."userId" = $1
-LEFT JOIN buzz_event_waitlist w ON w."eventId" = e.id AND w."userId" = $1
-  AND e."maxCheckIns" IS NOT NULL AND r."userId" IS NULL
 WHERE e."archivedAt" IS NULL AND e."startsAt" >= $2::timestamptz
-  AND (r."userId" IS NOT NULL OR w."userId" IS NOT NULL OR e.id IN (
+  AND (r."userId" IS NOT NULL OR e.id IN (
     SELECT n.id FROM buzz_event n
     WHERE n."archivedAt" IS NULL AND n."startsAt" >= $2::timestamptz
     ORDER BY n."startsAt" ASC
@@ -737,20 +659,14 @@ type EventUpcomingForRow struct {
 	StartsAt       time.Time
 	PointsValue    int32
 	CheckInEnabled bool
-	MaxCheckIns    pgtype.Int4
+	Reminder       bool
 	AttendedAt     pgtype.Timestamptz
 	RsvpedAt       pgtype.Timestamptz
-	Taken          int32
-	WaitlistPlace  int32
 }
 
-// Events still open to the member, marked with whether they went or RSVPed, and
-// where they stand at its seats. taken is the RSVPs so far, counted for a capped
-// event only (0 for the rest). waitlist_place is the member's place in line, 1
-// for next, or 0 when they are not waiting: an event without seats has no line,
-// and a row left behind by a seat the member holds is not a place in line. The
-// line ahead is EventWaitlistAhead's count. The list is the next 80, and any
-// later one the member has an RSVP or a waitlist place on.
+// Events still open to the member, marked with whether they went or RSVPed. The
+// list is the next 80, and any later one the member has an RSVP on. A reminder is
+// a campus listing, as public.sql has it.
 func (q *Queries) EventUpcomingFor(ctx context.Context, arg EventUpcomingForParams) ([]EventUpcomingForRow, error) {
 	rows, err := q.db.Query(ctx, eventUpcomingFor, arg.UserId, arg.Cutoff)
 	if err != nil {
@@ -768,74 +684,9 @@ func (q *Queries) EventUpcomingFor(ctx context.Context, arg EventUpcomingForPara
 			&i.StartsAt,
 			&i.PointsValue,
 			&i.CheckInEnabled,
-			&i.MaxCheckIns,
+			&i.Reminder,
 			&i.AttendedAt,
 			&i.RsvpedAt,
-			&i.Taken,
-			&i.WaitlistPlace,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const eventWaitlistAhead = `-- name: EventWaitlistAhead :one
-SELECT count(*)::int FROM buzz_event_waitlist w
-WHERE w."eventId" = $1 AND w."createdAt" <= $2::timestamptz
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
-`
-
-type EventWaitlistAheadParams struct {
-	EventId  string
-	JoinedAt pgtype.Timestamptz
-}
-
-// How many joined at or before a moment: 1 is next in line. A member who holds
-// a seat is not in line.
-func (q *Queries) EventWaitlistAhead(ctx context.Context, arg EventWaitlistAheadParams) (int32, error) {
-	row := q.db.QueryRow(ctx, eventWaitlistAhead, arg.EventId, arg.JoinedAt)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const eventWaitlistList = `-- name: EventWaitlistList :many
-SELECT w."userId", u.name, u.email, w."createdAt"
-FROM buzz_event_waitlist w
-JOIN buzz_user u ON u.id = w."userId"
-WHERE w."eventId" = $1
-  AND NOT EXISTS (SELECT 1 FROM buzz_event_rsvp r WHERE r."eventId" = w."eventId" AND r."userId" = w."userId")
-ORDER BY w."createdAt" ASC, w."userId" ASC
-`
-
-type EventWaitlistListRow struct {
-	UserId    string
-	Name      pgtype.Text
-	Email     string
-	CreatedAt time.Time
-}
-
-// In line order. Missing before the waitlist migration. A row of a member who
-// holds a seat is inert (see EventWaitlistHead), and they are listed as going.
-func (q *Queries) EventWaitlistList(ctx context.Context, eventid string) ([]EventWaitlistListRow, error) {
-	rows, err := q.db.Query(ctx, eventWaitlistList, eventid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EventWaitlistListRow
-	for rows.Next() {
-		var i EventWaitlistListRow
-		if err := rows.Scan(
-			&i.UserId,
-			&i.Name,
-			&i.Email,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

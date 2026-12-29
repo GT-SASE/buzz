@@ -104,7 +104,7 @@ func TestOnlyTheQueriesThatNeedTheCheckInKeyNameIt(t *testing.T) {
 // line contains one, old or new.
 func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	f := setup(t)
-	f.event(spec{id: "a", key: "ZQXKEY27", startsAt: clock.Add(day), seats: 2})
+	f.event(spec{id: "a", key: "ZQXKEY27", startsAt: clock.Add(day)})
 	f.event(spec{id: "b", key: "ZQXKEY28", startsAt: clock.Add(-hour)})
 	f.event(spec{id: "c", key: "ZQXKEY29", startsAt: clock.Add(2 * day)})
 	f.checkIn("b", "ada", 10, clock)
@@ -116,7 +116,7 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	created := create(t, officer, newEvent("Made now"))
 	answers = append(answers, created)
 	keys := []string{"ZQXKEY27", "ZQXKEY28", "ZQXKEY29", f.storedKey(created.Id)}
-	answers = append(answers, update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "a", Title: "A moved", Location: ptr("Elsewhere"), StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(10)), MaxCheckIns: ptr(int32(3))}))
+	answers = append(answers, update(t, officer, &buzzv1.EventServiceUpdateRequest{Id: "a", Title: "A moved", Location: ptr("Elsewhere"), StartsAt: stamp(clock.Add(2 * day)), PointsValue: ptr(int32(10))}))
 	answers = append(answers, setArchived(t, officer, "c", true, 0))
 	if res, err := officer.SetCheckInEnabled(t.Context(), req(&buzzv1.EventServiceSetCheckInEnabledRequest{Id: "c", Enabled: &yes})); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestNoWriteReturnsOrLogsTheStoredKey(t *testing.T) {
 	} else {
 		answers = append(answers, res)
 	}
-	// The member's own writes: the door, a seat, and giving one up.
+	// The member's own writes: the door, an RSVP, and cancelling it.
 	bob := f.as("bob")
 	if res, err := checkIn(bob, live(t, "b", "ZQXKEY28")); err != nil {
 		t.Fatal(err)
@@ -217,15 +217,14 @@ func TestNoReadReturnsTheCheckInKey(t *testing.T) {
 	f := setup(t)
 	keys := []string{"ZQXKEY27", "ZQXKEY28", "ZQXKEY29", "ZQXKEY30"}
 	f.event(spec{id: "past", key: keys[0], startsAt: clock.Add(-3 * day), location: "CULC"})
-	f.event(spec{id: "open", key: keys[1], startsAt: clock.Add(-hour), seats: 2})
-	f.event(spec{id: "later", key: keys[2], startsAt: clock.Add(day), seats: 1})
+	f.event(spec{id: "open", key: keys[1], startsAt: clock.Add(-hour)})
+	f.event(spec{id: "later", key: keys[2], startsAt: clock.Add(day)})
 	f.event(spec{id: "hidden", key: keys[3], startsAt: clock.Add(-hour), archived: true})
 	f.exec(`INSERT INTO buzz_event_series_member ("eventId", "seriesId", cadence, "position") VALUES ('later', 'sr', 'weekly', 1)`)
 	f.checkIn("past", "ada", 10, clock.Add(-3*day))
 	f.checkIn("open", "ada", 10, clock.Add(-30*time.Minute))
 	f.checkIn("open", "bob", 10, clock.Add(-20*time.Minute))
 	f.rsvp("later", "ada", clock)
-	f.wait("later", "bob", clock)
 	eventIDs := []string{"past", "open", "later", "hidden"}
 
 	var answers []proto.Message

@@ -15,6 +15,7 @@ import {
   sectionTitle,
 } from "~/app/portal/_components/styles";
 import { ConfirmDialog } from "~/app/portal/_components/confirm-dialog";
+import { useWarnBeforeLeaving } from "~/app/portal/_lib/use-warn-before-leaving";
 import { Badge } from "~/components/ui/badge";
 import { SoftButton } from "~/app/portal/_components/controls";
 import { Button } from "~/components/ui/button";
@@ -67,6 +68,7 @@ function RunForPosition({ position }: { position: Position }) {
   const failed = useFailed();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState("");
+  useWarnBeforeLeaving(open && !position.mine && statement.trim() !== "");
   const nominate = useMutation(ElectionService.method.nominate, {
     onSuccess: async () => {
       toast.success("Nomination sent to the officers.");

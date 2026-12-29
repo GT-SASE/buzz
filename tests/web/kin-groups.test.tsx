@@ -73,6 +73,18 @@ describe("KinGroups", () => {
     expect(screen.getByText("Fall 2026")).toBeTruthy();
   });
 
+  it("lets a long group name wrap on a narrow phone", async () => {
+    state.groups = [group({})];
+    renderWithRpc(<KinGroups signedUp term="Fall 2026" />, goes);
+
+    const join = await screen.findByRole("button", { name: "Join Honeycomb" });
+    expect(join.classList.contains("whitespace-normal")).toBe(true);
+    expect(join.classList.contains("whitespace-nowrap")).toBe(false);
+    expect(
+      screen.getByText("Honeycomb").classList.contains("break-words"),
+    ).toBe(true);
+  });
+
   it("says a group with no limit has no seats to count", async () => {
     state.groups = [group({ capacity: undefined })];
     renderWithRpc(<KinGroups signedUp term="Fall 2026" />, goes);

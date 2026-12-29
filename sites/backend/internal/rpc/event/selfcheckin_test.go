@@ -1,6 +1,6 @@
 // ports: tests/integration/check-in.integration.test.ts (the points snapshot,
-// double check-in, the 24 hour window, a closed door, capacity, the capacity
-// counter, the code itself), the "rotating check-in codes through the router"
+// double check-in, the 24 hour window, a closed door, the code itself), the
+// "rotating check-in codes through the router"
 // cases of tests/integration/events-v2b.integration.test.ts, the scan cases of
 // audit-log.integration.test.ts and points-rules.integration.test.ts, and
 // tests/api/event-router.test.ts "normalizeCode (through event.checkIn)".
@@ -8,7 +8,6 @@ package event
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -143,7 +142,7 @@ func TestCheckInOfAnEventWorthNothingStillWritesItsLedgerRow(t *testing.T) {
 // member in"
 func TestCheckInDoesNotHappenWhenItsLedgerRowCannotBeWritten(t *testing.T) {
 	f := setup(t)
-	f.door(spec{id: "gbm", startsAt: clock, seats: 5})
+	f.door(spec{id: "gbm", startsAt: clock})
 	f.refuse("buzz_points_ledger", `source = 'check_in'`)
 	if _, err := checkIn(f.as("ada"), f.shown("gbm")); err == nil {
 		t.Fatal("the check-in went through")
@@ -152,16 +151,13 @@ func TestCheckInDoesNotHappenWhenItsLedgerRowCannotBeWritten(t *testing.T) {
 	if got := f.checkedIn("gbm"); len(got) != 0 {
 		t.Errorf("checked in = %v", got)
 	}
-	if got := f.current("gbm"); got != 0 {
-		t.Errorf("the counter moved to %d", got)
-	}
 	// The member can try again once it can be written.
 	mustCheckIn(t, f.as("ada"), f.shown("gbm"))
 }
 
 // -------------------------------------------------------- double check-in
 
-func TestCheckInRefusesTheSecondTapWithoutWritingARowOrMovingTheCounter(t *testing.T) {
+func TestCheckInRefusesTheSecondTapWithoutWritingARow(t *testing.T) {
 	f := setup(t)
 	f.door(spec{id: "dup", startsAt: clock, points: 5})
 	bob := f.as("bob")
@@ -174,12 +170,6 @@ func TestCheckInRefusesTheSecondTapWithoutWritingARowOrMovingTheCounter(t *testi
 
 	if got := f.checkedIn("dup"); len(got) != 1 {
 		t.Errorf("checked in = %v", got)
-	}
-	// The event has no seats limit, so its counter is deliberately never touched:
-	// it exists only to settle capacity, and keeping it would make every scanner
-	// queue on one row. Attendance is the row count.
-	if got := f.current("dup"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
 	}
 	if got := f.ledgerOf("bob"); len(got) != 1 {
 		t.Errorf("%d ledger rows, want one: points are paid once", len(got))
@@ -255,7 +245,7 @@ func TestCheckInRefusesADisabledDoorAndAnArchivedEvent(t *testing.T) {
 // is read under the lock: the lookup found the event open.
 func TestCheckInReadsTheDoorAgainOnceTheEventRowIsLocked(t *testing.T) {
 	f := setup(t)
-	f.door(spec{id: "gbm", startsAt: clock, seats: 3})
+	f.door(spec{id: "gbm", startsAt: clock})
 	code := f.shown("gbm")
 	held := f.holdEvent("gbm")
 
@@ -276,69 +266,17 @@ func TestCheckInReadsTheDoorAgainOnceTheEventRowIsLocked(t *testing.T) {
 	}
 }
 
-// ------------------------------------------------------------------- capacity
+// ------------------------------------------------------------ no seat limit
 
-func TestCheckInAdmitsUpToTheSeatsAndRefusesTheNextMember(t *testing.T) {
+// An event may still have a seat limit stored. The door does not read it.
+func TestCheckInAdmitsEveryoneAtAnEventWithAStoredSeatLimit(t *testing.T) {
 	f := setup(t)
-	f.door(spec{id: "capped", startsAt: clock, seats: 1})
-	mustCheckIn(t, f.as("ada"), f.shown("capped"))
-
-	_, err := checkIn(f.as("bob"), f.shown("capped"))
-	rpctest.Refused(t, "a second member", err, connect.CodeInvalidArgument, "This event is full.")
-	if got := f.checkedIn("capped"); !slices.Equal(got, []string{"ada"}) {
+	f.door(spec{id: "gbm", startsAt: clock, seats: 1})
+	for _, who := range []string{"ada", "bob", "cy"} {
+		mustCheckIn(t, f.as(who), f.shown("gbm"))
+	}
+	if got := f.checkedIn("gbm"); !slices.Equal(got, []string{"ada", "bob", "cy"}) {
 		t.Errorf("checked in = %v", got)
-	}
-	if got := f.current("capped"); got != 1 {
-		t.Errorf("counter = %d, want 1", got)
-	}
-	if got := f.ledgerOf("bob"); len(got) != 0 {
-		t.Errorf("bob was refused and paid: %+v", got)
-	}
-}
-
-// Somebody already inside is a duplicate, not an extra body, so a member who taps
-// again at a full event is told they are in rather than that it is full.
-func TestCheckInTellsAMemberWhoIsInsideAFullEventSoNotThatItIsFull(t *testing.T) {
-	f := setup(t)
-	f.door(spec{id: "full", startsAt: clock, seats: 1})
-	mustCheckIn(t, f.as("ada"), f.shown("full"))
-	_, err := checkIn(f.as("ada"), f.shown("full"))
-	rpctest.Refused(t, "ada again", err, connect.CodeAlreadyExists, "You are already checked in to this event.")
-}
-
-// ports: check-in.integration "admits exactly one of two simultaneous taps on a
-// one-seat event". Sequential tests pass either way; only overlapping
-// transactions tell a lock from no lock.
-func TestCheckInAdmitsExactlyOneOfTwoSimultaneousTapsOnAOneSeatEvent(t *testing.T) {
-	f := setup(t)
-	for round := range 10 {
-		id := fmt.Sprintf("race%d", round)
-		f.door(spec{id: id, startsAt: clock, seats: 1})
-		code := f.shown(id)
-		errs := make([]error, 2)
-		var wg sync.WaitGroup
-		for i, who := range []string{"ada", "bob"} {
-			wg.Go(func() { _, errs[i] = checkIn(f.as(who), code) })
-		}
-		wg.Wait()
-
-		var full, ok int
-		for _, err := range errs {
-			switch {
-			case err == nil:
-				ok++
-			case connect.CodeOf(err) == connect.CodeInvalidArgument && strings.Contains(err.Error(), "This event is full."):
-				full++
-			default:
-				t.Fatalf("round %d: %v", round, err)
-			}
-		}
-		if ok != 1 || full != 1 {
-			t.Fatalf("round %d: %d admitted, %d told it was full: %v", round, ok, full, errs)
-		}
-		if n, c := len(f.checkedIn(id)), f.current(id); n != 1 || c != 1 {
-			t.Fatalf("round %d: %d rows, counter %d, want 1 and 1", round, n, c)
-		}
 	}
 }
 
@@ -373,75 +311,6 @@ func TestCheckInWritesOneRowAndOneMembersPointsForSimultaneousTapsOfOneMember(t 
 	}
 	if got := f.ledgerOf("cy"); len(got) != 1 || got[0].Delta != 7 {
 		t.Errorf("ledger = %+v, want one row of 7", got)
-	}
-	// Uncapped: the counter is untouched by design, and the row count is the truth.
-	if got := f.current("twice"); got != 0 {
-		t.Errorf("counter = %d, want 0", got)
-	}
-}
-
-// ports: check-in.integration "the capacity counter": is left alone on an
-// uncapped event and tracks the rows on a capped one, through the member's scan,
-// the officer's check-in and the officer's removal.
-func TestCheckInKeepsTheCounterOnlyOfAnEventWithSeats(t *testing.T) {
-	f := setup(t)
-	f.door(spec{id: "uncapped", startsAt: clock})
-	f.door(spec{id: "capped", startsAt: clock, seats: 50})
-	officer := f.as("officer")
-
-	for id, want := range map[string][3][2]int{
-		"uncapped": {{1, 0}, {2, 0}, {1, 0}},
-		"capped":   {{1, 1}, {2, 2}, {1, 1}},
-	} {
-		var got [3][2]int
-		mustCheckIn(t, f.as("cy"), f.shown(id))
-		got[0] = [2]int{len(f.checkedIn(id)), f.current(id)}
-		if _, err := manualCheckIn(officer, id, "bob@gatech.edu"); err != nil {
-			t.Fatal(err)
-		}
-		got[1] = [2]int{len(f.checkedIn(id)), f.current(id)}
-		if _, err := removeCheckIn(officer, id, "cy"); err != nil {
-			t.Fatal(err)
-		}
-		got[2] = [2]int{len(f.checkedIn(id)), f.current(id)}
-		if got != want {
-			t.Errorf("%s: (rows, counter) after scan, manual, removal = %v, want %v", id, got, want)
-		}
-	}
-}
-
-// ports: check-in.integration "puts a scan on the capacity path when a cap lands
-// before it takes the lock". The scan finds the event without a lock, so what it
-// saw there can be stale by the time it holds the row: an officer adding a
-// capacity in that gap has to put the scan on the capacity path, counted, and
-// refused if the event is already full.
-func TestCheckInPutsAScanOnTheCapacityPathWhenACapLandsBeforeItTakesTheLock(t *testing.T) {
-	f := setup(t)
-	f.door(spec{id: "late", startsAt: clock})
-	if _, err := manualCheckIn(f.as("officer"), "late", "bob@gatech.edu"); err != nil {
-		t.Fatal(err)
-	}
-	code := f.shown("late")
-	held := f.holdEvent("late")
-
-	errc := make(chan error, 1)
-	go func() { _, err := checkIn(f.as("cy"), code); errc <- err }()
-	f.waitForLockWaiter()
-	// What event.update does when an officer sets a capacity: the counter is
-	// recounted from the rows that exist right now.
-	if _, err := held.Exec(f.t.Context(), `UPDATE buzz_event SET "maxCheckIns" = 1, "currentCheckIns" = (SELECT count(*) FROM buzz_event_check_in WHERE "eventId" = 'late') WHERE id = 'late'`); err != nil {
-		t.Fatal(err)
-	}
-	if err := held.Commit(f.t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	rpctest.Refused(t, "the scan that waited", <-errc, connect.CodeInvalidArgument, "This event is full.")
-	if got := f.checkedIn("late"); !slices.Equal(got, []string{"bob"}) {
-		t.Errorf("checked in = %v", got)
-	}
-	if got := f.current("late"); got != 1 {
-		t.Errorf("counter = %d, want 1", got)
 	}
 }
 

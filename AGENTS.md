@@ -165,8 +165,8 @@ One workflow, `.github/workflows/ci.yml`:
 ## Versioning
 
 - One version for the whole repo, shown as `vX.Y.Z` in the footer.
-- `X.Y` is `version` in `sites/web/package.json`. `Z` counts the merges into `main` since that line changed, and rolls into `Y` at 10 (4.1.9, then 4.2.0).
-- For a release worth naming, set the same new `X.Y.0` in every workspace `package.json` (`tests/repo/versions.test.ts`) and add a row to the table in `README.md`. Do not touch that line otherwise, because it resets `Z`.
+- It is `version` in `sites/web/package.json`, plus one patch for each merge into `main` since that line changed. The patch rolls into `Y` at 10 (4.1.9, then 4.2.0).
+- For a release worth naming, set the same new `X.Y.0` in every workspace `package.json` (`tests/repo/versions.test.ts`) and add a row to the table in `README.md`. Do not touch that line otherwise, because it restarts the count.
 
 ## How to
 

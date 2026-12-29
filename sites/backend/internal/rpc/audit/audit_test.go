@@ -202,7 +202,7 @@ func TestLogRows(t *testing.T) {
 	addUser(t, r.pool, "target", "Target Name", "MEMBER")
 	// The same id as the target member, but an event: its name must not show.
 	addAudit(t, r.pool, auditRow{id: "member", actor: "officer", action: "member.set_role", targetID: str("target"), targetLabel: str("target@example.invalid"),
-		before: str(`{"role":"MEMBER"}`), after: str(`{"role":"ADMIN","points":10,"nested":{"k":[1,"a"]}}`), at: t0})
+		before: str(`{"role":"MEMBER"}`), after: str(`{"role":"ADMIN","points":10,"nested":{"k":[1,"a"]},"saveId":"never shown"}`), at: t0})
 	addAudit(t, r.pool, auditRow{id: "event", actor: "officer", action: "event.update", targetType: "event", targetID: str("target"), targetLabel: str("Kickoff"), at: t0.Add(time.Second)})
 	// Both accounts are gone: only what the row itself kept is left.
 	addAudit(t, r.pool, auditRow{id: "gone", actor: "deleted-actor", action: "member.set_role", targetID: str("deleted-target"), targetLabel: str("old@example.invalid"), at: t0.Add(2 * time.Second)})

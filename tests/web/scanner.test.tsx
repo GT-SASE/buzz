@@ -102,6 +102,16 @@ describe("the check-in scanner", () => {
     expect(getUserMedia).toHaveBeenCalledTimes(1);
   });
 
+  it("says Pinch to zoom once while the camera runs", async () => {
+    setCamera(() => Promise.resolve(fakeStream().stream));
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+
+    const view = render(<Scanner onDetect={vi.fn()} onUnavailable={vi.fn()} />);
+
+    await view.findByText(/^Camera is scanning/);
+    expect(view.getAllByText(/Pinch to zoom/)).toHaveLength(1);
+  });
+
   it("hands the scanned code to the caller's current callback and turns the camera off", async () => {
     const { stream, track } = fakeStream();
     setCamera(() => Promise.resolve(stream));

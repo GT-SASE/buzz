@@ -11,7 +11,7 @@ import { ruledList, sectionTitle } from "~/app/portal/_components/styles";
 import { formatEventTime } from "~/app/portal/_lib/format";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { errorText } from "~/rpc/errors";
+import { errorText, isRefused } from "~/rpc/errors";
 import { useInvalidate } from "~/rpc/invalidate";
 import { toVersions } from "~/rpc/page";
 
@@ -58,7 +58,7 @@ export function PageHistory({
       )}
       {versions.isPending ? (
         <Skeleton className="h-24 w-full rounded" />
-      ) : versions.isError ? (
+      ) : versions.data === undefined || isRefused(versions.error) ? (
         <QueryError query={versions} className="text-body-sm" />
       ) : versions.data.length === 0 ? (
         <p className="text-ink-muted text-body-sm">No versions yet.</p>

@@ -97,7 +97,6 @@ beforeEach(() => {
       startsAt: at(2),
       pointsValue: 10,
       checkInEnabled: true,
-      maxCheckIns: 5,
       attendees: 5,
       opensAt: at(2),
     },
@@ -351,11 +350,10 @@ describe("the officer's event list", () => {
     );
   });
 
-  it("marks an event at capacity, and a series by its cadence", async () => {
+  it("marks a series by its cadence", async () => {
     mount();
     await screen.findAllByText("GBM 4");
 
-    expect(screen.getAllByText("At capacity").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Repeats every week").length).toBeGreaterThan(0);
   });
 
@@ -598,12 +596,71 @@ describe("creating and editing an event", () => {
     expect(update.mock.calls[0]?.[0].opened).toMatchObject({
       title: "GBM 4",
       location: "Klaus 1443",
-      maxCheckIns: 5,
     });
     expect((title as HTMLInputElement).value).toBe("GBM 5");
   });
 
-  it("creates an event: the start as a time, the seats left unset when unlimited", async () => {
+  it("names a save the same when it is sent again, and anew once it changes", async () => {
+    const user = userEvent.setup();
+    update.mockImplementation(() => {
+      throw new ConnectError("Timed out.", Code.DeadlineExceeded);
+    });
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: "More for GBM 4" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit GBM 4" }));
+    const title = await screen.findByLabelText("Event title");
+    const sendAgain = async (times: number) => {
+      await user.click(
+        await screen.findByRole("button", { name: "Save changes" }),
+      );
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(times));
+    };
+    const reads = listAll.mock.calls.length;
+    await sendAgain(1);
+    // The save may have landed, so the list is read again, under the open form.
+    await waitFor(() =>
+      expect(listAll.mock.calls.length).toBeGreaterThan(reads),
+    );
+    await sendAgain(2);
+    await user.type(title, " again");
+    await sendAgain(3);
+    await sendAgain(4);
+
+    const earlier = update.mock.calls.map(([request]) => request.earlierSaves);
+    expect(earlier[0]).toEqual([]);
+    expect(earlier[1]).toEqual([]);
+    expect(earlier[2]).toHaveLength(1);
+    expect(earlier[3]).toEqual(earlier[2]);
+
+    const ids = update.mock.calls.map(([request]) => request.saveId);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[3]).toBe(ids[2]);
+    expect(earlier[2][0]).toMatchObject({
+      saveId: ids[0],
+      sent: { title: "GBM 4" },
+    });
+
+    // A refused save did not land, so later ones do not name it.
+    update.mockImplementation(() => {
+      throw new ConnectError("Someone changed the title.", Code.Aborted);
+    });
+    await user.type(title, "!");
+    await sendAgain(5);
+    await user.type(title, "!");
+    await sendAgain(6);
+    expect(
+      update.mock.calls[5]?.[0].earlierSaves.map(
+        ({ saveId }: { saveId: string }) => saveId,
+      ),
+    ).toEqual([ids[0], ids[2]]);
+  });
+
+  it("creates an event: the start as a time", async () => {
     const user = userEvent.setup();
     mount();
 
@@ -621,7 +678,6 @@ describe("creating and editing an event", () => {
     expect(request.startsAt.seconds).toBe(
       BigInt(Date.parse("2026-11-20T23:00:00Z") / 1000),
     );
-    expect(request.maxCheckIns).toBeUndefined();
     expect(request.repeat).toBeUndefined();
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Event created."),

@@ -120,17 +120,11 @@ func sameTimeOfDay(a, b Local) bool {
 	return a.Hour == b.Hour && a.Minute == b.Minute && a.Second == b.Second
 }
 
-// ShiftResent is ShiftLike for a later occurrence when the edited one already
-// starts at sent, so only opened, where the form was opened, says what changed.
-// That is either an old form or the same save sent again, so the occurrence
-// changes day only if it is still on the weekday the edit moves away from.
-func ShiftResent(target, opened, sent time.Time) time.Time {
-	weekday := func(t time.Time) time.Weekday { return t.In(terms.Atlanta()).Weekday() }
-	if weekday(opened) != weekday(sent) && weekday(target) == weekday(opened) {
-		return ShiftLike(target, opened, sent)
-	}
-	b := ToLocal(sent)
-	if sameTimeOfDay(ToLocal(opened), b) {
+// Retime is ShiftLike with the day left alone: target takes the new time of day,
+// if the edit that turned before into after changed it.
+func Retime(target, before, after time.Time) time.Time {
+	b := ToLocal(after)
+	if sameTimeOfDay(ToLocal(before), b) {
 		return target
 	}
 	l := ToLocal(target)

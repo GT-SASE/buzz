@@ -14,8 +14,8 @@ export function RemovalTerms({ whose }: { whose: "your" | "their" }) {
         feedback, settings and sign-ins.
       </li>
       <li>
-        Cancelled: RSVPs, waitlist places, SASE KIN and mentorship sign-ups,
-        committee applications and nominations that have not gone to a vote.
+        Cancelled: RSVPs, SASE KIN and mentorship sign-ups, committee
+        applications and nominations that have not gone to a vote.
       </li>
       <li>Kept without a name: check-ins, points and election records.</li>
       <li>

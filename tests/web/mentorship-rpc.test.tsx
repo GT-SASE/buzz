@@ -1,6 +1,12 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -329,6 +335,36 @@ describe("the officer's kin groups on Go", () => {
     expect(created[0]?.description).toBeUndefined();
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Group created."),
+    );
+  });
+
+  it("keeps a half-typed group through a press outside the dialog", async () => {
+    const user = userEvent.setup();
+    renderWithRpc(
+      <KinGroupManager semester="fall-2026" readOnly={false} />,
+      (router) =>
+        router.service(MentorshipService, {
+          groups: () => ({ groups: [] }),
+          list: () => ({ rows: [] }),
+        }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "New kin group" }),
+    );
+    const name = await screen.findByLabelText("Group name");
+    // The dialog starts listening for outside presses a tick after it opens,
+    // and acts on one when its click lands.
+    const tick = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await tick();
+    await user.type(name, "Roots");
+
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    await tick();
+
+    expect(screen.getByLabelText<HTMLInputElement>("Group name").value).toBe(
+      "Roots",
     );
   });
 

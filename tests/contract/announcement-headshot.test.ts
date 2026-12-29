@@ -1,7 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
 
 import { createBackendClient } from "../../packages/contract/src/client";
-import { AnnouncementService } from "../../packages/contract/src/gen/buzz/v1/announcement_pb";
 import { HeadshotService } from "../../packages/contract/src/gen/buzz/v1/headshot_pb";
 
 // A stand-in for the Go service: it records each body and answers with the JSON
@@ -25,45 +24,6 @@ const options = {
   baseUrl: server.url.origin,
   internalSecret: "s".repeat(32),
 };
-
-describe("AnnouncementService", () => {
-  it("sends the banner as the form holds it and reads the version back", async () => {
-    reply = { updatedAt: "2026-11-20T12:00:00Z" };
-    const client = createBackendClient(AnnouncementService, options);
-
-    const saved = await client.set({
-      enabled: true,
-      message: "Spring kickoff is Thursday.",
-      linkLabel: "See the calendar",
-      linkHref: "/events",
-    });
-
-    expect(bodies["/rpc/buzz.v1.AnnouncementService/Set"]).toEqual({
-      enabled: true,
-      message: "Spring kickoff is Thursday.",
-      linkLabel: "See the calendar",
-      linkHref: "/events",
-    });
-    expect(Number(saved.updatedAt!.seconds) * 1000).toBe(
-      Date.parse("2026-11-20T12:00:00Z"),
-    );
-  });
-
-  it("reads a banner that was never saved as off and empty, with no version", async () => {
-    const client = createBackendClient(AnnouncementService, options);
-
-    // Go writes `{}` for it: every field is a zero value or unset.
-    const got = await client.get({});
-
-    expect(got).toMatchObject({
-      enabled: false,
-      message: "",
-      linkLabel: "",
-      linkHref: "",
-    });
-    expect(got.updatedAt).toBeUndefined();
-  });
-});
 
 describe("HeadshotService", () => {
   it("reads a seat holder's roles and photo, and a member with no seat as neither", async () => {

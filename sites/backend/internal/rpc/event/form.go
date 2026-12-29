@@ -35,15 +35,14 @@ type form struct {
 	location    *string
 	startsAt    time.Time
 	points      int32
-	seats       *int32
 }
 
 // parseForm is eventInput, for the rules protovalidate cannot say: zod trims a
 // text before it counts it, in code points (zod 4 counts those, so an emoji is one
 // where `.length` says two), and the start has to be within two years of now. Every problem is reported, in the order zod reports them.
-func parseForm(now time.Time, title string, description, location *string, startsAt *timestamppb.Timestamp, points int32, seats *int32) (form, []rpc.Violation) {
+func parseForm(now time.Time, title string, description, location *string, startsAt *timestamppb.Timestamp, points int32) (form, []rpc.Violation) {
 	var vs []rpc.Violation
-	f := form{points: points, seats: seats}
+	f := form{points: points}
 
 	f.title = jstext.Trim(title)
 	switch n := jstext.ZodLen(f.title); {

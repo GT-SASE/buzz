@@ -116,7 +116,7 @@ const fieldValue = (key: string, value: unknown) => {
   return value === null ? "none" : text(value);
 };
 
-/** "Title Old to New, seats 20 to 30": every field an event edit touched. */
+/** "Title Old to New, points 10 to 15": every field an event edit touched. */
 const changedFields = (before: Json, after: Json) => {
   const line =
     Object.keys(before ?? {})
@@ -128,10 +128,6 @@ const changedFields = (before: Json, after: Json) => {
       .join(", ") || "No visible change";
   return line.charAt(0).toUpperCase() + line.slice(1);
 };
-
-/** Go records an event with no cap as the words "no limit". */
-const seats = (value: unknown) =>
-  value === "no limit" ? "no seat limit" : `${text(value)} seats`;
 
 /** One line saying what changed, from the row's `before` and `after`. */
 export function describeChange(row: {
@@ -157,7 +153,7 @@ export function describeChange(row: {
     case "event.remove_check_in":
       return `${text(before?.event)}, -${text(before?.points)} points`;
     case "event.create":
-      return `${when(after?.startsAt)}, ${text(after?.points)} points, ${seats(after?.seats)}`;
+      return `${when(after?.startsAt)}, ${text(after?.points)} points`;
     case "event.create_series":
       return `${text(after?.occurrences)} ${text(after?.cadence)} events from ${when(after?.startsAt)} to ${when(after?.lastStartsAt)}`;
     case "event.update":

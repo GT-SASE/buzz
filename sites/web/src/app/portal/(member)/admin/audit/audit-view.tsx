@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
+import { isRefused } from "~/rpc/errors";
 import {
   actionLabels,
   actionNames,
@@ -272,6 +273,10 @@ function AuditLogPanel() {
   const rows = listing.data?.rows ?? [];
   const total = listing.data?.total ?? 0;
   const stale = listing.isPlaceholderData;
+  // A failed refetch keeps its rows. A new filter or page that fails has none.
+  const failed =
+    !listing.isPending &&
+    (listing.data === undefined || isRefused(listing.error));
   const filtered = Boolean(actorId || action || from || to);
 
   // Every filter change starts again from the first page: page 3 of one
@@ -337,7 +342,7 @@ function AuditLogPanel() {
       <ClearFilters active={filtered} onClick={clear} />
 
       <div className="mt-8" aria-busy={stale}>
-        {listing.error ? (
+        {failed ? (
           <QueryError
             query={listing}
             variant="card"
@@ -402,7 +407,7 @@ function AuditLogPanel() {
         )}
       </div>
 
-      {!listing.error && (
+      {!failed && (
         <Pager
           line={countLine(
             listing.isPending,
@@ -521,6 +526,10 @@ function LedgerPanel() {
   const total = listing.data?.total ?? 0;
   const net = listing.data?.net ?? 0;
   const stale = listing.isPlaceholderData;
+  // A failed refetch keeps its rows. A new filter or page that fails has none.
+  const failed =
+    !listing.isPending &&
+    (listing.data === undefined || isRefused(listing.error));
   const filtered = Boolean(term || source || from || to);
 
   const change = <T,>(set: (value: T) => void) => {
@@ -588,7 +597,7 @@ function LedgerPanel() {
       <ClearFilters active={filtered} onClick={clear} />
 
       <div className="mt-8" aria-busy={stale}>
-        {listing.error ? (
+        {failed ? (
           <QueryError
             query={listing}
             variant="card"
@@ -653,7 +662,7 @@ function LedgerPanel() {
         )}
       </div>
 
-      {!listing.error && (
+      {!failed && (
         <Pager
           line={`${countLine(listing.isPending, total, offset, rows.length, "rows")}${
             total > 0 && !listing.isPending
